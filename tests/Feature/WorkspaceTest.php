@@ -78,7 +78,7 @@ class WorkspaceTest extends VisitTestCase
             $actor = $this->actor($role);
             $this->selectBranch($actor);
 
-            $this->get(route('dashboard'))->assertOk()->assertInertia(fn (Assert $page) => $page
+            $this->get(route('profile.edit'))->assertOk()->assertInertia(fn (Assert $page) => $page
                 ->where('workspace.navigation.registration', $registration)
                 ->where('workspace.navigation.consultation', $consultation)
                 ->where('workspace.navigation.patientRecords', $patients)
@@ -91,26 +91,14 @@ class WorkspaceTest extends VisitTestCase
         }
     }
 
-    public function test_placeholder_modules_are_lightweight_and_clinic_authority_gated(): void
+    public function test_the_old_placeholder_pages_are_gone_and_insight_still_opens_the_reports(): void
     {
+        // Page review (owner, 8 Dec 2026): the empty Reviews and Purchase placeholder pages were removed.
         $ca = $this->actor('ca');
         $this->selectBranch($ca);
 
-        foreach ([
-            'clinic.reviews' => 'Reviews',
-            'clinic.purchase' => 'Purchase',
-        ] as $route => $module) {
-            $this->get(route($route))->assertOk()->assertInertia(fn (Assert $page) => $page
-                ->component('Clinic/Placeholder')
-                ->where('module', $module)
-                ->missing('records')
-                ->missing('analytics'));
-        }
-
+        $this->get('/reviews')->assertNotFound();
+        $this->get('/purchase')->assertNotFound();
         $this->get(route('clinic.insight'))->assertRedirectToRoute('insights.today');
-
-        $technical = $this->actor('technical_admin');
-        $this->selectBranch($technical);
-        $this->get(route('clinic.reviews'))->assertForbidden();
     }
 }

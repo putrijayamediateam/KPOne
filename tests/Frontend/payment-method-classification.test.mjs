@@ -18,7 +18,10 @@ test('classification has explicit versioned action and current-report fallback e
     assert.match(page, /classificationForm.lock_version = method.lockVersion/);
     assert.match(page, /Not classified/);
     assert.match(page, /including historical periods/);
-    assert.match(page.replace(/\s+/g, ' '), /Stored payments and receipts never change/);
+    assert.match(
+        page.replace(/\s+/g, ' '),
+        /Stored payments and receipts never change/,
+    );
     assert.match(page, /\/classification`/);
     assert.doesNotMatch(page, /v-html/);
     const service = read(

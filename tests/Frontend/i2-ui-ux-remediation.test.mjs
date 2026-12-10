@@ -63,13 +63,17 @@ test('Inventory directory keeps readable, separate semantic Quantity and Status 
 test('Visit Type remains a compact accessible two-option control with unchanged values', () => {
     const create = read('resources/js/pages/Registration/Create.vue');
     const optionLabels = [
-        ...create.matchAll(/@click="form\.visit_type = '([^']+)'"/g),
+        ...create.matchAll(/@click="\s*form\.visit_type = '([^']+)'\s*"/g),
     ].map(([, value]) => value);
 
     assert.deepEqual(optionLabels, ['consultation', 'otc']);
     assert.match(create, /form\.visit_type === 'consultation'/);
     assert.match(create, /form\.visit_type === 'otc'/);
-    assert.match(create, /sm:w-72/);
+    // Clean Look port (owner, 4 Dec 2026): the demo's bordered choice chips replace the old sm:w-72 segmented box.
+    assert.match(
+        create,
+        /choiceClass\(\s*form\.visit_type ===\s*'consultation',?\s*\)/,
+    );
     assert.match(create, /focus-visible:ring-2/);
     assert.doesNotMatch(create, /<select\b/i);
 });

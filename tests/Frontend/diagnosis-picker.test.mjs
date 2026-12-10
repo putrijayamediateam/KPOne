@@ -51,7 +51,7 @@ test('Preset selection appends editable text without changing existing rows or c
 test('Picker preserves free text, uses only read lookup, cancels stale results and submits no clinical write', () => {
     assert.match(show, /@click="addDiagnosis"/);
     assert.match(show, /@select="choosePreset"/);
-    assert.match(show, /v-model="diagnosis.diagnosis_text"/);
+    assert.match(show, /v-model="\s*diagnosis\.diagnosis_text\s*"/);
     assert.match(show, /form.diagnoses.length >= 20/);
     assert.match(picker, /Choose preset/);
     assert.match(picker, /expected_branch_id/);

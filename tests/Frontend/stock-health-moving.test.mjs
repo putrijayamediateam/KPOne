@@ -14,8 +14,10 @@ const flat = page.replace(/\s+/g, ' ');
 test('Stock health shows a Fast moving or Slow moving chip with a dot and words, and none for normal', () => {
     assert.match(flat, /row\.movement === 'fast'/);
     assert.match(flat, /row\.movement === 'slow'/);
-    assert.match(flat, />Fast moving<\/span/);
-    assert.match(flat, />Slow moving<\/span/);
+    // Page 45 (owner pick B, 9 Dec 2026, assertion change approved): the chip names the branch, since it is worked out
+    // for the whole branch while each row is one place.
+    assert.match(flat, />Fast at \{\{ health\.branchName \}\}<\/span/);
+    assert.match(flat, />Slow at \{\{ health\.branchName \}\}<\/span/);
     // Colour is never the only signal: each chip has a dot and the words.
     assert.equal((page.match(/data-testid="movement-chip"/g) ?? []).length, 2);
     assert.ok(

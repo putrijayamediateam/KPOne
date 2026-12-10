@@ -168,7 +168,10 @@ final class IssuedBillingDocumentService
             $mine = $print->printed_by_user_id === $actor->id;
             $label = $mine && (int) $lastPrint === $print->id ? $print->label : 'copy';
 
+            // Page review 36 (owner, 8 Dec 2026, layout C): the copy page lists every issued copy of this visit beside the paper.
             return $content + ['issued' => [
+                'documentId' => $document->public_id,
+                'copies' => $this->forVisit($actor, $visit, $branch->timezone) ?? [],
                 'label' => $label,
                 'recordedLabel' => $print->label,
                 'version' => $document->version,
@@ -221,6 +224,8 @@ final class IssuedBillingDocumentService
             'reprintable' => ! ($d->document_type === 'invoice' && in_array($d->invoice_id, $panelInvoices, true)),
             'viewUrl' => $d->document_type === 'invoice' && in_array($d->invoice_id, $panelInvoices, true) && $lastPrints->has($d->id)
                 ? route('billing.issued.show', [$visit, $lastPrints->get($d->id)->public_id], false) : null,
+            // Page review 36: opens the copy's latest recorded print to read; opening it records nothing.
+            'openUrl' => $lastPrints->has($d->id) ? route('billing.issued.show', [$visit, $lastPrints->get($d->id)->public_id], false) : null,
         ])->values()->all();
     }
 

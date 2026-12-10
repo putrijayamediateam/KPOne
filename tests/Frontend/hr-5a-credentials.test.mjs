@@ -123,7 +123,10 @@ test('the sheet asks only Done or Not done and a date for a health item, with vi
     assert.match(sheet, /accept="application\/pdf,image\/jpeg,image\/png"/);
     assert.match(sheet, /kept in the\s+staff file as a Certificate\./);
     assert.match(source.sheet, /forceFormData: true/);
-    assert.match(template('page'), /seen\s+only\s+by\s+the\s+person\s+and\s+by\s+managers/);
+    assert.match(
+        template('page'),
+        /seen\s+only\s+by\s+the\s+person\s+and\s+by\s+managers/,
+    );
 });
 
 test('My roster and My attendance show the reminder line in words, linking to the page; nothing is sent', () => {

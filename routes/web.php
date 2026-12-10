@@ -33,10 +33,10 @@ use App\Http\Controllers\ClinicComplianceController;
 use App\Http\Controllers\ClinicianCredentialController;
 use App\Http\Controllers\ClinicInsightsController;
 use App\Http\Controllers\ClinicManagementController;
-use App\Http\Controllers\ClinicPlaceholderController;
 use App\Http\Controllers\ConnectedAppsController;
 use App\Http\Controllers\ConsultationCheckoutController;
 use App\Http\Controllers\ConsultationHoldController;
+use App\Http\Controllers\ConsultationIrisController;
 use App\Http\Controllers\ConsultationReviewController;
 use App\Http\Controllers\ControlledRegisterController;
 use App\Http\Controllers\DashboardController;
@@ -780,10 +780,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('my-day/routine/{routineItem}/restore', [MyRoutineController::class, 'restore'])->middleware('throttle:30,1')->name('my-day.routine.restore');
     Route::put('my-day/routine/{routineItem}/tick', [MyRoutineController::class, 'tick'])->middleware('throttle:120,1')->name('my-day.routine.tick');
 
-    Route::middleware('permission:visits.view.branch,queue.view.own,queue.view.branch')->group(function () {
-        Route::get('reviews', ClinicPlaceholderController::class)->name('clinic.reviews');
-        Route::get('purchase', ClinicPlaceholderController::class)->name('clinic.purchase');
-    });
     Route::get('reports/transactions', [BranchReportController::class, 'index'])->defaults('dataset', 'transactions')->middleware(['permission:reports.transactions.view.branch', 'sensitive.no-store'])->name('reports.transactions.index');
     Route::post('reports/transactions/run', [BranchReportController::class, 'run'])->defaults('dataset', 'transactions')->middleware(['permission:reports.transactions.view.branch', 'sensitive.no-store', 'throttle:patient-report-views'])->name('reports.transactions.run');
     Route::post('reports/transactions/download', [BranchReportController::class, 'download'])->defaults('dataset', 'transactions')->middleware(['permission:reports.transactions.view.branch', 'permission:reports.transactions.export.branch', 'sensitive.no-store', 'throttle:reports-downloads'])->name('reports.transactions.download');
@@ -1139,6 +1135,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('visits/{historicalVisit}/encounter/history', [ClinicalEncounterController::class, 'history'])
             ->middleware('permission:encounters.history.view.organisation')
             ->name('encounters.history.show');
+        // Iris slice 2: suggestions for the attending doctor; reads only, stores no text (docs/agents/AI-CONSULTATION-DESIGN.md).
+        Route::post('visits/{visit}/encounter/iris-suggestions', [ConsultationIrisController::class, 'store'])
+            ->middleware(['permission:encounters.view.own', 'permission:ai_chat.use.own', 'sensitive.no-store', 'throttle:10,1'])
+            ->name('encounters.iris-suggestions');
         Route::get('visits/{visit}/encounter/diagnosis-presets', [ClinicalEncounterController::class, 'diagnosisPresets'])
             ->middleware(['permission:encounters.view.own', 'permission:encounters.update.own', 'throttle:60,1'])
             ->name('encounters.diagnosis-presets');
@@ -1580,6 +1580,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('registration/recommended-doctor', [RegistrationController::class, 'recommendedDoctor'])
             ->middleware(['permission:visits.create.branch', 'sensitive.no-store', 'throttle:60,1'])
             ->name('registration.recommended-doctor');
+        Route::get('registration/previous-visits', [RegistrationController::class, 'previousVisits'])
+            ->middleware(['permission:visits.create.branch', 'sensitive.no-store', 'throttle:60,1'])
+            ->name('registration.previous-visits');
         Route::post('registration', [RegistrationController::class, 'store'])
             ->middleware(['permission:visits.create.branch', 'throttle:30,1'])
             ->name('registration.store');

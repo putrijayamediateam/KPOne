@@ -9,30 +9,58 @@ import ts from 'typescript';
 import { createSSRApp, h } from 'vue';
 
 const require = createRequire(import.meta.url);
-const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+const read = (path) =>
+    readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const source = read('resources/js/pages/BillingApprovalLimits/Index.vue');
-const transpile = (code) => ts.transpileModule(code, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+const transpile = (code) =>
+    ts.transpileModule(code, {
+        compilerOptions: {
+            module: ts.ModuleKind.CommonJS,
+            target: ts.ScriptTarget.ES2022,
+        },
+    }).outputText;
 const money = { exports: {} };
-runInNewContext(transpile(read('resources/js/types/billing.ts')), { exports: money.exports, require });
+runInNewContext(transpile(read('resources/js/types/billing.ts')), {
+    exports: money.exports,
+    require,
+});
 const module = { exports: {} };
 const posts = [];
-const compile = compileScript(parse(source).descriptor, { id: 'd002-echo', inlineTemplate: true }).content;
-const stub = { render() {
- return h('div', this.$slots.default?.());
-} };
+const compile = compileScript(parse(source).descriptor, {
+    id: 'd002-echo',
+    inlineTemplate: true,
+}).content;
+const stub = {
+    render() {
+        return h('div', this.$slots.default?.());
+    },
+};
 runInNewContext(transpile(compile), {
     exports: module.exports,
     require: (name) => {
         if (name === '@inertiajs/vue3') {
-return { router: { post: (...args) => posts.push(args) } };
-}
+            // Page review 120 (9 Dec 2026): the page now sets its title and opens a row from anywhere (stubs only).
+            return {
+                Head: stub,
+                router: { post: (...args) => posts.push(args) },
+            };
+        }
+
+        if (name === '@/composables/useRowLink') {
+            return { openRow: () => undefined };
+        }
 
         if (name === '@/types/billing') {
-return money.exports;
-}
+            return money.exports;
+        }
 
         if (name.startsWith('@/components/')) {
-            return { default: stub, Button: stub, Input: stub, PageHeader: stub };
+            return {
+                default: stub,
+                Button: stub,
+                Input: stub,
+                PageHeader: stub,
+            };
         }
 
         return require(name);
@@ -41,9 +69,22 @@ return money.exports;
 const propsFor = (value) => ({
     branch: { id: 7, name: 'Synthetic Echo Branch' },
     adjustmentThreshold: { configured: false, limitSen: null, lockVersion: 0 },
-    approvers: [{ id: 17, name: 'Synthetic Approver', email: 'approver@echo.test', canPanelApprove: true, canDefermentApprove: true, panelLimitSen: value, defermentLimitSen: value }],
+    approvers: [
+        {
+            id: 17,
+            name: 'Synthetic Approver',
+            email: 'approver@echo.test',
+            canPanelApprove: true,
+            canDefermentApprove: true,
+            panelLimitSen: value,
+            defermentLimitSen: value,
+        },
+    ],
 });
-const render = (props) => renderToString(createSSRApp({ render: () => h(module.exports.default, props) }));
+const render = (props) =>
+    renderToString(
+        createSSRApp({ render: () => h(module.exports.default, props) }),
+    );
 
 for (const [label, value, expected] of [
     ['ordinary sen', 5000, '= RM 50.00'],
@@ -61,14 +102,29 @@ for (const [label, value, expected] of [
         assert.equal(posts.length, 0);
 
         for (const capability of ['panel', 'deferment']) {
-            assert.ok(html.includes(`aria-describedby="limit-echo-17-${capability}"`));
+            assert.ok(
+                html.includes(`aria-describedby="limit-echo-17-${capability}"`),
+            );
             assert.ok(html.includes(`id="limit-echo-17-${capability}"`));
         }
     });
 }
 
 test('D002 empty and invalid sen have no misleading RM helper', async () => {
-    for (const value of [null, '', ' ', '-1', '1.5', '1e3', 'NaN', 'Infinity', 'abc', '5,000', '1000000000000', '9007199254740993']) {
+    for (const value of [
+        null,
+        '',
+        ' ',
+        '-1',
+        '1.5',
+        '1e3',
+        'NaN',
+        'Infinity',
+        'abc',
+        '5,000',
+        '1000000000000',
+        '9007199254740993',
+    ]) {
         const html = await render(propsFor(value));
         assert.doesNotMatch(html, /= RM|RM NaN|RM Infinity/);
     }
@@ -79,7 +135,11 @@ test('D002 saved sen, routes, numeric constraints and permission visibility stay
     assert.match(source, /capability,\s*limit_sen:/);
     assert.match(source, /'\/billing-approval-limits',/);
     assert.match(source, /'\/billing-approval-limits\/clear',/);
-    assert.equal((source.match(/type="number"\s+min="0"\s+max="999999999999"/g) ?? []).length, 2);
+    assert.equal(
+        (source.match(/type="number"\s+min="0"\s+max="999999999999"/g) ?? [])
+            .length,
+        2,
+    );
     assert.equal((source.match(/v-model="\s*formValues\[/g) ?? []).length, 2);
     const props = propsFor(5000);
     props.approvers[0].canPanelApprove = false;

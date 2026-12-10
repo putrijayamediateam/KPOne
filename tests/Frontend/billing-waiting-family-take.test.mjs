@@ -58,7 +58,8 @@ test('Family bill available: only when the existing family link is present, and 
 test('Take button: appears once a method is chosen and reuses the existing payment entry, no new payment path', () => {
     assert.match(
         template,
-        /v-if="billing\.can\.pay && form\.method && dueNowText"/,
+        // Page review 34: the button sits deeper in the blue card, so the formatter may wrap the condition.
+        /v-if=" ?billing\.can\.pay && form\.method && dueNowText ?"/,
     );
     assert.match(
         template,
@@ -66,7 +67,7 @@ test('Take button: appears once a method is chosen and reuses the existing payme
     );
     assert.match(
         template,
-        /Take RM \{\{ dueNowText \}\} \{\{ billing\.methods\.find\(\(m\) => m\.code === form\.method\)\s*\?\.name\s*\}\}/,
+        /Take RM \{\{ dueNowText \}\} \{\{ billing\.methods\.find\( ?\(m\) => m\.code === form\.method,? ?\)\s*\?\.name\s*\}\}/,
     );
     // The handler is the one that already existed: it prefills the due amount and opens the same entry dialog.
     assert.match(

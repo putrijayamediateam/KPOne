@@ -43,7 +43,7 @@ class RegistrationContactSettingsTest extends VisitTestCase
 
     private function patientData(array $extra = []): array
     {
-        return ['full_name' => 'Synthetic Contact Patient', 'date_of_birth' => '1990-01-01', 'sex' => 'unknown', 'mobile_phone' => '+60123456789', 'identifiers' => [['identifier_type' => 'passport', 'issuing_country_code' => 'MY', 'value' => 'SYN-'.Str::upper(Str::random(12))]], 'duplicate_override' => true, ...$this->contact(), ...$extra];
+        return ['full_name' => 'Synthetic Contact Patient', 'date_of_birth' => '1990-01-01', 'sex' => 'unknown', 'mobile_phone' => '+60123456789', 'identifiers' => [['identifier_type' => 'passport', 'issuing_country_code' => 'MY', 'value' => 'SYN-'.Str::upper(Str::random(12))]], 'duplicate_override' => true, 'emergency_contact_name' => 'Synthetic Emergency Contact', 'emergency_contact_relationship' => 'sibling', 'emergency_contact_phone' => '0123456700', ...$this->contact(), ...$extra];
     }
 
     private function intakePayload(array $extra = []): array

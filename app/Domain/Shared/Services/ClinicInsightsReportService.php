@@ -948,6 +948,9 @@ class ClinicInsightsReportService
             ->get();
         $ageBands = ['0-17' => 0, '18-25' => 0, '26-40' => 0, '41-59' => 0, '60+' => 0, 'Unknown' => 0];
         $sexCounts = ['male' => 0, 'female' => 0, 'other/unknown' => 0];
+        // Page review (owner, 9 Dec 2026): the same patients counted by age band and sex together, for the age and
+        // gender pyramid. Counts only; each row adds up to its age band and each column to its sex.
+        $ageBySex = array_map(static fn (): array => $sexCounts, $ageBands);
         $visitFrequency = ['Once' => 0, 'Twice' => 0, '3 times' => 0, '4+ times' => 0];
         $referenceDate = $to->endOfDay();
         foreach ($patientRows as $row) {
@@ -959,8 +962,10 @@ class ClinicInsightsReportService
                 $age <= 59 => '41-59',
                 default => '60+',
             };
+            $sex = in_array($row->sex, ['male', 'female'], true) ? $row->sex : 'other/unknown';
             $ageBands[$band]++;
-            $sexCounts[in_array($row->sex, ['male', 'female'], true) ? $row->sex : 'other/unknown']++;
+            $sexCounts[$sex]++;
+            $ageBySex[$band][$sex]++;
             $frequency = (int) $row->visits;
             $visitFrequency[$frequency === 1 ? 'Once' : ($frequency === 2 ? 'Twice' : ($frequency === 3 ? '3 times' : '4+ times'))]++;
         }
@@ -974,6 +979,7 @@ class ClinicInsightsReportService
             ],
             'age' => $ageBands,
             'gender' => $sexCounts,
+            'ageByGender' => $ageBySex,
             'visitFrequency' => $visitFrequency,
             'walkInVsAppointment' => null,
         ];

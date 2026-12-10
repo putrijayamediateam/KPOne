@@ -80,13 +80,12 @@ test('the error and the allowed range are tied to the date field for screen read
     assert.ok(page.includes('Starts on <strong>'));
 });
 
-test('the change form is closed by default, reopens on an error, and read-only viewers are told who can change it (Daniel)', () => {
+test('the change form is closed by default, reopens on an error, and read-only viewers see no role list (owner, 8 Dec 2026)', () => {
     assert.ok(page.includes('data-testid="start-date-change"'));
     assert.ok(page.includes('const changeOpen = ref(false);'));
     assert.ok(page.includes('changeOpen.value = true;'));
-    assert.ok(
-        page.includes('A Director or Finance Officer can change this date.'),
-    );
+    // Owner, 8 Dec 2026: settings screens list no roles; read-only viewers simply get no Change button.
+    assert.ok(!page.includes('can change this date'));
     assert.ok(page.includes('border-warning/25 bg-warning/10'));
     assert.ok(!page.includes('amber-'));
     assert.ok(page.includes('= ${inputInWords}'));

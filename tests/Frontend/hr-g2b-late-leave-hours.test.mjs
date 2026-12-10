@@ -83,7 +83,10 @@ test('the run card shows each kind with its own word and the change in words, ne
         /post\(`late\/\$\{item\.itemId\}\/remove`, \{ kind: item\.kind \}\)/,
     );
     // Daniel: no blank "Decided on" cell.
-    assert.match(source, /item\.approvedAt\s*\?\s*on\(item\.approvedAt\)\s*:\s*'—'/);
+    assert.match(
+        source,
+        /item\.approvedAt\s*\?\s*on\(item\.approvedAt\)\s*:\s*'—'/,
+    );
     // Suresh m1: runs that did not record paid hours say corrections cannot be checked.
     assert.match(
         source,

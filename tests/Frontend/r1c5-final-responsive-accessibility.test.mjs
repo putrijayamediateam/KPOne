@@ -185,68 +185,6 @@ test('query and hash do not remove a parent workspace active state', () => {
     );
 });
 
-test('Main Menu mounts permission-filtered semantic module links', async () => {
-    const page = {
-        props: {
-            workspace: {
-                navigation: {
-                    registration: true,
-                    consultation: true,
-                    patientRecords: false,
-                    panelWork: false,
-                    financeWork: false,
-                    staff: false,
-                    branches: false,
-                    accessControl: false,
-                    auditLogs: false,
-                },
-            },
-        },
-    };
-    const Link = defineComponent({
-        inheritAttrs: false,
-        setup:
-            (_props, { attrs, slots }) =>
-            () =>
-                h(
-                    'a',
-                    { href: attrs.href, class: attrs.class },
-                    slots.default?.(),
-                ),
-    });
-    const icon = passthrough('svg');
-    const Dashboard = compileComponent('resources/js/pages/Dashboard.vue', {
-        '@inertiajs/vue3': {
-            Head: passthrough(),
-            Link,
-            usePage: () => page,
-        },
-        '@lucide/vue': {
-            Activity: icon,
-            Building2: icon,
-            ChevronRight: icon,
-            ClipboardPlus: icon,
-            FileText: icon,
-            ShieldCheck: icon,
-            Users: icon,
-        },
-        '@/lib/workspace-navigation': navigation,
-    });
-    const mounted = createMountedRenderer();
-    mounted.renderer
-        .createApp(Dashboard, {
-            summary: { organisation: 'Synthetic Clinic', activeBranch: null },
-        })
-        .mount(mounted.root);
-    await nextTick();
-
-    assert.deepEqual(
-        descendants(mounted.root, 'a').map((link) => link.props.href),
-        ['/registration', '/queue'],
-    );
-    assert.equal(descendants(mounted.root, 'section').length, 1);
-});
-
 test('OperationalSelect mounts an explicitly associated custom trigger', async () => {
     const SelectTrigger = passthrough('button');
     const OperationalSelect = compileComponent(
@@ -343,6 +281,9 @@ test('Registration detail mounts a contextual closed queue status', async () => 
             '@/components/BackLink.vue': { default: passthrough('a') },
             '@/components/InputError.vue': { default: passthrough() },
             '@/components/ui/button': { Button: passthrough('button') },
+            '@/components/ui/sliding-pill/SlidingPill.vue': {
+                default: { render: () => null },
+            },
             '@/components/ui/status': { StatusBadge },
             '@/lib/presentation': {
                 formatDate: (value) => value,

@@ -132,6 +132,33 @@ class IssuedBillingDocumentTest extends BillingTestCase
             ->where('receipt.status', 'reversed')->where('issued.version', 2)->where('issued.notes', []));
     }
 
+    /** Page review 36 (owner, 8 Dec 2026, layout C): a copy's page lists the visit's issued copies; opening one records nothing. */
+    public function test_a_copy_page_lists_the_visits_issued_copies_and_opening_one_records_nothing(): void
+    {
+        [, $ca, $visit, $invoice] = $this->finalizedFixture();
+        $this->cashMethod($visit);
+        $this->selectBranch($ca);
+        $this->post(route('billing.payment', [$visit, $invoice]), ['expected_branch_id' => $visit->branch_id, 'lock_version' => $invoice->refresh()->lock_version, 'amount_sen' => '4000', 'method' => 'cash', 'idempotency_key' => (string) Str::uuid()])->assertSessionHasNoErrors();
+        $receipt = Payment::query()->sole();
+        $this->post(route('billing.issue', [$visit, $invoice]), $this->input($visit))->assertRedirect();
+        $invoicePrint = IssuedBillingDocumentPrint::query()->sole();
+        $this->post(route('billing.receipt.issue', [$visit, $invoice, $receipt]), [...$this->input($visit), 'return_to' => 'payments'])->assertRedirect();
+        $receiptPrint = IssuedBillingDocumentPrint::query()->latest('id')->first();
+        $receiptDocument = IssuedBillingDocument::query()->where('payment_id', $receipt->id)->sole();
+        $prints = IssuedBillingDocumentPrint::query()->count();
+
+        $this->get(route('billing.issued.show', [$visit, $receiptPrint->public_id, 'from' => 'payments']))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('issued.documentId', $receiptDocument->public_id)->where('issued.from', 'payments')
+            ->has('issued.copies', 2)
+            ->where('issued.copies.0.type', 'invoice')->where('issued.copies.0.number', $invoice->invoice_number)
+            ->where('issued.copies.0.openUrl', route('billing.issued.show', [$visit, $invoicePrint->public_id], false))
+            ->where('issued.copies.1.type', 'receipt')->where('issued.copies.1.number', $receipt->receipt_number)
+            ->where('issued.copies.1.openUrl', route('billing.issued.show', [$visit, $receiptPrint->public_id], false)));
+        $this->get(route('billing.issued.show', [$visit, $invoicePrint->public_id, 'from' => 'elsewhere']))->assertInertia(fn (Assert $page) => $page
+            ->where('issued.from', 'billing'));
+        $this->assertSame($prints, IssuedBillingDocumentPrint::query()->count());
+    }
+
     public function test_a_retried_request_prints_once_and_a_reused_key_for_something_else_is_refused(): void
     {
         [, $ca, $visit, $invoice] = $this->finalizedFixture();

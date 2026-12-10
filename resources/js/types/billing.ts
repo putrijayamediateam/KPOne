@@ -219,7 +219,13 @@ export type BillingPage = {
         }> | null;
     }>;
     issuedCopies?: IssuedCopy[] | null;
-    methods: Array<{ code: string; name: string; requiresReference: boolean }>;
+    methods: Array<{
+        code: string;
+        name: string;
+        requiresReference: boolean;
+        /** Page review 34: cash or non-cash, from the method's report classification. */
+        cash: boolean;
+    }>;
     panels: Array<{ id: number; name: string }>;
     can: Record<
         | 'build'
@@ -277,6 +283,8 @@ export type IssuedCopy = {
     /** PCA-1: false for a Panel patient's invoice copy (view only). */
     reprintable?: boolean;
     viewUrl?: string | null;
+    /** Page review 36: the copy's latest recorded print, to read; opening it records nothing. */
+    openUrl?: string | null;
 };
 
 /** PCA-2: the Panel share as original + confirmed Panel claim adjustments, with the waiting request and history. */

@@ -11,6 +11,7 @@ import {
     Pin,
     PinOff,
     Receipt,
+    Search,
     Settings,
     Stethoscope,
     Users,
@@ -26,6 +27,7 @@ import {
 } from 'vue';
 import IrisPanel from '@/components/agents/IrisPanel.vue';
 import IrisSparkle from '@/components/agents/IrisSparkle.vue';
+import QuickSearch from '@/components/shell/QuickSearch.vue';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -68,6 +70,7 @@ const hasSettingsArea = computed(() =>
     areas.value.some((area) => area.key === 'settings'),
 );
 const { open: irisOpen, toggleIris } = useIris();
+const quickSearchOpen = ref(false);
 
 const ICONS: Record<string, unknown> = {
     home: House,
@@ -225,6 +228,16 @@ const onFocusIn = (event: FocusEvent) => {
     }
 };
 const onFocusOut = () => scheduleClose();
+// Picking a page closes an unpinned panel at once, so it slides away while the (prefetched) page swaps in.
+const closeAfterPick = (event: MouseEvent) => {
+    if (pinned.value || event.metaKey || event.ctrlKey || event.shiftKey) {
+        return;
+    }
+
+    clearTimers();
+    open.value = false;
+    (document.activeElement as HTMLElement | null)?.blur();
+};
 const choose = (key: string) => {
     clearTimers();
     shownKey.value = key;
@@ -292,7 +305,12 @@ const drawerArea = computed(() =>
 );
 const closeDrawer = () => {
     drawerOpen.value = false;
-    drawerKey.value = null;
+    // Wait for the slide-out (300 ms) before going back to the area list, so the links don't swap mid-slide.
+    setTimeout(() => {
+        if (!drawerOpen.value) {
+            drawerKey.value = null;
+        }
+    }, 300);
 };
 </script>
 
@@ -317,6 +335,24 @@ const closeDrawer = () => {
                     class="size-9 object-contain"
                 />
             </Link>
+            <Tooltip>
+                <TooltipTrigger as-child>
+                    <button
+                        type="button"
+                        class="mb-1 flex size-11 items-center justify-center rounded-[10px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        aria-label="Search pages"
+                        aria-haspopup="dialog"
+                        aria-keyshortcuts="Control+K Meta+K"
+                        data-test="quick-search-rail"
+                        @click="quickSearchOpen = true"
+                    >
+                        <Search class="size-5" />
+                    </button>
+                </TooltipTrigger>
+                <TooltipContent side="right"
+                    >Search pages · Ctrl K</TooltipContent
+                >
+            </Tooltip>
             <template v-for="area in areas" :key="area.key">
                 <div
                     v-if="
@@ -471,77 +507,100 @@ const closeDrawer = () => {
         </nav>
     </TooltipProvider>
 
-    <!-- Desktop panel -->
-    <aside
-        v-if="panelVisible && shownArea"
-        id="workspace-area-panel"
-        class="fixed inset-y-0 left-[72px] z-30 hidden w-[248px] flex-col border-r bg-sidebar lg:flex"
-        :aria-label="`${shownArea.title} menu`"
-        data-test="shell-panel"
-        @mouseenter="cancelClose"
-        @mouseleave="scheduleClose"
+    <!-- Desktop panel: slides out from behind the rail with the same timing as the Iris panel (Sheet: open 500 ms, close 300 ms, ease-in-out). -->
+    <Transition
+        enter-active-class="transition-transform duration-500 ease-in-out motion-reduce:transition-none"
+        enter-from-class="-translate-x-full"
+        leave-active-class="transition-transform duration-300 ease-in-out motion-reduce:transition-none"
+        leave-to-class="-translate-x-full"
     >
-        <div class="flex items-center gap-1 px-4 pt-4 pb-2">
-            <h2 class="flex-1 text-[17px] font-semibold text-foreground">
-                {{ shownArea.title }}
-            </h2>
-            <Button
-                variant="ghost"
-                size="icon-sm"
-                :aria-label="pinned ? 'Unpin the menu' : 'Pin the menu open'"
-                :aria-pressed="pinned"
-                @click="togglePin"
-            >
-                <component :is="pinned ? PinOff : Pin" class="size-4" />
-            </Button>
-            <Button
-                v-if="!pinned"
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Close the menu"
-                @click="
-                    open = false;
-                    shownKey = currentKey;
-                "
-            >
-                <X class="size-4" />
-            </Button>
-        </div>
-        <div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-2 pb-3">
-            <section v-for="section in shownArea.sections" :key="section.title">
-                <p
-                    v-if="shownArea.sections.length > 1"
-                    class="px-2 pb-1 text-[13px] font-medium text-muted-foreground"
-                >
-                    {{ section.title }}
-                </p>
-                <Link
-                    v-for="link in section.links"
-                    :key="link.href"
-                    :href="link.href"
-                    class="flex min-h-8 items-center rounded-[10px] px-2 py-1.5 text-[13.5px] text-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    :class="
-                        linkActive(link.href) ? 'bg-accent font-semibold' : ''
+        <aside
+            v-if="panelVisible && shownArea"
+            id="workspace-area-panel"
+            class="fixed inset-y-0 left-[72px] z-30 hidden w-[248px] flex-col border-r bg-sidebar lg:flex"
+            :aria-label="`${shownArea.title} menu`"
+            data-test="shell-panel"
+            @mouseenter="cancelClose"
+            @mouseleave="scheduleClose"
+        >
+            <div class="flex items-center gap-1 px-4 pt-4 pb-2">
+                <h2 class="flex-1 text-[17px] font-semibold text-foreground">
+                    {{ shownArea.title }}
+                </h2>
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    :aria-label="
+                        pinned ? 'Unpin the menu' : 'Pin the menu open'
                     "
-                    :aria-current="linkActive(link.href) ? 'page' : undefined"
+                    :aria-pressed="pinned"
+                    @click="togglePin"
                 >
-                    {{ link.title }}
-                </Link>
-            </section>
-        </div>
-        <div class="space-y-2 border-t px-3 py-3">
-            <Button
-                v-if="props.context === 'admin' && workspace?.canEnterClinic"
-                as-child
-                size="sm"
-                variant="outline"
-                class="w-full"
-            >
-                <Link :href="workspace.defaultUrl">Return to workspace</Link>
-            </Button>
-            <WorkspaceBranchSwitcher overlay-owner="desktop" />
-        </div>
-    </aside>
+                    <component :is="pinned ? PinOff : Pin" class="size-4" />
+                </Button>
+                <Button
+                    v-if="!pinned"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Close the menu"
+                    @click="
+                        open = false;
+                        shownKey = currentKey;
+                    "
+                >
+                    <X class="size-4" />
+                </Button>
+            </div>
+            <div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-2 pb-3">
+                <section
+                    v-for="section in shownArea.sections"
+                    :key="section.title"
+                >
+                    <p
+                        v-if="shownArea.sections.length > 1"
+                        class="px-2 pb-1 text-[13px] font-medium text-muted-foreground"
+                    >
+                        {{ section.title }}
+                    </p>
+                    <Link
+                        v-for="link in section.links"
+                        :key="link.href"
+                        :href="link.href"
+                        prefetch
+                        view-transition
+                        class="flex min-h-8 items-center rounded-[10px] px-2 py-1.5 text-[13.5px] text-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        :class="
+                            linkActive(link.href)
+                                ? 'bg-accent font-semibold'
+                                : ''
+                        "
+                        :aria-current="
+                            linkActive(link.href) ? 'page' : undefined
+                        "
+                        @click="closeAfterPick"
+                    >
+                        {{ link.title }}
+                    </Link>
+                </section>
+            </div>
+            <div class="space-y-2 border-t px-3 py-3">
+                <Button
+                    v-if="
+                        props.context === 'admin' && workspace?.canEnterClinic
+                    "
+                    as-child
+                    size="sm"
+                    variant="outline"
+                    class="w-full"
+                >
+                    <Link :href="workspace.defaultUrl"
+                        >Return to workspace</Link
+                    >
+                </Button>
+                <WorkspaceBranchSwitcher overlay-owner="desktop" />
+            </div>
+        </aside>
+    </Transition>
 
     <!-- Phone and tablet: header with the drawer -->
     <header
@@ -567,6 +626,17 @@ const closeDrawer = () => {
             />
         </Link>
         <WorkspaceBranchSwitcher />
+        <Button
+            variant="ghost"
+            size="icon"
+            class="size-11 shrink-0 rounded-full"
+            aria-label="Search pages"
+            aria-haspopup="dialog"
+            data-test="quick-search-bar"
+            @click="quickSearchOpen = true"
+        >
+            <Search class="size-5" />
+        </Button>
         <button
             v-if="irisEnabled"
             type="button"
@@ -667,6 +737,8 @@ const closeDrawer = () => {
                             v-for="link in section.links"
                             :key="link.href"
                             :href="link.href"
+                            prefetch
+                            view-transition
                             class="flex min-h-11 items-center rounded-[10px] px-3 text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                             :class="
                                 linkActive(link.href)
@@ -695,4 +767,10 @@ const closeDrawer = () => {
         </SheetContent>
     </Sheet>
     <IrisPanel />
+    <QuickSearch
+        v-model:open="quickSearchOpen"
+        :areas="areas"
+        :account-links="workspace?.accountMenu?.links ?? []"
+        :patient-search="workspace?.navigation?.patientRecords === true"
+    />
 </template>

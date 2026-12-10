@@ -22,9 +22,15 @@ final class MedicalCertificateController extends Controller
     public function store(Request $request, Visit $visit, MedicalCertificateService $service): RedirectResponse
     {
         $service->act($request->user(), $visit, $request->all());
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'MC evidence saved. Wording remains draft; wet signature required.']);
+        // Page review 23 (owner, 8 Dec 2026): the wording is approved now, so the message no longer says "draft".
+        Inertia::flash('toast', ['type' => 'success', 'message' => match ($request->input('action')) {
+            'void' => 'MC voided. Every copy is now marked VOID.',
+            'replace' => 'MC replaced. Print the new copy, wet-sign it and keep a signed copy.',
+            default => 'MC saved. Print it, wet-sign it and keep a signed copy.',
+        }]);
 
-        return to_route('medical-certificates.index', $visit);
+        // Page review 20 (owner, 8 Dec 2026, build A): an MC issued from the consultation's Documents tab returns there.
+        return $request->header('X-Return-To') === 'consultation' ? to_route('encounters.show', $visit) : to_route('medical-certificates.index', $visit);
     }
 
     public function show(Request $request, Visit $visit, int $document, MedicalCertificateDirectory $directory): \Illuminate\Http\Response

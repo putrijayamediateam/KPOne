@@ -50,7 +50,10 @@ test('a clean form adopts clinical_note, vitals, diagnoses and lock_version toge
     const fn = source.match(
         /const adoptLatestRecord = \(\) => \{([\s\S]*?)\n\};/,
     );
-    assert.ok(fn, 'No single adoptLatestRecord()-style resync function was found.');
+    assert.ok(
+        fn,
+        'No single adoptLatestRecord()-style resync function was found.',
+    );
     const body = fn[1];
     assert.match(
         body,
@@ -75,7 +78,9 @@ test('a clean form adopts clinical_note, vitals, diagnoses and lock_version toge
 });
 
 test('a dirty form is never silently overwritten, and its lock_version is never advanced', () => {
-    const watcher = source.match(/watch\(\s*\(\)\s*=>\s*props\.clinical\.encounter\.lockVersion,\s*\(\)\s*=>\s*\{([\s\S]*?)\n\s*\},?\n\);/);
+    const watcher = source.match(
+        /watch\(\s*\(\)\s*=>\s*props\.clinical\.encounter\.lockVersion,\s*\(\)\s*=>\s*\{([\s\S]*?)\n\s*\},?\n\);/,
+    );
     assert.ok(watcher, 'Could not locate the lockVersion watcher body.');
     const body = watcher[1];
     assert.match(
@@ -85,7 +90,10 @@ test('a dirty form is never silently overwritten, and its lock_version is never 
     );
     // The dirty branch must return before reaching any adoptLatestRecord()/
     // form.lock_version assignment - i.e. the guard short-circuits.
-    const dirtyBranch = body.slice(body.indexOf('if'), body.indexOf('return') + 'return'.length + 1);
+    const dirtyBranch = body.slice(
+        body.indexOf('if'),
+        body.indexOf('return') + 'return'.length + 1,
+    );
     assert.doesNotMatch(
         dirtyBranch,
         /form\.lock_version\s*=/,
@@ -126,7 +134,10 @@ test('Hold and Resume keep preserveState: true (the fix must not force a full re
 
 test('read-only historical views display clinicalNote straight from props, never through a local form', () => {
     const historyShow = readFileSync(
-        new URL('../../resources/js/pages/Clinical/HistoryShow.vue', import.meta.url),
+        new URL(
+            '../../resources/js/pages/Clinical/HistoryShow.vue',
+            import.meta.url,
+        ),
         'utf8',
     );
     const historyPanel = readFileSync(

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { Link, router, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
-import BackLink from '@/components/BackLink.vue';
+import PricesTabs from '@/components/pricing/PricesTabs.vue';
 import { Button } from '@/components/ui/button';
 import { DisclosureText } from '@/components/ui/disclosure';
 import { Input } from '@/components/ui/input';
@@ -14,6 +14,7 @@ import { EmptyState, ErrorState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
 import { Switch } from '@/components/ui/switch';
 import { OperationalTable } from '@/components/ui/table';
+import { openRow } from '@/composables/useRowLink';
 import { formatStatusLabel } from '@/lib/presentation';
 
 // CAT-2: read-only price list check. Prices and checks come from the server, which uses billing's own price
@@ -175,12 +176,14 @@ const emptyDescription = computed(() =>
 </script>
 
 <template>
+    <Head title="Price check" />
     <PageFrame>
-        <BackLink href="/pricing" label="Back to Pricing" />
         <PageHeader
             title="Price list check"
             description="Every active medicine and clinical service with its current prices. Fix anything flagged before using it in billing."
         />
+
+        <PricesTabs current="check" />
 
         <div v-if="filterError" class="grid gap-2">
             <ErrorState
@@ -215,7 +218,9 @@ const emptyDescription = computed(() =>
                 class="grid grid-cols-2 gap-3 lg:grid-cols-4"
                 aria-label="Summary"
             >
-                <div class="min-w-0 rounded-xl border bg-card p-4">
+                <div
+                    class="min-w-0 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+                >
                     <p class="text-xs text-muted-foreground">Items checked</p>
                     <p class="mt-1 text-2xl font-semibold tabular-nums">
                         {{ result.summary.checked }}
@@ -223,8 +228,9 @@ const emptyDescription = computed(() =>
                 </div>
                 <button
                     type="button"
-                    class="min-w-0 rounded-xl border bg-card p-4 text-left transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    class="min-w-0 rounded-2xl bg-card p-4 text-left shadow-card transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:ring-1 dark:ring-white/5"
                     :aria-pressed="filters.attention"
+                    :class="filters.attention ? 'ring-2 ring-primary' : ''"
                     data-action="show-attention"
                     @click="toggleAttention"
                 >
@@ -244,7 +250,9 @@ const emptyDescription = computed(() =>
                         }}<span aria-hidden="true">→</span></span
                     >
                 </button>
-                <div class="min-w-0 rounded-xl border bg-card p-4">
+                <div
+                    class="min-w-0 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+                >
                     <p class="text-xs text-muted-foreground">
                         No Self-pay price
                     </p>
@@ -252,7 +260,9 @@ const emptyDescription = computed(() =>
                         {{ result.summary.noSelfPay }}
                     </p>
                 </div>
-                <div class="min-w-0 rounded-xl border bg-card p-4">
+                <div
+                    class="min-w-0 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+                >
                     <p class="text-xs text-muted-foreground">
                         No default Panel price
                     </p>
@@ -302,7 +312,7 @@ const emptyDescription = computed(() =>
                         >
                     </form>
                     <section
-                        class="flex items-center justify-between gap-3 rounded-xl border bg-card p-4 shadow-card xl:hidden"
+                        class="flex items-center justify-between gap-3 rounded-2xl bg-card p-4 shadow-card xl:hidden dark:ring-1 dark:ring-white/5"
                     >
                         <div class="min-w-0">
                             <Label
@@ -337,7 +347,20 @@ const emptyDescription = computed(() =>
                             v-for="row in result.rows"
                             :key="`${row.type}:${row.code}`"
                             class="grid min-w-0 grid-cols-1 gap-3 rounded-xl border bg-card p-4"
+                            :class="
+                                row.chargePublicId
+                                    ? 'cursor-pointer hover:bg-muted/40'
+                                    : ''
+                            "
                             data-testid="price-check-card"
+                            @click="
+                                openRow(
+                                    $event,
+                                    row.chargePublicId
+                                        ? historyHref(row)
+                                        : null,
+                                )
+                            "
                         >
                             <div class="min-w-0">
                                 <h2 class="text-sm font-medium break-words">
@@ -456,6 +479,19 @@ const emptyDescription = computed(() =>
                                 <tr
                                     v-for="row in result.rows"
                                     :key="`${row.type}:${row.code}`"
+                                    :class="
+                                        row.chargePublicId
+                                            ? 'cursor-pointer hover:bg-muted/40'
+                                            : ''
+                                    "
+                                    @click="
+                                        openRow(
+                                            $event,
+                                            row.chargePublicId
+                                                ? historyHref(row)
+                                                : null,
+                                        )
+                                    "
                                 >
                                     <td>
                                         <div class="font-medium">
@@ -571,7 +607,7 @@ const emptyDescription = computed(() =>
                     aria-label="Filters and flag meanings"
                 >
                     <section
-                        class="flex items-center justify-between gap-3 rounded-xl border bg-card p-4 shadow-card max-xl:hidden"
+                        class="flex items-center justify-between gap-3 rounded-2xl bg-card p-4 shadow-card max-xl:hidden dark:ring-1 dark:ring-white/5"
                     >
                         <div class="min-w-0">
                             <Label
@@ -590,13 +626,21 @@ const emptyDescription = computed(() =>
                             @update:model-value="toggleAttention"
                         />
                     </section>
-                    <section
-                        class="grid gap-1 rounded-xl border bg-card p-4 shadow-card"
+                    <details
+                        class="group rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                         aria-label="What each flag means"
+                        data-testid="flag-legend"
                     >
-                        <h2 class="text-[15px] font-semibold">
+                        <summary
+                            class="flex min-h-9 cursor-pointer items-center justify-between gap-2 text-[15px] font-semibold marker:content-none max-lg:min-h-11"
+                        >
                             What each flag means
-                        </h2>
+                            <span
+                                aria-hidden="true"
+                                class="text-muted-foreground transition-transform group-open:rotate-90"
+                                >›</span
+                            >
+                        </summary>
                         <div
                             v-for="item in legend"
                             :key="item.check"
@@ -613,7 +657,7 @@ const emptyDescription = computed(() =>
                             you see here is what an invoice would show. Nothing
                             is changed here.
                         </p>
-                    </section>
+                    </details>
                 </aside>
             </div>
         </template>

@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
-import { computed, nextTick, onMounted } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import BackLink from '@/components/BackLink.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Badge } from '@/components/ui/badge';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
-import { OperationalTable } from '@/components/ui/table';
 import OperationalTabs from '@/components/ui/tabs/OperationalTabs.vue';
 import {
     refuseReasonLabels,
@@ -103,8 +103,8 @@ const filters = [
 // Daniel: the outcome as a dot-plus-word chip; Quarantined is the info tone, the rest neutral.
 const outcomeClass = (row: Row) =>
     row.outcome === 'quarantine'
-        ? 'border-border bg-info-wash text-info'
-        : 'border-border text-foreground';
+        ? 'bg-info-wash text-info'
+        : 'bg-muted text-foreground';
 onMounted(() =>
     // DD-30: a tab chosen from the address is scrolled into view, with its count, on a phone.
     nextTick(() =>
@@ -121,42 +121,68 @@ const outcome = (row: Row) =>
           : row.outcome === 'refuse'
             ? `Refused: ${refuseReasonLabels[row.refuseReason ?? ''] ?? row.refuseReason ?? 'Other'}`
             : '';
-// CL3: kept as one string so the wording stays on one line inside the toolbar card.
-const waitingNote =
-    'Open the case to dispose, quarantine or refuse a return. This list does not check anything. You cannot check a return you recorded.';
 const ownNote = 'You recorded this. Another CA Supervisor must check it.';
 const help = computed(() =>
     checked.value
-        ? `${props.returns.branchName} · Medicine returns checked in ${props.returns.monthLabel ?? 'this month'}, newest first`
-        : `${props.returns.branchName} · Medicine returns waiting for a check, oldest first`,
+        ? `${props.returns.branchName} · ${props.returns.monthLabel ?? 'This month'}, newest first`
+        : `${props.returns.branchName} · Oldest first`,
 );
+// Page review 29/31 (owner, 8 Dec 2026, C): pick a return on the left to see it on the right; the case is where it is checked.
+const selectedId = ref<string | null>(null);
+const selected = computed(
+    () =>
+        props.returns.rows.find((row) => row.publicId === selectedId.value) ??
+        props.returns.rows[0] ??
+        null,
+);
+watch(
+    () => props.returns.rows,
+    () => (selectedId.value = null),
+);
+const pick = (row: Row) => {
+    selectedId.value = row.publicId;
+
+    // Below 1024 px the chosen return's card sits above the list.
+    if (window.matchMedia?.('(max-width: 1023.98px)').matches) {
+        nextTick(() =>
+            document
+                .getElementById('selected-return')
+                ?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }),
+        );
+    }
+};
 </script>
 
 <template>
     <Head title="Returns to check" />
     <main class="flex w-full min-w-0 flex-col gap-4 px-4 py-6 md:px-6">
-        <BackLink
-            href="/dispensary"
-            label="Dispensary"
-            data-testid="returns-back"
-        />
-        <PageHeader title="Returns to check" :description="help" />
-        <OperationalTabs
-            :model-value="view"
-            label="Medicine returns"
-            :tabs="tabs"
-            @update:model-value="(value: string) => go({ view: value })"
-        />
-        <!-- CL3: the medicine filter and the list note in one toolbar card, as on the Dispensary list. -->
+        <PageHeader title="Returns to check" :description="help">
+            <template #back>
+                <BackLink
+                    href="/dispensary"
+                    label="Dispensary"
+                    data-testid="returns-back"
+                />
+            </template>
+        </PageHeader>
+        <!-- Page review 31 (C): the tabs and the medicine filter on one row. -->
         <div
-            class="flex flex-col gap-2 rounded-xl border bg-card p-3 shadow-card"
+            class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
             data-testid="returns-toolbar"
         >
+            <OperationalTabs
+                variant="segmented"
+                :model-value="view"
+                label="Medicine returns"
+                :tabs="tabs"
+                @update:model-value="(value: string) => go({ view: value })"
+            />
             <div
-                class="grid w-full grid-cols-3 gap-1 rounded-full bg-muted p-1 sm:inline-grid sm:w-fit"
+                class="relative grid w-full grid-cols-3 gap-1 rounded-full bg-muted p-1 sm:inline-grid sm:w-fit"
                 role="group"
                 aria-label="Which medicines"
             >
+                <SlidingPill />
                 <button
                     v-for="option in filters"
                     :key="option.value"
@@ -174,13 +200,6 @@ const help = computed(() =>
                     {{ option.label }}
                 </button>
             </div>
-            <p v-if="checked" class="text-xs text-muted-foreground">
-                Returns checked this month. Opening a case shows what was
-                decided.
-            </p>
-            <p v-else class="text-xs text-muted-foreground">
-                {{ waitingNote }}
-            </p>
         </div>
 
         <EmptyState
@@ -194,192 +213,157 @@ const help = computed(() =>
             :description="`No medicine return in ${returns.branchName} is waiting for a check.`"
         />
 
-        <template v-else>
-            <div class="hidden md:block">
-                <OperationalTable
-                    label="Returns to check"
-                    :columns="6"
-                    min-width="900px"
-                >
-                    <template #head>
-                        <tr>
-                            <th scope="col">Medicine</th>
-                            <th scope="col">Patient / Visit</th>
-                            <th scope="col" class="text-right">Qty returned</th>
-                            <th scope="col">Reason / Condition</th>
-                            <th scope="col">Recorded by</th>
-                            <th scope="col" class="text-right">State</th>
-                        </tr>
-                    </template>
-                    <template #body>
-                        <tr
-                            v-for="row in returns.rows"
-                            :key="row.publicId"
-                            data-testid="return-to-check-row"
+        <div
+            v-else
+            class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start"
+        >
+            <div class="flex min-w-0 flex-col gap-3">
+                <ul class="flex flex-col gap-2" aria-label="Returns to check">
+                    <li
+                        v-for="row in returns.rows"
+                        :key="row.publicId"
+                        data-testid="return-to-check-row"
+                    >
+                        <button
+                            type="button"
+                            class="flex w-full flex-col gap-1 rounded-2xl px-4 py-3 text-left text-sm shadow-card focus-visible:ring-3 focus-visible:ring-ring/40 max-lg:min-h-11"
+                            :class="
+                                selected?.publicId === row.publicId
+                                    ? 'row-chosen'
+                                    : 'bg-card'
+                            "
+                            :aria-pressed="selected?.publicId === row.publicId"
+                            @click="pick(row)"
                         >
-                            <td>
+                            <span
+                                class="flex flex-wrap items-center justify-between gap-2"
+                            >
                                 <span
-                                    class="mr-2 font-medium text-foreground"
-                                    >{{ row.medicine }}</span
+                                    class="flex min-w-0 flex-wrap items-center gap-2"
                                 >
-                                <Badge
-                                    v-if="row.controlled"
-                                    variant="outline"
-                                    data-testid="return-controlled"
-                                    >Controlled</Badge
-                                >
-                            </td>
-                            <td>
-                                <span class="block">
-                                    {{ row.patient }}
+                                    <span
+                                        :class="
+                                            selected?.publicId === row.publicId
+                                                ? 'font-semibold'
+                                                : 'font-medium'
+                                        "
+                                        >{{ row.medicine }}</span
+                                    >
+                                    <Badge
+                                        v-if="row.controlled"
+                                        variant="outline"
+                                        data-testid="return-controlled"
+                                        >Controlled</Badge
+                                    >
                                 </span>
                                 <span
-                                    class="block font-mono text-xs text-muted-foreground"
-                                    >{{ row.visitNumber }}</span
+                                    v-if="checked"
+                                    class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium"
+                                    :class="outcomeClass(row)"
+                                    data-testid="return-outcome"
+                                    ><span
+                                        class="size-1.5 rounded-full bg-current"
+                                        aria-hidden="true"
+                                    ></span
+                                    >{{ outcome(row) }}</span
                                 >
-                            </td>
-                            <td
-                                class="text-right whitespace-nowrap tabular-nums"
-                            >
-                                {{ row.quantity }} {{ row.unit }}
-                            </td>
-                            <td>
-                                <span class="block">{{ reason(row) }}</span>
-                                <span
-                                    class="block text-xs text-muted-foreground"
-                                    >{{ condition(row) }}</span
-                                >
-                            </td>
-                            <td>
-                                <span class="block">{{ by(row) }}</span>
-                                <span
-                                    class="block text-xs whitespace-nowrap text-muted-foreground"
-                                    ><span class="sr-only">Recorded </span
-                                    >{{ row.recordedAt }}</span
-                                >
-                            </td>
-                            <td class="text-right">
-                                <div class="flex flex-col items-end gap-1">
-                                    <template v-if="checked">
-                                        <span
-                                            class="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium"
-                                            :class="outcomeClass(row)"
-                                            data-testid="return-outcome"
-                                            ><span
-                                                class="size-1.5 rounded-full bg-current"
-                                                aria-hidden="true"
-                                            ></span
-                                            >{{ outcome(row) }}</span
-                                        >
-                                        <span
-                                            class="text-xs text-muted-foreground"
-                                            >{{ row.checkedAt }} · by
-                                            {{
-                                                row.checkedByMe
-                                                    ? 'you'
-                                                    : row.checkedBy
-                                            }}</span
-                                        >
-                                    </template>
-                                    <template v-else>
-                                        <StatusBadge status="waiting_check" />
-                                    </template>
+                                <span v-else class="flex items-center gap-1.5">
                                     <span
-                                        v-if="row.recordedByMe && !checked"
-                                        class="text-xs text-muted-foreground"
-                                        >{{ ownNote }}</span
+                                        v-if="row.recordedByMe"
+                                        class="rounded-full bg-muted px-2 py-0.5 text-xs font-medium"
+                                        >Yours</span
                                     >
-                                    <ActionLink
-                                        :href="caseLink(row)"
-                                        variant="outline"
-                                        size="sm"
-                                        :aria-label="`Open case for ${row.medicine}, ${row.visitNumber}`"
-                                    >
-                                        Open case
-                                    </ActionLink>
-                                </div>
-                            </td>
-                        </tr>
-                    </template>
-                </OperationalTable>
+                                    <StatusBadge status="waiting_check" />
+                                </span>
+                            </span>
+                            <span
+                                class="text-xs text-muted-foreground tabular-nums"
+                            >
+                                {{ row.quantity }} {{ row.unit }} ·
+                                {{ row.patient }} ·
+                                {{ checked ? row.checkedAt : row.recordedAt }}
+                            </span>
+                        </button>
+                    </li>
+                </ul>
+                <CompactPagination
+                    :current-page="returns.page"
+                    :last-page="returns.lastPage"
+                    :total="returns.total"
+                    @change="(page: number) => visit(page)"
+                />
             </div>
 
-            <ul class="space-y-3 md:hidden" aria-label="Returns to check">
-                <li
-                    v-for="row in returns.rows"
-                    :key="row.publicId"
-                    class="space-y-2 rounded-xl border bg-card p-4 text-sm"
-                    data-testid="return-to-check-card"
+            <section
+                v-if="selected"
+                id="selected-return"
+                class="order-first scroll-mt-4 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-5 shadow-card lg:sticky lg:top-4 lg:order-none dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.30),rgba(0,98,204,0.10))] dark:ring-1 dark:ring-white/5"
+                aria-live="polite"
+                data-testid="selected-return"
+            >
+                <h2 class="text-lg font-semibold">
+                    {{ selected.quantity }} {{ selected.unit }} ·
+                    {{ selected.medicine }}
+                </h2>
+                <Badge v-if="selected.controlled" variant="outline" class="mt-1"
+                    >Controlled</Badge
                 >
-                    <div
-                        class="flex flex-wrap items-start justify-between gap-2"
-                    >
-                        <h2 class="text-sm font-medium">
-                            {{ row.medicine }}
-                            <Badge
-                                v-if="row.controlled"
-                                variant="outline"
-                                class="ml-1"
-                                >Controlled</Badge
-                            >
-                        </h2>
-                        <span
-                            v-if="checked"
-                            class="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium"
-                            :class="outcomeClass(row)"
-                            data-testid="return-outcome-card"
-                            ><span
-                                class="size-1.5 rounded-full bg-current"
-                                aria-hidden="true"
-                            ></span
-                            >{{ outcome(row) }}</span
-                        >
-                        <template v-else>
-                            <StatusBadge status="waiting_check" />
-                        </template>
+                <dl class="mt-4 grid gap-3 text-sm">
+                    <div>
+                        <dt class="text-xs text-muted-foreground">Patient</dt>
+                        <dd>
+                            {{ selected.patient }} ·
+                            <span class="font-mono text-xs">{{
+                                selected.visitNumber
+                            }}</span>
+                        </dd>
                     </div>
-                    <p v-if="checked" class="text-xs text-muted-foreground">
-                        Checked {{ row.checkedAt }} · by
-                        {{ row.checkedByMe ? 'you' : row.checkedBy }}
-                    </p>
-                    <p class="tabular-nums">
-                        Qty returned {{ row.quantity }} {{ row.unit }} ·
-                        {{ reason(row) }}
-                    </p>
-                    <p>
-                        {{ row.patient }} ·
-                        <span class="font-mono text-xs text-muted-foreground">{{
-                            row.visitNumber
-                        }}</span>
-                    </p>
-                    <p class="text-xs text-muted-foreground">
-                        {{ row.recordedAt }} · by
-                        {{ row.recordedByMe ? 'you' : row.recordedBy }} ·
-                        {{ condition(row) }}
-                    </p>
-                    <p
-                        v-if="row.recordedByMe && !checked"
-                        class="text-xs text-muted-foreground"
-                    >
-                        {{ ownNote }}
-                    </p>
-                    <ActionLink
-                        :href="caseLink(row)"
-                        variant="outline"
-                        class="min-h-11 w-full justify-center"
-                        :aria-label="`Open case for ${row.medicine}, ${row.visitNumber}`"
-                    >
-                        Open case
-                    </ActionLink>
-                </li>
-            </ul>
-
-            <CompactPagination
-                :current-page="returns.page"
-                :last-page="returns.lastPage"
-                :total="returns.total"
-                @change="(page: number) => visit(page)"
-            />
-        </template>
+                    <div>
+                        <dt class="text-xs text-muted-foreground">
+                            Why and how it came back
+                        </dt>
+                        <dd>
+                            {{ reason(selected) }} · {{ condition(selected) }}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-muted-foreground">Recorded</dt>
+                        <dd>{{ by(selected) }} · {{ selected.recordedAt }}</dd>
+                    </div>
+                    <div v-if="checked">
+                        <dt class="text-xs text-muted-foreground">Checked</dt>
+                        <dd>
+                            {{ outcome(selected) }} ·
+                            {{
+                                selected.checkedByMe
+                                    ? 'You'
+                                    : selected.checkedBy
+                            }}
+                            · {{ selected.checkedAt }}
+                        </dd>
+                    </div>
+                </dl>
+                <p
+                    v-if="selected.recordedByMe && !checked"
+                    class="mt-4 text-xs text-muted-foreground"
+                >
+                    {{ ownNote }}
+                </p>
+                <ActionLink
+                    :href="caseLink(selected)"
+                    :variant="
+                        checked || selected.recordedByMe ? 'outline' : 'default'
+                    "
+                    class="mt-4 min-h-11 w-full justify-center"
+                    :aria-label="`Open case for ${selected.medicine}, ${selected.visitNumber}`"
+                >
+                    {{
+                        checked || selected.recordedByMe
+                            ? 'Open case'
+                            : 'Open case to check'
+                    }}
+                </ActionLink>
+            </section>
+        </div>
     </main>
 </template>

@@ -1,9 +1,12 @@
 <script setup lang="ts">
 // HR-3b Summary tab (Director, HR Manager): one branch, one week or month, one row per person. On screen only.
+import { ChevronLeft, ChevronRight } from '@lucide/vue';
+import { computed } from 'vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
 import { Label } from '@/components/ui/label';
 import { OperationalSelect } from '@/components/ui/select';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState } from '@/components/ui/state';
 import { OperationalTable } from '@/components/ui/table';
 import { OperationalTabs } from '@/components/ui/tabs';
@@ -13,6 +16,10 @@ import type { SummaryTabData } from './types';
 const props = defineProps<{ data: SummaryTabData }>();
 
 const { visit, branchOptions, periods } = useSummaryTab(props);
+// Page 79 layout C (owner, 8 Dec 2026): two to four branches are pills, more stay a list.
+const branchPills = computed(
+    () => props.data.branches.length > 1 && props.data.branches.length <= 4,
+);
 </script>
 
 <template>
@@ -29,7 +36,31 @@ const { visit, branchOptions, periods } = useSummaryTab(props);
         />
         <template v-else>
             <div class="flex flex-wrap items-end gap-3">
-                <div class="grid gap-1">
+                <div
+                    v-if="branchPills && data.branch"
+                    class="relative inline-flex w-fit max-w-full flex-wrap rounded-full bg-muted p-[3px]"
+                    role="group"
+                    aria-label="Branch"
+                    data-test="summary-branch-pills"
+                >
+                    <SlidingPill remember="hr-attendance-summary-branch" />
+                    <Button
+                        v-for="b in data.branches"
+                        :key="b.id"
+                        variant="ghost"
+                        size="sm"
+                        class="min-h-11 rounded-full sm:min-h-8"
+                        :class="
+                            b.id === data.branch.id
+                                ? 'bg-card text-foreground shadow-card hover:bg-card hover:text-foreground'
+                                : 'text-muted-foreground'
+                        "
+                        :aria-pressed="b.id === data.branch.id"
+                        @click="visit({ branch: b.id })"
+                        >{{ b.name }}</Button
+                    >
+                </div>
+                <div v-else class="grid gap-1">
                     <Label for="summary-branch">Branch</Label>
                     <OperationalSelect
                         id="summary-branch"
@@ -58,16 +89,17 @@ const { visit, branchOptions, periods } = useSummaryTab(props);
                     }}</Label>
                     <div class="flex items-center gap-2">
                         <Button
-                            variant="outline"
-                            class="min-h-11 sm:min-h-9"
+                            variant="ghost"
+                            size="icon"
+                            class="size-11 rounded-full text-primary sm:size-8"
                             :aria-label="
                                 data.period === 'week'
                                     ? 'Previous week'
                                     : 'Previous month'
                             "
                             @click="visit({ date: data.prevDate })"
-                            >‹</Button
-                        >
+                            ><ChevronLeft class="size-4" aria-hidden="true"
+                        /></Button>
                         <DateField
                             id="summary-date"
                             :model-value="data.date ?? ''"
@@ -80,16 +112,17 @@ const { visit, branchOptions, periods } = useSummaryTab(props);
                             :echo="false"
                         />
                         <Button
-                            variant="outline"
-                            class="min-h-11 sm:min-h-9"
+                            variant="ghost"
+                            size="icon"
+                            class="size-11 rounded-full text-primary sm:size-8"
                             :aria-label="
                                 data.period === 'week'
                                     ? 'Next week'
                                     : 'Next month'
                             "
                             @click="visit({ date: data.nextDate })"
-                            >›</Button
-                        >
+                            ><ChevronRight class="size-4" aria-hidden="true"
+                        /></Button>
                     </div>
                 </div>
             </div>

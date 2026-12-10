@@ -10,19 +10,20 @@ const safety = readFileSync(
     'resources/js/pages/Clinical/Partials/AllergyProblemPanel.vue',
     'utf8',
 );
-test('Consultation uses the demo three columns: patient, note with treatment plan, history and documents', () => {
-    assert.ok(show.includes('lg:grid-cols-[minmax(0,55fr)_minmax(0,45fr)]'));
-    assert.ok(show.includes('xl:grid-cols-[300px_minmax(0,1fr)_290px]'));
+// Page review 20 (owner, 8 Dec 2026, layout C): two panes; the work area is pill tabs with a finish bar.
+test('Consultation uses two panes: the patient, then the work area (note, treatment plan, documents, history) as tabs', () => {
+    assert.ok(show.includes('lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]'));
+    assert.ok(show.includes('xl:grid-cols-[300px_minmax(0,1fr)]'));
     assert.doesNotMatch(show, /workspaceTab/);
+    assert.doesNotMatch(show, /data-testid="consultation-right"/);
     const record = show.indexOf('data-testid="consultation-record-column"');
-    const right = show.indexOf('data-testid="consultation-right"');
-    assert.ok(show.indexOf('<TreatmentPlanPanel') > record);
-    assert.ok(show.indexOf('<TreatmentPlanPanel') < right);
-    assert.ok(show.indexOf('ref="treatmentPlanPanelRef"') < right);
-    assert.ok(show.indexOf('<ClinicalHistoryPanel') > right);
-    assert.ok(show.includes('data-testid="consultation-my-queue"'));
+    const work = show.indexOf('data-testid="consultation-work-card"');
+    assert.ok(work > record);
+    assert.ok(show.indexOf('<TreatmentPlanPanel') > work);
+    assert.ok(show.indexOf('ref="treatmentPlanPanelRef"') > work);
+    assert.ok(show.indexOf('<ClinicalHistoryPanel') > work);
     assert.ok(show.includes('data-testid="consultation-documents"'));
-    assert.ok(show.indexOf('Clinical Note') < right);
+    assert.ok(show.indexOf('Clinical note') > work);
     assert.ok(
         treatment.includes('data-testid="consultation-treatment-actions"'),
     );
@@ -30,7 +31,7 @@ test('Consultation uses the demo three columns: patient, note with treatment pla
         treatment.indexOf('data-testid="consultation-treatment-actions"'),
         treatment.indexOf('<Dialog v-model:open="sendOpen">'),
     );
-    assert.ok(actions.includes('Complete Consultation'));
+    assert.ok(!actions.includes('Complete Consultation'));
     assert.ok(actions.includes('Save Treatment Plan'));
     assert.ok(treatment.includes('max-h-[calc(100dvh-15rem)]'));
     assert.doesNotMatch(show, /hidden lg:block/);
@@ -155,13 +156,14 @@ test('Yezza grid aligns patient halves and groups the full record into one card'
     assert.ok(safety.includes('sm:grid-cols-[minmax(0,11fr)_minmax(0,9fr)]'));
     assert.ok(safety.includes('sm:items-stretch'));
     assert.ok(safety.includes('sm:border-l'));
-    assert.ok(show.includes('Queue No:'));
+    // Page review 20: the queue number shows once, in the header chip.
+    assert.ok(!show.includes('Queue No:'));
     const card = show.slice(
         show.indexOf('data-testid="consultation-record-card"'),
         show.indexOf('</form>'),
     );
 
-    for (const label of ['Visit note', 'Clinical Note', 'Diagnoses']) {
+    for (const label of ['Visit note', 'Clinical note', 'Diagnoses']) {
         assert.ok(card.includes(label));
     }
 

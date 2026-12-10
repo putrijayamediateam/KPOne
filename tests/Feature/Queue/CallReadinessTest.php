@@ -15,6 +15,7 @@ use App\Domain\Queue\Readiness\CallHoldProjection;
 use App\Domain\Queue\Readiness\CallHoldService;
 use App\Domain\Queue\Services\OtcQueueService;
 use App\Domain\Queue\Services\QueueEntryService;
+use App\Domain\Visit\Models\Panel;
 use App\Domain\Visit\Models\Visit;
 use App\Domain\Visit\Services\VisitAdministrationService;
 use App\Models\User;
@@ -93,6 +94,42 @@ class CallReadinessTest extends QueueTestCase
         $this->assertStringNotContainsString($visit->patient->full_name, $audit->metadata);
         $this->selectBranch($doctor);
         $this->assertSame('serving', app(QueueEntryService::class)->call($doctor, $visit, $call)->status);
+    }
+
+    public function test_clearing_can_save_the_panel_note_with_version_check_retry_and_values_free_audit(): void
+    {
+        $ca = $this->actor('ca');
+        $panel = Panel::factory()->create(['organisation_id' => $this->organisation->id]);
+        $visit = $this->consultationVisit($ca, $this->doctor(), ['coverage_type' => 'panel', 'panel_id' => $panel->id, 'coverage_member_reference' => 'SYNTH-REF']);
+        $queue = $this->send($ca, $visit);
+        $flag = $this->set($ca, $visit, $queue);
+        $visit->refresh();
+        $clear = fn (array $extra) => app(CallHoldService::class)->change($ca, $visit, $this->input($queue->fresh(), ['call_hold_id' => $flag['id'], 'lock_version' => $flag['lockVersion'], ...$extra]), true);
+        $this->invalid(fn () => $clear(['panel_note' => 'Balance RM 120', 'visit_lock_version' => $visit->lock_version + 1]), 'The visit has changed');
+        $this->invalid(fn () => $clear(['panel_note' => 'Balance RM 120']), 'visit lock version');
+        $this->assertNull($visit->fresh()->coverage_panel_note);
+        $input = $this->input($queue->fresh(), ['call_hold_id' => $flag['id'], 'lock_version' => $flag['lockVersion'], 'panel_note' => '  Balance RM 120  ', 'visit_lock_version' => $visit->lock_version]);
+        $this->assertSame('cleared', app(CallHoldService::class)->change($ca, $visit, $input, true)['state']);
+        $saved = $visit->fresh();
+        $this->assertSame('Balance RM 120', $saved->coverage_panel_note);
+        $this->assertSame($visit->lock_version + 1, $saved->lock_version);
+        $this->assertSame('cleared', app(CallHoldService::class)->change($ca, $visit, $input, true)['state']);
+        $this->assertSame($saved->lock_version, $visit->fresh()->lock_version);
+        $audit = DB::table('audit_logs')->where('event', 'visit.details.updated')->where('subject_id', $visit->id)->sole();
+        $this->assertStringNotContainsString('RM 120', $audit->metadata);
+        $this->assertSame(['coverage_panel_note'], json_decode($audit->metadata, true, flags: JSON_THROW_ON_ERROR)['sensitive_fields_changed']);
+    }
+
+    public function test_a_panel_note_is_refused_when_setting_and_on_a_self_pay_visit(): void
+    {
+        $ca = $this->actor('ca');
+        $visit = $this->consultationVisit($ca, $this->doctor());
+        $queue = $this->send($ca, $visit);
+        $this->selectBranch($ca);
+        $this->invalid(fn () => app(CallHoldService::class)->change($ca, $visit, $this->input($queue, ['reason_code' => 'awaiting_panel_confirmation', 'panel_note' => 'x']), false), 'panel note');
+        $flag = $this->set($ca, $visit, $queue);
+        $this->invalid(fn () => app(CallHoldService::class)->change($ca, $visit, $this->input($queue->fresh(), ['call_hold_id' => $flag['id'], 'lock_version' => $flag['lockVersion'], 'panel_note' => 'x', 'visit_lock_version' => $visit->fresh()->lock_version]), true), 'Only a Panel visit');
+        $this->assertSame('active', DB::table('queue_call_holds')->where('id', $flag['id'])->value('state'));
     }
 
     public function test_retries_conflicts_stale_flag_version_double_set_and_non_waiting_are_refused(): void

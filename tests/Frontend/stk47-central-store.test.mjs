@@ -22,7 +22,8 @@ test('STK-47: "This week" comes first, then the three views as tabs', () => {
     for (const label of [
         "label: 'Store stock'",
         "label: 'Branch stock'",
-        "label: 'Requests to the store'",
+        // Page 50 (owner pick B, 9 Dec 2026, assertion change approved): the tab reads "Requests".
+        "label: 'Requests'",
     ]) {
         assert.ok(page.includes(label), label);
     }
@@ -49,13 +50,15 @@ test('STK-47: no cost or value on the page', () => {
     assert.doesNotMatch(code, /\bRM\b|valuation/i);
 });
 
-test('STK-47: branch stock is a matrix from 1024 px with cards below, and "Below level" in words', () => {
-    assert.match(page, /<div class="hidden lg:block">/);
-    assert.match(page, /class="space-y-3 lg:hidden" aria-label="Branch stock"/);
+// Page 50 (owner pick B, 9 Dec 2026, assertion change approved): store and branch stock are one line a medicine
+// instead of a 1024 px matrix with cards below; each branch reads "388 of level 350".
+test('STK-47: branch stock is one line a medicine, each branch against its level, and "Below level" in words', () => {
+    assert.match(page, /<ul class="text-sm" aria-label="Branch stock">/);
+    assert.match(page, /<ul class="text-sm" aria-label="Store stock">/);
     assert.match(page, /label="Below level"/);
     assert.match(
         page,
-        /`\$\{trimQuantity\(cell\.usable\)\} of \$\{trimQuantity\(cell\.level\)\}`/,
+        /`\$\{trimQuantity\(cell\.usable\)\} of level \$\{trimQuantity\(cell\.level\)\}`/,
     );
 });
 
@@ -64,14 +67,19 @@ test('STK-47: requests to the store are links only, grouped by branch', () => {
         page.indexOf('aria-label="Requests to the store"'),
     );
     assert.match(requests, /v-for="group in store\.requests"/);
-    assert.match(requests, /variant="outline"[\s\S]*?>Open<\/ActionLink/);
+    // Page 50 (owner pick B, 9 Dec 2026, assertion change approved): the whole row opens the request.
+    assert.match(requests, /<Link\s+:href="row\.href"/);
     assert.doesNotMatch(page, /router\.post/);
     assert.doesNotMatch(page, /stock-requests/);
 });
 
 test('STK-60: the request-day sheet has weekday radios, the sentence and one Save', () => {
     assert.match(page, /Request day: \{\{ store\.requestDay\.name \}\}/);
-    assert.match(page, /v-if="store\.canChangeDay" #actions/);
+    // Page 50 (owner pick C, 8 Dec 2026): Change sits on the request-day tile in the blue card, not in the header.
+    assert.match(
+        page,
+        /v-if="store\.canChangeDay"[\s\S]{0,200}data-testid="central-store-change-day"/,
+    );
     assert.match(page, /type="radio"\s+name="request_weekday"/);
     assert.match(
         page,
@@ -103,14 +111,24 @@ test('STK-60: the off-day warning is a warning wash at the top of the request fo
 
 test('STK-60: the reminder shows in info tone with one outline link on Inventory and My day', () => {
     for (const source of [inventory, myDay]) {
-        assert.match(source, /border-info\/25 bg-info-wash/);
         assert.match(source, />Start a store request<\/(Button|Link)/);
         assert.match(source, /<Info/);
     }
 
+    assert.match(myDay, /border-info\/25 bg-info-wash/);
+    // Page 44 (owner pick C, 8 Dec 2026): on the Stock page the reminder is a line inside the blue card.
+    assert.match(
+        inventory,
+        /data-testid="stock-hero"[\s\S]*data-testid="store-request-reminder"/,
+    );
+
     assert.match(inventory, /v-if="storeDay\?\.reminder"/);
-    // On Inventory itself the button opens the request form in the panel; My day links to it.
-    assert.match(inventory, /@click="operationsPanel\?\.openStoreRequest\(\)"/);
+    // On Inventory itself the button opens the Transfers section and the request form in the panel; My day links to it.
+    assert.match(inventory, /@click="startStoreRequest"/);
+    assert.match(
+        inventory,
+        /section\.value = 'transfers';\s+void nextTick\(\(\) => operationsPanel\.value\?\.openStoreRequest\(\)\);/,
+    );
     assert.match(panel, /defineExpose\(\{ openStoreRequest \}\);/);
     assert.match(myDay, /v-if="storeReminder"/);
     // The CA Supervisor's My day home is the RoleHome frame, so the reminder sits there.

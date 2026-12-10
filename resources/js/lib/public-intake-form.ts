@@ -19,6 +19,7 @@ export type IntakeFormValues = {
     identifier_type: string;
     identifier_value: string;
     identifier_issuing_country_code: string;
+    sex?: string;
     visit_kind?: string;
     visit_purpose: string;
     chief_complaint: string;
@@ -171,6 +172,14 @@ export const validateIntakeStep = (
             );
         }
 
+        // The form starts with no sex chosen (page review, 7 Dec 2026); the server accepts only these four.
+        if (
+            form.sex !== undefined &&
+            !['female', 'male', 'indeterminate', 'unknown'].includes(form.sex)
+        ) {
+            add('sex', 'Sila pilih jantina.');
+        }
+
         if (
             !filled(form.mobile_phone) &&
             !(dateOfBirth && ageOn(dateOfBirth, options.today) < 18)
@@ -193,7 +202,7 @@ export const validateIntakeStep = (
         ) {
             add(
                 'identifier_value',
-                'Kod negara pengeluar passport mesti 2 huruf, contoh MY.',
+                'Kod negara pengeluar pasport mesti 2 huruf, contoh MY.',
             );
         }
 
@@ -299,12 +308,12 @@ const SEX_LABELS: Record<string, string> = {
     unknown: 'Tidak pasti',
 };
 
-const PURPOSE_LABELS: Record<string, string> = {
+export const PURPOSE_LABELS: Record<string, string> = {
     doctor_illness: 'Jumpa doktor / sakit',
     pregnancy_check: 'Pemeriksaan kehamilan',
-    scan: 'Scan',
+    scan: 'Imbasan',
     vaccination: 'Vaksin',
-    medical_checkup: 'Medical check-up',
+    medical_checkup: 'Pemeriksaan kesihatan',
     procedure: 'Prosedur',
     other: 'Lain-lain',
 };
@@ -332,7 +341,17 @@ export const reviewRows = (
             step: 1,
         },
         { label: 'Nama penuh', value: text(form.full_name), step: 2 },
-        { label: 'Tarikh lahir', value: text(form.date_of_birth), step: 2 },
+        {
+            label: 'Tarikh lahir',
+            // Shown as the patient typed it, dd/mm/yyyy, not the stored yyyy-mm-dd.
+            value: text(
+                form.date_of_birth.replace(
+                    /^(\d{4})-(\d{2})-(\d{2})$/,
+                    '$3/$2/$1',
+                ),
+            ),
+            step: 2,
+        },
         {
             label: 'Kewarganegaraan',
             value: text(form.nationality_code ?? ''),

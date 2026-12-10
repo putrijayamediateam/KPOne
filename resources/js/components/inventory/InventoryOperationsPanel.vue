@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router, useRemember } from '@inertiajs/vue3';
-import { AlertTriangle, Boxes } from '@lucide/vue';
+import { AlertTriangle, Boxes, Check } from '@lucide/vue';
 import {
     computed,
     nextTick,
@@ -30,13 +30,15 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { StatusBadge } from '@/components/ui/status';
+import { OperationalTabs } from '@/components/ui/tabs';
 import {
     purchaseOrderActionAllowed,
     stockRequestActionAllowed,
 } from '@/lib/inventory-operation-transitions';
 import { requestJson } from '@/lib/json-client';
-import { formatDate, formatStatusLabel } from '@/lib/presentation';
+import { formatDate } from '@/lib/presentation';
 import { formatRinggit, trimQuantity } from '@/lib/supplier-terms';
 import { transferDifferenceKindLabels } from '@/lib/transfer-receipt';
 import type {
@@ -74,7 +76,11 @@ const props = defineProps<{
     storeDay?: StoreRequestDay | null;
     // STK-47: the Central store link, for warehouse holders only (the server checks too).
     canViewCentralStore?: boolean;
+    // Owner, 8 Dec 2026 (page 44): the Stock page shows these blocks under its section pills. Without it, all show.
+    section?: 'receive' | 'transfers';
 }>();
+const shows = (part: 'receive' | 'transfers') =>
+    props.section === undefined || props.section === part;
 const deliveryReferences = reactive<Record<string, string>>({});
 const busy = ref(false);
 const operationError = ref<string | null>(null);
@@ -402,13 +408,92 @@ const lineQuantity = (value: string | null | undefined, unit?: string) =>
     `${trimQuantity(value ?? '0')}${unit ? ` ${unit}` : ''}`;
 // Clean Look stage 3: the list picks the order or transfer shown beside it. Every row stays mounted (v-show), so
 // typed receipt and dispatch fields survive switching between rows.
+// Owner pick B, 9 Dec 2026 (page 44): Receive and order splits into pill tabs, so the next job is the first thing seen.
+type ReceiveTab =
+    'to_receive' | 'waiting' | 'received' | 'problems' | 'reorder';
+const receiveGroups: Record<string, ReceiveTab> = {
+    approved: 'to_receive',
+    partially_received: 'to_receive',
+    draft: 'waiting',
+    submitted: 'waiting',
+};
+const receiveGroup = (row: DocumentRow): ReceiveTab =>
+    receiveGroups[row.status] ?? 'received';
+const ordersIn = (tab: ReceiveTab) =>
+    props.operations.purchaseOrders.filter((row) => receiveGroup(row) === tab);
+const receiveTab = ref<ReceiveTab>(
+    ordersIn('to_receive').length === 0 && ordersIn('waiting').length > 0
+        ? 'waiting'
+        : 'to_receive',
+);
+const receiveTabs = computed(() => [
+    {
+        value: 'to_receive',
+        label: 'To receive',
+        count: ordersIn('to_receive').length,
+    },
+    ...(ordersIn('waiting').length > 0
+        ? [
+              {
+                  value: 'waiting',
+                  label: 'Waiting for approval',
+                  count: ordersIn('waiting').length,
+              },
+          ]
+        : []),
+    {
+        value: 'received',
+        label: 'Received',
+        count: ordersIn('received').length,
+    },
+    { value: 'problems', label: 'Delivery problems' },
+    {
+        value: 'reorder',
+        label: 'Reorder levels',
+        count: props.operations.lowStock.length,
+    },
+]);
+const listedPurchaseOrders = computed(() => ordersIn(receiveTab.value));
+const showsOrders = computed(() =>
+    ['to_receive', 'waiting', 'received'].includes(receiveTab.value),
+);
+// The order's journey: each step is done once the status has passed it; the first step not done is the current one.
+const journeySteps = [
+    { label: 'Ordered', doneFrom: ['submitted'] },
+    { label: 'Approved', doneFrom: ['approved'] },
+    { label: 'Delivered', doneFrom: ['partially_received'] },
+    { label: 'In stock', doneFrom: ['fully_received', 'closed'] },
+];
+const journeyOrder = [
+    'draft',
+    'submitted',
+    'approved',
+    'partially_received',
+    'fully_received',
+    'closed',
+];
+const purchaseOrderJourney = (row: DocumentRow) => {
+    const at = journeyOrder.indexOf(row.status);
+    const steps = journeySteps.map((step) => ({
+        label: step.label,
+        done:
+            at >=
+            Math.min(...step.doneFrom.map((s) => journeyOrder.indexOf(s))),
+    }));
+    const current = steps.findIndex((step) => !step.done);
+
+    return steps.map((step, index) => ({
+        ...step,
+        current: index === current,
+    }));
+};
 const pickedPurchaseOrderId = ref<string | null>(null);
 const selectedPurchaseOrderId = computed(
     () =>
-        props.operations.purchaseOrders.find(
+        listedPurchaseOrders.value.find(
             (row) => row.publicId === pickedPurchaseOrderId.value,
         )?.publicId ??
-        props.operations.purchaseOrders[0]?.publicId ??
+        listedPurchaseOrders.value[0]?.publicId ??
         null,
 );
 const pickedStockRequestId = ref<string | null>(null);
@@ -420,23 +505,6 @@ const selectedStockRequestId = computed(
         props.operations.stockRequests[0]?.publicId ??
         null,
 );
-// CL3: counts per order status for the strip above the list, worked out in the browser from the listed orders.
-const purchaseOrderStrip = computed(() => {
-    const tiles = new Map<
-        string,
-        { status: string; label: string; count: number }
-    >();
-
-    for (const row of props.operations.purchaseOrders) {
-        const label =
-            purchaseOrderStatusLabel(row) ?? formatStatusLabel(row.status);
-        const tile = tiles.get(label) ?? { status: label, label, count: 0 };
-        tile.count++;
-        tiles.set(label, tile);
-    }
-
-    return [...tiles.values()].slice(0, 4);
-});
 // CL3: the preview marks a sheet that is not yet an order, with the same words as the PO print.
 const orderStatuses = [
     'approved',
@@ -1090,13 +1158,18 @@ const saveReorder = () =>
 
 <template>
     <section class="space-y-4" aria-labelledby="inventory-operations-title">
-        <div>
+        <div :class="section !== undefined && 'sr-only'">
             <h2 id="inventory-operations-title" class="text-lg font-semibold">
-                Inventory Operations
+                {{
+                    section === 'transfers'
+                        ? 'Transfers'
+                        : section === 'receive'
+                          ? 'Receive and order'
+                          : 'Inventory operations'
+                }}
             </h2>
             <p class="text-sm text-muted-foreground">
-                Procurement, branch transfers and controlled stock corrections.
-                Posted movements remain read-only.
+                Posted movements can't be changed.
             </p>
         </div>
 
@@ -1114,9 +1187,10 @@ const saveReorder = () =>
 
         <div
             v-if="operations.permissions.manageSuppliers"
-            class="rounded-xl border bg-card p-4"
+            v-show="shows('receive')"
+            class="rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
         >
-            <h3 class="font-semibold">Supplier Management</h3>
+            <h3 class="font-semibold">Suppliers</h3>
             <form
                 class="mt-3 grid gap-3 md:grid-cols-[180px_1fr_auto]"
                 @submit.prevent="createSupplier"
@@ -1162,6 +1236,7 @@ const saveReorder = () =>
 
         <div class="flex min-w-0 flex-col gap-4">
             <section
+                v-show="shows('receive')"
                 class="grid min-w-0 items-start gap-x-4 gap-y-3 rounded-[26px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04] lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_300px]"
                 data-testid="po-layout"
             >
@@ -1169,7 +1244,7 @@ const saveReorder = () =>
                     class="col-span-full flex flex-wrap items-center justify-between gap-2"
                 >
                     <h3 class="text-[17px] font-semibold tracking-tight">
-                        Purchase Orders & Receiving
+                        Purchase orders and receiving
                     </h3>
                     <div
                         v-if="operations.permissions.createPurchaseOrders"
@@ -1192,38 +1267,23 @@ const saveReorder = () =>
                         >
                     </div>
                 </div>
-                <dl
-                    v-if="purchaseOrderStrip.length"
-                    class="col-span-full grid grid-cols-2 gap-2.5 sm:grid-cols-4"
-                    data-testid="po-strip"
-                >
-                    <div
-                        v-for="(tile, tileIndex) in purchaseOrderStrip"
-                        :key="tile.status"
-                        class="flex flex-col-reverse justify-end rounded-[18px] px-3.5 py-2.5"
-                        :class="
-                            tileIndex === 0
-                                ? 'bg-gradient-to-br from-[#2f8cff] to-[#0a56d1] text-white [&_dt]:text-white/85'
-                                : 'bg-card-quiet'
-                        "
-                    >
-                        <dt class="text-[12.5px] text-muted-foreground">
-                            {{ tile.label }}
-                        </dt>
-                        <dd
-                            class="text-lg font-semibold tracking-tight tabular-nums"
-                        >
-                            {{ tile.count }}
-                        </dd>
-                    </div>
-                </dl>
+                <OperationalTabs
+                    v-model="receiveTab"
+                    class="col-span-full"
+                    variant="pill"
+                    wrap
+                    label="Receive and order"
+                    :tabs="receiveTabs"
+                    data-testid="receive-tabs"
+                />
                 <ul
-                    v-if="operations.purchaseOrders.length"
+                    v-if="listedPurchaseOrders.length"
+                    v-show="showsOrders"
                     class="flex min-w-0 flex-col gap-0.5 rounded-[22px] bg-card-quiet p-1.5 lg:row-span-2 xl:row-span-1"
                     aria-label="Purchase Orders"
                 >
                     <li
-                        v-for="row in operations.purchaseOrders"
+                        v-for="row in listedPurchaseOrders"
                         :key="`po-pick-${row.publicId}`"
                     >
                         <button
@@ -1257,9 +1317,24 @@ const saveReorder = () =>
                         </button>
                     </li>
                 </ul>
+                <p
+                    v-else-if="showsOrders"
+                    class="col-span-full rounded-[18px] bg-card-quiet px-4 py-6 text-center text-sm text-muted-foreground"
+                    data-testid="receive-empty"
+                >
+                    {{
+                        receiveTab === 'to_receive'
+                            ? 'Nothing to receive. An order shows here once it is approved.'
+                            : receiveTab === 'waiting'
+                              ? 'No order is waiting for approval.'
+                              : 'No received orders yet.'
+                    }}
+                </p>
                 <article
                     v-for="row in operations.purchaseOrders"
-                    v-show="selectedPurchaseOrderId === row.publicId"
+                    v-show="
+                        showsOrders && selectedPurchaseOrderId === row.publicId
+                    "
                     :key="row.publicId"
                     class="min-w-0 space-y-2 rounded-[22px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
                 >
@@ -1275,6 +1350,57 @@ const saveReorder = () =>
                     <p class="text-[12.5px] text-muted-foreground">
                         {{ row.supplier }} → {{ row.destination }}
                     </p>
+                    <ol
+                        v-if="row.status !== 'cancelled'"
+                        class="flex flex-wrap items-center gap-x-1.5 gap-y-2 py-1 text-[13px]"
+                        aria-label="Order progress"
+                        data-testid="po-journey"
+                    >
+                        <li
+                            v-for="(step, stepIndex) in purchaseOrderJourney(
+                                row,
+                            )"
+                            :key="step.label"
+                            class="flex items-center gap-1.5"
+                            :aria-current="step.current ? 'step' : undefined"
+                        >
+                            <span
+                                class="inline-flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold"
+                                :class="
+                                    step.done
+                                        ? 'bg-primary text-primary-foreground'
+                                        : step.current
+                                          ? 'bg-info-wash text-info ring-1 ring-info/40'
+                                          : 'bg-muted text-muted-foreground'
+                                "
+                                aria-hidden="true"
+                                ><Check
+                                    v-if="step.done"
+                                    class="size-3"
+                                /><template v-else>{{
+                                    stepIndex + 1
+                                }}</template></span
+                            ><span
+                                :class="
+                                    step.done || step.current
+                                        ? 'text-foreground'
+                                        : 'text-muted-foreground'
+                                "
+                                >{{ step.label
+                                }}<span class="sr-only">{{
+                                    step.done
+                                        ? ', done'
+                                        : step.current
+                                          ? ', next'
+                                          : ''
+                                }}</span></span
+                            ><span
+                                v-if="stepIndex < 3"
+                                class="mx-1 h-px w-5 bg-border"
+                                aria-hidden="true"
+                            />
+                        </li>
+                    </ol>
                     <p
                         v-if="row.fromRequest"
                         class="text-sm text-muted-foreground"
@@ -1517,7 +1643,9 @@ const saveReorder = () =>
                 </article>
                 <aside
                     v-for="row in operations.purchaseOrders"
-                    v-show="selectedPurchaseOrderId === row.publicId"
+                    v-show="
+                        showsOrders && selectedPurchaseOrderId === row.publicId
+                    "
                     :key="`po-actions-${row.publicId}`"
                     class="flex min-w-0 flex-col gap-3 lg:col-start-2 xl:col-start-auto"
                     :aria-label="`${row.number} actions`"
@@ -1931,6 +2059,7 @@ const saveReorder = () =>
                     </DialogContent>
                 </Dialog>
                 <ReceivingReviews
+                    v-show="receiveTab === 'problems'"
                     class="col-span-full"
                     :branch-id="operations.expectedBranchId"
                     :nonce="receiptMemoryContext.sessionNonce"
@@ -1938,13 +2067,14 @@ const saveReorder = () =>
             </section>
 
             <section
+                v-show="shows('transfers')"
                 class="grid min-w-0 items-start gap-x-4 gap-y-3 rounded-xl bg-card p-4 shadow-card lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_300px]"
                 data-testid="transfer-layout"
             >
                 <h3
                     class="col-span-full text-[17px] font-semibold tracking-tight"
                 >
-                    Stock Requests & Transfers
+                    Stock requests and transfers
                 </h3>
                 <div
                     class="col-span-full grid grid-cols-3 gap-2"
@@ -1967,20 +2097,21 @@ const saveReorder = () =>
                     class="col-span-full flex flex-wrap items-center justify-between gap-2"
                 >
                     <div
-                        class="flex flex-wrap gap-1"
+                        class="relative inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full bg-muted p-1"
                         role="group"
                         aria-label="Filter transfers"
                     >
+                        <SlidingPill />
                         <button
                             v-for="tab in transferTabs"
                             :key="tab.key"
                             type="button"
                             :aria-pressed="transferTab === tab.key"
-                            class="min-h-11 rounded-full px-3.5 text-[13px] whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                            class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
                             :class="
                                 transferTab === tab.key
-                                    ? 'bg-card font-semibold text-foreground shadow-[inset_0_0_0_1.5px_currentColor]'
-                                    : 'bg-muted text-foreground/80 hover:bg-accent'
+                                    ? 'font-semibold text-foreground'
+                                    : ''
                             "
                             @click="transferTab = tab.key"
                         >
@@ -2357,8 +2488,17 @@ const saveReorder = () =>
             </section>
         </div>
 
-        <div class="grid gap-4 xl:grid-cols-3">
-            <section class="space-y-3 rounded-xl border bg-card p-4">
+        <div
+            v-show="
+                shows('receive') &&
+                (receiveTab === 'received' || receiveTab === 'reorder')
+            "
+            class="grid gap-4 lg:grid-cols-2"
+        >
+            <section
+                v-show="receiveTab === 'received'"
+                class="space-y-3 rounded-xl border bg-card p-4"
+            >
                 <h3 class="font-semibold">Stocktake</h3>
                 <p class="text-sm text-muted-foreground">
                     Legacy stocktake and manual adjustment are read-only. Use
@@ -2398,8 +2538,11 @@ const saveReorder = () =>
                 </article>
             </section>
 
-            <section class="space-y-3 rounded-xl border bg-card p-4">
-                <h3 class="font-semibold">Manual Adjustment</h3>
+            <section
+                v-show="receiveTab === 'received'"
+                class="space-y-3 rounded-xl border bg-card p-4"
+            >
+                <h3 class="font-semibold">Manual adjustment</h3>
                 <p class="text-sm text-muted-foreground">
                     Read-only legacy history. New changes require governed
                     approval.
@@ -2423,11 +2566,19 @@ const saveReorder = () =>
                 </p>
             </section>
 
-            <section class="space-y-3 rounded-xl border bg-card p-4">
-                <h3 class="font-semibold">Reorder Visibility</h3>
+            <section
+                v-show="receiveTab === 'reorder'"
+                class="grid gap-x-6 gap-y-3 rounded-[26px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04] lg:col-span-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"
+                data-testid="reorder-levels"
+            >
+                <h3
+                    class="col-span-full text-[17px] font-semibold tracking-tight"
+                >
+                    Reorder levels
+                </h3>
                 <form
                     v-if="operations.permissions.manageReorder"
-                    class="space-y-2"
+                    class="space-y-2 self-start rounded-[18px] bg-card-quiet p-3"
                     @submit.prevent="saveReorder"
                 >
                     <InventorySearchSelect
@@ -2483,46 +2634,52 @@ const saveReorder = () =>
                         >Save level</Button
                     >
                 </form>
-                <p class="text-xs text-muted-foreground">
-                    Up to 100 low-stock entries and 100 near-expiry batches are
-                    shown. Use the Stock and Batches tabs to search the full
-                    inventory.
-                </p>
-                <p
-                    v-if="operations.lowStock.length === 0"
-                    class="text-sm text-muted-foreground"
-                >
-                    No SKU is at or below its reorder level.
-                </p>
-                <div
-                    v-for="row in operations.lowStock"
-                    :key="`${row.location}-${row.sku}`"
-                    class="rounded-xl border border-warning/25 bg-warning-wash p-2 text-sm text-warning"
-                >
-                    <strong>{{ row.sku }}</strong> ·
-                    {{ row.availableQuantity }} available /
-                    {{ row.reorderLevel }} reorder
-                    <template v-if="row.maxLevel !== null">
-                        · max {{ row.maxLevel }}
-                    </template>
-                </div>
-                <h4 class="pt-2 text-sm font-semibold">Expiring in 90 days</h4>
-                <p
-                    v-if="operations.expiringBatches.length === 0"
-                    class="text-sm text-muted-foreground"
-                >
-                    No available branch batch is nearing expiry.
-                </p>
-                <div
-                    v-for="row in operations.expiringBatches"
-                    :key="`${row.sku}-${row.batch}-${row.location}`"
-                    class="space-y-1 rounded-xl border bg-card-quiet p-2 text-xs break-words whitespace-normal"
-                >
-                    {{ row.sku }} · {{ row.batch }} · {{ row.expiryDate }}
-                    <span class="block break-words whitespace-normal">
-                        Location: {{ row.location }} · {{ row.quantity }} in
-                        stock
-                    </span>
+                <div class="min-w-0 space-y-2">
+                    <p class="text-xs text-muted-foreground">
+                        Up to 100 low-stock entries and 100 near-expiry batches
+                        are shown. Use the Stock and Batches tabs to search the
+                        full inventory.
+                    </p>
+                    <p
+                        v-if="operations.lowStock.length === 0"
+                        class="text-sm text-muted-foreground"
+                    >
+                        No SKU is at or below its reorder level.
+                    </p>
+                    <div
+                        v-for="row in operations.lowStock"
+                        :key="`${row.location}-${row.sku}`"
+                        class="rounded-xl border border-warning/25 bg-warning-wash p-2 text-sm text-warning"
+                    >
+                        <strong>{{ row.sku }}</strong> ·
+                        {{ lineQuantity(row.availableQuantity) }} left · reorder
+                        at
+                        {{ lineQuantity(row.reorderLevel) }}
+                        <template v-if="row.maxLevel !== null">
+                            · fill up to {{ lineQuantity(row.maxLevel) }}
+                        </template>
+                    </div>
+                    <h4 class="pt-2 text-sm font-semibold">
+                        Expiring in 90 days
+                    </h4>
+                    <p
+                        v-if="operations.expiringBatches.length === 0"
+                        class="text-sm text-muted-foreground"
+                    >
+                        No available branch batch is nearing expiry.
+                    </p>
+                    <div
+                        v-for="row in operations.expiringBatches"
+                        :key="`${row.sku}-${row.batch}-${row.location}`"
+                        class="space-y-1 rounded-xl border bg-card-quiet p-2 text-xs break-words whitespace-normal"
+                    >
+                        {{ row.sku }} · {{ row.batch }} · expires
+                        {{ formatDate(row.expiryDate) }}
+                        <span class="block break-words whitespace-normal">
+                            Location: {{ row.location }} ·
+                            {{ lineQuantity(row.quantity) }} in stock
+                        </span>
+                    </div>
                 </div>
             </section>
         </div>

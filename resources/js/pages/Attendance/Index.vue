@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { Head, router, usePage } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
+import BackLink from '@/components/BackLink.vue';
+import HelpfulInfo from '@/components/billing/HelpfulInfo.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -9,6 +11,10 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
+import { EmptyState } from '@/components/ui/state';
+import { StatusBadge } from '@/components/ui/status';
+import { openRow } from '@/composables/useRowLink';
 import { formatDateTime } from '@/lib/presentation';
 
 type Document = {
@@ -50,8 +56,15 @@ const props = defineProps<{
         page: number;
         hasMore: boolean;
     };
+    // Page review 20 (owner, 8 Dec 2026, build A): shown inside the consultation's Documents tab.
+    embedded?: boolean;
 }>();
 const page = usePage();
+// Inside the consultation this page reloads only its own history and the consultation, so the doctor's note draft stays.
+const reload = () =>
+    props.embedded
+        ? router.reload({ only: ['clinical', 'attendance'] })
+        : router.reload();
 const endpoint = `/visits/${props.attendance.visitNumber}/attendance`;
 const source = ref<Source | null>(null);
 const preview = ref<Snapshot | null>(null);
@@ -193,10 +206,28 @@ async function issue() {
 
     if (result) {
         clear();
-        router.reload();
+        reload();
     }
 }
 const voiding = ref<Document | null>(null);
+// Page review 80 (owner, 8 Dec 2026, layout C): the current letter sits on top, earlier versions below.
+const current = computed(
+    () =>
+        props.attendance.documents.find((doc) => doc.status === 'current') ??
+        null,
+);
+const earlier = computed(() =>
+    props.attendance.documents.filter((doc) => doc !== current.value),
+);
+const issuedAt = (doc: Document) =>
+    formatDateTime(doc.issuedAt, props.attendance.timezone);
+const helpAbout =
+    'Own attendance documents only. It confirms attendance on a date only; it is not a medical certificate.';
+const helpTips = [
+    'Doctor-approved EN/BM wording.',
+    'Pre-signature evidence only; wet-sign paper and retain a signed duplicate. No charge.',
+    'Each attendance has its own chain; voiding closes that chain.',
+];
 watch(
     () => page.props.branchContext?.active?.id,
     () => {
@@ -223,39 +254,45 @@ async function voidAttendance() {
     if (result) {
         voiding.value = null;
         clear();
-        router.reload();
+        reload();
     }
 }
 </script>
 
 <template>
-    <Head title="Attendance confirmation" />
-    <main class="w-full space-y-6 px-4 py-4 md:px-5">
-        <!-- Port of the demo letter dialog header: 19px title, visit under it -->
+    <Head v-if="!embedded" title="Attendance confirmation" />
+    <component
+        :is="embedded ? 'div' : 'main'"
+        class="w-full space-y-6"
+        :class="embedded ? '' : 'px-4 py-4 md:px-5'"
+    >
         <header class="flex flex-wrap items-center gap-2.5">
-            <div class="flex min-w-0 flex-col gap-0.5">
+            <BackLink
+                v-if="!embedded"
+                href="/queue"
+                label="Consultation queue"
+            />
+            <div v-if="!embedded" class="flex min-w-0 flex-col gap-0.5">
                 <h1 class="text-[19px] font-semibold tracking-[-0.01em]">
                     Attendance confirmation
                 </h1>
                 <p class="text-[13px] text-muted-foreground">
-                    {{ attendance.visitNumber }} · Own attendance documents only
+                    {{ attendance.visitNumber }}
                 </p>
             </div>
             <Button
                 v-if="attendance.canIssue && attendance.canFirstIssue"
                 class="ml-auto"
-                :variant="editing ? 'outline' : 'default'"
+                :variant="editing || current ? 'outline' : 'default'"
                 :disabled="busy || branchChanged"
                 @click="compose()"
                 >New attendance confirmation</Button
             >
         </header>
-        <p class="rounded-[14px] border bg-card p-4 text-sm shadow-card">
-            Doctor-approved EN/BM wording. Pre-signature evidence only; wet-sign
-            paper and retain a signed duplicate. No charge. Each attendance has
-            its own chain; voiding closes that chain.
-        </p>
-        <p v-if="!attendance.canFirstIssue" class="text-sm">
+        <p
+            v-if="!attendance.canFirstIssue"
+            class="px-1 text-[13px] text-muted-foreground"
+        >
             First issue requires Serving, not held, before clinical checkout.
             Reopening does not restore first issue; the original issuer may
             replace or void an existing current attendance.
@@ -267,7 +304,7 @@ async function voidAttendance() {
         <p
             v-if="error"
             role="alert"
-            class="rounded-md border border-destructive p-3 text-destructive"
+            class="rounded-xl bg-destructive/10 p-3 text-sm text-destructive"
         >
             {{ error }}
         </p>
@@ -295,7 +332,7 @@ async function voidAttendance() {
                     class="grid min-w-0 gap-6 lg:grid-cols-2 max-lg:[&_button]:min-h-11 max-lg:[&_label:has(input[type=checkbox])]:min-h-11 max-lg:[&_label:has(input[type=checkbox])]:items-center"
                 >
                     <form
-                        class="min-w-0 space-y-4 rounded-[14px] border bg-card p-4 shadow-card"
+                        class="min-w-0 space-y-4 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                         @submit.prevent="prepare"
                     >
                         <h2 class="text-lg font-semibold">
@@ -330,6 +367,7 @@ async function voidAttendance() {
                                     aria-labelledby="language-label"
                                     class="mt-1 flex w-fit flex-wrap gap-0.5 rounded-full bg-muted p-[3px]"
                                 >
+                                    <SlidingPill />
                                     <button
                                         type="button"
                                         class="min-h-9 rounded-full px-4 text-sm max-lg:min-h-11"
@@ -425,7 +463,7 @@ async function voidAttendance() {
                     </form>
                     <section
                         aria-label="Attendance preview"
-                        class="min-w-0 space-y-3 rounded-[14px] border bg-card-quiet p-4"
+                        class="min-w-0 space-y-3 rounded-2xl bg-muted/50 p-4"
                     >
                         <h2 class="text-lg font-semibold">Preview</h2>
                         <p v-if="!preview" class="text-sm">
@@ -505,94 +543,203 @@ async function voidAttendance() {
                 </section>
             </DialogContent>
         </Dialog>
-        <section
-            v-if="!branchChanged"
-            aria-label="Attendance history"
-            class="space-y-3"
-        >
-            <h2 class="text-lg font-semibold">History</h2>
-            <p v-if="!attendance.documents.length">
-                No attendance documents issued.
-            </p>
-            <article
-                v-for="doc in attendance.documents"
-                :key="doc.id"
-                class="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border bg-card p-4 shadow-card"
+        <template v-if="!branchChanged">
+            <section
+                v-if="current"
+                aria-label="Current letter"
+                class="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.30),rgba(0,98,204,0.10))]"
+                data-testid="attendance-current"
             >
-                <div>
-                    <h3 class="font-semibold">{{ doc.number }}</h3>
-                    <p class="capitalize">{{ doc.status }}</p>
-                    <p class="text-xs text-muted-foreground">
-                        Issued
-                        {{ formatDateTime(doc.issuedAt, attendance.timezone) }}
-                        ({{ attendance.timezone }})
+                <div class="min-w-0">
+                    <p class="text-[13px] text-muted-foreground">
+                        Current letter
+                    </p>
+                    <p
+                        class="text-[22px] leading-tight font-bold tracking-[-0.02em] tabular-nums"
+                    >
+                        {{ current.number }}
+                    </p>
+                    <p class="text-[13px] text-muted-foreground">
+                        Issued {{ issuedAt(current) }}
                     </p>
                 </div>
-                <div class="flex flex-wrap gap-2">
-                    <a
-                        v-if="attendance.canPrint"
-                        :href="`${endpoint}/${doc.id}`"
-                        target="_blank"
-                        rel="noopener"
-                        class="rounded-md border px-3 py-2 text-sm"
-                        >Open COPY / print</a
-                    ><Button
-                        v-if="attendance.canIssue && doc.status === 'current'"
+                <div class="flex flex-wrap gap-2 sm:ml-auto">
+                    <Button v-if="attendance.canPrint" as-child
+                        ><a
+                            :href="`${endpoint}/${current.id}`"
+                            target="_blank"
+                            rel="noopener"
+                            >Print copy</a
+                        ></Button
+                    >
+                    <Button
+                        v-if="attendance.canIssue"
                         variant="outline"
+                        class="bg-card/70"
                         :disabled="busy"
-                        @click="compose(doc)"
+                        @click="compose(current)"
                         >Replace</Button
-                    ><Button
-                        v-if="attendance.canIssue && doc.status === 'current'"
+                    >
+                    <Button
+                        v-if="attendance.canIssue"
                         variant="outline"
+                        class="bg-card/70"
                         :disabled="busy"
-                        @click="voiding = doc"
+                        @click="voiding = current"
                         >Void</Button
                     >
                 </div>
-            </article>
-            <nav aria-label="Attendance pages" class="flex gap-3">
-                <a
+            </section>
+            <EmptyState
+                v-if="!attendance.documents.length"
+                title="No attendance documents issued."
+            />
+            <section
+                v-if="earlier.length"
+                aria-label="Attendance history"
+                class="space-y-2"
+            >
+                <h2 class="px-1 text-[13px] font-medium text-muted-foreground">
+                    {{ current ? 'Earlier versions' : 'Letters' }}
+                </h2>
+                <ul
+                    class="rounded-2xl bg-card px-2 py-1 shadow-card dark:ring-1 dark:ring-white/5"
+                >
+                    <li
+                        v-for="doc in earlier"
+                        :key="doc.id"
+                        class="flex flex-wrap items-center gap-x-3 gap-y-2 border-t px-2 py-2.5 first:border-t-0"
+                        :class="
+                            attendance.canPrint
+                                ? 'cursor-pointer rounded-xl hover:bg-muted/40'
+                                : ''
+                        "
+                        data-testid="attendance-row"
+                        @click="
+                            openRow(
+                                $event,
+                                attendance.canPrint
+                                    ? `${endpoint}/${doc.id}`
+                                    : null,
+                                true,
+                            )
+                        "
+                    >
+                        <div class="min-w-0 flex-1 max-sm:basis-full">
+                            <h3 class="text-[14px] font-semibold tabular-nums">
+                                {{ doc.number }}
+                            </h3>
+                            <p class="text-xs text-muted-foreground">
+                                Issued {{ issuedAt(doc) }}
+                            </p>
+                        </div>
+                        <StatusBadge
+                            :status="doc.status"
+                            :tone="
+                                doc.status === 'current' ? 'success' : 'neutral'
+                            "
+                        />
+                        <div class="flex flex-wrap gap-2">
+                            <Button
+                                v-if="attendance.canPrint"
+                                as-child
+                                variant="outline"
+                                size="sm"
+                                ><a
+                                    :href="`${endpoint}/${doc.id}`"
+                                    target="_blank"
+                                    rel="noopener"
+                                    >Print copy</a
+                                ></Button
+                            ><Button
+                                v-if="
+                                    attendance.canIssue &&
+                                    doc.status === 'current'
+                                "
+                                variant="outline"
+                                size="sm"
+                                :disabled="busy"
+                                @click="compose(doc)"
+                                >Replace</Button
+                            ><Button
+                                v-if="
+                                    attendance.canIssue &&
+                                    doc.status === 'current'
+                                "
+                                variant="outline"
+                                size="sm"
+                                :disabled="busy"
+                                @click="voiding = doc"
+                                >Void</Button
+                            >
+                        </div>
+                    </li>
+                </ul>
+            </section>
+            <nav
+                v-if="attendance.page > 1 || attendance.hasMore"
+                aria-label="Attendance pages"
+                class="flex gap-2"
+            >
+                <Button
                     v-if="attendance.page > 1"
-                    :href="`${endpoint}?page=${attendance.page - 1}`"
-                    >Previous</a
-                ><a
+                    as-child
+                    variant="outline"
+                    size="sm"
+                    ><a :href="`${endpoint}?page=${attendance.page - 1}`"
+                        >Previous</a
+                    ></Button
+                ><Button
                     v-if="attendance.hasMore"
-                    :href="`${endpoint}?page=${attendance.page + 1}`"
-                    >Next</a
+                    as-child
+                    variant="outline"
+                    size="sm"
+                    ><a :href="`${endpoint}?page=${attendance.page + 1}`"
+                        >Next</a
+                    ></Button
                 >
             </nav>
-        </section>
-        <section
-            v-if="voiding && !branchChanged"
-            role="dialog"
-            aria-labelledby="void-title"
-            class="rounded-[14px] border bg-card p-4 shadow-card"
+            <HelpfulInfo :about="helpAbout" :tips="helpTips" />
+        </template>
+        <Dialog
+            :open="!!voiding && !branchChanged"
+            @update:open="(value) => !value && (voiding = null)"
         >
-            <h2 id="void-title" class="font-semibold">
-                Void {{ voiding.number }}?
-            </h2>
-            <p>
-                This closes this attendance's chain. The retained evidence
-                cannot be deleted.
-            </p>
-            <label class="block"
-                >Category<select
-                    v-model="form.change_reason"
-                    class="my-2 block w-full rounded-[14px] border-0 bg-background p-3"
+            <DialogContent v-if="voiding" class="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle id="void-title"
+                        >Void {{ voiding.number }}?</DialogTitle
+                    >
+                    <DialogDescription>
+                        This closes this attendance's chain. The retained
+                        evidence cannot be deleted.
+                    </DialogDescription>
+                </DialogHeader>
+                <label class="block text-sm"
+                    >Category<select
+                        v-model="form.change_reason"
+                        class="mt-1 block w-full rounded-xl border-0 bg-muted p-3"
+                    >
+                        <option value="details_corrected">
+                            Details corrected
+                        </option>
+                        <option value="entered_in_error">
+                            Entered in error
+                        </option>
+                        <option value="patient_request">Patient request</option>
+                    </select></label
                 >
-                    <option value="details_corrected">Details corrected</option>
-                    <option value="entered_in_error">Entered in error</option>
-                    <option value="patient_request">Patient request</option>
-                </select></label
-            >
-            <div class="flex gap-2">
-                <Button :disabled="busy" @click="voidAttendance"
-                    >Confirm void</Button
-                ><Button variant="outline" @click="voiding = null"
-                    >Cancel</Button
-                >
-            </div>
-        </section>
-    </main>
+                <div class="flex justify-end gap-2">
+                    <Button variant="outline" @click="voiding = null"
+                        >Cancel</Button
+                    ><Button
+                        variant="destructive"
+                        :disabled="busy"
+                        @click="voidAttendance"
+                        >Confirm void</Button
+                    >
+                </div>
+            </DialogContent>
+        </Dialog>
+    </component>
 </template>

@@ -78,14 +78,16 @@ test('STK-24: the check sends the newest movement seen and a retry key, and asks
     );
 });
 
-test('STK-24: the Inventory task link shows only for register viewers', () => {
-    const page = read('Index');
+// Page 44 (owner, 8 Dec 2026): the register is a tab of the Safety hub, shown only to its viewers.
+test('STK-24: the Safety hub tab shows only for register viewers', () => {
     assert.match(
-        page,
-        /href="\/inventory\/controlled-register"\s+variant="outline"\s+v-if="canViewControlledRegister"/,
-    );
-    assert.match(
-        page,
-        /includes\(\s*'inventory\.controlled_register\.view\.branch',\s*\)/,
+        readFileSync(
+            new URL(
+                '../../resources/js/lib/inventory-hubs.ts',
+                import.meta.url,
+            ),
+            'utf8',
+        ),
+        /href: '\/inventory\/controlled-register',\s+anyOf: \['inventory\.controlled_register\.view\.branch'\]/,
     );
 });

@@ -10,7 +10,8 @@ const read = (path) =>
     );
 const collections = read('resources/js/pages/Billing/PayLaterCollections.vue');
 
-test('below lg the pay-later list is cards; the table stays from lg up', () => {
+// Page 39 (owner 2026-12-08): from lg up one line per bill in a single soft card, grouped by urgency.
+test('below lg the pay-later list is cards; one-line rows from lg up', () => {
     assert.match(
         collections,
         /class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:hidden"/,
@@ -18,7 +19,7 @@ test('below lg the pay-later list is cards; the table stays from lg up', () => {
     assert.ok(collections.includes('data-testid="pay-later-card"'));
     assert.match(
         collections,
-        /class="hidden min-w-0 lg:block"> <OperationalTable/,
+        /class="hidden rounded-2xl bg-card [^"]*lg:block[^"]*" aria-label="Bills to collect" data-testid="pay-later-list"/,
     );
     assert.ok(collections.includes('data-testid="pay-later-row"'));
 });
@@ -50,9 +51,10 @@ test('each card leads with the amount, keeps the due-now note beside it and has 
     assert.ok(
         card.includes(':aria-label="`Open billing for ${row.visitNumber}`"'),
     );
+    // Page 39 (layout C): the past-due checkbox became All / Past due pills, 44 px tall on a phone.
     assert.match(
         collections,
-        /<label class="flex min-h-11 items-center gap-2 text-sm">/,
+        /class="min-h-9 rounded-full px-4 text-sm max-lg:min-h-11"/,
     );
 });
 

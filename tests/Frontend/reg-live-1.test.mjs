@@ -221,6 +221,10 @@ const OperationalSelectStub = defineComponent({
 });
 
 const requireMap = {
+    // The shared sliding pill (owner, 7 Dec 2026) is decoration only; it renders nothing in these mounts.
+    '@/components/ui/sliding-pill/SlidingPill.vue': {
+        default: { render: () => null },
+    },
     '@inertiajs/vue3': {
         Head: NullStub,
         Link: LinkStub,
@@ -245,11 +249,22 @@ const requireMap = {
     '@/components/registration/BranchesTodayPanel.vue': { default: NullStub },
     '@/components/registration/QrIntakeTable.vue': { default: NullStub },
     '@/components/ui/button': { Button: ButtonStub },
+    '@/components/insights/DateRangePicker.vue': { default: NullStub },
+    // The slide wrapper only animates; the stub renders its content.
+    '@/components/ui/slide/SlideToggle.vue': {
+        default: defineComponent({
+            setup:
+                (_, { slots }) =>
+                () =>
+                    slots.default?.(),
+        }),
+    },
     '@/components/ui/date-field': { DateField: NullStub },
     '@/components/ui/select': { OperationalSelect: OperationalSelectStub },
     '@/components/ui/tabs/OperationalTabs.vue': {
         default: OperationalTabsStub,
     },
+    '@/composables/useRowLink': { openRow: () => {} },
     '@/lib/presentation': { formatDate: (value) => String(value) },
     '@/lib/r1c2-presentation': {
         queuePresentationLabel: () => 'Removed',

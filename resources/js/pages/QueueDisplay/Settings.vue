@@ -1,10 +1,15 @@
 <script setup lang="ts">
 import { router, useForm } from '@inertiajs/vue3';
-import { computed, ref, watch } from 'vue';
+import { ImagePlus } from '@lucide/vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
+import TvLivePreview from '@/components/queue-display/TvLivePreview.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { OperationalSelect } from '@/components/ui/select';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { StatusBadge } from '@/components/ui/status';
+import { OperationalTabs } from '@/components/ui/tabs';
 import { formatClinicDayTime } from '@/lib/clinic-time';
 import type { DisplaySettings } from '@/lib/queue-display';
 
@@ -41,6 +46,11 @@ const kindLabels: Record<RoomKind, string> = {
     dispensary: 'Dispensary',
     treatment: 'Treatment room',
 };
+
+const kindOptions = (Object.keys(kindLabels) as RoomKind[]).map((kind) => ({
+    value: kind,
+    label: kindLabels[kind],
+}));
 
 const selectBranch = (branchId: number | string) => {
     router.get(
@@ -143,6 +153,40 @@ const posterForm = useForm<{ poster: File | null; lock_version: number }>({
     lock_version: props.settings.lockVersion,
 });
 const posterInput = ref<HTMLInputElement | null>(null);
+// Page review 19 (owner, 8 Dec 2026): the poster picker is a tile beside the posters. Choose or drop an image, see
+// it, then upload. The server still checks the type and size; this only catches the obvious mistakes early.
+const posterTypes = ['image/jpeg', 'image/png', 'image/webp'];
+const posterPreview = ref<string | null>(null);
+const posterProblem = ref('');
+const dragging = ref(false);
+const setPoster = (file: File | null) => {
+    if (posterPreview.value) {
+        URL.revokeObjectURL(posterPreview.value);
+    }
+
+    posterProblem.value = '';
+    posterForm.clearErrors();
+
+    if (file && !posterTypes.includes(file.type)) {
+        posterProblem.value = 'Choose a JPG, PNG or WebP image.';
+        file = null;
+    } else if (file && file.size > 5 * 1024 * 1024) {
+        posterProblem.value = 'This image is over 5 MB. Choose a smaller one.';
+        file = null;
+    }
+
+    posterForm.poster = file;
+    posterPreview.value = file ? URL.createObjectURL(file) : null;
+
+    if (!file && posterInput.value) {
+        posterInput.value.value = '';
+    }
+};
+const dropPoster = (event: DragEvent) => {
+    dragging.value = false;
+    setPoster(event.dataTransfer?.files?.[0] ?? null);
+};
+onBeforeUnmount(() => setPoster(null));
 const uploadPoster = () => {
     posterForm.lock_version = props.settings.lockVersion;
     posterForm.post(
@@ -150,16 +194,50 @@ const uploadPoster = () => {
         {
             preserveScroll: true,
             forceFormData: true,
-            onSuccess: () => {
-                posterForm.reset('poster');
-
-                if (posterInput.value) {
-                    posterInput.value.value = '';
-                }
-            },
+            onSuccess: () => setPoster(null),
         },
     );
 };
+// Page review 19 (owner, 7 Dec 2026, layout C): the right panel (live TV preview and TV facts) can be hidden.
+const showSide = ref(true);
+const previewRooms = computed(() =>
+    props.rooms
+        .filter((room) => room.isActive)
+        .sort((a, b) => a.sortOrder - b.sortOrder)
+        .map((room) => ({ kind: room.kind, name: room.name })),
+);
+// Page review 19 (owner, 8 Dec 2026): Rooms, Screen content and Posters are sliding pill tabs, so the page needs no
+// scrolling. The panels use v-show: the screen content form stays on the page for the call-mode choices and the
+// Save screen content button at the top.
+const tab = ref('rooms');
+const tabs = computed(() => [
+    { value: 'rooms', label: 'Rooms', count: props.rooms.length },
+    { value: 'content', label: 'Screen content' },
+    {
+        value: 'posters',
+        label: 'Posters',
+        count: props.settings.posters.length,
+    },
+]);
+// A refused save opens the tab that shows the error.
+watch(
+    () => settingsForm.errors,
+    (errors) => {
+        if (Object.keys(errors).some((key) => key !== 'call_display_mode')) {
+            tab.value = 'content';
+        }
+    },
+    { deep: true },
+);
+watch(
+    () => posterForm.errors,
+    (errors) => {
+        if (Object.keys(errors).length) {
+            tab.value = 'posters';
+        }
+    },
+    { deep: true },
+);
 const removePoster = (posterId: string) => {
     router.post(
         `/queue-display-settings/branches/${props.branch.id}/posters/${posterId}/remove`,
@@ -171,7 +249,10 @@ const removePoster = (posterId: string) => {
 
 <template>
     <main
-        class="flex w-full flex-1 flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8 xl:grid xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start xl:[&>*:not(aside)]:col-start-1"
+        class="flex w-full flex-1 flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8 xl:grid xl:items-start xl:[&>*:not(aside)]:col-start-1"
+        :class="
+            showSide ? 'xl:grid-cols-[minmax(0,1fr)_340px]' : 'xl:grid-cols-1'
+        "
     >
         <!-- Port of the demo top bar: title, branch tabs, version line, Preview screen and Save screen content. -->
         <header
@@ -186,17 +267,18 @@ const removePoster = (posterId: string) => {
                 <div
                     role="group"
                     aria-labelledby="tv-branch-label"
-                    class="inline-flex flex-wrap gap-0.5 rounded-full bg-muted p-[3px]"
+                    class="relative inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full bg-muted p-1"
                 >
+                    <SlidingPill />
                     <button
                         v-for="item in branches"
                         :key="item.id"
                         type="button"
-                        class="min-h-9 rounded-full px-4 text-sm max-lg:min-h-11"
+                        class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
                         :class="
                             item.id === branch.id
-                                ? 'bg-card font-semibold text-foreground shadow-card'
-                                : 'text-foreground'
+                                ? 'font-semibold text-foreground'
+                                : ''
                         "
                         :aria-pressed="item.id === branch.id"
                         @click="selectBranch(item.id)"
@@ -216,6 +298,16 @@ const removePoster = (posterId: string) => {
                     ></template
                 ><template v-else> · not saved yet</template></span
             >
+            <Button
+                type="button"
+                variant="ghost"
+                class="rounded-full"
+                :aria-expanded="showSide"
+                aria-controls="tv-side-panel"
+                data-testid="tv-side-toggle"
+                @click="showSide = !showSide"
+                >{{ showSide ? 'Hide preview' : 'Show preview' }}</Button
+            >
             <Button as-child variant="outline">
                 <a :href="screenUrl" target="_blank" rel="noopener"
                     >Preview screen<span class="sr-only"
@@ -231,7 +323,9 @@ const removePoster = (posterId: string) => {
             >
         </header>
 
-        <section class="rounded-[14px] border bg-card p-4 shadow-card sm:p-5">
+        <section
+            class="rounded-2xl bg-card p-4 shadow-card sm:p-5 dark:ring-1 dark:ring-white/5"
+        >
             <h2
                 id="call-mode-title"
                 class="text-[17px] font-semibold tracking-[-0.01em]"
@@ -246,7 +340,7 @@ const removePoster = (posterId: string) => {
                 data-testid="call-display-mode"
             >
                 <label
-                    class="flex cursor-pointer flex-col gap-1 rounded-[14px] border bg-card p-4 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+                    class="flex cursor-pointer flex-col gap-1 rounded-2xl bg-muted/60 p-4 text-sm transition-colors has-[:checked]:bg-primary/10 has-[:checked]:ring-[1.5px] has-[:checked]:ring-primary/35 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
                 >
                     <input
                         v-model="settingsForm.call_display_mode"
@@ -271,7 +365,7 @@ const removePoster = (posterId: string) => {
                     >
                 </label>
                 <label
-                    class="flex cursor-pointer flex-col gap-1 rounded-[14px] border bg-card p-4 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+                    class="flex cursor-pointer flex-col gap-1 rounded-2xl bg-muted/60 p-4 text-sm transition-colors has-[:checked]:bg-primary/10 has-[:checked]:ring-[1.5px] has-[:checked]:ring-primary/35 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
                 >
                     <input
                         v-model="settingsForm.call_display_mode"
@@ -297,7 +391,7 @@ const removePoster = (posterId: string) => {
                     >
                 </label>
                 <label
-                    class="flex cursor-pointer flex-col gap-1 rounded-[14px] border bg-card p-4 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+                    class="flex cursor-pointer flex-col gap-1 rounded-2xl bg-muted/60 p-4 text-sm transition-colors has-[:checked]:bg-primary/10 has-[:checked]:ring-[1.5px] has-[:checked]:ring-primary/35 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
                 >
                     <input
                         v-model="settingsForm.call_display_mode"
@@ -333,367 +427,451 @@ const removePoster = (posterId: string) => {
             <InputError :message="settingsForm.errors.call_display_mode" />
         </section>
 
-        <section class="rounded-[14px] border bg-card p-4 shadow-card sm:p-5">
-            <h2 class="text-[17px] font-semibold tracking-[-0.01em]">Rooms</h2>
-            <p class="mt-1 text-[12.5px] text-muted-foreground">
-                Doctors choose their consultation room for the day in the
-                Consultation queue; once a branch has a consultation room, Call
-                In is blocked until the doctor has chosen one. The TV shows that
-                room when their patient is called and reads the number and room
-                aloud: in Malay when the TV has a Malay voice, otherwise in
-                English, so a name such as Consultation Room 2 also reads well.
-                Rooms are deactivated, never deleted.
-            </p>
-            <form
-                class="mt-4 grid gap-3 md:grid-cols-[1fr_2fr_120px_auto] md:items-end"
-                @submit.prevent="addRoom"
+        <section
+            class="rounded-2xl bg-card p-4 shadow-card sm:p-5 dark:ring-1 dark:ring-white/5"
+            data-testid="tv-settings-tabs"
+        >
+            <OperationalTabs
+                v-model="tab"
+                :tabs="tabs"
+                label="TV settings"
+                variant="pill"
+            />
+
+            <div
+                v-show="tab === 'rooms'"
+                id="tv-panel-rooms"
+                role="tabpanel"
+                aria-label="Rooms"
+                class="mt-4"
             >
-                <label class="grid gap-2 text-[13px] font-medium">
-                    Type
-                    <select
-                        v-model="roomForm.kind"
-                        class="h-9 rounded-[10px] border border-input bg-field-fill px-3 text-sm max-lg:h-11"
+                <p class="text-[12.5px] text-muted-foreground">
+                    Doctors pick their consultation room for the day in the
+                    Consultation queue, and Call In waits until they do. The TV
+                    shows and reads the room aloud. Rooms are deactivated, never
+                    deleted.
+                </p>
+                <form
+                    class="mt-4 grid gap-3 md:grid-cols-[1fr_2fr_120px_auto] md:items-end"
+                    @submit.prevent="addRoom"
+                >
+                    <!-- Page review 19 (owner, 8 Dec 2026): the app's own dropdown; the native arrow clipped the round edge. -->
+                    <div class="grid gap-2 text-[13px] font-medium">
+                        <span id="room-kind-label">Type</span>
+                        <OperationalSelect
+                            :model-value="roomForm.kind"
+                            label="Type"
+                            labelledby="room-kind-label"
+                            :options="kindOptions"
+                            @update:model-value="
+                                roomForm.kind = $event as RoomKind
+                            "
+                        />
+                        <InputError :message="roomForm.errors.kind" />
+                    </div>
+                    <label class="grid gap-2 text-[13px] font-medium">
+                        Name shown on the TV
+                        <Input
+                            v-model="roomForm.name"
+                            maxlength="60"
+                            autocomplete="off"
+                            placeholder="e.g. Consultation Room 1"
+                        />
+                        <InputError :message="roomForm.errors.name" />
+                    </label>
+                    <label class="grid gap-2 text-[13px] font-medium">
+                        Order
+                        <Input
+                            v-model.number="roomForm.sort_order"
+                            type="number"
+                            min="0"
+                            max="999"
+                        />
+                        <InputError :message="roomForm.errors.sort_order" />
+                    </label>
+                    <Button
+                        type="submit"
+                        variant="outline"
+                        :disabled="roomForm.processing"
                     >
-                        <option
-                            v-for="(label, kind) in kindLabels"
-                            :key="kind"
-                            :value="kind"
-                        >
-                            {{ label }}
-                        </option>
-                    </select>
-                    <InputError :message="roomForm.errors.kind" />
-                </label>
-                <label class="grid gap-2 text-[13px] font-medium">
-                    Name shown on the TV
-                    <Input
-                        v-model="roomForm.name"
-                        maxlength="60"
-                        autocomplete="off"
-                        placeholder="e.g. Consultation Room 1"
-                    />
-                    <InputError :message="roomForm.errors.name" />
-                </label>
-                <label class="grid gap-2 text-[13px] font-medium">
-                    Order
-                    <Input
-                        v-model.number="roomForm.sort_order"
-                        type="number"
-                        min="0"
-                        max="999"
-                    />
-                    <InputError :message="roomForm.errors.sort_order" />
-                </label>
-                <Button
-                    type="submit"
-                    variant="outline"
-                    :disabled="roomForm.processing"
-                >
-                    Add room
-                </Button>
-            </form>
+                        Add room
+                    </Button>
+                </form>
 
-            <div
-                v-if="rooms.length === 0"
-                class="mt-4 rounded-lg border border-dashed p-5 text-sm text-muted-foreground"
-            >
-                No rooms yet. Add the consultation rooms first, for example
-                Consultation Room 1 to 4.
-            </div>
-            <div v-else class="room-table mt-4" data-testid="rooms-table">
-                <table class="w-full text-left text-sm">
-                    <thead>
-                        <tr
-                            class="border-b bg-card-quiet text-[13px] text-muted-foreground"
-                        >
-                            <th class="py-2 pr-3 font-medium">Name</th>
-                            <th class="py-2 pr-3 font-medium">Type</th>
-                            <th class="py-2 pr-3 font-medium">Order</th>
-                            <th class="py-2 pr-3 font-medium">Status</th>
-                            <th class="py-2 font-medium">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="room in rooms"
-                            :key="room.id"
-                            class="border-b last:border-0"
-                        >
-                            <template v-if="editingId === room.id">
-                                <td class="py-2 pr-3" data-label="Name">
-                                    <Input
-                                        v-model="editForm.name"
-                                        maxlength="60"
-                                        aria-label="Room name"
-                                    />
-                                    <InputError
-                                        :message="editForm.errors.name"
-                                    />
-                                    <InputError
-                                        :message="editForm.errors.lock_version"
-                                    />
-                                </td>
-                                <td class="py-2 pr-3" data-label="Type">
-                                    {{ kindLabels[room.kind] }}
-                                </td>
-                                <td class="py-2 pr-3" data-label="Order">
-                                    <Input
-                                        v-model.number="editForm.sort_order"
-                                        type="number"
-                                        min="0"
-                                        max="999"
-                                        class="w-24"
-                                        aria-label="Order"
-                                    />
-                                </td>
-                                <td class="py-2 pr-3" data-label="Status" />
-                                <td class="py-2" data-label="Actions">
-                                    <div class="flex gap-2">
-                                        <Button
-                                            size="sm"
-                                            :disabled="editForm.processing"
-                                            @click="saveEdit"
-                                            >Save</Button
-                                        >
-                                        <Button
-                                            size="sm"
-                                            variant="outline"
-                                            @click="editingId = null"
-                                            >Cancel</Button
-                                        >
-                                    </div>
-                                </td>
-                            </template>
-                            <template v-else>
-                                <td
-                                    class="py-3 pr-3 font-medium"
-                                    data-label="Name"
-                                >
-                                    {{ room.name }}
-                                </td>
-                                <td class="py-3 pr-3" data-label="Type">
-                                    {{ kindLabels[room.kind] }}
-                                </td>
-                                <td class="py-3 pr-3" data-label="Order">
-                                    {{ room.sortOrder }}
-                                </td>
-                                <td class="py-3 pr-3" data-label="Status">
-                                    <StatusBadge
-                                        :status="
-                                            room.isActive
-                                                ? 'Active'
-                                                : 'Inactive'
-                                        "
-                                    />
-                                </td>
-                                <td class="py-3" data-label="Actions">
-                                    <div class="flex flex-wrap gap-2">
-                                        <Button
-                                            size="sm"
-                                            variant="outline"
-                                            @click="beginEdit(room)"
-                                            >Edit</Button
-                                        >
-                                        <Button
-                                            size="sm"
-                                            variant="outline"
-                                            @click="toggleRoom(room)"
-                                        >
-                                            {{
+                <div
+                    v-if="rooms.length === 0"
+                    class="mt-4 rounded-2xl bg-muted/60 p-5 text-sm text-muted-foreground"
+                >
+                    No rooms yet. Add the consultation rooms first, for example
+                    Consultation Room 1 to 4.
+                </div>
+                <div v-else class="room-table mt-4" data-testid="rooms-table">
+                    <table class="w-full text-left text-sm">
+                        <thead>
+                            <tr
+                                class="border-b bg-card-quiet text-[13px] text-muted-foreground"
+                            >
+                                <th class="py-2 pr-3 font-medium">Name</th>
+                                <th class="py-2 pr-3 font-medium">Type</th>
+                                <th class="py-2 pr-3 font-medium">Order</th>
+                                <th class="py-2 pr-3 font-medium">Status</th>
+                                <th class="py-2 font-medium">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="room in rooms"
+                                :key="room.id"
+                                class="border-b last:border-0"
+                            >
+                                <template v-if="editingId === room.id">
+                                    <td class="py-2 pr-3" data-label="Name">
+                                        <Input
+                                            v-model="editForm.name"
+                                            maxlength="60"
+                                            aria-label="Room name"
+                                        />
+                                        <InputError
+                                            :message="editForm.errors.name"
+                                        />
+                                        <InputError
+                                            :message="
+                                                editForm.errors.lock_version
+                                            "
+                                        />
+                                    </td>
+                                    <td class="py-2 pr-3" data-label="Type">
+                                        {{ kindLabels[room.kind] }}
+                                    </td>
+                                    <td class="py-2 pr-3" data-label="Order">
+                                        <Input
+                                            v-model.number="editForm.sort_order"
+                                            type="number"
+                                            min="0"
+                                            max="999"
+                                            class="w-24"
+                                            aria-label="Order"
+                                        />
+                                    </td>
+                                    <td class="py-2 pr-3" data-label="Status" />
+                                    <td class="py-2" data-label="Actions">
+                                        <div class="flex gap-2">
+                                            <Button
+                                                size="sm"
+                                                :disabled="editForm.processing"
+                                                @click="saveEdit"
+                                                >Save</Button
+                                            >
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                @click="editingId = null"
+                                                >Cancel</Button
+                                            >
+                                        </div>
+                                    </td>
+                                </template>
+                                <template v-else>
+                                    <td
+                                        class="py-3 pr-3 font-medium"
+                                        data-label="Name"
+                                    >
+                                        {{ room.name }}
+                                    </td>
+                                    <td class="py-3 pr-3" data-label="Type">
+                                        {{ kindLabels[room.kind] }}
+                                    </td>
+                                    <td class="py-3 pr-3" data-label="Order">
+                                        {{ room.sortOrder }}
+                                    </td>
+                                    <td class="py-3 pr-3" data-label="Status">
+                                        <StatusBadge
+                                            :status="
                                                 room.isActive
-                                                    ? 'Deactivate'
-                                                    : 'Activate'
-                                            }}
-                                        </Button>
-                                    </div>
-                                </td>
-                            </template>
-                        </tr>
-                    </tbody>
-                </table>
+                                                    ? 'Active'
+                                                    : 'Inactive'
+                                            "
+                                        />
+                                    </td>
+                                    <td class="py-3" data-label="Actions">
+                                        <div class="flex flex-wrap gap-2">
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                @click="beginEdit(room)"
+                                                >Edit</Button
+                                            >
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                @click="toggleRoom(room)"
+                                            >
+                                                {{
+                                                    room.isActive
+                                                        ? 'Deactivate'
+                                                        : 'Activate'
+                                                }}
+                                            </Button>
+                                        </div>
+                                    </td>
+                                </template>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
-        </section>
 
-        <section class="rounded-[14px] border bg-card p-4 shadow-card sm:p-5">
-            <h2 class="text-[17px] font-semibold tracking-[-0.01em]">
-                Screen content
-            </h2>
-            <form
-                id="screen-content-form"
-                class="mt-4 grid gap-3"
-                @submit.prevent="saveSettings"
-            >
-                <label class="grid gap-2 text-[13px] font-medium">
-                    Scrolling text (shown at the bottom of the TV)
-                    <Input
-                        v-model="settingsForm.ticker_text"
-                        maxlength="500"
-                        placeholder="e.g. Open every day, 8 am to 10 pm."
-                    />
-                    <InputError :message="settingsForm.errors.ticker_text" />
-                </label>
-                <label class="grid gap-2 text-[13px] font-medium">
-                    YouTube video link (plays muted on a loop)
-                    <Input
-                        v-model="settingsForm.youtube_url"
-                        maxlength="300"
-                        inputmode="url"
-                        placeholder="https://www.youtube.com/watch?v=…"
-                    />
-                    <InputError :message="settingsForm.errors.youtube_url" />
-                </label>
-                <label class="grid max-w-xs gap-2 text-[13px] font-medium">
-                    Seconds per poster
-                    <Input
-                        v-model.number="settingsForm.poster_seconds"
-                        type="number"
-                        min="5"
-                        max="120"
-                    />
-                    <InputError :message="settingsForm.errors.poster_seconds" />
-                </label>
-                <InputError :message="settingsForm.errors.lock_version" />
-            </form>
-        </section>
-
-        <section class="rounded-[14px] border bg-card p-4 shadow-card sm:p-5">
-            <h2 class="text-[17px] font-semibold tracking-[-0.01em]">
-                Posters ({{ settings.posters.length }} of {{ maxPosters }})
-            </h2>
-            <p class="mt-1 text-[12.5px] text-muted-foreground">
-                JPG, PNG or WebP, up to 5 MB each. Posters rotate on the TV. Do
-                not upload anything that identifies a patient.
-            </p>
-            <InputError :message="$page.props.errors?.poster" />
-            <InputError :message="$page.props.errors?.lock_version" />
-            <form
-                v-if="settings.posters.length < maxPosters"
-                class="mt-4 flex flex-wrap items-end gap-3"
-                @submit.prevent="uploadPoster"
-            >
-                <label class="grid gap-2 text-[13px] font-medium">
-                    Poster image
-                    <input
-                        ref="posterInput"
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        class="h-9 w-full min-w-0 rounded-[10px] border border-input bg-field-fill px-3 text-sm file:mr-3 file:h-full file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground max-lg:h-11"
-                        @change="
-                            posterForm.poster =
-                                ($event.target as HTMLInputElement)
-                                    .files?.[0] ?? null
-                        "
-                    />
-                    <InputError :message="posterForm.errors.poster" />
-                    <InputError :message="posterForm.errors.lock_version" />
-                </label>
-                <Button
-                    type="submit"
-                    variant="outline"
-                    :disabled="posterForm.processing || !posterForm.poster"
-                >
-                    Upload poster
-                </Button>
-            </form>
             <div
-                v-if="settings.posters.length > 0"
-                class="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4"
+                v-show="tab === 'content'"
+                id="tv-panel-content"
+                role="tabpanel"
+                aria-label="Screen content"
+                class="mt-4"
             >
-                <figure
-                    v-for="poster in settings.posters"
-                    :key="poster.id"
-                    class="overflow-hidden rounded-lg border bg-muted"
+                <form
+                    id="screen-content-form"
+                    class="grid gap-3"
+                    @submit.prevent="saveSettings"
                 >
-                    <img
-                        :src="poster.url"
-                        alt="Poster"
-                        class="aspect-[3/4] w-full object-contain"
-                    />
-                    <figcaption class="p-2">
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            class="w-full text-destructive max-lg:min-h-11"
-                            @click="removePoster(poster.id)"
-                            >Remove</Button
+                    <label class="grid gap-2 text-[13px] font-medium">
+                        Scrolling text (shown at the bottom of the TV)
+                        <Input
+                            v-model="settingsForm.ticker_text"
+                            maxlength="500"
+                            placeholder="e.g. Open every day, 8 am to 10 pm."
+                        />
+                        <InputError
+                            :message="settingsForm.errors.ticker_text"
+                        />
+                    </label>
+                    <label class="grid gap-2 text-[13px] font-medium">
+                        YouTube video link (plays muted on a loop)
+                        <Input
+                            v-model="settingsForm.youtube_url"
+                            maxlength="300"
+                            inputmode="url"
+                            placeholder="https://www.youtube.com/watch?v=…"
+                        />
+                        <InputError
+                            :message="settingsForm.errors.youtube_url"
+                        />
+                    </label>
+                    <label class="grid max-w-xs gap-2 text-[13px] font-medium">
+                        Seconds per poster
+                        <Input
+                            v-model.number="settingsForm.poster_seconds"
+                            type="number"
+                            min="5"
+                            max="120"
+                        />
+                        <InputError
+                            :message="settingsForm.errors.poster_seconds"
+                        />
+                    </label>
+                    <InputError :message="settingsForm.errors.lock_version" />
+                </form>
+            </div>
+
+            <div
+                v-show="tab === 'posters'"
+                id="tv-panel-posters"
+                role="tabpanel"
+                aria-label="Posters"
+                class="mt-4"
+            >
+                <p class="text-[12.5px] text-muted-foreground">
+                    {{ settings.posters.length }} of {{ maxPosters }} posters.
+                    JPG, PNG or WebP, up to 5 MB each. Posters rotate on the TV.
+                    Do not upload anything that identifies a patient.
+                </p>
+                <InputError :message="$page.props.errors?.poster" />
+                <InputError :message="$page.props.errors?.lock_version" />
+                <div class="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+                    <figure
+                        v-for="poster in settings.posters"
+                        :key="poster.id"
+                        class="overflow-hidden rounded-2xl bg-muted"
+                    >
+                        <img
+                            :src="poster.url"
+                            alt="Poster"
+                            class="aspect-[3/4] w-full object-contain"
+                        />
+                        <figcaption class="p-2">
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                class="w-full text-destructive max-lg:min-h-11"
+                                @click="removePoster(poster.id)"
+                                >Remove</Button
+                            >
+                        </figcaption>
+                    </figure>
+                    <form
+                        v-if="settings.posters.length < maxPosters"
+                        class="flex flex-col overflow-hidden rounded-2xl bg-muted/60 transition-colors"
+                        :class="
+                            dragging
+                                ? 'bg-primary/10 ring-[1.5px] ring-primary/35'
+                                : ''
+                        "
+                        data-testid="poster-add-tile"
+                        @submit.prevent="uploadPoster"
+                        @dragover.prevent="dragging = true"
+                        @dragleave.self="dragging = false"
+                        @drop.prevent="dropPoster"
+                    >
+                        <template v-if="posterPreview">
+                            <img
+                                :src="posterPreview"
+                                alt="The chosen poster, not uploaded yet"
+                                class="aspect-[3/4] w-full object-contain"
+                            />
+                            <div class="flex flex-col gap-2 p-2">
+                                <span
+                                    class="truncate text-xs text-muted-foreground"
+                                    >{{ posterForm.poster?.name }}</span
+                                >
+                                <Button
+                                    type="submit"
+                                    size="sm"
+                                    class="w-full max-lg:min-h-11"
+                                    :disabled="posterForm.processing"
+                                    >Upload poster</Button
+                                >
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="ghost"
+                                    class="w-full max-lg:min-h-11"
+                                    :disabled="posterForm.processing"
+                                    @click="setPoster(null)"
+                                    >Cancel</Button
+                                >
+                            </div>
+                        </template>
+                        <label
+                            v-else
+                            class="flex aspect-[3/4] cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl p-4 text-center transition-colors hover:bg-muted has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
                         >
-                    </figcaption>
-                </figure>
+                            <span
+                                class="flex size-12 items-center justify-center rounded-full bg-card text-primary shadow-card dark:bg-white/10"
+                                aria-hidden="true"
+                                ><ImagePlus class="size-5"
+                            /></span>
+                            <span class="text-[13.5px] font-semibold"
+                                >Add a poster</span
+                            >
+                            <span class="text-xs text-muted-foreground"
+                                >Choose an image or drop it here</span
+                            >
+                            <input
+                                ref="posterInput"
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp"
+                                class="sr-only"
+                                @change="
+                                    setPoster(
+                                        ($event.target as HTMLInputElement)
+                                            .files?.[0] ?? null,
+                                    )
+                                "
+                            />
+                        </label>
+                    </form>
+                </div>
+                <p
+                    v-if="posterProblem"
+                    class="mt-2 text-sm text-destructive"
+                    role="alert"
+                >
+                    {{ posterProblem }}
+                </p>
+                <InputError :message="posterForm.errors.poster" />
+                <InputError :message="posterForm.errors.lock_version" />
             </div>
         </section>
         <aside
-            class="flex flex-col gap-3 rounded-[14px] border bg-card p-5 shadow-card xl:sticky xl:top-4 xl:col-start-2 xl:row-span-6 xl:row-start-2"
+            v-if="showSide"
+            id="tv-side-panel"
+            class="flex flex-col gap-4 xl:sticky xl:top-4 xl:col-start-2 xl:row-span-6 xl:row-start-2"
             aria-label="The TV at this branch"
             data-testid="tv-panel"
         >
-            <h2 class="text-base font-semibold">The TV at {{ branch.name }}</h2>
-            <dl class="flex flex-col text-[13.5px]">
-                <div class="flex justify-between gap-3 border-b py-2.5">
-                    <dt class="text-muted-foreground">Calls today</dt>
-                    <dd class="font-medium tabular-nums">
-                        {{ callsToday?.total ?? 0 }}
-                    </dd>
-                </div>
-                <div class="flex justify-between gap-3 border-b py-2.5">
-                    <dt class="text-muted-foreground">Called again today</dt>
-                    <dd class="font-medium tabular-nums">
-                        {{ callsToday?.recalls ?? 0 }}
-                    </dd>
-                </div>
-                <div class="flex justify-between gap-3 border-b py-2.5">
-                    <dt class="text-muted-foreground">Posters</dt>
-                    <dd class="font-medium tabular-nums">
-                        {{ settings.posters.length }} of {{ maxPosters }}
-                    </dd>
-                </div>
-                <div class="flex justify-between gap-3 border-b py-2.5">
-                    <dt class="text-muted-foreground">Settings version</dt>
-                    <dd class="font-medium tabular-nums">
-                        {{ settings.lockVersion }}
-                    </dd>
-                </div>
-                <div class="flex justify-between gap-3 py-2.5">
-                    <dt class="text-muted-foreground">Last saved</dt>
-                    <dd
-                        class="text-right font-medium"
-                        data-testid="settings-saved"
-                    >
-                        <template v-if="settingsSaved?.savedAt"
-                            >{{ formatClinicDayTime(settingsSaved.savedAt)
-                            }}<span
-                                v-if="settingsSaved.savedBy"
-                                class="block text-[12.5px] font-normal text-muted-foreground"
-                                >by {{ settingsSaved.savedBy }}</span
-                            ></template
+            <section
+                class="flex flex-col gap-2 rounded-2xl bg-card p-4 shadow-card sm:p-5 dark:ring-1 dark:ring-white/5"
+            >
+                <h2 class="text-base font-semibold">Live preview</h2>
+                <TvLivePreview
+                    :branch-name="branch.name"
+                    :mode="settingsForm.call_display_mode"
+                    :rooms="previewRooms"
+                    :ticker-text="settingsForm.ticker_text"
+                    :poster-url="settings.posters[0]?.url ?? null"
+                />
+                <p class="text-xs text-muted-foreground">
+                    Sample calls, no patient data. Changes show here before you
+                    save.
+                </p>
+            </section>
+            <section
+                class="flex flex-col gap-3 rounded-2xl bg-card p-4 shadow-card sm:p-5 dark:ring-1 dark:ring-white/5"
+            >
+                <h2 class="text-base font-semibold">
+                    The TV at {{ branch.name }}
+                </h2>
+                <dl class="flex flex-col text-[13.5px]">
+                    <div class="flex justify-between gap-3 border-b py-2.5">
+                        <dt class="text-muted-foreground">Calls today</dt>
+                        <dd class="font-medium tabular-nums">
+                            {{ callsToday?.total ?? 0 }}
+                        </dd>
+                    </div>
+                    <div class="flex justify-between gap-3 border-b py-2.5">
+                        <dt class="text-muted-foreground">
+                            Called again today
+                        </dt>
+                        <dd class="font-medium tabular-nums">
+                            {{ callsToday?.recalls ?? 0 }}
+                        </dd>
+                    </div>
+                    <div class="flex justify-between gap-3 border-b py-2.5">
+                        <dt class="text-muted-foreground">Posters</dt>
+                        <dd class="font-medium tabular-nums">
+                            {{ settings.posters.length }} of {{ maxPosters }}
+                        </dd>
+                    </div>
+                    <div class="flex justify-between gap-3 border-b py-2.5">
+                        <dt class="text-muted-foreground">Settings version</dt>
+                        <dd class="font-medium tabular-nums">
+                            {{ settings.lockVersion }}
+                        </dd>
+                    </div>
+                    <div class="flex justify-between gap-3 py-2.5">
+                        <dt class="text-muted-foreground">Last saved</dt>
+                        <dd
+                            class="text-right font-medium"
+                            data-testid="settings-saved"
                         >
-                        <template v-else>Not saved yet</template>
-                    </dd>
-                </div>
-            </dl>
-            <p class="text-xs text-muted-foreground">
-                The TV signs in with a Waiting-room Display staff account
-                assigned to this branch and opens the screen automatically. It
-                sees only called numbers, rooms and times for its own branch.
-            </p>
-            <div class="flex flex-col gap-2 border-t pt-3">
-                <h3 class="text-[15px] font-semibold">Who can change this</h3>
-                <div class="rounded-xl bg-card-quiet px-3 py-2.5">
-                    <span class="block font-medium">Director</span>
-                    <span class="text-[12.5px] text-muted-foreground"
-                        >Every branch</span
-                    >
-                </div>
-                <div class="rounded-xl bg-card-quiet px-3 py-2.5">
-                    <span class="block font-medium">CA Supervisor</span>
-                    <span class="text-[12.5px] text-muted-foreground"
-                        >Only branches they are assigned to</span
-                    >
-                </div>
-                <span class="text-xs text-muted-foreground"
-                    >Every change is versioned and recorded in the audit
-                    log.</span
-                >
-            </div>
+                            <template v-if="settingsSaved?.savedAt"
+                                >{{ formatClinicDayTime(settingsSaved.savedAt)
+                                }}<span
+                                    v-if="settingsSaved.savedBy"
+                                    class="block text-[12.5px] font-normal text-muted-foreground"
+                                    >by {{ settingsSaved.savedBy }}</span
+                                ></template
+                            >
+                            <template v-else>Not saved yet</template>
+                        </dd>
+                    </div>
+                </dl>
+                <p class="text-xs text-muted-foreground">
+                    The TV signs in with a Waiting-room Display staff account
+                    assigned to this branch and opens the screen automatically.
+                    It sees only called numbers, rooms and times for its own
+                    branch.
+                </p>
+            </section>
         </aside>
     </main>
 </template>

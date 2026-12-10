@@ -26,6 +26,7 @@ export type RunPerson = {
     role: string;
     totals: Totals;
     mtdSen: number | null;
+    payslipId: string | null;
     needsMtd: boolean;
     errors: string[];
     warnings: string[];

@@ -11,7 +11,8 @@ const service = read(
 const cards = page
     .split('data-testid="pay-later-card"')[1]
     .split('</article>')[0];
-const table = page.split('>Still owed</th>')[1];
+// Page 39 (layout C, owner 2026-12-08): the wide-screen list is soft rows, not a table.
+const table = page.split('data-testid="pay-later-row"')[1].split('</li>')[0];
 
 test('the server flags bills on hold for correction or with out-of-date source, beside the rows', () => {
     assert.ok(
@@ -50,7 +51,11 @@ test('the card and the table row show a neutral "Review required" tag beside Sti
         );
 
         if (name === 'card') {
-            assert.ok(tag < part.indexOf(before), 'card: above Still owed');
+            // Page 39: the card moved under urgency headings, so Prettier may wrap "Still owed" before </p>.
+            assert.ok(
+                tag < part.search(/Still owed\s*<\/p>/),
+                'card: above Still owed',
+            );
         } else {
             assert.ok(tag > part.indexOf(before), 'table: under the amount');
         }

@@ -49,14 +49,19 @@ class CallHoldService
             'lock_version' => [$clear ? 'required' : 'nullable', 'integer', 'min:1'],
             'reason_code' => [$clear ? 'prohibited' : 'required', Rule::in(array_keys(self::REASONS))],
             'idempotency_key' => ['required', 'uuid'],
+            // Owner, 4 Dec 2026: the CA can record the Panel balance as the visit's Panel note while clearing the flag.
+            'panel_note' => [$clear ? 'sometimes' : 'prohibited', 'nullable', 'string', 'max:500'],
+            'visit_lock_version' => [Rule::requiredIf(fn (): bool => array_key_exists('panel_note', $input)), 'nullable', 'integer', 'min:1'],
         ])->validate();
+        $noteGiven = array_key_exists('panel_note', $data);
+        $note = $noteGiven && trim((string) $data['panel_note']) !== '' ? trim((string) $data['panel_note']) : null;
         $authority = app(TransactionalActorAuthority::class);
         $branch = $authority->branch($actor, $data['expected_branch_id']);
         $entry = QueueEntry::query()->where('organisation_id', $actor->organisation_id)->where('branch_id', $branch->id)->where('visit_id', $visit->id)->firstOrFail();
         Gate::forUser($actor)->authorize($clear ? 'clearReadiness' : 'setReadiness', $entry);
-        $payload = ['action' => $clear ? 'clear' : 'set', 'entry' => $entry->id, 'queue_version' => (int) $data['queue_lock_version'], 'flag' => $data['call_hold_id'] ?? null, 'version' => $data['lock_version'] ?? null, 'reason' => $data['reason_code'] ?? null];
+        $payload = ['action' => $clear ? 'clear' : 'set', 'entry' => $entry->id, 'queue_version' => (int) $data['queue_lock_version'], 'flag' => $data['call_hold_id'] ?? null, 'version' => $data['lock_version'] ?? null, 'reason' => $data['reason_code'] ?? null, 'note' => $noteGiven ? hash('sha256', (string) $note) : null, 'visit_version' => $noteGiven ? (int) $data['visit_lock_version'] : null];
 
-        return DB::transaction(function () use ($actor, $visit, $entry, $branch, $authority, $data, $payload, $clear): array {
+        return DB::transaction(function () use ($actor, $visit, $entry, $branch, $authority, $data, $payload, $clear, $noteGiven, $note): array {
             ConsultationLocks::users($actor->organisation_id, [$actor->id, $visit->assigned_doctor_user_id]);
             $permission = $clear && $actor->fresh()->load(['roles.permissions', 'permissions'])->can(CallHoldPermissions::CLEAR) ? CallHoldPermissions::CLEAR : CallHoldPermissions::SET;
             $actor = $authority->lock($actor, $branch, $permission);
@@ -79,6 +84,9 @@ class CallHoldService
                 if (! $flag || $flag->id !== (int) $data['call_hold_id'] || $flag->lock_version !== (int) $data['lock_version']) {
                     $this->refuse('The flag has changed. Reload the page.');
                 }
+                if ($noteGiven) {
+                    $this->savePanelNote($actor, $visit, $note, (int) $data['visit_lock_version']);
+                }
                 $this->finish($flag, 'cleared', $actor, $visit->assigned_doctor_user_id);
             } else {
                 if ($flag) {
@@ -94,6 +102,24 @@ class CallHoldService
 
             return $result;
         }, 3);
+    }
+
+    /** Inside the clear transaction, with the Visit row already locked. */
+    private function savePanelNote(User $actor, Visit $visit, ?string $note, int $expectedVersion): void
+    {
+        Gate::forUser($actor)->authorize('update', $visit);
+        if ($visit->coverage_type !== 'panel') {
+            throw ValidationException::withMessages(['panel_note' => 'Only a Panel visit has a Panel note.']);
+        }
+        if ($visit->lock_version !== $expectedVersion) {
+            throw ValidationException::withMessages(['panel_note' => 'The visit has changed. Reload the page.']);
+        }
+        if ($visit->coverage_panel_note === $note) {
+            return;
+        }
+        $visit->forceFill(['coverage_panel_note' => $note, 'updated_by_user_id' => $actor->id, 'lock_version' => $visit->lock_version + 1])->save();
+        // The same values-free event Edit visit records for a note change.
+        abort_if(app(AuditRecorder::class)->record('visit.details.updated', $visit, ['changed_fields' => [], 'sensitive_fields_changed' => ['coverage_panel_note'], 'record_version' => $visit->lock_version], $actor, $visit->branch) === null, 503, 'Unable to record the audit. Try again.');
     }
 
     /** Called only inside the existing Call In transaction, after fresh scope/authority locks.

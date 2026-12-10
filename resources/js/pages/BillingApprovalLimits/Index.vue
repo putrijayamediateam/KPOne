@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
 import { computed, nextTick, reactive, ref } from 'vue';
 import InvoiceAdjustmentThreshold from '@/components/billing/InvoiceAdjustmentThreshold.vue';
+import MoneySetupTabs from '@/components/billing/MoneySetupTabs.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
+import { openRow } from '@/composables/useRowLink';
 import { myr } from '@/types/billing';
 
 type ApproverRow = {
@@ -40,11 +42,11 @@ const summary = (value: number | null) =>
     typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
         ? myr(value)
         : '—';
-// Below 1280 px the side panel sits under the list, so bring it into view when an approver is chosen.
+// Below 1024 px the blue card sits under the list, so bring it into view when an approver is chosen.
 const chooseApprover = async (id: number) => {
     selectedId.value = id;
 
-    if (window.matchMedia('(max-width: 1279px)').matches) {
+    if (window.matchMedia('(max-width: 1023px)').matches) {
         await nextTick();
         document
             .getElementById('approver-panel')
@@ -147,36 +149,27 @@ const clearLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
 </script>
 
 <template>
-    <main class="flex w-full flex-1 flex-col gap-6 px-4 py-6 md:px-6 lg:px-8">
-        <PageHeader
-            title="Approval Limits"
-            description="Set branch-specific maximum approval amounts (in sen) for Panel and Pay later approvals."
-        />
+    <Head title="Approval limits" />
+    <main class="flex w-full flex-1 flex-col gap-4 px-4 py-6 md:px-6 lg:px-8">
+        <PageHeader title="Money setup" :description="branch.name" />
+        <MoneySetupTabs current="limits" />
 
-        <section class="rounded-[14px] bg-card p-4 shadow-card">
-            <p class="text-xs text-muted-foreground">
-                Active branch: <span class="font-medium">{{ branch.name }}</span
-                >.
-            </p>
-            <p class="mt-1 text-xs text-muted-foreground">
-                A blank value means no configured limit for that approver and
-                capability.
-            </p>
-        </section>
-
-        <InvoiceAdjustmentThreshold
-            :branch-id="branch.id"
-            :threshold="adjustmentThreshold"
-        />
-
-        <div class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
+        <!-- Page 120 layout C (owner, 8 Dec 2026): threshold and approvers on the left, the chosen approver's limits in
+             the blue card on the right. Limits stay typed in sen with the ringgit beside them. -->
+        <div
+            class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:grid-rows-[auto_1fr]"
+        >
+            <InvoiceAdjustmentThreshold
+                :branch-id="branch.id"
+                :threshold="adjustmentThreshold"
+            />
             <section
-                class="min-w-0 rounded-[14px] bg-card p-4 shadow-card md:p-5"
+                class="min-w-0 rounded-2xl bg-card p-4 shadow-card md:p-5 dark:ring-1 dark:ring-white/5"
             >
-                <h2 class="text-[17px] font-semibold">Approver limits</h2>
+                <h2 class="text-[15px] font-semibold">Approver limits</h2>
                 <div
                     v-if="approvers.length === 0"
-                    class="mt-3 rounded-lg border border-dashed p-5 text-sm text-muted-foreground"
+                    class="mt-3 rounded-xl bg-muted/50 p-5 text-sm text-muted-foreground"
                 >
                     No branch-assigned approvers were found for this branch.
                 </div>
@@ -186,19 +179,13 @@ const clearLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
                             <tr
                                 class="border-b text-[13px] text-muted-foreground"
                             >
-                                <th
-                                    class="py-2 pr-3 pl-3 text-[11.5px] font-semibold tracking-[0.04em] uppercase"
-                                >
+                                <th class="py-2 pr-3 pl-3 font-medium">
                                     Approver
                                 </th>
-                                <th
-                                    class="py-2 pr-3 text-right text-[11.5px] font-semibold tracking-[0.04em] uppercase"
-                                >
+                                <th class="py-2 pr-3 text-right font-medium">
                                     Panel limit
                                 </th>
-                                <th
-                                    class="py-2 pr-3 text-right text-[11.5px] font-semibold tracking-[0.04em] uppercase"
-                                >
+                                <th class="py-2 pr-3 text-right font-medium">
                                     Pay later limit
                                 </th>
                             </tr>
@@ -208,12 +195,15 @@ const clearLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
                                 v-for="row in approvers"
                                 :key="row.id"
                                 :class="
-                                    selected?.id === row.id
-                                        ? 'bg-info-wash'
-                                        : ''
+                                    selected?.id === row.id ? 'row-chosen' : ''
                                 "
-                                class="border-b last:border-0"
+                                class="cursor-pointer border-b last:border-0 hover:bg-muted/40"
                                 data-testid="approver-limit-row"
+                                @click="
+                                    openRow($event, () =>
+                                        chooseApprover(row.id),
+                                    )
+                                "
                             >
                                 <td
                                     class="py-3 pr-3 pl-3 max-sm:pr-2 max-sm:pl-2"
@@ -224,11 +214,17 @@ const clearLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
                                         :aria-pressed="selected?.id === row.id"
                                         @click="chooseApprover(row.id)"
                                     >
-                                        <span class="block font-medium">{{
-                                            row.name
-                                        }}</span>
                                         <span
-                                            class="block text-xs text-muted-foreground max-sm:hidden"
+                                            class="block"
+                                            :class="
+                                                selected?.id === row.id
+                                                    ? 'font-semibold'
+                                                    : 'font-medium'
+                                            "
+                                            >{{ row.name }}</span
+                                        >
+                                        <span
+                                            class="block text-xs break-all text-muted-foreground max-sm:hidden"
                                             >{{ row.email }}</span
                                         >
                                     </button>
@@ -237,9 +233,9 @@ const clearLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
                                     class="py-3 pr-3 text-right whitespace-nowrap tabular-nums max-sm:pr-2"
                                 >
                                     <template v-if="!row.canPanelApprove"
-                                        ><span class="max-lg:hidden"
+                                        ><span class="max-xl:hidden"
                                             >No approval permission</span
-                                        ><span class="lg:hidden"
+                                        ><span class="xl:hidden"
                                             >No permission</span
                                         ></template
                                     ><template v-else
@@ -275,9 +271,9 @@ const clearLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
                                     class="py-3 pr-3 text-right whitespace-nowrap tabular-nums max-sm:pr-2"
                                 >
                                     <template v-if="!row.canDefermentApprove"
-                                        ><span class="max-lg:hidden"
+                                        ><span class="max-xl:hidden"
                                             >No approval permission</span
-                                        ><span class="lg:hidden"
+                                        ><span class="xl:hidden"
                                             >No permission</span
                                         ></template
                                     ><template v-else
@@ -321,31 +317,63 @@ const clearLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
             <aside
                 v-if="selected"
                 id="approver-panel"
-                class="scroll-mt-20 space-y-5 rounded-[14px] bg-card p-4 shadow-card md:p-5"
+                class="scroll-mt-20 space-y-5 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-5 shadow-card lg:col-start-2 lg:row-span-2 lg:row-start-1 dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.24),rgba(0,98,204,0.08))] dark:ring-1 dark:ring-white/5"
                 aria-labelledby="approver-panel-title"
+                data-testid="approver-panel"
             >
                 <template v-for="row in [selected]" :key="row.id">
                     <div>
-                        <p class="text-[12.5px] text-muted-foreground">
-                            Approver limits · {{ branch.name }}
-                        </p>
                         <h2
                             id="approver-panel-title"
-                            class="text-[17px] font-semibold"
+                            class="text-[19px] font-semibold"
                         >
                             {{ row.name }}
                         </h2>
                         <p class="text-xs text-muted-foreground">
-                            {{ row.email }}
+                            {{ row.email }} · {{ branch.name }}
                         </p>
                     </div>
+                    <dl
+                        class="grid grid-cols-2 gap-2"
+                        data-testid="approver-limit-tiles"
+                    >
+                        <div
+                            v-for="tile in [
+                                {
+                                    label: 'Panel limit',
+                                    can: row.canPanelApprove,
+                                    sen: row.panelLimitSen,
+                                },
+                                {
+                                    label: 'Pay later limit',
+                                    can: row.canDefermentApprove,
+                                    sen: row.defermentLimitSen,
+                                },
+                            ]"
+                            :key="tile.label"
+                            class="rounded-xl bg-card/70 px-3 py-2"
+                        >
+                            <dd class="text-[15px] font-semibold tabular-nums">
+                                {{
+                                    !tile.can
+                                        ? 'No permission'
+                                        : tile.sen === null
+                                          ? 'No limit'
+                                          : summary(tile.sen)
+                                }}
+                            </dd>
+                            <dt class="text-[12.5px] text-muted-foreground">
+                                {{ tile.label }}
+                            </dt>
+                        </div>
+                    </dl>
                     <div class="grid gap-1">
                         <p class="text-sm font-medium">
                             Panel approval limit (sen)
                         </p>
                         <template v-if="row.canPanelApprove">
                             <div
-                                class="flex flex-wrap items-center gap-2 max-lg:[&>input]:basis-full"
+                                class="flex flex-wrap items-center gap-2 max-lg:[&>input]:h-11 max-lg:[&>input]:basis-full"
                             >
                                 <Input
                                     v-model="formValues[keyOf(row.id, 'panel')]"
@@ -373,8 +401,8 @@ const clearLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
                                 </Button>
                                 <Button
                                     size="sm"
-                                    variant="link"
-                                    class="px-1 max-lg:min-h-11"
+                                    variant="outline"
+                                    class="max-lg:min-h-11"
                                     :disabled="
                                         currentLimit(row, 'panel') === null
                                     "
@@ -413,13 +441,13 @@ const clearLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
                             No Panel approval permission.
                         </p>
                     </div>
-                    <div class="grid gap-1 border-t pt-4">
+                    <div class="grid gap-1 border-t border-primary/15 pt-4">
                         <p class="text-sm font-medium">
                             Pay later approval limit (sen)
                         </p>
                         <template v-if="row.canDefermentApprove">
                             <div
-                                class="flex flex-wrap items-center gap-2 max-lg:[&>input]:basis-full"
+                                class="flex flex-wrap items-center gap-2 max-lg:[&>input]:h-11 max-lg:[&>input]:basis-full"
                             >
                                 <Input
                                     v-model="
@@ -451,8 +479,8 @@ const clearLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
                                 </Button>
                                 <Button
                                     size="sm"
-                                    variant="link"
-                                    class="px-1 max-lg:min-h-11"
+                                    variant="outline"
+                                    class="max-lg:min-h-11"
                                     :disabled="
                                         currentLimit(row, 'deferment') === null
                                     "
@@ -493,6 +521,9 @@ const clearLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
                             No Pay later approval permission.
                         </p>
                     </div>
+                    <p class="text-xs text-muted-foreground">
+                        A blank limit means none is set for this approver.
+                    </p>
                 </template>
             </aside>
         </div>

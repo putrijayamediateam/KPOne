@@ -25,8 +25,10 @@ test('Classic Access Control takes roles and permissions as props and shows the 
 });
 
 test('Classic Access Control keeps its wording', () => {
+    // Page review 144 (owner OK, 9 Dec 2026): the page is now the Staff & access hub's User access tab.
     for (const text of [
-        'Access Control',
+        'Staff & access',
+        '<StaffAccessTabs current="access" />',
         'Roles group permissions; permission scope remains explicit.',
         'Configured roles',
         'Explicit permissions',

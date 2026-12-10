@@ -1,6 +1,16 @@
 <script setup lang="ts">
 import { usePage } from '@inertiajs/vue3';
-import { ArrowLeft, Ellipsis, History, Plus, Send } from '@lucide/vue';
+import {
+    Archive,
+    ArrowLeft,
+    ArrowUp,
+    ChartColumn,
+    Clock,
+    Ellipsis,
+    History,
+    Plus,
+    TrendingUp,
+} from '@lucide/vue';
 import {
     computed,
     nextTick,
@@ -9,6 +19,7 @@ import {
     ref,
     watch,
 } from 'vue';
+import AiAurora from '@/components/agents/AiAurora.vue';
 import AskKponeMessage from '@/components/agents/AskKponeMessage.vue';
 import IrisSparkle from '@/components/agents/IrisSparkle.vue';
 import { Badge } from '@/components/ui/badge';
@@ -26,6 +37,7 @@ import {
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/sheet';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { Spinner } from '@/components/ui/spinner';
 import { ErrorState } from '@/components/ui/state';
 import { Textarea } from '@/components/ui/textarea';
@@ -83,6 +95,29 @@ const switchedOff = ref(false);
 let localId = 0;
 
 const maxChars = computed(() => state.value?.maxChars ?? 1000);
+// Layout F (aurora, owner 9 Dec 2026): a greeting with the first name, example cards with a small icon, history grouped by day.
+const firstName = computed(
+    () => page.props.auth?.user?.name?.trim().split(/\s+/)[0] ?? '',
+);
+const exampleIcons = [Clock, ChartColumn, TrendingUp];
+const isToday = (iso: string) =>
+    new Date(iso).toDateString() === new Date().toDateString();
+const threadGroups = computed(() =>
+    [
+        { label: 'Today', items: threads.value.filter((t) => isToday(t.date)) },
+        {
+            label: 'Earlier',
+            items: threads.value.filter((t) => !isToday(t.date)),
+        },
+    ].filter((g) => g.items.length > 0),
+);
+const emptyChat = computed(
+    () =>
+        view.value === 'chat' &&
+        messages.value.length === 0 &&
+        !loading.value &&
+        hasInput.value,
+);
 const examples = computed(() => state.value?.examples ?? []);
 const limited = computed(
     () =>
@@ -393,18 +428,16 @@ const archive = async (id: number) => {
             @close-auto-focus="onCloseAutoFocus"
             @interact-outside.prevent
         >
-            <div
-                class="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-[#4d94ff] via-[#8b6cff] to-[#e05bd8]"
-                aria-hidden="true"
-            />
-            <SheetHeader class="gap-1 border-b border-border pr-14">
+            <!-- Aurora glow (layout F): tall behind the greeting, a thin glow once the chat has started. -->
+            <AiAurora :tall="emptyChat" />
+            <SheetHeader class="relative gap-1 pr-14">
                 <div class="flex items-center gap-2">
                     <Button
                         v-if="view !== 'chat'"
                         type="button"
                         variant="ghost"
                         size="icon"
-                        class="size-11 lg:size-9"
+                        class="size-11 rounded-full lg:size-9"
                         aria-label="Back to the chat"
                         @click="view = 'chat'"
                     >
@@ -425,7 +458,7 @@ const archive = async (id: number) => {
                         type="button"
                         variant="ghost"
                         size="icon"
-                        class="size-11 lg:size-9"
+                        class="size-11 rounded-full lg:size-9"
                         aria-label="New question"
                         @click="resetChat"
                     >
@@ -434,9 +467,9 @@ const archive = async (id: number) => {
                     <Button
                         v-if="view === 'chat' && state"
                         type="button"
-                        variant="outline"
+                        variant="ghost"
                         size="sm"
-                        class="min-h-11 lg:min-h-8"
+                        class="min-h-11 rounded-full bg-card/70 backdrop-blur lg:min-h-8"
                         @click="showHistory"
                     >
                         <History aria-hidden="true" />
@@ -448,9 +481,9 @@ const archive = async (id: number) => {
                         <DropdownMenuTrigger as-child>
                             <Button
                                 type="button"
-                                variant="outline"
+                                variant="ghost"
                                 size="icon"
-                                class="size-11 lg:size-9"
+                                class="size-11 rounded-full bg-card/70 lg:size-9"
                                 aria-label="More history options"
                             >
                                 <Ellipsis aria-hidden="true" />
@@ -472,71 +505,88 @@ const archive = async (id: number) => {
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </div>
-                <SheetDescription>{{ IRIS_INTRO }}</SheetDescription>
+                <SheetDescription class="text-foreground/75">{{
+                    IRIS_INTRO
+                }}</SheetDescription>
             </SheetHeader>
 
-            <!-- Own history -->
+            <!-- Own history, grouped into Today and Earlier -->
             <div
                 v-if="view === 'history'"
-                class="min-h-0 flex-1 overflow-y-auto px-4 py-3"
+                class="relative min-h-0 flex-1 space-y-3 overflow-y-auto px-4 pb-4"
             >
                 <ErrorState v-if="loadError" :message="loadError" />
                 <p
                     v-if="threads.length === 0"
-                    class="text-sm text-muted-foreground"
+                    class="rounded-[18px] bg-muted/50 px-4 py-6 text-center text-sm text-muted-foreground"
                 >
                     No earlier questions yet.
                 </p>
-                <ul class="divide-y divide-border">
-                    <li
-                        v-for="t in threads"
-                        :key="t.id"
-                        class="flex items-center gap-2"
+                <section
+                    v-for="g in threadGroups"
+                    :key="g.label"
+                    class="rounded-[18px] bg-muted/50 px-3 py-2"
+                    :aria-label="g.label"
+                >
+                    <h3
+                        class="px-1 pt-1 text-xs font-medium text-foreground/75"
                     >
-                        <button
-                            type="button"
-                            class="min-h-11 min-w-0 flex-1 py-2 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                            @click="openThread(t.id)"
+                        {{ g.label }}
+                    </h3>
+                    <ul class="divide-y divide-border">
+                        <li
+                            v-for="t in g.items"
+                            :key="t.id"
+                            class="flex items-center gap-1"
                         >
-                            <span class="block truncate text-sm">{{
-                                t.title ?? 'Removed after 90 days.'
-                            }}</span>
-                            <span class="block text-xs text-muted-foreground">{{
-                                formatDateTime(t.date)
-                            }}</span>
-                        </button>
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            class="min-h-11 lg:min-h-8"
-                            :aria-label="`Archive: ${t.title ?? 'removed question'}`"
-                            @click="archive(t.id)"
-                            >Archive</Button
-                        >
-                    </li>
-                </ul>
+                            <button
+                                type="button"
+                                class="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-xl px-1 py-2 text-left hover:bg-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                @click="openThread(t.id)"
+                            >
+                                <span class="min-w-0 flex-1 truncate text-sm">{{
+                                    t.title ?? 'Removed after 90 days.'
+                                }}</span>
+                                <span
+                                    class="shrink-0 text-xs text-muted-foreground tabular-nums"
+                                    >{{ formatDateTime(t.date) }}</span
+                                >
+                            </button>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                class="size-11 shrink-0 rounded-full text-muted-foreground lg:size-8"
+                                :aria-label="`Archive: ${t.title ?? 'removed question'}`"
+                                @click="archive(t.id)"
+                            >
+                                <Archive aria-hidden="true" />
+                            </Button>
+                        </li>
+                    </ul>
+                </section>
             </div>
 
             <!-- Other people's history (names, dates and the refused mark; never text in the list) -->
             <div
                 v-else-if="view === 'others'"
-                class="min-h-0 flex-1 overflow-y-auto px-4 py-3"
+                class="relative min-h-0 flex-1 overflow-y-auto px-4 pb-4"
             >
                 <div
-                    class="mb-3 grid grid-cols-2 gap-1 rounded-lg border border-border p-1"
+                    class="relative mb-3 grid grid-cols-2 gap-0.5 rounded-full bg-muted p-1"
                     role="group"
                     aria-label="Which questions"
                 >
+                    <SlidingPill />
                     <button
                         v-for="choice in [false, true]"
                         :key="String(choice)"
                         type="button"
-                        class="min-h-11 rounded-md px-2 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
+                        class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
                         :class="
                             refusedOnly === choice
-                                ? 'bg-primary text-primary-foreground'
-                                : 'text-foreground hover:bg-muted'
+                                ? 'font-semibold text-foreground'
+                                : ''
                         "
                         :aria-pressed="refusedOnly === choice"
                         @click="showOthers(choice)"
@@ -545,7 +595,7 @@ const archive = async (id: number) => {
                     </button>
                 </div>
                 <p
-                    class="mb-2 rounded-md bg-warning-wash px-3 py-2 text-xs text-foreground"
+                    class="mb-3 rounded-[14px] bg-warning-wash px-3 py-2 text-xs text-foreground"
                     role="note"
                 >
                     You are viewing someone else's questions. Every view is
@@ -565,11 +615,14 @@ const archive = async (id: number) => {
                 </div>
                 <p
                     v-else-if="others.length === 0 && !loadError"
-                    class="text-sm text-muted-foreground"
+                    class="rounded-[18px] bg-muted/50 px-4 py-6 text-center text-sm text-muted-foreground"
                 >
                     Nothing to show.
                 </p>
-                <ul class="divide-y divide-border">
+                <ul
+                    v-if="others.length"
+                    class="divide-y divide-border rounded-[18px] bg-muted/50 px-3 py-1"
+                >
                     <li v-for="o in others" :key="o.id">
                         <button
                             type="button"
@@ -597,18 +650,18 @@ const archive = async (id: number) => {
             <template v-else>
                 <div
                     v-if="viewingOther"
-                    class="border-b border-border bg-muted px-4 py-2 text-xs text-foreground"
+                    class="relative mx-4 mb-2 rounded-[14px] bg-warning-wash px-3 py-2 text-xs text-foreground"
                     role="note"
                 >
                     You are viewing someone else's questions. Every view is
                     recorded.
                 </div>
-                <div v-if="readOnly" class="border-b border-border px-4 py-2">
+                <div v-if="readOnly" class="relative px-4 pb-2">
                     <Button
                         type="button"
                         variant="outline"
                         size="sm"
-                        class="min-h-11 lg:min-h-8"
+                        class="min-h-11 rounded-full lg:min-h-8"
                         @click="resetChat"
                         >Ask a new question</Button
                     >
@@ -616,19 +669,19 @@ const archive = async (id: number) => {
 
                 <div
                     ref="scroller"
-                    class="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3"
+                    class="relative min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3"
                     aria-live="polite"
                 >
                     <div
                         v-if="limited && !readOnly"
-                        class="rounded-lg border border-border bg-muted px-3 py-3 text-sm text-foreground"
+                        class="rounded-[18px] bg-muted/60 px-4 py-3 text-sm text-foreground"
                         role="status"
                     >
                         {{ limitText }}
                     </div>
                     <p
                         v-if="switchedOff"
-                        class="rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground"
+                        class="rounded-[18px] bg-muted/60 px-4 py-3 text-sm text-foreground/75"
                     >
                         Iris is switched off.
                     </p>
@@ -643,16 +696,53 @@ const archive = async (id: number) => {
 
                     <div
                         v-if="messages.length === 0 && !loading && hasInput"
-                        class="flex flex-col items-center gap-2 py-6 text-center"
+                        class="space-y-4 pt-6"
+                        data-iris-welcome
                     >
-                        <IrisSparkle :size="40" />
-                        <p class="text-base font-semibold text-foreground">
-                            What would you like to know?
-                        </p>
-                        <p class="max-w-xs text-sm text-muted-foreground">
-                            Iris answers from KPOne's reports, within what you
-                            are allowed to see.
-                        </p>
+                        <div class="space-y-1">
+                            <p
+                                class="text-[22px] leading-tight font-semibold tracking-tight text-foreground"
+                            >
+                                <template v-if="firstName"
+                                    >Hi {{ firstName }}, what</template
+                                ><template v-else>What</template> would you like
+                                to know?
+                            </p>
+                            <p class="text-sm text-foreground/75">
+                                Iris answers from KPOne's reports, within what
+                                you are allowed to see.
+                            </p>
+                        </div>
+                        <div
+                            v-if="examples.length"
+                            class="flex flex-col gap-2"
+                            data-iris-examples
+                        >
+                            <button
+                                v-for="(example, i) in examples"
+                                :key="example"
+                                type="button"
+                                class="flex min-h-12 items-center gap-3 rounded-2xl bg-card px-3 py-2 text-left text-sm text-foreground shadow-[0_6px_18px_-10px_rgba(30,60,140,0.45)] transition hover:-translate-y-px hover:shadow-[0_10px_24px_-10px_rgba(30,60,140,0.5)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none motion-reduce:hover:translate-y-0 dark:shadow-none dark:ring-1 dark:ring-white/10"
+                                @click="fill(example)"
+                            >
+                                <span
+                                    class="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-gradient-to-br from-[#006ae0] to-[#0891b2] text-white"
+                                    aria-hidden="true"
+                                >
+                                    <component
+                                        :is="
+                                            exampleIcons[
+                                                i % exampleIcons.length
+                                            ]
+                                        "
+                                        class="size-4"
+                                    />
+                                </span>
+                                <span class="min-w-0 flex-1">{{
+                                    example
+                                }}</span>
+                            </button>
+                        </div>
                     </div>
 
                     <AskKponeMessage
@@ -664,7 +754,7 @@ const archive = async (id: number) => {
 
                     <p
                         v-if="sending"
-                        class="flex items-center gap-2 text-xs text-muted-foreground"
+                        class="flex items-center gap-2 text-xs text-foreground/75"
                         role="status"
                     >
                         <Spinner /> Iris is reading KPOne's reports...
@@ -684,7 +774,7 @@ const archive = async (id: number) => {
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                class="min-h-11 lg:min-h-8"
+                                class="min-h-11 rounded-full lg:min-h-8"
                                 :disabled="sending"
                                 @click="send(true)"
                                 >Try again</Button
@@ -695,23 +785,9 @@ const archive = async (id: number) => {
 
                 <form
                     v-if="hasInput"
-                    class="space-y-2 border-t border-border px-4 py-3"
+                    class="relative z-10 space-y-2 px-4 pt-1 pb-4"
                     @submit.prevent="send()"
                 >
-                    <div
-                        v-if="messages.length === 0 && examples.length"
-                        class="flex flex-wrap gap-2"
-                    >
-                        <button
-                            v-for="example in examples"
-                            :key="example"
-                            type="button"
-                            class="min-h-11 rounded-full border border-input bg-card px-3 py-1.5 text-left text-xs hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
-                            @click="fill(example)"
-                        >
-                            {{ example }}
-                        </button>
-                    </div>
                     <label for="iris-input" class="sr-only"
                         >Type a question for Iris</label
                     >
@@ -723,41 +799,58 @@ const archive = async (id: number) => {
                     >
                         {{ error.message }}
                     </p>
-                    <Textarea
-                        id="iris-input"
-                        v-model="text"
-                        class="min-h-20 rounded-2xl"
-                        placeholder="Type a question for Iris..."
-                        :aria-describedby="
-                            showError && !retryable
-                                ? 'iris-error iris-count'
-                                : 'iris-count'
-                        "
-                        :aria-invalid="
-                            text.length > maxChars ||
-                            error?.kind === 'personal_data'
-                        "
-                        @keydown="onKeydown"
-                    />
-                    <div class="flex items-center justify-between gap-2">
-                        <span
-                            id="iris-count"
-                            class="text-xs tabular-nums"
-                            :class="
-                                text.length > maxChars
-                                    ? 'text-destructive'
-                                    : 'text-muted-foreground'
-                            "
-                            >{{ text.length }} / {{ maxChars }}</span
+                    <!-- Gradient outline (layout F) -->
+                    <div
+                        class="rounded-[20px] bg-gradient-to-r from-[#006ae0] via-[#0891b2] to-[#4f46e5] p-[1.5px] shadow-[0_8px_24px_-12px_rgba(0,106,224,0.55)]"
+                        data-iris-composer
+                    >
+                        <div
+                            class="rounded-[18.5px] bg-card px-1 pb-1.5 focus-within:ring-2 focus-within:ring-ring/40"
                         >
-                        <Button
-                            type="submit"
-                            class="min-h-11 px-5 lg:min-h-9"
-                            :disabled="!canSend"
-                        >
-                            <Send aria-hidden="true" />
-                            Send
-                        </Button>
+                            <Textarea
+                                id="iris-input"
+                                v-model="text"
+                                class="min-h-14 resize-none rounded-[18px] border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent"
+                                :placeholder="
+                                    messages.length
+                                        ? 'Ask a follow-up...'
+                                        : 'Ask Iris anything...'
+                                "
+                                :aria-describedby="
+                                    showError && !retryable
+                                        ? 'iris-error iris-count'
+                                        : 'iris-count'
+                                "
+                                :aria-invalid="
+                                    text.length > maxChars ||
+                                    error?.kind === 'personal_data'
+                                "
+                                @keydown="onKeydown"
+                            />
+                            <div
+                                class="flex items-center justify-between gap-2 pl-2"
+                            >
+                                <span
+                                    id="iris-count"
+                                    class="text-xs tabular-nums"
+                                    :class="
+                                        text.length > maxChars
+                                            ? 'text-destructive'
+                                            : 'text-muted-foreground'
+                                    "
+                                    >{{ text.length }} / {{ maxChars }}</span
+                                >
+                                <Button
+                                    type="submit"
+                                    size="icon"
+                                    class="size-11 rounded-[12px] bg-gradient-to-br from-[#006ae0] to-[#4f46e5] text-white hover:opacity-90 disabled:from-muted disabled:to-muted disabled:text-muted-foreground disabled:opacity-100 lg:size-9"
+                                    aria-label="Send"
+                                    :disabled="!canSend"
+                                >
+                                    <ArrowUp aria-hidden="true" />
+                                </Button>
+                            </div>
+                        </div>
                     </div>
                 </form>
             </template>

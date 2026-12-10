@@ -14,8 +14,8 @@ import { request } from '@/routes/password';
 
 defineOptions({
     layout: {
-        title: 'Welcome to KPOne',
-        description: 'Sign in to continue to your Klinik Putrijaya workspace.',
+        title: 'Sign in',
+        description: 'Use your KPOne staff account.',
     },
 });
 
@@ -62,7 +62,7 @@ const googleError = computed(
                     autocomplete="email"
                     inputmode="email"
                     class="h-11"
-                    placeholder="name@kliniputrajaya.com"
+                    placeholder="Your work email"
                 />
                 <InputError :message="errors.email" />
             </div>
@@ -73,7 +73,7 @@ const googleError = computed(
                     <TextLink
                         v-if="canResetPassword"
                         :href="request()"
-                        class="text-sm"
+                        class="-my-3 inline-flex min-h-11 items-center text-sm sm:my-0 sm:min-h-0"
                     >
                         Forgot password?
                     </TextLink>
@@ -90,7 +90,11 @@ const googleError = computed(
             </div>
 
             <div class="flex flex-wrap items-center justify-between gap-3">
-                <Label for="remember" class="flex items-center space-x-3">
+                <!-- 44 px tap area on phones; the negative margin keeps the row's spacing. -->
+                <Label
+                    for="remember"
+                    class="-my-3 flex min-h-11 w-full cursor-pointer items-center space-x-3 sm:my-0 sm:min-h-0 sm:w-auto"
+                >
                     <Checkbox id="remember" name="remember" />
                     <span>Remember me</span>
                 </Label>
@@ -108,7 +112,8 @@ const googleError = computed(
         </div>
     </Form>
 
-    <div class="relative">
+    <!-- Page review (owner, 9 Dec 2026): Google shows only when it is set up on this server. -->
+    <div v-if="googleEnabled" class="relative">
         <div class="absolute inset-0 flex items-center">
             <span class="w-full border-t" />
         </div>
@@ -119,13 +124,9 @@ const googleError = computed(
         </div>
     </div>
     <a
+        v-if="googleEnabled"
         href="/auth/google/redirect"
-        :aria-disabled="!googleEnabled"
-        :class="[
-            'flex h-11 w-full cursor-pointer items-center justify-center gap-3 rounded-full bg-muted text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-            !googleEnabled &&
-                'pointer-events-none cursor-not-allowed opacity-50',
-        ]"
+        class="flex h-11 w-full cursor-pointer items-center justify-center gap-3 rounded-full bg-muted text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >
         <span
             class="grid size-5 place-items-center rounded-full bg-[conic-gradient(from_-45deg,#4285f4_0_25%,#34a853_0_50%,#fbbc05_0_75%,#ea4335_0)] text-[9px] font-bold text-white"
@@ -133,20 +134,14 @@ const googleError = computed(
         >
         Continue with Google
     </a>
-    <p
-        v-if="!googleEnabled"
-        class="text-center text-[12.5px] text-muted-foreground"
-    >
-        Google sign-in is ready for configuration.
-    </p>
     <div
         class="rounded-[14px] bg-muted/60 px-3.5 py-3 text-[12.5px] leading-5"
         data-test="no-account-note"
     >
         <p class="font-semibold">No account? Ask your administrator.</p>
         <p class="text-muted-foreground">
-            There is no self-registration. Google only signs in an existing,
-            active staff account; an unknown Google account never creates one.
+            Only existing, active staff accounts can sign in, with a password or
+            with Google. There is no sign-up.
         </p>
     </div>
     <p class="text-center text-[12.5px] leading-5 text-muted-foreground">

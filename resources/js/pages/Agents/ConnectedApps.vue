@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
 import { nextTick, ref } from 'vue';
+import AgentHub from '@/components/agents/AgentHub.vue';
 import { Button } from '@/components/ui/button';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
-import { PageHeader } from '@/components/ui/page-header';
 import { formatDateTime } from '@/lib/presentation';
 
 type ConnectedApp = {
@@ -68,11 +68,12 @@ const disconnect = () => {
     <Head title="Connected apps" />
     <main class="flex w-full flex-1 flex-col gap-6 px-4 py-6 lg:px-8">
         <div ref="heading" tabindex="-1" class="outline-none">
-            <PageHeader
-                title="Connected apps"
-                description="Apps you have allowed to ask KPOne questions."
-            />
+            <AgentHub current="apps" />
         </div>
+
+        <p class="text-sm text-muted-foreground">
+            Apps you have allowed to ask KPOne questions.
+        </p>
 
         <p
             v-if="!connectorEnabled"
@@ -84,7 +85,7 @@ const disconnect = () => {
 
         <div
             v-if="apps.length === 0"
-            class="rounded-[14px] border border-dashed p-5 text-sm text-muted-foreground"
+            class="rounded-2xl bg-card p-5 text-sm text-muted-foreground shadow-card dark:ring-1 dark:ring-white/5"
             data-test="connected-apps-empty"
         >
             <template v-if="connectorEnabled">
@@ -101,7 +102,7 @@ const disconnect = () => {
             <li
                 v-for="app in apps"
                 :key="app.clientId"
-                class="rounded-[14px] border bg-card p-4"
+                class="rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                 :data-test="`connected-app-${app.clientId}`"
             >
                 <div

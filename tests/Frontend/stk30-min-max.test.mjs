@@ -24,7 +24,7 @@ test('STK-30: the reorder form sends an optional maximum and the list shows it',
     assert.match(panel, /Leave\s+blank to remove any maximum\./);
     assert.match(
         panel,
-        /<template v-if="row\.maxLevel !== null">\s*· max \{\{ row\.maxLevel \}\}/,
+        /<template v-if="row\.maxLevel !== null">\s*· fill up to \{\{ lineQuantity\(row\.maxLevel\) \}\}/,
     );
 });
 
@@ -33,7 +33,8 @@ test('STK-30: Reorder suggestions shows the maximum, or Not set, on every card',
     assert.match(page, /maxLevel: string \| null;/);
     assert.match(
         page,
-        /<dt class="text-muted-foreground">Maximum<\/dt>\s*<dd\s+v-if="row\.maxLevel !== null"/,
+        // Whitespace-tolerant: the slide wrapper (page review, 4 Dec 2026) reflowed the label.
+        /<dt class="text-muted-foreground">\s*Maximum\s*<\/dt>\s*<dd\s+v-if="row\.maxLevel !== null"/,
     );
     assert.match(
         page,

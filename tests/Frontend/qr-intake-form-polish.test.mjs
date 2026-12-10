@@ -142,7 +142,7 @@ test('length limits mirror the server validator', () => {
             },
             options,
         ).identifier_value,
-        ['Kod negara pengeluar passport mesti 2 huruf, contoh MY.'],
+        ['Kod negara pengeluar pasport mesti 2 huruf, contoh MY.'],
     );
 });
 

@@ -24,7 +24,7 @@ final class SpaceDisplay
         return $words[0].' '.mb_strtoupper(mb_substr($words[1], 0, 1)).'.';
     }
 
-    /** "Waiting 144 min, Very long wait"; from 24 hours "Waiting 6 days 5 h, Very long wait": the words as well as the colour. */
+    /** "Waiting 2 h 24 min, Very long wait"; from 24 hours "Waiting 6 days 5 h, Very long wait": the words as well as the colour. */
     public static function waitText(int $minutes): string
     {
         $label = $minutes >= self::WAIT_VERY_LONG_MINUTES ? ', Very long wait' : ($minutes >= self::WAIT_LONG_MINUTES ? ', Long wait' : '');
@@ -32,11 +32,14 @@ final class SpaceDisplay
         return 'Waiting '.self::duration($minutes).$label;
     }
 
-    /** "45 min" under 24 hours, then "6 days 5 h" (or "1 day"). */
+    /** "45 min" under an hour, "14 h 47 min" under 24 hours, then "6 days 5 h" (or "1 day"); same as the frontend's waitDuration. */
     public static function duration(int $minutes): string
     {
-        if ($minutes < 1440) {
+        if ($minutes < 60) {
             return $minutes.' min';
+        }
+        if ($minutes < 1440) {
+            return intdiv($minutes, 60).' h '.($minutes % 60).' min';
         }
         $days = intdiv($minutes, 1440);
         $hours = intdiv($minutes % 1440, 60);

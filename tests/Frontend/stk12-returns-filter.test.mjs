@@ -8,7 +8,7 @@ const read = (path) =>
 test('the stock view offers Patient returns only, and the server accepts it', () => {
     assert.match(
         read('resources/js/pages/Inventory/Index.vue'),
-        /\{ value: 'returns', label: 'Patient returns only' \}/,
+        /\{ value: 'returns', label: 'Patient returns' \}/,
     );
     assert.match(
         read('app/Http/Controllers/InventoryController.php'),

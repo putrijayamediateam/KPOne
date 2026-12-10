@@ -3,9 +3,11 @@
 // HR-PLAN 12.2 and 12.6, with Daniel's early look folded in.
 import { Head } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import HelpfulInfo from '@/components/billing/HelpfulInfo.vue';
 import RecordSheet from '@/components/hr/credentials/RecordSheet.vue';
 import StatusChip from '@/components/hr/credentials/StatusChip.vue';
 import WorkPermitWarnings from '@/components/hr/credentials/WorkPermitWarnings.vue';
+import HrHubTabs from '@/components/hr/HrHubTabs.vue';
 import MaskedValue from '@/components/hr/records/MaskedValue.vue';
 import SyntheticNote from '@/components/hr/records/SyntheticNote.vue';
 import { dateLabel } from '@/components/hr/records/types';
@@ -14,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
+import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
 import {
     Sheet,
@@ -22,11 +25,15 @@ import {
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/sheet';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState, ErrorState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
 
 import { useCredentialsPage } from '@/composables/hr/useCredentialsPage';
-import type { CredentialsPageProps } from '@/composables/hr/useCredentialsPage';
+import type {
+    CredentialsPageProps,
+    Waiting,
+} from '@/composables/hr/useCredentialsPage';
 
 const props = defineProps<CredentialsPageProps>();
 
@@ -34,6 +41,7 @@ const {
     errors,
     tabs,
     selectTab,
+    shownTab,
     roleList,
     sheet,
     openOwn,
@@ -46,7 +54,6 @@ const {
     roleOptions,
     typeOptions,
     statusOptions,
-    summaryLine,
     cellRecord,
     attention,
     enter,
@@ -75,6 +82,10 @@ const {
 const MATRIX_TYPES = 3;
 const selectedRowId = ref<string | null>(null);
 const showFilters = ref(false);
+// Layout C (owner, 9 Dec 2026): the add-type form opens in a sheet; counts are solid blue badges.
+const addOpen = ref(false);
+const pillBadge =
+    'rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold tabular-nums text-primary-foreground';
 const selectedRow = computed(() => {
     const rows = register.value?.rows ?? [];
 
@@ -83,6 +94,13 @@ const selectedRow = computed(() => {
 const matrixTypes = computed(
     () => register.value?.types.slice(0, MATRIX_TYPES) ?? [],
 );
+// Owner, 9 Dec 2026: the waiting card in fewer words: the dates only; the issuing body and reference under Details.
+const recordSpan = (r: Waiting['new'], w: Waiting) =>
+    w.healthItem
+        ? r.healthDone
+            ? `Done · ${dateLabel(r.issuedOn)}`
+            : 'Not done'
+        : `${dateLabel(r.issuedOn)} – ${r.expiresOn ? dateLabel(r.expiresOn) : 'no expiry'}`;
 const railStatus = computed(() =>
     statusOptions.map((opt) => ({
         ...opt,
@@ -102,70 +120,78 @@ const railStatus = computed(() =>
 <template>
     <Head :title="credentials.canManage ? 'Credentials' : 'My credentials'" />
     <div
-        class="flex min-w-0 flex-1 flex-col text-[14px] leading-[1.45]"
+        class="flex min-w-0 flex-1 flex-col gap-4 pt-4 pb-5 text-[14px] leading-[1.45]"
         data-test="hr-credentials"
     >
-        <header
-            class="flex flex-wrap items-center gap-3 border-b border-foreground/5 bg-background/80 px-7 py-3.5 backdrop-blur max-sm:px-4"
+        <!-- People hub (owner, 9 Dec 2026): the same page header as Staff files and Job applications, so the hub tabs
+             stay in one place when you switch between them; this page's sections sit on the right. -->
+        <PageHeader
+            eyebrow="Human Capital"
+            :title="credentials.canManage ? 'Credentials' : 'My credentials'"
+            class="mx-5"
         >
-            <div class="text-[13px] text-muted-foreground">Human Capital</div>
-            <span aria-hidden="true" class="text-[#c4c4cc]">/</span>
-            <div class="text-[13px] font-semibold">
-                {{ credentials.canManage ? 'Credentials' : 'My credentials' }}
-            </div>
-            <span
-                class="rounded-full bg-warning-wash px-2.5 py-1 text-xs font-semibold text-warning"
-                >Warnings only · nothing here stops clinical work</span
+            <template #title-extra>
+                <HrHubTabs hub="people" current="credentials" />
+            </template>
+            <template v-if="tabs.length > 1" #actions>
+                <nav
+                    aria-label="Credential sections"
+                    class="relative inline-flex max-w-full items-center gap-0.5 self-start overflow-x-auto rounded-full bg-muted p-1 lg:flex-wrap"
+                >
+                    <SlidingPill remember="hr-credentials-tabs" />
+                    <button
+                        v-for="t in tabs"
+                        :key="t.value"
+                        type="button"
+                        class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
+                        :class="
+                            shownTab === t.value
+                                ? 'font-semibold text-foreground'
+                                : ''
+                        "
+                        :aria-current="
+                            shownTab === t.value ? 'page' : undefined
+                        "
+                        :data-test="`credentials-tab-${t.value}`"
+                        @click="selectTab(t.value)"
+                    >
+                        {{ t.label }}
+                        <span
+                            v-if="t.count !== null"
+                            :class="pillBadge"
+                            data-test="credentials-tab-count"
+                            >{{ t.count }}</span
+                        >
+                    </button>
+                </nav>
+            </template>
+        </PageHeader>
+        <div class="mx-5 -mt-2 flex flex-col gap-1">
+            <p
+                class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground"
             >
-        </header>
-
-        <div class="flex flex-col gap-1 px-5 pt-3">
-            <h1 class="sr-only">
-                {{ credentials.canManage ? 'Credentials' : 'My credentials' }}
-            </h1>
-            <p class="text-[12.5px] text-muted-foreground">
+                <span
+                    class="rounded-full bg-warning-wash px-2.5 py-1 text-xs font-semibold text-warning"
+                    >Warnings only · nothing here stops clinical work</span
+                >
                 {{
                     credentials.canManage
-                        ? 'Certificates and renewals for everyone, checked by someone other than the person. Warnings only: nothing here stops clinical work.'
-                        : 'Your certificates and renewals. Someone else checks each one before it counts.'
+                        ? 'Certificates and renewals, checked by someone other than the person.'
+                        : 'Someone else checks each certificate before it counts.'
                 }}
             </p>
             <SyntheticNote />
         </div>
 
-        <div class="flex flex-col gap-4 px-5 pt-3 pb-5">
-            <nav
-                v-if="tabs.length > 1"
-                aria-label="Credential sections"
-                class="flex flex-wrap gap-1.5"
-            >
-                <button
-                    v-for="t in tabs"
-                    :key="t.value"
-                    type="button"
-                    class="inline-flex min-h-11 cursor-pointer items-center rounded-full px-4 text-[14px] font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                    :class="
-                        credentials.tab === t.value
-                            ? 'bg-card font-semibold ring-2 ring-foreground/25'
-                            : 'bg-card text-muted-foreground ring-1 ring-foreground/[0.06] hover:text-foreground'
-                    "
-                    :aria-current="
-                        credentials.tab === t.value ? 'page' : undefined
-                    "
-                    :data-test="`credentials-tab-${t.value}`"
-                    @click="selectTab(t.value)"
-                >
-                    {{ t.label }}
-                </button>
-            </nav>
-
+        <div class="flex flex-col gap-4 px-5">
             <div class="flex min-w-0 flex-col gap-4">
                 <ErrorState
                     v-if="
                         errors.credentials &&
                         !sheet.open &&
                         !decision.item &&
-                        !edit.open
+                        !edit.open &&
+                        !addOpen
                     "
                     :message="errors.credentials"
                 />
@@ -396,74 +422,57 @@ const railStatus = computed(() =>
                     />
                     <template v-else>
                         <div
-                            class="grid items-start gap-4 xl:grid-cols-[12rem_minmax(0,1fr)_280px]"
+                            class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]"
                         >
-                            <!-- From 1280 px: quick filters in a rail, as in the demo. They set the same filters and ask the same route as Show. -->
-                            <aside
-                                class="hidden flex-col gap-1 rounded-[26px] bg-card p-3 shadow-card ring-1 ring-foreground/[0.04] xl:flex"
-                                aria-label="Quick filters"
-                                data-test="register-rail"
-                            >
-                                <h3 class="px-2 pb-1 text-sm font-semibold">
-                                    Show
-                                </h3>
-                                <button
-                                    v-for="opt in railStatus"
-                                    :key="opt.value"
-                                    type="button"
-                                    class="flex min-h-9 items-center justify-between gap-2 rounded-full px-3 text-left text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                    :class="
-                                        filters.status === opt.value
-                                            ? 'bg-primary/10 font-medium text-link'
-                                            : ''
-                                    "
-                                    :aria-pressed="filters.status === opt.value"
-                                    @click="
-                                        filters.status = opt.value;
-                                        applyFilters();
-                                    "
-                                >
-                                    <span>{{ opt.label }}</span>
-                                    <span
-                                        v-if="opt.count !== null"
-                                        class="rounded-full bg-info-wash px-2 text-xs tabular-nums"
-                                        >{{ opt.count }}</span
-                                    >
-                                </button>
-                                <h3
-                                    class="px-2 pt-3 pb-1 text-sm font-semibold"
-                                >
-                                    Branch
-                                </h3>
-                                <button
-                                    v-for="opt in branchOptions"
-                                    :key="opt.value"
-                                    type="button"
-                                    class="flex min-h-9 items-center rounded-full px-3 text-left text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                    :class="
-                                        filters.branch === opt.value
-                                            ? 'bg-primary/10 font-medium text-link'
-                                            : ''
-                                    "
-                                    :aria-pressed="filters.branch === opt.value"
-                                    @click="
-                                        filters.branch = opt.value;
-                                        applyFilters();
-                                    "
-                                >
-                                    {{ opt.label }}
-                                </button>
-                            </aside>
                             <div class="flex min-w-0 flex-col gap-4">
+                                <!-- Layout C: the status filters as pills with blue counts, the branch beside them; same filters, same route. -->
                                 <div
-                                    class="flex flex-wrap items-center justify-between gap-2"
+                                    class="flex flex-wrap items-center gap-2"
+                                    data-test="register-bar"
                                 >
-                                    <p
-                                        class="text-sm font-medium"
-                                        data-test="register-summary"
+                                    <div
+                                        class="relative inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full bg-muted p-1"
+                                        role="group"
+                                        aria-label="Show"
+                                        data-test="register-pills"
                                     >
-                                        {{ summaryLine }}
-                                    </p>
+                                        <SlidingPill />
+                                        <button
+                                            v-for="opt in railStatus"
+                                            :key="opt.value"
+                                            type="button"
+                                            class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
+                                            :class="
+                                                filters.status === opt.value
+                                                    ? 'font-semibold text-foreground'
+                                                    : ''
+                                            "
+                                            :aria-pressed="
+                                                filters.status === opt.value
+                                            "
+                                            @click="
+                                                filters.status = opt.value;
+                                                applyFilters();
+                                            "
+                                        >
+                                            {{ opt.label }}
+                                            <span
+                                                v-if="opt.count !== null"
+                                                :class="pillBadge"
+                                                >{{ opt.count }}</span
+                                            >
+                                        </button>
+                                    </div>
+                                    <div class="w-44 shrink-0">
+                                        <OperationalSelect
+                                            id="register-branch"
+                                            v-model="filters.branch"
+                                            trigger-class="rounded-full max-lg:!h-11"
+                                            label="Branch"
+                                            :options="branchOptions"
+                                            @update:model-value="applyFilters"
+                                        />
+                                    </div>
                                     <Button
                                         type="button"
                                         variant="outline"
@@ -474,8 +483,8 @@ const railStatus = computed(() =>
                                         @click="showFilters = !showFilters"
                                         >{{
                                             showFilters
-                                                ? 'Hide filters'
-                                                : 'Filters'
+                                                ? 'Fewer filters'
+                                                : 'More filters'
                                         }}</Button
                                     >
                                 </div>
@@ -489,18 +498,6 @@ const railStatus = computed(() =>
                                     class="flex flex-col gap-3 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04] lg:flex-row lg:flex-wrap lg:items-end"
                                     @submit.prevent="applyFilters"
                                 >
-                                    <div class="grid gap-1.5 lg:w-48">
-                                        <Label for="register-branch"
-                                            >Branch</Label
-                                        >
-                                        <OperationalSelect
-                                            id="register-branch"
-                                            v-model="filters.branch"
-                                            trigger-class="max-lg:!h-11"
-                                            label="Branch"
-                                            :options="branchOptions"
-                                        />
-                                    </div>
                                     <div class="grid gap-1.5 lg:w-48">
                                         <Label for="register-role">Role</Label>
                                         <OperationalSelect
@@ -523,18 +520,6 @@ const railStatus = computed(() =>
                                             :options="typeOptions"
                                         />
                                     </div>
-                                    <div class="grid gap-1.5 lg:w-48">
-                                        <Label for="register-status"
-                                            >Status</Label
-                                        >
-                                        <OperationalSelect
-                                            id="register-status"
-                                            v-model="filters.status"
-                                            trigger-class="max-lg:!h-11"
-                                            label="Status"
-                                            :options="statusOptions"
-                                        />
-                                    </div>
                                     <div class="flex flex-wrap gap-2">
                                         <Button
                                             type="submit"
@@ -552,112 +537,6 @@ const railStatus = computed(() =>
                                         >
                                     </div>
                                 </form>
-
-                                <section
-                                    v-if="register.waiting.length"
-                                    aria-labelledby="waiting-title"
-                                    class="flex flex-col gap-3"
-                                    data-test="register-waiting"
-                                >
-                                    <h3
-                                        id="waiting-title"
-                                        class="text-sm font-semibold"
-                                    >
-                                        Waiting for check
-                                    </h3>
-                                    <ul class="flex flex-col gap-3">
-                                        <li
-                                            v-for="w in register.waiting"
-                                            :key="w.new.id"
-                                            class="flex flex-col gap-3 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
-                                            data-test="waiting-record"
-                                        >
-                                            <p class="text-sm">
-                                                <span class="font-semibold">{{
-                                                    w.person
-                                                }}</span>
-                                                · {{ w.name }}
-                                            </p>
-                                            <div
-                                                class="grid gap-3 text-sm md:grid-cols-2"
-                                            >
-                                                <div>
-                                                    <p
-                                                        class="text-xs text-muted-foreground"
-                                                    >
-                                                        Recorded now
-                                                    </p>
-                                                    <p class="break-words">
-                                                        {{
-                                                            recordSummary(
-                                                                w.recorded,
-                                                                w,
-                                                            )
-                                                        }}
-                                                    </p>
-                                                </div>
-                                                <div>
-                                                    <p
-                                                        class="text-xs text-muted-foreground"
-                                                    >
-                                                        New
-                                                    </p>
-                                                    <p class="break-words">
-                                                        {{
-                                                            recordSummary(
-                                                                w.new,
-                                                                w,
-                                                            )
-                                                        }}
-                                                    </p>
-                                                    <a
-                                                        v-if="w.new.documentId"
-                                                        :href="`/hr/records/${w.workerId}/documents/${w.new.documentId}`"
-                                                        class="inline-flex min-h-11 items-center text-sm underline underline-offset-4 lg:min-h-0"
-                                                        >Open certificate</a
-                                                    >
-                                                </div>
-                                            </div>
-                                            <p
-                                                class="text-xs text-muted-foreground"
-                                            >
-                                                Entered by {{ w.enteredBy }} on
-                                                {{ dateLabel(w.enteredAt) }}.
-                                            </p>
-                                            <p
-                                                v-if="w.decideRefusal"
-                                                class="text-sm text-muted-foreground"
-                                            >
-                                                {{ w.decideRefusal }}
-                                            </p>
-                                            <div
-                                                v-else
-                                                class="flex flex-wrap gap-2"
-                                            >
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    class="max-lg:min-h-11"
-                                                    data-test="accept"
-                                                    @click="
-                                                        askDecision(w, 'accept')
-                                                    "
-                                                    >Accept</Button
-                                                >
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    class="max-lg:min-h-11"
-                                                    data-test="reject"
-                                                    @click="
-                                                        askDecision(w, 'reject')
-                                                    "
-                                                    >Reject</Button
-                                                >
-                                            </div>
-                                        </li>
-                                    </ul>
-                                </section>
 
                                 <EmptyState
                                     v-if="register.rows.length === 0"
@@ -700,29 +579,40 @@ const railStatus = computed(() =>
                                                     >
                                                         {{ t.name }}
                                                     </th>
-                                                    <th
-                                                        scope="col"
-                                                        class="sticky top-0 z-10 border-b bg-card px-3 py-2"
-                                                    >
-                                                        <span class="sr-only"
-                                                            >Actions</span
-                                                        >
-                                                    </th>
                                                 </tr>
                                             </thead>
+                                            <!-- Owner, 9 Dec 2026 (option 2): the chosen row has the row-chosen tint and bar. The name
+                                                 cell is pinned, so it keeps a solid card under the tint (an inset shadow) instead of
+                                                 the see-through row-chosen background. -->
                                             <tbody>
                                                 <tr
                                                     v-for="row in register.rows"
                                                     :key="row.id"
+                                                    class="group cursor-pointer"
                                                     data-test="register-row"
+                                                    @click="
+                                                        selectedRowId = row.id
+                                                    "
                                                 >
                                                     <th
                                                         scope="row"
-                                                        class="sticky left-0 z-10 border-b bg-card px-3 py-2 text-left align-top font-medium"
+                                                        class="sticky left-0 z-10 border-b px-3 py-2 text-left align-top font-medium transition-colors duration-150 group-hover:bg-muted"
+                                                        :class="
+                                                            selectedRow?.id ===
+                                                            row.id
+                                                                ? 'bg-card shadow-[inset_0_0_0_999px_color-mix(in_srgb,var(--accent-blue)_8%,transparent)] before:absolute before:top-[9px] before:bottom-[9px] before:left-1 before:w-[3px] before:rounded-[3px] before:bg-accent-blue before:content-[\'\'] dark:shadow-[inset_0_0_0_999px_color-mix(in_srgb,var(--accent-blue)_16%,transparent)]'
+                                                                : 'bg-card'
+                                                        "
                                                     >
                                                         <button
                                                             type="button"
-                                                            class="text-left font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                                            class="text-left underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                                            :class="
+                                                                selectedRow?.id ===
+                                                                row.id
+                                                                    ? 'font-semibold'
+                                                                    : 'font-medium'
+                                                            "
                                                             :aria-pressed="
                                                                 selectedRow?.id ===
                                                                 row.id
@@ -768,7 +658,13 @@ const railStatus = computed(() =>
                                                     <td
                                                         v-for="t in matrixTypes"
                                                         :key="t.typeId"
-                                                        class="border-b px-3 py-2 align-top"
+                                                        class="border-b px-3 py-2 align-top transition-colors duration-150 group-hover:bg-muted"
+                                                        :class="
+                                                            selectedRow?.id ===
+                                                            row.id
+                                                                ? 'shadow-[inset_0_0_0_999px_color-mix(in_srgb,var(--accent-blue)_8%,transparent)] dark:shadow-[inset_0_0_0_999px_color-mix(in_srgb,var(--accent-blue)_16%,transparent)]'
+                                                                : ''
+                                                        "
                                                     >
                                                         <template
                                                             v-if="
@@ -821,22 +717,6 @@ const railStatus = computed(() =>
                                                                 required</span
                                                             >
                                                         </template>
-                                                    </td>
-                                                    <td
-                                                        class="border-b px-3 py-2 text-right align-top"
-                                                    >
-                                                        <Button
-                                                            v-if="row.canEnter"
-                                                            variant="outline"
-                                                            size="sm"
-                                                            class="xl:hidden"
-                                                            data-test="enter-record"
-                                                            @click="
-                                                                startEnter(row)
-                                                            "
-                                                            >Add a
-                                                            record</Button
-                                                        >
                                                     </td>
                                                 </tr>
                                             </tbody>
@@ -928,71 +808,197 @@ const railStatus = computed(() =>
                                     </ul>
                                 </template>
                             </div>
-                            <aside
-                                v-if="selectedRow"
-                                class="hidden flex-col gap-3 rounded-[26px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04] xl:flex"
-                                aria-labelledby="register-detail-title"
-                                data-test="register-detail"
+                            <div
+                                class="flex min-w-0 flex-col gap-4 max-lg:order-first"
                             >
-                                <div>
-                                    <h3
-                                        id="register-detail-title"
-                                        class="text-[17px] font-semibold tracking-[-0.01em]"
-                                    >
-                                        {{ selectedRow.name }}
-                                    </h3>
-                                    <p class="text-xs text-muted-foreground">
-                                        {{
-                                            [
-                                                selectedRow.role,
-                                                selectedRow.branch,
-                                            ]
-                                                .filter((p) => p)
-                                                .join(' · ')
-                                        }}
-                                    </p>
-                                </div>
-                                <ul class="flex flex-col">
-                                    <li
-                                        v-for="t in register.types"
-                                        :key="t.typeId"
-                                        class="flex min-h-[34px] flex-col items-start gap-1 border-b border-foreground/5 py-1.5 text-[13px]"
-                                    >
-                                        <span class="min-w-0 break-words">{{
-                                            t.name
-                                        }}</span>
-                                        <template
-                                            v-if="selectedRow.cells[t.typeId]"
+                                <aside
+                                    v-if="selectedRow"
+                                    class="hidden flex-col gap-3 rounded-[26px] bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-[18px] lg:flex dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.30),rgba(0,98,204,0.10))]"
+                                    aria-labelledby="register-detail-title"
+                                    data-test="register-detail"
+                                >
+                                    <div>
+                                        <h3
+                                            id="register-detail-title"
+                                            class="text-[17px] font-semibold tracking-[-0.01em]"
                                         >
-                                            <StatusChip
-                                                :status="
-                                                    selectedRow.cells[t.typeId]!
-                                                        .status
+                                            {{ selectedRow.name }}
+                                        </h3>
+                                        <p
+                                            class="text-xs text-muted-foreground"
+                                        >
+                                            {{
+                                                [
+                                                    selectedRow.role,
+                                                    selectedRow.branch,
+                                                ]
+                                                    .filter((p) => p)
+                                                    .join(' · ')
+                                            }}
+                                        </p>
+                                    </div>
+                                    <ul class="flex flex-col">
+                                        <li
+                                            v-for="t in register.types"
+                                            :key="t.typeId"
+                                            class="flex min-h-[34px] flex-col items-start gap-1 border-b border-foreground/10 py-1.5 text-[13px]"
+                                        >
+                                            <span class="min-w-0 break-words">{{
+                                                t.name
+                                            }}</span>
+                                            <template
+                                                v-if="
+                                                    selectedRow.cells[t.typeId]
                                                 "
-                                                :record="
-                                                    cellRecord(
+                                            >
+                                                <StatusChip
+                                                    :status="
                                                         selectedRow.cells[
                                                             t.typeId
-                                                        ]!,
-                                                    )
-                                                "
-                                            />
-                                        </template>
-                                        <span
-                                            v-else
-                                            class="text-xs text-muted-foreground"
-                                            >Not required</span
-                                        >
-                                    </li>
-                                </ul>
-                                <Button
-                                    v-if="selectedRow.canEnter"
-                                    class="self-start max-lg:min-h-11"
-                                    data-test="enter-record-pane"
-                                    @click="startEnter(selectedRow)"
-                                    >Add a record</Button
+                                                        ]!.status
+                                                    "
+                                                    :record="
+                                                        cellRecord(
+                                                            selectedRow.cells[
+                                                                t.typeId
+                                                            ]!,
+                                                        )
+                                                    "
+                                                />
+                                            </template>
+                                            <span
+                                                v-else
+                                                class="text-xs text-muted-foreground"
+                                                >Not required</span
+                                            >
+                                        </li>
+                                    </ul>
+                                    <Button
+                                        v-if="selectedRow.canEnter"
+                                        class="self-start max-lg:min-h-11"
+                                        data-test="enter-record-pane"
+                                        @click="startEnter(selectedRow)"
+                                        >Add a record</Button
+                                    >
+                                </aside>
+                                <section
+                                    v-if="register.waiting.length"
+                                    aria-labelledby="waiting-title"
+                                    class="flex flex-col gap-3"
+                                    data-test="register-waiting"
                                 >
-                            </aside>
+                                    <h3
+                                        id="waiting-title"
+                                        class="text-sm font-semibold"
+                                    >
+                                        Waiting for check
+                                    </h3>
+                                    <ul class="flex flex-col gap-3">
+                                        <li
+                                            v-for="w in register.waiting"
+                                            :key="w.new.id"
+                                            class="flex flex-col gap-2 rounded-[26px] bg-card p-4 text-sm shadow-card ring-1 ring-foreground/[0.04]"
+                                            data-test="waiting-record"
+                                        >
+                                            <div>
+                                                <p class="font-semibold">
+                                                    {{ w.person }}
+                                                </p>
+                                                <p
+                                                    class="text-xs text-muted-foreground"
+                                                >
+                                                    {{ w.name }}
+                                                </p>
+                                            </div>
+                                            <p
+                                                class="font-medium"
+                                                data-test="waiting-new"
+                                            >
+                                                {{ recordSpan(w.new, w) }}
+                                            </p>
+                                            <p
+                                                v-if="w.recorded"
+                                                class="text-xs text-muted-foreground"
+                                            >
+                                                Replaces
+                                                {{ recordSpan(w.recorded, w) }}
+                                            </p>
+                                            <details
+                                                v-if="
+                                                    !w.healthItem &&
+                                                    (w.new.issuingBody ||
+                                                        w.new.referenceLast4)
+                                                "
+                                                class="text-xs text-muted-foreground"
+                                            >
+                                                <summary class="cursor-pointer">
+                                                    Details
+                                                </summary>
+                                                <p class="mt-1 break-words">
+                                                    {{
+                                                        [
+                                                            w.new.issuingBody,
+                                                            w.new.referenceLast4
+                                                                ? `reference •••• ${w.new.referenceLast4}`
+                                                                : null,
+                                                        ]
+                                                            .filter((p) => p)
+                                                            .join(' · ')
+                                                    }}
+                                                </p>
+                                            </details>
+                                            <p
+                                                class="flex flex-wrap gap-x-3 text-xs text-muted-foreground"
+                                            >
+                                                <a
+                                                    v-if="w.new.documentId"
+                                                    :href="`/hr/records/${w.workerId}/documents/${w.new.documentId}`"
+                                                    class="inline-flex min-h-11 items-center text-foreground underline underline-offset-4 lg:min-h-0"
+                                                    >Open certificate</a
+                                                >
+                                                <span
+                                                    class="inline-flex items-center"
+                                                    >By {{ w.enteredBy }},
+                                                    {{
+                                                        dateLabel(w.enteredAt)
+                                                    }}</span
+                                                >
+                                            </p>
+                                            <p
+                                                v-if="w.decideRefusal"
+                                                class="text-xs text-muted-foreground"
+                                            >
+                                                {{ w.decideRefusal }}
+                                            </p>
+                                            <div
+                                                v-else
+                                                class="flex flex-wrap gap-2"
+                                            >
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    class="max-lg:min-h-11"
+                                                    data-test="accept"
+                                                    @click="
+                                                        askDecision(w, 'accept')
+                                                    "
+                                                    >Accept</Button
+                                                >
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    class="max-lg:min-h-11"
+                                                    data-test="reject"
+                                                    @click="
+                                                        askDecision(w, 'reject')
+                                                    "
+                                                    >Reject</Button
+                                                >
+                                            </div>
+                                        </li>
+                                    </ul>
+                                </section>
+                            </div>
                         </div>
                     </template>
                 </section>
@@ -1003,252 +1009,326 @@ const railStatus = computed(() =>
                         credentials.tab === 'settings' && credentials.settings
                     "
                     aria-labelledby="types-title"
-                    class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"
+                    class="flex flex-col gap-4"
                     data-test="credential-types"
                 >
-                    <h2 id="types-title" class="sr-only">Credential types</h2>
-                    <form
-                        class="flex flex-col gap-4 self-start rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
-                        data-test="add-type"
-                        @submit.prevent="addType"
+                    <div
+                        class="flex flex-wrap items-center justify-between gap-2"
                     >
-                        <h3 class="text-sm font-semibold">
-                            Add a credential type
-                        </h3>
-                        <p class="text-xs text-muted-foreground">
-                            KPOne ships no list. For example: Annual Practising
-                            Certificate (APC), BLS, ACLS, Hepatitis B
-                            vaccination, Radiation safety. Nothing counts until
-                            you save it.
-                        </p>
-                        <div class="grid gap-1.5">
-                            <Label for="type-name">Name *</Label>
-                            <Input
-                                id="type-name"
-                                v-model="newType.name"
-                                maxlength="120"
-                                class="max-lg:h-11"
-                            />
-                            <InputError :message="errors.name" />
-                        </div>
-                        <div class="grid gap-1.5">
-                            <Label for="type-code">Short code *</Label>
-                            <Input
-                                id="type-code"
-                                v-model="newType.code"
-                                maxlength="16"
-                                class="w-40 uppercase max-lg:h-11"
-                                autocomplete="off"
-                            />
-                            <p class="text-xs text-muted-foreground">
-                                For example APC. It cannot change later.
-                            </p>
-                            <InputError :message="errors.code" />
-                        </div>
-                        <div class="grid gap-1.5">
-                            <Label for="type-health"
-                                ><span id="type-health-label"
-                                    >Health item *</span
-                                ></Label
-                            >
-                            <OperationalSelect
-                                id="type-health"
-                                labelledby="type-health-label"
-                                v-model="newType.health"
-                                trigger-class="w-40 max-lg:!h-11"
-                                label="Health item"
-                                :options="yesNo"
-                            />
-                            <p class="text-xs text-muted-foreground">
-                                A health item records only Done or Not done and
-                                a date, and is seen only by the person and by
-                                managers. It does not expire.
-                            </p>
-                            <InputError :message="errors.health_item" />
-                        </div>
-                        <div
-                            v-if="newType.health !== 'yes'"
-                            class="grid gap-1.5"
-                        >
-                            <Label for="type-expires"
-                                ><span id="type-expires-label"
-                                    >Expires *</span
-                                ></Label
-                            >
-                            <OperationalSelect
-                                id="type-expires"
-                                labelledby="type-expires-label"
-                                v-model="newType.expires"
-                                trigger-class="w-40 max-lg:!h-11"
-                                label="Expires"
-                                :options="yesNo"
-                            />
-                            <InputError :message="errors.expires" />
-                        </div>
-                        <div
-                            v-if="
-                                newType.health !== 'yes' &&
-                                newType.expires === 'yes'
-                            "
-                            class="grid gap-1.5"
-                        >
-                            <Label for="type-permit"
-                                ><span id="type-permit-label"
-                                    >Work permit *</span
-                                ></Label
-                            >
-                            <OperationalSelect
-                                id="type-permit"
-                                labelledby="type-permit-label"
-                                v-model="newType.permit"
-                                trigger-class="w-40 max-lg:!h-11"
-                                label="Work permit"
-                                placeholder="Choose"
-                                :options="yesNo"
-                            />
-                            <p class="text-xs text-muted-foreground">
-                                For a foreign worker's permit. Its expiry shows
-                                as a warning on the staff file and here. It
-                                cannot change later.
-                            </p>
-                            <InputError :message="errors.work_permit" />
-                        </div>
-                        <div
-                            v-if="newType.health !== 'yes'"
-                            class="grid gap-1.5"
-                        >
-                            <Label for="type-warn"
-                                >Warn from (days before expiry) *</Label
-                            >
-                            <Input
-                                id="type-warn"
-                                v-model="newType.warn"
-                                type="number"
-                                min="1"
-                                max="365"
-                                inputmode="numeric"
-                                class="w-32 max-lg:h-11"
-                            />
-                            <InputError :message="errors.warn_from_days" />
-                        </div>
-                        <fieldset class="flex flex-col gap-1">
-                            <legend class="mb-1 text-sm font-medium">
-                                Roles that need it
-                            </legend>
-                            <label
-                                v-for="r in credentials.options.roles"
-                                :key="r.value"
-                                class="flex min-h-11 items-center gap-2 text-sm lg:min-h-0"
-                            >
-                                <input
-                                    v-model="newType.roles"
-                                    type="checkbox"
-                                    :value="r.value"
-                                    class="size-4"
-                                />
-                                {{ r.label }}
-                            </label>
-                            <InputError :message="errors.roles" />
-                        </fieldset>
+                        <h2 id="types-title" class="text-base font-semibold">
+                            Credential types
+                        </h2>
                         <Button
-                            type="submit"
-                            class="self-start max-lg:min-h-11"
-                            :disabled="
-                                newType.processing || permitMissing !== ''
-                            "
-                            :aria-describedby="
-                                permitMissing ? 'type-save-missing' : undefined
-                            "
-                            data-test="type-save"
-                            >{{
-                                newType.processing ? 'Saving…' : 'Save type'
-                            }}</Button
+                            class="max-lg:min-h-11"
+                            data-test="add-type-open"
+                            @click="addOpen = true"
+                            >Add a credential type</Button
                         >
-                        <p
-                            v-if="permitMissing"
-                            id="type-save-missing"
-                            class="text-xs text-muted-foreground"
-                        >
-                            {{ permitMissing }}
-                        </p>
-                    </form>
-
-                    <div class="flex flex-col gap-3">
-                        <EmptyState
-                            v-if="!credentials.settings.types.length"
-                            title="No credential types yet."
-                            description="Add the first one. Until then the register is empty and nobody sees warnings."
-                        />
-                        <article
-                            v-for="t in credentials.settings.types"
-                            :key="t.typeId"
-                            class="flex flex-col gap-2 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
-                            :class="{ 'opacity-70': !t.isActive }"
-                            data-test="type-card"
-                        >
-                            <div class="flex flex-wrap items-center gap-2">
-                                <h3 class="text-sm font-semibold break-words">
-                                    {{ t.name }}
-                                </h3>
-                                <span class="text-xs text-muted-foreground">{{
-                                    t.code
-                                }}</span>
-                                <StatusBadge
-                                    v-if="!t.isActive"
-                                    status="archived"
-                                    label="Archived"
-                                    tone="neutral"
-                                />
-                            </div>
-                            <p class="text-sm">
-                                {{
-                                    t.healthItem
-                                        ? 'Health item · Done or Not done'
-                                        : t.workPermit
-                                          ? `Work permit · warn from ${t.warnFromDays} days`
-                                          : t.expires
-                                            ? `Expires · warn from ${t.warnFromDays} days`
-                                            : 'Does not expire'
-                                }}
-                            </p>
-                            <p class="text-sm text-muted-foreground">
-                                {{ roleList(t.roles) }}
-                            </p>
-                            <div v-if="t.isActive" class="flex flex-wrap gap-2">
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    class="max-lg:min-h-11"
-                                    @click="startEdit(t)"
-                                    >Change</Button
-                                >
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    class="max-lg:min-h-11"
-                                    @click="archiving = t"
-                                    >Archive</Button
-                                >
-                            </div>
-                            <details class="text-sm">
-                                <summary
-                                    class="min-h-11 cursor-pointer content-center text-muted-foreground lg:min-h-0"
-                                >
-                                    Saved versions ({{ t.versions.length }})
-                                </summary>
-                                <ol class="mt-2 flex flex-col gap-1 text-xs">
-                                    <li
-                                        v-for="v in t.versions"
-                                        :key="v.version"
+                    </div>
+                    <div
+                        class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]"
+                    >
+                        <Sheet v-model:open="addOpen">
+                            <SheetContent
+                                class="w-full overflow-y-auto sm:max-w-md"
+                                data-test="add-type-sheet"
+                            >
+                                <SheetHeader>
+                                    <SheetTitle
+                                        >Add a credential type</SheetTitle
                                     >
-                                        Version {{ v.version }}: {{ v.name }} ·
-                                        warn from {{ v.warnFromDays }} days ·
-                                        {{ roleList(v.roles) }} · {{ v.by }},
-                                        {{ dateLabel(v.at) }}
-                                    </li>
-                                </ol>
-                            </details>
-                        </article>
+                                    <SheetDescription
+                                        >For example APC, BLS, ACLS or Hepatitis
+                                        B vaccination. Nothing counts until you
+                                        save it.</SheetDescription
+                                    >
+                                </SheetHeader>
+                                <form
+                                    class="flex flex-col gap-4 px-4 pb-6"
+                                    data-test="add-type"
+                                    @submit.prevent="
+                                        addType(() => (addOpen = false))
+                                    "
+                                >
+                                    <ErrorState
+                                        v-if="errors.credentials"
+                                        :message="errors.credentials"
+                                    />
+                                    <div class="grid gap-1.5">
+                                        <Label for="type-name">Name *</Label>
+                                        <Input
+                                            id="type-name"
+                                            v-model="newType.name"
+                                            maxlength="120"
+                                            class="max-lg:h-11"
+                                        />
+                                        <InputError :message="errors.name" />
+                                    </div>
+                                    <div class="grid gap-1.5">
+                                        <Label for="type-code"
+                                            >Short code *</Label
+                                        >
+                                        <Input
+                                            id="type-code"
+                                            v-model="newType.code"
+                                            maxlength="16"
+                                            class="w-40 uppercase max-lg:h-11"
+                                            autocomplete="off"
+                                        />
+                                        <p
+                                            class="text-xs text-muted-foreground"
+                                        >
+                                            For example APC. It cannot change
+                                            later.
+                                        </p>
+                                        <InputError :message="errors.code" />
+                                    </div>
+                                    <div class="grid gap-1.5">
+                                        <Label for="type-health"
+                                            ><span id="type-health-label"
+                                                >Health item *</span
+                                            ></Label
+                                        >
+                                        <OperationalSelect
+                                            id="type-health"
+                                            labelledby="type-health-label"
+                                            v-model="newType.health"
+                                            trigger-class="w-40 max-lg:!h-11"
+                                            label="Health item"
+                                            :options="yesNo"
+                                        />
+                                        <p
+                                            class="text-xs text-muted-foreground"
+                                        >
+                                            A health item records only Done or
+                                            Not done and a date, and is seen
+                                            only by the person and by managers.
+                                            It does not expire.
+                                        </p>
+                                        <InputError
+                                            :message="errors.health_item"
+                                        />
+                                    </div>
+                                    <div
+                                        v-if="newType.health !== 'yes'"
+                                        class="grid gap-1.5"
+                                    >
+                                        <Label for="type-expires"
+                                            ><span id="type-expires-label"
+                                                >Expires *</span
+                                            ></Label
+                                        >
+                                        <OperationalSelect
+                                            id="type-expires"
+                                            labelledby="type-expires-label"
+                                            v-model="newType.expires"
+                                            trigger-class="w-40 max-lg:!h-11"
+                                            label="Expires"
+                                            :options="yesNo"
+                                        />
+                                        <InputError :message="errors.expires" />
+                                    </div>
+                                    <div
+                                        v-if="
+                                            newType.health !== 'yes' &&
+                                            newType.expires === 'yes'
+                                        "
+                                        class="grid gap-1.5"
+                                    >
+                                        <Label for="type-permit"
+                                            ><span id="type-permit-label"
+                                                >Work permit *</span
+                                            ></Label
+                                        >
+                                        <OperationalSelect
+                                            id="type-permit"
+                                            labelledby="type-permit-label"
+                                            v-model="newType.permit"
+                                            trigger-class="w-40 max-lg:!h-11"
+                                            label="Work permit"
+                                            placeholder="Choose"
+                                            :options="yesNo"
+                                        />
+                                        <p
+                                            class="text-xs text-muted-foreground"
+                                        >
+                                            For a foreign worker's permit. Its
+                                            expiry shows as a warning on the
+                                            staff file and here. It cannot
+                                            change later.
+                                        </p>
+                                        <InputError
+                                            :message="errors.work_permit"
+                                        />
+                                    </div>
+                                    <div
+                                        v-if="newType.health !== 'yes'"
+                                        class="grid gap-1.5"
+                                    >
+                                        <Label for="type-warn"
+                                            >Warn from (days before expiry)
+                                            *</Label
+                                        >
+                                        <Input
+                                            id="type-warn"
+                                            v-model="newType.warn"
+                                            type="number"
+                                            min="1"
+                                            max="365"
+                                            inputmode="numeric"
+                                            class="w-32 max-lg:h-11"
+                                        />
+                                        <InputError
+                                            :message="errors.warn_from_days"
+                                        />
+                                    </div>
+                                    <fieldset class="flex flex-col gap-1">
+                                        <legend
+                                            class="mb-1 text-sm font-medium"
+                                        >
+                                            Roles that need it
+                                        </legend>
+                                        <label
+                                            v-for="r in credentials.options
+                                                .roles"
+                                            :key="r.value"
+                                            class="flex min-h-11 items-center gap-2 text-sm lg:min-h-0"
+                                        >
+                                            <input
+                                                v-model="newType.roles"
+                                                type="checkbox"
+                                                :value="r.value"
+                                                class="size-4"
+                                            />
+                                            {{ r.label }}
+                                        </label>
+                                        <InputError :message="errors.roles" />
+                                    </fieldset>
+                                    <Button
+                                        type="submit"
+                                        class="self-start max-lg:min-h-11"
+                                        :disabled="
+                                            newType.processing ||
+                                            permitMissing !== ''
+                                        "
+                                        :aria-describedby="
+                                            permitMissing
+                                                ? 'type-save-missing'
+                                                : undefined
+                                        "
+                                        data-test="type-save"
+                                        >{{
+                                            newType.processing
+                                                ? 'Saving…'
+                                                : 'Save type'
+                                        }}</Button
+                                    >
+                                    <p
+                                        v-if="permitMissing"
+                                        id="type-save-missing"
+                                        class="text-xs text-muted-foreground"
+                                    >
+                                        {{ permitMissing }}
+                                    </p>
+                                </form>
+                            </SheetContent>
+                        </Sheet>
+
+                        <div class="flex flex-col gap-3">
+                            <EmptyState
+                                v-if="!credentials.settings.types.length"
+                                title="No credential types yet."
+                                description="Add the first one. Until then the register is empty and nobody sees warnings."
+                            />
+                            <article
+                                v-for="t in credentials.settings.types"
+                                :key="t.typeId"
+                                class="flex flex-col gap-2 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
+                                :class="{ 'opacity-70': !t.isActive }"
+                                data-test="type-card"
+                            >
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h3
+                                        class="text-sm font-semibold break-words"
+                                    >
+                                        {{ t.name }}
+                                    </h3>
+                                    <span
+                                        class="text-xs text-muted-foreground"
+                                        >{{ t.code }}</span
+                                    >
+                                    <StatusBadge
+                                        v-if="!t.isActive"
+                                        status="archived"
+                                        label="Archived"
+                                        tone="neutral"
+                                    />
+                                </div>
+                                <p class="text-sm">
+                                    {{
+                                        t.healthItem
+                                            ? 'Health item · Done or Not done'
+                                            : t.workPermit
+                                              ? `Work permit · warn from ${t.warnFromDays} days`
+                                              : t.expires
+                                                ? `Expires · warn from ${t.warnFromDays} days`
+                                                : 'Does not expire'
+                                    }}
+                                </p>
+                                <p class="text-sm text-muted-foreground">
+                                    {{ roleList(t.roles) }}
+                                </p>
+                                <div
+                                    v-if="t.isActive"
+                                    class="flex flex-wrap gap-2"
+                                >
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        class="max-lg:min-h-11"
+                                        @click="startEdit(t)"
+                                        >Change</Button
+                                    >
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        class="max-lg:min-h-11"
+                                        @click="archiving = t"
+                                        >Archive</Button
+                                    >
+                                </div>
+                                <details class="text-sm">
+                                    <summary
+                                        class="min-h-11 cursor-pointer content-center text-muted-foreground lg:min-h-0"
+                                    >
+                                        Saved versions ({{ t.versions.length }})
+                                    </summary>
+                                    <ol
+                                        class="mt-2 flex flex-col gap-1 text-xs"
+                                    >
+                                        <li
+                                            v-for="v in t.versions"
+                                            :key="v.version"
+                                        >
+                                            Version {{ v.version }}:
+                                            {{ v.name }} · warn from
+                                            {{ v.warnFromDays }} days ·
+                                            {{ roleList(v.roles) }} ·
+                                            {{ v.by }},
+                                            {{ dateLabel(v.at) }}
+                                        </li>
+                                    </ol>
+                                </details>
+                            </article>
+                        </div>
+                        <HelpfulInfo
+                            about="The credentials each role needs. Everyone with that role gets a warning before one expires."
+                            :tips="[
+                                'Changing a type saves a new version; earlier versions stay listed.',
+                                'A health item records only Done or Not done and a date.',
+                                'Warnings only: nothing here stops clinical work.',
+                            ]"
+                        />
                     </div>
                 </section>
             </div>

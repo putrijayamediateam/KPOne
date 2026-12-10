@@ -22,17 +22,21 @@ test('the page is named Bills to collect and says what it lists', () => {
     );
 });
 
-test('the table has Pay later, Due now and Still owed columns', () => {
-    for (const heading of [
-        '>Pay later</th>',
-        '>Due now</th>',
-        '>Still owed</th>',
-    ]) {
-        assert.ok(page.includes(heading), heading);
-    }
+// Page 39 (owner 2026-12-08): the wide-screen row shows Still owed; Pay later and Due now are in its details.
+test('the wide-screen row has Pay later, Due now and Still owed', () => {
+    const row = page.split('data-testid="pay-later-row"')[1].split('</li>')[0];
+    const order = [
+        '{{ myr(owedOf(row)) }}',
+        '>Pay later</dt>',
+        '>Due now</dt>',
+    ];
+    let last = -1;
 
-    assert.ok(page.includes(':columns="9"'));
-    assert.ok(page.includes('{{ myr(owedOf(row)) }}'));
+    for (const marker of order) {
+        const at = row.indexOf(marker);
+        assert.ok(at > last, `${marker} is in order`);
+        last = at;
+    }
 });
 
 test('each card leads with what the bill still owes and breaks it down', () => {
@@ -74,16 +78,13 @@ test('a bill with money due now still shows its agreed pay-later date', () => {
     assert.ok(page.includes('aria-label="Bills to collect"'));
 });
 
+// Page 39 (layout C, owner 2026-12-08): the past-due tile is shorter and Approved pay later is a line in the row.
 test('a bill with money due now reads Now in its due date, and the totals card says what it counts', () => {
     assert.equal(
         page.split("dueNowOf(row) > 0 ? 'Now' : row.dueDate").length - 1,
         2,
     );
-    assert.ok(
-        page.includes(
-            'Owed on bills past due (today is {{ collections.today }})',
-        ),
-    );
-    assert.match(page, />\s*Approved pay later\s*<\/th>/);
+    assert.ok(page.includes('Past due · {{ collections.all.overdueCount }}'));
+    assert.match(page, />\s*Approved pay later\s*<\/dt>/);
     assert.ok(page.includes('v-if="row.approvedSen > 0"'));
 });

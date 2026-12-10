@@ -12,10 +12,11 @@ const navigation = read('resources/js/lib/workspace-navigation.ts');
 const service = read('app/Domain/Visit/Billing/Services/PanelClaimService.php');
 
 test('Panel Claims is a separate branch-scoped manual-submission workspace', () => {
-    assert.match(index, /Create claims for manual\s+submission/);
+    // Page review 8 Dec 2026 (owner picked C): the long Pending sentence became one line, still naming what a claim
+    // never holds.
     assert.match(
         index,
-        /clinical\s+notes,\s+diagnoses,\s+identity\s+documents\s+or\s+attachments/,
+        /The claim never includes\s+clinical\s+notes or diagnoses\./,
     );
     assert.match(navigation, /label: 'Claim Management'/);
     assert.match(navigation, /href: '\/panel-claims'/);
@@ -57,10 +58,11 @@ test('Payments Insights labels Panel remittances and accepted claim balances sep
 });
 
 test('Panel Claims main page has summary cards, status tabs, filters, column picker and a row menu', () => {
-    assert.match(index, /aria-label="Submissions"/);
-    assert.match(index, /aria-label="Payouts"/);
+    // Page review 8 Dec 2026 (owner picked C): one blue top card; Outstanding is its big figure.
+    assert.match(index, /data-testid="claims-hero"/);
+    assert.match(index, /Still to come from Panels/);
+    assert.match(index, /myr\(work\.summary\.outstanding\.amountSen\)/);
     assert.match(index, /\['approved', 'Approved'\]/);
-    assert.match(index, /\['outstanding', 'Outstanding'\]/);
 
     for (const label of [
         'All',
@@ -98,7 +100,10 @@ test('Pending and Overdue list unclaimed invoices with View invoice and Create c
     assert.match(index, /Due date/);
     assert.match(index, /Remark note/);
     assert.match(index, /Visit type/);
-    assert.match(index, /router\.visit\(\s*`\/panel-claims\/allocations\/.*\/create`,?\s*\)/);
+    assert.match(
+        index,
+        /router\.visit\(\s*`\/panel-claims\/allocations\/.*\/create`,?\s*\)/,
+    );
     assert.match(index, /v-if="work\.can\.clinicalFilters"/);
     assert.match(index, /Diagnosis/);
     assert.match(index, /Treatment/);
@@ -110,9 +115,6 @@ test('Claim page follows the Yezza layout: summary, items, documents, payments, 
         'Copy link',
         'Download PDF',
         'Edit panel claim',
-        'Billed to',
-        'Patient details',
-        'Person in charge',
         'Panel claim submission due date',
         'Verification link',
         'View invoice',
@@ -135,15 +137,40 @@ test('Claim page follows the Yezza layout: summary, items, documents, payments, 
 test('Create claim page uses selected invoice lines, ten-row pagination and submitted details', () => {
     const create = read('resources/js/pages/PanelClaims/Create.vue');
 
-    for (const text of ['Create panel claim', 'Cancel', 'Create claim', 'Invoice details', 'Billing details', 'Patient details', 'Staff ID: N/A', 'Chit no: N/A', 'Treatment items', 'Item name', 'Rate', 'Qty', 'Total', 'Panel claim details', 'Submitted date', 'Remarks', 'Upload photo']) {
+    for (const text of [
+        'Create panel claim',
+        'Cancel',
+        'Create claim',
+        'Invoice details',
+        'Staff ID: N/A',
+        'Chit no: N/A',
+        'Treatment items',
+        'Item name',
+        'Rate',
+        'Qty',
+        'Total',
+        'Panel claim details',
+        'Submitted date',
+        'Remarks',
+        'Upload photo',
+    ]) {
         assert.ok(create.includes(text), `Create.vue is missing "${text}"`);
     }
 
-    assert.match(create, /lines\.slice\([\s\S]*?\(page\.value - 1\) \* 10,[\s\S]*?page\.value \* 10/);
+    assert.match(
+        create,
+        /lines\.slice\([\s\S]*?\(page\.value - 1\) \* 10,[\s\S]*?page\.value \* 10/,
+    );
     assert.match(create, /submitted_date: props\.branch\.today/);
     assert.match(create, /idempotency_key: crypto\.randomUUID\(\)/);
-    assert.match(create, /allocation_lock_version: props\.allocation\.lockVersion/);
-    assert.match(create, /invoice_lock_version: props\.allocation\.invoiceLockVersion/);
+    assert.match(
+        create,
+        /allocation_lock_version: props\.allocation\.lockVersion/,
+    );
+    assert.match(
+        create,
+        /invoice_lock_version: props\.allocation\.invoiceLockVersion/,
+    );
     assert.match(create, /:min="allocation\.visitDate"/);
     assert.match(create, /:max="branch\.today"/);
     assert.match(create, /maxlength="500"/);
@@ -153,20 +180,35 @@ test('Create claim page uses selected invoice lines, ten-row pagination and subm
     assert.match(create, /file\.size > 5 \* 1024 \* 1024/);
     assert.match(create, /forceFormData: true/);
     assert.match(create, /form\.errors\.submitted_date/);
-    assert.doesNotMatch(create, /localStorage|sessionStorage|scan QR|Send claim/);
+    assert.doesNotMatch(
+        create,
+        /localStorage|sessionStorage|scan QR|Send claim/,
+    );
 });
 
 test('Creation preserves legacy routes, uses shared snapshots and exposes photo recovery errors', () => {
     const routes = read('routes/web.php');
     const controller = read('app/Http/Controllers/PanelClaimsController.php');
 
-    assert.match(routes, /Route::get\('panel-claims\/allocations\/\{allocation\}\/create'/);
+    assert.match(
+        routes,
+        /Route::get\('panel-claims\/allocations\/\{allocation\}\/create'/,
+    );
     assert.match(routes, /name\('panel-claims\.prepare'\)/);
     assert.match(routes, /name\('panel-claims\.submit'\)/);
     assert.match(service, /private function buildLockedSnapshot/);
-    assert.equal((service.match(/\$this->buildLockedSnapshot\(/g) ?? []).length, 3);
+    assert.equal(
+        (service.match(/\$this->buildLockedSnapshot\(/g) ?? []).length,
+        3,
+    );
     assert.match(controller, /if \(\$claim->wasRecentlyCreated\)/);
-    assert.match(controller, /claim was created, but a photo could not be uploaded/);
+    assert.match(
+        controller,
+        /claim was created, but a photo could not be uploaded/,
+    );
     assert.match(show, /error \|\| uploadRecoveryError/);
-    assert.match(service, /\$claim->status === 'submitted' \? 'submitted' : 'prepared'/);
+    assert.match(
+        service,
+        /\$claim->status === 'submitted' \? 'submitted' : 'prepared'/,
+    );
 });

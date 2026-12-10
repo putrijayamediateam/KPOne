@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
 import { ref } from 'vue';
+import { openRow } from '@/composables/useRowLink';
 
 /**
  * PNL-25: the frozen claim packs that include this claim, newest first: version, the label of its first print, how many
@@ -73,6 +74,8 @@ const buttonClass =
                 v-for="pack in packs"
                 :key="pack.publicId"
                 class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2"
+                :class="pack.canOpen && 'cursor-pointer hover:bg-muted/40'"
+                @click="openRow($event, pack.canOpen ? pack.viewUrl : null)"
             >
                 <p class="min-w-0 tabular-nums">
                     <span class="font-medium"

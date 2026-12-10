@@ -19,7 +19,8 @@ test('STK-18: sending a request uses a retry key and a neutral summary line', ()
         page,
         /class="rounded-md border bg-muted p-2 text-sm"\s+data-testid="purchase-request-summary"/,
     );
-    assert.match(page, /<OperationalTabs/);
+    // Page 60 (owner pick B, 9 Dec 2026): the blue card's status tiles replace the tab row.
+    assert.match(page, /data-testid="purchase-request-tile"/);
 });
 
 test('STK-18: the requester never sees Convert or Reject on their own request', () => {

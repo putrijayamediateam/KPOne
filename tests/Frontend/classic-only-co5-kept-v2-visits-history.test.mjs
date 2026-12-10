@@ -29,7 +29,6 @@ test('Classic visit history keeps its props, totals, labels and empty states', (
         'Due now',
         'Totals only for your access.',
         'No invoice was issued for this visit.',
-        'Billing details are not shown for your role.',
         'No printable documents for your access.',
         'Completed · read only',
         'history.canSeeFinancial',
@@ -56,11 +55,18 @@ test('Classic visit history keeps its Documents print buttons', () => {
 });
 
 test('Classic visit history keeps its money row order and wording', () => {
+    // Page review 25 (owner, 8 Dec 2026, layout C): the bill is its own tab, offered only to people who may see it,
+    // so the "not shown for your role" note is gone; an invoice-less visit still says so.
+    assert.match(
+        flat(classic),
+        /\.\.\.\(props\.history\.canSeeFinancial\s*\?\s*\[\s*\{\s*value: 'bill',\s*label: 'Bill',/,
+    );
     assert.ok(
         flat(classic).includes(
-            "history.canSeeFinancial ? 'No invoice was issued for this visit.' : 'Billing details are not shown for your role.'",
+            'v-if="show(\'bill\') && history.canSeeFinancial"',
         ),
     );
+    assert.ok(flat(classic).includes('No invoice was issued for this visit.'));
 });
 
 test('Classic visit history keeps the PCA-1 invoice print branch', () => {

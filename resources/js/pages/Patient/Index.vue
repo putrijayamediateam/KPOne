@@ -1,17 +1,18 @@
 <script setup lang="ts">
-import { Head, Link, usePage } from '@inertiajs/vue3';
-import { Search } from '@lucide/vue';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { ChevronRight, Search } from '@lucide/vue';
 import { computed, reactive, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import MergedFromNote from '@/components/patient/MergedFromNote.vue';
 import WhatsAppLink from '@/components/patient/WhatsAppLink.vue';
 import { Button } from '@/components/ui/button';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { StatusBadge } from '@/components/ui/status';
 
 defineOptions({
     layout: { breadcrumbs: [{ title: 'Patients', href: '/patients' }] },
 });
-defineProps<{
+const props = defineProps<{
     canCreate: boolean;
     canSeeMergeRequests?: boolean;
     /** CL3: at most 8 of today's patients at the active branch (null when the viewer may not open visits). */
@@ -21,6 +22,10 @@ defineProps<{
         queueNumber: string;
         status: 'waiting' | 'serving' | 'done';
     }> | null;
+    /** Owner, 4 Dec 2026: the counts on the Today and Online Check-in Requests tabs, as on the Registration board. */
+    frameCounts?: { today: number | null; onlineCheckIn: number | null };
+    /** Drawn blurred behind the Create patient and Merge requests popups. */
+    backdrop?: boolean;
 }>();
 const branchName = computed(
     () =>
@@ -40,16 +45,37 @@ const canRegisterVisit = computed(
             usePage().props.auth as { permissions?: string[] } | undefined
         )?.permissions?.includes('visits.create.branch') ?? false,
 );
-// The Registration view tabs, as links (this page is the Patients tab).
-const frameTabs = [
-    { label: 'Today', href: '/registration', active: false },
-    {
-        label: 'Online Check-in Requests',
-        href: '/registration?tab=qr-intake',
-        active: false,
-    },
-    { label: 'Patients', href: '/patients', active: true },
-];
+// The Registration view tabs, as links (this page is the Patients tab). Each shows only to people the server lets open
+// it, as on the Registration board (page review 17: a doctor saw Online Check-in Requests and landed on Today).
+const frameTabs = computed(() => {
+    const permissions =
+        (usePage().props.auth as { permissions?: string[] } | undefined)
+            ?.permissions ?? [];
+
+    return [
+        {
+            label: 'Today',
+            href: '/registration',
+            active: false,
+            count: props.frameCounts?.today ?? null,
+            show: permissions.includes('visits.view.branch'),
+        },
+        {
+            label: 'Online Check-in Requests',
+            href: '/registration?tab=qr-intake',
+            active: false,
+            count: props.frameCounts?.onlineCheckIn ?? null,
+            show: permissions.includes('public_intakes.review.branch'),
+        },
+        {
+            label: 'Patients',
+            href: '/patients',
+            active: true,
+            count: null,
+            show: true,
+        },
+    ].filter((tab) => tab.show);
+});
 const clearSearch = () => {
     form.query = '';
     form.issuing_country_code = '';
@@ -164,16 +190,77 @@ const search = async (page = 1) => {
 };
 const patientHref = (number: string) =>
     '/patients/' + encodeURIComponent(number);
+// Page review (owner, 4 Dec 2026): KPOne's own words and date style, not the raw stored values.
 const identifierLabel = (result: Result) =>
     result.identifier
-        ? result.identifier.type.toUpperCase() +
-          ' · ' +
-          result.identifier.maskedValue
+        ? `${({ nric: 'IC', passport: 'Passport' } as Record<string, string>)[result.identifier.type] ?? result.identifier.type} ${result.identifier.maskedValue}`
         : 'None recorded';
+// Page review (owner, 4 Dec 2026): age and gender first, the birth date under it.
+const ageLabel = (dateOfBirth: string | null) => {
+    if (!dateOfBirth) {
+        return 'Age unknown';
+    }
+
+    const [year, month, day] = dateOfBirth.split('-').map(Number);
+    const today = new Date();
+    const age =
+        today.getFullYear() -
+        year -
+        (today.getMonth() + 1 < month ||
+        (today.getMonth() + 1 === month && today.getDate() < day)
+            ? 1
+            : 0);
+
+    return age < 1 ? 'Under 1 year' : `${age} years`;
+};
+const bornLabel = (dateOfBirth: string | null) => {
+    if (!dateOfBirth) {
+        return 'Date of birth not recorded';
+    }
+
+    const [year, month, day] = dateOfBirth.split('-').map(Number);
+
+    return `Born ${new Date(year, month - 1, day).toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+    })}`;
+};
+const genderLabel = (sex: string) =>
+    (
+        ({
+            female: 'Female',
+            male: 'Male',
+            indeterminate: 'Indeterminate',
+            unknown: 'Gender not recorded',
+        }) as Record<string, string>
+    )[sex] ?? 'Gender not recorded';
+// The whole row opens the patient; the name stays a real link for keyboards and screen readers.
+const openPatient = (number: string) => router.visit(patientHref(number));
+const initials = (name: string) =>
+    name
+        .split(/\s+/)
+        .filter(
+            (word) =>
+                word &&
+                ![
+                    'bin',
+                    'binti',
+                    'bt',
+                    'a/l',
+                    'a/p',
+                    's/o',
+                    'd/o',
+                    '@',
+                ].includes(word.toLowerCase()),
+        )
+        .slice(0, 2)
+        .map((word) => word[0].toUpperCase())
+        .join('');
 </script>
 
 <template>
-    <Head title="Patient directory" />
+    <Head v-if="!backdrop" title="Patient directory" />
     <!-- Clean Look port (demo PatientDirectory): the Registration frame with the Patients tab active, the directory card, results, and Today beside them. -->
     <main
         class="flex w-full flex-1 flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
@@ -188,19 +275,13 @@ const identifierLabel = (result: Result) =>
                 <span class="text-[13px] text-muted-foreground">
                     {{ branchName }} · {{ todayLabel }}
                 </span>
-                <Button
-                    v-if="canRegisterVisit"
-                    as-child
-                    class="ml-auto shrink-0 rounded-full"
-                    ><Link href="/registration/create"
-                        >Register visit</Link
-                    ></Button
-                >
             </div>
             <nav
                 aria-label="Registration"
                 class="flex flex-wrap items-center gap-1.5"
             >
+                <!-- The same group as on the Registration board, so the pill slides in from Today or Online. -->
+                <SlidingPill remember="registration-views" />
                 <Link
                     v-for="tab in frameTabs"
                     :key="tab.label"
@@ -212,57 +293,104 @@ const identifierLabel = (result: Result) =>
                             : 'text-muted-foreground hover:text-foreground'
                     "
                     :aria-current="tab.active ? 'page' : undefined"
-                    >{{ tab.label }}</Link
+                    >{{ tab.label
+                    }}<span
+                        v-if="tab.count !== null"
+                        class="ml-1.5 rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold text-primary-foreground tabular-nums"
+                        >{{ tab.count }}</span
+                    ></Link
                 >
+                <!-- Redesign round 2 (owner, 9 Dec 2026, layout B): the tab's dark island at the right end of the view tabs
+                     row, as on Today and Online Check-in Requests. -->
+                <div
+                    v-if="canSeeMergeRequests || canCreate || canRegisterVisit"
+                    data-testid="patients-island"
+                    class="ml-auto flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-1 rounded-[26px] bg-[#1c1c1e] p-1 text-[13px] text-[#f5f5f7] shadow-[0_8px_24px_rgba(0,0,0,0.18)] ring-1 ring-white/10 max-sm:w-full max-sm:justify-between sm:min-h-11 dark:bg-[#2c2c2e]"
+                >
+                    <Link
+                        v-if="canSeeMergeRequests"
+                        href="/patient-merges"
+                        class="inline-flex min-h-11 items-center rounded-full px-3 font-medium text-white/80 hover:bg-white/10 hover:text-white lg:min-h-9"
+                        >Merge requests</Link
+                    >
+                    <Button
+                        v-if="canCreate"
+                        as-child
+                        variant="secondary"
+                        class="min-h-11 rounded-full bg-white px-4 text-[#1c1c1e] hover:bg-white/90 lg:min-h-9"
+                        ><Link href="/patients/create"
+                            >+ Create patient</Link
+                        ></Button
+                    >
+                    <Button
+                        v-if="canRegisterVisit"
+                        as-child
+                        class="min-h-11 rounded-full px-4 lg:min-h-9"
+                        ><Link href="/registration/create"
+                            >Register visit</Link
+                        ></Button
+                    >
+                </div>
             </nav>
         </header>
 
-        <div class="flex flex-wrap items-start gap-5">
-            <div class="flex min-w-0 flex-[999_1_640px] flex-col gap-4">
-                <section class="rounded-[14px] border bg-card shadow-card">
-                    <div
-                        class="flex flex-wrap items-start gap-3 px-5 pt-4 pb-1"
+        <div class="flex min-w-0 flex-col gap-4">
+            <section
+                class="rounded-[18px] bg-card shadow-card dark:ring-1 dark:ring-white/10"
+            >
+                <h1 class="sr-only">Patient directory</h1>
+                <form
+                    class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4 md:grid-cols-[minmax(0,1fr)_auto_auto] md:p-5"
+                    @submit.prevent="search(1)"
+                >
+                    <label class="relative"
+                        ><span class="sr-only">Search patients</span
+                        ><Search
+                            class="pointer-events-none absolute top-1/2 left-4 size-[18px] -translate-y-1/2 text-muted-foreground"
+                        /><input
+                            v-model="form.query"
+                            class="h-12 w-full rounded-[14px] border border-transparent bg-background pr-28 pl-11 text-[15px] text-foreground transition-colors placeholder:text-muted-foreground/80 hover:border-border focus-visible:border-ring focus-visible:bg-card focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:outline-none"
+                            autocomplete="off"
+                            placeholder="Enter at least 3 characters"
+                        /><Button
+                            type="submit"
+                            class="absolute top-1/2 right-1.5 min-h-9 -translate-y-1/2 rounded-full px-4 font-semibold"
+                            :disabled="loading"
+                            >{{ loading ? 'Searching…' : 'Search' }}</Button
+                        ></label
                     >
-                        <div class="min-w-0 basis-full sm:flex-1 sm:basis-0">
-                            <h1 class="sr-only">Patient directory</h1>
-                            <h2 class="text-[15px] font-semibold">
-                                Patient directory
-                            </h2>
-                            <p class="text-[13px] text-muted-foreground">
-                                Find an organisation-level Patient Master
-                                record. Search is server-side. Identity and
-                                phone values are masked in results.
-                            </p>
-                        </div>
-                        <Button
-                            v-if="canSeeMergeRequests"
-                            variant="ghost"
-                            as-child
-                            class="rounded-full bg-muted hover:bg-muted/70"
-                            ><Link href="/patient-merges"
-                                >Merge requests</Link
-                            ></Button
-                        >
-                        <Button
-                            v-if="canCreate"
-                            variant="ghost"
-                            as-child
-                            class="rounded-full bg-muted hover:bg-muted/70"
-                            ><Link href="/patients/create"
-                                >Create patient</Link
-                            ></Button
-                        >
-                    </div>
-                    <form
-                        class="grid gap-3 px-5 pt-3 pb-5 md:grid-cols-[1fr_auto] lg:grid-cols-[1fr_110px_auto]"
-                        @submit.prevent="search(1)"
+                    <input
+                        v-if="form.search_type === 'passport'"
+                        v-model="form.issuing_country_code"
+                        aria-label="Passport issuing country (2-letter code)"
+                        maxlength="2"
+                        class="h-12 rounded-[14px] border border-transparent bg-background px-3 text-[15px] text-foreground uppercase hover:border-border focus-visible:border-ring focus-visible:bg-card focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:outline-none"
+                        placeholder="Issuer"
+                    />
+                    <span v-else class="hidden md:block" />
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        class="min-h-11 rounded-full bg-muted px-4 hover:bg-muted/70"
+                        @click="clearSearch"
+                        >Clear</Button
+                    >
+                    <InputError
+                        v-if="error"
+                        class="col-span-full"
+                        :message="error"
+                    />
+                    <!-- Owner rule: the pills sit below the search. -->
+                    <div
+                        class="col-span-full flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1"
                     >
                         <div
                             id="patient-search-type"
                             role="radiogroup"
                             aria-label="Search type"
-                            class="flex w-fit max-w-full [scrollbar-width:none] items-center gap-0.5 overflow-x-auto rounded-full bg-muted p-[3px] md:col-span-2 lg:col-span-4 [&>*]:shrink-0 [&>*]:whitespace-nowrap"
+                            class="flex w-fit max-w-full [scrollbar-width:none] items-center gap-0.5 overflow-x-auto rounded-full bg-muted p-[3px] [&>*]:shrink-0 [&>*]:whitespace-nowrap"
                         >
+                            <SlidingPill />
                             <button
                                 v-for="option in searchTypeOptions"
                                 :key="option.value"
@@ -271,7 +399,7 @@ const identifierLabel = (result: Result) =>
                                 :aria-checked="
                                     form.search_type === option.value
                                 "
-                                class="min-h-11 rounded-full px-3 text-[12.5px] font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-[28px]"
+                                class="min-h-11 rounded-full px-4 text-[13px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
                                 :class="
                                     form.search_type === option.value
                                         ? 'bg-card text-foreground shadow-card'
@@ -282,266 +410,185 @@ const identifierLabel = (result: Result) =>
                                 {{ option.label }}
                             </button>
                         </div>
-                        <label class="relative"
-                            ><span class="sr-only">Search patients</span
-                            ><Search
-                                class="absolute top-3 left-3 size-4 text-muted-foreground" /><input
-                                v-model="form.query"
-                                class="h-10 w-full rounded-[10px] border border-input bg-field-fill pr-3 pl-9 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                autocomplete="off"
-                                placeholder="Enter at least 3 characters"
-                        /></label>
-                        <input
-                            v-if="form.search_type === 'passport'"
-                            v-model="form.issuing_country_code"
-                            aria-label="Passport issuing country (2-letter code)"
-                            maxlength="2"
-                            class="h-10 rounded-[10px] border border-input bg-field-fill px-3 text-sm text-foreground uppercase focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                            placeholder="Issuer"
-                        />
-                        <span v-else />
-                        <div class="flex items-center gap-2">
-                            <Button
-                                type="submit"
-                                variant="ghost"
-                                class="rounded-full bg-muted hover:bg-muted/70"
-                                :disabled="loading"
-                                >{{ loading ? 'Searching…' : 'Search' }}</Button
-                            >
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                class="rounded-full bg-muted hover:bg-muted/70"
-                                @click="clearSearch"
-                                >Clear</Button
-                            >
-                        </div>
-                        <InputError
-                            v-if="error"
-                            class="md:col-span-2 lg:col-span-3"
-                            :message="error"
-                        />
-                    </form>
-                </section>
+                        <p class="text-[13px] text-muted-foreground">
+                            Every patient of the clinic, across all branches. IC
+                            and phone numbers are partly hidden.
+                        </p>
+                    </div>
+                </form>
+            </section>
 
-                <section
-                    v-if="searched"
-                    class="overflow-hidden rounded-[14px] border bg-card shadow-card"
+            <!-- Round 2 B: today's patients as a slim strip of chips, only when someone is on today's boards. -->
+            <section
+                v-if="today && today.length"
+                aria-label="Today"
+                class="flex flex-wrap items-center gap-2 rounded-[18px] bg-card px-4 py-3 shadow-card dark:ring-1 dark:ring-white/10"
+                data-testid="patient-today"
+            >
+                <h2 class="mr-1 text-[13px] font-semibold">
+                    Today at {{ branchName }}
+                </h2>
+                <Link
+                    v-for="patient in today"
+                    :key="patient.patientNumber"
+                    :href="patientHref(patient.patientNumber)"
+                    class="inline-flex min-h-11 max-w-full items-center gap-2 rounded-full bg-muted px-3 text-[13px] transition-colors hover:bg-muted/70 lg:min-h-8"
+                    ><span class="truncate font-medium text-foreground">{{
+                        patient.patientName
+                    }}</span
+                    ><span class="text-muted-foreground tabular-nums">{{
+                        patient.queueNumber
+                    }}</span
+                    ><StatusBadge
+                        :status="patient.status"
+                        :label="todayStatusLabels[patient.status]"
+                        :tone="
+                            patient.status === 'waiting'
+                                ? 'accent'
+                                : patient.status === 'serving'
+                                  ? 'warning'
+                                  : 'neutral'
+                        "
+                /></Link>
+            </section>
+            <section
+                v-if="searched"
+                class="overflow-hidden rounded-[18px] bg-card shadow-card"
+            >
+                <div
+                    class="flex flex-wrap items-center justify-between gap-3 px-5 pt-4 pb-3 text-sm text-muted-foreground"
                 >
-                    <div
-                        class="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3 text-sm text-muted-foreground"
-                    >
-                        <span
+                    <span
+                        ><span class="font-semibold text-foreground"
                             >{{ total }} matching record{{
                                 total === 1 ? '' : 's'
                             }}</span
-                        >
-                        <div
-                            v-if="results.length > 1"
-                            role="radiogroup"
-                            aria-label="Sort this page by"
-                            class="flex w-fit max-w-full [scrollbar-width:none] items-center gap-1 overflow-x-auto rounded-full bg-muted p-[3px] [&>*]:shrink-0 [&>*]:whitespace-nowrap"
-                        >
-                            <button
-                                v-for="option in sortOptions"
-                                :key="option.value"
-                                type="button"
-                                role="radio"
-                                :aria-checked="sortBy === option.value"
-                                class="min-h-11 rounded-full px-3 text-[13px] font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
-                                :class="
-                                    sortBy === option.value
-                                        ? 'bg-card shadow-card'
-                                        : 'hover:bg-card/60'
-                                "
-                                @click="sortBy = option.value"
-                            >
-                                {{ option.label }}
-                            </button>
-                        </div>
-                    </div>
-                    <div v-if="results.length" class="overflow-x-auto">
-                        <table class="block w-full text-left text-sm md:table">
-                            <thead
-                                class="hidden border-b bg-card-quiet text-[13px] font-semibold text-muted-foreground md:table-header-group"
-                            >
-                                <tr>
-                                    <th class="px-5 py-3">Patient</th>
-                                    <th class="px-5 py-3">DOB / sex</th>
-                                    <th class="px-5 py-3">Identifier</th>
-                                    <th class="px-5 py-3">Phone</th>
-                                </tr>
-                            </thead>
-                            <tbody class="block divide-y md:table-row-group">
-                                <tr
-                                    v-for="patient in sortedResults"
-                                    :key="patient.patientNumber"
-                                    class="grid grid-cols-[minmax(0,1fr)_auto] md:table-row"
-                                >
-                                    <td
-                                        class="order-1 min-w-0 px-3 py-3 md:px-5 md:py-4"
-                                    >
-                                        <Link
-                                            :href="
-                                                patientHref(
-                                                    patient.patientNumber,
-                                                )
-                                            "
-                                            class="font-medium text-link hover:underline"
-                                            >{{ patient.fullName }}</Link
-                                        >
-                                        <div
-                                            class="font-mono text-xs text-muted-foreground"
-                                        >
-                                            {{ patient.patientNumber }}
-                                        </div>
-                                        <MergedFromNote
-                                            :numbers="patient.mergedFrom ?? []"
-                                        />
-                                    </td>
-                                    <td
-                                        class="order-3 px-3 pb-3 md:px-5 md:py-4"
-                                    >
-                                        <span
-                                            class="block text-xs text-muted-foreground md:hidden"
-                                            >DOB / sex</span
-                                        >
-                                        {{
-                                            patient.dateOfBirth ??
-                                            'Not recorded'
-                                        }}
-                                        ·
-                                        {{ patient.sex }}
-                                    </td>
-                                    <td
-                                        class="order-4 px-3 pb-3 md:px-5 md:py-4"
-                                    >
-                                        <span
-                                            class="block text-xs text-muted-foreground md:hidden"
-                                            >Identifier</span
-                                        >
-                                        {{ identifierLabel(patient) }}
-                                    </td>
-                                    <td
-                                        class="order-2 px-3 py-3 md:px-5 md:py-4"
-                                    >
-                                        <span class="flex items-center gap-1">
-                                            {{
-                                                patient.maskedPhone ??
-                                                'Not recorded'
-                                            }}<WhatsAppLink
-                                                :can-whatsapp="
-                                                    patient.canWhatsapp
-                                                "
-                                                :route-key="
-                                                    patient.patientNumber
-                                                "
-                                            />
-                                        </span>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
+                        ><span v-if="lastPage > 1">
+                            · Page {{ currentPage }} of {{ lastPage }}</span
+                        ></span
+                    >
                     <div
-                        v-else
-                        class="p-10 text-center text-sm text-muted-foreground"
+                        v-if="results.length > 1"
+                        role="radiogroup"
+                        aria-label="Sort this page by"
+                        class="flex w-fit max-w-full [scrollbar-width:none] items-center gap-1 overflow-x-auto rounded-full bg-muted p-[3px] [&>*]:shrink-0 [&>*]:whitespace-nowrap"
                     >
-                        No matching Patient Master records.
-                    </div>
-                    <div
-                        v-if="lastPage > 1"
-                        class="flex justify-end gap-2 border-t p-4"
-                    >
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            :disabled="currentPage === 1"
-                            @click="search(currentPage - 1)"
-                            >Previous</Button
+                        <SlidingPill />
+                        <button
+                            v-for="option in sortOptions"
+                            :key="option.value"
+                            type="button"
+                            role="radio"
+                            :aria-checked="sortBy === option.value"
+                            class="min-h-11 rounded-full px-3 text-[13px] font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
+                            :class="
+                                sortBy === option.value
+                                    ? 'bg-card shadow-card'
+                                    : 'hover:bg-card/60'
+                            "
+                            @click="sortBy = option.value"
                         >
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            :disabled="currentPage === lastPage"
-                            @click="search(currentPage + 1)"
-                            >Next</Button
-                        >
+                            {{ option.label }}
+                        </button>
                     </div>
-                </section>
-                <section
-                    v-else
-                    class="rounded-lg border border-dashed p-12 text-center text-sm text-muted-foreground"
+                </div>
+                <!-- Page review (owner, 4 Dec 2026): design A, a slim one-line list; the whole row opens the patient. -->
+                <ul
+                    v-if="results.length"
+                    class="divide-y divide-border/50 border-t border-border/50"
                 >
-                    Start with a patient number, identity document, name, or
-                    phone.
-                </section>
-            </div>
-            <aside
-                v-if="today"
-                aria-label="Today"
-                class="flex w-full min-w-0 flex-[1_1_280px] flex-col gap-3 lg:max-w-[320px]"
-            >
-                <section
-                    v-if="today"
-                    class="rounded-[14px] border bg-card shadow-card"
-                    data-testid="patient-today"
-                >
-                    <div class="px-5 pt-4 pb-2">
-                        <h2 class="text-[15px] font-semibold">
-                            Today at {{ branchName }}
-                        </h2>
-                        <p class="text-sm text-muted-foreground">
-                            Patients on today's boards. Open a record.
-                        </p>
-                    </div>
-                    <p
-                        v-if="!today.length"
-                        class="p-5 text-sm text-muted-foreground"
+                    <li
+                        v-for="patient in sortedResults"
+                        :key="patient.patientNumber"
+                        class="group flex cursor-pointer items-center gap-3.5 px-5 py-3 transition-colors hover:bg-muted/40"
+                        @click="openPatient(patient.patientNumber)"
                     >
-                        No patients on today's boards yet.
-                    </p>
-                    <ul v-else class="divide-y">
-                        <li
-                            v-for="patient in today"
-                            :key="patient.patientNumber"
+                        <span
+                            aria-hidden="true"
+                            class="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[13px] font-semibold text-primary"
+                            >{{ initials(patient.fullName) }}</span
                         >
+                        <span class="min-w-0 flex-1">
                             <Link
                                 :href="patientHref(patient.patientNumber)"
-                                class="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-2 text-sm hover:bg-accent"
+                                class="block truncate text-[15px] font-semibold text-foreground focus-visible:underline focus-visible:outline-none"
+                                @click.stop
+                                >{{ patient.fullName }}</Link
                             >
-                                <span class="min-w-0"
-                                    ><span class="font-medium text-link">{{
-                                        patient.patientName
-                                    }}</span>
-                                    <span
-                                        class="ml-2 inline-block font-mono text-xs whitespace-nowrap text-muted-foreground"
-                                        >{{ patient.patientNumber }}</span
-                                    ></span
-                                >
-                                <span class="flex items-center gap-2"
-                                    ><span
-                                        class="text-muted-foreground tabular-nums"
-                                        >{{ patient.queueNumber }}</span
-                                    >
-                                    <StatusBadge
-                                        :status="patient.status"
-                                        :label="
-                                            todayStatusLabels[patient.status]
-                                        "
-                                        :tone="
-                                            patient.status === 'waiting'
-                                                ? 'accent'
-                                                : patient.status === 'serving'
-                                                  ? 'warning'
-                                                  : 'neutral'
-                                        "
-                                /></span>
-                            </Link>
-                        </li>
-                    </ul>
-                </section>
-            </aside>
+                            <span
+                                class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted-foreground"
+                                :title="bornLabel(patient.dateOfBirth)"
+                                ><span class="font-mono text-[12px]">{{
+                                    patient.patientNumber
+                                }}</span
+                                ><span aria-hidden="true">·</span
+                                >{{ genderLabel(patient.sex)
+                                }}<span aria-hidden="true">·</span
+                                >{{ ageLabel(patient.dateOfBirth) }}</span
+                            >
+                            <MergedFromNote
+                                :numbers="patient.mergedFrom ?? []"
+                            />
+                        </span>
+                        <span
+                            class="hidden shrink-0 rounded-full bg-muted px-2.5 py-1 text-[12.5px] text-foreground/80 md:inline"
+                            >{{ identifierLabel(patient) }}</span
+                        >
+                        <span
+                            class="flex shrink-0 items-center gap-1 text-[13px] text-foreground/80"
+                            @click.stop
+                            ><span class="hidden sm:inline">{{
+                                patient.maskedPhone ?? 'No phone'
+                            }}</span
+                            ><WhatsAppLink
+                                :can-whatsapp="patient.canWhatsapp"
+                                :route-key="patient.patientNumber"
+                        /></span>
+                        <ChevronRight
+                            aria-hidden="true"
+                            class="size-4 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5"
+                        />
+                    </li>
+                </ul>
+                <div
+                    v-else
+                    class="p-10 text-center text-sm text-muted-foreground"
+                >
+                    No matching Patient Master records.
+                </div>
+                <div
+                    v-if="lastPage > 1"
+                    class="flex items-center justify-end gap-2 border-t border-border/60 px-5 py-3"
+                >
+                    <span class="mr-auto text-[13px] text-muted-foreground"
+                        >Page {{ currentPage }} of {{ lastPage }}</span
+                    >
+                    <Button
+                        variant="outline"
+                        class="min-h-11 rounded-full px-4 lg:min-h-9"
+                        :disabled="currentPage === 1"
+                        @click="search(currentPage - 1)"
+                        >Previous</Button
+                    >
+                    <Button
+                        variant="outline"
+                        class="min-h-11 rounded-full px-4 lg:min-h-9"
+                        :disabled="currentPage === lastPage"
+                        @click="search(currentPage + 1)"
+                        >Next</Button
+                    >
+                </div>
+            </section>
+            <section
+                v-else
+                class="flex flex-col items-center gap-2 rounded-[18px] bg-card/60 p-12 text-center text-sm text-muted-foreground"
+            >
+                <Search
+                    aria-hidden="true"
+                    class="size-6 text-muted-foreground/70"
+                />
+                Start with a patient number, identity document, name, or phone.
+            </section>
         </div>
     </main>
 </template>

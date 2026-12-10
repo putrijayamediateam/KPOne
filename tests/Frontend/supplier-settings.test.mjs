@@ -10,14 +10,7 @@ test('Suppliers preserves the visible Yezza settings layout and multi-contact se
     // CAT-7 (owner decision 2026-11-06, in the Catalogue & settings session): 'Price tier' removed from this list; SET-01 is skipped and the menu no longer shows it.
     for (const text of [
         'Inventory and services settings',
-        'Clinic Management',
-        'Prescribing Options',
         'Suppliers',
-        'NAME',
-        'PIC',
-        'PHONE',
-        'STATUS',
-        'ACTION',
         'Add new seller',
         'Sold by',
         'Company name',
@@ -31,7 +24,12 @@ test('Suppliers preserves the visible Yezza settings layout and multi-contact se
     }
 
     assert.match(page, /role="switch"|<Switch\b/);
-    assert.match(page, /aria-current="page"/);
+    // Page review C (owner, 9 Dec 2026): a Catalogue hub tab (the hub tab row marks the current page), a list of rows on
+    // the left instead of the NAME, PIC, PHONE, STATUS and ACTION table, and no Clinic Management breadcrumb.
+    assert.match(
+        page,
+        /<InventoryHubTabs hub="catalogue" current="suppliers" \/>/,
+    );
     assert.match(page, /v-for="\(contact, index\) in form\.contacts"/);
     assert.match(page, /country: 'MY'/);
     assert.match(page, /More actions are not available yet/);

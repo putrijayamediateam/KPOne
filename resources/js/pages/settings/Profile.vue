@@ -35,13 +35,13 @@ const user = computed(() => page.props.auth.user!);
         <Heading
             variant="small"
             title="Profile"
-            description="Update your name and email address"
+            description="Your name and email address."
         />
 
         <Form
             v-bind="ProfileController.update.form()"
             class="space-y-6"
-            v-slot="{ errors, processing }"
+            v-slot="{ errors, processing, recentlySuccessful }"
         >
             <div class="grid gap-2">
                 <Label for="name">Name</Label>
@@ -96,6 +96,13 @@ const user = computed(() => page.props.auth.user!);
                 <Button :disabled="processing" data-test="update-profile-button"
                     >Save</Button
                 >
+                <p
+                    v-if="recentlySuccessful"
+                    class="text-sm text-success"
+                    role="status"
+                >
+                    Saved
+                </p>
             </div>
         </Form>
     </div>

@@ -42,15 +42,27 @@ test('one entry point: the rail button above Settings, the small-screen bar butt
     assert.match(panel(), /event\.metaKey \|\| event\.ctrlKey/);
     assert.match(panel(), /event\.key\.toLowerCase\(\) === 'j'/);
     // The old drawer, its "Ask through Claude" mode and the overview mount are gone.
-    assert.equal(exists('resources/js/components/agents/AskKponeDrawer.vue'), false);
-    assert.equal(exists('resources/js/components/agents/AskClaudePanel.vue'), false);
-    assert.doesNotMatch(read('resources/js/pages/Insights/Overview.vue'), /AskKponeDrawer|askKpone/);
+    assert.equal(
+        exists('resources/js/components/agents/AskKponeDrawer.vue'),
+        false,
+    );
+    assert.equal(
+        exists('resources/js/components/agents/AskClaudePanel.vue'),
+        false,
+    );
+    assert.doesNotMatch(
+        read('resources/js/pages/Insights/Overview.vue'),
+        /AskKponeDrawer|askKpone/,
+    );
     assert.doesNotMatch(lib(), /agents\/ask'|Claude/);
 });
 
 test('the panel is named Iris with the AI chip and the intro line, and never renders answer text as HTML', () => {
     assert.match(panel(), /\{\{ view === 'chat' \? 'Iris' : 'History' \}\}/);
-    assert.match(panel(), /<Badge v-if="view === 'chat'" variant="outline"\s*>AI<\/Badge\s*>/);
+    assert.match(
+        panel(),
+        /<Badge v-if="view === 'chat'" variant="outline"\s*>AI<\/Badge\s*>/,
+    );
     assert.match(lib(), /Iris is an AI\. Answers come from KPOne's reports\./);
 
     for (const source of [panel(), message()]) {
@@ -59,14 +71,23 @@ test('the panel is named Iris with the AI chip and the intro line, and never ren
 });
 
 test('a personal-data refusal shows the exact message and keeps the typed text', () => {
-    assert.match(lib(), /Please don't type identity numbers, phone numbers or emails\./);
+    assert.match(
+        lib(),
+        /Please don't type identity numbers, phone numbers or emails\./,
+    );
     assert.match(panel(), /text\.value = body;/);
     assert.match(panel(), /role="alert"/);
 });
 
 test('when the model computer is off the panel says so and offers Try again', () => {
-    assert.match(lib(), /Iris is not available right now\. Nothing was changed\./);
-    assert.match(lib(), /code === 'unavailable' \|\| code === 'agent_unavailable'/);
+    assert.match(
+        lib(),
+        /Iris is not available right now\. Nothing was changed\./,
+    );
+    assert.match(
+        lib(),
+        /code === 'unavailable' \|\| code === 'agent_unavailable'/,
+    );
     assert.match(panel(), /'Iris is not available'/);
     assert.match(panel(), /send\(true\)/);
     assert.match(lib(), /Couldn't answer\. Nothing was changed\. Try again\./);
@@ -99,7 +120,10 @@ test('history: own threads, other people (All or Refused), the recorded-view ban
     assert.match(source, /View other people's history/);
     assert.match(source, /View refused questions/);
     assert.match(source, /state\?\.canViewOthers/);
-    assert.match(source, /You are viewing someone else's questions\. Every view is\s+recorded\./);
+    assert.match(
+        source,
+        /You are viewing someone else's questions\. Every view is\s+recorded\./,
+    );
     assert.match(source, /You see who asked and when, never the text\./);
     assert.match(source, /:metadata-only="metadataOnly"/);
     assert.match(message(), /v-if="metadataOnly"/);

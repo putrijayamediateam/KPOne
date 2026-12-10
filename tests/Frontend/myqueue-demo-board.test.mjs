@@ -36,11 +36,9 @@ test('the board shows No., Patient, Zone, Reason and Duration with an expand che
         /:aria-expanded="\s*openRows\[row\.key\] \? 'true' : 'false'\s*"/,
     );
     assert.match(board, /'Hide details for' : 'Show details for'/);
-    // The patient's second line: KP number · payment.
-    assert.match(
-        flat(board),
-        /\{\{ row\.patientNumber \}\} · \{\{ row\.coverageLabel \}\}/,
-    );
+    // The patient's second line: payment only; the KP number shows in the opened row (redesign round 2, owner 9 Dec 2026).
+    assert.match(board, /data-testid="my-queue-patient-number"/);
+    assert.match(flat(board), /--> \{\{ row\.coverageLabel \}\}/);
 });
 
 test('table rule: the reason folds under the patient on a narrow board, Actions stay pinned, phones get cards', () => {
@@ -105,13 +103,22 @@ test('the own-scope page keeps the filters, the sound switch, Call next, paging 
         page.indexOf('<template v-else>'),
     );
 
+    // Page review 17 (owner, 7 Dec 2026, layout C): sliding status pills carry the counts (no count tiles), and the
+    // urgency pills apply at once.
+    assert.ok(
+        !own.includes('<MyQueueMetrics'),
+        'no count tiles on the own queue',
+    );
+
     for (const text of [
-        'variant="underline"',
-        '<MyQueueMetrics',
+        'variant="segmented"',
+        'With you now',
+        'Up next',
+        'Continue consultation',
         'Hide helpful info',
         'Urgent first, then by arrival',
         'Live · every 3 seconds',
-        'v-model="draftFilters.priority"',
+        '@click="chooseUrgency(option.value)"',
         '>Reset</Button',
         'Notification sound:',
         'My room today',

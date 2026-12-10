@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { router, useForm } from '@inertiajs/vue3';
+import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, ref } from 'vue';
+import MoneySetupTabs from '@/components/billing/MoneySetupTabs.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -8,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { Switch } from '@/components/ui/switch';
 
 type PaymentMethodRow = {
@@ -34,14 +36,14 @@ const selected = computed(
         props.methods[0] ??
         null,
 );
-// Below 1280 px the Edit method panel only appears once a row has been chosen, then scrolls into view.
+// Below 1024 px the Edit method panel only appears once a row has been chosen, then scrolls into view.
 const chosen = ref(false);
 const select = async (method: PaymentMethodRow) => {
     selectedId.value = method.id;
     showAdd.value = false;
     chosen.value = true;
 
-    if (window.matchMedia('(max-width: 1279px)').matches) {
+    if (window.matchMedia('(max-width: 1023px)').matches) {
         await nextTick();
         document
             .getElementById('selected-method-title')
@@ -53,34 +55,40 @@ const openAdd = async () => {
     await nextTick();
     document.getElementById('payment-method-code')?.focus();
 };
-const strip = computed(() => [
-    { key: 'all', value: props.methods.length, label: 'Methods' },
-    {
-        key: 'active',
-        value: props.methods.filter((method) => method.isActive).length,
-        label: 'Active',
-    },
-    {
-        key: 'cash',
-        value: props.methods.filter(
-            (method) => method.classification === 'cash',
-        ).length,
-        label: 'Cash',
-    },
-    {
-        key: 'non_cash',
-        value: props.methods.filter(
-            (method) => method.classification === 'non_cash',
-        ).length,
-        label: 'Non-cash',
-    },
-    {
-        key: 'none',
-        value: props.methods.filter((method) => method.classification === null)
-            .length,
-        label: 'Not classified',
-    },
-]);
+// Page 119 layout C (owner, 8 Dec 2026): one summary line instead of the five count tiles.
+const summaryLine = computed(() => {
+    const count = (value: PaymentMethodRow['classification']) =>
+        props.methods.filter((method) => method.classification === value)
+            .length;
+    const active = props.methods.filter((method) => method.isActive).length;
+    const parts = [
+        `${props.methods.length} ${props.methods.length === 1 ? 'method' : 'methods'}`,
+        active === props.methods.length ? 'all active' : `${active} active`,
+        `${count('cash')} cash, ${count('non_cash')} non-cash`,
+    ];
+
+    if (count(null) > 0) {
+        parts.push(`${count(null)} not classified`);
+    }
+
+    return parts.join(' · ');
+});
+const classificationHelp =
+    'Changes apply to reports from now on, including historical periods. Stored payments and receipts never change. Not classified counts as Non-cash.';
+const classificationLabel = (value: PaymentMethodRow['classification']) =>
+    value === 'cash'
+        ? 'Cash'
+        : value === 'non_cash'
+          ? 'Non-cash'
+          : 'Not classified';
+const branchName = computed(
+    () =>
+        (
+            usePage().props.branchContext as {
+                active?: { name: string } | null;
+            } | null
+        )?.active?.name ?? '',
+);
 // The side panel's choice for "Counts in reports as"; it saves through the same classification route as the dialog.
 const panelChoice = ref<'cash' | 'non_cash' | null>(null);
 const panelChoiceFor = ref<number | null>(null);
@@ -243,46 +251,41 @@ const confirmDeactivate = () => {
 </script>
 
 <template>
+    <Head title="Payment methods" />
     <PageFrame>
-        <PageHeader
-            title="Payment methods"
-            description="Configure the organisation payment methods available at checkout."
-        />
+        <PageHeader title="Money setup" :description="branchName" />
+        <MoneySetupTabs current="methods" />
 
-        <p class="text-sm text-muted-foreground">
-            Classification changes apply to reports generated from now on,
-            including historical periods. Stored payments and receipts never
-            change. Not classified is counted as Non-cash in reports.
-        </p>
-        <ul
-            class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
-            aria-label="Payment method counts"
+        <div
+            class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]"
         >
-            <li
-                v-for="item in strip"
-                :key="item.key"
-                class="flex items-baseline gap-2 rounded-[14px] bg-card px-4 py-3 shadow-card"
-            >
-                <span class="text-xl font-semibold tabular-nums">{{
-                    item.value
-                }}</span>
-                <span class="text-[13px] text-muted-foreground">{{
-                    item.label
-                }}</span>
-            </li>
-        </ul>
-        <div class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
             <section
-                class="min-w-0 rounded-[14px] bg-card p-4 shadow-card md:p-5 xl:col-start-1 xl:row-start-1"
+                class="min-w-0 rounded-2xl bg-card px-4 pt-3 pb-2 shadow-card lg:col-start-1 lg:row-start-1 dark:ring-1 dark:ring-white/5"
+                aria-labelledby="payment-methods-title"
             >
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                    <h2 class="text-[17px] font-semibold">
-                        Organisation Payment methods
-                    </h2>
+                <div
+                    class="flex flex-wrap items-center justify-between gap-3 px-1"
+                >
+                    <div class="min-w-0">
+                        <h2
+                            id="payment-methods-title"
+                            class="text-[15px] font-semibold"
+                        >
+                            Payment methods
+                        </h2>
+                        <p
+                            v-if="methods.length > 0"
+                            class="text-[12.5px] text-muted-foreground"
+                            data-testid="payment-method-summary"
+                        >
+                            {{ summaryLine }}
+                        </p>
+                    </div>
                     <Button
                         type="button"
                         variant="outline"
                         size="sm"
+                        class="rounded-full"
                         aria-controls="add-payment-method"
                         :aria-expanded="showAdd"
                         @click="openAdd"
@@ -291,226 +294,88 @@ const confirmDeactivate = () => {
                 </div>
                 <div
                     v-if="methods.length === 0"
-                    class="mt-3 rounded-lg border border-dashed p-5 text-sm text-muted-foreground"
+                    class="my-3 rounded-xl bg-muted/50 p-5 text-sm text-muted-foreground"
                 >
                     No Payment methods are configured. Add and publish one
                     before recording payments.
                 </div>
-                <template v-else>
-                    <ul
-                        class="mt-3 grid gap-3 md:hidden"
-                        aria-label="Organisation Payment methods"
-                        data-testid="payment-method-cards"
+                <ul
+                    v-else
+                    class="mt-2"
+                    aria-label="Payment methods"
+                    data-testid="payment-method-list"
+                >
+                    <li
+                        v-for="method in methods"
+                        :key="method.id"
+                        class="flex items-center gap-3 border-t border-border/60 py-1 first:border-t-0"
                     >
-                        <li
-                            v-for="method in methods"
-                            :key="method.id"
+                        <button
+                            type="button"
+                            class="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-xl px-2 text-left hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                             :class="
-                                selected?.id === method.id
-                                    ? 'ring-2 ring-ring'
+                                selected?.id === method.id && !showAdd
+                                    ? chosen
+                                        ? 'row-chosen'
+                                        : 'lg:row-chosen'
                                     : ''
                             "
-                            class="rounded-[12px] border bg-card-quiet p-3"
+                            :aria-pressed="selected?.id === method.id"
+                            @click="select(method)"
                         >
-                            <div class="flex items-start justify-between gap-3">
-                                <div class="min-w-0">
-                                    <button
-                                        type="button"
-                                        class="min-h-11 text-left font-medium break-words"
-                                        :aria-pressed="
-                                            selected?.id === method.id
-                                        "
-                                        @click="select(method)"
-                                    >
-                                        {{ method.name }}
-                                    </button>
-                                    <p
-                                        class="font-mono text-xs text-muted-foreground"
-                                    >
-                                        {{ method.code }}
-                                    </p>
-                                    <p
-                                        v-if="method.description"
-                                        class="mt-1 text-xs text-muted-foreground"
-                                    >
-                                        {{ method.description }}
-                                    </p>
-                                </div>
-                                <Switch
-                                    :model-value="method.isActive"
-                                    :label="`${method.name} active`"
-                                    on-word="Active"
-                                    off-word="Inactive"
-                                    @update:model-value="switchStatus(method)"
-                                />
-                            </div>
-                            <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
-                                <div>
-                                    <dt class="text-xs text-muted-foreground">
-                                        Classification
-                                    </dt>
-                                    <dd>
-                                        {{
-                                            method.classification === 'cash'
-                                                ? 'Cash'
-                                                : method.classification ===
-                                                    'non_cash'
-                                                  ? 'Non-cash'
-                                                  : 'Not classified'
-                                        }}
-                                    </dd>
-                                </div>
-                                <div>
-                                    <dt class="text-xs text-muted-foreground">
-                                        Reference
-                                    </dt>
-                                    <dd>
-                                        {{
-                                            method.requiresReference
-                                                ? 'Required'
-                                                : 'No'
-                                        }}
-                                    </dd>
-                                </div>
-                                <div>
-                                    <dt class="text-xs text-muted-foreground">
-                                        Order
-                                    </dt>
-                                    <dd>{{ method.sortOrder }}</dd>
-                                </div>
-                            </dl>
-                            <div class="mt-3 flex flex-wrap gap-2">
-                                <Button
-                                    variant="outline"
-                                    class="min-h-11 flex-1"
-                                    @click="beginEdit(method)"
-                                    >Edit</Button
-                                >
-                            </div>
-                        </li>
-                    </ul>
-                    <div class="mt-3 hidden overflow-x-auto md:block">
-                        <table class="w-full min-w-[560px] text-left text-sm">
-                            <thead>
-                                <tr
-                                    class="border-b text-xs text-muted-foreground"
-                                >
-                                    <th class="py-2 pr-3 pl-3 font-medium">
-                                        Code
-                                    </th>
-                                    <th class="py-2 pr-3 font-medium">Name</th>
-                                    <th class="py-2 pr-3 font-medium">
-                                        Classification
-                                    </th>
-                                    <th class="py-2 pr-3 font-medium">
-                                        Reference
-                                    </th>
-                                    <th class="py-2 pr-3 font-medium">Order</th>
-                                    <th class="py-2 pr-3 font-medium">
-                                        Status
-                                    </th>
-                                    <th class="py-2 font-medium">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr
-                                    v-for="method in methods"
-                                    :key="method.id"
+                            <span class="min-w-0 flex-1">
+                                <span
+                                    class="block break-words"
                                     :class="
-                                        selected?.id === method.id
-                                            ? 'bg-info-wash'
-                                            : ''
+                                        selected?.id === method.id && !showAdd
+                                            ? chosen
+                                                ? 'font-semibold'
+                                                : 'font-medium lg:font-semibold'
+                                            : 'font-medium'
                                     "
-                                    class="border-b last:border-0"
+                                    >{{ method.name }}</span
                                 >
-                                    <td
-                                        class="py-3 pr-3 pl-3 font-mono text-xs"
-                                    >
-                                        {{ method.code }}
-                                    </td>
-                                    <td class="py-3 pr-3">
-                                        <button
-                                            type="button"
-                                            class="min-h-11 text-left font-medium underline-offset-2 hover:underline lg:min-h-0"
-                                            :aria-pressed="
-                                                selected?.id === method.id
-                                            "
-                                            @click="select(method)"
-                                        >
-                                            {{ method.name }}
-                                        </button>
-                                        <div
-                                            v-if="method.description"
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            {{ method.description }}
-                                        </div>
-                                    </td>
-                                    <td class="py-3 pr-3">
-                                        <span
-                                            class="inline-flex rounded-full px-2.5 py-0.5 text-[12.5px] font-semibold"
-                                            :class="
-                                                method.classification === 'cash'
-                                                    ? 'bg-success-wash text-success'
-                                                    : method.classification ===
-                                                        'non_cash'
-                                                      ? 'bg-info-wash text-info'
-                                                      : 'bg-warning-wash text-warning'
-                                            "
-                                            >{{
-                                                method.classification === 'cash'
-                                                    ? 'Cash'
-                                                    : method.classification ===
-                                                        'non_cash'
-                                                      ? 'Non-cash'
-                                                      : 'Not classified'
-                                            }}</span
-                                        >
-                                    </td>
-                                    <td class="py-3 pr-3">
-                                        {{
-                                            method.requiresReference
-                                                ? 'Required'
-                                                : 'No'
-                                        }}
-                                    </td>
-                                    <td class="py-3 pr-3">
-                                        {{ method.sortOrder }}
-                                    </td>
-                                    <td class="py-3 pr-3">
-                                        <Switch
-                                            :model-value="method.isActive"
-                                            :label="`${method.name} active`"
-                                            on-word="Active"
-                                            off-word="Inactive"
-                                            @update:model-value="
-                                                switchStatus(method)
-                                            "
-                                        />
-                                    </td>
-                                    <td class="py-3">
-                                        <div class="flex flex-wrap gap-2">
-                                            <Button
-                                                size="sm"
-                                                variant="outline"
-                                                @click="beginEdit(method)"
-                                            >
-                                                Edit
-                                            </Button>
-                                        </div>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </template>
+                                <span
+                                    class="block font-mono text-xs text-muted-foreground"
+                                    >{{ method.code
+                                    }}<template v-if="method.description">
+                                        ·
+                                        <span class="font-sans">{{
+                                            method.description
+                                        }}</span></template
+                                    ></span
+                                >
+                            </span>
+                            <span
+                                class="inline-flex flex-none rounded-full px-2.5 py-0.5 text-[12.5px] font-semibold"
+                                :class="
+                                    method.classification === 'cash'
+                                        ? 'bg-success-wash text-success'
+                                        : method.classification === 'non_cash'
+                                          ? 'bg-info-wash text-info'
+                                          : 'bg-warning-wash text-warning'
+                                "
+                                >{{
+                                    classificationLabel(method.classification)
+                                }}</span
+                            >
+                        </button>
+                        <Switch
+                            :model-value="method.isActive"
+                            :label="`${method.name} active`"
+                            on-word="Active"
+                            off-word="Inactive"
+                            @update:model-value="switchStatus(method)"
+                        />
+                    </li>
+                </ul>
             </section>
             <section
                 v-if="showAdd"
                 id="add-payment-method"
-                class="rounded-[14px] bg-card p-4 shadow-card md:p-5 xl:col-start-2 xl:row-start-1"
+                class="rounded-2xl bg-card p-4 shadow-card md:p-5 lg:col-start-2 lg:row-start-1 dark:ring-1 dark:ring-white/5"
             >
-                <h2 class="text-[15px] font-semibold">Add Payment Method</h2>
+                <h2 class="text-[15px] font-semibold">Add payment method</h2>
                 <p class="mt-1 text-xs text-muted-foreground">
                     New methods are inactive until published. Codes cannot be
                     changed after creation.
@@ -569,40 +434,33 @@ const confirmDeactivate = () => {
                     </label>
                     <div class="md:col-span-2">
                         <Button type="submit" :disabled="createForm.processing">
-                            Add Payment Method
+                            Add payment method
                         </Button>
                     </div>
                 </form>
             </section>
             <section
                 v-else-if="selected"
-                :class="chosen ? '' : 'hidden xl:block'"
+                id="selected-method"
+                :class="chosen ? '' : 'hidden lg:flex'"
                 aria-labelledby="selected-method-title"
-                class="space-y-4 rounded-[14px] bg-card p-4 shadow-card md:p-5 xl:col-start-2 xl:row-start-1"
+                class="flex scroll-mt-4 flex-col gap-4 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-5 shadow-card lg:col-start-2 lg:row-start-1 dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.24),rgba(0,98,204,0.08))] dark:ring-1 dark:ring-white/5"
+                data-testid="selected-method"
             >
                 <div>
-                    <p class="text-[12.5px] text-muted-foreground">
-                        Edit method
+                    <p class="font-mono text-[12.5px] text-muted-foreground">
+                        {{ selected.code }}
+                        <span class="font-sans"
+                            >· display order {{ selected.sortOrder }}</span
+                        >
                     </p>
                     <h2
                         id="selected-method-title"
-                        class="text-[17px] font-semibold"
+                        class="text-[19px] font-semibold"
                     >
                         {{ selected.name }}
                     </h2>
                 </div>
-                <dl class="grid gap-3 text-sm">
-                    <div class="rounded-[10px] bg-card-quiet px-3 py-2">
-                        <dt class="text-xs text-muted-foreground">Name</dt>
-                        <dd>{{ selected.name }}</dd>
-                    </div>
-                    <div class="rounded-[10px] bg-card-quiet px-3 py-2">
-                        <dt class="text-xs text-muted-foreground">
-                            Code · fixed once created
-                        </dt>
-                        <dd class="font-mono">{{ selected.code }}</dd>
-                    </div>
-                </dl>
                 <div class="grid gap-2">
                     <span class="text-sm font-medium"
                         >Counts in reports as</span
@@ -610,8 +468,9 @@ const confirmDeactivate = () => {
                     <div
                         role="radiogroup"
                         aria-label="Classification"
-                        class="inline-flex flex-wrap gap-0.5 rounded-full bg-muted p-[3px]"
+                        class="inline-flex w-fit flex-wrap gap-0.5 rounded-full bg-card/70 p-[3px]"
                     >
+                        <SlidingPill />
                         <button
                             v-for="option in [
                                 { value: 'cash', label: 'Cash' },
@@ -623,10 +482,10 @@ const confirmDeactivate = () => {
                             role="radio"
                             :aria-checked="choice === option.value"
                             :class="[
-                                'min-h-11 rounded-full px-4 text-[13px] lg:min-h-8',
+                                'min-h-11 rounded-full px-4 text-[13px] font-medium lg:min-h-8',
                                 choice === option.value
-                                    ? 'bg-card font-semibold text-foreground shadow-card'
-                                    : 'font-medium text-muted-foreground',
+                                    ? 'bg-card text-foreground shadow-card'
+                                    : 'text-muted-foreground hover:text-foreground',
                             ]"
                             @click="
                                 pickChoice(
@@ -638,8 +497,7 @@ const confirmDeactivate = () => {
                         </button>
                     </div>
                     <p class="text-xs text-muted-foreground">
-                        Not classified counts as Non-cash. Reports use the
-                        current classification; stored receipts are unchanged.
+                        {{ classificationHelp }}
                     </p>
                     <InputError
                         :message="classificationForm.errors.classification"
@@ -648,7 +506,9 @@ const confirmDeactivate = () => {
                         :message="classificationForm.errors.lock_version"
                     />
                 </div>
-                <div class="flex items-center justify-between gap-3">
+                <div
+                    class="flex items-center justify-between gap-3 rounded-xl bg-card/70 px-3 py-2"
+                >
                     <span class="text-sm">Ask for a reference</span>
                     <Switch
                         :model-value="selected.requiresReference"
@@ -658,10 +518,11 @@ const confirmDeactivate = () => {
                         @update:model-value="toggleReference(selected)"
                     />
                 </div>
-                <div class="flex flex-wrap gap-2">
+                <div class="grid gap-2">
                     <Button
                         type="button"
-                        class="min-h-11 lg:min-h-9"
+                        size="lg"
+                        class="w-full rounded-full"
                         :disabled="
                             classificationForm.processing ||
                             choice === selected.classification
@@ -671,10 +532,10 @@ const confirmDeactivate = () => {
                     >
                     <Button
                         type="button"
-                        variant="outline"
-                        class="min-h-11 lg:min-h-9"
+                        variant="ghost"
+                        class="min-h-11 rounded-full lg:min-h-9"
                         @click="beginEdit(selected)"
-                        >Edit details</Button
+                        >Edit name and order</Button
                     >
                 </div>
             </section>
@@ -696,7 +557,7 @@ const confirmDeactivate = () => {
                     id="payment-method-edit-title"
                     class="text-sm font-semibold"
                 >
-                    Edit Payment Method
+                    Edit payment method
                 </h2>
                 <p class="mt-1 text-xs text-muted-foreground">
                     Code is retained as the immutable transaction identifier.

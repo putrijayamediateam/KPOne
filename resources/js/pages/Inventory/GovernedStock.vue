@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
+import { History, Info, Search } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
-import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
+import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
+import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import ScanInput from '@/components/inventory/ScanInput.vue';
-import { ActionLink } from '@/components/ui/action-link';
 import {
     Dialog,
     DialogContent,
@@ -13,7 +14,9 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { PageHeader } from '@/components/ui/page-header';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { StatusBadge } from '@/components/ui/status';
+import { openRow } from '@/composables/useRowLink';
 import { formatInventoryReason } from '@/lib/inventory-picker';
 import { formatDate } from '@/lib/presentation';
 import type { ScannedSku } from '@/lib/scan';
@@ -181,6 +184,7 @@ function search(page = 1, targets = 1, cycle = props.stock.cycle?.page ?? 1) {
             page,
             targets_page: targets,
             ...(props.stock.mode === 'count' ? { cycle_page: cycle } : {}),
+            view: view.value,
         },
         { preserveScroll: true },
     );
@@ -238,7 +242,7 @@ function showTarget(row: Target) {
     label.value =
         row.quantity === undefined
             ? `${row.sku_code} · ${row.batch_number} · ${row.location}`
-            : `${row.sku_code} · ${row.batch_number} · ${row.location} · On hand ${row.quantity} ${row.stock_unit}`;
+            : `${row.sku_code} · ${row.batch_number} · ${row.location} · On hand ${trimQuantity(row.quantity)} ${row.stock_unit}`;
     operation.value = props.stock.mode;
     endpoint.value = `/inventory/governed/${props.stock.mode}`;
     open.value = true;
@@ -395,9 +399,6 @@ const resultChip = (row: Case): { text: string; tone: string } => {
             };
     }
 };
-const hasDueColumn = computed(
-    () => props.stock.mode === 'count' && Boolean(props.stock.cycle),
-);
 // CL3 (demo "Differences after recount"): counted cases on this page whose final count differs from the snapshot.
 // Only cases whose counts are in carry quantities, so a blind count never shows here.
 const differences = computed(() =>
@@ -420,51 +421,249 @@ const differences = computed(() =>
         return diff === 0 ? [] : [{ row, diff }];
     }),
 );
+const differenceOf = (row: Case) =>
+    differences.value.find((entry) => entry.row.id === row.id)?.diff ?? null;
+
+// Page review 54 (layout C): the hero tiles switch between the cases, the counts due and the targets. The view rides
+// in the URL so a search or a page change keeps it; the server ignores it.
+type View = 'cases' | 'due' | 'targets';
+const urlView = new URLSearchParams(page.url.split('?')[1] ?? '').get('view');
+const view = ref<View>(
+    urlView === 'cases' ||
+        urlView === 'targets' ||
+        (urlView === 'due' && props.stock.cycle)
+        ? (urlView as View)
+        : props.stock.cases.total > 0
+          ? 'cases'
+          : props.stock.mode === 'count' && (props.stock.cycle?.total ?? 0) > 0
+            ? 'due'
+            : 'targets',
+);
+const tiles = computed(() => {
+    const cases = {
+        view: 'cases' as View,
+        value: props.stock.cases.total,
+        label: props.stock.mode === 'count' ? 'Count sheet' : 'Cases',
+        status:
+            props.stock.mode === 'count'
+                ? `${sheetProgress.value.counted} of ${sheetProgress.value.total} counted · ${sheetProgress.value.differ} differ · ${sheetProgress.value.recount} to recount`
+                : (writeoffTabs.find((tab) => tab.value === state.value)
+                      ?.label ?? 'All') + ' on this page',
+        warn: false,
+    };
+    const targets = {
+        view: 'targets' as View,
+        value: props.stock.targets.total,
+        label:
+            props.stock.mode === 'count'
+                ? 'Snapshot targets'
+                : 'Write-off targets',
+        status:
+            props.stock.mode === 'count'
+                ? 'Take a snapshot to start a count'
+                : 'Propose a write-off',
+        warn: false,
+    };
+
+    if (props.stock.mode !== 'count' || !props.stock.cycle) {
+        return [cases, targets];
+    }
+
+    const overdue = props.stock.cycle.rows.filter(
+        (row) => row.overdueDays !== null && row.overdueDays >= 30,
+    ).length;
+
+    return [
+        cases,
+        {
+            view: 'due' as View,
+            value: props.stock.cycle.total,
+            label: 'Counts due',
+            status:
+                props.stock.cycle.total === 0
+                    ? 'Nothing is due'
+                    : overdue > 0
+                      ? `${overdue} 30 days or more overdue`
+                      : 'Due or never counted',
+            warn: props.stock.cycle.total > 0,
+        },
+        targets,
+    ];
+});
+const aboutOpen = ref(false);
+const blindNote =
+    'Blind count: the expected quantity shows to the approver once the counts are in.';
+// The count page's status filter, in words (same server values as before).
+const stateFilters: Record<string, string> = {
+    awaiting_count: 'Needs first count',
+    awaiting_recount: 'Needs recount',
+    awaiting_approval: 'Waiting for approval',
+    closed_zero: 'Matched, closed',
+    posted: 'Posted',
+};
+const peopleText = (row: Case, withProposer: boolean) =>
+    (
+        [
+            withProposer ? ['Proposed by', row.people?.proposer] : null,
+            ['Counted by', row.people?.counter],
+            ['Recounted by', row.people?.recounter],
+            ['Approved by', row.people?.approver],
+        ].filter((entry) => entry && entry[1]) as [string, string][]
+    )
+        .map(([label, name]) => `${label} ${name}`)
+        .join(' · ');
+// The actions column is only wide when a row on this page can be approved or reversed (full class names, so Tailwind
+// finds them).
+const wideActions = computed(() =>
+    props.stock.cases.rows.some((row) => row.canApprove || row.canReverse),
+);
+const countColumns = computed(() =>
+    wideActions.value
+        ? 'lg:grid-cols-[120px_minmax(180px,2.2fr)_84px_124px_132px_minmax(120px,0.8fr)_184px]'
+        : 'lg:grid-cols-[120px_minmax(180px,1.9fr)_84px_124px_132px_minmax(130px,1fr)_48px]',
+);
+const writeoffColumns = computed(() =>
+    wideActions.value
+        ? 'lg:grid-cols-[minmax(130px,1fr)_minmax(150px,1.3fr)_110px_120px_170px_minmax(150px,1fr)_200px]'
+        : 'lg:grid-cols-[minmax(130px,1fr)_minmax(150px,1.3fr)_110px_120px_170px_minmax(150px,1fr)_48px]',
+);
+// Owner, 9 Dec 2026: a click anywhere on a case row opens its evidence history (the clock button stays for keyboard
+// users), through the shared row-link checks.
+function openHistory(event: MouseEvent, row: Case) {
+    openRow(event, () => (history.value = row));
+}
+// The cell shows the latest person; the tooltip lists everyone.
+const latestPerson = (row: Case) =>
+    row.people?.approver ??
+    row.people?.recounter ??
+    row.people?.counter ??
+    row.people?.proposer ??
+    '';
+const dueColumns =
+    'lg:grid-cols-[minmax(140px,1.2fr)_130px_minmax(150px,1.2fr)_84px_150px_minmax(140px,1fr)_130px]';
+const targetColumns =
+    'lg:grid-cols-[150px_minmax(120px,1fr)_minmax(170px,1.4fr)_130px_120px_160px]';
 </script>
 
 <template>
     <Head :title="title" />
     <main
         :data-mode="stock.mode"
-        class="group w-full space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6 data-[mode=writeoff]:[&_.rounded-xl]:rounded-[26px] data-[mode=writeoff]:[&_.rounded-xl]:ring-1 data-[mode=writeoff]:[&_.rounded-xl]:ring-foreground/[0.04]"
+        class="flex w-full flex-col gap-4 px-4 py-4 text-sm sm:px-6 lg:px-8 lg:py-6"
     >
-        <BackLink href="/inventory" label="Inventory" />
-        <PageHeader :title="title" :description="stock.branchName" />
-        <nav aria-label="Other stock control" class="kp-control-group">
-            <ActionLink
-                :href="
-                    stock.mode === 'count'
-                        ? '/inventory/writeoffs'
-                        : '/inventory/counts'
-                "
-                variant="outline"
-                class="min-h-11"
-                >{{
-                    stock.mode === 'count' ? 'Write-off' : 'Stock count'
-                }}</ActionLink
-            >
-        </nav>
-        <!-- CL3 (demo Stock count and Write-off): what to pick on the left, the cases in the middle, the stock
-             controls and scanning on the right; one column, controls first, below xl. -->
-        <div
-            class="grid grid-cols-[minmax(0,1fr)] items-start gap-4"
-            :class="
-                hasDueColumn
-                    ? 'xl:grid-cols-[minmax(260px,300px)_minmax(0,1fr)_minmax(260px,300px)]'
-                    : 'xl:grid-cols-[minmax(0,1fr)_minmax(260px,300px)]'
-            "
+        <PageHeader
+            class="text-base"
+            title="Stock"
+            :description="stock.branchName"
         >
-            <aside
-                class="flex min-w-0 flex-col gap-3.5 max-xl:order-3 xl:col-end-[-1] xl:row-start-1"
-                aria-label="Stock controls"
-            >
-                <div class="space-y-2 rounded-xl bg-card p-4 shadow-card">
-                    <p
-                        class="rounded-xl bg-warning-wash p-3 text-[13px] text-warning"
+            <template #actions>
+                <InventoryHubLinks current="stock" />
+            </template>
+        </PageHeader>
+        <InventoryHubTabs
+            hub="stock"
+            :current="stock.mode === 'count' ? 'counts' : 'writeoffs'"
+        />
+
+        <!-- Page review 54 (layout C): the views as tiles, search and scanning in a blue hero; one line per row below. -->
+        <section
+            class="grid gap-3 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 lg:grid-cols-[minmax(0,1fr)_320px] dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
+            aria-label="Stock control views"
+            data-testid="governed-hero"
+        >
+            <div class="flex min-w-0 flex-col gap-3">
+                <ul
+                    class="grid grid-cols-1 gap-2 sm:gap-3"
+                    :class="
+                        tiles.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
+                    "
+                    aria-label="Views"
+                >
+                    <li v-for="tile in tiles" :key="tile.view" class="flex">
+                        <button
+                            type="button"
+                            class="flex w-full min-w-0 flex-col gap-0.5 rounded-xl px-3 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            :class="
+                                view === tile.view
+                                    ? 'bg-card ring-2 ring-primary/60'
+                                    : 'bg-card/70 hover:bg-card'
+                            "
+                            :aria-pressed="view === tile.view"
+                            @click="view = tile.view"
+                        >
+                            <span class="flex items-baseline gap-1.5">
+                                <span
+                                    class="text-xl font-semibold tracking-[-0.02em] tabular-nums sm:text-2xl"
+                                    >{{ tile.value }}</span
+                                >
+                                <span
+                                    class="truncate text-xs text-muted-foreground"
+                                    >{{ tile.label }}</span
+                                >
+                            </span>
+                            <span
+                                class="truncate text-xs font-medium"
+                                :class="
+                                    tile.warn
+                                        ? 'text-warning-strong'
+                                        : 'text-muted-foreground'
+                                "
+                                >{{ tile.status }}</span
+                            >
+                        </button>
+                    </li>
+                </ul>
+                <form
+                    class="flex flex-wrap items-end gap-2 text-[12.5px] font-medium"
+                    role="search"
+                    @submit.prevent="search()"
+                >
+                    <label class="min-w-[min(100%,18rem)] flex-1 basis-72"
+                        >Search SKU, batch or location<span
+                            class="relative mt-1 block"
+                            ><Search
+                                class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+                                aria-hidden="true" /><input
+                                v-model="q"
+                                maxlength="100"
+                                type="search"
+                                class="h-11 w-full rounded-full border border-input bg-card pr-4 pl-10 text-sm font-normal lg:h-9" /></span
+                    ></label>
+                    <button
+                        class="inline-flex min-h-11 items-center justify-center rounded-full bg-card px-4 text-sm font-medium whitespace-nowrap hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                        type="submit"
                     >
+                        Search
+                    </button>
+                    <button
+                        type="button"
+                        class="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[13px] whitespace-nowrap text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                        :aria-expanded="aboutOpen"
+                        aria-controls="governed-about"
+                        @click="aboutOpen = !aboutOpen"
+                    >
+                        <Info class="size-4" aria-hidden="true" />
+                        {{ aboutOpen ? 'Hide' : 'About this page' }}
+                    </button>
+                </form>
+            </div>
+            <div class="min-w-0 rounded-xl bg-card/70 p-1">
+                <ScanInput
+                    context="search"
+                    :refocus-key="`governed-${stock.mode}`"
+                    @found="scanned"
+                />
+            </div>
+            <div
+                v-show="aboutOpen"
+                id="governed-about"
+                class="grid gap-3 rounded-xl bg-card/70 px-4 py-3 text-[12.5px] text-muted-foreground lg:col-span-2 lg:grid-cols-2"
+            >
+                <div class="space-y-2">
+                    <p class="rounded-xl bg-warning-wash p-3 text-warning">
                         Stock controls: {{ stock.legacyLimit }}
                     </p>
-                    <p class="text-[12.5px] text-muted-foreground">
+                    <p>
                         One saved snapshot per SKU, batch and location. Non-zero
                         variance always needs a different recounter and an
                         independent approver. No variance threshold or
@@ -475,17 +674,17 @@ const differences = computed(() =>
                 </div>
                 <!-- CL3 (demo "Who does what"): the rules GovernedStockService and its permissions enforce. -->
                 <section
-                    class="space-y-2 rounded-xl bg-card p-4 shadow-card group-data-[mode=writeoff]:-order-1"
+                    class="space-y-2"
                     aria-labelledby="who-does-what-heading"
                     data-testid="who-does-what"
                 >
                     <h2
                         id="who-does-what-heading"
-                        class="text-[15px] font-semibold"
+                        class="text-[13px] font-semibold text-foreground"
                     >
                         Who does what
                     </h2>
-                    <ul class="space-y-1.5 text-[12.5px] text-muted-foreground">
+                    <ul class="space-y-1.5">
                         <li v-if="stock.mode === 'count'">
                             Count and recount: a CA Supervisor or Store Admin.
                             The recount is by someone other than the first
@@ -497,396 +696,143 @@ const differences = computed(() =>
                             Director who did not propose, count or recount the
                             case, or report a difference on it.
                         </li>
-                    </ul>
-                </section>
-                <section
-                    v-if="stock.cases.rows.some((row) => row.canApprove)"
-                    class="space-y-2 rounded-xl bg-card p-4 shadow-card"
-                    aria-labelledby="when-you-approve-heading"
-                >
-                    <h2
-                        id="when-you-approve-heading"
-                        class="text-[15px] font-semibold"
-                    >
-                        When you approve
-                    </h2>
-                    <p class="text-[12.5px] text-muted-foreground">
-                        Approval posts the stock movement at once. The original
-                        evidence is never edited.
-                    </p>
-                </section>
-                <section
-                    v-if="differences.length"
-                    class="space-y-2 rounded-xl bg-card p-4 shadow-card"
-                    aria-labelledby="differences-heading"
-                    data-testid="count-differences"
-                >
-                    <h2
-                        id="differences-heading"
-                        class="text-[15px] font-semibold"
-                    >
-                        Differences after recount
-                    </h2>
-                    <ul class="space-y-1.5 text-[13px]">
                         <li
-                            v-for="{ row, diff } in differences"
-                            :key="row.id"
-                            class="flex justify-between gap-3"
-                        >
-                            <span class="min-w-0 break-words"
-                                >{{ row.sku_code }} ·
-                                {{ row.batch_number }}</span
-                            >
-                            <span
-                                class="shrink-0 font-semibold whitespace-nowrap tabular-nums"
-                                :class="diff < 0 ? 'text-destructive' : ''"
-                                >{{ trimQuantity(String(Math.abs(diff))) }}
-                                {{ row.stock_unit }}
-                                {{ diff < 0 ? 'short' : 'over' }}</span
-                            >
-                        </li>
-                    </ul>
-                </section>
-                <div
-                    class="rounded-xl bg-card p-4 shadow-card group-data-[mode=writeoff]:order-last"
-                >
-                    <ScanInput
-                        context="search"
-                        :refocus-key="`governed-${stock.mode}`"
-                        @found="scanned"
-                    />
-                </div>
-            </aside>
-            <div
-                v-if="hasDueColumn"
-                class="flex min-w-0 flex-col gap-4 max-xl:order-1 xl:col-start-1 xl:row-start-1"
-            >
-                <section
-                    v-if="stock.mode === 'count' && stock.cycle"
-                    class="space-y-3 rounded-xl bg-card p-4 shadow-card"
-                    aria-labelledby="counts-due-heading"
-                    data-testid="counts-due"
-                >
-                    <h2
-                        id="counts-due-heading"
-                        class="text-[15px] font-semibold"
-                    >
-                        Counts due ({{ stock.cycle.total }})
-                    </h2>
-                    <p class="text-sm text-muted-foreground">
-                        Class A is counted every
-                        {{ stock.cycle.intervals.A }} days, B every
-                        {{ stock.cycle.intervals.B }} and C every
-                        {{ stock.cycle.intervals.C }}. A class comes from how
-                        often the item was dispensed here in the last
-                        {{ stock.cycle.lookBackDays }} days; controlled
-                        medicines are always A.
-                    </p>
-                    <p
-                        v-if="stock.cycle.rows.length"
-                        class="text-sm text-muted-foreground"
-                        data-testid="counts-due-legend"
-                    >
-                        Amber: due or up to 29 days overdue. Red: 30 days or
-                        more.
-                    </p>
-                    <p
-                        v-if="!stock.cycle.rows.length"
-                        class="text-sm text-muted-foreground"
-                    >
-                        Nothing is due for counting.
-                    </p>
-                    <ul v-else aria-label="Counts due">
-                        <li
-                            v-for="(row, index) in visibleCycleRows"
-                            :key="`${row.skuPublicId}:${row.locationPublicId}`"
-                            class="flex min-w-0 flex-col gap-2 border-t border-border/60 py-3 first:border-0 sm:flex-row sm:items-center sm:justify-between xl:flex-col xl:items-stretch"
-                        >
-                            <div class="min-w-0 flex-1 space-y-1">
-                                <p class="font-medium break-words">
-                                    {{ row.item }}
-                                </p>
-                                <p
-                                    class="text-sm break-words text-muted-foreground"
-                                >
-                                    {{ row.skuCode }} · {{ row.location }}
-                                </p>
-                                <p
-                                    class="flex flex-wrap items-center gap-2 text-sm"
-                                >
-                                    <StatusBadge
-                                        :status="`class-${row.class}`"
-                                        :label="`Class ${row.class}`"
-                                        :tone="
-                                            row.class === 'A'
-                                                ? 'accent'
-                                                : 'neutral'
-                                        "
-                                    />
-                                    <span
-                                        :class="dueTone(row)"
-                                        data-testid="due-label"
-                                        >{{ dueLabel(row) }}</span
-                                    >
-                                    <span class="text-muted-foreground">{{
-                                        row.lastCounted
-                                            ? `Last counted ${row.lastCounted}`
-                                            : 'No completed count'
-                                    }}</span>
-                                </p>
-                            </div>
-                            <p
-                                v-if="row.open"
-                                class="text-sm text-muted-foreground sm:text-right"
-                            >
-                                Counts open below
-                            </p>
-                            <button
-                                v-else-if="stock.canPropose"
-                                type="button"
-                                class="min-h-11 w-full rounded-full px-3 text-[12.5px] font-medium disabled:opacity-40 sm:w-auto lg:min-h-[30px] xl:w-full"
-                                :class="
-                                    index === 0
-                                        ? 'bg-primary text-primary-foreground'
-                                        : 'border border-input hover:bg-accent'
-                                "
-                                :disabled="starting !== null"
-                                :aria-busy="
-                                    starting ===
-                                    `${row.skuPublicId}:${row.locationPublicId}`
-                                "
-                                :aria-label="`Start count for ${row.skuCode} at ${row.location}`"
-                                @click="startCount(row)"
-                            >
-                                Start count
-                            </button>
-                        </li>
-                    </ul>
-                    <p
-                        v-if="!showAllDue && stock.cycle.total > dueCap"
-                        class="text-sm"
-                        data-testid="due-cap"
-                    >
-                        Showing {{ visibleCycleRows.length }} of
-                        {{ stock.cycle.total }} ·
-                        <button
-                            type="button"
-                            class="min-h-11 px-1 underline lg:min-h-9"
-                            @click="showAllDue = true"
-                        >
-                            See all
-                        </button>
-                    </p>
-                    <div
-                        v-if="showAllDue && stock.cycle.lastPage > 1"
-                        class="flex justify-between gap-2"
-                    >
-                        <button
-                            type="button"
-                            class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent disabled:opacity-40 lg:min-h-9"
-                            :disabled="stock.cycle.page <= 1"
-                            @click="
-                                search(
-                                    stock.cases.page,
-                                    stock.targets.page,
-                                    stock.cycle.page - 1,
-                                )
+                            v-if="
+                                stock.cases.rows.some((row) => row.canApprove)
                             "
                         >
-                            Previous counts due</button
-                        ><button
-                            type="button"
-                            class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent disabled:opacity-40 lg:min-h-9"
-                            :disabled="stock.cycle.page >= stock.cycle.lastPage"
-                            @click="
-                                search(
-                                    stock.cases.page,
-                                    stock.targets.page,
-                                    stock.cycle.page + 1,
-                                )
-                            "
-                        >
-                            Next counts due
-                        </button>
-                    </div>
-                    <InputError :message="cycleError" />
+                            When you approve: approval posts the stock movement
+                            at once. The original evidence is never edited.
+                        </li>
+                    </ul>
                 </section>
             </div>
-            <div
-                class="flex min-w-0 flex-col gap-4 max-xl:order-2 xl:row-start-1"
-                :class="hasDueColumn ? 'xl:col-start-2' : 'xl:col-start-1'"
-            >
-                <form
+        </section>
+
+        <!-- Cases: the count sheet or the write-off cases. -->
+        <section
+            v-show="view === 'cases'"
+            class="overflow-hidden rounded-2xl bg-card shadow-card dark:ring-1 dark:ring-white/5"
+            aria-labelledby="cases-heading"
+            data-testid="governed-cases"
+        >
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+                <h2 id="cases-heading" class="text-[15px] font-semibold">
+                    {{
+                        stock.mode === 'count'
+                            ? 'Count sheet'
+                            : 'Cases and next action'
+                    }}
+                </h2>
+                <p class="text-[12.5px] text-muted-foreground">
+                    {{ stock.cases.total }}
+                    {{ stock.cases.total === 1 ? 'case' : 'cases' }} · Page
+                    {{ stock.cases.page }} of {{ stock.cases.lastPage }} · 25
+                    per page.
+                </p>
+                <div
                     v-if="stock.mode === 'writeoff'"
-                    class="flex flex-wrap items-center gap-2"
+                    role="group"
+                    aria-label="Status"
+                    class="relative inline-flex gap-0.5 rounded-full bg-muted p-1 sm:ml-auto"
                     data-test="writeoff-filters"
-                    @submit.prevent="search()"
                 >
-                    <div
-                        role="group"
-                        aria-label="Status"
-                        class="inline-flex gap-0.5 rounded-full bg-muted p-1"
-                    >
-                        <button
-                            v-for="tab in writeoffTabs"
-                            :key="tab.label"
-                            type="button"
-                            class="inline-flex min-h-11 items-center rounded-full px-4 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                            :class="
-                                state === tab.value
-                                    ? 'bg-card font-semibold shadow-card'
-                                    : 'text-muted-foreground'
-                            "
-                            :aria-pressed="state === tab.value"
-                            @click="
-                                state = tab.value;
-                                search();
-                            "
-                        >
-                            {{ tab.label }}
-                        </button>
-                    </div>
-                    <label class="min-w-[min(100%,14rem)] flex-1 basis-56"
-                        ><span class="sr-only"
-                            >Search SKU, batch or location</span
-                        ><input
-                            v-model="q"
-                            maxlength="100"
-                            type="search"
-                            placeholder="Search SKU, batch or location"
-                            class="min-h-11 w-full rounded-full border-0 bg-muted px-4 text-sm lg:min-h-9"
-                    /></label>
+                    <SlidingPill />
                     <button
-                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
-                        type="submit"
+                        v-for="tab in writeoffTabs"
+                        :key="tab.label"
+                        type="button"
+                        class="inline-flex min-h-11 items-center rounded-full px-4 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
+                        :class="
+                            state === tab.value
+                                ? 'bg-card font-semibold shadow-card'
+                                : 'text-muted-foreground'
+                        "
+                        :aria-pressed="state === tab.value"
+                        @click="
+                            state = tab.value;
+                            search();
+                        "
                     >
-                        Search
+                        {{ tab.label }}
                     </button>
-                </form>
-                <form
-                    v-else
-                    class="flex flex-wrap items-end gap-2"
-                    @submit.prevent="search()"
+                </div>
+                <label v-else class="flex items-center gap-2 sm:ml-auto"
+                    ><span class="text-[12.5px] text-muted-foreground"
+                        >Status</span
+                    ><select
+                        v-model="state"
+                        class="min-h-11 max-w-full rounded-full border border-input bg-field-fill px-3 text-[13px] lg:min-h-9"
+                        @change="search()"
+                    >
+                        <option value="">All states</option>
+                        <option
+                            v-for="(text, key) in stateFilters"
+                            :key="key"
+                            :value="key"
+                        >
+                            {{ text }}
+                        </option>
+                    </select></label
                 >
-                    <label class="min-w-[min(100%,18rem)] flex-1 basis-72"
-                        >Search SKU, batch or location<input
-                            v-model="q"
-                            maxlength="100"
-                            type="search"
-                            class="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3" /></label
-                    ><label class="grid min-w-0 gap-1"
-                        >Status<select
-                            v-model="state"
-                            class="min-h-11 max-w-full rounded-[10px] border border-input bg-field-fill px-2"
-                        >
-                            <option value="">All states</option>
-                            <option
-                                v-for="(value, key) in states"
-                                :key="key"
-                                :value="key"
-                            >
-                                {{ key.replaceAll('_', ' ') }}
-                            </option>
-                        </select></label
-                    ><button
-                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
-                        type="submit"
+            </div>
+            <div
+                v-if="stock.cases.rows.length"
+                class="hidden gap-2.5 border-t px-4 py-2 text-xs font-medium text-muted-foreground lg:grid"
+                :class="stock.mode === 'count' ? countColumns : writeoffColumns"
+                aria-hidden="true"
+            >
+                <template v-if="stock.mode === 'count'">
+                    <span>SKU</span><span>Batch · location</span
+                    ><span>Snapshot</span><span>First / recount</span
+                    ><span>Result</span><span>Latest by</span><span></span>
+                </template>
+                <template v-else>
+                    <span>Case</span><span>Batch</span><span>Write off</span
+                    ><span>Reason</span><span>Status</span><span>Latest by</span
+                    ><span></span>
+                </template>
+            </div>
+            <ul class="divide-y border-t" aria-label="Cases">
+                <template v-if="stock.mode === 'count'">
+                    <li
+                        v-for="row in stock.cases.rows"
+                        :key="row.id"
+                        class="cursor-pointer px-4 py-3 hover:bg-muted/40 lg:py-2.5"
+                        @click="openHistory($event, row)"
                     >
-                        Search
-                    </button>
-                </form>
-                <section
-                    class="space-y-3 rounded-xl bg-card p-4 shadow-card sm:px-5"
-                >
-                    <h2 class="text-[17px] font-semibold">
-                        {{
-                            stock.mode === 'count'
-                                ? 'Count sheet'
-                                : 'Cases and next action'
-                        }}
-                    </h2>
-                    <ul
-                        v-if="stock.mode === 'count'"
-                        class="grid grid-cols-2 gap-2 sm:grid-cols-4"
-                        aria-label="Count progress"
-                        data-testid="count-progress"
-                    >
-                        <li
-                            class="rounded-xl bg-primary px-3 py-2 text-primary-foreground"
+                        <div
+                            class="grid gap-1 lg:items-center lg:gap-2.5"
+                            :class="countColumns"
                         >
-                            <span class="text-lg font-semibold tabular-nums"
-                                >{{ sheetProgress.counted }} of
-                                {{ sheetProgress.total }}</span
-                            ><span class="block text-xs opacity-90"
-                                >lines counted</span
+                            <span
+                                class="font-medium lg:truncate"
+                                :title="row.sku_code"
+                                >{{ row.sku_code }}</span
                             >
-                        </li>
-                        <li class="rounded-xl bg-muted px-3 py-2">
-                            <span class="text-lg font-semibold tabular-nums">{{
-                                sheetProgress.match
-                            }}</span
-                            ><span class="block text-xs text-muted-foreground"
-                                >match</span
+                            <span
+                                class="min-w-0 text-muted-foreground lg:truncate"
+                                :title="`${row.batch_number} · ${row.location}`"
+                                >{{ row.batch_number }} ·
+                                {{ row.location }}</span
                             >
-                        </li>
-                        <li class="rounded-xl bg-muted px-3 py-2">
-                            <span class="text-lg font-semibold tabular-nums">{{
-                                sheetProgress.differ
-                            }}</span
-                            ><span class="block text-xs text-muted-foreground"
-                                >differ after recount</span
+                            <span
+                                v-if="row.blind"
+                                class="text-muted-foreground"
+                                :title="blindNote"
+                                data-testid="blind-count"
+                                ><span class="lg:hidden">{{ blindNote }}</span
+                                ><span class="max-lg:hidden">Blind</span></span
                             >
-                        </li>
-                        <li class="rounded-xl bg-muted px-3 py-2">
-                            <span class="text-lg font-semibold tabular-nums">{{
-                                sheetProgress.recount
-                            }}</span
-                            ><span class="block text-xs text-muted-foreground"
-                                >needs recount</span
+                            <span v-else class="tabular-nums lg:truncate"
+                                ><span class="text-muted-foreground lg:sr-only"
+                                    >Snapshot </span
+                                >{{ trimQuantity(row.expected_quantity ?? '') }}
+                                {{ row.stock_unit }}</span
                             >
-                        </li>
-                    </ul>
-                    <p class="text-[12.5px] text-muted-foreground">
-                        {{ stock.cases.total }}
-                        {{ stock.cases.total === 1 ? 'case' : 'cases' }} · Page
-                        {{ stock.cases.page }} of {{ stock.cases.lastPage }} ·
-                        25 per page.
-                    </p>
-                    <div
-                        v-if="stock.mode === 'count' && sheetCases.length"
-                        class="hidden grid-cols-[minmax(0,1fr)_68px_68px_112px] gap-3 px-1 text-[11.5px] font-semibold tracking-[0.04em] text-muted-foreground uppercase lg:grid"
-                        aria-hidden="true"
-                    >
-                        <span>Item and batch</span>
-                        <span class="text-right">First count</span>
-                        <span class="text-right">Recount</span>
-                        <span>Result</span>
-                    </div>
-                    <template v-if="stock.mode === 'count'">
-                        <article
-                            v-for="row in stock.cases.rows"
-                            :key="row.id"
-                            class="min-w-0 space-y-1.5 border-t border-border/60 pt-3"
-                        >
-                            <div
-                                class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 lg:grid-cols-[minmax(0,1fr)_68px_68px_112px]"
-                            >
-                                <h3 class="min-w-0 font-medium break-words">
-                                    {{ row.sku_code }}
-                                    <span
-                                        class="block text-xs font-normal text-muted-foreground"
-                                        >{{ row.batch_number }} ·
-                                        {{ row.location }}</span
-                                    >
-                                </h3>
-                                <span
-                                    class="inline-flex w-fit items-center rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap lg:order-last"
-                                    :class="resultChip(row).tone"
-                                    >{{ resultChip(row).text }}</span
-                                >
-                                <span
-                                    class="text-right text-sm tabular-nums max-lg:hidden"
-                                >
+                            <span
+                                class="flex items-center gap-1.5 whitespace-nowrap tabular-nums max-lg:hidden"
+                                ><span>
                                     <button
                                         v-if="
                                             row.canCount &&
@@ -905,12 +851,16 @@ const differences = computed(() =>
                                             : 'Counted'
                                     }}</template
                                     ><template v-else>{{
-                                        row.last_quantity ?? '—'
+                                        row.last_quantity
+                                            ? trimQuantity(row.last_quantity)
+                                            : '—'
                                     }}</template>
                                 </span>
                                 <span
-                                    class="text-right text-sm text-muted-foreground tabular-nums max-lg:hidden"
-                                >
+                                    class="text-muted-foreground"
+                                    aria-hidden="true"
+                                    >/</span
+                                ><span class="text-muted-foreground">
                                     <button
                                         v-if="
                                             row.canCount &&
@@ -932,81 +882,30 @@ const differences = computed(() =>
                                             ? 'Counted'
                                             : '—'
                                     }}</template>
-                                </span>
-                            </div>
-                            <ul
-                                v-if="row.reports?.length"
-                                class="space-y-1 text-sm"
-                                data-testid="difference-reports"
+                                </span></span
                             >
-                                <li
-                                    v-for="(report, index) in row.reports"
-                                    :key="index"
-                                    class="break-words"
+                            <span>
+                                <span
+                                    class="inline-flex w-fit items-center rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap"
+                                    :class="resultChip(row).tone"
+                                    :title="states[row.state]"
+                                    >{{ resultChip(row).text }}</span
                                 >
-                                    Reported by {{ report.reporter }}:
-                                    {{
-                                        observedLabels[report.observed] ??
-                                        report.observed
-                                    }}<span
-                                        v-if="report.roughQuantity"
-                                        class="text-muted-foreground"
-                                    >
-                                        · rough count
-                                        {{ trimQuantity(report.roughQuantity) }}
-                                        {{ row.stock_unit }}</span
-                                    ><span
-                                        v-if="report.note"
-                                        class="block text-muted-foreground"
-                                        >Note: {{ report.note }}</span
-                                    >
-                                </li>
-                            </ul>
-                            <p
-                                v-if="row.blind"
-                                class="text-xs text-muted-foreground"
-                                data-testid="blind-count"
-                            >
-                                Blind count: the expected quantity shows to the
-                                approver once the counts are in.
-                            </p>
-                            <p v-else class="text-xs text-muted-foreground">
-                                Snapshot {{ row.expected_quantity }}
-                                {{ row.stock_unit }}
-                            </p>
-                            <p
-                                v-if="row.disposal_reference"
-                                class="text-xs break-words"
-                            >
-                                Disposal reference:
-                                {{ row.disposal_reference }} (referenced, not
-                                proven)
-                            </p>
-                            <dl
-                                v-if="row.people"
-                                class="flex flex-wrap gap-x-4 gap-y-0.5 text-[12.5px]"
+                                <span
+                                    class="ml-1 text-[12.5px] text-muted-foreground lg:hidden"
+                                    >{{ states[row.state] }}</span
+                                >
+                            </span>
+                            <span
+                                class="min-w-0 text-[12.5px] text-muted-foreground lg:truncate"
+                                :title="peopleText(row, true)"
                                 data-testid="case-people"
+                                ><span class="lg:sr-only">Latest by </span
+                                >{{ latestPerson(row) }}</span
                             >
-                                <div
-                                    v-for="[label, name] in [
-                                        ['Proposed by', row.people.proposer],
-                                        ['Counted by', row.people.counter],
-                                        ['Recounted by', row.people.recounter],
-                                        ['Approved by', row.people.approver],
-                                    ].filter(([, name]) => name)"
-                                    :key="label ?? ''"
-                                    class="flex gap-1"
-                                >
-                                    <dt class="text-muted-foreground">
-                                        {{ label }}
-                                    </dt>
-                                    <dd class="font-medium">{{ name }}</dd>
-                                </div>
-                            </dl>
-                            <p class="text-[13px] font-semibold">
-                                {{ states[row.state] }}
-                            </p>
-                            <div class="flex flex-wrap gap-2">
+                            <span
+                                class="mt-1 flex flex-wrap items-center gap-2 lg:mt-0 lg:flex-nowrap lg:justify-end"
+                            >
                                 <button
                                     v-if="row.canCount"
                                     class="inline-flex min-h-11 items-center justify-center rounded-full px-3 text-sm font-medium whitespace-nowrap lg:hidden"
@@ -1048,63 +947,54 @@ const differences = computed(() =>
                                     Propose reversal</button
                                 ><button
                                     type="button"
-                                    class="inline-flex min-h-11 items-center px-2 underline lg:min-h-9"
+                                    class="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:size-8"
+                                    aria-label="Evidence history"
+                                    title="Evidence history"
                                     @click="history = row"
                                 >
-                                    Evidence history
-                                </button>
-                            </div>
-                        </article>
-                    </template>
-                    <template v-else>
-                        <article
-                            v-for="row in stock.cases.rows"
-                            :key="row.id"
-                            class="min-w-0 space-y-1.5 border-t border-border/60 pt-3"
-                        >
-                            <div
-                                class="flex flex-col items-start gap-1 sm:flex-row sm:justify-between sm:gap-2"
-                            >
-                                <h3 class="min-w-0 font-medium break-words">
-                                    {{ caseKindLabel(row.kind) }} ·
-                                    {{ row.sku_code }} ·
-                                    {{ row.batch_number }}
-                                </h3>
-                                <span
-                                    class="flex shrink-0 flex-wrap justify-end gap-1"
-                                >
-                                    <StatusBadge
-                                        :status="row.state"
-                                        :label="caseChip(row).label"
-                                        :tone="caseChip(row).tone"
+                                    <History
+                                        class="size-4"
+                                        aria-hidden="true"
                                     />
-                                    <span
-                                        class="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"
-                                        >{{
-                                            formatInventoryReason(row.reason)
-                                        }}</span
-                                    >
-                                </span>
-                            </div>
+                                </button>
+                            </span>
+                        </div>
+                        <div
+                            v-if="
+                                differenceOf(row) !== null ||
+                                row.reports?.length ||
+                                row.disposal_reference
+                            "
+                            class="mt-1.5 space-y-1 text-[12.5px]"
+                        >
                             <p
-                                class="text-[12.5px] text-muted-foreground"
-                                data-test="writeoff-summary"
+                                v-if="differenceOf(row) !== null"
+                                class="w-fit rounded-lg px-2 py-0.5 font-semibold tabular-nums"
+                                :class="
+                                    (differenceOf(row) ?? 0) < 0
+                                        ? 'bg-destructive/10 text-destructive'
+                                        : 'bg-muted'
+                                "
+                                data-testid="count-difference"
                             >
-                                {{ row.location
-                                }}<template v-if="!row.blind">
-                                    · Snapshot {{ row.expected_quantity }}
-                                    {{ row.stock_unit }}</template
-                                ><template v-if="row.quantity">
-                                    · Requested {{ row.quantity }}
-                                    {{ row.stock_unit }}</template
-                                ><template v-if="row.people?.proposer">
-                                    · Proposed by
-                                    {{ row.people.proposer }}</template
-                                >
+                                {{
+                                    trimQuantity(
+                                        String(
+                                            Math.abs(differenceOf(row) ?? 0),
+                                        ),
+                                    )
+                                }}
+                                {{ row.stock_unit }}
+                                {{
+                                    (differenceOf(row) ?? 0) < 0
+                                        ? 'short'
+                                        : 'over'
+                                }}
+                                after recount
                             </p>
                             <ul
                                 v-if="row.reports?.length"
-                                class="space-y-1 text-sm"
+                                class="space-y-1"
                                 data-testid="difference-reports"
                             >
                                 <li
@@ -1130,44 +1020,76 @@ const differences = computed(() =>
                                     >
                                 </li>
                             </ul>
-                            <p v-if="row.blind" data-testid="blind-count">
-                                Blind count: the expected quantity shows to the
-                                approver once the counts are in.
-                            </p>
                             <p
                                 v-if="row.disposal_reference"
-                                class="break-words"
+                                class="break-words text-muted-foreground"
                             >
                                 Disposal reference:
                                 {{ row.disposal_reference }} (referenced, not
                                 proven)
                             </p>
-                            <dl
-                                v-if="row.people"
-                                class="flex flex-wrap gap-x-4 gap-y-0.5 text-[12.5px]"
-                                data-testid="case-people"
+                        </div>
+                    </li>
+                </template>
+                <template v-else>
+                    <li
+                        v-for="row in stock.cases.rows"
+                        :key="row.id"
+                        class="cursor-pointer px-4 py-3 hover:bg-muted/40 lg:py-2.5"
+                        @click="openHistory($event, row)"
+                    >
+                        <div
+                            class="grid gap-1 lg:items-center lg:gap-2.5"
+                            :class="writeoffColumns"
+                        >
+                            <span
+                                class="font-medium lg:truncate"
+                                :title="`${caseKindLabel(row.kind)} · ${row.sku_code}`"
+                                ><span
+                                    v-if="row.kind !== 'writeoff'"
+                                    class="text-muted-foreground"
+                                    >{{ caseKindLabel(row.kind) }} · </span
+                                >{{ row.sku_code }}</span
                             >
-                                <div
-                                    v-for="[label, name] in [
-                                        ['Counted by', row.people.counter],
-                                        ['Recounted by', row.people.recounter],
-                                        ['Approved by', row.people.approver],
-                                    ].filter(([, name]) => name)"
-                                    :key="label ?? ''"
-                                    class="flex gap-1"
+                            <span
+                                class="min-w-0 text-muted-foreground lg:truncate"
+                                :title="row.batch_number"
+                                >{{ row.batch_number }}</span
+                            >
+                            <span class="tabular-nums lg:truncate"
+                                ><span class="text-muted-foreground lg:sr-only"
+                                    >Write off </span
+                                >{{
+                                    row.quantity
+                                        ? `${trimQuantity(row.quantity)} ${row.stock_unit}`
+                                        : '—'
+                                }}</span
+                            >
+                            <span>
+                                <span
+                                    class="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"
+                                    >{{
+                                        formatInventoryReason(row.reason)
+                                    }}</span
                                 >
-                                    <dt class="text-muted-foreground">
-                                        {{ label }}
-                                    </dt>
-                                    <dd class="font-medium">{{ name }}</dd>
-                                </div>
-                            </dl>
-                            <p
-                                class="rounded-[14px] bg-background px-3 py-2 text-[12.5px] text-muted-foreground"
+                            </span>
+                            <span :title="states[row.state]">
+                                <StatusBadge
+                                    :status="row.state"
+                                    :label="caseChip(row).label"
+                                    :tone="caseChip(row).tone"
+                                />
+                            </span>
+                            <span
+                                class="min-w-0 text-[12.5px] text-muted-foreground lg:truncate"
+                                :title="peopleText(row, true)"
+                                data-testid="case-people"
+                                ><span class="lg:sr-only">Latest by </span
+                                >{{ latestPerson(row) }}</span
                             >
-                                {{ states[row.state] }}
-                            </p>
-                            <div class="flex flex-wrap gap-2">
+                            <span
+                                class="mt-1 flex flex-wrap items-center gap-2 lg:mt-0 lg:flex-nowrap lg:justify-end"
+                            >
                                 <button
                                     v-if="row.canCount"
                                     class="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-3 text-sm font-medium whitespace-nowrap text-primary-foreground hover:bg-primary/85 lg:min-h-9"
@@ -1199,72 +1121,340 @@ const differences = computed(() =>
                                     Propose reversal</button
                                 ><button
                                     type="button"
-                                    class="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-muted-foreground hover:bg-accent lg:min-h-9"
+                                    class="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:size-8"
+                                    aria-label="Evidence history"
+                                    title="Evidence history"
                                     @click="history = row"
                                 >
-                                    Evidence history
+                                    <History
+                                        class="size-4"
+                                        aria-hidden="true"
+                                    />
                                 </button>
-                            </div>
-                        </article>
-                    </template>
-                    <p v-if="!stock.cases.rows.length">No matching cases.</p>
-                    <div class="flex justify-between gap-2">
-                        <button
-                            class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent disabled:opacity-40 lg:min-h-9"
-                            :disabled="stock.cases.page <= 1"
-                            @click="
-                                search(stock.cases.page - 1, stock.targets.page)
-                            "
-                        >
-                            Previous cases</button
-                        ><button
-                            class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent disabled:opacity-40 lg:min-h-9"
-                            :disabled="stock.cases.page >= stock.cases.lastPage"
-                            @click="
-                                search(stock.cases.page + 1, stock.targets.page)
-                            "
-                        >
-                            Next cases
-                        </button>
-                    </div>
-                </section>
-                <section class="space-y-3 rounded-xl bg-card p-4 shadow-card">
-                    <h2 class="text-[15px] font-semibold">
-                        {{
-                            stock.mode === 'count'
-                                ? 'Snapshot targets'
-                                : 'Write-off targets'
-                        }}
-                    </h2>
-                    <p class="text-[12.5px] text-muted-foreground">
-                        {{ stock.targets.total }}
-                        {{ stock.targets.total === 1 ? 'target' : 'targets' }} ·
-                        Page {{ stock.targets.page }} of
-                        {{ stock.targets.lastPage }} · 25 per page. Search finds
-                        targets beyond this page.
-                    </p>
-                    <article
-                        v-for="row in stock.targets.rows"
-                        :key="row.id"
-                        class="flex min-w-0 flex-wrap justify-between gap-2 border-t border-border/60 pt-3"
-                    >
-                        <div class="min-w-0 flex-1 break-words">
-                            <h3 class="font-medium">{{ row.sku_code }}</h3>
-                            <p>{{ row.batch_number }} · {{ row.location }}</p>
-                            <p>
-                                <template v-if="row.quantity !== undefined"
-                                    >On hand {{ row.quantity }}
-                                    {{ row.stock_unit }} ·
-                                </template>
-                                Expiry
-                                <span class="whitespace-nowrap">{{
-                                    formatDate(row.expiry_date)
-                                }}</span>
-                            </p>
+                            </span>
                         </div>
+                        <div class="mt-1.5 space-y-1 text-[12.5px]">
+                            <p
+                                class="break-words text-muted-foreground"
+                                data-test="writeoff-summary"
+                            >
+                                {{ row.location
+                                }}<template v-if="!row.blind">
+                                    · Snapshot
+                                    {{
+                                        trimQuantity(
+                                            row.expected_quantity ?? '',
+                                        )
+                                    }}
+                                    {{ row.stock_unit }}</template
+                                ><template v-if="row.disposal_reference">
+                                    · Disposal reference:
+                                    {{ row.disposal_reference }} (referenced,
+                                    not proven)</template
+                                >
+                            </p>
+                            <p v-if="row.blind" data-testid="blind-count">
+                                Blind count: the expected quantity shows to the
+                                approver once the counts are in.
+                            </p>
+                            <ul
+                                v-if="row.reports?.length"
+                                class="space-y-1"
+                                data-testid="difference-reports"
+                            >
+                                <li
+                                    v-for="(report, index) in row.reports"
+                                    :key="index"
+                                    class="break-words"
+                                >
+                                    Reported by {{ report.reporter }}:
+                                    {{
+                                        observedLabels[report.observed] ??
+                                        report.observed
+                                    }}<span
+                                        v-if="report.roughQuantity"
+                                        class="text-muted-foreground"
+                                    >
+                                        · rough count
+                                        {{ trimQuantity(report.roughQuantity) }}
+                                        {{ row.stock_unit }}</span
+                                    ><span
+                                        v-if="report.note"
+                                        class="block text-muted-foreground"
+                                        >Note: {{ report.note }}</span
+                                    >
+                                </li>
+                            </ul>
+                        </div>
+                    </li>
+                </template>
+            </ul>
+            <p
+                v-if="!stock.cases.rows.length"
+                class="border-t px-4 py-6 text-center text-muted-foreground"
+            >
+                No matching cases.
+            </p>
+            <div
+                v-if="stock.cases.lastPage > 1"
+                class="flex justify-between gap-2 border-t px-4 py-3"
+            >
+                <button
+                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent disabled:opacity-40 lg:min-h-9"
+                    :disabled="stock.cases.page <= 1"
+                    @click="search(stock.cases.page - 1, stock.targets.page)"
+                >
+                    Previous cases</button
+                ><button
+                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent disabled:opacity-40 lg:min-h-9"
+                    :disabled="stock.cases.page >= stock.cases.lastPage"
+                    @click="search(stock.cases.page + 1, stock.targets.page)"
+                >
+                    Next cases
+                </button>
+            </div>
+        </section>
+
+        <!-- STK-23: counts due by class (count page only). -->
+        <section
+            v-if="stock.mode === 'count' && stock.cycle"
+            v-show="view === 'due'"
+            class="overflow-hidden rounded-2xl bg-card shadow-card dark:ring-1 dark:ring-white/5"
+            aria-labelledby="counts-due-heading"
+            data-testid="counts-due"
+        >
+            <div class="space-y-1 px-4 py-3">
+                <h2 id="counts-due-heading" class="text-[15px] font-semibold">
+                    Counts due ({{ stock.cycle.total }})
+                </h2>
+                <p class="text-[12.5px] text-muted-foreground">
+                    Class A is counted every
+                    {{ stock.cycle.intervals.A }} days, B every
+                    {{ stock.cycle.intervals.B }} and C every
+                    {{ stock.cycle.intervals.C }}. A class comes from how often
+                    the item was dispensed here in the last
+                    {{ stock.cycle.lookBackDays }} days; controlled medicines
+                    are always A.
+                </p>
+                <p
+                    v-if="stock.cycle.rows.length"
+                    class="text-[12.5px] text-muted-foreground"
+                    data-testid="counts-due-legend"
+                >
+                    Amber: due or up to 29 days overdue. Red: 30 days or more.
+                </p>
+                <InputError :message="cycleError" />
+            </div>
+            <p
+                v-if="!stock.cycle.rows.length"
+                class="border-t px-4 py-6 text-center text-muted-foreground"
+            >
+                Nothing is due for counting.
+            </p>
+            <template v-else>
+                <div
+                    class="hidden gap-3 border-t px-4 py-2 text-xs font-medium text-muted-foreground lg:grid"
+                    :class="dueColumns"
+                    aria-hidden="true"
+                >
+                    <span>Item</span><span>SKU</span><span>Location</span
+                    ><span>Class</span><span>Due</span><span>Last counted</span
+                    ><span></span>
+                </div>
+                <ul class="divide-y border-t" aria-label="Counts due">
+                    <li
+                        v-for="(row, index) in visibleCycleRows"
+                        :key="`${row.skuPublicId}:${row.locationPublicId}`"
+                        class="grid gap-1 px-4 py-3 lg:items-center lg:gap-3 lg:py-2"
+                        :class="dueColumns"
+                    >
+                        <span
+                            class="font-medium lg:truncate"
+                            :title="row.item"
+                            >{{ row.item }}</span
+                        >
+                        <span
+                            class="text-muted-foreground lg:truncate"
+                            :title="row.skuCode"
+                            >{{ row.skuCode }}</span
+                        >
+                        <span
+                            class="text-muted-foreground lg:truncate"
+                            :title="row.location"
+                            >{{ row.location }}</span
+                        >
+                        <span>
+                            <StatusBadge
+                                :status="`class-${row.class}`"
+                                :label="`Class ${row.class}`"
+                                :tone="row.class === 'A' ? 'accent' : 'neutral'"
+                            />
+                        </span>
+                        <span
+                            class="whitespace-nowrap"
+                            :class="dueTone(row)"
+                            data-testid="due-label"
+                            >{{ dueLabel(row) }}</span
+                        >
+                        <span class="text-muted-foreground lg:truncate">{{
+                            row.lastCounted
+                                ? `Last counted ${row.lastCounted}`
+                                : 'No completed count'
+                        }}</span>
+                        <span class="mt-1 lg:mt-0">
+                            <span
+                                v-if="row.open"
+                                class="text-[12.5px] text-muted-foreground"
+                            >
+                                Count open on the sheet
+                            </span>
+                            <button
+                                v-else-if="stock.canPropose"
+                                type="button"
+                                class="min-h-11 w-full rounded-full px-3 text-[12.5px] font-medium disabled:opacity-40 sm:w-auto lg:min-h-[30px] xl:w-full"
+                                :class="
+                                    index === 0
+                                        ? 'bg-primary text-primary-foreground'
+                                        : 'border border-input hover:bg-accent'
+                                "
+                                :disabled="starting !== null"
+                                :aria-busy="
+                                    starting ===
+                                    `${row.skuPublicId}:${row.locationPublicId}`
+                                "
+                                :aria-label="`Start count for ${row.skuCode} at ${row.location}`"
+                                @click="startCount(row)"
+                            >
+                                Start count
+                            </button>
+                        </span>
+                    </li>
+                </ul>
+                <p
+                    v-if="!showAllDue && stock.cycle.total > dueCap"
+                    class="border-t px-4 py-2 text-sm"
+                    data-testid="due-cap"
+                >
+                    Showing {{ visibleCycleRows.length }} of
+                    {{ stock.cycle.total }} ·
+                    <button
+                        type="button"
+                        class="min-h-11 px-1 underline lg:min-h-9"
+                        @click="showAllDue = true"
+                    >
+                        See all
+                    </button>
+                </p>
+                <div
+                    v-if="showAllDue && stock.cycle.lastPage > 1"
+                    class="flex justify-between gap-2 border-t px-4 py-3"
+                >
+                    <button
+                        type="button"
+                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent disabled:opacity-40 lg:min-h-9"
+                        :disabled="stock.cycle.page <= 1"
+                        @click="
+                            search(
+                                stock.cases.page,
+                                stock.targets.page,
+                                stock.cycle.page - 1,
+                            )
+                        "
+                    >
+                        Previous counts due</button
+                    ><button
+                        type="button"
+                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent disabled:opacity-40 lg:min-h-9"
+                        :disabled="stock.cycle.page >= stock.cycle.lastPage"
+                        @click="
+                            search(
+                                stock.cases.page,
+                                stock.targets.page,
+                                stock.cycle.page + 1,
+                            )
+                        "
+                    >
+                        Next counts due
+                    </button>
+                </div>
+            </template>
+        </section>
+
+        <!-- Targets: freeze a snapshot (count) or propose a write-off. -->
+        <section
+            v-show="view === 'targets'"
+            class="overflow-hidden rounded-2xl bg-card shadow-card dark:ring-1 dark:ring-white/5"
+            aria-labelledby="targets-heading"
+            data-testid="governed-targets"
+        >
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
+                <h2 id="targets-heading" class="text-[15px] font-semibold">
+                    {{
+                        stock.mode === 'count'
+                            ? 'Snapshot targets'
+                            : 'Write-off targets'
+                    }}
+                </h2>
+                <p class="text-[12.5px] text-muted-foreground">
+                    {{ stock.targets.total }}
+                    {{ stock.targets.total === 1 ? 'target' : 'targets' }} ·
+                    Page {{ stock.targets.page }} of
+                    {{ stock.targets.lastPage }} · 25 per page. Search finds
+                    targets beyond this page.
+                </p>
+            </div>
+            <div
+                v-if="stock.targets.rows.length"
+                class="hidden gap-3 border-t px-4 py-2 text-xs font-medium text-muted-foreground lg:grid"
+                :class="targetColumns"
+                aria-hidden="true"
+            >
+                <span>SKU</span><span>Batch</span><span>Location</span
+                ><span>On hand</span><span>Expiry</span><span></span>
+            </div>
+            <ul class="divide-y border-t" aria-label="Targets">
+                <li
+                    v-for="row in stock.targets.rows"
+                    :key="row.id"
+                    class="grid gap-1 px-4 py-3 lg:items-center lg:gap-3 lg:py-2"
+                    :class="targetColumns"
+                >
+                    <span
+                        class="font-medium lg:truncate"
+                        :title="row.sku_code"
+                        >{{ row.sku_code }}</span
+                    >
+                    <span
+                        class="text-muted-foreground lg:truncate"
+                        :title="row.batch_number"
+                        >{{ row.batch_number }}</span
+                    >
+                    <span
+                        class="text-muted-foreground lg:truncate"
+                        :title="row.location"
+                        >{{ row.location }}</span
+                    >
+                    <span class="tabular-nums lg:truncate"
+                        ><template v-if="row.quantity !== undefined"
+                            ><span class="text-muted-foreground lg:sr-only"
+                                >On hand </span
+                            >{{ trimQuantity(row.quantity) }}
+                            {{ row.stock_unit }}</template
+                        ><span
+                            v-else
+                            class="text-muted-foreground max-lg:hidden"
+                            >Blind</span
+                        ></span
+                    >
+                    <span class="whitespace-nowrap"
+                        ><span class="text-muted-foreground lg:sr-only"
+                            >Expiry </span
+                        >{{ formatDate(row.expiry_date) }}</span
+                    >
+                    <span class="mt-1 lg:mt-0 lg:text-right">
                         <button
                             v-if="stock.canPropose"
-                            class="inline-flex min-h-11 items-center justify-center self-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
+                            class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
                             type="button"
                             @click="showTarget(row)"
                         >
@@ -1274,34 +1464,34 @@ const differences = computed(() =>
                                     : 'Propose write-off'
                             }}
                         </button>
-                    </article>
-                    <p v-if="!stock.targets.rows.length">
-                        No matching targets.
-                    </p>
-                    <div class="flex justify-between gap-2">
-                        <button
-                            class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent disabled:opacity-40 lg:min-h-9"
-                            :disabled="stock.targets.page <= 1"
-                            @click="
-                                search(stock.cases.page, stock.targets.page - 1)
-                            "
-                        >
-                            Previous targets</button
-                        ><button
-                            class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent disabled:opacity-40 lg:min-h-9"
-                            :disabled="
-                                stock.targets.page >= stock.targets.lastPage
-                            "
-                            @click="
-                                search(stock.cases.page, stock.targets.page + 1)
-                            "
-                        >
-                            Next targets
-                        </button>
-                    </div>
-                </section>
+                    </span>
+                </li>
+            </ul>
+            <p
+                v-if="!stock.targets.rows.length"
+                class="border-t px-4 py-6 text-center text-muted-foreground"
+            >
+                No matching targets.
+            </p>
+            <div
+                v-if="stock.targets.lastPage > 1"
+                class="flex justify-between gap-2 border-t px-4 py-3"
+            >
+                <button
+                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent disabled:opacity-40 lg:min-h-9"
+                    :disabled="stock.targets.page <= 1"
+                    @click="search(stock.cases.page, stock.targets.page - 1)"
+                >
+                    Previous targets</button
+                ><button
+                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent disabled:opacity-40 lg:min-h-9"
+                    :disabled="stock.targets.page >= stock.targets.lastPage"
+                    @click="search(stock.cases.page, stock.targets.page + 1)"
+                >
+                    Next targets
+                </button>
             </div>
-        </div>
+        </section>
         <Dialog v-model:open="open"
             ><DialogContent
                 :show-close-button="false"

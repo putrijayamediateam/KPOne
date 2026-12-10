@@ -36,8 +36,8 @@ test('Output plans are private bounded site inputs, never a website renderer', (
         'wrap-anywhere',
         'md:grid-cols-2',
     ]) {
-assert.ok(source.includes(value), value);
-}
+        assert.ok(source.includes(value), value);
+    }
 
     assert.doesNotMatch(
         source,

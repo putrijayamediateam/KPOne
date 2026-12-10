@@ -3,6 +3,9 @@
 // enters rates, marks shifts not worked and adds corrections; Finance confirms rates (never one they entered) and
 // records that the clinic paid. KPOne pays nothing.
 import { Head } from '@inertiajs/vue3';
+import { ChevronDown, ChevronLeft, ChevronRight } from '@lucide/vue';
+import { computed } from 'vue';
+import HrHubTabs from '@/components/hr/HrHubTabs.vue';
 import StatementView from '@/components/hr/locum-pay/StatementView.vue';
 import SyntheticNote from '@/components/hr/records/SyntheticNote.vue';
 import InputError from '@/components/InputError.vue';
@@ -11,6 +14,7 @@ import { DateField } from '@/components/ui/date-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
+import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
 import {
     Sheet,
@@ -19,10 +23,12 @@ import {
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/sheet';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState, ErrorState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
 import { useLocumPayPage } from '@/composables/hr/useLocumPayPage';
 import type { LocumPayPageProps } from '@/composables/hr/useLocumPayPage';
+import { openRow } from '@/composables/useRowLink';
 
 const props = defineProps<LocumPayPageProps>();
 
@@ -63,6 +69,53 @@ const {
     savePaid,
 } = useLocumPayPage(props);
 
+// Statement panel: the status that used to sit in the title, and the band's count tiles.
+const statementStatus = computed(() =>
+    props.locumPay.statement?.paid
+        ? 'Paid'
+        : (props.locumPay.locums.find(
+              (l) => l.id === props.locumPay.statement?.workerId,
+          )?.statusLabel ?? 'Not paid yet'),
+);
+const statementTiles = computed(() => {
+    const st = props.locumPay.statement;
+
+    return [
+        {
+            label: 'Shifts',
+            value: st?.lines.filter((l) => !l.notWorked).length ?? 0,
+        },
+        {
+            label: 'Not worked',
+            value: st?.lines.filter((l) => l.notWorked).length ?? 0,
+        },
+        { label: 'Corrections', value: st?.corrections.length ?? 0 },
+    ];
+});
+
+// Page 84 layout C (owner, 9 Dec 2026): the month and what is still to pay sit in the blue hero.
+const HERO =
+    'relative flex flex-col gap-5 overflow-clip rounded-[26px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] p-5 text-white shadow-card lg:flex-row lg:items-center lg:gap-6 lg:p-6 dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]';
+const HERO_TILE =
+    'relative flex min-w-0 flex-col rounded-[18px] bg-white/[0.14] px-4 py-3 lg:min-w-40';
+const HERO_STEP =
+    'size-11 rounded-full text-white hover:bg-white/15 hover:text-white disabled:text-white/40 sm:size-8';
+const STEP = 'size-11 rounded-full text-primary sm:size-8';
+const paidCount = computed(
+    () => props.locumPay.locums.filter((l) => l.status === 'paid').length,
+);
+const initials = (name: string) => {
+    const words = name
+        .replace(/\(.*?\)/g, '')
+        .trim()
+        .split(/\s+/);
+
+    return (
+        (words[0]?.[0] ?? '') +
+        (words.length > 1 ? (words.at(-1)?.[0] ?? '') : '')
+    ).toUpperCase();
+};
+
 const anyOpen = () =>
     rateForm.open ||
     rejectForm.open ||
@@ -74,78 +127,94 @@ const anyOpen = () =>
 <template>
     <Head title="Locum pay" />
     <div
-        class="flex min-w-0 flex-1 flex-col gap-4 pb-5 text-[14px] leading-[1.45] [&>:not(header)]:mx-5"
+        class="flex min-w-0 flex-1 flex-col gap-4 pt-4 pb-5 text-[14px] leading-[1.45] [&>:not(header)]:mx-5"
         :class="locumPay.statement ? 'xl:pr-[48rem]' : ''"
         data-test="hr-locum-pay"
     >
-        <header
-            class="flex flex-wrap items-center gap-3 border-b border-foreground/5 bg-background/80 px-7 py-3.5 backdrop-blur max-sm:px-4"
+        <PageHeader eyebrow="Human Capital" title="Locum pay" class="mx-5">
+            <template #title-extra>
+                <HrHubTabs hub="pay" current="locum-pay" />
+            </template>
+            <template v-if="tabs.length > 1" #actions>
+                <nav
+                    aria-label="Locum pay sections"
+                    class="relative inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full bg-muted p-1"
+                >
+                    <SlidingPill remember="hr-locum-pay-tabs" />
+                    <button
+                        v-for="t in tabs"
+                        :key="t.value"
+                        type="button"
+                        class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
+                        :class="
+                            locumPay.tab === t.value
+                                ? 'font-semibold text-foreground'
+                                : ''
+                        "
+                        :aria-current="
+                            locumPay.tab === t.value ? 'page' : undefined
+                        "
+                        @click="selectTab(t.value)"
+                    >
+                        {{ t.label }}
+                    </button>
+                </nav>
+            </template>
+        </PageHeader>
+        <!-- Owner, 9 Dec 2026: the notes fold away, as on Payroll. -->
+        <details
+            class="group rounded-[26px] bg-card text-sm shadow-card ring-1 ring-foreground/[0.04]"
+            data-test="locum-pay-about"
         >
-            <div class="text-[13px] text-muted-foreground">Human Capital</div>
-            <span aria-hidden="true" class="text-[#c4c4cc]">/</span>
-            <h1 class="text-[13px] font-semibold">Locum pay</h1>
-            <span
-                class="rounded-full bg-warning-wash px-2.5 py-1 text-xs font-semibold text-warning"
-                >Payment is made outside KPOne</span
+            <summary
+                class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-[26px] px-4 font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden"
             >
-        </header>
-        <p class="text-[12.5px] text-muted-foreground">
-            {{
-                locumPay.tab === 'mine'
-                    ? 'What your approved shifts add up to so far. The clinic pays you outside KPOne.'
-                    : 'Monthly statements from approved shifts and confirmed rates. Payment is made outside KPOne and recorded here.'
-            }}
-        </p>
-        <SyntheticNote />
+                About locum pay
+                <ChevronDown
+                    class="size-4 text-muted-foreground transition-transform group-open:rotate-180"
+                    aria-hidden="true"
+                />
+            </summary>
+            <div class="flex flex-col gap-1 px-4 pb-4">
+                <p class="text-[13px] text-muted-foreground">
+                    {{
+                        locumPay.tab === 'mine'
+                            ? 'What your approved shifts add up to so far. The clinic pays you outside KPOne.'
+                            : 'Monthly statements from approved shifts and confirmed rates. Payment is made outside KPOne and recorded here.'
+                    }}
+                </p>
+                <SyntheticNote />
+            </div>
+        </details>
         <ErrorState v-if="failure && !anyOpen()" :message="failure" />
 
+        <!-- Month switcher (My pay); Statements has it in the hero -->
         <nav
-            v-if="tabs.length > 1"
-            aria-label="Locum pay sections"
-            class="flex flex-wrap gap-1.5"
-        >
-            <button
-                v-for="t in tabs"
-                :key="t.value"
-                type="button"
-                class="inline-flex min-h-11 cursor-pointer items-center rounded-full px-4 text-[14px] font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                :class="
-                    locumPay.tab === t.value
-                        ? 'bg-card font-semibold ring-2 ring-foreground/25'
-                        : 'bg-card text-muted-foreground ring-1 ring-foreground/[0.06] hover:text-foreground'
-                "
-                :aria-current="locumPay.tab === t.value ? 'page' : undefined"
-                @click="selectTab(t.value)"
-            >
-                {{ t.label }}
-            </button>
-        </nav>
-
-        <!-- Month switcher (statements and My pay) -->
-        <nav
-            v-if="locumPay.tab !== 'rates'"
+            v-if="locumPay.tab === 'mine'"
             aria-label="Month"
-            class="flex items-center gap-2"
+            class="flex items-center gap-1"
             data-test="locum-month"
         >
             <Button
-                variant="outline"
-                class="max-lg:min-h-11"
-                :aria-label="`Previous month`"
+                variant="ghost"
+                size="icon"
+                :class="STEP"
+                aria-label="Previous month"
                 @click="showMonth(locumPay.previousMonth)"
-                >Previous</Button
-            >
-            <h2 class="min-w-36 text-center font-semibold">
+                ><ChevronLeft class="size-5" aria-hidden="true"
+            /></Button>
+            <h2 class="min-w-36 text-center text-[16px] font-semibold">
                 {{ locumPay.monthLabel }}
             </h2>
             <Button
-                variant="outline"
-                class="max-lg:min-h-11"
+                variant="ghost"
+                size="icon"
+                :class="STEP"
                 :disabled="!locumPay.nextMonth"
                 aria-label="Next month"
                 @click="showMonth(locumPay.nextMonth)"
-                >Next</Button
-            >
+                ><ChevronRight class="size-5" aria-hidden="true"
+            /></Button>
         </nav>
 
         <!-- A locum: their own statement -->
@@ -173,89 +242,180 @@ const anyOpen = () =>
 
         <!-- Statements: every locum for the month -->
         <template v-else-if="locumPay.tab === 'statements'">
+            <section
+                :class="[
+                    HERO,
+                    locumPay.statement ? 'xl:flex-col! xl:items-stretch!' : '',
+                ]"
+                aria-label="This month at a glance"
+                data-test="locum-hero"
+            >
+                <span
+                    aria-hidden="true"
+                    class="pointer-events-none absolute -top-20 -right-16 size-72 rounded-full bg-white/[0.08]"
+                ></span>
+                <div class="relative flex min-w-0 flex-1 flex-col gap-1">
+                    <nav
+                        aria-label="Month"
+                        class="flex items-center gap-1"
+                        data-test="locum-month"
+                    >
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            :class="HERO_STEP"
+                            aria-label="Previous month"
+                            @click="showMonth(locumPay.previousMonth)"
+                            ><ChevronLeft class="size-5" aria-hidden="true"
+                        /></Button>
+                        <h2 class="text-[16px] font-semibold">
+                            {{ locumPay.monthLabel }}
+                        </h2>
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            :class="HERO_STEP"
+                            :disabled="!locumPay.nextMonth"
+                            aria-label="Next month"
+                            @click="showMonth(locumPay.nextMonth)"
+                            ><ChevronRight class="size-5" aria-hidden="true"
+                        /></Button>
+                    </nav>
+                    <template v-if="locumPay.summary">
+                        <p class="text-[13px] opacity-85">
+                            {{
+                                locumPay.summary.toPayIsSoFar
+                                    ? 'Still to pay (so far)'
+                                    : 'Still to pay'
+                            }}
+                        </p>
+                        <p
+                            class="text-[32px] leading-tight font-bold tracking-[-0.02em] tabular-nums lg:text-[38px]"
+                        >
+                            {{ locumPay.summary.toPayLabel }}
+                        </p>
+                        <p
+                            v-if="locumPay.locums.length"
+                            class="text-[13px] opacity-90"
+                        >
+                            {{ paidCount }} of {{ locumPay.locums.length }}
+                            {{
+                                locumPay.locums.length === 1
+                                    ? 'locum'
+                                    : 'locums'
+                            }}
+                            paid
+                        </p>
+                    </template>
+                </div>
+                <dl
+                    v-if="locumPay.summary"
+                    class="relative grid grid-cols-2 gap-3 lg:flex"
+                    data-test="locum-summary"
+                >
+                    <div :class="HERO_TILE">
+                        <dt class="text-[12px] opacity-85">Paid</dt>
+                        <dd class="text-[20px] font-bold tabular-nums">
+                            {{ locumPay.summary.paidLabel }}
+                        </dd>
+                    </div>
+                    <div :class="HERO_TILE">
+                        <dt class="text-[12px] opacity-85">Rate missing</dt>
+                        <dd class="text-[20px] font-bold tabular-nums">
+                            {{ locumPay.summary.needRate }}
+                            {{
+                                locumPay.summary.needRate === 1
+                                    ? 'locum'
+                                    : 'locums'
+                            }}
+                        </dd>
+                        <dd
+                            v-if="locumPay.summary.needRate > 0"
+                            class="text-[12px] opacity-90"
+                        >
+                            Enter it on Rates
+                        </dd>
+                    </div>
+                </dl>
+            </section>
             <EmptyState
                 v-if="locumPay.locums.length === 0"
                 title="No locums with a sign-in or a rate."
                 description="Locums appear here once HR links their sign-in or enters a rate."
             />
-            <dl
-                v-if="locumPay.summary"
-                class="grid gap-3 sm:grid-cols-3"
-                data-test="locum-summary"
-            >
-                <div
-                    class="rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
-                >
-                    <dt class="text-sm text-muted-foreground">Paid</dt>
-                    <dd class="text-lg font-semibold tabular-nums">
-                        {{ locumPay.summary.paidLabel }}
-                    </dd>
-                </div>
-                <div
-                    class="rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
-                >
-                    <dt class="text-sm text-muted-foreground">
-                        {{
-                            locumPay.summary.toPayIsSoFar
-                                ? 'Still to pay (so far)'
-                                : 'Still to pay'
-                        }}
-                    </dt>
-                    <dd class="text-lg font-semibold tabular-nums">
-                        {{ locumPay.summary.toPayLabel }}
-                    </dd>
-                </div>
-                <div
-                    class="rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
-                >
-                    <dt class="text-sm text-muted-foreground">Rate missing</dt>
-                    <dd class="text-lg font-semibold tabular-nums">
-                        {{ locumPay.summary.needRate }}
-                    </dd>
-                </div>
-            </dl>
-            <ul
+            <div
                 v-if="locumPay.locums.length"
-                class="divide-y rounded-[26px] bg-card shadow-card ring-1 ring-foreground/[0.04]"
+                class="@container rounded-[26px] bg-card p-2 shadow-card ring-1 ring-foreground/[0.04]"
                 data-test="locum-list"
             >
-                <li
-                    v-for="row in locumPay.locums"
-                    :key="row.id"
-                    class="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between"
-                    :class="
-                        locumPay.statement?.workerId === row.id
-                            ? 'bg-primary/10'
-                            : ''
-                    "
+                <div
+                    class="hidden grid-cols-[minmax(0,1fr)_6rem_9rem_11rem] gap-3 px-3 py-2 text-[12px] font-semibold text-muted-foreground @2xl:grid"
+                    aria-hidden="true"
                 >
-                    <div class="min-w-0">
-                        <p class="font-medium">{{ row.name }}</p>
-                        <p class="text-sm text-muted-foreground">
-                            {{ row.shifts }}
-                            {{ row.shifts === 1 ? 'shift' : 'shifts' }} ·
-                            <span class="whitespace-nowrap tabular-nums">{{
-                                row.totalLabel
-                            }}</span>
-                        </p>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-2">
-                        <StatusBadge
-                            :status="row.status"
-                            :label="row.statusLabel"
-                            :tone="statusTone(row.status)"
-                        />
-                        <Button
-                            variant="outline"
-                            class="max-lg:min-h-11"
-                            :aria-label="`Open the statement for ${row.name}`"
-                            data-test="locum-open"
-                            @click="openLocum(row.id)"
-                            >Open statement</Button
+                    <span>Locum</span><span class="text-right">Shifts</span
+                    ><span class="text-right">Total</span><span>Status</span>
+                </div>
+                <ul class="flex flex-col">
+                    <li
+                        v-for="row in locumPay.locums"
+                        :key="row.id"
+                        class="grid cursor-pointer grid-cols-1 items-center gap-x-3 gap-y-2 rounded-[18px] border-t border-foreground/[0.06] px-3 py-2.5 first:border-t-0 hover:bg-muted/40 @2xl:grid-cols-[minmax(0,1fr)_6rem_9rem_11rem]"
+                        data-test="locum-row"
+                        @click="openRow($event, () => openLocum(row.id))"
+                        :class="
+                            locumPay.statement?.workerId === row.id
+                                ? 'row-chosen'
+                                : ''
+                        "
+                    >
+                        <div class="flex min-w-0 items-center gap-2.5">
+                            <span
+                                aria-hidden="true"
+                                class="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[12px] font-semibold text-primary"
+                                >{{ initials(row.name) }}</span
+                            >
+                            <div class="min-w-0">
+                                <!-- Owner, 9 Dec 2026: the whole row opens the statement; the name is the keyboard way in. -->
+                                <button
+                                    type="button"
+                                    class="block max-w-full cursor-pointer rounded-sm text-left font-semibold break-words focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none @2xl:truncate"
+                                    :aria-label="`Open the statement for ${row.name}`"
+                                    data-test="locum-open"
+                                    @click="openLocum(row.id)"
+                                >
+                                    {{ row.name }}
+                                </button>
+                                <p
+                                    class="text-[12.5px] text-muted-foreground @2xl:hidden"
+                                >
+                                    {{ row.shifts }}
+                                    {{ row.shifts === 1 ? 'shift' : 'shifts' }}
+                                    ·
+                                    <span
+                                        class="whitespace-nowrap tabular-nums"
+                                        >{{ row.totalLabel }}</span
+                                    >
+                                </p>
+                            </div>
+                        </div>
+                        <span
+                            class="hidden text-right tabular-nums @2xl:block"
+                            >{{ row.shifts }}</span
                         >
-                    </div>
-                </li>
-            </ul>
+                        <span
+                            class="hidden text-right font-semibold whitespace-nowrap tabular-nums @2xl:block"
+                            >{{ row.totalLabel }}</span
+                        >
+                        <span>
+                            <StatusBadge
+                                :status="row.status"
+                                :label="row.statusLabel"
+                                :tone="statusTone(row.status)"
+                            />
+                        </span>
+                    </li>
+                </ul>
+            </div>
         </template>
 
         <!-- Rates -->
@@ -296,7 +456,7 @@ const anyOpen = () =>
                     </div>
                     <div
                         v-if="row.waiting"
-                        class="flex flex-col gap-2 rounded-lg border border-dashed p-3"
+                        class="flex flex-col gap-2 rounded-[18px] bg-warning-wash/60 p-3"
                         data-test="locum-rate-waiting"
                     >
                         <p class="text-sm">
@@ -388,37 +548,76 @@ const anyOpen = () =>
         >
             <SheetContent
                 side="right"
-                class="w-full overflow-y-auto sm:max-w-3xl"
+                class="w-full gap-0 overflow-y-auto sm:max-w-3xl"
                 data-test="locum-statement-sheet"
             >
                 <template v-if="locumPay.statement">
-                    <SheetHeader>
-                        <SheetTitle
-                            >{{ locumPay.statement.name }} ·
-                            {{ locumPay.monthLabel }} ·
-                            {{
-                                locumPay.statement.paid
-                                    ? 'Paid'
-                                    : (locumPay.locums.find(
-                                          (l) =>
-                                              l.id ===
-                                              locumPay.statement?.workerId,
-                                      )?.statusLabel ?? 'Not paid yet')
-                            }}</SheetTitle
-                        >
-                        <SheetDescription
+                    <SheetHeader class="px-4 pt-5 pr-12 pb-3">
+                        <SheetTitle class="truncate">{{
+                            locumPay.statement.name
+                        }}</SheetTitle>
+                        <p class="text-sm text-muted-foreground">
+                            {{ locumPay.monthLabel }} · {{ statementStatus }}
+                        </p>
+                        <SheetDescription class="sr-only"
                             >Approved shifts × the confirmed rate on each
                             shift's date, plus corrections.</SheetDescription
                         >
                     </SheetHeader>
-                    <div class="flex flex-col gap-4 px-4 pb-6">
+                    <div class="flex flex-1 flex-col gap-3 px-4 pb-4">
                         <ErrorState
                             v-if="failure && !anyOpen()"
                             :message="failure"
                         />
+                        <!-- Owner picked C (9 Dec): a total band with count tiles; the buttons stay at the bottom. -->
+                        <div
+                            class="flex flex-col gap-3 rounded-[20px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] px-4 py-3.5 text-white sm:flex-row sm:items-end sm:justify-between dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]"
+                            data-test="locum-statement-band"
+                        >
+                            <div class="flex min-w-0 flex-col gap-0.5">
+                                <p class="text-[12.5px] text-white/85">
+                                    {{
+                                        locumPay.statement.paid
+                                            ? 'Paid'
+                                            : 'Total so far'
+                                    }}
+                                    · {{ locumPay.monthLabel }}
+                                </p>
+                                <p
+                                    class="text-[26px] leading-tight font-extrabold tabular-nums"
+                                >
+                                    {{ locumPay.statement.totalLabel }}
+                                </p>
+                                <p class="mt-1 flex flex-wrap gap-1.5">
+                                    <span
+                                        class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                        >{{ statementStatus }}</span
+                                    >
+                                    <span
+                                        class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                        >Shifts × rate on each day, plus
+                                        corrections</span
+                                    >
+                                </p>
+                            </div>
+                            <dl class="grid shrink-0 grid-cols-3 gap-2">
+                                <div
+                                    v-for="t in statementTiles"
+                                    :key="t.label"
+                                    class="min-w-20 rounded-[14px] bg-white/[0.18] px-3 py-1.5"
+                                >
+                                    <dt class="text-[11px] text-white/85">
+                                        {{ t.label }}
+                                    </dt>
+                                    <dd class="text-lg font-bold tabular-nums">
+                                        {{ t.value }}
+                                    </dd>
+                                </div>
+                            </dl>
+                        </div>
                         <ul
                             v-if="locumPay.statement.problems.length > 0"
-                            class="flex flex-col gap-1 rounded-lg border border-warning/25 bg-warning/10 p-3 text-sm text-warning-strong"
+                            class="flex flex-col gap-1 rounded-[18px] bg-warning/10 px-4 py-3 text-sm text-warning-strong"
                             data-test="locum-statement-problems"
                         >
                             <li
@@ -430,21 +629,21 @@ const anyOpen = () =>
                         </ul>
                         <ul
                             v-if="locumPay.statement.staleMarks.length > 0"
-                            class="flex flex-col gap-2"
+                            class="flex flex-col divide-y divide-border/60 rounded-[18px] bg-muted/50 px-4"
                             data-test="locum-stale-marks"
                         >
                             <li
                                 v-for="mark in locumPay.statement.staleMarks"
                                 :key="mark.id"
-                                class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed p-3 text-sm"
+                                class="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
                             >
                                 <span
                                     >Old mark: {{ mark.dateLabel }} ·
                                     {{ mark.reason }}</span
                                 >
                                 <Button
-                                    variant="outline"
-                                    class="max-lg:min-h-11"
+                                    variant="secondary"
+                                    class="rounded-full max-lg:min-h-11"
                                     :disabled="busy.id === mark.id"
                                     :aria-label="`Remove the old not-worked mark of ${mark.dateLabel}`"
                                     @click="removeMark(mark)"
@@ -460,27 +659,6 @@ const anyOpen = () =>
                             @count-again="countAgain"
                             @remove-correction="startRemoveCorrection"
                         />
-                        <div
-                            v-if="!locumPay.statement.paid"
-                            class="flex flex-wrap gap-2"
-                        >
-                            <Button
-                                v-if="locumPay.statement.canEdit"
-                                variant="outline"
-                                class="max-lg:min-h-11"
-                                data-test="locum-correction-new"
-                                @click="startCorrection"
-                                >Add a correction</Button
-                            >
-                            <Button
-                                v-if="locumPay.canFinance"
-                                class="max-lg:min-h-11"
-                                :disabled="!locumPay.statement.canMarkPaid"
-                                data-test="locum-mark-paid"
-                                @click="startPaid"
-                                >Record payment</Button
-                            >
-                        </div>
                         <p
                             v-if="
                                 locumPay.canFinance &&
@@ -491,6 +669,31 @@ const anyOpen = () =>
                         >
                             A month can be recorded as paid once it has ended.
                         </p>
+                    </div>
+                    <div
+                        v-if="
+                            !locumPay.statement.paid &&
+                            (locumPay.statement.canEdit || locumPay.canFinance)
+                        "
+                        class="sticky bottom-0 z-10 mt-auto flex gap-2 border-t bg-background px-4 py-3"
+                        data-test="locum-statement-foot"
+                    >
+                        <Button
+                            v-if="locumPay.statement.canEdit"
+                            variant="secondary"
+                            class="min-h-11 flex-1"
+                            data-test="locum-correction-new"
+                            @click="startCorrection"
+                            >Add a correction</Button
+                        >
+                        <Button
+                            v-if="locumPay.canFinance"
+                            class="min-h-11 flex-[2]"
+                            :disabled="!locumPay.statement.canMarkPaid"
+                            data-test="locum-mark-paid"
+                            @click="startPaid"
+                            >Record payment</Button
+                        >
                     </div>
                 </template>
             </SheetContent>

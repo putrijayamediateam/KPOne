@@ -125,10 +125,10 @@ test('Daniel: no primary button in a list; the primary lives in the dialog', () 
         template.indexOf('<!-- Team calendar -->'),
     );
 
-    // Demo port: Approve is the dark pill of the demo's detail card (the one filled button there).
+    // Page 78 layout C (owner, 8 Dec 2026): Approve is the blue main button of the detail card (the one filled button there).
     assert.match(
         approvals,
-        /class="min-h-11 flex-\[2\][^"]*bg-foreground[^"]*"\s+@click="openAction\('approve', selectedPending\)"/,
+        /class="min-h-11 flex-\[2\][^"]*bg-primary[^"]*"\s+@click="openAction\('approve', selectedPending\)"/,
     );
     assert.match(
         template,
@@ -142,9 +142,11 @@ test('Daniel: tabs scroll with a fade on phones, the calendar keeps names sticky
     assert.match(template, /ref="tabStrip"/);
     // Demo port: the tab pills wrap (no scrolling strip) and are 44 px below 1024 px.
     assert.match(template, /role="tablist"/);
+    // Owner, 7 Dec 2026: every pill choice slides (SlidingPill).
+    assert.match(template, /<SlidingPill remember="hr-leave-tabs" \/>/);
     assert.match(
         template,
-        /inline-flex min-h-8 items-center rounded-full px-3 text-\[12\.5px\] max-lg:min-h-11/,
+        /inline-flex min-h-11 cursor-pointer items-center[^']*rounded-full px-3\.5 text-\[13px\][^']*lg:min-h-8/,
     );
     assert.match(source, /nav\.scrollLeft \+= tabBox\.right - navBox\.right/);
     assert.match(

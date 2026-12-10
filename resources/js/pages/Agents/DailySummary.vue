@@ -2,6 +2,7 @@
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ChevronDown } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import AgentHub from '@/components/agents/AgentHub.vue';
 import { Button } from '@/components/ui/button';
 import {
     Collapsible,
@@ -11,7 +12,6 @@ import {
 import { DateField } from '@/components/ui/date-field';
 import { Label } from '@/components/ui/label';
 import { PageFrame } from '@/components/ui/page-frame';
-import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
 import { formatDate, formatDateTime } from '@/lib/presentation';
@@ -391,14 +391,7 @@ const RIZAL_SHOWN = 5;
 <template>
     <Head title="Daily summary" />
     <PageFrame>
-        <PageHeader
-            title="Daily summary"
-            description="Built by AI agents at 07:00 and updated at 14:00. Figures are totals only."
-        >
-            <template v-if="summary.date === summary.today" #title-extra>
-                <StatusBadge status="today" label="Today" tone="success" />
-            </template>
-        </PageHeader>
+        <AgentHub current="summary" />
 
         <div
             class="grid items-start gap-4 lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_300px]"
@@ -421,7 +414,7 @@ const RIZAL_SHOWN = 5;
                             <button
                                 type="button"
                                 :aria-pressed="day === summary.date"
-                                class="flex min-h-11 w-full items-center justify-between gap-3 rounded-[10px] px-3 text-left text-sm whitespace-nowrap transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-pressed:bg-muted aria-pressed:font-semibold lg:min-h-10"
+                                class="flex min-h-11 w-full items-center justify-between gap-3 rounded-[10px] px-3 text-left text-sm whitespace-nowrap transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-pressed:row-chosen aria-pressed:font-semibold lg:min-h-10"
                                 @click="pickDay(day)"
                             >
                                 <span>{{ formatDate(day) }}</span>
@@ -460,7 +453,8 @@ const RIZAL_SHOWN = 5;
                 >
                     AI agents read the clinic's totals and write this page; they
                     change nothing and send no messages. You see only the parts
-                    your role can already see elsewhere in KPOne.
+                    your role can already see elsewhere in KPOne. Built at 07:00
+                    and updated at 14:00.
                 </p>
 
                 <section

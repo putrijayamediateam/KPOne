@@ -76,10 +76,10 @@ test('DD-98: the claim reads "PCL-00000001 · Paid" in cards and table', () => {
     assert.doesNotMatch(page, /· \{\{ row\.claimNo \}\}/);
 });
 
-test('DD-98: both Panel payment links at the top are outline buttons', () => {
+// Page review 8 Dec 2026 (owner: two Panel hubs): the two Panel payment buttons at the top moved into the
+// Panel claims hub tabs, so the page has no secondary buttons and no header shortcuts.
+test('DD-98: the Panel payment pages are reached through the hub tabs, not header buttons', () => {
     assert.doesNotMatch(page, /variant="secondary"/);
-    assert.match(
-        flat,
-        /<Button v-if="can\.recordRemittances" as-child variant="outline" size="sm" class="[^"]*" >/,
-    );
+    assert.match(page, /<PanelHubTabs hub="claims" current="invoices" \/>/);
+    assert.doesNotMatch(page, /Record Panel payment/);
 });

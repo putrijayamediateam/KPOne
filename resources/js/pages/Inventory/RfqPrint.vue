@@ -1,7 +1,11 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import { Button } from '@/components/ui/button';
+import { StatusBadge } from '@/components/ui/status';
+import { rfqStatusLabel, rfqStatusTone } from '@/lib/rfq';
+import type { RfqStatus } from '@/lib/rfq';
 import { trimQuantity } from '@/lib/supplier-terms';
 import type { PrintLetterhead } from '@/types/letterhead';
 
@@ -19,7 +23,7 @@ const props = defineProps<{
     letterhead: PrintLetterhead;
     rfq: {
         number: string;
-        status: string;
+        status: RfqStatus;
         roundPublicId: string;
         date: string;
         quoteBy: string;
@@ -53,6 +57,9 @@ const phones = computed(() =>
         props.letterhead.details.phone_secondary,
     ].filter((number): number is string => !!number),
 );
+const roundUrl = computed(
+    () => `/inventory/rfqs/rounds/${props.rfq.roundPublicId}`,
+);
 const print = () => window.print();
 </script>
 
@@ -61,31 +68,88 @@ const print = () => window.print();
     <div
         class="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-4 px-4 py-6 print:max-w-none print:p-0"
     >
+        <header class="flex items-start gap-3 print:hidden">
+            <BackLink :href="roundUrl" label="Quote round" />
+            <div class="min-w-0">
+                <p class="text-[19px] font-semibold tracking-[-0.01em]">
+                    Request for quotation print
+                </p>
+                <p class="text-[13px] text-muted-foreground">
+                    {{ rfq.deliverTo.branch }}
+                </p>
+            </div>
+        </header>
+
         <section
-            class="flex flex-col gap-3 rounded-xl border bg-card p-3 text-card-foreground print:hidden"
+            class="grid gap-3 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))] print:hidden"
             aria-labelledby="rfq-toolbar-heading"
+            data-testid="rfq-toolbar"
         >
-            <h2 id="rfq-toolbar-heading" class="sr-only">
-                Request for quotation print
-            </h2>
             <div
-                class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+                class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
             >
-                <Button as-child variant="ghost" class="min-h-11 justify-start">
-                    <Link :href="`/inventory/rfqs/rounds/${rfq.roundPublicId}`"
-                        >← Quote round</Link
-                    >
-                </Button>
+                <div class="min-w-0 space-y-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2
+                            id="rfq-toolbar-heading"
+                            class="text-lg font-semibold tracking-[-0.01em] wrap-anywhere tabular-nums"
+                        >
+                            {{ rfq.number }}
+                        </h2>
+                        <StatusBadge
+                            :status="rfq.status"
+                            :label="rfqStatusLabel[rfq.status] ?? rfq.status"
+                            :tone="rfqStatusTone[rfq.status] ?? 'neutral'"
+                            data-testid="rfq-state"
+                        />
+                    </div>
+                    <p class="text-sm wrap-anywhere text-muted-foreground">
+                        {{ rfq.supplier.name }} · deliver to
+                        {{ rfq.deliverTo.location }}
+                    </p>
+                </div>
                 <Button
                     type="button"
-                    class="min-h-11 w-full sm:w-auto"
+                    class="min-h-11 w-full rounded-full px-[22px] font-semibold sm:w-auto lg:min-h-9"
                     data-testid="rfq-print"
                     @click="print"
                 >
                     Print or save as PDF
                 </Button>
             </div>
-            <p class="text-sm text-muted-foreground">
+            <dl
+                aria-label="Request figures"
+                class="grid grid-cols-3 gap-2"
+                data-testid="rfq-figures"
+            >
+                <div
+                    class="flex min-w-0 flex-col-reverse justify-end rounded-xl bg-card/70 px-2.5 py-2 sm:px-3"
+                >
+                    <dt class="text-xs text-muted-foreground">Items</dt>
+                    <dd class="text-sm font-semibold tabular-nums sm:text-base">
+                        {{ rfq.lines.length }}
+                    </dd>
+                </div>
+                <div
+                    class="flex min-w-0 flex-col-reverse justify-end rounded-xl bg-card/70 px-2.5 py-2 sm:px-3"
+                >
+                    <dt class="text-xs text-muted-foreground">
+                        Please quote by
+                    </dt>
+                    <dd class="text-sm font-semibold tabular-nums sm:text-base">
+                        {{ rfq.quoteBy }}
+                    </dd>
+                </div>
+                <div
+                    class="flex min-w-0 flex-col-reverse justify-end rounded-xl bg-card/70 px-2.5 py-2 sm:px-3"
+                >
+                    <dt class="text-xs text-muted-foreground">Date</dt>
+                    <dd class="text-sm font-semibold tabular-nums sm:text-base">
+                        {{ rfq.date }}
+                    </dd>
+                </div>
+            </dl>
+            <p class="text-[12.5px] text-muted-foreground">
                 Use A4 paper. KPOne does not send this: print it or save it as
                 PDF and send it to the supplier yourself, then mark it as sent.
             </p>

@@ -18,8 +18,8 @@ test('STK-25: starting a recall sends a retry key and says how many batches it b
     assert.match(page, /const BATCH_CAP = 10;/);
     assert.match(page, /Showing \{\{ visibleOptions\.length \}\} of/);
     assert.match(page, /aria-label="Ticked batches"/);
-    // The shared tabs, and the paired "Write off stock" link.
-    assert.match(page, /<OperationalTabs/);
+    // Active and Lifted as count tiles (page review 56, owner pick 9 Dec 2026; was the shared tabs), and the paired "Write off stock" link.
+    assert.match(page, /role="radiogroup"\s+aria-label="Recall status"/);
     assert.match(page, />Write off stock</);
     // The removal buttons need their own permissions; view-only staff see a plain read-only line.
     assert.match(

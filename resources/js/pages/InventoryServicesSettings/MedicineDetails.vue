@@ -10,6 +10,8 @@ import {
     watch,
 } from 'vue';
 import InputError from '@/components/InputError.vue';
+import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
+import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -26,7 +28,6 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
-import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
 import { EmptyState } from '@/components/ui/state';
@@ -259,48 +260,32 @@ const labelError = (index: number) =>
 
 <template>
     <Head title="Prescribing Options — Inventory and services settings" />
-    <PageFrame>
-        <nav
-            aria-label="Inventory and services settings"
-            class="inline-flex max-w-full [scrollbar-width:none] items-center gap-0.5 self-start overflow-x-auto rounded-full bg-muted p-[3px] [&>*]:shrink-0 [&>*]:whitespace-nowrap"
-        >
-            <span
-                aria-current="page"
-                class="flex min-h-11 items-center rounded-full bg-card px-4 text-[13px] font-semibold text-foreground shadow-card lg:min-h-8"
-                >Prescribing Options</span
-            >
-            <Link
-                href="/inventory-services-settings/suppliers"
-                class="flex min-h-11 items-center rounded-full px-4 text-[13px] font-medium text-foreground hover:bg-card/60 lg:min-h-8"
-                >Suppliers</Link
-            >
-        </nav>
-        <section class="min-w-0">
-            <p class="mb-3 text-[13px] text-muted-foreground">
-                Clinic Management <span class="mx-2">/</span> Inventory and
-                services settings
-            </p>
-            <PageHeader title="Inventory and services settings" />
-            <div class="mt-5">
-                <h2 class="text-lg font-medium">Prescribing Options</h2>
-                <p class="text-sm text-muted-foreground">
-                    Set up your drug groups, dosage units and instructions.
-                </p>
-            </div>
-            <p
-                v-if="generalError"
-                role="alert"
-                class="mt-4 rounded border border-destructive p-3 text-sm text-destructive"
-            >
-                {{ generalError }}
-            </p>
+    <main
+        class="flex w-full flex-col gap-4 px-4 py-4 text-sm sm:px-6 lg:px-8 lg:py-6"
+    >
+        <PageHeader class="text-base" title="Catalogue">
+            <template #actions>
+                <InventoryHubLinks current="catalogue" />
+            </template>
+        </PageHeader>
+        <InventoryHubTabs hub="catalogue" current="options" />
+        <section class="flex min-w-0 flex-col gap-4">
             <div
-                class="mt-6 grid min-w-0 gap-4 xl:grid-cols-[240px_minmax(0,1fr)_320px] xl:items-start"
+                class="flex min-w-0 flex-col gap-3 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
+                data-testid="options-hero"
             >
+                <div>
+                    <h2 class="text-[15px] font-semibold">
+                        Prescribing Options
+                    </h2>
+                    <p class="text-[12.5px] text-muted-foreground">
+                        Set up your drug groups, dosage units and instructions.
+                    </p>
+                </div>
                 <nav
                     ref="tabStrip"
                     aria-label="Prescribing Options tabs"
-                    class="flex max-w-full overflow-x-auto border-b xl:flex-col xl:overflow-visible xl:rounded-xl xl:border xl:bg-card xl:p-3 xl:shadow-card"
+                    class="flex max-w-full [scrollbar-width:none] gap-1.5 overflow-x-auto"
                     :class="
                         moreTabsRight
                             ? '[mask-image:linear-gradient(to_right,#000_calc(100%-2.5rem),transparent)] xl:[mask-image:none]'
@@ -316,21 +301,32 @@ const labelError = (index: number) =>
                         :href="`/inventory-services-settings/medicine-details?type=${type}`"
                         :aria-current="props.type === type ? 'page' : undefined"
                         :class="[
-                            'flex min-h-11 shrink-0 items-center gap-3 border-b-2 px-5 py-3 text-sm font-medium xl:justify-between xl:rounded-lg xl:border-b-0 xl:px-3 xl:py-2',
+                            'flex min-h-11 shrink-0 items-center gap-3 rounded-full px-4 text-[13px] font-medium capitalize lg:min-h-8',
                             props.type === type
-                                ? 'border-foreground xl:bg-accent xl:shadow-[inset_3px_0_0_0_var(--accent-blue)]'
-                                : 'border-transparent text-muted-foreground xl:text-foreground',
+                                ? 'bg-card ring-2 ring-primary/60'
+                                : 'bg-card/70 hover:bg-card',
                         ]"
-                        ><span>{{ label }}</span
+                        ><span class="normal-case">{{ label }}</span
                         ><span
-                            class="text-xs font-normal text-muted-foreground"
+                            class="rounded-full bg-primary px-1.5 text-[11px] leading-[18px] font-semibold text-primary-foreground tabular-nums"
                             :data-testid="`tab-count-${type}`"
                             >{{ counts[type]?.active ?? 0 }}</span
                         ></Link
                     >
                 </nav>
+            </div>
+            <p
+                v-if="generalError"
+                role="alert"
+                class="rounded-xl bg-destructive/10 p-3 text-sm text-destructive"
+            >
+                {{ generalError }}
+            </p>
+            <div
+                class="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start"
+            >
                 <div
-                    class="min-w-0 md:rounded-xl md:border md:bg-card md:p-4 md:shadow-card"
+                    class="min-w-0 md:rounded-2xl md:bg-card md:p-4 md:shadow-card md:dark:ring-1 md:dark:ring-white/5"
                 >
                     <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
                         <h3 class="text-base font-semibold">{{ title }}</h3>
@@ -532,6 +528,7 @@ const labelError = (index: number) =>
                         </OperationalTable>
                     </div>
                     <CompactPagination
+                        v-if="pagination.lastPage > 1"
                         class="mt-4"
                         :current-page="pagination.currentPage"
                         :last-page="pagination.lastPage"
@@ -546,7 +543,7 @@ const labelError = (index: number) =>
                     class="grid min-w-0 scroll-mt-20 gap-4"
                 >
                     <form
-                        class="grid gap-3 rounded-xl border bg-card p-4 shadow-card"
+                        class="grid gap-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                         @submit.prevent="save"
                     >
                         <h2 class="text-base font-semibold">
@@ -594,7 +591,7 @@ const labelError = (index: number) =>
                         >
                     </form>
                     <section
-                        class="grid gap-2 rounded-xl border bg-card p-4 shadow-card"
+                        class="grid gap-2 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                     >
                         <h2 class="text-[15px] font-semibold">Good to know</h2>
                         <p class="rounded-xl bg-card-quiet p-3 text-[13px]">
@@ -623,7 +620,7 @@ const labelError = (index: number) =>
             "
             @confirm="confirmArchive"
         />
-    </PageFrame>
+    </main>
     <Dialog v-model:open="renaming"
         ><DialogContent class="sm:max-w-lg"
             ><DialogHeader

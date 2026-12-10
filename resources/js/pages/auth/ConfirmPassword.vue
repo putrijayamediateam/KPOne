@@ -10,7 +10,7 @@ import { store } from '@/routes/password/confirm';
 defineOptions({
     layout: {
         title: 'Confirm your password',
-        description: 'Re-enter your password to continue to this secure area.',
+        description: 'Enter your password again to continue.',
     },
 });
 </script>

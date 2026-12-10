@@ -16,7 +16,7 @@ defineOptions({
     layout: {
         title: 'Email verification',
         description:
-            'Please verify your email address by clicking on the link we just emailed to you.',
+            'Open the link we emailed you to confirm your email address.',
     },
 });
 
@@ -30,10 +30,10 @@ defineProps<{
 
     <div
         v-if="status === 'verification-link-sent'"
-        class="mb-4 text-center text-sm font-medium text-success"
+        role="status"
+        class="rounded-xl bg-success-wash px-3 py-2.5 text-sm font-medium text-success"
     >
-        A new verification link has been sent to the email address you provided
-        during registration.
+        A new link has been sent to your email address.
     </div>
 
     <Form
@@ -49,7 +49,7 @@ defineProps<{
         <TextLink
             :href="logout()"
             as="button"
-            class="mx-auto block text-sm"
+            class="mx-auto -my-3 flex min-h-11 items-center text-sm sm:my-0 sm:block sm:min-h-0"
             @start="handleLogout"
         >
             Sign out

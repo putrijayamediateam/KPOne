@@ -290,21 +290,33 @@ const reasons: Record<string, string> = {
 <template>
     <div
         v-if="context && !blocked"
-        class="flex flex-wrap gap-2"
+        class="flex gap-2"
+        :class="
+            drawer
+                ? 'flex-[2] max-sm:order-first max-sm:basis-full'
+                : 'flex-wrap'
+        "
         data-testid="invoice-notes-actions"
     >
+        <!-- Panel 5 (owner, 10 Dec 2026): in the activity log's bottom bar the two buttons are 44 px pills. -->
         <Button
             v-if="context.canAdd"
             type="button"
-            variant="outline"
-            class="h-[30px] px-2 text-xs"
+            :variant="drawer ? 'default' : 'outline'"
+            :class="
+                drawer
+                    ? 'order-2 h-11 flex-[2] rounded-full'
+                    : 'h-[30px] px-2 text-xs'
+            "
             @click="show('added')"
             >Add note</Button
         >
         <Button
             type="button"
-            variant="outline"
-            class="h-[30px] px-2 text-xs"
+            :variant="drawer ? 'secondary' : 'outline'"
+            :class="
+                drawer ? 'h-11 flex-1 rounded-full' : 'h-[30px] px-2 text-xs'
+            "
             @click="show('history')"
             >Note history</Button
         >

@@ -3,6 +3,7 @@
 namespace App\Domain\HR\Dashboard;
 
 use App\Domain\Audit\AuditRecorder;
+use App\Domain\HR\Approvals\HrWaiting;
 use App\Domain\HR\Attendance\ClockPermissions;
 use App\Domain\HR\Attendance\Models\ClockSession;
 use App\Domain\HR\Attendance\Models\OvertimeRequest;
@@ -14,6 +15,9 @@ use App\Domain\HR\Credentials\Services\WorkPermits;
 use App\Domain\HR\Leave\LeavePermissions;
 use App\Domain\HR\Leave\Models\LeaveRequest;
 use App\Domain\HR\Leave\Services\LeaveCalendar;
+use App\Domain\HR\Records\Models\BankDetail;
+use App\Domain\HR\Records\Models\Worker;
+use App\Domain\HR\Records\RecordPermissions;
 use App\Domain\HR\Roster\Models\RosterShift;
 use App\Domain\HR\Roster\OnDutyShift;
 use App\Domain\HR\Roster\RosterPermissions;
@@ -21,6 +25,8 @@ use App\Domain\HR\Roster\Services\MinimumStaffingService;
 use App\Domain\HR\Roster\Services\RosterOnDuty;
 use App\Domain\HR\Roster\Services\RosterPageService;
 use App\Domain\HR\Roster\Services\RosterRules;
+use App\Domain\HR\Sops\Services\SopsPageService;
+use App\Domain\HR\Sops\SopPermissions;
 use App\Domain\Organisation\Models\Branch;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -51,6 +57,7 @@ final class HrDashboardService
         private AuditRecorder $audit,
         private StaffCostService $cost,
         private RosterOnDuty $onDuty,
+        private SopsPageService $sops,
     ) {}
 
     /**
@@ -96,12 +103,34 @@ final class HrDashboardService
             'workPermits' => $actor->can(CredentialPermissions::MANAGE)
                 ? count(WorkPermits::due((int) $actor->organisation_id, app(CredentialService::class)->today((int) $actor->organisation_id)))
                 : null,
+            'attention' => $this->attention($actor),
             'branches' => $branches->map(fn (Branch $branch): array => [
                 'id' => $branch->id,
                 'name' => $branch->name,
                 'today' => $this->today($actor, $branch, $now, $can, $names),
                 'month' => $this->monthFigures($actor, $branch, $month, $now, $can),
             ])->values()->all(),
+        ];
+    }
+
+    /**
+     * Page review 2026-12-08 (owner): "Needs attention" counts, clinic-wide, each only for a viewer who may act on it
+     * (null otherwise). The same "waiting" rules as the owning pages, so the numbers cannot drift from them.
+     *
+     * @return array{corrections: int|null, overtime: int|null, sops: int|null, accountsToConfirm: int|null}
+     */
+    private function attention(User $actor): array
+    {
+        return [
+            'corrections' => $actor->can(ClockPermissions::REVIEW) ? HrWaiting::corrections($actor)->count() : null,
+            'overtime' => $actor->can(ClockPermissions::OVERTIME_APPROVE) ? HrWaiting::overtime($actor)->count() : null,
+            'sops' => $actor->can(SopPermissions::MANAGE) ? $this->sops->notAcknowledged($actor) : null,
+            // A bank change is confirmed by someone other than the person who entered it and the worker it belongs to.
+            'accountsToConfirm' => $actor->can(RecordPermissions::MANAGE)
+                ? BankDetail::query()->where('organisation_id', $actor->organisation_id)->where('status', 'waiting')
+                    ->where('entered_by_user_id', '<>', $actor->id)
+                    ->whereNotIn('worker_id', Worker::query()->select('id')->where('user_id', $actor->id))->count()
+                : null,
         ];
     }
 

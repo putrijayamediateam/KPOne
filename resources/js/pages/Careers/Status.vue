@@ -207,64 +207,83 @@ const submitted = computed(() =>
           }).format(new Date(`${props.application.submittedOn}T00:00:00Z`))
         : '',
 );
-
-const closedWell = computed(() => props.application?.stage === 'passed');
 </script>
 
 <template>
     <Head title="Your application"
         ><meta name="referrer" content="no-referrer"
     /></Head>
-    <main class="mx-auto min-h-svh max-w-[560px] px-4 py-5 sm:px-6 sm:py-8">
+    <main
+        class="mx-auto grid min-h-svh max-w-[560px] content-start gap-4 px-4 py-5 sm:px-6 sm:py-8"
+        :class="
+            application
+                ? 'lg:max-w-[960px] lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start'
+                : ''
+        "
+    >
+        <!-- Page review C (owner, 9 Dec 2026): on a computer the position, reference and stage sit in a blue panel beside
+             the interview, messages and choices; a phone stacks it above them. -->
+        <aside
+            v-if="application"
+            class="grid gap-4 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-5 lg:sticky lg:top-8 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
+            data-test="status-side"
+        >
+            <p class="text-sm font-semibold text-brand-strong">
+                {{ clinicName }}
+            </p>
+            <h1 class="text-xl font-semibold">Your application</h1>
+            <dl class="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-1">
+                <div class="min-w-0">
+                    <dt class="text-muted-foreground">Position</dt>
+                    <dd class="font-medium break-words">
+                        {{ application.position }}
+                    </dd>
+                </div>
+                <div>
+                    <dt class="text-muted-foreground">Reference</dt>
+                    <dd class="font-mono font-medium">
+                        {{ application.reference }}
+                    </dd>
+                </div>
+            </dl>
+            <div class="grid gap-2" data-test="status-stage">
+                <p class="text-sm text-muted-foreground">Where it is now</p>
+                <ol class="grid text-sm">
+                    <li class="flex items-center gap-2.5 pb-3">
+                        <span
+                            class="size-2.5 shrink-0 rounded-full bg-success"
+                            aria-hidden="true"
+                        ></span>
+                        Sent on {{ submitted }}
+                    </li>
+                    <li class="flex items-center gap-2.5" aria-current="step">
+                        <span
+                            class="size-2.5 shrink-0 rounded-full bg-primary ring-4 ring-primary/20"
+                            aria-hidden="true"
+                        ></span>
+                        <span class="text-lg font-semibold">{{
+                            application.stageLabel
+                        }}</span>
+                    </li>
+                </ol>
+            </div>
+        </aside>
         <section
-            class="overflow-hidden rounded-[26px] bg-card shadow-card ring-1 ring-foreground/[0.04]"
+            class="min-w-0 overflow-hidden rounded-[26px] bg-card shadow-card ring-1 ring-foreground/[0.04]"
         >
             <div class="h-1.5 bg-brand" aria-hidden="true"></div>
             <div class="space-y-5 p-5 sm:p-8" data-test="status-page">
-                <p class="text-sm font-semibold text-brand-strong">
+                <p
+                    v-if="!application"
+                    class="text-sm font-semibold text-brand-strong"
+                >
                     {{ clinicName }}
                 </p>
 
                 <template v-if="application">
-                    <h1 class="text-xl font-semibold">Your application</h1>
-                    <dl class="grid gap-3 text-sm sm:grid-cols-2">
-                        <div class="min-w-0">
-                            <dt class="text-muted-foreground">Position</dt>
-                            <dd class="font-medium break-words">
-                                {{ application.position }}
-                            </dd>
-                        </div>
-                        <div>
-                            <dt class="text-muted-foreground">Sent on</dt>
-                            <dd class="font-medium">{{ submitted }}</dd>
-                        </div>
-                        <div>
-                            <dt class="text-muted-foreground">Reference</dt>
-                            <dd class="font-mono font-medium">
-                                {{ application.reference }}
-                            </dd>
-                        </div>
-                    </dl>
-                    <div
-                        class="rounded-xl border p-4"
-                        :class="
-                            application.open || closedWell
-                                ? 'border-border bg-card-quiet'
-                                : 'border-border bg-card-quiet'
-                        "
-                        data-test="status-stage"
-                    >
-                        <p class="text-sm text-muted-foreground">
-                            Where it is now
-                        </p>
-                        <p class="text-lg font-semibold">
-                            {{ application.stageLabel }}
-                        </p>
-                    </div>
-
                     <section
                         v-if="application.interview?.confirmed"
-                        class="rounded-xl border border-border p-4"
+                        class="rounded-xl bg-card-quiet p-4"
                         aria-labelledby="interview-heading"
                         data-test="status-interview"
                     >
@@ -518,7 +537,7 @@ const closedWell = computed(() => props.application?.stage === 'passed');
                             <li
                                 v-for="(m, i) in application.messages"
                                 :key="i"
-                                class="rounded-xl border border-border p-4"
+                                class="rounded-xl bg-card-quiet p-4"
                             >
                                 <p class="text-xs text-muted-foreground">
                                     <time :datetime="m.at">{{
@@ -577,7 +596,7 @@ const closedWell = computed(() => props.application?.stage === 'passed');
                             </button>
                             <div
                                 v-else
-                                class="space-y-3 rounded-xl border border-input p-4"
+                                class="space-y-3 rounded-xl bg-card-quiet p-4"
                                 role="group"
                                 aria-labelledby="pool-confirm-title"
                                 data-test="status-pool-confirm"
@@ -639,7 +658,7 @@ const closedWell = computed(() => props.application?.stage === 'passed');
                         </button>
                         <div
                             v-else
-                            class="space-y-3 rounded-xl border border-destructive bg-destructive/10 p-4"
+                            class="space-y-3 rounded-xl bg-destructive/10 p-4"
                             ref="confirmPanel"
                             tabindex="-1"
                             role="group"
@@ -704,7 +723,7 @@ const closedWell = computed(() => props.application?.stage === 'passed');
                         <div
                             v-else
                             ref="deletePanel"
-                            class="space-y-3 rounded-xl border border-destructive bg-destructive/10 p-4"
+                            class="space-y-3 rounded-xl bg-destructive/10 p-4"
                             tabindex="-1"
                             role="group"
                             aria-labelledby="delete-confirm-title"

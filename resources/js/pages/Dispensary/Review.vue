@@ -123,18 +123,21 @@ const visitUrl = `/visits/${props.review.visit.visitNumber}`;
 <template>
     <Head title="Dispensary case (read only)" />
     <main class="grid w-full gap-4 px-4 py-6">
-        <BackLink
-            :href="visitUrl"
-            label="Back to visit"
-            plain
-            data-testid="review-back"
-        />
         <ReadOnlyBanner />
 
         <PageHeader
             title="Dispensary case"
             :description="`${review.patient.name} · ${review.patient.patientNumber} · ${review.visit.visitNumber} · ${review.branch}`"
-        />
+        >
+            <template #back>
+                <BackLink
+                    :href="visitUrl"
+                    label="Back to visit"
+                    plain
+                    data-testid="review-back"
+                />
+            </template>
+        </PageHeader>
 
         <section
             class="grid gap-2 rounded-md border p-4 text-sm dark:border-foreground/20"

@@ -10,7 +10,8 @@ test('locked unit fields are shown read-only with the reason and never sent', ()
     assert.match(page, /These cannot change because this SKU already has/);
     // Daniel's review: locked values read as label/value rows with a lock icon, not dimmed inputs.
     assert.match(page, /<template v-if="!sku\.unitsLocked">/);
-    assert.match(page, /v-for="\[label, value\] in lockedRows\(sku\)"/);
+    // Owner OK, 9 Dec 2026 (page review 53): the edit form sits inside SlideToggle, so Prettier may split this line.
+    assert.match(page, /v-for="\[label, value\] in lockedRows\(\s*sku,?\s*\)"/);
     assert.doesNotMatch(page, /:disabled="sku\.unitsLocked"/);
     assert.match(
         page,

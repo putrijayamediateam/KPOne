@@ -3,25 +3,43 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { parse } from '@vue/compiler-sfc';
 
-const source = readFileSync(new URL('../../resources/js/pages/Registration/Create.vue', import.meta.url), 'utf8');
+const source = readFileSync(
+    new URL(
+        '../../resources/js/pages/Registration/Create.vue',
+        import.meta.url,
+    ),
+    'utf8',
+);
 const template = parse(source).descriptor.template.content;
 
-test('small-screen sticky action occupies its own row before visit fields; desktop keeps its bottom bar', () => {
+// Clean Look port (owner, 4 Dec 2026): as in the demo, the dialog body scrolls and the Cancel and Register buttons sit
+// in a footer outside it, so the action never covers a field on any screen size (replaces the old sticky bar).
+test('the Register action sits in a fixed footer outside the scrolling body and still submits the form', () => {
     const form = template.match(/<form\b[^>]*v-if="visitReady"[^>]*>/)?.[0];
-    assert.ok(form, 'visit fields and submit action retain their existing form');
-
-    for (const token of ['max-lg:flex', 'max-lg:flex-col', 'max-lg:gap-3', 'max-lg:space-y-0']) {
-        assert.ok(form.includes(token), `small-screen normal-flow row: ${token}`);
-    }
-
-    const card = template.match(/<div\s+class="sticky bottom-0 z-10[^"]*"/);
-    assert.ok(card, 'desktop retains the existing sticky bottom card');
-
-    for (const token of ['max-lg:order-first', 'max-lg:top-0', 'max-lg:bottom-auto']) {
-        assert.ok(card[0].includes(token), `small-screen action row: ${token}`);
-    }
-
+    assert.ok(form, 'visit fields retain their existing form');
+    assert.match(form, /id="register-visit-form"/);
     assert.match(form, /@submit\.prevent="submit"/);
-    assert.match(template, /class="sticky bottom-0 z-10[^"\n]*py-2[^"\n]*"/);
-    assert.match(template, /type="submit"\s+size="lg"/);
+
+    assert.match(
+        template,
+        /class="-m-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-1"/,
+    );
+    assert.match(template, /flex-col gap-4 overflow-hidden rounded-\[20px\]/);
+
+    const formEnd = template.indexOf(
+        '</form>',
+        template.indexOf('id="register-visit-form"'),
+    );
+    const footer = template.indexOf(
+        'class="flex shrink-0 flex-wrap items-center justify-end gap-2 pt-1"',
+    );
+    assert.ok(
+        formEnd > 0 && footer > formEnd,
+        'the footer comes after the form, outside the scrolling body',
+    );
+    assert.doesNotMatch(template, /class="sticky bottom-0/);
+    assert.match(
+        template,
+        /type="submit"\s+form="register-visit-form"\s+size="lg"/,
+    );
 });

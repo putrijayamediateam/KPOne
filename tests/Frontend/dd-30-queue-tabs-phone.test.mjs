@@ -7,10 +7,10 @@ const read = (path) =>
     readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const page = read('resources/js/pages/Queue/Index.vue');
 
-test("on phones the branch board uses the same underline strip as the doctor's queue, with 44 px tabs", () => {
-    // Owner, 3 Dec 2026: the branch board takes the demo MyQueue look; both scopes render this strip.
+test("on phones the branch board and the doctor's queue use the same status pills, with 44 px tabs", () => {
+    // Redesign round 2 (owner, 9 Dec 2026, layout C): both views take the Registration board's segmented status pills.
     const strips = page.match(
-        /ref="tabStrip"\s*class="-mt-1 min-w-0"\s*data-testid="queue-tab-strip"\s*>\s*<OperationalTabs\s*:model-value="activeTab"\s*variant="underline"/g,
+        /ref="tabStrip"\s*class="min-w-0"\s*data-testid="queue-tab-strip"\s*>\s*<OperationalTabs\s*:model-value="activeTab"\s*variant="segmented"/g,
     );
     assert.equal(strips?.length, 2);
 

@@ -87,6 +87,11 @@ const render = (path, props, password = false) => {
                 return loadLibrary(`resources/js/lib/${name.slice(6)}.ts`);
             }
 
+            // Page review 55: rows choose via openRow; rendering never clicks, so a no-op stands in.
+            if (name === '@/composables/useRowLink') {
+                return { openRow: () => {} };
+            }
+
             return require(name);
         },
     });
@@ -142,14 +147,14 @@ test('D001 every Staff Create label owns a control, including passwords and repe
     }
 });
 
-test('D003 search-first instruction is visible beside the unchanged duplicate-guarded Quick create conditions', () => {
+test('D003 search-first instruction is visible beside the Create patient link conditions', () => {
     const source = read('resources/js/pages/Registration/Create.vue').replace(
         /\s+/g,
         ' ',
     );
     assert.match(
         source,
-        /<p[^>]*id="patient-search-help"[^>]*> Search for the patient first\. Quick create appears when no match is found\. <\/p>/,
+        /<p[^>]*id="patient-search-help"[^>]*> Search for the patient first\. If there is no match, create the patient, then come back here to register the visit\. <\/p>/,
     );
     assert.match(source, /aria-describedby="patient-search-help"/);
     assert.match(

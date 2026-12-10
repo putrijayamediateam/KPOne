@@ -84,22 +84,21 @@ const saveStart = () => {
 </script>
 
 <template>
+    <!-- Layout C (owner, 8 Dec 2026): one quiet line under the blue card instead of an outlined card. -->
     <section
-        class="space-y-2 rounded-xl border bg-card p-3 text-sm"
+        class="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-xs text-muted-foreground"
         aria-labelledby="start-date-heading"
         data-testid="start-date"
     >
-        <h2 id="start-date-heading" class="font-semibold">
-            Cash closing start date
+        <h2 id="start-date-heading" class="font-semibold text-foreground">
+            Start date
         </h2>
         <template v-if="startDate.startsOn">
             <p data-testid="start-date-value">
                 Starts on <strong>{{ plainDate(startDate.startsOn) }}</strong
                 >. Days from this date without a count show as Not counted.
             </p>
-            <p class="text-xs text-muted-foreground">
-                Set by {{ startDate.setBy }} on {{ startDate.setAt }}.
-            </p>
+            <p>Set by {{ startDate.setBy }} on {{ startDate.setAt }}.</p>
         </template>
         <p v-else data-testid="start-date-value">
             Not set. Cash closing starts from the branch's first count; days
@@ -107,7 +106,7 @@ const saveStart = () => {
         </p>
         <p
             v-if="startDate.movedLaterFrom && startDate.startsOn"
-            class="flex gap-2 rounded-md border border-warning/25 bg-warning/10 px-3 py-2 text-sm text-warning-strong"
+            class="flex basis-full gap-2 rounded-md border border-warning/25 bg-warning/10 px-3 py-2 text-sm text-warning-strong"
             data-testid="start-date-moved-later"
         >
             <TriangleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -118,23 +117,17 @@ const saveStart = () => {
                 counted.
             </span>
         </p>
-        <p
-            v-if="!startDate.canSet"
-            class="text-xs text-muted-foreground"
-            data-testid="start-date-who-can-change"
-        >
-            A Director or Finance Officer can change this date.
-        </p>
+        <!-- Owner, 8 Dec 2026: no "who can change this" role line; viewers who may not change it see no Change button. -->
         <!-- Daniel: the change form stays closed by default, so the card stays short above the month table. -->
         <details
             v-if="startDate.canSet"
             :open="changeOpen"
             data-testid="start-date-change"
-            class="group"
+            class="group open:basis-full"
             @toggle="changeOpen = ($event.target as HTMLDetailsElement).open"
         >
             <summary
-                class="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 text-sm font-medium sm:min-h-9 [&::-webkit-details-marker]:hidden"
+                class="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-full bg-card px-3 text-xs font-medium text-foreground shadow-card sm:min-h-8 [&::-webkit-details-marker]:hidden"
             >
                 <ChevronRight
                     class="size-4 transition-transform group-open:rotate-90 motion-reduce:transition-none"

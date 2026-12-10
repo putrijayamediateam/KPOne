@@ -36,7 +36,7 @@ test('BIL-30: needed per day keeps its days in the label and never wraps', () =>
     );
     assert.match(
         page,
-        /class="whitespace-nowrap tabular-nums"> \{\{ neededText\(/,
+        /class="whitespace-nowrap tabular-nums"\s*>\s*\{\{ neededText\(/,
     );
 });
 

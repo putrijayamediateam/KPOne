@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
+import { Check } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import InventorySearchSelect from '@/components/inventory/InventorySearchSelect.vue';
@@ -7,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
 import { Input } from '@/components/ui/input';
 import { OperationalSelect } from '@/components/ui/select';
-import { OperationalTabs } from '@/components/ui/tabs';
 import { formatInventoryReason } from '@/lib/inventory-picker';
 import { requestJson } from '@/lib/json-client';
 import { formatDate } from '@/lib/presentation';
@@ -26,15 +26,62 @@ const props = defineProps<{ referenceData: ReferenceData }>();
 
 type SectionValue =
     'opening_balance' | 'item' | 'sku' | 'location' | 'batch' | 'mapping';
-const sections: Array<{ value: SectionValue; label: string }> = [
-    { value: 'opening_balance', label: 'Opening Balance' },
-    { value: 'item', label: 'New Item' },
-    { value: 'sku', label: 'New SKU' },
-    { value: 'location', label: 'New Location' },
-    { value: 'batch', label: 'New Batch' },
-    { value: 'mapping', label: 'Link Medicine to SKU' },
+// Owner pick B, 9 Dec 2026 (page 44): one step list in working order; each step keeps its own form and endpoint.
+const sections: Array<{ value: SectionValue; label: string; hint: string }> = [
+    {
+        value: 'item',
+        label: 'Item',
+        hint: 'The medicine or product itself, for example Paracetamol 500 mg tablet.',
+    },
+    {
+        value: 'sku',
+        label: 'Pack size (SKU)',
+        hint: 'How you stock the item: one tablet, a box of 100, a 20 g tube.',
+    },
+    {
+        value: 'location',
+        label: "Where it's kept",
+        hint: 'A shelf, room or store that holds stock. Skip it if the place already exists.',
+    },
+    {
+        value: 'batch',
+        label: 'Batch and expiry',
+        hint: 'The batch number and expiry date printed on the box.',
+    },
+    {
+        value: 'mapping',
+        label: "Link the doctor's medicine",
+        hint: 'Connect the medicine doctors prescribe to this pack size, so Dispensary takes it from stock.',
+    },
+    {
+        value: 'opening_balance',
+        label: 'Starting quantity',
+        hint: 'How many are on the shelf today, counted once when the medicine first goes into stock.',
+    },
 ];
-const activeSection = ref<SectionValue>('opening_balance');
+const activeSection = ref<SectionValue>('item');
+const activeIndex = computed(() =>
+    sections.findIndex((section) => section.value === activeSection.value),
+);
+const activeStep = computed(() => sections[activeIndex.value]);
+const goToStep = (offset: number) => {
+    activeSection.value =
+        sections[
+            Math.min(
+                Math.max(activeIndex.value + offset, 0),
+                sections.length - 1,
+            )
+        ].value;
+};
+// Browser-side only: ticks the steps saved during this visit and moves on to the next one.
+const savedSteps = ref(new Set<SectionValue>());
+const stepSaved = (section: SectionValue) => {
+    savedSteps.value = new Set([...savedSteps.value, section]);
+
+    if (activeSection.value === section) {
+        goToStep(1);
+    }
+};
 
 const locationOptions = computed(() => [
     { value: '', label: 'Select a location' },
@@ -160,6 +207,7 @@ const submitOpeningBalance = () => {
         preserveScroll: true,
         onSuccess: () => {
             openingBalanceForm.reset('quantity');
+            stepSaved('opening_balance');
         },
     });
 };
@@ -172,7 +220,10 @@ const itemForm = useForm({
 const submitItem = () => {
     itemForm.post('/inventory-references/items', {
         preserveScroll: true,
-        onSuccess: () => itemForm.reset(),
+        onSuccess: () => {
+            itemForm.reset();
+            stepSaved('item');
+        },
     });
 };
 
@@ -188,7 +239,10 @@ const skuForm = useForm({
 const submitSku = () => {
     skuForm.post('/inventory-references/skus', {
         preserveScroll: true,
-        onSuccess: () => skuForm.reset(),
+        onSuccess: () => {
+            skuForm.reset();
+            stepSaved('sku');
+        },
     });
 };
 
@@ -210,7 +264,10 @@ const locationTypeOptions = [
 const submitLocation = () => {
     locationForm.post('/inventory-references/locations', {
         preserveScroll: true,
-        onSuccess: () => locationForm.reset(),
+        onSuccess: () => {
+            locationForm.reset();
+            stepSaved('location');
+        },
     });
 };
 
@@ -222,7 +279,10 @@ const batchForm = useForm({
 const submitBatch = () => {
     batchForm.post('/inventory-references/batches', {
         preserveScroll: true,
-        onSuccess: () => batchForm.reset(),
+        onSuccess: () => {
+            batchForm.reset();
+            stepSaved('batch');
+        },
     });
 };
 
@@ -233,7 +293,10 @@ const mappingForm = useForm({
 const submitMapping = () => {
     mappingForm.post('/inventory-references/mappings', {
         preserveScroll: true,
-        onSuccess: () => mappingForm.reset(),
+        onSuccess: () => {
+            mappingForm.reset();
+            stepSaved('mapping');
+        },
     });
 };
 </script>
@@ -241,22 +304,78 @@ const submitMapping = () => {
 <template>
     <section
         v-if="referenceData.canManage"
-        class="rounded-xl border bg-card p-4"
+        class="grid content-start gap-x-6 rounded-[26px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04] lg:grid-cols-[260px_minmax(0,1fr)] lg:[&>form]:col-start-2"
+        data-testid="setup-steps"
     >
-        <h2 class="text-sm font-semibold">Stock Setup</h2>
-        <p class="mt-1 text-xs text-muted-foreground">
-            Create the reference data a branch needs before Dispensary can hand
-            out a Medicine.
-        </p>
-        <OperationalTabs
-            class="mt-3"
-            :model-value="activeSection"
-            label="Stock setup section"
-            :tabs="sections"
-            @update:model-value="
-                (value) => (activeSection = value as SectionValue)
-            "
-        />
+        <nav aria-labelledby="stock-setup-title" class="min-w-0 lg:row-span-4">
+            <h2
+                id="stock-setup-title"
+                class="text-[17px] font-semibold tracking-tight"
+            >
+                Add a new medicine to stock
+            </h2>
+            <p class="mt-1 text-[13px] text-muted-foreground">
+                Go down the steps in order. Skip any that already exist.
+            </p>
+            <ol
+                class="mt-3 flex flex-col gap-0.5 rounded-[22px] bg-card-quiet p-1.5"
+            >
+                <li v-for="(step, index) in sections" :key="step.value">
+                    <button
+                        type="button"
+                        class="flex min-h-11 w-full items-center gap-2.5 rounded-[14px] px-2.5 py-2 text-left text-sm transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        :class="
+                            activeSection === step.value ? 'row-chosen' : ''
+                        "
+                        :aria-current="
+                            activeSection === step.value ? 'step' : undefined
+                        "
+                        @click="activeSection = step.value"
+                    >
+                        <span
+                            class="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+                            :class="
+                                savedSteps.has(step.value)
+                                    ? 'bg-primary text-primary-foreground'
+                                    : activeSection === step.value
+                                      ? 'bg-info-wash text-info ring-1 ring-info/40'
+                                      : 'bg-muted text-muted-foreground'
+                            "
+                            aria-hidden="true"
+                            ><Check
+                                v-if="savedSteps.has(step.value)"
+                                class="size-3.5"
+                            /><template v-else>{{ index + 1 }}</template></span
+                        >
+                        <span class="min-w-0 flex-1 break-words"
+                            >{{ step.label
+                            }}<span
+                                v-if="savedSteps.has(step.value)"
+                                class="sr-only"
+                                >, saved</span
+                            ></span
+                        >
+                    </button>
+                </li>
+            </ol>
+            <p class="mt-3 text-[13px] text-muted-foreground">
+                Adding many at once? The
+                <a
+                    href="/inventory/opening-import"
+                    class="text-primary underline-offset-4 hover:underline"
+                    >opening stock import</a
+                >
+                takes a file.
+            </p>
+        </nav>
+        <div class="mt-4 min-w-0 border-t pt-4 lg:mt-0 lg:border-t-0 lg:pt-0">
+            <h3 class="text-[15px] font-semibold">
+                Step {{ activeIndex + 1 }} · {{ activeStep.label }}
+            </h3>
+            <p class="mt-1 text-[13px] text-muted-foreground">
+                {{ activeStep.hint }}
+            </p>
+        </div>
 
         <form
             v-if="activeSection === 'opening_balance'"
@@ -332,7 +451,7 @@ const submitMapping = () => {
                     type="submit"
                     size="sm"
                     :disabled="openingBalanceForm.processing"
-                    >Record Opening Balance</Button
+                    >Save starting quantity</Button
                 >
                 <InputError :message="openingBalanceError" />
             </div>
@@ -372,7 +491,7 @@ const submitMapping = () => {
             </label>
             <div class="md:col-span-2">
                 <Button type="submit" size="sm" :disabled="itemForm.processing"
-                    >Create Inventory Item</Button
+                    >Save item</Button
                 >
             </div>
         </form>
@@ -438,7 +557,7 @@ const submitMapping = () => {
             </label>
             <div class="md:col-span-2">
                 <Button type="submit" size="sm" :disabled="skuForm.processing"
-                    >Create Inventory SKU</Button
+                    >Save pack size</Button
                 >
             </div>
         </form>
@@ -511,7 +630,7 @@ const submitMapping = () => {
                     type="submit"
                     size="sm"
                     :disabled="locationForm.processing"
-                    >Create Inventory Location</Button
+                    >Save place</Button
                 >
             </div>
         </form>
@@ -545,7 +664,7 @@ const submitMapping = () => {
             </label>
             <div class="md:col-span-2">
                 <Button type="submit" size="sm" :disabled="batchForm.processing"
-                    >Create Inventory Batch</Button
+                    >Save batch</Button
                 >
             </div>
         </form>
@@ -576,9 +695,29 @@ const submitMapping = () => {
                     type="submit"
                     size="sm"
                     :disabled="mappingForm.processing"
-                    >Link Medicine to SKU</Button
+                    >Link medicine</Button
                 >
             </div>
         </form>
+        <div
+            class="mt-4 flex items-center justify-between gap-2 border-t pt-3 lg:col-start-2"
+        >
+            <Button
+                v-if="activeIndex > 0"
+                type="button"
+                variant="ghost"
+                class="min-h-11 rounded-full lg:min-h-9"
+                @click="goToStep(-1)"
+                >Back</Button
+            ><span v-else />
+            <Button
+                v-if="activeIndex < sections.length - 1"
+                type="button"
+                variant="outline"
+                class="min-h-11 rounded-full lg:min-h-9"
+                @click="goToStep(1)"
+                >Skip to the next step</Button
+            >
+        </div>
     </section>
 </template>

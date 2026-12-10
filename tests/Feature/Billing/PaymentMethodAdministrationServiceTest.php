@@ -126,6 +126,9 @@ class PaymentMethodAdministrationServiceTest extends BillingTestCase
             'code' => 'CASH',
             'name' => 'Cash',
             'requiresReference' => false,
+            // Page review 34: Billing asks Cash or Non-cash first. A new method stays non-cash until it is marked as cash,
+            // the same rule the cash closing uses.
+            'cash' => false,
         ]], $directory->detail($ca, $visit)['methods']);
 
         $foreignFinance = $this->actor('finance_officer', $this->foreignBranch());

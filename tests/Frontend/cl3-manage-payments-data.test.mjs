@@ -11,14 +11,14 @@ const list = read('resources/js/components/billing/InvoiceActivityList.vue');
 test('the Manage payments strip adds posted and reversed receipts and counts the refunds this person may decide', () => {
     assert.match(
         workspace,
-        /v-if="manage && billing\.invoice"\s+class="grid grid-cols-2 gap-2 sm:grid-cols-4"\s+data-testid="manage-strip"/,
+        /v-if="billing\.invoice"\s+class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4"\s+data-testid="manage-strip"/,
     );
     assert.match(workspace, /receivedSen: sum\('posted'\)/);
     assert.match(workspace, /reversedSen: sum\('reversed'\)/);
     assert.match(workspace, /refund\.state === 'waiting' && refund\.canDecide/);
     assert.match(
         workspace,
-        /dueNowSen: props\.billing\.invoice\?\.state\.due_now \?\? 0/,
+        /totalSen: props\.billing\.invoice\?\.state\.total \?\? 0/,
     );
 });
 

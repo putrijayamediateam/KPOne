@@ -37,7 +37,10 @@ test('a clean form adopts medicines, services and lock_version together, in one 
     const fn = source.match(
         /const adoptLatestRecord = \(\) => \{([\s\S]*?)\n\};/,
     );
-    assert.ok(fn, 'No single adoptLatestRecord()-style resync function was found.');
+    assert.ok(
+        fn,
+        'No single adoptLatestRecord()-style resync function was found.',
+    );
     const body = fn[1];
     assert.match(
         body,
@@ -102,9 +105,7 @@ test('shows a visible drift warning with an explicit reload action, not a silent
 });
 
 test('the drift banner text is English, consistent with the rest of this screen', () => {
-    const banner = source.match(
-        /v-if="recordDrifted"[\s\S]*?<\/div>/,
-    );
+    const banner = source.match(/v-if="recordDrifted"[\s\S]*?<\/div>/);
     assert.ok(banner, 'Could not locate the drift banner markup.');
     assert.match(banner[0], /Treatment Plan has changed elsewhere/);
     assert.match(banner[0], />\s*Reload\s*</);
@@ -112,7 +113,10 @@ test('the drift banner text is English, consistent with the rest of this screen'
 
 test('Registration/Show.vue was left untouched by this fix', () => {
     const registrationShow = readFileSync(
-        new URL('../../resources/js/pages/Registration/Show.vue', import.meta.url),
+        new URL(
+            '../../resources/js/pages/Registration/Show.vue',
+            import.meta.url,
+        ),
         'utf8',
     );
     assert.doesNotMatch(

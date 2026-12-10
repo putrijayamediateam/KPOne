@@ -4,6 +4,7 @@ import {
     BellRing,
     CheckCircle2,
     Clock3,
+    Navigation,
     RefreshCw,
     ShieldAlert,
     Volume2,
@@ -57,6 +58,15 @@ const terminal = computed(
             ['serving', 'removed'].includes(props.status.queueState ?? '')),
 );
 const steps = ['Dihantar', 'Disemak', 'Disahkan', 'Dipanggil'];
+// The ticket's pill names the current step; a rejected or expired request gets the warning icon instead.
+const stepPill = computed(() =>
+    ['pending', 'under_review', 'accepted'].includes(props.status.state)
+        ? steps[currentStep.value]
+        : null,
+);
+const currentBranch = computed(() =>
+    props.status.branches.find((branch) => branch.current),
+);
 const currentStep = computed(() => {
     if (called.value) {
         return 3;
@@ -207,11 +217,15 @@ const refresh = () => {
     });
 };
 onMounted(() => {
+    document.documentElement.classList.add('kp-patient');
+
     if (!terminal.value) {
         timer = window.setInterval(refresh, 10_000);
     }
 });
 onBeforeUnmount(() => {
+    document.documentElement.classList.remove('kp-patient');
+
     if (timer) {
         window.clearInterval(timer);
     }
@@ -222,11 +236,14 @@ onBeforeUnmount(() => {
     <Head title="Status pendaftaran"
         ><meta name="referrer" content="no-referrer"
     /></Head>
+    <!-- Page review (owner, 7 Dec 2026, option C): the status page is the patient's home after sending the form, in
+         the same light look as the form: a pink band behind the header, a ticket card and big action tiles. It shows
+         only what this page already receives. -->
     <main
-        class="mx-auto grid min-h-svh w-full max-w-[420px] grid-cols-1 content-center px-4 py-6"
+        class="kp-patient mx-auto grid min-h-svh w-full max-w-[440px] grid-cols-1 content-start px-4 pt-5 pb-8"
         lang="ms"
     >
-        <section class="flex w-full min-w-0 flex-col gap-3">
+        <section class="flex w-full min-w-0 flex-col gap-4">
             <p
                 class="sr-only"
                 role="status"
@@ -236,21 +253,19 @@ onBeforeUnmount(() => {
             >
                 {{ announced }}
             </p>
-            <header class="flex items-center gap-2.5 px-1 py-1">
+            <header class="flex items-center gap-3 px-1 text-white">
                 <img
                     src="/kp-mark.png"
                     alt="Klinik Putrijaya"
-                    class="size-11 object-contain"
+                    class="size-12 rounded-2xl bg-white object-contain p-1.5 shadow-[var(--shadow-tile)]"
                 />
                 <div>
-                    <p class="text-sm font-semibold text-foreground">
-                        KPOne · Klinik Putrijaya
-                    </p>
-                    <p class="text-sm text-muted-foreground">
+                    <p class="text-base font-bold">Klinik Putrijaya</p>
+                    <p class="text-sm font-medium">
                         {{ status.branch }}
                     </p>
                     <p
-                        class="text-xs text-muted-foreground tabular-nums"
+                        class="text-xs tabular-nums"
                         data-testid="status-updated"
                     >
                         Dikemas kini {{ updatedLabel }}
@@ -259,11 +274,11 @@ onBeforeUnmount(() => {
             </header>
             <div
                 v-if="called"
-                class="flex items-center gap-3 rounded-[14px] border border-success/25 bg-success-wash p-4 text-success"
+                class="flex items-center gap-3 rounded-3xl bg-success p-5 text-white shadow-card"
                 role="alert"
             >
-                <BellRing class="size-7 shrink-0 animate-pulse" />
-                <p class="font-semibold">
+                <BellRing class="size-8 shrink-0 animate-pulse" />
+                <p class="text-lg font-bold">
                     {{
                         medicineOnly
                             ? 'Giliran anda! Sila ke kaunter farmasi.'
@@ -272,81 +287,89 @@ onBeforeUnmount(() => {
                 </p>
             </div>
             <div
-                class="space-y-3 rounded-[14px] border bg-card px-[18px] py-[22px] text-center shadow-card"
+                class="overflow-hidden rounded-3xl border border-border/60 bg-card text-center shadow-card"
             >
-                <div
-                    class="mx-auto grid size-16 place-items-center rounded-full"
-                    :class="
-                        status.state === 'accepted'
-                            ? 'bg-emerald-100 text-emerald-700'
-                            : status.state === 'rejected' ||
-                                status.state === 'expired'
-                              ? 'bg-amber-100 text-amber-700'
-                              : 'bg-primary/10 text-primary'
-                    "
-                >
-                    <CheckCircle2
-                        v-if="status.state === 'accepted'"
-                        class="size-8"
-                    />
-                    <ShieldAlert
-                        v-else-if="
-                            status.state === 'rejected' ||
-                            status.state === 'expired'
+                <div class="space-y-3 px-5 pt-5 pb-6">
+                    <span
+                        v-if="stepPill"
+                        class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold"
+                        :class="
+                            status.state === 'accepted'
+                                ? 'bg-success-wash text-success'
+                                : 'bg-card-quiet text-foreground'
                         "
-                        class="size-8"
-                    />
-                    <Clock3 v-else class="size-8" />
-                </div>
-                <div v-if="status.queueNumber" class="space-y-1">
-                    <p
-                        v-if="status.firstName"
-                        class="text-lg font-semibold text-zinc-800 dark:text-zinc-100"
+                        ><CheckCircle2
+                            v-if="status.state === 'accepted'"
+                            class="size-3.5"
+                            aria-hidden="true"
+                        /><Clock3
+                            v-else
+                            class="size-3.5"
+                            aria-hidden="true"
+                        />{{ stepPill }}</span
                     >
-                        {{ status.firstName }}
-                    </p>
-                    <p class="text-sm font-medium text-muted-foreground">
-                        Nombor queue anda
-                    </p>
-                    <p
-                        class="text-6xl font-bold tracking-tight text-emerald-700"
+                    <div
+                        v-else
+                        class="mx-auto grid size-16 place-items-center rounded-full bg-warning-wash text-warning"
                     >
-                        {{ status.queueNumber }}
+                        <ShieldAlert class="size-8" />
+                    </div>
+                    <div v-if="status.queueNumber" class="space-y-1">
+                        <p
+                            v-if="status.firstName"
+                            class="text-xl font-bold text-foreground"
+                        >
+                            Hai, {{ status.firstName }}
+                        </p>
+                        <p class="text-sm font-medium text-muted-foreground">
+                            Nombor giliran anda
+                        </p>
+                        <p
+                            class="text-7xl font-extrabold tracking-tight text-primary tabular-nums"
+                        >
+                            {{ status.queueNumber }}
+                        </p>
+                    </div>
+                    <h1 v-else class="text-2xl font-bold tracking-tight">
+                        Status pendaftaran
+                    </h1>
+                    <p class="mx-auto max-w-sm leading-7 text-muted-foreground">
+                        {{ status.message }}
                     </p>
                 </div>
-                <h1 v-else class="text-2xl font-semibold">
-                    Status pendaftaran
-                </h1>
-                <p class="mx-auto max-w-sm leading-7 text-muted-foreground">
-                    {{ status.message }}
-                </p>
-            </div>
-            <div
-                v-if="status.ahead !== null"
-                class="rounded-[14px] border bg-card px-4 py-3.5 text-center shadow-card"
-            >
-                <p class="text-sm text-muted-foreground">
-                    <template v-if="status.ahead > 0"
-                        >Pesakit di hadapan anda:
-                        <strong>{{ status.ahead }}</strong></template
-                    ><template v-else>Anda seterusnya dalam giliran.</template>
-                </p>
-                <p
-                    v-if="status.waitRange"
-                    class="mt-1 text-sm text-muted-foreground"
+                <div
+                    v-if="status.ahead !== null"
+                    class="border-t-2 border-dashed border-border bg-card-quiet px-5 py-4"
                 >
-                    Anggaran masa menunggu: kira-kira
-                    <strong
-                        >{{ status.waitRange.minMinutes }}–{{
-                            status.waitRange.maxMinutes
-                        }}
-                        minit</strong
+                    <p class="text-sm text-muted-foreground">
+                        <template v-if="status.ahead > 0"
+                            >Pesakit di hadapan anda:
+                            <strong class="text-lg text-foreground">{{
+                                status.ahead
+                            }}</strong></template
+                        ><template v-else
+                            ><strong class="text-foreground"
+                                >Anda seterusnya dalam giliran.</strong
+                            ></template
+                        >
+                    </p>
+                    <p
+                        v-if="status.waitRange"
+                        class="mt-1 text-sm text-muted-foreground"
                     >
-                    <span class="block text-xs text-muted-foreground"
-                        >Anggaran berdasarkan purata terkini, bukan
-                        jaminan.</span
-                    >
-                </p>
+                        Anggaran masa menunggu: kira-kira
+                        <strong class="text-foreground"
+                            >{{ status.waitRange.minMinutes }}–{{
+                                status.waitRange.maxMinutes
+                            }}
+                            minit</strong
+                        >
+                        <span class="block text-xs text-muted-foreground"
+                            >Anggaran berdasarkan purata terkini, bukan
+                            jaminan.</span
+                        >
+                    </p>
+                </div>
             </div>
             <ol
                 v-if="
@@ -360,21 +383,17 @@ onBeforeUnmount(() => {
                 <li
                     v-for="(label, i) in steps"
                     :key="label"
-                    class="space-y-1"
+                    class="space-y-1.5"
                     :aria-current="i === currentStep ? 'step' : undefined"
                 >
                     <span
-                        class="mx-auto block h-1.5 rounded-full"
-                        :class="
-                            i <= currentStep
-                                ? 'bg-emerald-500'
-                                : 'bg-zinc-200 dark:bg-zinc-700'
-                        "
+                        class="mx-auto block h-2 rounded-full"
+                        :class="i <= currentStep ? 'bg-primary' : 'bg-muted'"
                     ></span>
                     <span
                         :class="
                             i === currentStep
-                                ? 'font-semibold text-zinc-900 dark:text-zinc-100'
+                                ? 'font-bold text-foreground'
                                 : 'text-muted-foreground'
                         "
                         >{{ label
@@ -384,36 +403,47 @@ onBeforeUnmount(() => {
                     >
                 </li>
             </ol>
-            <button
-                v-if="status.state === 'accepted' && !terminal && !soundOn"
-                type="button"
-                class="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary font-semibold text-primary-foreground"
-                @click="enableSound"
-            >
-                <Volume2 class="size-5" />Aktifkan bunyi pemberitahuan
-            </button>
-            <button
-                v-if="!terminal"
-                type="button"
-                class="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-muted font-semibold"
-                :disabled="refreshing"
-                @click="refresh"
-            >
-                <RefreshCw
-                    class="size-5"
-                    :class="{ 'animate-spin': refreshing }"
-                />Semak status
-            </button>
+            <div class="grid auto-cols-fr grid-flow-col gap-3">
+                <button
+                    v-if="status.state === 'accepted' && !terminal && !soundOn"
+                    type="button"
+                    class="kp-tile kp-tile-primary"
+                    @click="enableSound"
+                >
+                    <Volume2 class="size-6" />Aktifkan bunyi pemberitahuan
+                </button>
+                <button
+                    v-if="!terminal"
+                    type="button"
+                    class="kp-tile"
+                    :disabled="refreshing"
+                    @click="refresh"
+                >
+                    <RefreshCw
+                        class="size-6"
+                        :class="{ 'animate-spin': refreshing }"
+                    />Semak status
+                </button>
+                <a
+                    v-if="currentBranch?.mapUrl"
+                    :href="currentBranch.mapUrl"
+                    :aria-label="`Arah ke ${currentBranch.name} (tab baharu)`"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="kp-tile"
+                    ><Navigation class="size-6" />Arah ke klinik</a
+                >
+            </div>
             <section
                 v-if="status.branches.length > 1"
-                class="space-y-2 rounded-[14px] border bg-card px-3.5 pt-3.5 pb-2 shadow-card"
+                class="space-y-3 rounded-3xl border border-border/60 bg-card p-4 shadow-card"
                 aria-label="Cawangan lain"
             >
-                <h2 class="text-sm font-semibold">Cawangan Klinik Putrijaya</h2>
+                <h2 class="text-base font-bold">Cawangan Klinik Putrijaya</h2>
                 <button
                     v-if="!patientLocation"
                     type="button"
-                    class="flex min-h-11 w-full items-center justify-center rounded-xl border border-input font-semibold text-foreground"
+                    class="flex min-h-12 w-full items-center justify-center rounded-2xl border border-input font-bold text-foreground"
                     :disabled="locating"
                     @click="findNearbyBranches"
                 >
@@ -432,7 +462,7 @@ onBeforeUnmount(() => {
                 </p>
                 <p
                     v-if="patientLocation && nearestBranch"
-                    class="text-sm font-medium text-emerald-700"
+                    class="text-sm font-medium text-success"
                 >
                     Cawangan paling dekat: {{ nearestBranch }}
                 </p>
@@ -440,9 +470,11 @@ onBeforeUnmount(() => {
                     <li
                         v-for="branch in sortedBranches"
                         :key="branch.name"
-                        class="flex items-center justify-between gap-3 rounded-xl border p-3 text-sm"
+                        class="flex items-center justify-between gap-3 rounded-2xl border p-3 text-sm"
                         :class="
-                            branch.current ? 'border-primary bg-primary/10' : ''
+                            branch.current
+                                ? 'border-2 border-primary bg-card'
+                                : 'bg-card-quiet'
                         "
                     >
                         <div class="min-w-0">
@@ -450,13 +482,13 @@ onBeforeUnmount(() => {
                                 {{ branch.name
                                 }}<span
                                     v-if="branch.current"
-                                    class="ml-2 text-xs text-primary"
+                                    class="ml-2 text-xs text-muted-foreground"
                                     >Cawangan anda</span
                                 >
                             </p>
                             <p
                                 v-if="branch.distance !== null"
-                                class="text-xs font-medium text-emerald-700"
+                                class="text-xs font-medium text-success"
                             >
                                 Kira-kira
                                 {{ formatDistance(branch.distance) }}
@@ -474,7 +506,7 @@ onBeforeUnmount(() => {
                                 :aria-label="`Buka peta ${branch.name} (tab baharu)`"
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                class="text-xs font-medium text-primary underline"
+                                class="text-xs font-medium text-foreground underline underline-offset-4"
                                 >Buka peta</a
                             >
                         </div>

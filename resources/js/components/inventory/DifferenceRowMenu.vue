@@ -2,6 +2,7 @@
 /**
  * STK-45: the row menu for one balance. With a live count open the item reads "Add to the open count", so a chip and a
  * menu item never seem to do the same thing (Daniel). The trigger is 44 px below 1024 px.
+ * Page 46: a page may add its own items through the default slot; without a difference only those show.
  */
 import { MoreHorizontal } from '@lucide/vue';
 import { ref } from 'vue';
@@ -13,7 +14,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import type { DifferenceState } from './ReportDifferenceSheet.vue';
 
-defineProps<{ difference: DifferenceState; label: string }>();
+defineProps<{ difference?: DifferenceState; label: string }>();
 const emit = defineEmits<{ report: [trigger: HTMLElement | null] }>();
 const trigger = ref<{ $el?: HTMLElement } | HTMLElement | null>(null);
 
@@ -38,11 +39,13 @@ function element(): HTMLElement | null {
             </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+            <slot />
             <DropdownMenuItem
+                v-if="difference"
                 class="max-lg:min-h-11"
                 @select="emit('report', element())"
                 >{{
-                    difference.openCount
+                    difference?.openCount
                         ? 'Add to the open count'
                         : 'Report a difference'
                 }}</DropdownMenuItem

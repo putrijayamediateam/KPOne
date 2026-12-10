@@ -105,7 +105,8 @@ test('REG-2: the public QR form shows the English phone message but keeps its ow
     assert.ok(!intake.includes('Nombor telefon diperlukan.'));
     // Owner's QR wording is unchanged.
     assert.ok(intake.includes("doctor_illness: 'Jumpa doktor / sakit'"));
-    assert.ok(form.includes('Jumpa doktor / sakit'));
+    // Page review (7 Dec 2026): the form's purpose chips read the same shared labels.
+    assert.ok(form.includes('Object.entries(PURPOSE_LABELS)'));
     assert.ok(
         contact.includes(
             "address_line_1: ['Address line 1', 'Alamat baris 1']",

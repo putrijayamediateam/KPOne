@@ -32,7 +32,7 @@ const changeBranch = (value: unknown) => {
         class="px-2 pb-3 group-data-[collapsible=icon]:hidden"
     >
         <span
-            class="mb-1.5 block px-1 text-[11px] font-medium tracking-[0.08em] text-sidebar-foreground/50 uppercase"
+            class="mb-1.5 block px-1 text-[13px] font-medium text-sidebar-foreground/70"
         >
             Branch
         </span>

@@ -12,17 +12,21 @@ test('AUTO-1: Register Visit offers Auto only when the server says it is availab
         page,
         /const autoAssign = computed\(\(\) => props\.options\.autoAssign\?\.available === true\)/,
     );
+    // Clean Look port (owner, 4 Dec 2026): the doctor select became the demo's doctor cards (name, note, chip).
+    assert.match(page, /name: autoAssign\.value \? 'Auto' : 'No doctor'/);
+    assert.match(page, /autoCannotChoose\.value \? 'No doctor available now'/);
     assert.match(
         page,
-        /'Auto \(no doctor available now\)' : 'Auto \(recommended\)' : 'No doctor'/,
+        /chip: autoAssign\.value && !autoCannotChoose\.value \? 'Recommended'/,
     );
     // Free or busy and how many wait; nothing about sales.
     assert.match(
         page,
-        /doctor\.free \? 'Free' : `Busy, \$\{doctor\.waiting \?\? 0\} waiting`/,
+        /doctor\.free \? 'Free now' : `\$\{doctor\.waiting \?\? 0\} waiting`/,
     );
+    assert.match(page, /doctor\.free \? 'Free' : 'Busy'/);
     const block = page.slice(
-        page.indexOf('const doctorOptions = computed'),
+        page.indexOf('const doctorCards = computed'),
         page.indexOf('const panelOptions'),
     );
     assert.doesNotMatch(block, /sales|target|percent|progress/i);
@@ -57,12 +61,12 @@ test('AUTO-1: the reason is asked only for a doctor other than the one Auto woul
     );
     assert.match(page, /Auto would pick \{\{ recommended\.name \}\}\./);
     assert.match(page, /Pick a reason to continue\./);
-    // The reason sits inside the same wrapper as the Doctor select, not as a separate grid cell.
+    // The reason sits right under the doctor cards, in the same wrapper; Visit reasons come first, as in the demo.
     assert.ok(
-        page.indexOf('for="assigned-doctor"') <
-            page.indexOf('id="doctor-override-reason"') &&
-            page.indexOf('id="doctor-override-reason"') <
-                page.indexOf('<VisitReasonPicker'),
+        page.indexOf('<VisitReasonPicker') <
+            page.indexOf('id="assigned-doctor-label"') &&
+            page.indexOf('id="assigned-doctor-label"') <
+                page.indexOf('id="doctor-override-reason"'),
     );
     assert.match(page, /This doctor has no room today/);
     assert.match(

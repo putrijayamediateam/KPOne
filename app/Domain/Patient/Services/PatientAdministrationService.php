@@ -33,10 +33,13 @@ class PatientAdministrationService
         private AuditRecorder $audit,
     ) {}
 
-    /** @param array<string, mixed> $attributes */
-    public function create(User $actor, array $attributes): Patient
+    /**
+     * @param  array<string, mixed>  $attributes
+     * @param  bool  $requireEmergencyContact  the staff Create patient screen requires one (page review, 4 Dec 2026)
+     */
+    public function create(User $actor, array $attributes, bool $requireEmergencyContact = false): Patient
     {
-        return DB::transaction(function () use ($actor, $attributes): Patient {
+        return DB::transaction(function () use ($actor, $attributes, $requireEmergencyContact): Patient {
             app(RegistrationSettingsService::class)->validateNewPatient($attributes, app(RegistrationSettingsService::class)->policy($actor->organisation_id));
             $adult = app(PatientAdultConfirmationService::class);
             if ($adult->required($attributes)) {
@@ -56,7 +59,7 @@ class PatientAdministrationService
                 }
             }
 
-            return $this->createUsingPolicy($actor, $attributes, app(RegistrationSettingsService::class)->policy($actor->organisation_id));
+            return $this->createUsingPolicy($actor, $attributes, app(RegistrationSettingsService::class)->policy($actor->organisation_id), requireEmergencyContact: $requireEmergencyContact);
         });
     }
 
@@ -77,7 +80,7 @@ class PatientAdministrationService
     /** @param array<string,mixed> $attributes
      * @param  array{requireDateOfBirth:bool,requireNationality:bool,requireEmail:bool,requireAddress:bool,lockVersion:int}  $policy
      */
-    private function createUsingPolicy(User $actor, array $attributes, array $policy, bool $staff = true): Patient
+    private function createUsingPolicy(User $actor, array $attributes, array $policy, bool $staff = true, bool $requireEmergencyContact = false): Patient
     {
         Gate::forUser($actor)->authorize('create', Patient::class);
         app(RegistrationSettingsService::class)->validateNewPatient($attributes, $policy);
@@ -86,6 +89,7 @@ class PatientAdministrationService
         (new PatientPhoneNormalizer)->normalize($attributes['mobile_phone'] ?? null, $attributes['phone_country'] ?? 'MY', required: ! $guardianService->minor($attributes['date_of_birth'] ?? null, $actor));
         $normalized = $this->validatePatient($this->identity->normalizePatient($attributes));
         $identifiers = $this->normalizeIdentifierList($attributes['identifiers'] ?? []);
+        $emergency = app(PatientEmergencyContact::class)->normalize($attributes, $requireEmergencyContact) ?? [];
 
         if ($this->identity->possibleDuplicates($actor->organisation_id, $normalized)->isNotEmpty()
             && ! ($attributes['duplicate_override'] ?? false)) {
@@ -95,7 +99,7 @@ class PatientAdministrationService
         }
 
         try {
-            return DB::transaction(function () use ($actor, $normalized, $identifiers, $attributes, $guardian, $staff): Patient {
+            return DB::transaction(function () use ($actor, $normalized, $identifiers, $attributes, $guardian, $staff, $emergency): Patient {
                 if ($guardian) {
                     $actor = app(PatientGuardianService::class)->authority($actor, $attributes, 'patients.create.organisation');
                 }
@@ -104,6 +108,7 @@ class PatientAdministrationService
                     'organisation_id' => $actor->organisation_id,
                     'patient_number' => $this->numbers->next($actor->organisation),
                     ...Arr::only($normalized, [...self::DEMOGRAPHIC_FIELDS, ...self::CONTACT_FIELDS, ...self::ADDRESS_FIELDS, 'search_name']),
+                    ...$emergency,
                     'created_by_user_id' => $actor->id,
                     'updated_by_user_id' => $actor->id,
                     'lock_version' => 1,
@@ -168,8 +173,9 @@ class PatientAdministrationService
         }
         $expectedVersion = (int) ($attributes['lock_version'] ?? 0);
         $guardianChange = app(PatientGuardianService::class)->validate($actor, $attributes, $patient);
+        $emergency = app(PatientEmergencyContact::class)->normalize($attributes, false, $patient) ?? [];
 
-        return DB::transaction(function () use ($patient, $actor, $normalized, $expectedVersion, $attributes, $guardianChange): Patient {
+        return DB::transaction(function () use ($patient, $actor, $normalized, $expectedVersion, $attributes, $guardianChange, $emergency): Patient {
             $adult = app(PatientAdultConfirmationService::class);
             if ($adult->required($attributes, $patient)) {
                 $actor = $adult->authority($actor, $attributes, true);
@@ -196,17 +202,23 @@ class PatientAdministrationService
             $confirmationRequired = $adult->required($attributes, $locked);
             $adult->validate($attributes, $confirmationRequired, app(RegistrationSettingsService::class)->policy($actor->organisation_id)['requireDateOfBirth']);
             $guardian = app(PatientGuardianService::class)->validate($actor, $attributes, $locked);
-            $before = $locked->only([...self::DEMOGRAPHIC_FIELDS, ...self::CONTACT_FIELDS, ...self::ADDRESS_FIELDS]);
+            if ($emergency !== [] && $locked->emergency_contact_name !== null && $emergency['emergency_contact_name'] === null) {
+                // A contact saved by someone else since this form opened may not be cleared by it.
+                throw ValidationException::withMessages(['emergency_contact_name' => 'Enter the emergency contact name.']);
+            }
+            $before = $locked->only([...self::DEMOGRAPHIC_FIELDS, ...self::CONTACT_FIELDS, ...self::ADDRESS_FIELDS, ...PatientEmergencyContact::FIELDS]);
             $locked->forceFill([
                 ...Arr::only($normalized, [...self::DEMOGRAPHIC_FIELDS, ...self::CONTACT_FIELDS, ...self::ADDRESS_FIELDS, 'search_name']),
+                ...$emergency,
                 'updated_by_user_id' => $actor->id,
                 'lock_version' => $locked->lock_version + 1,
             ])->save();
-            $after = $locked->only([...self::DEMOGRAPHIC_FIELDS, ...self::CONTACT_FIELDS, ...self::ADDRESS_FIELDS]);
+            $after = $locked->only([...self::DEMOGRAPHIC_FIELDS, ...self::CONTACT_FIELDS, ...self::ADDRESS_FIELDS, ...PatientEmergencyContact::FIELDS]);
 
             $this->auditChangedGroup($locked, $actor, 'patient.demographics.updated', self::DEMOGRAPHIC_FIELDS, $before, $after);
             $this->auditChangedGroup($locked, $actor, 'patient.contact.updated', self::CONTACT_FIELDS, $before, $after);
             $this->auditChangedGroup($locked, $actor, 'patient.address.updated', self::ADDRESS_FIELDS, $before, $after);
+            $this->auditChangedGroup($locked, $actor, 'patient.emergency_contact.updated', PatientEmergencyContact::FIELDS, $before, $after);
 
             if ($confirmationRequired) {
                 $adult->record($actor, $locked, $attributes, true);

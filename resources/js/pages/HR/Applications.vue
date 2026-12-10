@@ -2,15 +2,24 @@
 // HR-13 /hr/applications (Director, HR Manager): applications from the public form, the open positions and the
 // retention. HR-PLAN 15.2, with HR-17a's position types, form answers, phone screening and call checklist (HR-PLAN 19). Every CV open is recorded by the server before any byte is sent.
 import { Head, Link } from '@inertiajs/vue3';
-import { ChevronRight, TriangleAlert } from '@lucide/vue';
+import { ChevronDown, ChevronRight, TriangleAlert } from '@lucide/vue';
+import { computed } from 'vue';
 import FileChooseButton from '@/components/catalogue/FileChooseButton.vue';
+import HrHubTabs from '@/components/hr/HrHubTabs.vue';
 import MaskedValue from '@/components/hr/records/MaskedValue.vue';
 import SyntheticNote from '@/components/hr/records/SyntheticNote.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
+import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
 import {
     Sheet,
@@ -19,8 +28,10 @@ import {
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/sheet';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState, ErrorState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
+import { Switch } from '@/components/ui/switch';
 
 import { useApplicationsPage } from '@/composables/hr/useApplicationsPage';
 import type { ApplicationsPageProps } from '@/composables/hr/useApplicationsPage';
@@ -102,23 +113,146 @@ const {
     removeDocumentProcessing,
     removeDocument,
 } = useApplicationsPage(props);
+
+// Page 101 C (owner, 9 Dec 2026): hero figures and the section counts come from what the page already loads.
+const openApplications = computed(() =>
+    props.applications.positions.reduce(
+        (total, p) => total + p.openApplications,
+        0,
+    ),
+);
+const openPositions = computed(
+    () => props.applications.positions.filter((p) => p.isOpen).length,
+);
+const tabCount = (value: string): number | null =>
+    value === 'applications'
+        ? openApplications.value
+        : value === 'pool'
+          ? props.applications.pool.members.length
+          : value === 'positions'
+            ? openPositions.value
+            : null;
+const heroTiles = computed(() => [
+    { label: 'Needs you', value: needsYouCount.value },
+    {
+        label: 'Interviews today',
+        value: props.applications.needsYou.today.count,
+    },
+    { label: 'New', value: props.applications.needsYou.new.count },
+    { label: 'Open positions', value: openPositions.value },
+]);
+// Side panels, option A (owner, 9 Dec 2026): the Open shifts style, a blue band, soft groups and the step's actions
+// fixed at the bottom.
+const APP_BAND =
+    'rounded-[20px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] px-4 py-3.5 text-white dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]';
+const APP_CHIP = 'rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]';
+const APP_GROUP = 'flex flex-col gap-3 rounded-[18px] bg-muted/50 px-4 py-3';
+const APP_FOOT =
+    'sticky bottom-0 z-10 mt-auto flex gap-2 border-t bg-background px-4 py-3';
+const appPill = (on: boolean) =>
+    on
+        ? 'bg-card text-foreground shadow-card hover:bg-card hover:text-foreground'
+        : 'text-muted-foreground';
+const closingSteps = ['not_taken_forward', 'withdrawn', 'passed', 'failed'];
+// The forward step is the main button; closing steps sit under More. Two or fewer closing steps show as buttons.
+const footSteps = computed(() => {
+    const steps = moveSteps.value;
+    const screeningNow = viewing.value?.status === 'phone_screening';
+    const main = screeningNow
+        ? undefined
+        : steps.find(
+              (s) =>
+                  !closingSteps.includes(s.value) && !arrangedOutside(s.value),
+          );
+    const rest = steps.filter((s) => s !== main);
+    const direct = !main && !screeningNow && rest.length <= 2;
+
+    return { main, rest: direct ? [] : rest, direct: direct ? rest : [] };
+});
+const positionChips = computed(() =>
+    [
+        props.applications.options.types.find(
+            (t) => t.value === positionForm.type,
+        )?.label ?? '',
+        branchOptions.value.find(
+            (b) => String(b.value) === positionForm.branchId,
+        )?.label ?? '',
+        positionForm.isOpen ? 'Shows on the public form' : 'Closed',
+    ].filter(Boolean),
+);
+const HERO =
+    'relative flex flex-col gap-5 overflow-clip rounded-[26px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] p-5 text-white shadow-card lg:flex-row lg:items-center lg:gap-6 lg:p-6 dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]';
+const HERO_TILE =
+    'relative flex min-w-0 flex-col rounded-[18px] bg-white/[0.14] px-4 py-3 lg:min-w-32';
+
+// Owner, 9 Dec 2026: a row opens its record from anywhere in the row (as useRowLink does); this one opens the drawer.
+const openFromRow = (
+    event: MouseEvent,
+    row: Parameters<typeof openApplication>[0],
+) => {
+    if (
+        (event.target as HTMLElement | null)?.closest(
+            'a, button, input, select, textarea, label, summary, [role="button"]',
+        )
+    ) {
+        return;
+    }
+
+    if (window.getSelection?.()?.toString()) {
+        return;
+    }
+
+    openApplication(row);
+};
 </script>
 
 <template>
     <Head title="Job applications" />
     <div
-        class="flex min-w-0 flex-1 flex-col gap-4 pb-5 text-[14px] leading-[1.45] [&>:not(header)]:mx-5"
+        class="flex min-w-0 flex-1 flex-col gap-4 pt-4 pb-5 text-[14px] leading-[1.45] [&>:not(header)]:mx-5"
         data-test="hr-applications"
     >
-        <header
-            class="flex flex-wrap items-center gap-3 border-b border-foreground/5 bg-background/80 px-7 py-3.5 backdrop-blur max-sm:px-4"
+        <PageHeader
+            eyebrow="Human Capital"
+            title="Job applications"
+            class="mx-5"
         >
-            <div class="text-[13px] text-muted-foreground">Human Capital</div>
-            <span aria-hidden="true" class="text-[#c4c4cc]">/</span>
-            <h1 class="text-[13px] font-semibold">Job applications</h1>
-        </header>
-        <div class="flex flex-col gap-1">
-            <p class="text-[12.5px] text-muted-foreground">
+            <template #title-extra>
+                <HrHubTabs hub="people" current="applications" />
+            </template>
+            <template v-if="tabs.length > 1" #actions>
+                <nav
+                    aria-label="Job application sections"
+                    class="relative inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full bg-muted p-1"
+                >
+                    <SlidingPill remember="hr-applications-tabs" />
+                    <button
+                        v-for="t in tabs"
+                        :key="t.value"
+                        type="button"
+                        class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
+                        :class="
+                            applications.tab === t.value
+                                ? 'font-semibold text-foreground'
+                                : ''
+                        "
+                        :aria-current="
+                            applications.tab === t.value ? 'page' : undefined
+                        "
+                        @click="selectTab(t.value)"
+                    >
+                        {{ t.label }}
+                        <span
+                            v-if="tabCount(t.value) !== null"
+                            class="rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold text-primary-foreground tabular-nums"
+                            >{{ tabCount(t.value) }}</span
+                        >
+                    </button>
+                </nav>
+            </template>
+        </PageHeader>
+        <div class="-mt-2 flex flex-col gap-1">
+            <p class="text-[13px] text-muted-foreground">
                 Applications sent from the public form, the positions shown on
                 it, and how long applications are kept. Turning an applicant
                 into staff stays with the account administrator.
@@ -126,70 +260,86 @@ const {
             <SyntheticNote />
         </div>
 
-        <p
-            class="rounded-[26px] bg-card p-3 text-sm shadow-card ring-1 ring-foreground/[0.04]"
-            data-test="applications-form-state"
+        <section
+            :class="HERO"
+            aria-label="Hiring at a glance"
+            data-test="applications-hero"
         >
-            <template v-if="applications.form.state === 'on'">
-                The public form is <strong>on</strong> at
-                <span class="break-all">{{ applications.form.url }}</span
-                >.
-            </template>
-            <template v-else-if="applications.form.state === 'needs_retention'">
-                The public form is <strong>off</strong> until you set how long
-                applications are kept (Settings), because the privacy notice
-                promises deletion after that period.
-            </template>
-            <template v-else>
-                The public form is <strong>off</strong>. Nobody can apply until
-                the privacy notice is approved and the form is switched on.
-            </template>
-            <span class="text-muted-foreground">
-                Privacy notice version
-                {{ applications.form.privacyNoticeVersion }}.</span
-            >
             <span
-                class="block text-muted-foreground"
-                data-test="hiring-email-state"
-            >
-                <template v-if="applications.email.enabled">
-                    Hiring email is on: candidates get each message by email as
-                    well as on their private page.<template
-                        v-if="!applications.email.mailbox"
+                aria-hidden="true"
+                class="pointer-events-none absolute -top-20 -right-16 size-72 rounded-full bg-white/[0.08]"
+            ></span>
+            <div class="relative flex min-w-0 flex-1 flex-col gap-0.5">
+                <p class="text-[13px] text-white/85">Open applications</p>
+                <p
+                    class="text-[34px] leading-tight font-bold tracking-[-0.02em] tabular-nums"
+                >
+                    {{ openApplications }}
+                </p>
+                <p
+                    class="text-[13px] text-white/90"
+                    data-test="applications-form-state"
+                >
+                    <template v-if="applications.form.state === 'on'">
+                        The public form is <strong>on</strong> at
+                        <span class="break-all">{{
+                            applications.form.url
+                        }}</span
+                        >.
+                    </template>
+                    <!-- prettier-ignore -->
+                    <template v-else-if="applications.form.state === 'needs_retention'">
+                        The public form is <strong>off</strong> until you set how long
+                        applications are kept (Settings), because the privacy notice
+                        promises deletion after that period.
+                    </template>
+                    <template v-else>
+                        The public form is <strong>off</strong>. Nobody can
+                        apply until the privacy notice is approved and the form
+                        is switched on.
+                    </template>
+                    <span class="text-white/75">
+                        Privacy notice version
+                        {{ applications.form.privacyNoticeVersion }}.</span
                     >
-                        No hiring mailbox is set, so reminders show here
-                        only.</template
+                    <span
+                        class="mt-1 block text-white/75"
+                        data-test="hiring-email-state"
                     >
-                </template>
-                <template v-else>
-                    Hiring email is off: candidates see the clinic's messages on
-                    their private page only.
-                </template>
-            </span>
-        </p>
-
-        <nav
-            aria-label="Job application sections"
-            class="flex flex-wrap gap-1.5"
-        >
-            <button
-                v-for="t in tabs"
-                :key="t.value"
-                type="button"
-                class="inline-flex min-h-11 cursor-pointer items-center rounded-full px-4 text-[14px] font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                :class="
-                    applications.tab === t.value
-                        ? 'bg-card font-semibold ring-2 ring-foreground/25'
-                        : 'bg-card text-muted-foreground ring-1 ring-foreground/[0.06] hover:text-foreground'
-                "
-                :aria-current="
-                    applications.tab === t.value ? 'page' : undefined
-                "
-                @click="selectTab(t.value)"
+                        <template v-if="applications.email.enabled">
+                            Hiring email is on: candidates get each message by
+                            email as well as on their private page.<template
+                                v-if="!applications.email.mailbox"
+                            >
+                                No hiring mailbox is set, so reminders show here
+                                only.</template
+                            >
+                        </template>
+                        <template v-else>
+                            Hiring email is off: candidates see the clinic's
+                            messages on their private page only.
+                        </template>
+                    </span>
+                </p>
+            </div>
+            <dl class="relative grid grid-cols-2 gap-2.5 sm:flex">
+                <div v-for="t in heroTiles" :key="t.label" :class="HERO_TILE">
+                    <dt class="text-xs text-white/85">{{ t.label }}</dt>
+                    <dd
+                        class="text-[17px] font-semibold tabular-nums lg:text-[20px]"
+                    >
+                        {{ t.value }}
+                    </dd>
+                </div>
+            </dl>
+            <Button
+                v-if="applications.tabs.includes('positions')"
+                class="relative self-start bg-white px-5 font-semibold text-[#0062cc] hover:bg-white/90 max-lg:min-h-11 lg:self-center"
+                data-test="hero-position-add"
+                @click="startAdd"
+                >Add a position</Button
             >
-                {{ t.label }}
-            </button>
-        </nav>
+        </section>
 
         <ErrorState
             v-if="failure && !viewing && !positionForm.open"
@@ -399,9 +549,10 @@ const {
                 <li
                     v-for="row in list.rows"
                     :key="row.id"
-                    class="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                    class="flex cursor-pointer flex-wrap items-center justify-between gap-3 px-4 py-3 hover:bg-muted/40"
                     :class="viewing?.id === row.id ? 'bg-primary/10' : ''"
                     data-test="application-row"
+                    @click="openFromRow($event, row)"
                 >
                     <div class="min-w-0">
                         <p class="font-medium break-words">
@@ -1002,67 +1153,90 @@ const {
             :open="viewing !== null"
             @update:open="(open) => !open && (viewing = null)"
         >
-            <SheetContent class="w-full overflow-y-auto sm:max-w-lg">
-                <SheetHeader>
+            <SheetContent
+                class="w-full gap-0 overflow-y-auto sm:max-w-lg"
+                data-test="application-sheet"
+            >
+                <SheetHeader class="px-4 pt-5 pr-12 pb-3">
                     <SheetTitle>{{
                         viewing?.purged
                             ? 'Application (details deleted)'
                             : viewing?.name
                     }}</SheetTitle>
-                    <SheetDescription
+                    <SheetDescription class="sr-only"
                         >{{ viewing?.position }} · sent
                         {{ viewing?.submittedAt }}</SheetDescription
                     >
                 </SheetHeader>
-                <div v-if="viewing" class="flex flex-col gap-4 px-4 pb-6">
+                <div
+                    v-if="viewing"
+                    class="flex flex-1 flex-col gap-3 px-4 pb-4"
+                >
                     <ErrorState
                         v-if="(errors.to || failure) && !locumConfirm"
                         :message="errors.to ?? failure ?? ''"
                     />
-                    <div class="flex flex-wrap items-center gap-2">
-                        <StatusBadge
-                            :status="viewing.status"
-                            :label="viewing.statusLabel"
-                            :tone="tone(viewing.status)"
-                        />
-                        <span
-                            v-if="viewing.closedAt"
-                            class="text-sm text-muted-foreground"
-                            >Closed {{ viewing.closedAt }}</span
-                        >
-                    </div>
-                    <p
-                        v-if="viewing.autoRejectOn"
-                        class="flex items-start gap-2 text-sm"
-                        :class="
-                            viewing.autoRejectSoon
-                                ? 'rounded-lg border border-warning/40 bg-warning/10 p-2 text-foreground'
-                                : 'text-muted-foreground'
-                        "
-                        :role="viewing.autoRejectSoon ? 'status' : undefined"
-                        data-test="application-auto-reject"
-                    >
-                        <TriangleAlert
-                            v-if="viewing.autoRejectSoon"
-                            class="mt-0.5 size-4 shrink-0 text-warning"
-                            aria-hidden="true"
-                        />
-                        <span
-                            >{{
-                                viewing.status === 'scheduling'
-                                    ? 'If the candidate does not choose times,'
-                                    : 'Without a decision,'
+                    <div :class="APP_BAND" data-test="application-band">
+                        <p class="truncate text-[12.5px] text-white/85">
+                            {{ viewing.position }} · sent
+                            {{ viewing.submittedAt }}
+                        </p>
+                        <p class="truncate text-xl font-extrabold">
+                            {{
+                                viewing.purged
+                                    ? 'Application (details deleted)'
+                                    : viewing.name
                             }}
-                            KPOne closes this application on
-                            {{ viewing.autoRejectOn }} and lets the candidate
-                            know it was not successful.</span
-                        >
-                    </p>
+                        </p>
+                        <p class="mt-1.5 flex flex-wrap gap-1.5">
+                            <span :class="APP_CHIP">{{
+                                viewing.statusLabel
+                            }}</span>
+                            <span v-if="viewing.closedAt" :class="APP_CHIP"
+                                >Closed {{ viewing.closedAt }}</span
+                            >
+                            <span v-if="viewing.poolUntil" :class="APP_CHIP"
+                                >In the talent pool until
+                                {{ viewing.poolUntil }}</span
+                            >
+                        </p>
+                    </div>
+
                     <!-- HR-17c follow-up (b): HR gives more time; the count restarts from today. -->
                     <div
                         v-if="viewing.autoRejectOn"
-                        class="flex flex-col gap-1"
+                        :class="APP_GROUP"
+                        class="gap-2"
                     >
+                        <p
+                            v-if="viewing.autoRejectOn"
+                            class="flex items-start gap-2 text-sm"
+                            :class="
+                                viewing.autoRejectSoon
+                                    ? 'rounded-[14px] bg-warning/10 p-2 text-foreground'
+                                    : 'text-muted-foreground'
+                            "
+                            :role="
+                                viewing.autoRejectSoon ? 'status' : undefined
+                            "
+                            data-test="application-auto-reject"
+                        >
+                            <TriangleAlert
+                                v-if="viewing.autoRejectSoon"
+                                class="mt-0.5 size-4 shrink-0 text-warning"
+                                aria-hidden="true"
+                            />
+                            <span
+                                >{{
+                                    viewing.status === 'scheduling'
+                                        ? 'If the candidate does not choose times,'
+                                        : 'Without a decision,'
+                                }}
+                                KPOne closes this application on
+                                {{ viewing.autoRejectOn }} and lets the
+                                candidate know it was not successful.</span
+                            >
+                        </p>
                         <Button
                             type="button"
                             variant="outline"
@@ -1106,7 +1280,7 @@ const {
                     <!-- HR-17c: the candidate's times at Scheduling, the confirmed interview at Interview. -->
                     <section
                         v-if="viewing.interview"
-                        class="flex flex-col gap-3 rounded-lg border p-3"
+                        class="flex flex-col gap-3 rounded-[18px] bg-muted/50 px-4 py-3"
                         aria-labelledby="interview-title"
                         data-test="application-interview"
                     >
@@ -1201,7 +1375,7 @@ const {
                                 <li
                                     v-for="pick in viewing.interview.picks"
                                     :key="pick.start"
-                                    class="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2 text-sm"
+                                    class="flex flex-wrap items-center justify-between gap-2 rounded-[14px] bg-background/60 px-3 py-2 text-sm"
                                 >
                                     <span>
                                         {{ pick.label }}
@@ -1250,7 +1424,8 @@ const {
                     <!-- The stage's own action comes first; the application's details follow (Daniel, HR-17a). -->
                     <form
                         v-if="viewing.status === 'phone_screening'"
-                        class="flex flex-col gap-3 rounded-lg border p-3"
+                        id="screening-form"
+                        class="flex flex-col gap-3 rounded-[18px] bg-muted/50 px-4 py-3"
                         aria-labelledby="screening-form-title"
                         data-test="screening-form"
                         @submit.prevent="recordPass"
@@ -1298,12 +1473,12 @@ const {
                                 How did they come across?
                             </legend>
                             <div
-                                class="grid grid-cols-5 overflow-hidden rounded-md border"
+                                class="grid grid-cols-5 gap-0.5 rounded-full bg-muted p-[3px]"
                             >
                                 <label
                                     v-for="n in 5"
                                     :key="n"
-                                    class="flex min-h-11 cursor-pointer items-center justify-center border-l text-sm font-medium first:border-l-0 has-[:checked]:bg-primary has-[:checked]:text-primary-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-inset"
+                                    class="flex min-h-11 cursor-pointer items-center justify-center rounded-full text-sm font-medium has-[:checked]:bg-primary has-[:checked]:text-primary-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-inset"
                                 >
                                     <input
                                         v-model="screening.rating"
@@ -1349,34 +1524,11 @@ const {
                             />
                         </div>
                         <InputError :message="errors.outcome" />
-                        <div class="flex flex-wrap gap-2">
-                            <Button
-                                type="submit"
-                                class="max-lg:min-h-11"
-                                :disabled="screening.processing"
-                                data-test="screening-pass"
-                                >{{
-                                    screening.processing &&
-                                    screening.outcome === 'pass'
-                                        ? 'Saving…'
-                                        : 'Pass: schedule the interview'
-                                }}</Button
-                            >
-                            <Button
-                                type="button"
-                                variant="outline"
-                                class="border-destructive/50 text-destructive hover:bg-destructive/10 max-lg:min-h-11"
-                                :disabled="screening.processing"
-                                data-test="screening-reject"
-                                @click="askReject"
-                                >Reject…</Button
-                            >
-                        </div>
                     </form>
 
                     <section
                         v-if="viewing.screening"
-                        class="flex flex-col gap-2 rounded-lg border p-3 text-sm"
+                        class="flex flex-col gap-2 rounded-[18px] bg-muted/50 px-4 py-3 text-sm"
                         aria-labelledby="screening-record-title"
                         data-test="screening-record"
                     >
@@ -1417,7 +1569,7 @@ const {
 
                     <section
                         v-if="['passed', 'failed'].includes(viewing.status)"
-                        class="flex flex-col gap-2 rounded-xl border p-3"
+                        class="flex flex-col gap-2 rounded-[18px] bg-muted/50 px-4 py-3"
                         aria-labelledby="after-result-title"
                         data-test="application-after-result"
                     >
@@ -1560,47 +1712,20 @@ const {
                         </template>
                     </section>
 
-                    <div v-if="viewing.next.length" class="flex flex-col gap-2">
-                        <h3 class="text-sm font-semibold">Move to</h3>
-                        <div class="flex flex-wrap gap-2">
-                            <Button
-                                v-for="step in moveSteps"
-                                :key="step.value"
-                                :variant="
-                                    [
-                                        'not_taken_forward',
-                                        'withdrawn',
-                                        'passed',
-                                        'failed',
-                                    ].includes(step.value) ||
-                                    arrangedOutside(step.value)
-                                        ? 'outline'
-                                        : 'default'
-                                "
-                                class="max-lg:min-h-11"
-                                :disabled="moving.processing"
-                                :data-test="`application-move-${step.value}`"
-                                @click="askMove(step.value)"
-                                >{{
-                                    arrangedOutside(step.value)
-                                        ? 'Arranged outside KPOne'
-                                        : step.label
-                                }}</Button
-                            >
-                        </div>
-                    </div>
-
                     <section
-                        class="flex flex-col gap-3 border-t pt-4"
+                        class="flex flex-col gap-3 rounded-[18px] bg-muted/50 px-4 py-3"
                         aria-labelledby="application-details-title"
                     >
                         <h3
                             id="application-details-title"
-                            class="text-sm font-semibold"
+                            class="text-xs font-normal text-muted-foreground"
                         >
                             Application
                         </h3>
-                        <dl v-if="!viewing.purged" class="grid gap-3 text-sm">
+                        <dl
+                            v-if="!viewing.purged"
+                            class="grid gap-3 text-sm sm:grid-cols-2"
+                        >
                             <div>
                                 <dt class="text-muted-foreground">Phone</dt>
                                 <dd>
@@ -1648,7 +1773,7 @@ const {
                                 </dt>
                                 <dd class="break-words">{{ d.value }}</dd>
                             </div>
-                            <div>
+                            <div class="sm:col-span-2">
                                 <dt class="text-muted-foreground">Message</dt>
                                 <dd class="break-words whitespace-pre-line">
                                     {{ viewing.message ?? '—' }}
@@ -1689,13 +1814,13 @@ const {
                     </section>
 
                     <section
-                        class="flex flex-col gap-3 border-t pt-4"
+                        class="flex flex-col gap-3 rounded-[18px] bg-muted/50 px-4 py-3"
                         aria-labelledby="application-messages-title"
                         data-test="application-messages"
                     >
                         <h3
                             id="application-messages-title"
-                            class="text-sm font-semibold"
+                            class="text-xs font-normal text-muted-foreground"
                         >
                             Messages
                         </h3>
@@ -1709,7 +1834,7 @@ const {
                             <li
                                 v-for="(m, i) in viewing.messages"
                                 :key="i"
-                                class="rounded-lg border p-3 text-sm"
+                                class="rounded-[14px] bg-background/60 px-3 py-1 text-sm"
                             >
                                 <details class="group">
                                     <summary
@@ -1755,6 +1880,101 @@ const {
                             </li>
                         </ul>
                     </section>
+                </div>
+                <div
+                    v-if="
+                        viewing &&
+                        (viewing.status === 'phone_screening' ||
+                            moveSteps.length)
+                    "
+                    :class="APP_FOOT"
+                    data-test="application-foot"
+                >
+                    <DropdownMenu v-if="footSteps.rest.length">
+                        <DropdownMenuTrigger as-child>
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                class="min-h-11 flex-1"
+                                :disabled="moving.processing"
+                                aria-label="Move to another step"
+                                data-test="application-move-more"
+                                >More
+                                <ChevronDown class="size-4" aria-hidden="true"
+                            /></Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start" side="top">
+                            <DropdownMenuItem
+                                v-for="step in footSteps.rest"
+                                :key="step.value"
+                                :data-test="`application-move-${step.value}`"
+                                @select="askMove(step.value)"
+                                >{{
+                                    arrangedOutside(step.value)
+                                        ? 'Arranged outside KPOne'
+                                        : step.label
+                                }}</DropdownMenuItem
+                            >
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                    <Button
+                        v-for="step in footSteps.direct"
+                        :key="step.value"
+                        type="button"
+                        :variant="
+                            [
+                                'not_taken_forward',
+                                'withdrawn',
+                                'passed',
+                                'failed',
+                            ].includes(step.value) ||
+                            arrangedOutside(step.value)
+                                ? 'outline'
+                                : 'default'
+                        "
+                        class="h-auto min-h-11 flex-1 whitespace-normal"
+                        :disabled="moving.processing"
+                        :data-test="`application-move-${step.value}`"
+                        @click="askMove(step.value)"
+                        >{{
+                            arrangedOutside(step.value)
+                                ? 'Arranged outside KPOne'
+                                : step.label
+                        }}</Button
+                    >
+                    <template v-if="viewing.status === 'phone_screening'">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            class="min-h-11 flex-1 border-destructive/50 text-destructive hover:bg-destructive/10"
+                            :disabled="screening.processing"
+                            data-test="screening-reject"
+                            @click="askReject"
+                            >Reject…</Button
+                        >
+                        <Button
+                            type="submit"
+                            form="screening-form"
+                            class="h-auto min-h-11 flex-[2] whitespace-normal"
+                            :disabled="screening.processing"
+                            data-test="screening-pass"
+                            >{{
+                                screening.processing &&
+                                screening.outcome === 'pass'
+                                    ? 'Saving…'
+                                    : 'Pass: schedule the interview'
+                            }}</Button
+                        >
+                    </template>
+                    <Button
+                        v-else-if="footSteps.main"
+                        type="button"
+                        class="h-auto min-h-11 flex-[2] whitespace-normal"
+                        :disabled="moving.processing"
+                        :data-test="`application-move-${footSteps.main.value}`"
+                        @click="askMove(footSteps.main.value)"
+                        >{{ footSteps.main.label }}</Button
+                    >
                 </div>
             </SheetContent>
         </Sheet>
@@ -1949,108 +2169,201 @@ const {
             :open="positionForm.open"
             @update:open="(open) => (positionForm.open = open)"
         >
-            <SheetContent class="w-full overflow-y-auto sm:max-w-lg">
-                <SheetHeader>
+            <SheetContent
+                class="w-full gap-0 overflow-y-auto sm:max-w-lg"
+                data-test="position-sheet"
+            >
+                <SheetHeader class="px-4 pt-5 pr-12 pb-3">
                     <SheetTitle>{{
                         positionForm.position
                             ? 'Edit position'
                             : 'Add a position'
                     }}</SheetTitle>
-                    <SheetDescription
+                    <SheetDescription class="sr-only"
                         >Open positions show on the public form. Closing one
                         keeps its applications.</SheetDescription
                     >
                 </SheetHeader>
                 <form
-                    class="flex flex-col gap-4 px-4 pb-6"
+                    id="position-form"
+                    class="flex flex-1 flex-col gap-3 px-4 pb-4"
                     @submit.prevent="savePosition"
                 >
                     <ErrorState v-if="failure" :message="failure" />
-                    <div class="flex flex-col gap-1.5">
-                        <Label for="position-title">Title</Label>
-                        <Input
-                            id="position-title"
-                            v-model="positionForm.title"
-                            maxlength="80"
-                            class="max-lg:min-h-11"
-                            :aria-invalid="errors.title ? 'true' : undefined"
-                            aria-describedby="position-title-error"
-                        />
-                        <InputError
-                            id="position-title-error"
-                            :message="errors.title"
-                        />
-                    </div>
-                    <div class="flex flex-col gap-1.5">
-                        <Label id="position-type-label">Kind of position</Label>
-                        <OperationalSelect
-                            v-model="positionForm.type"
-                            :options="applications.options.types"
-                            label="Kind of position"
-                            labelledby="position-type-label"
-                            trigger-class="max-lg:min-h-11"
-                            :invalid="Boolean(errors.position_type)"
-                        />
-                        <p class="text-xs text-muted-foreground">
-                            Decides the extra questions on the form: an intern's
-                            dates, a locum's availability, a doctor's MMC number
-                            and APC.
-                        </p>
-                        <p
-                            v-if="
-                                positionForm.position &&
-                                positionForm.position.openApplications > 0 &&
-                                positionForm.type !== positionForm.position.type
-                            "
-                            role="status"
-                            class="rounded-md border border-warning/40 bg-warning/10 p-2 text-xs"
-                            data-test="position-type-warning"
-                        >
+                    <div :class="APP_BAND" data-test="position-band">
+                        <p class="text-[12.5px] text-white/85">
                             {{
-                                positionForm.position.openApplications === 1
-                                    ? '1 open application keeps the answers it was sent with.'
-                                    : `${positionForm.position.openApplications} open applications keep the answers they were sent with.`
+                                positionForm.position
+                                    ? 'Edit position'
+                                    : 'Add a position'
                             }}
-                            Only new applications get the new questions.
                         </p>
-                        <InputError :message="errors.position_type" />
+                        <p class="truncate text-xl font-extrabold">
+                            {{ positionForm.title.trim() || 'New position' }}
+                        </p>
+                        <p class="mt-1.5 flex flex-wrap gap-1.5">
+                            <span
+                                v-for="chip in positionChips"
+                                :key="chip"
+                                :class="APP_CHIP"
+                                >{{ chip }}</span
+                            >
+                        </p>
                     </div>
-                    <div class="flex flex-col gap-1.5">
-                        <Label id="position-branch-label">Branch</Label>
-                        <OperationalSelect
-                            v-model="positionForm.branchId"
-                            :options="branchOptions"
-                            label="Branch"
-                            labelledby="position-branch-label"
-                            trigger-class="max-lg:min-h-11"
-                            :invalid="Boolean(errors.branch_id)"
-                        />
-                        <InputError :message="errors.branch_id" />
-                    </div>
-                    <label
+                    <section :class="APP_GROUP">
+                        <div class="flex flex-col gap-1.5">
+                            <Label for="position-title">Title</Label>
+                            <Input
+                                id="position-title"
+                                v-model="positionForm.title"
+                                maxlength="80"
+                                class="max-lg:min-h-11"
+                                :aria-invalid="
+                                    errors.title ? 'true' : undefined
+                                "
+                                aria-describedby="position-title-error"
+                            />
+                            <InputError
+                                id="position-title-error"
+                                :message="errors.title"
+                            />
+                        </div>
+                        <div class="flex flex-col gap-1.5">
+                            <Label id="position-type-label"
+                                >Kind of position</Label
+                            >
+                            <div
+                                role="group"
+                                aria-labelledby="position-type-label"
+                                class="relative grid grid-cols-2 gap-0.5 rounded-[18px] bg-muted p-[3px] sm:inline-flex sm:w-fit sm:max-w-full sm:flex-wrap sm:rounded-full"
+                                data-test="position-type"
+                            >
+                                <SlidingPill />
+                                <Button
+                                    v-for="t in applications.options.types"
+                                    :key="t.value"
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    class="min-h-11 rounded-full sm:min-h-8"
+                                    :class="
+                                        appPill(positionForm.type === t.value)
+                                    "
+                                    :aria-pressed="
+                                        positionForm.type === t.value
+                                    "
+                                    @click="positionForm.type = t.value"
+                                    >{{ t.label }}</Button
+                                >
+                            </div>
+                            <p class="text-xs text-muted-foreground">
+                                Decides the extra questions on the form: an
+                                intern's dates, a locum's availability, a
+                                doctor's MMC number and APC.
+                            </p>
+                            <p
+                                v-if="
+                                    positionForm.position &&
+                                    positionForm.position.openApplications >
+                                        0 &&
+                                    positionForm.type !==
+                                        positionForm.position.type
+                                "
+                                role="status"
+                                class="rounded-[14px] bg-warning/10 p-2 text-xs"
+                                data-test="position-type-warning"
+                            >
+                                {{
+                                    positionForm.position.openApplications === 1
+                                        ? '1 open application keeps the answers it was sent with.'
+                                        : `${positionForm.position.openApplications} open applications keep the answers they were sent with.`
+                                }}
+                                Only new applications get the new questions.
+                            </p>
+                            <InputError :message="errors.position_type" />
+                        </div>
+                        <div class="flex flex-col gap-1.5">
+                            <Label id="position-branch-label">Branch</Label>
+                            <div
+                                v-if="branchOptions.length <= 5"
+                                role="group"
+                                aria-labelledby="position-branch-label"
+                                class="relative grid grid-cols-2 gap-0.5 rounded-[18px] bg-muted p-[3px] sm:inline-flex sm:w-fit sm:max-w-full sm:flex-wrap sm:rounded-full"
+                                data-test="position-branch"
+                            >
+                                <SlidingPill />
+                                <Button
+                                    v-for="b in branchOptions"
+                                    :key="b.value"
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    class="min-h-11 rounded-full sm:min-h-8"
+                                    :class="
+                                        appPill(
+                                            positionForm.branchId ===
+                                                String(b.value),
+                                        )
+                                    "
+                                    :aria-pressed="
+                                        positionForm.branchId ===
+                                        String(b.value)
+                                    "
+                                    @click="
+                                        positionForm.branchId = String(b.value)
+                                    "
+                                    >{{ b.label }}</Button
+                                >
+                            </div>
+                            <OperationalSelect
+                                v-else
+                                v-model="positionForm.branchId"
+                                :options="branchOptions"
+                                label="Branch"
+                                labelledby="position-branch-label"
+                                trigger-class="max-lg:min-h-11"
+                                :invalid="Boolean(errors.branch_id)"
+                            />
+                            <InputError :message="errors.branch_id" />
+                        </div>
+                    </section>
+                    <section
                         v-if="positionForm.position"
-                        class="flex items-center gap-3 text-sm"
+                        class="flex min-h-11 items-center justify-between gap-3 rounded-[18px] bg-muted/50 px-4 py-2"
                     >
-                        <input
-                            v-model="positionForm.isOpen"
-                            type="checkbox"
-                            class="size-5"
-                            data-test="position-open"
-                        />
-                        Open (shows on the public form)
-                    </label>
-                    <div>
-                        <Button
-                            type="submit"
-                            class="max-lg:min-h-11"
-                            :disabled="positionForm.processing"
-                            data-test="position-save"
-                            >{{
-                                positionForm.processing ? 'Saving…' : 'Save'
-                            }}</Button
+                        <Label for="position-open-switch"
+                            >Open (shows on the public form)</Label
                         >
-                    </div>
+                        <Switch
+                            id="position-open-switch"
+                            :model-value="positionForm.isOpen"
+                            hide-word
+                            data-test="position-open"
+                            @update:model-value="
+                                (v) => (positionForm.isOpen = v)
+                            "
+                        />
+                    </section>
                 </form>
+                <div :class="APP_FOOT" data-test="position-foot">
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        class="min-h-11 flex-1"
+                        @click="positionForm.open = false"
+                        >Cancel</Button
+                    >
+                    <Button
+                        type="submit"
+                        form="position-form"
+                        class="min-h-11 flex-[2]"
+                        :disabled="positionForm.processing"
+                        data-test="position-save"
+                        >{{
+                            positionForm.processing ? 'Saving…' : 'Save'
+                        }}</Button
+                    >
+                </div>
             </SheetContent>
         </Sheet>
     </div>

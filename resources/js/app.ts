@@ -4,8 +4,10 @@ import AdminLayout from '@/layouts/AdminLayout.vue';
 import AuthSimpleLayout from '@/layouts/auth/AuthSimpleLayout.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import ClinicLayout from '@/layouts/ClinicLayout.vue';
+import IssuedCopyLayout from '@/layouts/IssuedCopyLayout.vue';
 import PublicCheckInLayout from '@/layouts/PublicCheckInLayout.vue';
 import SettingsLayout from '@/layouts/settings/Layout.vue';
+import { installBackTrail } from '@/lib/back-trail';
 import { initializeFlashToast } from '@/lib/flashToast';
 import { installAuthenticationHistoryBoundary } from '@/lib/inertia-auth-history-boundary';
 import { readInitialInertiaPage } from '@/lib/inertia-bootstrap';
@@ -18,6 +20,7 @@ const authenticationHistory = installAuthenticationHistoryBoundary(
 );
 
 if (authenticationHistory.ready) {
+    installBackTrail(router, initialPage.url, appName);
     router.on('navigate', (event) => {
         authenticationHistory.boundary?.acceptServerPage(event.detail.page);
     });
@@ -29,7 +32,6 @@ if (authenticationHistory.ready) {
             switch (true) {
                 case name === 'Welcome':
                 case name === 'Dispensary/Labels':
-                case name === 'Billing/Print':
                 case name === 'HR/Payslip':
                 case name === 'HR/Letter':
                 case name === 'Inventory/PurchaseOrderPrint':
@@ -37,6 +39,9 @@ if (authenticationHistory.ready) {
                 case name === 'PanelClaims/Pack':
                 case name === 'QueueDisplay/Screen':
                     return null;
+                // Page review 36: an issued invoice or receipt sits between the patient and its copies; only the paper prints.
+                case name === 'Billing/Print':
+                    return IssuedCopyLayout;
                 case name.startsWith('PublicCheckIn/'):
                 case name.startsWith('Careers/'):
                     return PublicCheckInLayout;

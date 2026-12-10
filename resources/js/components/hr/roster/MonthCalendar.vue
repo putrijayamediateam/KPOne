@@ -5,6 +5,7 @@
  * same content as the phone list. Lines inside a cell are plain text, never interactive.
  */
 import { computed, ref } from 'vue';
+import { Button } from '@/components/ui/button';
 import {
     Sheet,
     SheetContent,
@@ -106,6 +107,44 @@ const lines = (day: MonthDay) => [
 ];
 
 const open = ref<MonthDay | null>(null);
+// Day panel (owner picked B, 9 Dec): a blue band with the day's total, then a timeline of shifts and asks.
+const shiftHours = (s: MonthDay['shifts'][number]) => {
+    const [sh, sm] = s.startTime.split(':').map(Number);
+    const [eh, em] = s.endTime.split(':').map(Number);
+    let mins = eh * 60 + em - (sh * 60 + sm);
+
+    if (mins <= 0) {
+        mins += 24 * 60;
+    }
+
+    return (mins - s.breakMinutes) / 60;
+};
+// On call is availability, not clinic hours (HR-20), so it stays out of the total.
+const dayHours = (day: MonthDay) =>
+    day.shifts
+        .filter((s) => s.sessionType !== 'on_call')
+        .reduce((sum, s) => sum + shiftHours(s), 0);
+const dayBand = (day: MonthDay) => {
+    const h = dayHours(day);
+
+    return (
+        [
+            day.shifts.length
+                ? plural(day.shifts.length, 'shift', 'shifts')
+                : '',
+            h > 0
+                ? `${Number(h.toFixed(2))} ${h === 1 ? 'hour' : 'hours'}`
+                : '',
+        ]
+            .filter(Boolean)
+            .join(' · ') ||
+        plural(day.asks.length, 'open shift ask', 'open shift asks')
+    );
+};
+const bandWeekday = (date: string) =>
+    new Date(`${date}T00:00:00`).toLocaleDateString('en-GB', {
+        weekday: 'short',
+    });
 </script>
 
 <template>
@@ -285,62 +324,129 @@ const open = ref<MonthDay | null>(null);
             :open="open !== null"
             @update:open="(value) => !value && (open = null)"
         >
-            <SheetContent class="w-full overflow-y-auto sm:max-w-md">
-                <SheetHeader>
+            <SheetContent
+                class="w-full gap-0 overflow-y-auto sm:max-w-lg"
+                data-test="month-day-panel"
+            >
+                <SheetHeader class="px-4 pt-5 pb-3">
                     <SheetTitle>{{ open?.label }}</SheetTitle>
-                    <SheetDescription
-                        >Hours count approved shifts only. Times are in each
-                        branch's time.</SheetDescription
+                    <SheetDescription class="sr-only"
+                        >The shifts and open shift asks on this
+                        day.</SheetDescription
                     >
                 </SheetHeader>
-                <ul
-                    v-if="open"
-                    class="flex flex-col gap-3 px-4 pb-6 text-sm"
-                    data-test="month-day-sheet"
+                <div v-if="open" class="flex flex-1 flex-col gap-3 px-4 pb-4">
+                    <div
+                        class="flex items-center gap-3 rounded-[20px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] px-4 py-3.5 text-white dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]"
+                        data-test="month-day-band"
+                    >
+                        <div
+                            class="flex min-w-12 flex-col items-center rounded-[14px] bg-white/[0.18] px-2.5 py-1.5 leading-tight"
+                        >
+                            <span class="text-xl font-bold tabular-nums">{{
+                                open.day
+                            }}</span>
+                            <span class="text-[11px]">{{
+                                bandWeekday(open.date)
+                            }}</span>
+                        </div>
+                        <div class="flex min-w-0 flex-col gap-0.5">
+                            <p class="text-base font-semibold tabular-nums">
+                                {{ dayBand(open) }}
+                            </p>
+                            <p
+                                v-if="open.shifts.length && open.asks.length"
+                                class="text-[12.5px] text-white/85"
+                            >
+                                {{
+                                    plural(
+                                        open.asks.length,
+                                        'open shift ask',
+                                        'open shift asks',
+                                    )
+                                }}
+                            </p>
+                        </div>
+                    </div>
+                    <ul
+                        class="relative flex flex-col gap-3 pl-6 text-sm before:absolute before:top-4 before:bottom-4 before:left-[7px] before:w-0.5 before:rounded-full before:bg-muted"
+                        data-test="month-day-sheet"
+                    >
+                        <li
+                            v-for="shift in open.shifts"
+                            :key="shift.id"
+                            class="relative flex flex-col gap-1 rounded-[18px] bg-muted/50 px-4 py-3"
+                        >
+                            <span
+                                class="absolute top-4 -left-[21px] size-2.5 rounded-full bg-primary"
+                                aria-hidden="true"
+                            ></span>
+                            <span class="font-semibold tabular-nums">{{
+                                time(shift)
+                            }}</span>
+                            <span class="text-foreground/80"
+                                >{{ shift.branch }} ·
+                                {{ shift.sessionLabel }}</span
+                            >
+                            <span class="mt-0.5 flex flex-wrap gap-1.5">
+                                <span
+                                    v-if="shift.roomName"
+                                    class="rounded-full bg-muted px-2.5 py-0.5 text-xs text-foreground/80"
+                                    >{{ shift.roomName }}</span
+                                >
+                                <span
+                                    v-if="shift.stationLabel"
+                                    class="rounded-full bg-muted px-2.5 py-0.5 text-xs text-foreground/80"
+                                    >{{ shift.stationLabel }}</span
+                                >
+                                <span
+                                    class="rounded-full bg-muted px-2.5 py-0.5 text-xs text-foreground/80"
+                                    >{{ shift.hours
+                                    }}<template v-if="shift.breakMinutes > 0">
+                                        after a {{ shift.breakMinutes }} min
+                                        break</template
+                                    ></span
+                                >
+                            </span>
+                        </li>
+                        <li
+                            v-for="ask in open.asks"
+                            :key="ask.id"
+                            class="relative flex flex-col gap-1 rounded-[18px] bg-muted/50 px-4 py-3"
+                        >
+                            <span
+                                class="absolute top-4 -left-[21px] size-2.5 rounded-full bg-muted-foreground/60"
+                                aria-hidden="true"
+                            ></span>
+                            <span class="font-semibold tabular-nums">{{
+                                time(ask)
+                            }}</span>
+                            <span class="text-foreground/80">{{
+                                ask.branch
+                            }}</span>
+                            <span
+                                class="mt-0.5 w-fit rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground"
+                                >Open shift ask · {{ ask.label }}</span
+                            >
+                        </li>
+                    </ul>
+                    <p class="text-xs text-muted-foreground">
+                        Hours count approved shifts only. Times are in each
+                        branch's time.
+                    </p>
+                </div>
+                <div
+                    class="sticky bottom-0 z-10 mt-auto flex gap-2 border-t bg-background px-4 py-3"
+                    data-test="month-day-foot"
                 >
-                    <li
-                        v-for="shift in open.shifts"
-                        :key="shift.id"
-                        class="flex flex-col gap-0.5 rounded-xl border p-3"
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        class="min-h-11 flex-1"
+                        @click="open = null"
+                        >Close</Button
                     >
-                        <span class="font-medium tabular-nums">{{
-                            time(shift)
-                        }}</span>
-                        <span
-                            >{{ shift.branch }} · {{ shift.sessionLabel }}</span
-                        >
-                        <span
-                            v-if="shift.roomName"
-                            class="text-muted-foreground"
-                            >{{ shift.roomName }}</span
-                        >
-                        <span
-                            v-if="shift.stationLabel"
-                            class="text-muted-foreground"
-                            >{{ shift.stationLabel }}</span
-                        >
-                        <span class="text-muted-foreground"
-                            >{{ shift.hours
-                            }}<template v-if="shift.breakMinutes > 0">
-                                after a {{ shift.breakMinutes }} min
-                                break</template
-                            ></span
-                        >
-                    </li>
-                    <li
-                        v-for="ask in open.asks"
-                        :key="ask.id"
-                        class="flex flex-col gap-0.5 rounded-xl border border-dashed p-3"
-                    >
-                        <span class="font-medium tabular-nums">{{
-                            time(ask)
-                        }}</span>
-                        <span>{{ ask.branch }}</span>
-                        <span class="text-muted-foreground">{{
-                            ask.label
-                        }}</span>
-                    </li>
-                </ul>
+                </div>
             </SheetContent>
         </Sheet>
     </div>

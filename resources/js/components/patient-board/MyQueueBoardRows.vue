@@ -25,6 +25,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import SlideToggle from '@/components/ui/slide/SlideToggle.vue';
 import { waitingTone, waitingToneDescription } from '@/lib/waiting-time';
 import type { WaitingTone } from '@/lib/waiting-time';
 import type { PatientBoardRow } from '@/types';
@@ -207,10 +208,14 @@ const triageTextClass = (zone: TriageZone | null) =>
             <tbody>
                 <template v-for="row in rows" :key="row.key">
                     <tr
-                        class="transition-colors hover:bg-muted/20"
+                        class="group/row transition-colors"
                         :class="[
                             row.historyUrl ? 'cursor-pointer' : '',
-                            openRows[row.key] ? 'bg-info-wash' : '',
+                            // Page review 17 (owner, 7 Dec 2026): an opened row is soft grey, not blue, and keeps one
+                            // colour across every cell (hover only tints closed rows).
+                            openRows[row.key]
+                                ? 'bg-muted'
+                                : 'hover:bg-muted/20',
                             openRows[row.key] || hasNotes(row)
                                 ? ''
                                 : 'border-b border-border/60',
@@ -288,7 +293,8 @@ const triageTextClass = (zone: TriageZone | null) =>
                                 "
                                 data-testid="my-queue-payment"
                             >
-                                {{ row.patientNumber }} · {{ row.coverageLabel
+                                <!-- Redesign round 2 (owner, 9 Dec 2026): the patient number shows in the opened row only. -->
+                                {{ row.coverageLabel
                                 }}<template v-if="showDoctor && row.doctorName">
                                     · {{ row.doctorName }}</template
                                 >
@@ -379,7 +385,9 @@ const triageTextClass = (zone: TriageZone | null) =>
                         <td
                             class="sticky right-0 z-10 py-1.5 pr-3 pl-2 text-right align-middle"
                             :class="
-                                openRows[row.key] ? 'bg-info-wash' : 'bg-card'
+                                openRows[row.key]
+                                    ? 'bg-card bg-[linear-gradient(var(--muted),var(--muted))]'
+                                    : 'bg-card transition-colors group-hover/row:bg-[linear-gradient(color-mix(in_srgb,var(--muted)_20%,transparent),color-mix(in_srgb,var(--muted)_20%,transparent))]'
                             "
                             data-label="Actions"
                         >
@@ -630,7 +638,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                         v-if="hasNotes(row)"
                         class="board-notes-row"
                         :class="[
-                            openRows[row.key] ? 'bg-info-wash' : '',
+                            openRows[row.key] ? 'bg-muted' : '',
                             openRows[row.key]
                                 ? ''
                                 : 'border-b border-border/60',
@@ -690,136 +698,161 @@ const triageTextClass = (zone: TriageZone | null) =>
                         </td>
                     </tr>
                     <!-- The row's details, opened with the chevron. -->
-                    <tr
-                        v-if="openRows[row.key]"
-                        class="board-details-row border-b border-border/60 bg-info-wash"
-                    >
-                        <td colspan="7" class="px-4 pt-0.5 pb-4 lg:pl-[112px]">
-                            <div class="rounded-[10px] bg-background p-3.5">
-                                <dl
-                                    class="grid gap-x-6 gap-y-2 text-[13px] sm:grid-cols-[repeat(auto-fit,minmax(190px,1fr))]"
-                                >
-                                    <div>
-                                        <dt
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            Visit notes
-                                        </dt>
-                                        <dd>
-                                            <DisclosureText
-                                                :text="row.visitNotes"
-                                                variant="clamp-2"
-                                                fallback="No reason recorded"
-                                            />
-                                        </dd>
-                                    </div>
-                                    <div>
-                                        <dt
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            Arrived
-                                        </dt>
-                                        <dd class="tabular-nums">
-                                            {{ row.arrivedDate }} ·
-                                            {{ row.arrivedTime }}
-                                        </dd>
-                                    </div>
-                                    <div>
-                                        <dt
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            Status
-                                        </dt>
-                                        <dd>{{ row.statusLabel }}</dd>
-                                    </div>
-                                    <div>
-                                        <dt
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            Visit
-                                        </dt>
-                                        <dd class="tabular-nums">
-                                            {{ row.visitNumber }}
-                                        </dd>
-                                    </div>
-                                    <div v-if="row.completedAt">
-                                        <dt
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            Completed
-                                        </dt>
-                                        <dd class="tabular-nums">
-                                            {{ row.completedAt }}
-                                        </dd>
-                                    </div>
-                                    <div v-if="row.triage?.triaged">
-                                        <dt
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            Triage
-                                        </dt>
-                                        <dd>
-                                            {{ triageLabel(row.triage.zone) }}
-                                            <template v-if="triagedAt(row)">
-                                                · {{ triagedAt(row) }}</template
+                    <SlideToggle>
+                        <tr
+                            v-if="openRows[row.key]"
+                            class="board-details-row border-b border-border/60 bg-muted"
+                        >
+                            <td
+                                colspan="7"
+                                class="px-4 pt-0.5 pb-4 lg:pl-[112px]"
+                            >
+                                <div class="rounded-[10px] bg-card p-3.5">
+                                    <dl
+                                        class="grid gap-x-6 gap-y-2 text-[13px] sm:grid-cols-[repeat(auto-fit,minmax(190px,1fr))]"
+                                    >
+                                        <div>
+                                            <dt
+                                                class="text-xs text-muted-foreground"
                                             >
-                                        </dd>
-                                    </div>
-                                    <div>
-                                        <dt
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            Payment
-                                        </dt>
-                                        <dd>
-                                            {{ row.coverageLabel }}
-                                            <span
-                                                v-if="row.panelNote"
-                                                class="block whitespace-pre-wrap text-muted-foreground"
-                                                >{{ row.panelNote }}</span
+                                                Visit notes
+                                            </dt>
+                                            <dd>
+                                                <DisclosureText
+                                                    :text="row.visitNotes"
+                                                    variant="clamp-2"
+                                                    fallback="No reason recorded"
+                                                />
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt
+                                                class="text-xs text-muted-foreground"
                                             >
-                                        </dd>
+                                                Arrived
+                                            </dt>
+                                            <dd class="tabular-nums">
+                                                {{ row.arrivedDate }} ·
+                                                {{ row.arrivedTime }}
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt
+                                                class="text-xs text-muted-foreground"
+                                            >
+                                                Status
+                                            </dt>
+                                            <dd>{{ row.statusLabel }}</dd>
+                                        </div>
+                                        <div>
+                                            <dt
+                                                class="text-xs text-muted-foreground"
+                                            >
+                                                Visit
+                                            </dt>
+                                            <dd class="tabular-nums">
+                                                {{ row.visitNumber }}
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt
+                                                class="text-xs text-muted-foreground"
+                                            >
+                                                Patient No.
+                                            </dt>
+                                            <dd
+                                                class="tabular-nums"
+                                                data-testid="my-queue-patient-number"
+                                            >
+                                                {{ row.patientNumber }}
+                                            </dd>
+                                        </div>
+                                        <div v-if="row.completedAt">
+                                            <dt
+                                                class="text-xs text-muted-foreground"
+                                            >
+                                                Completed
+                                            </dt>
+                                            <dd class="tabular-nums">
+                                                {{ row.completedAt }}
+                                            </dd>
+                                        </div>
+                                        <div v-if="row.triage?.triaged">
+                                            <dt
+                                                class="text-xs text-muted-foreground"
+                                            >
+                                                Triage
+                                            </dt>
+                                            <dd>
+                                                {{
+                                                    triageLabel(row.triage.zone)
+                                                }}
+                                                <template v-if="triagedAt(row)">
+                                                    ·
+                                                    {{
+                                                        triagedAt(row)
+                                                    }}</template
+                                                >
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt
+                                                class="text-xs text-muted-foreground"
+                                            >
+                                                Payment
+                                            </dt>
+                                            <dd>
+                                                {{ row.coverageLabel }}
+                                                <span
+                                                    v-if="row.panelNote"
+                                                    class="block whitespace-pre-wrap text-muted-foreground"
+                                                    >{{ row.panelNote }}</span
+                                                >
+                                            </dd>
+                                        </div>
+                                    </dl>
+                                    <div
+                                        class="mt-3 flex flex-wrap items-center gap-2"
+                                    >
+                                        <Button
+                                            v-if="row.triage"
+                                            type="button"
+                                            size="sm"
+                                            variant="ghost"
+                                            class="rounded-full bg-card hover:bg-card/70 max-lg:min-h-11"
+                                            data-testid="board-details"
+                                            @click="emit('showDetails', row)"
+                                            >Details</Button
+                                        >
+                                        <Button
+                                            v-else
+                                            as-child
+                                            size="sm"
+                                            variant="ghost"
+                                            class="rounded-full bg-card hover:bg-card/70 max-lg:min-h-11"
+                                            data-testid="board-details"
+                                            ><Link
+                                                :href="
+                                                    visitHref(row.visitNumber)
+                                                "
+                                                >Details</Link
+                                            ></Button
+                                        >
+                                        <Button
+                                            v-if="row.triageViewUrl"
+                                            as-child
+                                            size="sm"
+                                            variant="ghost"
+                                            class="rounded-full bg-card hover:bg-card/70 max-lg:min-h-11"
+                                            ><Link :href="row.triageViewUrl"
+                                                >View triage</Link
+                                            ></Button
+                                        >
                                     </div>
-                                </dl>
-                                <div
-                                    class="mt-3 flex flex-wrap items-center gap-2"
-                                >
-                                    <Button
-                                        v-if="row.triage"
-                                        type="button"
-                                        size="sm"
-                                        variant="ghost"
-                                        class="rounded-full bg-card hover:bg-card/70 max-lg:min-h-11"
-                                        data-testid="board-details"
-                                        @click="emit('showDetails', row)"
-                                        >Details</Button
-                                    >
-                                    <Button
-                                        v-else
-                                        as-child
-                                        size="sm"
-                                        variant="ghost"
-                                        class="rounded-full bg-card hover:bg-card/70 max-lg:min-h-11"
-                                        data-testid="board-details"
-                                        ><Link
-                                            :href="visitHref(row.visitNumber)"
-                                            >Details</Link
-                                        ></Button
-                                    >
-                                    <Button
-                                        v-if="row.triageViewUrl"
-                                        as-child
-                                        size="sm"
-                                        variant="ghost"
-                                        class="rounded-full bg-card hover:bg-card/70 max-lg:min-h-11"
-                                        ><Link :href="row.triageViewUrl"
-                                            >View triage</Link
-                                        ></Button
-                                    >
                                 </div>
-                            </div>
-                        </td>
-                    </tr>
+                            </td>
+                        </tr>
+                    </SlideToggle>
                 </template>
                 <tr v-if="!rows.length" class="board-empty-row">
                     <td

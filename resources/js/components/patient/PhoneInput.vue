@@ -15,8 +15,12 @@ const props = withDefaults(
         unchangedValue?: string;
         /** CL3: Patient Edit shows a quiet Changed marker beside an edited field. */
         changed?: boolean;
+        /** Patient Edit: the number as loaded, shown beside the Changed marker. */
+        changedWas?: string;
+        /** The visible label; the country list is named after it ("Emergency contact phone country"). */
+        label?: string;
     }>(),
-    { country: 'MY', required: false },
+    { country: 'MY', required: false, label: 'Phone' },
 );
 const emit = defineEmits<{
     'update:modelValue': [value: string];
@@ -52,13 +56,14 @@ const countryOptions = countries.map((option) => ({
 <template>
     <div class="grid gap-2">
         <label :for="id" class="text-sm font-medium"
-            >Phone <span v-if="required">*</span><ChangedMark v-if="changed"
+            >{{ label }} <span v-if="required">*</span
+            ><ChangedMark v-if="changed" :was="changedWas"
         /></label>
         <div class="flex flex-col gap-2 sm:flex-row">
             <OperationalSelect
                 :id="id + '-country'"
                 :model-value="country"
-                label="Phone country"
+                :label="label + ' country'"
                 :options="countryOptions"
                 trigger-class="h-10 w-full min-w-0 sm:w-36 sm:min-w-48 md:w-48"
                 @update:model-value="emit('update:country', String($event))"
@@ -81,6 +86,8 @@ const countryOptions = countries.map((option) => ({
                 "
                 @blur="touched = true"
             />
+            <!-- Page review (owner, 4 Dec 2026): room for the WhatsApp button beside the number. -->
+            <slot name="after" />
         </div>
         <p
             v-if="message"

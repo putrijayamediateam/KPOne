@@ -48,30 +48,16 @@ test('billing and the page share one price choice', () => {
     );
 });
 
-test('the header has one h1 and the back link in its actions, never above the title', () => {
+test('the header has one h1, and Pricing and Price check are tabs of one Prices hub', () => {
     assert.equal((template.match(/<PageHeader/g) ?? []).length, 1);
     assert.doesNotMatch(template, /<h1/);
-    const header = template.slice(
-        template.indexOf('<PageHeader'),
-        template.indexOf('</PageHeader>'),
-    );
-    // Owner, 29 Nov 2026: the one shared back button sits top-left above the title, not in the header actions.
-    assert.doesNotMatch(header, /Back to Pricing/);
-    assert.match(
-        template,
-        /<BackLink href="\/pricing" label="Back to Pricing"/,
-    );
-    assert.ok(
-        template.indexOf('Back to Pricing') < template.indexOf('<PageHeader'),
-    );
-    const pricingHeader = pricing.slice(
-        pricing.indexOf('<PageHeader'),
-        pricing.indexOf('</PageHeader>'),
-    );
-    assert.match(
-        pricingHeader,
-        /<template #actions>[\s\S]*variant="outline"[\s\S]*href="\/pricing\/price-check"[\s\S]*Price Check/,
-    );
+    // Prices hub (owner, 9 Dec 2026): the "Back to Pricing" button and the "Price Check" button gave way to the page tabs.
+    assert.match(template, /<PricesTabs current="check" \/>/);
+    assert.doesNotMatch(template, /<BackLink\b/);
+    assert.match(pricing, /<PricesTabs current="pricing" \/>/);
+    const tabs = read('resources/js/components/pricing/PricesTabs.vue');
+    assert.match(tabs, /href: '\/pricing\/price-check'/);
+    assert.match(tabs, /<SlidingPill remember="prices" \/>/);
 });
 
 test('every filter has a visible connected label', () => {

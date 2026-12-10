@@ -10,14 +10,14 @@ const invoicePage = read('resources/js/pages/Billing/Invoice.vue');
 const copies = read('resources/js/components/billing/IssuedCopies.vue');
 const types = read('resources/js/types/billing.ts');
 const printPage = read('resources/js/pages/Billing/Print.vue');
+// Page review 36: the Print button and the view-only note sit in the layout around the paper.
+const frame = read('resources/js/layouts/IssuedCopyLayout.vue');
 const history = read('resources/js/pages/Visits/History.vue');
 const message =
     'Panel patient: no invoice is printed. A receipt prints only for cash the patient paid.';
 
 test('PCA-1: Print invoice follows the server flag on Classic and Version 2, with the same note', () => {
-    for (const [name, src] of [
-        ['Classic', classic],
-    ]) {
+    for (const [name, src] of [['Classic', classic]]) {
         assert.match(
             src,
             /v-if="\s*billing\.can\.print &&\s*billing\.can\.printInvoice\s*"/,
@@ -52,10 +52,10 @@ test('PCA-1: a view-only invoice copy offers View, never Reprint', () => {
 
 test('PCA-1: the view page of an earlier Panel invoice copy offers no print and prints only a VIEW ONLY line', () => {
     assert.match(
-        printPage,
-        /v-if="!issued\?\.viewOnly"\s+class="rounded border px-3 py-2"\s+@click="print"/,
+        frame,
+        /<template v-if="!issued\.viewOnly">\s*<Button[^>]*data-testid="issued-print"\s+@click="print"/,
     );
-    assert.match(printPage, /data-testid="view-only-note"/);
+    assert.match(frame, /data-testid="view-only-note"/);
     assert.match(printPage, /hidden text-center text-lg font-bold print:block/);
     assert.match(
         printPage,

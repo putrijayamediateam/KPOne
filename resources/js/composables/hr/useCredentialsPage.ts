@@ -111,16 +111,29 @@ export function useCredentialsPage(props: CredentialsPageProps) {
     const tabs = computed(() =>
         props.credentials.tabs.map((value) => ({
             value,
-            label:
-                value === 'register' &&
-                props.credentials.register &&
-                props.credentials.register.summary.waiting > 0
-                    ? `Register (${props.credentials.register.summary.waiting} waiting)`
-                    : tabLabels[value],
+            label: tabLabels[value],
+            // Layout C (owner, 9 Dec 2026): the waiting count as a blue badge, 0 included, when the register is loaded.
+            count:
+                value === 'register' && props.credentials.register
+                    ? props.credentials.register.summary.waiting
+                    : null,
         })),
     );
-    const selectTab = (value: string | number) =>
-        router.get('/hr/credentials', { tab: value }, { preserveScroll: true });
+    // Owner, 9 Dec 2026 (smooth animation): the section pill moves on the click, and the page keeps its state while the
+    // section loads, so the pill slides instead of the whole page being drawn again.
+    const shownTab = ref<string>(props.credentials.tab);
+    watch(
+        () => props.credentials.tab,
+        (t) => (shownTab.value = t),
+    );
+    const selectTab = (value: string | number) => {
+        shownTab.value = String(value);
+        router.get(
+            '/hr/credentials',
+            { tab: value },
+            { preserveScroll: true, preserveState: true },
+        );
+    };
     const roleLabel = (role: string) =>
         props.credentials.options.roles.find((r) => r.value === role)?.label ??
         role;
@@ -372,7 +385,7 @@ export function useCredentialsPage(props: CredentialsPageProps) {
             ? 'Pick Yes or No for Work permit to continue.'
             : '',
     );
-    const addType = () => {
+    const addType = (onSaved?: () => void) => {
         if (permitMissing.value !== '') {
             return;
         }
@@ -401,7 +414,7 @@ export function useCredentialsPage(props: CredentialsPageProps) {
             },
             {
                 preserveScroll: true,
-                onSuccess: () =>
+                onSuccess: () => {
                     Object.assign(newType, {
                         code: '',
                         name: '',
@@ -412,7 +425,9 @@ export function useCredentialsPage(props: CredentialsPageProps) {
                         warn: String(
                             props.credentials.options.suggestedWarnDays,
                         ),
-                    }),
+                    });
+                    onSaved?.();
+                },
                 onFinish: () => {
                     newType.processing = false;
                     permitConfirm.value = false;
@@ -491,6 +506,7 @@ export function useCredentialsPage(props: CredentialsPageProps) {
         errors,
         tabs,
         selectTab,
+        shownTab,
         roleList,
         sheet,
         openOwn,

@@ -1,10 +1,15 @@
 <script setup lang="ts">
-import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { ChevronRight, Info, TriangleAlert } from '@lucide/vue';
+import { Head, router, usePage } from '@inertiajs/vue3';
+import { ChevronDown, Info, TriangleAlert } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
+import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
+import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
+import ReportNav from '@/components/reports/ReportNav.vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
+import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { StatusBadge } from '@/components/ui/status';
 import { OperationalTable } from '@/components/ui/table';
 import { OperationalTabs } from '@/components/ui/tabs';
@@ -100,9 +105,12 @@ const money = (sen: number | null | undefined): string => {
 
     return `${sen < 0 ? '\u2212' : ''}RM\u00a0${ringgit}.${String(abs % 100).padStart(2, '0')}`;
 };
-/** An average per stock unit, in thousandths of a sen, to "RM 0.1234" (four places, so a tablet's cost is readable). */
+/** An average per stock unit, in thousandths of a sen, to "RM 0.1234": up to four places so a tablet's cost is
+ *  readable, with trailing zeros dropped down to two (page 47, owner pick B: "RM 0.60", not "RM 0.6000"). */
 const perUnit = (milliSen: number | null): string =>
-    milliSen === null ? '—' : `RM\u00a0${(milliSen / 100_000).toFixed(4)}`;
+    milliSen === null
+        ? '—'
+        : `RM\u00a0${(milliSen / 100_000).toFixed(4).replace(/(\.\d{2}\d*?)0+$/, '$1')}`;
 const percent = (value: number | null): string =>
     value === null
         ? '—'
@@ -150,6 +158,17 @@ const ready = computed(
     () =>
         from.value !== '' && to.value !== '' && rangeError.value === undefined,
 );
+// Which hub the page was opened from: `via` rides along on every visit from here.
+const inertiaPage = usePage();
+const viaReports = computed(
+    () =>
+        new URLSearchParams(inertiaPage.url.split('?')[1] ?? '').get('via') ===
+        'reports',
+);
+const headerLine = computed(
+    () =>
+        `${props.report.scopeLabel} · ${periodWords.value} · Generated ${props.report.generatedAt}`,
+);
 const busy = ref(false);
 const show = () => {
     if (!ready.value) {
@@ -158,7 +177,12 @@ const show = () => {
 
     router.get(
         '/inventory/stock-value',
-        { branch: branch.value, from: from.value, to: to.value },
+        {
+            via: viaReports.value ? 'reports' : undefined,
+            branch: branch.value,
+            from: from.value,
+            to: to.value,
+        },
         {
             preserveScroll: true,
             onStart: () => (busy.value = true),
@@ -194,45 +218,15 @@ const pressedPeriod = computed(
                 period.to === props.report.filters.to,
         )?.label ?? '',
 );
+// Page 47 (owner pick B): From and To open from "Choose dates", and stay open for a period no shortcut covers.
+const datesOpen = ref(pressedPeriod.value === '');
+// Owner, 10 Dec 2026: the cost policy sentence folds under a short label that stays visible (AGENTS valuation label).
+const policyOpen = ref(false);
 const applyShortcut = (period: { from: string; to: string }) => {
     from.value = period.from;
     to.value = period.to;
     show();
 };
-
-// ---- Related pages: only those this person may already open ----
-const inertia = usePage();
-const can = (permission: string) =>
-    inertia.props.auth.permissions.includes(permission);
-const relatedLinks = computed(() =>
-    [
-        {
-            label: 'Stock review',
-            href: '/inventory/stock-review',
-            permission: 'inventory.view.branch',
-        },
-        {
-            label: 'Stock health',
-            href: '/inventory/stock-health',
-            permission: 'inventory.view.branch',
-        },
-        {
-            label: 'Reorder suggestions',
-            href: '/inventory/reorder-suggestions',
-            permission: 'inventory.view.branch',
-        },
-        {
-            label: 'Supplier invoices',
-            href: '/inventory/supplier-invoices',
-            permission: 'inventory.view.branch',
-        },
-        {
-            label: 'Medicine sales',
-            href: '/inventory/medicine-sales',
-            permission: 'inventory.medicine_sales.view.organisation',
-        },
-    ].filter((link) => can(link.permission)),
-);
 
 // ---- STK-29: monthly journal summary download ----
 const monthNames = [
@@ -344,7 +338,7 @@ const summaryItems = computed(() => [
         value: money(s.stockValueSen),
         detail:
             s.uncostedSkus > 0
-                ? `${s.uncostedSkus} ${s.uncostedSkus === 1 ? 'medicine has' : 'medicines have'} stock with no cost recorded`
+                ? `${s.uncostedSkus} ${s.uncostedSkus === 1 ? 'medicine' : 'medicines'} with no cost recorded`
                 : undefined,
         status: undefined,
         tone: 'neutral' as const,
@@ -352,7 +346,11 @@ const summaryItems = computed(() => [
     {
         label: 'Cost of goods sold',
         value: money(s.cogsSen),
-        detail: `Dispensed ${money(s.dispenseCostSen)} · treatment-room use ${money(s.usageCostSen)}`,
+        // Page 47 (owner pick B): one short line; the dispensed part is in Cost and margin.
+        detail:
+            s.usageCostSen > 0
+                ? `Includes treatment-room use ${money(s.usageCostSen)}`
+                : undefined,
         status: undefined,
         tone: 'neutral' as const,
     },
@@ -439,84 +437,78 @@ const lossHelp: Record<string, string> = {
 
 <template>
     <Head title="Stock value and cost" />
-    <div class="flex min-w-0 flex-1 flex-col">
-        <header
-            class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-foreground/5 bg-background/80 px-5 py-3.5 backdrop-blur lg:px-7"
+    <main class="flex w-full flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
+        <!-- Page 47 (owner pick C, 8 Dec 2026): a tab of the Stock hub; the blue card holds the period, the journal
+             download, the cost policy and the five figures. -->
+        <!-- Owner, 9 Dec 2026 (pick B): opened from Reports (?via=reports) the page shows the Reports header and tabs,
+             otherwise the Stock hub's. Never both; the server ignores `via`. -->
+        <template v-if="viaReports">
+            <PageHeader title="Reports" :description="headerLine" />
+            <ReportNav />
+        </template>
+        <template v-else>
+            <PageHeader title="Stock" :description="headerLine">
+                <template #actions>
+                    <InventoryHubLinks current="stock" />
+                </template>
+            </PageHeader>
+            <InventoryHubTabs hub="stock" current="value" />
+        </template>
+
+        <!-- STK-46: a month restated by an accepted hand-typed cost says so (owner rule (a), from the start). -->
+        <section
+            v-if="report.handCostChanges?.length"
+            aria-labelledby="hand-cost-changes-title"
+            class="rounded-2xl bg-info-wash px-4 py-2.5 text-[13px] text-foreground"
+            data-testid="hand-cost-changes"
         >
-            <Link
-                href="/inventory"
-                class="text-[13px] text-muted-foreground hover:underline"
-                >Inventory</Link
-            >
-            <span aria-hidden="true" class="text-muted-foreground/60">/</span>
-            <h1 class="text-[13px] font-semibold">Stock value and cost</h1>
-            <span
-                class="w-full text-[12.5px] text-muted-foreground lg:ml-auto lg:w-auto"
-                >{{
-                    `${report.scopeLabel} · ${periodWords} · Generated ${report.generatedAt} (${report.timezone})`
-                }}</span
-            >
-        </header>
-        <div
-            class="flex min-w-0 flex-1 flex-col gap-3.5 px-4 pt-4 pb-5 lg:px-5"
+            <h2 id="hand-cost-changes-title" class="font-semibold">
+                Historical figures updated
+            </h2>
+            <ul class="mt-1.5 grid gap-1.5">
+                <li
+                    v-for="change in report.handCostChanges"
+                    :key="change.id"
+                    class="break-words"
+                >
+                    {{ change.message }}
+                </li>
+            </ul>
+        </section>
+
+        <p
+            v-if="refused.length"
+            role="alert"
+            class="rounded-xl bg-destructive/10 p-3 text-sm font-medium text-destructive"
+            data-testid="valuation-refused"
         >
-            <p
-                class="flex items-start gap-2 rounded-[22px] bg-[#fff4dc] px-4 py-2.5 text-sm font-medium text-[#8a5a00] dark:bg-amber-950/70 dark:text-amber-200"
-                data-testid="valuation-banner"
-            >
-                <Info
-                    class="mt-0.5 size-4 shrink-0 text-muted-foreground"
-                    aria-hidden="true"
-                />
-                <span>{{ report.banner }}</span>
-            </p>
+            {{ refused.join(' ') }} Showing the default period instead.
+        </p>
 
-            <!-- STK-46: a month restated by an accepted hand-typed cost says so (owner rule (a), from the start). -->
-            <section
-                v-if="report.handCostChanges?.length"
-                aria-labelledby="hand-cost-changes-title"
-                class="rounded-xl bg-info-wash px-4 py-2.5 text-[13px] text-foreground"
-                data-testid="hand-cost-changes"
-            >
-                <h2 id="hand-cost-changes-title" class="font-semibold">
-                    Historical figures updated
-                </h2>
-                <ul class="mt-1.5 grid gap-1.5">
-                    <li
-                        v-for="change in report.handCostChanges"
-                        :key="change.id"
-                        class="break-words"
-                    >
-                        {{ change.message }}
-                    </li>
-                </ul>
-            </section>
-
-            <p
-                v-if="refused.length"
-                role="alert"
-                class="rounded-xl bg-destructive/10 p-3 text-sm font-medium text-destructive"
-                data-testid="valuation-refused"
-            >
-                {{ refused.join(' ') }} Showing the default period instead.
-            </p>
-
-            <div class="flex flex-col gap-4 xl:flex-row xl:items-start">
-                <div class="flex min-w-0 flex-1 flex-col gap-4">
+        <!-- Page 47 (owner pick B, 9 Dec 2026): one slim blue card holds the period, branch, dates, journal download,
+             cost policy and the five figures; the separate filter card is gone. -->
+        <section
+            class="flex flex-col gap-2.5 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-3 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
+            aria-label="Stock value summary and period"
+            data-testid="valuation-hero"
+        >
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">
                     <div
-                        class="flex min-w-0 flex-wrap items-center gap-2"
+                        class="relative inline-flex max-w-full flex-nowrap items-center gap-0.5 rounded-full bg-muted p-[3px]"
                         role="group"
                         aria-label="Period shortcuts"
                         data-testid="valuation-period-shortcuts"
                     >
+                        <SlidingPill remember="inventory-stock-value-period" />
                         <button
                             v-for="period in periodShortcuts"
                             :key="period.label"
                             type="button"
-                            class="inline-flex h-11 items-center justify-center rounded-full border bg-card px-4 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 lg:h-9"
+                            class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 lg:min-h-7"
                             :class="
                                 period.label === pressedPeriod
-                                    ? 'border-transparent bg-primary/10 font-semibold text-link dark:bg-primary/20'
+                                    ? 'font-semibold text-foreground'
                                     : ''
                             "
                             :aria-pressed="period.label === pressedPeriod"
@@ -526,861 +518,724 @@ const lossHelp: Record<string, string> = {
                             {{ period.label }}
                         </button>
                     </div>
-                    <form
-                        class="flex min-w-0 flex-wrap items-start gap-2"
-                        aria-label="Report filters"
-                        novalidate
-                        @submit.prevent="show"
+                    <button
+                        type="button"
+                        class="inline-flex min-h-11 items-center rounded-full px-3 text-[12.5px] font-medium whitespace-nowrap text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
+                        :class="
+                            datesOpen || pressedPeriod === ''
+                                ? 'bg-card text-foreground shadow-card'
+                                : ''
+                        "
+                        :aria-expanded="datesOpen"
+                        aria-controls="valuation-dates"
+                        @click="datesOpen = !datesOpen"
                     >
-                        <label
-                            class="grid min-w-0 flex-1 basis-48 gap-1 text-sm"
-                            >Branch
-                            <select
-                                v-model="branch"
-                                class="h-11 rounded-md border bg-background px-3 lg:h-9"
-                                data-testid="valuation-branch"
+                        {{
+                            pressedPeriod === '' ? periodWords : 'Choose dates…'
+                        }}
+                    </button>
+                </div>
+                <div class="flex min-w-0 flex-wrap items-center gap-2">
+                    <label class="min-w-0">
+                        <span class="sr-only">Branch</span>
+                        <select
+                            v-model="branch"
+                            class="h-11 rounded-full border border-input bg-background px-4 text-sm lg:h-8"
+                            data-testid="valuation-branch"
+                            :disabled="busy"
+                            @change="show"
+                        >
+                            <option
+                                v-for="option in branchOptions"
+                                :key="option.value"
+                                :value="option.value"
                             >
-                                <option
-                                    v-for="option in branchOptions"
-                                    :key="option.value"
-                                    :value="option.value"
-                                >
-                                    {{ option.label }}
-                                </option>
-                            </select>
-                        </label>
-                        <label
-                            class="grid min-w-0 flex-1 basis-56 gap-1 text-sm"
-                            >From
-                            <DateField
-                                v-model="from"
-                                required
-                                :max="report.filters.today"
-                                :aria-invalid="rangeError ? true : undefined"
-                                :aria-describedby="
-                                    rangeError
-                                        ? 'valuation-range-error'
-                                        : undefined
-                                "
-                            />
-                        </label>
-                        <label
-                            class="grid min-w-0 flex-1 basis-56 gap-1 text-sm"
-                            >To
-                            <DateField
-                                v-model="to"
-                                required
-                                :max="report.filters.today"
-                                :aria-invalid="rangeError ? true : undefined"
-                                :aria-describedby="
-                                    rangeError
-                                        ? 'valuation-range-error'
-                                        : undefined
-                                "
-                            />
-                        </label>
-                        <!-- An empty label line keeps Show level with the boxes, whose labels sit above them. -->
-                        <div class="grid w-full gap-1 text-sm sm:w-auto">
-                            <span aria-hidden="true" class="invisible"
-                                >&nbsp;</span
+                                {{ option.label }}
+                            </option>
+                        </select>
+                    </label>
+                    <!-- STK-29: the monthly journal summary CSV, only for one calendar month. -->
+                    <div data-testid="journal-download">
+                        <template v-if="journalMonth">
+                            <button
+                                type="button"
+                                class="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 sm:w-fit lg:min-h-8"
+                                :disabled="downloading"
+                                :aria-busy="downloading"
+                                :aria-describedby="'journal-scope'"
+                                data-testid="journal-button"
+                                @click="downloadJournal"
                             >
-                            <Button
-                                type="submit"
-                                variant="outline"
-                                class="h-11 w-full px-5 sm:w-auto lg:h-9"
-                                :disabled="!ready || busy"
-                            >
-                                {{ busy ? 'Showing…' : 'Show' }}
-                            </Button>
-                        </div>
-                    </form>
+                                {{
+                                    downloading
+                                        ? 'Preparing…'
+                                        : 'Download journal summary (CSV)'
+                                }}
+                            </button>
+                        </template>
+                    </div>
+                </div>
+            </div>
+            <form
+                v-show="datesOpen"
+                id="valuation-dates"
+                class="flex min-w-0 flex-wrap items-end gap-2"
+                aria-label="Report filters"
+                novalidate
+                @submit.prevent="show"
+            >
+                <label
+                    class="grid min-w-0 flex-1 basis-40 gap-1 text-[12.5px] sm:max-w-56"
+                    ><span class="text-muted-foreground">From</span>
+                    <DateField
+                        v-model="from"
+                        required
+                        :max="report.filters.today"
+                        :aria-invalid="rangeError ? true : undefined"
+                        :aria-describedby="
+                            rangeError ? 'valuation-range-error' : undefined
+                        "
+                    />
+                </label>
+                <label
+                    class="grid min-w-0 flex-1 basis-40 gap-1 text-[12.5px] sm:max-w-56"
+                    ><span class="text-muted-foreground">To</span>
+                    <DateField
+                        v-model="to"
+                        required
+                        :max="report.filters.today"
+                        :aria-invalid="rangeError ? true : undefined"
+                        :aria-describedby="
+                            rangeError ? 'valuation-range-error' : undefined
+                        "
+                    />
+                </label>
+                <Button
+                    type="submit"
+                    class="h-11 w-full rounded-full px-5 sm:w-auto lg:h-9"
+                    :disabled="!ready || busy"
+                >
+                    {{ busy ? 'Showing…' : 'Show' }}
+                </Button>
+                <p
+                    v-if="rangeError"
+                    id="valuation-range-error"
+                    role="alert"
+                    class="basis-full text-sm text-destructive"
+                    data-testid="valuation-range-error"
+                >
+                    {{ rangeError }}
+                </p>
+            </form>
+            <div
+                class="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 text-[12.5px]"
+            >
+                <div class="min-w-0" data-testid="valuation-banner">
+                    <button
+                        type="button"
+                        class="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full text-foreground/80 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-7"
+                        :aria-expanded="policyOpen"
+                        aria-controls="valuation-policy"
+                        @click="policyOpen = !policyOpen"
+                    >
+                        <Info
+                            class="size-4 shrink-0 text-muted-foreground"
+                            aria-hidden="true"
+                        />
+                        Management report · weighted average cost
+                        <ChevronDown
+                            class="size-3.5 shrink-0 transition-transform"
+                            :class="policyOpen ? 'rotate-180' : ''"
+                            aria-hidden="true"
+                        />
+                    </button>
                     <p
-                        v-if="rangeError"
-                        id="valuation-range-error"
-                        role="alert"
-                        class="-mt-4 text-sm text-destructive"
-                        data-testid="valuation-range-error"
+                        v-show="policyOpen"
+                        id="valuation-policy"
+                        class="mt-1 pl-5.5 text-foreground/80"
                     >
-                        {{ rangeError }}
+                        {{ report.banner }}
                     </p>
+                </div>
+                <span
+                    v-if="journalMonth"
+                    id="journal-scope"
+                    class="text-xs text-muted-foreground"
+                    data-testid="journal-scope"
+                    >Journal: {{ journalMonth.label }} · a management summary
+                    only; no accounting system receives this file.</span
+                >
+                <p
+                    v-else
+                    class="text-xs text-muted-foreground"
+                    data-testid="journal-other-period"
+                >
+                    The journal summary is for one calendar month. Choose the
+                    1st to the last day of a month.
+                </p>
+                <p
+                    v-if="journalError"
+                    role="alert"
+                    class="basis-full text-sm text-destructive"
+                    data-testid="journal-error"
+                >
+                    {{ journalError }}
+                </p>
+                <p role="status" class="sr-only">{{ journalDone }}</p>
+            </div>
+            <ul
+                class="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5"
+                aria-label="Stock value summary"
+                data-testid="valuation-summary"
+            >
+                <li
+                    v-for="item in summaryItems"
+                    :key="item.label"
+                    class="min-w-0 rounded-xl bg-card/70 px-3 py-2"
+                >
+                    <p class="text-xs text-muted-foreground">
+                        {{ item.label }}
+                    </p>
+                    <p
+                        class="text-lg font-semibold whitespace-nowrap tabular-nums"
+                    >
+                        {{ item.value }}
+                    </p>
+                    <p
+                        v-if="item.status"
+                        class="text-xs font-medium"
+                        :class="
+                            item.tone === 'warning'
+                                ? 'text-warning-strong'
+                                : item.tone === 'success'
+                                  ? 'text-success'
+                                  : 'text-foreground'
+                        "
+                    >
+                        {{ item.status }}
+                    </p>
+                    <p v-if="item.detail" class="text-xs text-muted-foreground">
+                        {{ item.detail }}
+                    </p>
+                </li>
+            </ul>
+        </section>
 
+        <section
+            class="space-y-4 rounded-2xl bg-card p-4 shadow-card md:p-5 dark:ring-1 dark:ring-white/5"
+        >
+            <OperationalTabs
+                v-model="tab"
+                :tabs="tabs"
+                label="Report sections"
+                variant="pill"
+                wrap
+            />
+
+            <div
+                role="tabpanel"
+                :aria-label="tabLabel"
+                class="flex min-w-0 flex-col gap-3"
+            >
+                <!-- Stock value -->
+                <template v-if="tab === 'value'">
+                    <p
+                        v-if="uncostedNames.length"
+                        class="flex items-start gap-2 rounded-xl bg-warning-wash p-3 text-sm text-warning-strong"
+                        data-testid="valuation-uncosted"
+                    >
+                        <TriangleAlert
+                            class="mt-0.5 size-4 shrink-0"
+                            aria-hidden="true"
+                        />
+                        <span
+                            >{{ uncostedNames.length }}
+                            {{
+                                uncostedNames.length === 1
+                                    ? 'medicine has'
+                                    : 'medicines have'
+                            }}
+                            stock with no cost recorded. They are marked below
+                            and left out of the value.</span
+                        >
+                    </p>
+                    <p
+                        v-if="
+                            report.filters.branch === 'all' &&
+                            s.inTransitSen > 0
+                        "
+                        class="text-sm text-muted-foreground"
+                    >
+                        Stock in transit between branches:
+                        <span
+                            class="font-medium whitespace-nowrap text-foreground tabular-nums"
+                            >{{ money(s.inTransitSen) }}</span
+                        >
+                        (not in any branch's value).
+                    </p>
+                    <!-- Page 47 (owner pick B, 9 Dec 2026): one line a medicine, its value on the right. -->
+                    <p
+                        v-if="report.stock.length === 0"
+                        class="text-sm text-muted-foreground"
+                    >
+                        No stock on hand at the end of this period.
+                    </p>
                     <ul
-                        class="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3 xl:grid-cols-5"
-                        aria-label="Stock value summary"
-                        data-testid="valuation-summary"
+                        v-else
+                        aria-label="Stock value per medicine"
+                        class="text-sm"
+                        data-testid="valuation-stock-rows"
                     >
                         <li
-                            v-for="item in summaryItems"
-                            :key="item.label"
-                            class="min-w-0 rounded-[18px] bg-card px-4 py-3 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                            v-for="row in rowsOf(report.stock)"
+                            :key="row.sku"
+                            class="flex items-center justify-between gap-4 border-b border-border/60 px-1 py-2.5"
                         >
-                            <p
-                                class="text-xs break-words text-muted-foreground"
-                            >
-                                {{ item.label }}
-                            </p>
-                            <p
-                                class="mt-1 text-lg font-semibold whitespace-nowrap tabular-nums sm:text-xl"
-                            >
-                                {{ item.value }}
-                            </p>
-                            <p
-                                v-if="item.status"
-                                class="text-xs font-medium"
-                                :class="
-                                    item.tone === 'warning'
-                                        ? 'text-warning-strong'
-                                        : item.tone === 'success'
-                                          ? 'text-success'
-                                          : 'text-foreground'
-                                "
-                            >
-                                {{ item.status }}
-                            </p>
-                            <p
-                                v-if="item.detail"
-                                class="text-xs text-muted-foreground"
-                            >
-                                {{ item.detail }}
-                            </p>
-                        </li>
-                    </ul>
-
-                    <section
-                        class="space-y-4 rounded-[26px] bg-card p-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)] md:p-5"
-                    >
-                        <OperationalTabs
-                            v-model="tab"
-                            :tabs="tabs"
-                            label="Report sections"
-                            wrap
-                        />
-
-                        <div
-                            role="tabpanel"
-                            :aria-label="tabLabel"
-                            class="flex min-w-0 flex-col gap-3"
-                        >
-                            <!-- Stock value -->
-                            <template v-if="tab === 'value'">
+                            <div class="min-w-0">
                                 <p
-                                    v-if="uncostedNames.length"
-                                    class="flex items-start gap-2 rounded-lg border border-warning bg-warning/10 p-3 text-sm text-warning-strong"
-                                    data-testid="valuation-uncosted"
+                                    class="flex min-w-0 flex-wrap items-center gap-x-2"
                                 >
-                                    <TriangleAlert
-                                        class="mt-0.5 size-4 shrink-0"
-                                        aria-hidden="true"
+                                    <span class="font-medium">{{
+                                        row.medicine
+                                    }}</span>
+                                    <span
+                                        class="font-mono text-xs text-muted-foreground"
+                                        >{{ unbroken(row.sku) }}</span
+                                    >
+                                    <StatusBadge
+                                        v-if="row.includesEstimate"
+                                        status="estimate"
+                                        tone="neutral"
+                                        label="Includes an estimate"
                                     />
-                                    <span
-                                        >{{ uncostedNames.length }}
-                                        {{
-                                            uncostedNames.length === 1
-                                                ? 'medicine has'
-                                                : 'medicines have'
-                                        }}
-                                        stock with no cost recorded. They are
-                                        marked below and left out of the
-                                        value.</span
-                                    >
                                 </p>
                                 <p
-                                    v-if="
-                                        report.filters.branch === 'all' &&
-                                        s.inTransitSen > 0
-                                    "
-                                    class="text-sm text-muted-foreground"
-                                >
-                                    Stock in transit between branches:
-                                    <span
-                                        class="font-medium whitespace-nowrap text-foreground tabular-nums"
-                                        >{{ money(s.inTransitSen) }}</span
-                                    >
-                                    (not in any branch's value).
-                                </p>
-                                <OperationalTable
-                                    label="Stock value per medicine"
-                                    :columns="4"
-                                    min-width="0px"
-                                    :empty="report.stock.length === 0"
-                                    empty-message="No stock on hand at the end of this period."
-                                >
-                                    <template #head>
-                                        <tr>
-                                            <th scope="col">Medicine</th>
-                                            <th
-                                                scope="col"
-                                                class="hidden text-right md:table-cell"
-                                            >
-                                                On hand
-                                            </th>
-                                            <th
-                                                scope="col"
-                                                class="hidden text-right md:table-cell"
-                                            >
-                                                Average cost per unit
-                                            </th>
-                                            <th scope="col" class="text-right">
-                                                Value
-                                            </th>
-                                        </tr>
-                                    </template>
-                                    <template #body>
-                                        <tr
-                                            v-for="row in rowsOf(report.stock)"
-                                            :key="row.sku"
-                                        >
-                                            <td>
-                                                <span
-                                                    class="block font-medium"
-                                                    >{{ row.medicine }}</span
-                                                >
-                                                <span
-                                                    class="block font-mono text-xs [overflow-wrap:anywhere] text-muted-foreground"
-                                                    >{{
-                                                        unbroken(row.sku)
-                                                    }}</span
-                                                >
-                                                <StatusBadge
-                                                    v-if="row.includesEstimate"
-                                                    class="mt-1"
-                                                    status="estimate"
-                                                    tone="neutral"
-                                                    label="Includes an estimate"
-                                                />
-                                                <span
-                                                    v-if="
-                                                        row.uncostedQuantity !==
-                                                        '0'
-                                                    "
-                                                    class="mt-1 block text-xs text-warning-strong"
-                                                    >{{
-                                                        quantityWithUnit(
-                                                            row.uncostedQuantity,
-                                                            row.unit,
-                                                        )
-                                                    }}
-                                                    with no cost recorded</span
-                                                >
-                                                <!-- Below md the two middle columns move here, so Value stays on screen. -->
-                                                <span
-                                                    class="mt-1 block text-xs text-muted-foreground tabular-nums md:hidden"
-                                                    >{{
-                                                        quantityWithUnit(
-                                                            row.quantity,
-                                                            row.unit,
-                                                        )
-                                                    }}
-                                                    on hand<template
-                                                        v-if="
-                                                            row.averageMilliSen !==
-                                                            null
-                                                        "
-                                                    >
-                                                        ·
-                                                        {{
-                                                            perUnit(
-                                                                row.averageMilliSen,
-                                                            )
-                                                        }}
-                                                        per unit</template
-                                                    ></span
-                                                >
-                                            </td>
-                                            <td
-                                                class="hidden text-right whitespace-nowrap tabular-nums md:table-cell"
-                                            >
-                                                {{
-                                                    quantityWithUnit(
-                                                        row.quantity,
-                                                        row.unit,
-                                                    )
-                                                }}
-                                            </td>
-                                            <td
-                                                class="hidden text-right whitespace-nowrap tabular-nums md:table-cell"
-                                            >
-                                                {{
-                                                    perUnit(row.averageMilliSen)
-                                                }}
-                                            </td>
-                                            <td
-                                                class="text-right font-medium whitespace-nowrap tabular-nums"
-                                            >
-                                                <span
-                                                    class="inline-flex flex-col items-end"
-                                                >
-                                                    <span>{{
-                                                        row.averageMilliSen ===
-                                                        null
-                                                            ? '—'
-                                                            : money(
-                                                                  row.valueSen,
-                                                              )
-                                                    }}</span>
-                                                    <span
-                                                        v-if="
-                                                            row.averageMilliSen ===
-                                                            null
-                                                        "
-                                                        class="text-xs font-normal text-muted-foreground"
-                                                        >No cost recorded</span
-                                                    >
-                                                </span>
-                                            </td>
-                                        </tr>
-                                        <tr data-total>
-                                            <th
-                                                scope="row"
-                                                class="font-semibold"
-                                            >
-                                                Total
-                                            </th>
-                                            <td
-                                                class="hidden text-right md:table-cell"
-                                            >
-                                                {{ report.stock.length }}
-                                                {{
-                                                    report.stock.length === 1
-                                                        ? 'medicine'
-                                                        : 'medicines'
-                                                }}
-                                            </td>
-                                            <td
-                                                aria-hidden="true"
-                                                class="hidden md:table-cell"
-                                            />
-                                            <td
-                                                class="text-right font-semibold whitespace-nowrap tabular-nums"
-                                            >
-                                                {{ money(s.stockValueSen) }}
-                                            </td>
-                                        </tr>
-                                    </template>
-                                </OperationalTable>
-                            </template>
-
-                            <!-- Cost and margin -->
-                            <template v-else-if="tab === 'margin'">
-                                <p class="text-sm text-muted-foreground">
-                                    Treatment-room use is a cost with no sale:
-                                    <span
-                                        class="font-medium whitespace-nowrap text-foreground tabular-nums"
-                                        >{{ money(usageCost) }}</span
-                                    >
-                                    in this period, not in the margins below.
-                                </p>
-                                <OperationalTable
-                                    label="Sales, cost and margin per medicine"
-                                    :columns="5"
-                                    min-width="0px"
-                                    :empty="report.medicines.length === 0"
-                                    empty-message="No medicine sold or dispensed in this period."
-                                >
-                                    <template #head>
-                                        <tr>
-                                            <th scope="col">Medicine</th>
-                                            <th
-                                                scope="col"
-                                                class="hidden text-right md:table-cell"
-                                            >
-                                                Sales
-                                            </th>
-                                            <th
-                                                scope="col"
-                                                class="hidden text-right md:table-cell"
-                                            >
-                                                Cost
-                                            </th>
-                                            <th scope="col" class="text-right">
-                                                Margin
-                                            </th>
-                                            <th
-                                                scope="col"
-                                                class="hidden text-right md:table-cell"
-                                            >
-                                                Margin %
-                                            </th>
-                                        </tr>
-                                    </template>
-                                    <template #body>
-                                        <tr
-                                            v-for="row in rowsOf(
-                                                report.medicines,
-                                            )"
-                                            :key="row.code"
-                                        >
-                                            <td>
-                                                <span
-                                                    class="block font-medium"
-                                                    >{{ row.medicine }}</span
-                                                >
-                                                <span
-                                                    v-if="row.code"
-                                                    class="block font-mono text-xs [overflow-wrap:anywhere] text-muted-foreground"
-                                                    >{{
-                                                        unbroken(row.code)
-                                                    }}</span
-                                                >
-                                                <span
-                                                    v-if="row.reason"
-                                                    class="block text-xs text-muted-foreground"
-                                                    >{{ row.reason }}</span
-                                                >
-                                                <!-- Below md, sales, cost and margin % move here, so Margin stays on screen. -->
-                                                <span
-                                                    class="mt-1 block text-xs text-muted-foreground tabular-nums md:hidden"
-                                                    >Sales
-                                                    {{ money(row.salesSen) }} ·
-                                                    Cost
-                                                    {{ money(row.costSen) }} ·
-                                                    {{
-                                                        percent(
-                                                            row.marginPercent,
-                                                        )
-                                                    }}</span
-                                                >
-                                            </td>
-                                            <td
-                                                class="hidden text-right whitespace-nowrap tabular-nums md:table-cell"
-                                            >
-                                                {{ money(row.salesSen) }}
-                                            </td>
-                                            <td
-                                                class="hidden text-right whitespace-nowrap tabular-nums md:table-cell"
-                                            >
-                                                {{ money(row.costSen) }}
-                                            </td>
-                                            <td
-                                                class="text-right font-medium whitespace-nowrap tabular-nums"
-                                            >
-                                                <span
-                                                    class="inline-flex flex-col items-end"
-                                                >
-                                                    <span>{{
-                                                        money(row.marginSen)
-                                                    }}</span>
-                                                    <span
-                                                        v-if="
-                                                            marginWord(
-                                                                row.marginSen,
-                                                            )
-                                                        "
-                                                        class="text-xs font-medium text-warning-strong"
-                                                        >{{
-                                                            marginWord(
-                                                                row.marginSen,
-                                                            )
-                                                        }}</span
-                                                    >
-                                                </span>
-                                            </td>
-                                            <td
-                                                class="hidden text-right whitespace-nowrap tabular-nums md:table-cell"
-                                            >
-                                                {{ percent(row.marginPercent) }}
-                                            </td>
-                                        </tr>
-                                        <tr data-total>
-                                            <th
-                                                scope="row"
-                                                class="font-semibold"
-                                            >
-                                                Total
-                                                <span
-                                                    class="block text-xs font-normal text-muted-foreground tabular-nums md:hidden"
-                                                    >Sales
-                                                    {{ money(s.salesSen) }} ·
-                                                    Cost
-                                                    {{
-                                                        money(s.dispenseCostSen)
-                                                    }}
-                                                    ·
-                                                    {{
-                                                        percent(s.marginPercent)
-                                                    }}</span
-                                                >
-                                            </th>
-                                            <td
-                                                class="hidden text-right font-semibold whitespace-nowrap tabular-nums md:table-cell"
-                                            >
-                                                {{ money(s.salesSen) }}
-                                            </td>
-                                            <td
-                                                class="hidden text-right font-semibold whitespace-nowrap tabular-nums md:table-cell"
-                                            >
-                                                {{ money(s.dispenseCostSen) }}
-                                            </td>
-                                            <td
-                                                class="text-right font-semibold whitespace-nowrap tabular-nums"
-                                            >
-                                                <span
-                                                    class="inline-flex flex-col items-end"
-                                                >
-                                                    <span>{{
-                                                        money(s.marginSen)
-                                                    }}</span>
-                                                    <span
-                                                        v-if="marginStatus"
-                                                        class="text-xs font-medium text-warning-strong"
-                                                        >{{
-                                                            marginStatus
-                                                        }}</span
-                                                    >
-                                                </span>
-                                            </td>
-                                            <td
-                                                class="hidden text-right font-semibold whitespace-nowrap tabular-nums md:table-cell"
-                                            >
-                                                {{ percent(s.marginPercent) }}
-                                            </td>
-                                        </tr>
-                                    </template>
-                                </OperationalTable>
-                            </template>
-
-                            <!-- Losses -->
-                            <template v-else-if="tab === 'losses'">
-                                <p
-                                    v-if="
-                                        report.losses.creditsWithoutAmount > 0
-                                    "
-                                    class="flex items-start gap-2 rounded-lg border border-warning bg-warning/10 p-3 text-sm text-warning-strong"
-                                >
-                                    <TriangleAlert
-                                        class="mt-0.5 size-4 shrink-0"
-                                        aria-hidden="true"
-                                    />
-                                    <span
-                                        >{{
-                                            report.losses.creditsWithoutAmount
-                                        }}
-                                        {{
-                                            report.losses
-                                                .creditsWithoutAmount === 1
-                                                ? 'credit note was'
-                                                : 'credit notes were'
-                                        }}
-                                        recorded with no amount, so not
-                                        counted.</span
-                                    >
-                                </p>
-                                <OperationalTable
-                                    label="Losses in this period"
-                                    :columns="3"
-                                    min-width="0px"
-                                >
-                                    <template #head>
-                                        <tr>
-                                            <th scope="col">Loss</th>
-                                            <th scope="col" class="text-right">
-                                                Records
-                                            </th>
-                                            <th scope="col" class="text-right">
-                                                Amount
-                                            </th>
-                                        </tr>
-                                    </template>
-                                    <template #body>
-                                        <tr
-                                            v-for="row in report.losses.rows"
-                                            :key="row.key"
-                                        >
-                                            <td>
-                                                <span
-                                                    class="block font-medium"
-                                                    >{{ row.label }}</span
-                                                >
-                                                <span
-                                                    v-if="lossHelp[row.key]"
-                                                    class="block text-xs text-muted-foreground"
-                                                    >{{
-                                                        lossHelp[row.key]
-                                                    }}</span
-                                                >
-                                                <span
-                                                    v-if="row.uncosted"
-                                                    class="block text-xs text-warning-strong"
-                                                    >Part of this stock had no
-                                                    cost recorded.</span
-                                                >
-                                            </td>
-                                            <td
-                                                class="text-right whitespace-nowrap tabular-nums"
-                                            >
-                                                {{ row.count }}
-                                            </td>
-                                            <td
-                                                class="text-right font-medium whitespace-nowrap tabular-nums"
-                                            >
-                                                <span
-                                                    class="inline-flex flex-col items-end"
-                                                >
-                                                    <span>{{
-                                                        money(Math.abs(row.sen))
-                                                    }}</span>
-                                                    <!-- Every non-zero row says which way it goes, so the column adds up in words too. -->
-                                                    <span
-                                                        v-if="row.sen !== 0"
-                                                        class="text-xs font-medium"
-                                                        :class="
-                                                            row.sen > 0
-                                                                ? 'text-warning-strong'
-                                                                : ''
-                                                        "
-                                                        >{{
-                                                            row.sen > 0
-                                                                ? 'Loss'
-                                                                : 'Gain'
-                                                        }}</span
-                                                    >
-                                                </span>
-                                            </td>
-                                        </tr>
-                                        <tr data-total>
-                                            <th
-                                                scope="row"
-                                                class="font-semibold"
-                                            >
-                                                Total
-                                            </th>
-                                            <td aria-hidden="true" />
-                                            <td
-                                                class="text-right font-semibold whitespace-nowrap tabular-nums"
-                                            >
-                                                <span
-                                                    class="inline-flex flex-col items-end"
-                                                >
-                                                    <span>{{
-                                                        money(
-                                                            Math.abs(
-                                                                lossesTotal,
-                                                            ),
-                                                        )
-                                                    }}</span>
-                                                    <span
-                                                        v-if="lossesTotal !== 0"
-                                                        class="text-xs font-medium"
-                                                        :class="
-                                                            lossesTotal > 0
-                                                                ? 'text-warning-strong'
-                                                                : ''
-                                                        "
-                                                        >{{
-                                                            lossesTotal > 0
-                                                                ? 'Net loss'
-                                                                : 'Net gain'
-                                                        }}</span
-                                                    >
-                                                </span>
-                                            </td>
-                                        </tr>
-                                    </template>
-                                </OperationalTable>
-                            </template>
-
-                            <!-- How this is counted -->
-                            <template v-else>
-                                <ul
-                                    class="list-disc space-y-2 pl-5 text-sm"
-                                    data-testid="valuation-rules"
-                                >
-                                    <li>
-                                        <strong>Weighted average cost</strong>
-                                        per medicine per branch. A purchase
-                                        receipt moves the average: value before
-                                        plus the receipt's cost, divided by the
-                                        quantity before plus what was received.
-                                        The receipt's cost is the lot total
-                                        paid, else the unit cost times the
-                                        quantity.
-                                    </li>
-                                    <li>
-                                        <strong>Opening stock</strong> enters at
-                                        the unit cost entered for it.
-                                    </li>
-                                    <li>
-                                        <strong>Stock leaving</strong>
-                                        (dispensing, treatment-room use and
-                                        waste, write-offs, supplier returns,
-                                        count losses) leaves at the average at
-                                        that moment.
-                                    </li>
-                                    <li>
-                                        <strong>Transfers</strong> leave one
-                                        branch at its average and arrive at the
-                                        same cost.
-                                    </li>
-                                    <li>
-                                        <strong
-                                            >Purchase order estimates</strong
-                                        >
-                                        are used when nothing was paid yet, and
-                                        marked "Includes an estimate" until that
-                                        stock is gone.
-                                    </li>
-                                    <li>
-                                        <strong>Stock with no cost</strong>
-                                        enters at the current average. With no
-                                        average yet it is counted apart and
-                                        named, never valued at zero.
-                                    </li>
-                                    <li>
-                                        <strong
-                                            >Patient returns, count gains and
-                                            adjustments in</strong
-                                        >
-                                        enter at the current average. Returned
-                                        medicine is not taken off the cost of
-                                        goods sold.
-                                    </li>
-                                    <li>
-                                        <strong>Held stock</strong> is valued.
-                                        <strong>Rejected lots</strong> never
-                                        enter stock.
-                                    </li>
-                                    <li>
-                                        <strong>Supplier credit notes</strong>
-                                        do not move the average; the difference
-                                        between the credit and the cost of the
-                                        returned stock is shown under Losses.
-                                    </li>
-                                    <li>
-                                        <strong>Medicine sales</strong> are the
-                                        medicine lines of invoices finalised in
-                                        the period and not voided, before
-                                        invoice discounts or surcharges.
-                                    </li>
-                                    <li>
-                                        No delivery or other costs are added to
-                                        stock.
-                                    </li>
-                                </ul>
-                            </template>
-
-                            <p
-                                v-if="
-                                    tab === 'value' && report.stock.length > 0
-                                "
-                                class="text-xs text-muted-foreground"
-                                data-testid="valuation-decimals"
-                            >
-                                Unit costs show up to 4 decimals; values are
-                                rounded to sen.
-                            </p>
-                            <p
-                                v-if="
-                                    tab === 'value' && report.stock.length > 0
-                                "
-                                class="text-sm text-muted-foreground"
-                            >
-                                {{ showing(report.stock) }} medicines
-                            </p>
-                            <p
-                                v-if="
-                                    tab === 'margin' &&
-                                    report.medicines.length > 0
-                                "
-                                class="text-sm text-muted-foreground"
-                            >
-                                {{ showing(report.medicines) }} medicines
-                            </p>
-                            <CompactPagination
-                                v-if="
-                                    tab === 'value' &&
-                                    lastPage(report.stock) > 1
-                                "
-                                :current-page="page"
-                                :last-page="lastPage(report.stock)"
-                                :total="report.stock.length"
-                                @change="(p) => (page = p)"
-                            />
-                            <CompactPagination
-                                v-if="
-                                    tab === 'margin' &&
-                                    lastPage(report.medicines) > 1
-                                "
-                                :current-page="page"
-                                :last-page="lastPage(report.medicines)"
-                                :total="report.medicines.length"
-                                @change="(p) => (page = p)"
-                            />
-                        </div>
-                    </section>
-                </div>
-                <aside class="flex flex-col gap-4 xl:w-[300px] xl:flex-none">
-                    <!-- STK-29: the monthly journal summary CSV, only for one calendar month. -->
-                    <div
-                        class="flex min-w-0 flex-col gap-1.5 rounded-[26px] bg-card px-[18px] py-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
-                        data-testid="journal-download"
-                    >
-                        <template v-if="journalMonth">
-                            <div
-                                class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5"
-                            >
-                                <button
-                                    type="button"
-                                    class="inline-flex h-11 w-full items-center justify-center rounded-full bg-foreground px-4 text-sm font-semibold text-background hover:bg-foreground/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 sm:w-fit dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/90"
-                                    :disabled="downloading"
-                                    :aria-busy="downloading"
-                                    data-testid="journal-button"
-                                    @click="downloadJournal"
+                                    class="text-[13px] text-muted-foreground tabular-nums"
                                 >
                                     {{
-                                        downloading
-                                            ? 'Preparing…'
-                                            : 'Download journal summary (CSV)'
+                                        quantityWithUnit(row.quantity, row.unit)
                                     }}
-                                </button>
-                                <span
-                                    class="text-sm text-muted-foreground"
-                                    data-testid="journal-scope"
-                                    >{{ journalMonth.label }}</span
-                                >
+                                    on hand<template
+                                        v-if="row.averageMilliSen === null"
+                                        >,
+                                        <span class="text-warning-strong"
+                                            >no cost recorded</span
+                                        ></template
+                                    ><template v-else>
+                                        ·
+                                        {{ perUnit(row.averageMilliSen) }}
+                                        each<span
+                                            v-if="row.uncostedQuantity !== '0'"
+                                            class="text-warning-strong"
+                                        >
+                                            ·
+                                            {{
+                                                quantityWithUnit(
+                                                    row.uncostedQuantity,
+                                                    row.unit,
+                                                )
+                                            }}
+                                            with no cost recorded</span
+                                        ></template
+                                    >
+                                </p>
                             </div>
-                            <p class="text-xs text-muted-foreground">
-                                A management summary only. No real accounting
-                                system receives this file.
+                            <p
+                                class="shrink-0 text-right font-medium whitespace-nowrap tabular-nums"
+                            >
+                                <span
+                                    v-if="row.averageMilliSen === null"
+                                    class="text-xs font-normal text-muted-foreground"
+                                    >Not valued</span
+                                >
+                                <template v-else>{{
+                                    money(row.valueSen)
+                                }}</template>
                             </p>
-                        </template>
-                        <p
-                            v-else
-                            class="text-sm text-muted-foreground"
-                            data-testid="journal-other-period"
+                        </li>
+                        <li
+                            class="flex items-center justify-between gap-4 px-1 pt-2.5 pb-1"
+                            data-total
                         >
-                            The journal summary is for one calendar month.
-                            Choose the 1st to the last day of a month.
-                        </p>
-                        <p
-                            v-if="journalError"
-                            role="alert"
-                            class="text-sm text-destructive"
-                            data-testid="journal-error"
+                            <span class="font-semibold"
+                                >Total
+                                <span class="font-normal text-muted-foreground"
+                                    >· {{ report.stock.length }}
+                                    {{
+                                        report.stock.length === 1
+                                            ? 'medicine'
+                                            : 'medicines'
+                                    }}</span
+                                ></span
+                            >
+                            <span
+                                class="font-semibold whitespace-nowrap tabular-nums"
+                                >{{ money(s.stockValueSen) }}</span
+                            >
+                        </li>
+                    </ul>
+                </template>
+
+                <!-- Cost and margin -->
+                <template v-else-if="tab === 'margin'">
+                    <p class="text-sm text-muted-foreground">
+                        Treatment-room use is a cost with no sale:
+                        <span
+                            class="font-medium whitespace-nowrap text-foreground tabular-nums"
+                            >{{ money(usageCost) }}</span
                         >
-                            {{ journalError }}
-                        </p>
-                        <p role="status" class="sr-only">{{ journalDone }}</p>
-                    </div>
-                    <nav
-                        v-if="relatedLinks.length"
-                        class="flex flex-col gap-2 rounded-[26px] bg-card px-[18px] py-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
-                        aria-label="Related"
-                        data-testid="valuation-related"
+                        in this period, not in the margins below.
+                    </p>
+                    <OperationalTable
+                        label="Sales, cost and margin per medicine"
+                        :columns="5"
+                        min-width="0px"
+                        :empty="report.medicines.length === 0"
+                        empty-message="No medicine sold or dispensed in this period."
                     >
-                        <h2 class="text-[15px] font-semibold">Related</h2>
-                        <Link
-                            v-for="link in relatedLinks"
-                            :key="link.href"
-                            :href="link.href"
-                            class="flex min-h-11 items-center justify-center gap-2 rounded-full bg-muted px-3 text-sm font-semibold text-foreground hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                            >{{ link.label }}
-                            <ChevronRight
-                                class="size-4 shrink-0"
-                                aria-hidden="true"
-                        /></Link>
-                    </nav>
-                </aside>
+                        <template #head>
+                            <tr>
+                                <th scope="col">Medicine</th>
+                                <th
+                                    scope="col"
+                                    class="hidden text-right md:table-cell"
+                                >
+                                    Sales
+                                </th>
+                                <th
+                                    scope="col"
+                                    class="hidden text-right md:table-cell"
+                                >
+                                    Cost
+                                </th>
+                                <th scope="col" class="text-right">Margin</th>
+                                <th
+                                    scope="col"
+                                    class="hidden text-right md:table-cell"
+                                >
+                                    Margin %
+                                </th>
+                            </tr>
+                        </template>
+                        <template #body>
+                            <tr
+                                v-for="row in rowsOf(report.medicines)"
+                                :key="row.code"
+                            >
+                                <td>
+                                    <span class="block font-medium">{{
+                                        row.medicine
+                                    }}</span>
+                                    <span
+                                        v-if="row.code"
+                                        class="block font-mono text-xs [overflow-wrap:anywhere] text-muted-foreground"
+                                        >{{ unbroken(row.code) }}</span
+                                    >
+                                    <span
+                                        v-if="row.reason"
+                                        class="block text-xs text-muted-foreground"
+                                        >{{ row.reason }}</span
+                                    >
+                                    <!-- Below md, sales, cost and margin % move here, so Margin stays on screen. -->
+                                    <span
+                                        class="mt-1 block text-xs text-muted-foreground tabular-nums md:hidden"
+                                        >Sales {{ money(row.salesSen) }} · Cost
+                                        {{ money(row.costSen) }} ·
+                                        {{ percent(row.marginPercent) }}</span
+                                    >
+                                </td>
+                                <td
+                                    class="hidden text-right whitespace-nowrap tabular-nums md:table-cell"
+                                >
+                                    {{ money(row.salesSen) }}
+                                </td>
+                                <td
+                                    class="hidden text-right whitespace-nowrap tabular-nums md:table-cell"
+                                >
+                                    {{ money(row.costSen) }}
+                                </td>
+                                <td
+                                    class="text-right font-medium whitespace-nowrap tabular-nums"
+                                >
+                                    <span
+                                        class="inline-flex flex-col items-end"
+                                    >
+                                        <span>{{ money(row.marginSen) }}</span>
+                                        <span
+                                            v-if="marginWord(row.marginSen)"
+                                            class="text-xs font-medium text-warning-strong"
+                                            >{{
+                                                marginWord(row.marginSen)
+                                            }}</span
+                                        >
+                                    </span>
+                                </td>
+                                <td
+                                    class="hidden text-right whitespace-nowrap tabular-nums md:table-cell"
+                                >
+                                    {{ percent(row.marginPercent) }}
+                                </td>
+                            </tr>
+                            <tr data-total>
+                                <th scope="row" class="font-semibold">
+                                    Total
+                                    <span
+                                        class="block text-xs font-normal text-muted-foreground tabular-nums md:hidden"
+                                        >Sales {{ money(s.salesSen) }} · Cost
+                                        {{ money(s.dispenseCostSen) }}
+                                        ·
+                                        {{ percent(s.marginPercent) }}</span
+                                    >
+                                </th>
+                                <td
+                                    class="hidden text-right font-semibold whitespace-nowrap tabular-nums md:table-cell"
+                                >
+                                    {{ money(s.salesSen) }}
+                                </td>
+                                <td
+                                    class="hidden text-right font-semibold whitespace-nowrap tabular-nums md:table-cell"
+                                >
+                                    {{ money(s.dispenseCostSen) }}
+                                </td>
+                                <td
+                                    class="text-right font-semibold whitespace-nowrap tabular-nums"
+                                >
+                                    <span
+                                        class="inline-flex flex-col items-end"
+                                    >
+                                        <span>{{ money(s.marginSen) }}</span>
+                                        <span
+                                            v-if="marginStatus"
+                                            class="text-xs font-medium text-warning-strong"
+                                            >{{ marginStatus }}</span
+                                        >
+                                    </span>
+                                </td>
+                                <td
+                                    class="hidden text-right font-semibold whitespace-nowrap tabular-nums md:table-cell"
+                                >
+                                    {{ percent(s.marginPercent) }}
+                                </td>
+                            </tr>
+                        </template>
+                    </OperationalTable>
+                </template>
+
+                <!-- Losses -->
+                <template v-else-if="tab === 'losses'">
+                    <p
+                        v-if="report.losses.creditsWithoutAmount > 0"
+                        class="flex items-start gap-2 rounded-xl bg-warning-wash p-3 text-sm text-warning-strong"
+                    >
+                        <TriangleAlert
+                            class="mt-0.5 size-4 shrink-0"
+                            aria-hidden="true"
+                        />
+                        <span
+                            >{{ report.losses.creditsWithoutAmount }}
+                            {{
+                                report.losses.creditsWithoutAmount === 1
+                                    ? 'credit note was'
+                                    : 'credit notes were'
+                            }}
+                            recorded with no amount, so not counted.</span
+                        >
+                    </p>
+                    <OperationalTable
+                        label="Losses in this period"
+                        :columns="3"
+                        min-width="0px"
+                    >
+                        <template #head>
+                            <tr>
+                                <th scope="col">Loss</th>
+                                <th scope="col" class="text-right">Records</th>
+                                <th scope="col" class="text-right">Amount</th>
+                            </tr>
+                        </template>
+                        <template #body>
+                            <tr
+                                v-for="row in report.losses.rows"
+                                :key="row.key"
+                            >
+                                <td>
+                                    <span class="block font-medium">{{
+                                        row.label
+                                    }}</span>
+                                    <span
+                                        v-if="lossHelp[row.key]"
+                                        class="block text-xs text-muted-foreground"
+                                        >{{ lossHelp[row.key] }}</span
+                                    >
+                                    <span
+                                        v-if="row.uncosted"
+                                        class="block text-xs text-warning-strong"
+                                        >Part of this stock had no cost
+                                        recorded.</span
+                                    >
+                                </td>
+                                <td
+                                    class="text-right whitespace-nowrap tabular-nums"
+                                >
+                                    {{ row.count }}
+                                </td>
+                                <td
+                                    class="text-right font-medium whitespace-nowrap tabular-nums"
+                                >
+                                    <span
+                                        class="inline-flex flex-col items-end"
+                                    >
+                                        <span>{{
+                                            money(Math.abs(row.sen))
+                                        }}</span>
+                                        <!-- Every non-zero row says which way it goes, so the column adds up in words too. -->
+                                        <span
+                                            v-if="row.sen !== 0"
+                                            class="text-xs font-medium"
+                                            :class="
+                                                row.sen > 0
+                                                    ? 'text-warning-strong'
+                                                    : ''
+                                            "
+                                            >{{
+                                                row.sen > 0 ? 'Loss' : 'Gain'
+                                            }}</span
+                                        >
+                                    </span>
+                                </td>
+                            </tr>
+                            <tr data-total>
+                                <th scope="row" class="font-semibold">Total</th>
+                                <td aria-hidden="true" />
+                                <td
+                                    class="text-right font-semibold whitespace-nowrap tabular-nums"
+                                >
+                                    <span
+                                        class="inline-flex flex-col items-end"
+                                    >
+                                        <span>{{
+                                            money(Math.abs(lossesTotal))
+                                        }}</span>
+                                        <span
+                                            v-if="lossesTotal !== 0"
+                                            class="text-xs font-medium"
+                                            :class="
+                                                lossesTotal > 0
+                                                    ? 'text-warning-strong'
+                                                    : ''
+                                            "
+                                            >{{
+                                                lossesTotal > 0
+                                                    ? 'Net loss'
+                                                    : 'Net gain'
+                                            }}</span
+                                        >
+                                    </span>
+                                </td>
+                            </tr>
+                        </template>
+                    </OperationalTable>
+                </template>
+
+                <!-- How this is counted -->
+                <template v-else>
+                    <ul
+                        class="list-disc space-y-2 pl-5 text-sm"
+                        data-testid="valuation-rules"
+                    >
+                        <li>
+                            <strong>Weighted average cost</strong>
+                            per medicine per branch. A purchase receipt moves
+                            the average: value before plus the receipt's cost,
+                            divided by the quantity before plus what was
+                            received. The receipt's cost is the lot total paid,
+                            else the unit cost times the quantity.
+                        </li>
+                        <li>
+                            <strong>Opening stock</strong> enters at the unit
+                            cost entered for it.
+                        </li>
+                        <li>
+                            <strong>Stock leaving</strong>
+                            (dispensing, treatment-room use and waste,
+                            write-offs, supplier returns, count losses) leaves
+                            at the average at that moment.
+                        </li>
+                        <li>
+                            <strong>Transfers</strong> leave one branch at its
+                            average and arrive at the same cost.
+                        </li>
+                        <li>
+                            <strong>Purchase order estimates</strong>
+                            are used when nothing was paid yet, and marked
+                            "Includes an estimate" until that stock is gone.
+                        </li>
+                        <li>
+                            <strong>Stock with no cost</strong>
+                            enters at the current average. With no average yet
+                            it is counted apart and named, never valued at zero.
+                        </li>
+                        <li>
+                            <strong
+                                >Patient returns, count gains and adjustments
+                                in</strong
+                            >
+                            enter at the current average. Returned medicine is
+                            not taken off the cost of goods sold.
+                        </li>
+                        <li>
+                            <strong>Held stock</strong> is valued.
+                            <strong>Rejected lots</strong> never enter stock.
+                        </li>
+                        <li>
+                            <strong>Supplier credit notes</strong>
+                            do not move the average; the difference between the
+                            credit and the cost of the returned stock is shown
+                            under Losses.
+                        </li>
+                        <li>
+                            <strong>Medicine sales</strong> are the medicine
+                            lines of invoices finalised in the period and not
+                            voided, before invoice discounts or surcharges.
+                        </li>
+                        <li>No delivery or other costs are added to stock.</li>
+                    </ul>
+                </template>
+
+                <p
+                    v-if="tab === 'value' && report.stock.length > 0"
+                    class="text-xs text-muted-foreground"
+                    data-testid="valuation-decimals"
+                >
+                    Unit costs show up to 4 decimals; values are rounded to sen.
+                </p>
+                <p
+                    v-if="tab === 'value' && lastPage(report.stock) > 1"
+                    class="text-sm text-muted-foreground"
+                >
+                    {{ showing(report.stock) }} medicines
+                </p>
+                <p
+                    v-if="tab === 'margin' && lastPage(report.medicines) > 1"
+                    class="text-sm text-muted-foreground"
+                >
+                    {{ showing(report.medicines) }} medicines
+                </p>
+                <CompactPagination
+                    v-if="tab === 'value' && lastPage(report.stock) > 1"
+                    :current-page="page"
+                    :last-page="lastPage(report.stock)"
+                    :total="report.stock.length"
+                    @change="(p) => (page = p)"
+                />
+                <CompactPagination
+                    v-if="tab === 'margin' && lastPage(report.medicines) > 1"
+                    :current-page="page"
+                    :last-page="lastPage(report.medicines)"
+                    :total="report.medicines.length"
+                    @change="(p) => (page = p)"
+                />
             </div>
-        </div>
-    </div>
+        </section>
+    </main>
 </template>

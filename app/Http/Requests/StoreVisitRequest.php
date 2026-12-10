@@ -63,6 +63,8 @@ class StoreVisitRequest extends FormRequest
             'coverage_panel_note' => ['sometimes', 'nullable', 'string', 'max:500'],
             'panel_note_panel_id' => ['nullable', 'integer'],
             'confirm_repeat' => ['nullable', 'boolean'],
+            // Owner, 4 Dec 2026: register and mark not ready to call in one step (consultation only).
+            'not_ready' => ['sometimes', 'boolean'],
             'quick_patient.adult_confirmed' => ['sometimes', 'boolean'],
             'quick_patient.adult_confirmation_key' => ['sometimes', 'uuid'],
             'quick_patient.expected_branch_id' => ['sometimes', 'integer'],

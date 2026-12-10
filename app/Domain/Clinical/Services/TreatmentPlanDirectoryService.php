@@ -81,24 +81,34 @@ class TreatmentPlanDirectoryService
                     'default_dosage_amount', 'default_dosage_unit', 'default_frequency', 'default_duration',
                     'default_instruction', 'default_precaution', 'default_indication', 'usual_quantity',
                 ])
-                ->map(fn (MedicineCatalogueItem $item): array => [
-                    'publicId' => $item->public_id,
-                    'code' => $item->code,
-                    'displayName' => $item->display_name,
-                    'strength' => $item->strength_text,
-                    'dosageForm' => $item->dosage_form,
-                    'unit' => $item->order_unit,
-                    // Catalogue defaults a new order row is prefilled from; the doctor can change every one of them.
-                    'defaultDosageAmount' => $item->default_dosage_amount,
-                    'defaultDosageUnit' => $item->default_dosage_unit,
-                    'defaultFrequency' => $item->default_frequency,
-                    'defaultDuration' => $item->default_duration,
-                    'defaultInstruction' => $item->default_instruction,
-                    'defaultPrecaution' => $item->default_precaution,
-                    'defaultIndication' => $item->default_indication,
-                    'usualQuantity' => $item->usual_quantity,
-                ])->all());
+                ->map(fn (MedicineCatalogueItem $item): array => self::presentMedicine($item))->all());
         });
+    }
+
+    /**
+     * One catalogue medicine as a search row; the Iris consultation helper returns the same shape, so "Add" prefills alike.
+     *
+     * @return array<string, mixed>
+     */
+    public static function presentMedicine(MedicineCatalogueItem $item): array
+    {
+        return [
+            'publicId' => $item->public_id,
+            'code' => $item->code,
+            'displayName' => $item->display_name,
+            'strength' => $item->strength_text,
+            'dosageForm' => $item->dosage_form,
+            'unit' => $item->order_unit,
+            // Catalogue defaults a new order row is prefilled from; the doctor can change every one of them.
+            'defaultDosageAmount' => $item->default_dosage_amount,
+            'defaultDosageUnit' => $item->default_dosage_unit,
+            'defaultFrequency' => $item->default_frequency,
+            'defaultDuration' => $item->default_duration,
+            'defaultInstruction' => $item->default_instruction,
+            'defaultPrecaution' => $item->default_precaution,
+            'defaultIndication' => $item->default_indication,
+            'usualQuantity' => $item->usual_quantity,
+        ];
     }
 
     /**

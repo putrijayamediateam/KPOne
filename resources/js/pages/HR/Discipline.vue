@@ -2,17 +2,33 @@
 // HR-10c /hr/discipline: restricted discipline cases (Director, HR Manager). The list carries no allegation or note;
 // those are shown only on the case page, after the view is recorded. KPOne never ends employment or changes an account.
 import { Head, Link } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import ConductHero from '@/components/hr/conduct/ConductHero.vue';
 import OpenCase from '@/components/hr/discipline/OpenCase.vue';
+import HrHubTabs from '@/components/hr/HrHubTabs.vue';
 import SyntheticNote from '@/components/hr/records/SyntheticNote.vue';
 import InputError from '@/components/InputError.vue';
+import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
 import { Label } from '@/components/ui/label';
+import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
+import {
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/sheet';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState, ErrorState } from '@/components/ui/state';
+import { useChosenPillInView } from '@/composables/hr/useChosenPillInView';
 import { useDisciplinePage } from '@/composables/hr/useDisciplinePage';
 import type { DisciplinePageProps } from '@/composables/hr/useDisciplinePage';
+import { formatDate } from '@/lib/presentation';
 
 const props = defineProps<DisciplinePageProps>();
+const { pillRow } = useChosenPillInView();
 const {
     errors,
     failure,
@@ -37,7 +53,7 @@ const TINT = [
     'bg-[#f1ecfd] text-[#5a32a8] dark:bg-violet-950/70 dark:text-violet-200',
     'bg-warning-wash text-warning',
     'bg-info-wash text-info',
-    'bg-[#fde7ef] dark:bg-brand/20 text-brand',
+    'bg-muted text-muted-foreground',
 ];
 const initials = (name: string) =>
     name
@@ -46,55 +62,94 @@ const initials = (name: string) =>
         .join('')
         .slice(0, 2);
 const rowClass = (on: boolean) =>
-    `flex min-h-[44px] w-full items-center gap-2.5 rounded-[14px] px-2.5 py-1.5 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${on ? 'bg-background shadow-[inset_3px_0_0_#007aff,inset_0_0_0_1px_rgba(0,0,0,0.12)]' : 'hover:bg-accent'}`;
+    `flex min-h-[44px] w-full items-center gap-2.5 rounded-[14px] px-2.5 py-1.5 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${on ? 'row-chosen' : 'hover:bg-accent'}`;
 const card = 'rounded-[14px] bg-card shadow-card ring-1 ring-foreground/[0.04]';
 const pill =
-    'inline-flex min-h-[34px] items-center rounded-full px-3.5 text-[13px] font-semibold max-lg:min-h-11';
+    'inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8';
 const ghost =
     'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-[#f0f0f3] dark:bg-muted px-4 text-sm font-semibold text-foreground hover:bg-accent disabled:opacity-50';
+const HERO_BUTTON =
+    'relative inline-flex min-h-11 cursor-pointer items-center justify-center self-center rounded-full bg-white px-5 text-sm font-semibold text-[#0062cc] hover:bg-white/90 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0062cc] focus-visible:outline-none dark:bg-white dark:text-[#073a78]';
+// The band repeats the staff member and the date as they are chosen.
+const bandTitle = computed(
+    () =>
+        props.discipline.workers.find((w) => String(w.id) === form.worker)
+            ?.name ?? 'Choose a staff file',
+);
+const bandChips = computed(() => [
+    ...(form.incidentOn ? [formatDate(form.incidentOn)] : []),
+    'Kept as written, cannot be edited',
+]);
 </script>
 
 <template>
     <Head title="Discipline" />
     <div
-        class="flex min-w-0 flex-1 flex-col text-[14px] leading-[1.45]"
+        class="flex w-full min-w-0 flex-1 flex-col gap-4 px-4 py-4 text-[14px] leading-[1.45] md:px-5"
         data-test="hr-discipline"
     >
-        <header
-            class="flex flex-wrap items-center gap-3 border-b border-foreground/5 bg-background/80 px-7 py-3.5 backdrop-blur max-sm:px-4"
+        <PageHeader eyebrow="Human Capital" title="Discipline">
+            <template #title-extra>
+                <HrHubTabs hub="conduct" current="discipline" />
+            </template>
+            <template #actions>
+                <div
+                    ref="pillRow"
+                    role="tablist"
+                    aria-label="Case sections"
+                    class="relative inline-flex max-w-[calc(100vw-2rem)] [scrollbar-width:none] items-center gap-0.5 overflow-x-auto rounded-full bg-muted p-1 sm:max-w-full sm:flex-wrap"
+                >
+                    <SlidingPill remember="hr-discipline-tabs" />
+                    <button
+                        v-for="t in tabs"
+                        :key="t.value"
+                        type="button"
+                        role="tab"
+                        :aria-selected="discipline.tab === t.value"
+                        :class="[
+                            pill,
+                            discipline.tab === t.value
+                                ? 'font-semibold text-foreground'
+                                : '',
+                        ]"
+                        @click="selectTab(t.value)"
+                    >
+                        {{ t.label
+                        }}<span
+                            class="rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold text-primary-foreground tabular-nums"
+                            >{{ t.count }}</span
+                        >
+                    </button>
+                </div>
+            </template>
+        </PageHeader>
+        <ConductHero
+            label="Disciplinary cases · Director and HR Manager only"
+            :headline="`${discipline.counts.open} open ${discipline.counts.open === 1 ? 'case' : 'cases'}`"
+            line="Cases about you, or that only a Director may handle, are not listed or counted."
+            :tiles="[{ label: 'Closed', value: discipline.counts.closed }]"
         >
-            <div class="text-[13px] text-muted-foreground">Human Capital</div>
-            <span aria-hidden="true" class="text-[#c7c7cc]">/</span>
-            <h1 class="text-[13px] font-semibold">Discipline</h1>
-            <span
-                class="ml-2 rounded-full bg-[#f1ecfd] px-2.5 py-1 text-xs font-semibold text-[#5a32a8] dark:bg-violet-950/70 dark:text-violet-200"
-                >Restricted · Director and HR Manager</span
-            >
             <button
                 type="button"
-                class="ml-auto min-h-[38px] cursor-pointer rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground max-lg:min-h-11"
+                :class="HERO_BUTTON"
                 :aria-expanded="form.open"
                 data-test="case-new"
                 @click="startCase"
             >
                 Open a disciplinary case
             </button>
-        </header>
-        <div class="flex flex-col gap-1 px-5 pt-3">
+        </ConductHero>
+        <div class="flex flex-col gap-1">
             <p class="sr-only">
                 Restricted cases: the allegation, show-cause letters, the staff
                 member's reply and one outcome.
             </p>
             <SyntheticNote />
         </div>
-        <ErrorState
-            v-if="failure && !form.open"
-            class="mx-5 mt-3"
-            :message="failure"
-        />
+        <ErrorState v-if="failure && !form.open" :message="failure" />
 
         <div
-            class="grid grid-cols-[minmax(0,1fr)] items-start gap-4 px-5 pt-4 pb-5 xl:grid-cols-[290px_minmax(0,1fr)_300px]"
+            class="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[290px_minmax(0,1fr)_300px]"
         >
             <aside
                 aria-labelledby="h-cases"
@@ -107,35 +162,9 @@ const ghost =
                     >
                         Cases
                     </h2>
-                    <span class="text-xs text-[#86868b]"
+                    <span class="text-xs text-muted-foreground"
                         >{{ discipline.counts.open }} open</span
                     >
-                </div>
-                <span class="px-2 pb-2 text-xs text-[#86868b]"
-                    >Cases about you, or that only a Director may handle, are
-                    not listed.</span
-                >
-                <div
-                    role="tablist"
-                    aria-label="Case sections"
-                    class="flex flex-wrap gap-1.5 px-1.5 pb-2.5"
-                >
-                    <button
-                        v-for="t in tabs"
-                        :key="t.value"
-                        type="button"
-                        role="tab"
-                        :aria-selected="discipline.tab === t.value"
-                        :class="[
-                            pill,
-                            discipline.tab === t.value
-                                ? 'bg-card text-foreground ring-1 ring-foreground/[0.16]'
-                                : 'bg-[#f0f0f3] text-muted-foreground dark:bg-muted',
-                        ]"
-                        @click="selectTab(t.value)"
-                    >
-                        {{ t.label }}
-                    </button>
                 </div>
                 <EmptyState
                     v-if="discipline.cases.length === 0"
@@ -172,12 +201,17 @@ const ghost =
                             >
                             <span
                                 class="flex min-w-0 flex-1 flex-col gap-1 text-left"
-                                ><span class="font-medium break-words">{{
-                                    c.person
-                                }}</span
-                                ><span class="text-xs text-[#86868b]"
+                                ><span
+                                    class="break-words"
+                                    :class="
+                                        discipline.open?.id === c.id
+                                            ? 'font-semibold'
+                                            : 'font-medium'
+                                    "
+                                    >{{ c.person }}</span
+                                ><span class="text-xs text-muted-foreground"
                                     >Happened {{ c.incidentOn }}</span
-                                ><span class="text-xs text-[#86868b]"
+                                ><span class="text-xs text-muted-foreground"
                                     >Opened {{ c.openedOn }} ·
                                     {{
                                         c.entries === 1
@@ -186,7 +220,7 @@ const ghost =
                                     }}</span
                                 ><span
                                     v-if="c.outcome"
-                                    class="text-xs text-[#86868b]"
+                                    class="text-xs text-muted-foreground"
                                     >{{ c.outcome }}, {{ c.closedOn }}</span
                                 ><span class="flex flex-wrap gap-1"
                                     ><span
@@ -220,23 +254,102 @@ const ghost =
 
             <aside class="flex min-w-0 flex-col gap-3.5">
                 <section
-                    v-if="form.open"
-                    aria-label="Open a disciplinary case"
-                    class="flex flex-col gap-2.5 rounded-[14px] bg-card px-4 py-[18px] shadow-[0_0_0_2px_#1d1d1f]"
+                    v-if="discipline.open"
+                    :class="[card, 'flex flex-col gap-2.5 px-4 py-[18px]']"
+                    data-test="case-actions"
                 >
                     <h2 class="text-[17px] font-semibold tracking-[-0.01em]">
-                        Open a disciplinary case
+                        Decision
                     </h2>
-                    <p class="text-xs text-[#86868b]">
-                        The allegation is kept as written and cannot be edited.
-                        Add notes, letters and the reply on the case page.
-                    </p>
-                    <form
-                        class="flex flex-col gap-3"
-                        data-test="case-sheet"
-                        @submit.prevent="submit"
+                    <p
+                        v-if="discipline.open.outcome"
+                        class="text-sm font-medium"
                     >
-                        <ErrorState v-if="failure" :message="failure" />
+                        {{ discipline.open.outcome.label }}
+                    </p>
+                    <p v-else class="text-[13px] text-muted-foreground">
+                        One outcome closes the case. It cannot be changed
+                        afterwards.
+                    </p>
+                    <Link
+                        :href="`/hr/discipline/${discipline.open.id}`"
+                        :class="ghost"
+                        >Open the full case</Link
+                    >
+                    <span class="text-xs text-muted-foreground"
+                        >Adding a note or a file, linking a show-cause letter,
+                        recording the reply and the one outcome are done on the
+                        full case.</span
+                    >
+                </section>
+                <section
+                    :class="[card, 'flex flex-col gap-2 px-4 py-[18px]']"
+                    data-test="case-never"
+                >
+                    <h2 class="text-[15px] font-semibold">
+                        What KPOne will not do
+                    </h2>
+                    <ul
+                        class="list-disc space-y-1 pl-5 text-[12.5px] text-muted-foreground"
+                    >
+                        <li>
+                            Never ends employment or changes a KPOne account.
+                        </li>
+                        <li>
+                            Never shows a case on the staff file, the dashboard
+                            or any export.
+                        </li>
+                        <li>
+                            Never lets you open or see a case about yourself.
+                        </li>
+                    </ul>
+                </section>
+            </aside>
+        </div>
+
+        <!-- Owner, 10 Dec 2026: the same side panel as Report an incident. -->
+        <Sheet :open="form.open" @update:open="(v) => (form.open = v)">
+            <SheetContent
+                class="w-full gap-0 overflow-y-auto sm:max-w-md"
+                data-test="case-panel"
+            >
+                <SheetHeader class="px-4 pt-5 pr-12 pb-3">
+                    <SheetTitle>Open a disciplinary case</SheetTitle>
+                    <SheetDescription class="sr-only"
+                        >The allegation is kept as written and cannot be edited.
+                        Add notes, letters and the reply on the case
+                        page.</SheetDescription
+                    >
+                </SheetHeader>
+                <form
+                    id="case-form"
+                    class="flex flex-1 flex-col gap-3 px-4 pb-4"
+                    data-test="case-sheet"
+                    @submit.prevent="submit"
+                >
+                    <ErrorState v-if="failure" :message="failure" />
+                    <div
+                        class="rounded-[20px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] px-4 py-3.5 text-white dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]"
+                        data-test="case-band"
+                    >
+                        <p class="text-[12.5px] text-white/85">
+                            Open a disciplinary case
+                        </p>
+                        <p class="truncate text-xl font-extrabold">
+                            {{ bandTitle }}
+                        </p>
+                        <p class="mt-1.5 flex flex-wrap gap-1.5">
+                            <span
+                                v-for="c in bandChips"
+                                :key="c"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                >{{ c }}</span
+                            >
+                        </p>
+                    </div>
+                    <section
+                        class="flex flex-col gap-3 rounded-[18px] bg-muted/50 px-4 py-3"
+                    >
                         <div class="flex flex-col gap-2">
                             <Label id="case-worker-label">Staff file</Label>
                             <OperationalSelect
@@ -272,6 +385,10 @@ const ghost =
                             />
                             <InputError :message="errors.incident_on" />
                         </div>
+                    </section>
+                    <section
+                        class="flex flex-col gap-3 rounded-[18px] bg-muted/50 px-4 py-3"
+                    >
                         <div class="flex flex-col gap-2">
                             <Label for="case-allegation">Allegation</Label>
                             <textarea
@@ -296,92 +413,45 @@ const ghost =
                             </p>
                             <InputError :message="errors.allegation" />
                         </div>
-                        <div class="flex flex-wrap gap-2">
-                            <button
-                                type="submit"
-                                class="min-h-11 cursor-pointer rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
-                                :disabled="
-                                    form.processing ||
-                                    !form.worker ||
-                                    !form.incidentOn ||
-                                    form.allegation.trim().length < 10
-                                "
-                                :aria-describedby="
-                                    reasonLine ? 'case-save-reason' : undefined
-                                "
-                                data-test="case-save"
-                            >
-                                {{ form.processing ? 'Opening…' : 'Open case' }}
-                            </button>
-                            <button
-                                type="button"
-                                :class="ghost"
-                                @click="form.open = false"
-                            >
-                                Cancel
-                            </button>
-                        </div>
-                        <p
-                            v-if="reasonLine"
-                            id="case-save-reason"
-                            class="text-sm text-muted-foreground"
-                        >
-                            {{ reasonLine }}
-                        </p>
-                    </form>
-                </section>
-                <section
-                    v-if="discipline.open"
-                    :class="[card, 'flex flex-col gap-2.5 px-4 py-[18px]']"
-                    data-test="case-actions"
-                >
-                    <h2 class="text-[17px] font-semibold tracking-[-0.01em]">
-                        Decision
-                    </h2>
+                    </section>
                     <p
-                        v-if="discipline.open.outcome"
-                        class="text-sm font-medium"
+                        v-if="reasonLine"
+                        id="case-save-reason"
+                        class="text-sm text-muted-foreground"
                     >
-                        {{ discipline.open.outcome.label }}
+                        {{ reasonLine }}
                     </p>
-                    <p v-else class="text-[13px] text-muted-foreground">
-                        One outcome closes the case. It cannot be changed
-                        afterwards.
-                    </p>
-                    <Link
-                        :href="`/hr/discipline/${discipline.open.id}`"
-                        :class="ghost"
-                        >Open the full case</Link
-                    >
-                    <span class="text-xs text-[#86868b]"
-                        >Adding a note or a file, linking a show-cause letter,
-                        recording the reply and the one outcome are done on the
-                        full case.</span
-                    >
-                </section>
-                <section
-                    :class="[card, 'flex flex-col gap-2 px-4 py-[18px]']"
-                    data-test="case-never"
+                </form>
+                <div
+                    class="sticky bottom-0 z-10 mt-auto flex gap-2 border-t bg-background px-4 py-3"
+                    data-test="case-foot"
                 >
-                    <h2 class="text-[15px] font-semibold">
-                        What KPOne will not do
-                    </h2>
-                    <ul
-                        class="list-disc space-y-1 pl-5 text-[12.5px] text-muted-foreground"
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        class="min-h-11 flex-1"
+                        @click="form.open = false"
+                        >Cancel</Button
                     >
-                        <li>
-                            Never ends employment or changes a KPOne account.
-                        </li>
-                        <li>
-                            Never shows a case on the staff file, the dashboard
-                            or any export.
-                        </li>
-                        <li>
-                            Never lets you open or see a case about yourself.
-                        </li>
-                    </ul>
-                </section>
-            </aside>
-        </div>
+                    <Button
+                        type="submit"
+                        form="case-form"
+                        class="min-h-11 flex-[2]"
+                        :disabled="
+                            form.processing ||
+                            !form.worker ||
+                            !form.incidentOn ||
+                            form.allegation.trim().length < 10
+                        "
+                        :aria-describedby="
+                            reasonLine ? 'case-save-reason' : undefined
+                        "
+                        data-test="case-save"
+                    >
+                        {{ form.processing ? 'Opening…' : 'Open case' }}
+                    </Button>
+                </div>
+            </SheetContent>
+        </Sheet>
     </div>
 </template>

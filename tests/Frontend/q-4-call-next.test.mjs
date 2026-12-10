@@ -142,11 +142,15 @@ test('the control explains why it is unavailable, swaps politely and never calls
     assert.match(control, /class="min-h-11 w-full sm:min-h-9 sm:w-auto"/);
 });
 
-test('the queue page shows the control only when the server sends a block and makes Apply secondary', () => {
+test('the queue page shows the control only when the server sends a block, and the filters apply at once', () => {
     const page = read('resources/js/pages/Queue/Index.vue');
 
     assert.match(page, /<CallNextControl\s+v-if="live\.callNext"/);
-    assert.match(page, /:variant="live\.callNext \? 'outline' : 'default'"/);
+    // Redesign round 2 (owner, 9 Dec 2026): no Apply button; the urgency pills apply at once on both views.
+    assert.equal(
+        [...page.matchAll(/@click="chooseUrgency\(option\.value\)"/g)].length,
+        2,
+    );
     assert.match(page, /:refresh="refreshBoard"/);
     // Q-4b (owner approval 2026-11-06): the consultation page offers Call next only while held, through HeldCallNext.
     assert.match(

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, router, usePage } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -9,6 +10,8 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
+import { openRow } from '@/composables/useRowLink';
 import { formatDateTime } from '@/lib/presentation';
 
 type Document = {
@@ -55,8 +58,15 @@ const props = defineProps<{
         page: number;
         hasMore: boolean;
     };
+    // Page review 20 (owner, 8 Dec 2026, build A): shown inside the consultation's Documents tab.
+    embedded?: boolean;
 }>();
 const page = usePage();
+// Inside the consultation this page reloads only its own history and the consultation, so the doctor's note draft stays.
+const reload = () =>
+    props.embedded
+        ? router.reload({ only: ['clinical', 'referrals'] })
+        : router.reload();
 const endpoint = `/visits/${props.referrals.visitNumber}/referrals`;
 const source = ref<Source | null>(null);
 const preview = ref<Snapshot | null>(null);
@@ -209,7 +219,7 @@ async function issue() {
 
     if (result) {
         clear();
-        router.reload();
+        reload();
     }
 }
 const voiding = ref<Document | null>(null);
@@ -239,17 +249,26 @@ async function voidReferral() {
     if (result) {
         voiding.value = null;
         clear();
-        router.reload();
+        reload();
     }
 }
 </script>
 
 <template>
-    <Head title="Referral letters" />
-    <main class="w-full space-y-6 p-4 sm:p-6">
+    <Head v-if="!embedded" title="Referral letters" />
+    <component
+        :is="embedded ? 'div' : 'main'"
+        class="w-full space-y-6"
+        :class="embedded ? '' : 'p-4 sm:p-6'"
+    >
         <!-- Port of the demo letter dialog header: 19px title, visit under it -->
         <header class="flex flex-wrap items-center gap-2.5">
-            <div class="flex min-w-0 flex-col gap-0.5">
+            <BackLink
+                v-if="!embedded"
+                href="/queue"
+                label="Consultation queue"
+            />
+            <div v-if="!embedded" class="flex min-w-0 flex-col gap-0.5">
                 <h1 class="text-[19px] font-semibold tracking-[-0.01em]">
                     Referral letters
                 </h1>
@@ -345,6 +364,7 @@ async function voidReferral() {
                                     aria-labelledby="language-label"
                                     class="mt-1 flex w-fit flex-wrap gap-0.5 rounded-full bg-muted p-[3px]"
                                 >
+                                    <SlidingPill />
                                     <button
                                         type="button"
                                         class="min-h-9 rounded-full px-4 text-sm max-lg:min-h-11"
@@ -399,6 +419,7 @@ async function voidReferral() {
                                     aria-labelledby="urgency-label"
                                     class="mt-1 flex w-fit flex-wrap gap-0.5 rounded-full bg-muted p-[3px]"
                                 >
+                                    <SlidingPill />
                                     <button
                                         type="button"
                                         class="min-h-9 rounded-full px-4 text-sm max-lg:min-h-11"
@@ -664,6 +685,16 @@ async function voidReferral() {
                 v-for="doc in referrals.documents"
                 :key="doc.id"
                 class="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border bg-card p-4 shadow-card"
+                :class="
+                    referrals.canPrint ? 'cursor-pointer hover:bg-muted/40' : ''
+                "
+                @click="
+                    openRow(
+                        $event,
+                        referrals.canPrint ? `${endpoint}/${doc.id}` : null,
+                        true,
+                    )
+                "
             >
                 <div>
                     <h3 class="font-semibold">{{ doc.number }}</h3>
@@ -740,5 +771,5 @@ async function voidReferral() {
                 >
             </div>
         </section>
-    </main>
+    </component>
 </template>

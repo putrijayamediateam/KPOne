@@ -399,24 +399,21 @@ onBeforeUnmount(() => {
         class="flex h-svh min-h-0 flex-col overflow-hidden"
         :class="
             theme === 'dark'
-                ? 'bg-zinc-950 text-white'
+                ? 'bg-[radial-gradient(120%_120%_at_0%_0%,#14284d_0%,#0a0f1c_55%,#06080f_100%)] text-white'
                 : 'bg-[#f5f5f7] text-zinc-950'
         "
         data-testid="queue-display"
     >
+        <!-- Page review 18 (owner, 7 Dec 2026, layout C): the header floats with no bar or line; dark mode is a deep navy
+             screen with a glowing call card and glass panels. -->
         <header
-            class="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 lg:px-10"
-            :class="
-                theme === 'dark'
-                    ? 'border-zinc-800 bg-zinc-950'
-                    : 'border-zinc-200 bg-white'
-            "
+            class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 lg:px-10"
         >
             <div class="flex min-w-0 items-center gap-3">
                 <img
                     src="/kp-mark.png"
                     alt="Klinik Putrijaya logo"
-                    class="size-11 shrink-0 rounded-xl bg-white object-contain p-1 ring-1 ring-black/5 lg:size-14"
+                    class="size-11 shrink-0 rounded-full bg-white object-contain p-1 ring-1 ring-black/5 lg:size-14"
                 />
                 <div class="min-w-0">
                     <p
@@ -430,7 +427,9 @@ onBeforeUnmount(() => {
                     <p
                         class="truncate text-sm lg:text-xl"
                         :class="
-                            theme === 'dark' ? 'text-zinc-300' : 'text-zinc-600'
+                            theme === 'dark'
+                                ? 'text-[#cfd8ea]'
+                                : 'text-zinc-600'
                         "
                     >
                         Branch {{ feed.branch.name }}
@@ -452,7 +451,9 @@ onBeforeUnmount(() => {
                     <p
                         class="text-xs lg:text-xl"
                         :class="
-                            theme === 'dark' ? 'text-zinc-300' : 'text-zinc-600'
+                            theme === 'dark'
+                                ? 'text-[#cfd8ea]'
+                                : 'text-zinc-600'
                         "
                     >
                         {{ formatDisplayDate(now, timeZone) }}
@@ -461,11 +462,11 @@ onBeforeUnmount(() => {
                 <div class="flex items-center gap-2">
                     <button
                         type="button"
-                        class="inline-flex min-h-10 items-center gap-2 rounded-xl px-3.5 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-[#007aff] focus-visible:outline-none"
+                        class="inline-flex min-h-10 items-center gap-2 rounded-full px-3.5 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-[#007aff] focus-visible:outline-none"
                         :class="
                             theme === 'dark'
-                                ? 'bg-zinc-800 hover:bg-zinc-700'
-                                : 'bg-zinc-100 hover:bg-zinc-200'
+                                ? 'bg-white/10 hover:bg-white/15'
+                                : 'bg-white shadow-card hover:bg-zinc-100'
                         "
                         :aria-label="
                             theme === 'light'
@@ -517,7 +518,7 @@ onBeforeUnmount(() => {
                     </button>
                     <button
                         type="button"
-                        class="inline-flex min-h-10 items-center gap-2 rounded-xl px-3.5 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-[#007aff] focus-visible:outline-none"
+                        class="inline-flex min-h-10 items-center gap-2 rounded-full px-3.5 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-[#007aff] focus-visible:outline-none"
                         :class="
                             theme === 'dark'
                                 ? 'bg-white text-zinc-950 hover:bg-zinc-200'
@@ -581,17 +582,21 @@ onBeforeUnmount(() => {
                 aria-label="Current call and clinic information"
             >
                 <div
-                    class="rounded-[28px] bg-gradient-to-br from-[#5ac8fa] via-[#007aff] to-[#0062cc] p-5 text-center text-white transition-colors lg:p-8"
-                    :class="
+                    class="rounded-[28px] p-5 text-center text-white transition-colors lg:p-8"
+                    :class="[
+                        theme === 'dark'
+                            ? 'bg-[linear-gradient(160deg,rgba(0,122,255,0.55),rgba(0,98,204,0.25))] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12),0_20px_60px_rgba(0,80,200,0.35)]'
+                            : 'bg-gradient-to-br from-[#5ac8fa] via-[#007aff] to-[#0062cc]',
                         current && highlightId === current.id
                             ? 'animate-pulse'
-                            : ''
-                    "
+                            : '',
+                    ]"
                     aria-live="assertive"
                     data-testid="current-call"
                 >
                     <p
-                        class="text-lg font-semibold uppercase lg:text-2xl"
+                        class="text-lg font-semibold lg:text-2xl"
+                        :class="theme === 'dark' ? 'text-[#bfe0ff]' : ''"
                         data-testid="current-call-heading"
                     >
                         {{ currentCallHeading }}
@@ -642,6 +647,7 @@ onBeforeUnmount(() => {
                                     ? { fontSize: `${currentRoomFontPx}px` }
                                     : undefined
                             "
+                            :class="theme === 'dark' ? 'text-[#bfe0ff]' : ''"
                         >
                             {{ roomLabel(current.room, current.service) }}
                         </p>
@@ -682,7 +688,7 @@ onBeforeUnmount(() => {
                         class="order-1 flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-[28px]"
                         :class="
                             theme === 'dark'
-                                ? 'bg-zinc-900'
+                                ? 'bg-white/[0.06] ring-1 ring-white/10 ring-inset'
                                 : 'bg-white shadow-card'
                         "
                     >
@@ -698,7 +704,7 @@ onBeforeUnmount(() => {
                         class="flex flex-1 items-center justify-center rounded-[28px] p-10 text-center text-3xl"
                         :class="
                             theme === 'dark'
-                                ? 'bg-zinc-900 text-zinc-300'
+                                ? 'bg-white/[0.06] text-[#9fb0cc] ring-1 ring-white/10 ring-inset'
                                 : 'bg-white text-zinc-600 shadow-card'
                         "
                     >
@@ -715,7 +721,7 @@ onBeforeUnmount(() => {
                     class="min-h-0 flex-1 overflow-hidden rounded-[28px]"
                     :class="[
                         theme === 'dark'
-                            ? 'bg-zinc-900'
+                            ? 'bg-white/[0.06] ring-1 ring-white/10 ring-inset'
                             : 'bg-white shadow-card',
                         displayMode === 'short_name' ? 'flex flex-col' : '',
                     ]"
@@ -727,12 +733,12 @@ onBeforeUnmount(() => {
                         Previous calls
                     </h2>
                     <div
-                        class="grid gap-3 border-b px-5 py-3 text-sm font-semibold lg:text-lg"
+                        class="grid gap-3 px-5 pt-1 pb-2 text-sm font-medium lg:text-lg"
                         :class="[
                             callColumns,
                             theme === 'dark'
-                                ? 'border-zinc-700 text-zinc-300'
-                                : 'border-zinc-200 text-zinc-600',
+                                ? 'text-[#9fb0cc]'
+                                : 'text-zinc-500',
                         ]"
                     >
                         <span>Number</span>
@@ -755,11 +761,11 @@ onBeforeUnmount(() => {
                                 displayMode === 'short_name' ? 'py-2' : 'py-3',
                                 highlightId === call.id
                                     ? theme === 'dark'
-                                        ? 'border-zinc-800 bg-blue-950/60 text-blue-100'
-                                        : 'border-zinc-200 bg-blue-50 text-blue-950'
+                                        ? 'border-white/[0.07] bg-[#007aff]/15 text-[#bfe0ff]'
+                                        : 'border-zinc-100 bg-blue-50 text-blue-950'
                                     : theme === 'dark'
-                                      ? 'border-zinc-800'
-                                      : 'border-zinc-200',
+                                      ? 'border-white/[0.07]'
+                                      : 'border-zinc-100',
                             ]"
                         >
                             <span
@@ -796,7 +802,7 @@ onBeforeUnmount(() => {
                                 class="text-base tabular-nums lg:text-xl"
                                 :class="
                                     theme === 'dark'
-                                        ? 'text-zinc-300'
+                                        ? 'text-[#9fb0cc]'
                                         : 'text-zinc-700'
                                 "
                                 >{{
@@ -809,7 +815,14 @@ onBeforeUnmount(() => {
             </section>
         </main>
 
-        <footer class="overflow-hidden bg-[#006ae0] py-2 text-white">
+        <footer
+            class="overflow-hidden py-2"
+            :class="
+                theme === 'dark'
+                    ? 'bg-white/[0.06] text-[#dfe8f8]'
+                    : 'bg-[#006ae0] text-white'
+            "
+        >
             <p
                 class="queue-display-ticker text-xl font-semibold whitespace-nowrap lg:text-3xl"
             >
@@ -850,16 +863,16 @@ onBeforeUnmount(() => {
         >
             <span
                 v-if="offline"
-                class="rounded bg-red-600 px-2 py-1 font-semibold"
+                class="rounded-full bg-red-600 px-3 py-1 font-semibold"
                 role="status"
                 >Connection lost — retrying</span
             >
             <button
                 type="button"
-                class="rounded px-2 py-1 transition-colors"
+                class="rounded-full px-3 py-1 transition-colors"
                 :class="
                     theme === 'dark'
-                        ? 'bg-zinc-800/90 text-zinc-300 hover:bg-zinc-700'
+                        ? 'bg-white/10 text-[#cfd8ea] hover:bg-white/15'
                         : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
                 "
                 @click="signOut"

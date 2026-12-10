@@ -161,7 +161,10 @@ test('UX-3: the Quick create patient list takes its name from its visible captio
     // The caption says "Recent patients" or "Search results", so the name stays true.
     assert.equal(caption.tag, 'p');
     assert.match(
-        caption.children.map((child) => child.content?.content ?? '').join(''),
+        caption.children
+            .map((child) => child.content?.content ?? '')
+            .join('')
+            .replace(/\s+/g, ' '),
         /showingRecent \? 'Recent patients' : 'Search results'/,
     );
 });
@@ -173,16 +176,21 @@ test('UX-3: the Patient identifier fields are named', () => {
             node.props.some((prop) => prop.exp?.content === model),
         );
 
-    assert.equal(
-        attr(byModel('identifierForm.identifier_type'), 'aria-label'),
-        'Identifier type',
+    // Page review (owner, 4 Dec 2026): the type is a chip group named by its visible label, and the number is
+    // named by the visible label that wraps it.
+    const group = nodes.find((node) => attr(node, 'role') === 'radiogroup');
+    const groupLabel = nodes.find(
+        (node) => attr(node, 'id') === attr(group, 'aria-labelledby'),
     );
+    assert.equal(text(groupLabel), 'Identification type');
     assert.equal(
         attr(byModel('identifierForm.issuing_country_code'), 'aria-label'),
         'Issuing country',
     );
-    assert.equal(
-        attr(byModel('identifierForm.value'), 'aria-label'),
-        'Identifier value',
+    const valueLabel = nodes.find(
+        (node) =>
+            node.tag === 'label' &&
+            elements(node).includes(byModel('identifierForm.value')),
     );
+    assert.ok(valueLabel, 'the identifier number sits inside a visible label');
 });

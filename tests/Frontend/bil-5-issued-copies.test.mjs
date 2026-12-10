@@ -5,6 +5,8 @@ import test from 'node:test';
 const read = (path) =>
     readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const print = read('resources/js/pages/Billing/Print.vue');
+// Page review 36: the way back and the Print button sit in the layout around the paper.
+const frame = read('resources/js/layouts/IssuedCopyLayout.vue');
 const workspace = read('resources/js/components/billing/BillingWorkspace.vue');
 const invoicePage = read('resources/js/pages/Billing/Invoice.vue');
 const button = read('resources/js/components/billing/IssuePrintButton.vue');
@@ -24,7 +26,7 @@ test('the print page shows the issued label or a PREVIEW line', () => {
         assert.ok(print.includes(label), label);
     }
 
-    assert.ok(print.includes('{{ issued.backLabel }}'));
+    assert.ok(frame.includes(':label="issued.backLabel"'));
 });
 
 test('Billing print buttons record the print instead of opening the live page', () => {

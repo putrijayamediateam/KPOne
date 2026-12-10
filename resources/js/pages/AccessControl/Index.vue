@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { Head, usePage } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
 import { ChevronDown, KeyRound } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import StaffAccessTabs from '@/components/staff/StaffAccessTabs.vue';
 import {
     Card,
     CardContent,
@@ -10,6 +11,7 @@ import {
     CardTitle,
 } from '@/components/ui/card';
 import { PageFrame } from '@/components/ui/page-frame';
+import { PageHeader } from '@/components/ui/page-header';
 import { formatRoleLabel } from '@/lib/displayLabels';
 
 defineOptions({
@@ -101,20 +103,15 @@ const activeAreas = computed(() => {
             count,
         }));
 });
-const ACRONYMS: Record<string, string> = {
-    hr: 'HR',
-    qr: 'QR',
-    tv: 'TV',
-    mc: 'MC',
-    sop: 'SOP',
-};
+// Sentence case with the short names kept in capitals ("AI agents", "HR"), since the headings are no longer uppercased.
+const ACRONYMS = new Set(['hr', 'qr', 'tv', 'mc', 'sop', 'ai', 'otc', 'rfq']);
 const groupTitle = (key: string) =>
-    ACRONYMS[key] ??
-    key.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+    key
+        .split('_')
+        .map((word) => (ACRONYMS.has(word) ? word.toUpperCase() : word))
+        .join(' ')
+        .replace(/^./, (c) => c.toUpperCase());
 
-const branchName = computed(
-    () => usePage().props.branchContext?.active?.name ?? null,
-);
 const groups = computed(() => {
     const byGroup = new Map<string, string[]>();
 
@@ -131,48 +128,84 @@ const groups = computed(() => {
 </script>
 
 <template>
-    <Head title="User Access Management" />
+    <Head title="Staff & access" />
     <PageFrame>
-        <header class="min-w-0 space-y-1">
-            <h1
-                class="text-[26px] font-semibold tracking-[-0.02em] text-foreground lg:text-[30px]"
-            >
-                Access Control
-            </h1>
-            <p class="text-[13px] text-muted-foreground">
-                Roles group permissions; permission scope remains explicit.
-            </p>
-            <p
-                v-if="branchName"
-                class="text-[12.5px] text-muted-foreground"
-                data-test="page-branch"
-            >
-                {{ branchName }}
-            </p>
-        </header>
-
+        <!-- Page review 144 (owner, 9 Dec 2026, layout B): the Staff & access hub. The counts and the role chips share one
+             blue panel; the chosen role and the matrix sit below. Look only: nothing here edits access. -->
+        <!-- No description in the header, so the tabs sit at the same height on all four Staff & access pages. -->
+        <PageHeader title="Staff & access" />
+        <StaffAccessTabs current="access" />
         <div class="flex flex-col gap-4">
-            <Card class="min-w-0 gap-1 px-5 py-4" data-test="access-roles">
-                <div
-                    class="flex items-center justify-between px-2 pb-2.5"
-                    data-test="access-roles-heading"
-                >
-                    <h2 class="text-[17px] font-semibold tracking-[-0.01em]">
-                        Configured roles
-                    </h2>
-                    <span
-                        class="text-[12.5px] text-muted-foreground tabular-nums"
-                        >{{ roles.length }}</span
+            <section
+                class="grid min-w-0 gap-3 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
+                aria-label="Configured roles"
+                data-test="access-roles"
+            >
+                <p class="text-[13px] text-muted-foreground">
+                    Roles group permissions; permission scope remains explicit.
+                </p>
+                <div class="grid grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-3">
+                    <div
+                        class="flex items-baseline gap-2 rounded-xl bg-card/70 px-4 py-3"
                     >
+                        <span class="text-[13px] text-muted-foreground"
+                            >Configured roles</span
+                        >
+                        <span
+                            class="order-first text-xl font-semibold tabular-nums"
+                            >{{ roles.length }}</span
+                        >
+                    </div>
+                    <div
+                        class="flex items-baseline gap-2 rounded-xl bg-card/70 px-4 py-3"
+                    >
+                        <span class="text-[13px] text-muted-foreground"
+                            >Explicit permissions</span
+                        >
+                        <span
+                            class="order-first text-xl font-semibold tabular-nums"
+                            >{{ permissions.length }}</span
+                        >
+                    </div>
+                    <div
+                        class="col-span-2 flex items-baseline gap-2 rounded-xl bg-card/70 px-4 py-3 lg:col-span-1"
+                    >
+                        <span class="text-xl font-semibold">Director</span>
+                        <span class="text-[13px] text-muted-foreground"
+                            >only one who assigns every role</span
+                        >
+                    </div>
+                    <button
+                        v-if="authority.length"
+                        type="button"
+                        class="col-span-2 flex items-center gap-2 rounded-xl bg-card/70 px-4 py-3 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:col-span-1"
+                        :aria-expanded="showAuthority"
+                        aria-controls="access-authority-panel"
+                        @click="showAuthority = !showAuthority"
+                    >
+                        <span class="text-xl font-semibold tabular-nums">{{
+                            authority.length
+                        }}</span>
+                        <span class="flex-1 text-[13px] text-muted-foreground"
+                            >grant authority over people</span
+                        >
+                        <ChevronDown
+                            class="size-4 flex-none text-muted-foreground transition-transform"
+                            :class="showAuthority ? 'rotate-180' : ''"
+                            aria-hidden="true"
+                        />
+                    </button>
                 </div>
-                <div class="grid gap-x-3 gap-y-1 sm:grid-cols-2 lg:grid-cols-4">
+                <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                     <button
                         v-for="role in roles"
                         :key="role.id"
                         type="button"
                         :aria-pressed="role.id === activeId"
-                        class="flex min-h-11 w-full items-center gap-2.5 rounded-[14px] px-2.5 py-1.5 text-left transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                        :class="role.id === activeId ? 'bg-primary/8' : ''"
+                        class="flex min-h-11 w-full items-center gap-2.5 rounded-[14px] py-1.5 pr-2.5 pl-4 text-left transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        :class="
+                            role.id === activeId ? 'row-chosen' : 'bg-card/70'
+                        "
                         @click="selectedId = role.id"
                     >
                         <span
@@ -182,7 +215,12 @@ const groups = computed(() => {
                         >
                         <span class="min-w-0 flex-1">
                             <span
-                                class="flex items-center gap-1.5 text-[14px] font-medium"
+                                class="flex items-center gap-1.5 text-[14px]"
+                                :class="
+                                    role.id === activeId
+                                        ? 'font-semibold'
+                                        : 'font-medium'
+                                "
                             >
                                 <KeyRound
                                     class="size-3.5 flex-none text-accent-blue"
@@ -211,62 +249,9 @@ const groups = computed(() => {
                         </span>
                     </button>
                 </div>
-            </Card>
+            </section>
 
             <div class="flex min-w-0 flex-col gap-4">
-                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <div
-                        class="flex items-baseline gap-2 rounded-[14px] bg-gradient-to-r from-[#007aff] to-[#0a84ff] px-5 py-4 text-white"
-                    >
-                        <span class="text-[13px] opacity-90"
-                            >Configured roles</span
-                        >
-                        <span
-                            class="order-first text-xl font-semibold tabular-nums"
-                            >{{ roles.length }}</span
-                        >
-                    </div>
-                    <div
-                        class="flex items-baseline gap-2 rounded-[14px] bg-card px-5 py-4 shadow-card"
-                    >
-                        <span class="text-[13px] text-muted-foreground"
-                            >Explicit permissions</span
-                        >
-                        <span
-                            class="order-first text-xl font-semibold tabular-nums"
-                            >{{ permissions.length }}</span
-                        >
-                    </div>
-                    <div
-                        class="flex items-baseline gap-2 rounded-[14px] bg-card px-5 py-4 shadow-card"
-                    >
-                        <span class="text-xl font-semibold">Director</span>
-                        <span class="text-[13px] text-muted-foreground"
-                            >only one who assigns every role</span
-                        >
-                    </div>
-                    <button
-                        v-if="authority.length"
-                        type="button"
-                        class="flex items-center gap-2 rounded-[14px] bg-card px-5 py-4 text-left shadow-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                        :aria-expanded="showAuthority"
-                        aria-controls="access-authority-panel"
-                        @click="showAuthority = !showAuthority"
-                    >
-                        <span class="text-xl font-semibold tabular-nums">{{
-                            authority.length
-                        }}</span>
-                        <span class="flex-1 text-[13px] text-muted-foreground"
-                            >grant authority over people</span
-                        >
-                        <ChevronDown
-                            class="size-4 flex-none text-muted-foreground transition-transform"
-                            :class="showAuthority ? 'rotate-180' : ''"
-                            aria-hidden="true"
-                        />
-                    </button>
-                </div>
-
                 <Card
                     v-if="authority.length && showAuthority"
                     class="min-w-0 gap-0 p-0"
@@ -380,6 +365,13 @@ const groups = computed(() => {
                                 {{ formatRoleLabel(activeRole.name) }} ·
                                 {{ activeRole.permissions.length }} permissions
                             </p>
+                            <!-- Page review 144 (coordinator, 9 Dec 2026): on a phone the matrix shows the chosen role's
+                                 column only, so it fits; choose another role above to see its column. -->
+                            <p
+                                class="mt-1 text-right text-[12.5px] text-muted-foreground sm:hidden"
+                            >
+                                Choose another role above to see its column.
+                            </p>
                         </div>
                         <div class="relative border-t">
                             <div
@@ -408,7 +400,7 @@ const groups = computed(() => {
                                                 :class="
                                                     role.id === activeId
                                                         ? 'bg-card-quiet text-foreground'
-                                                        : 'text-muted-foreground'
+                                                        : 'text-muted-foreground max-sm:hidden'
                                                 "
                                             >
                                                 {{ initials(role.name) }}
@@ -424,7 +416,7 @@ const groups = computed(() => {
                                                 <th
                                                     :colspan="roles.length + 1"
                                                     scope="colgroup"
-                                                    class="bg-card px-4 pt-3 pb-1.5 text-left text-[11.5px] font-semibold tracking-[0.04em] text-muted-foreground uppercase sm:px-5"
+                                                    class="bg-card px-4 pt-4 pb-1.5 text-left text-[14px] font-semibold text-foreground sm:px-5"
                                                 >
                                                     {{ group.title }}
                                                 </th>
@@ -441,7 +433,7 @@ const groups = computed(() => {
                                                     class="px-4 py-2 font-mono text-[13px] font-normal text-foreground sm:px-5"
                                                 >
                                                     <span
-                                                        class="block w-28 [overflow-wrap:anywhere] sm:w-auto sm:min-w-60"
+                                                        class="block [overflow-wrap:anywhere] sm:min-w-60"
                                                         >{{ name }}</span
                                                     >
                                                 </th>
@@ -454,7 +446,7 @@ const groups = computed(() => {
                                                     :class="
                                                         role.id === activeId
                                                             ? 'bg-card-quiet'
-                                                            : ''
+                                                            : 'max-sm:hidden'
                                                     "
                                                 >
                                                     <span
@@ -490,10 +482,6 @@ const groups = computed(() => {
                                     No permissions match.
                                 </p>
                             </div>
-                            <div
-                                class="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-card to-transparent sm:hidden"
-                                aria-hidden="true"
-                            ></div>
                         </div>
                         <p
                             class="px-4 pb-4 text-[12.5px] text-muted-foreground sm:px-5"

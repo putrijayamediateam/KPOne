@@ -37,9 +37,10 @@ test('Connected apps returns focus to the page heading after a disconnect and us
 });
 
 test('the Agents page links to Connected apps only when the person may connect, and the consent page points to it', () => {
+    // Page review (owner, 8 Dec 2026): the link is the hub's Connected apps tab, shown only with the connect permission.
     assert.match(
-        read('resources/js/pages/Agents/Index.vue'),
-        /v-if="canConnect"[\s\S]*\/agents\/connected-apps/,
+        read('resources/js/components/agents/AgentHub.vue'),
+        /href: '\/agents\/connected-apps',\s*show: has\('ai_connector\.use\.organisation'\)/,
     );
     assert.match(
         read('resources/views/connector/authorize.blade.php'),
@@ -47,9 +48,9 @@ test('the Agents page links to Connected apps only when the person may connect, 
     );
 });
 
-test('while the connector is switched off the empty state does not invite connecting, and the Agents link is a header action button', () => {
+test('while the connector is switched off the empty state does not invite connecting, and the Agents link is a hub tab', () => {
     const page = read('resources/js/pages/Agents/ConnectedApps.vue');
-    const agents = read('resources/js/pages/Agents/Index.vue');
+    const hub = read('resources/js/components/agents/AgentHub.vue');
 
     assert.match(
         page,
@@ -57,9 +58,10 @@ test('while the connector is switched off the empty state does not invite connec
     );
     assert.match(page, /v-if="connectorEnabled"/);
     assert.match(
-        agents,
-        /<template #actions>[\s\S]*v-if="canConnect"[\s\S]*variant="outline"[\s\S]*\/agents\/connected-apps/,
+        hub,
+        /<Link[\s\S]*v-for="tab in tabs"[\s\S]*:href="tab\.href"/,
     );
+    assert.match(hub, /label: 'Connected apps'/);
 });
 
 test('the Agents header button is 44 px tall below 1024 px', () => {

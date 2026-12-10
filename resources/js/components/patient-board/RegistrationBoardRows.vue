@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // CL3 (Clean Look stage 3, owner 28 Nov 2026): the Registration board laid out like the demo. One row per visit with No.,
-// Patient, Status, Doctor and Who pays, the row's one main action and the same row menu as the patient board, and the
+// Patient, Status, Doctor and Payment, the row's one main action and the same row menu as the patient board, and the
 // details under the row behind its chevron. Every action calls the same route through the same event as before; the
 // Queue board keeps its own table in PatientBoard.vue.
 import { Link, router } from '@inertiajs/vue3';
@@ -17,6 +17,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import SlideToggle from '@/components/ui/slide/SlideToggle.vue';
 import { doctorDisplayName } from '@/lib/presentation';
 import { waitingTone, waitingToneDescription } from '@/lib/waiting-time';
 import type { WaitingTone } from '@/lib/waiting-time';
@@ -124,6 +125,34 @@ const mainAction = (row: PatientBoardRow): MainAction => {
         href: visitHref(row.visitNumber),
     };
 };
+// Owner, 4 Dec 2026 (page review): the row menu never repeats the row's main button (same action, same link).
+const sameAsMain = (row: PatientBoardRow, key: string): boolean => {
+    const action = mainAction(row);
+
+    if (action.kind === 'emit') {
+        return action.event === key;
+    }
+
+    return (
+        {
+            'Open dispensary': 'openDispensary',
+            'Open billing': 'openBilling',
+        }[action.label] === key
+    );
+};
+const menuActions = (row: PatientBoardRow): boolean =>
+    (row.can.sendToWaiting && !sameAsMain(row, 'sendToWaiting')) ||
+    (row.can.call && !sameAsMain(row, 'call')) ||
+    (!!row.can.call && !!row.callHold?.active && !!row.callHold.canOverride) ||
+    !!row.can.recall ||
+    !!row.can.callTreatment ||
+    (row.can.openConsultation && !sameAsMain(row, 'openConsultation')) ||
+    (row.can.callDispensary && !sameAsMain(row, 'callDispensary')) ||
+    (row.can.dispense && !sameAsMain(row, 'dispense')) ||
+    (!!row.can.openDispensary &&
+        !!row.dispensaryUrl &&
+        !sameAsMain(row, 'openDispensary')) ||
+    !!row.can.cancel;
 // The journey's next step is the filled button; opening a page is outline.
 // A next step (Send to waiting, Call in, Open billing), as opposed to opening a page.
 const isNextStep = (row: PatientBoardRow) => {
@@ -289,11 +318,11 @@ const triageTextClass = (zone: TriageZone | null) =>
                         <span class="sr-only">Details</span>
                     </th>
                     <th class="w-[72px] px-3 py-2.5">No.</th>
-                    <th class="w-[26%] px-3 py-2.5">Patient</th>
-                    <th class="w-[22%] px-3 py-2.5">Status</th>
-                    <th class="w-[15%] px-3 py-2.5">Doctor</th>
-                    <th class="w-[15%] px-3 py-2.5">Who pays</th>
-                    <th class="w-[220px] px-3 py-2.5 text-right">
+                    <th class="w-[24%] px-3 py-2.5">Patient</th>
+                    <th class="w-[20%] px-3 py-2.5">Status</th>
+                    <th class="w-[19%] px-3 py-2.5">Doctor</th>
+                    <th class="w-[15%] px-3 py-2.5">Payment</th>
+                    <th class="w-[216px] px-3 py-2.5 text-right">
                         <span class="sr-only">Actions</span>
                     </th>
                 </tr>
@@ -301,15 +330,18 @@ const triageTextClass = (zone: TriageZone | null) =>
             <tbody>
                 <template v-for="row in rows" :key="row.key">
                     <tr
-                        class="border-b border-border/60 transition-colors last:border-0 hover:bg-muted/20"
+                        class="border-b border-border/60 transition-colors last:border-0"
                         :class="[
                             row.historyUrl ? 'cursor-pointer' : '',
-                            openRows[row.key] ? 'bg-info-wash' : '',
+                            // Owner, 7 Dec 2026: an opened row is soft grey, not blue (same as the doctor's queue).
+                            openRows[row.key]
+                                ? 'bg-muted'
+                                : 'hover:bg-muted/20',
                         ]"
                         :data-history-url="row.historyUrl ?? undefined"
                         @click="openHistory($event, row)"
                     >
-                        <!-- CL3: Registration layout (demo): details toggle, No., Patient, Status, Doctor, Who pays. -->
+                        <!-- CL3: Registration layout (demo): details toggle, No., Patient, Status, Doctor, Payment (KPOne's own column name, owner 4 Dec 2026). -->
                         <td
                             class="px-2 py-2.5 align-middle"
                             data-label="Details"
@@ -415,7 +447,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                         </td>
                         <td
                             class="px-3 py-2.5 align-middle"
-                            data-label="Who pays"
+                            data-label="Payment"
                         >
                             <span class="block truncate">{{
                                 row.coverageLabel
@@ -442,8 +474,8 @@ const triageTextClass = (zone: TriageZone | null) =>
                                     "
                                     :class="
                                         mainIsPrimary(row)
-                                            ? 'mr-1 h-[30px] min-w-[150px] rounded-full text-[13px] font-medium max-lg:min-h-11'
-                                            : 'mr-1 h-[30px] min-w-[150px] rounded-full bg-muted text-[13px] font-medium text-foreground hover:bg-muted/70 max-lg:min-h-11'
+                                            ? 'mr-1 h-[30px] min-w-[104px] rounded-full px-3 text-[13px] font-medium max-lg:min-h-11'
+                                            : 'mr-1 h-[30px] min-w-[104px] rounded-full bg-muted px-3 text-[13px] font-medium text-foreground hover:bg-muted/70 max-lg:min-h-11'
                                     "
                                     ><Link :href="mainHref(row)">{{
                                         mainAction(row).label
@@ -458,8 +490,8 @@ const triageTextClass = (zone: TriageZone | null) =>
                                     "
                                     :class="
                                         mainIsPrimary(row)
-                                            ? 'mr-1 h-[30px] min-w-[150px] rounded-full text-[13px] font-medium max-lg:min-h-11'
-                                            : 'mr-1 h-[30px] min-w-[150px] rounded-full bg-muted text-[13px] font-medium text-foreground hover:bg-muted/70 max-lg:min-h-11'
+                                            ? 'mr-1 h-[30px] min-w-[104px] rounded-full px-3 text-[13px] font-medium max-lg:min-h-11'
+                                            : 'mr-1 h-[30px] min-w-[104px] rounded-full bg-muted px-3 text-[13px] font-medium text-foreground hover:bg-muted/70 max-lg:min-h-11'
                                     "
                                     :disabled="
                                         busyKey === row.key || mainDisabled(row)
@@ -496,17 +528,6 @@ const triageTextClass = (zone: TriageZone | null) =>
                                         class="w-48 rounded-xl border-border/70 p-1.5 shadow-xl shadow-black/5"
                                     >
                                         <DropdownMenuItem
-                                            as-child
-                                            class="min-h-8 rounded-lg px-2.5 text-[13px]"
-                                        >
-                                            <Link
-                                                :href="
-                                                    visitHref(row.visitNumber)
-                                                "
-                                                >View Visit</Link
-                                            >
-                                        </DropdownMenuItem>
-                                        <DropdownMenuItem
                                             v-if="row.can.viewPatient"
                                             as-child
                                             class="min-h-8 rounded-lg px-2.5 text-[13px]"
@@ -532,31 +553,17 @@ const triageTextClass = (zone: TriageZone | null) =>
                                                 >View triage</Link
                                             >
                                         </DropdownMenuItem>
-                                        <DropdownMenuItem
-                                            v-if="row.can.update"
-                                            as-child
-                                            class="min-h-8 rounded-lg px-2.5 text-[13px]"
-                                        >
-                                            <Link
-                                                :href="
-                                                    editHref(row.visitNumber)
-                                                "
-                                                >Edit Visit</Link
-                                            >
-                                        </DropdownMenuItem>
                                         <DropdownMenuSeparator
-                                            v-if="
-                                                row.can.sendToWaiting ||
-                                                row.can.call ||
-                                                row.can.recall ||
-                                                row.can.callTreatment ||
-                                                row.can.openConsultation ||
-                                                row.can.openDispensary ||
-                                                row.can.cancel
-                                            "
+                                            v-if="menuActions(row)"
                                         />
                                         <DropdownMenuItem
-                                            v-if="row.can.sendToWaiting"
+                                            v-if="
+                                                row.can.sendToWaiting &&
+                                                !sameAsMain(
+                                                    row,
+                                                    'sendToWaiting',
+                                                )
+                                            "
                                             class="min-h-8 rounded-lg px-2.5 text-[13px]"
                                             @select="
                                                 $emit('sendToWaiting', row)
@@ -564,7 +571,10 @@ const triageTextClass = (zone: TriageZone | null) =>
                                             >Send to Waiting</DropdownMenuItem
                                         >
                                         <DropdownMenuItem
-                                            v-if="row.can.call"
+                                            v-if="
+                                                row.can.call &&
+                                                !sameAsMain(row, 'call')
+                                            "
                                             :disabled="row.callHold?.active"
                                             :title="
                                                 row.callHold?.active
@@ -604,7 +614,13 @@ const triageTextClass = (zone: TriageZone | null) =>
                                         >Call to treatment room</DropdownMenuItem
                                     >
                                         <DropdownMenuItem
-                                            v-if="row.can.openConsultation"
+                                            v-if="
+                                                row.can.openConsultation &&
+                                                !sameAsMain(
+                                                    row,
+                                                    'openConsultation',
+                                                )
+                                            "
                                             class="min-h-8 rounded-lg px-2.5 text-[13px]"
                                             @select="
                                                 $emit('openConsultation', row)
@@ -612,7 +628,13 @@ const triageTextClass = (zone: TriageZone | null) =>
                                             >Open Consultation</DropdownMenuItem
                                         >
                                         <DropdownMenuItem
-                                            v-if="row.can.callDispensary"
+                                            v-if="
+                                                row.can.callDispensary &&
+                                                !sameAsMain(
+                                                    row,
+                                                    'callDispensary',
+                                                )
+                                            "
                                             class="min-h-8 rounded-lg px-2.5 text-[13px]"
                                             data-action="call-dispensary"
                                             @select="
@@ -622,7 +644,10 @@ const triageTextClass = (zone: TriageZone | null) =>
                                             Dispensary</DropdownMenuItem
                                         >
                                         <DropdownMenuItem
-                                            v-if="row.can.dispense"
+                                            v-if="
+                                                row.can.dispense &&
+                                                !sameAsMain(row, 'dispense')
+                                            "
                                             class="min-h-8 rounded-lg px-2.5 text-[13px]"
                                             data-action="dispense"
                                             @select="$emit('dispense', row)"
@@ -631,7 +656,11 @@ const triageTextClass = (zone: TriageZone | null) =>
                                         <DropdownMenuItem
                                             v-if="
                                                 row.can.openDispensary &&
-                                                row.dispensaryUrl
+                                                row.dispensaryUrl &&
+                                                !sameAsMain(
+                                                    row,
+                                                    'openDispensary',
+                                                )
                                             "
                                             as-child
                                             class="min-h-8 rounded-lg px-2.5 text-[13px]"
@@ -659,7 +688,8 @@ const triageTextClass = (zone: TriageZone | null) =>
                                         <DropdownMenuItem
                                             v-if="
                                                 row.can.openBilling &&
-                                                row.billingUrl
+                                                row.billingUrl &&
+                                                !sameAsMain(row, 'openBilling')
                                             "
                                             as-child
                                             class="min-h-8 rounded-lg px-2.5 text-[13px]"
@@ -674,232 +704,253 @@ const triageTextClass = (zone: TriageZone | null) =>
                         </td>
                     </tr>
                     <!-- CL3: the row's details, opened with the chevron (Registration layout). -->
-                    <tr
-                        v-if="openRows[row.key]"
-                        class="board-details-row border-b border-border/60"
-                    >
-                        <td colspan="7" class="px-4 pt-0.5 pb-4">
-                            <div class="rounded-[14px] bg-background p-4">
-                                <dl
-                                    class="grid gap-x-6 gap-y-2 text-[13px] sm:grid-cols-[repeat(auto-fit,minmax(190px,1fr))]"
-                                >
-                                    <div>
-                                        <dt
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            Visit notes
-                                        </dt>
-                                        <dd>
-                                            <DisclosureText
-                                                :text="row.visitNotes"
-                                                variant="clamp-2"
-                                                fallback="No reason recorded"
-                                            />
-                                        </dd>
-                                    </div>
-                                    <div>
-                                        <dt
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            Arrived
-                                        </dt>
-                                        <dd class="tabular-nums">
-                                            {{ row.arrivedDate }} ·
-                                            {{ row.arrivedTime }}
-                                        </dd>
-                                    </div>
-                                    <div>
-                                        <dt
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            Duration
-                                        </dt>
-                                        <dd class="tabular-nums">
-                                            {{ row.durationLabel }}
-                                        </dd>
-                                    </div>
-                                    <div>
-                                        <dt
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            Visit
-                                        </dt>
-                                        <dd class="tabular-nums">
-                                            {{ row.visitNumber }}
-                                        </dd>
-                                    </div>
-                                    <div v-if="row.completedAt">
-                                        <dt
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            Completed
-                                        </dt>
-                                        <dd class="tabular-nums">
-                                            {{ row.completedAt }}
-                                        </dd>
-                                    </div>
-                                    <div v-if="row.triage?.triaged">
-                                        <dt
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            Triage
-                                        </dt>
-                                        <dd>
-                                            {{ triageLabel(row.triage.zone) }}
-                                            <template v-if="triagedAt(row)">
-                                                · {{ triagedAt(row) }}</template
+                    <SlideToggle>
+                        <tr
+                            v-if="openRows[row.key]"
+                            class="board-details-row border-b border-border/60 bg-muted"
+                        >
+                            <td colspan="7" class="px-4 pt-0.5 pb-4">
+                                <div class="rounded-[14px] bg-card p-4">
+                                    <dl
+                                        class="grid gap-x-6 gap-y-2 text-[13px] sm:grid-cols-[repeat(auto-fit,minmax(190px,1fr))]"
+                                    >
+                                        <div>
+                                            <dt
+                                                class="text-xs text-muted-foreground"
                                             >
-                                        </dd>
-                                    </div>
-                                    <div>
-                                        <dt
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            Who pays
-                                        </dt>
-                                        <dd>
-                                            {{ row.coverageLabel }}
-                                            <template
-                                                v-if="
-                                                    row.details?.memberReference
-                                                "
+                                                Visit notes
+                                            </dt>
+                                            <dd>
+                                                <DisclosureText
+                                                    :text="row.visitNotes"
+                                                    variant="clamp-2"
+                                                    fallback="No reason recorded"
+                                                />
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt
+                                                class="text-xs text-muted-foreground"
                                             >
-                                                ·
+                                                Arrived
+                                            </dt>
+                                            <dd class="tabular-nums">
+                                                {{ row.arrivedDate }} ·
+                                                {{ row.arrivedTime }}
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt
+                                                class="text-xs text-muted-foreground"
+                                            >
+                                                Duration
+                                            </dt>
+                                            <dd class="tabular-nums">
+                                                {{ row.durationLabel }}
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt
+                                                class="text-xs text-muted-foreground"
+                                            >
+                                                Visit
+                                            </dt>
+                                            <dd class="tabular-nums">
+                                                {{ row.visitNumber }}
+                                            </dd>
+                                        </div>
+                                        <div v-if="row.completedAt">
+                                            <dt
+                                                class="text-xs text-muted-foreground"
+                                            >
+                                                Completed
+                                            </dt>
+                                            <dd class="tabular-nums">
+                                                {{ row.completedAt }}
+                                            </dd>
+                                        </div>
+                                        <div v-if="row.triage?.triaged">
+                                            <dt
+                                                class="text-xs text-muted-foreground"
+                                            >
+                                                Triage
+                                            </dt>
+                                            <dd>
                                                 {{
-                                                    row.details.memberReference
+                                                    triageLabel(row.triage.zone)
                                                 }}
-                                            </template>
-                                            <span
-                                                v-if="row.panelNote"
-                                                class="block text-muted-foreground"
-                                                >{{ row.panelNote }}</span
+                                                <template v-if="triagedAt(row)">
+                                                    ·
+                                                    {{
+                                                        triagedAt(row)
+                                                    }}</template
+                                                >
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt
+                                                class="text-xs text-muted-foreground"
                                             >
-                                        </dd>
-                                    </div>
-                                    <div>
-                                        <dt
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            Doctor and room
-                                        </dt>
-                                        <dd>
-                                            {{
-                                                doctorDisplayName(
-                                                    row.doctorName,
-                                                )
-                                            }}
-                                            <template v-if="row.callRoom">
-                                                · {{ row.callRoom }}</template
+                                                Coverage
+                                            </dt>
+                                            <dd>
+                                                {{ row.coverageLabel }}
+                                                <template
+                                                    v-if="
+                                                        row.details
+                                                            ?.memberReference
+                                                    "
+                                                >
+                                                    ·
+                                                    {{
+                                                        row.details
+                                                            .memberReference
+                                                    }}
+                                                </template>
+                                                <span
+                                                    v-if="row.panelNote"
+                                                    class="block text-muted-foreground"
+                                                    >{{ row.panelNote }}</span
+                                                >
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt
+                                                class="text-xs text-muted-foreground"
                                             >
-                                        </dd>
-                                    </div>
-                                    <div>
-                                        <dt
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            Phone
-                                        </dt>
-                                        <dd class="tabular-nums">
-                                            {{
-                                                row.details?.phone ??
-                                                'Not recorded'
-                                            }}
-                                        </dd>
-                                    </div>
-                                </dl>
-                                <div
-                                    v-if="row.details?.timeline?.length"
-                                    class="mt-3"
-                                >
+                                                Doctor and room
+                                            </dt>
+                                            <dd>
+                                                {{
+                                                    doctorDisplayName(
+                                                        row.doctorName,
+                                                    )
+                                                }}
+                                                <template v-if="row.callRoom">
+                                                    ·
+                                                    {{ row.callRoom }}</template
+                                                >
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt
+                                                class="text-xs text-muted-foreground"
+                                            >
+                                                Phone
+                                            </dt>
+                                            <dd class="tabular-nums">
+                                                {{
+                                                    row.details?.phone ??
+                                                    'Not recorded'
+                                                }}
+                                            </dd>
+                                        </div>
+                                    </dl>
                                     <div
-                                        class="mb-1 text-xs text-muted-foreground"
+                                        v-if="row.details?.timeline?.length"
+                                        class="mt-3"
                                     >
-                                        Today
-                                    </div>
-                                    <ol class="flex flex-col gap-1 text-[13px]">
-                                        <li
-                                            v-for="step in row.details.timeline"
-                                            :key="step.at + step.what"
-                                            class="flex items-center gap-2"
+                                        <div
+                                            class="mb-1 text-xs text-muted-foreground"
                                         >
-                                            <span
-                                                class="size-1.5 shrink-0 rounded-full bg-muted-foreground/40"
-                                                aria-hidden="true"
-                                            ></span>
-                                            <span>{{ step.what }}</span>
-                                            <span
-                                                class="ml-auto text-muted-foreground tabular-nums"
-                                                >{{ step.at }}</span
+                                            Today
+                                        </div>
+                                        <ol
+                                            class="flex flex-col gap-1 text-[13px]"
+                                        >
+                                            <li
+                                                v-for="step in row.details
+                                                    .timeline"
+                                                :key="step.at + step.what"
+                                                class="flex items-center gap-2"
                                             >
-                                        </li>
-                                    </ol>
+                                                <span
+                                                    class="size-1.5 shrink-0 rounded-full bg-muted-foreground/40"
+                                                    aria-hidden="true"
+                                                ></span>
+                                                <span>{{ step.what }}</span>
+                                                <span
+                                                    class="ml-auto text-muted-foreground tabular-nums"
+                                                    >{{ step.at }}</span
+                                                >
+                                            </li>
+                                        </ol>
+                                    </div>
+                                    <div
+                                        class="mt-3 flex flex-wrap items-center gap-2"
+                                    >
+                                        <Button
+                                            as-child
+                                            size="sm"
+                                            variant="ghost"
+                                            class="rounded-full bg-card hover:bg-card/70"
+                                            ><Link
+                                                :href="
+                                                    visitHref(row.visitNumber)
+                                                "
+                                                >Visit details</Link
+                                            ></Button
+                                        >
+                                        <Button
+                                            v-if="row.triageViewUrl"
+                                            as-child
+                                            size="sm"
+                                            variant="ghost"
+                                            class="rounded-full bg-card hover:bg-card/70"
+                                            ><Link :href="row.triageViewUrl"
+                                                >Triage</Link
+                                            ></Button
+                                        >
+                                        <Button
+                                            v-if="row.can.update"
+                                            as-child
+                                            size="sm"
+                                            variant="ghost"
+                                            class="rounded-full bg-card hover:bg-card/70"
+                                            ><Link
+                                                :href="
+                                                    editHref(row.visitNumber)
+                                                "
+                                                >Edit visit</Link
+                                            ></Button
+                                        >
+                                    </div>
+                                    <div
+                                        class="mt-3 flex flex-wrap items-center gap-2"
+                                    >
+                                        <span
+                                            v-if="
+                                                row.triage &&
+                                                !row.triage.triaged
+                                            "
+                                            class="inline-flex rounded-md border border-dashed border-border px-2 py-0.5 text-xs text-muted-foreground"
+                                            >No triage yet</span
+                                        >
+                                        <span
+                                            v-if="
+                                                row.callHold?.active ||
+                                                row.callHold?.overridden
+                                            "
+                                            class="block w-full rounded-md border border-warning/25 bg-warning/10 p-2 text-xs break-words text-warning-strong"
+                                        >
+                                            {{
+                                                row.callHold.active
+                                                    ? 'Not ready to call'
+                                                    : 'Overridden by doctor'
+                                            }}: {{ row.callHold.reason }}
+                                        </span>
+                                        <CallReadinessActions
+                                            v-if="branchId"
+                                            :row="row"
+                                            :branch-id="branchId"
+                                            :from="from ?? 'queue'"
+                                            @changed="$emit('readinessChanged')"
+                                        />
+                                    </div>
                                 </div>
-                                <div
-                                    class="mt-3 flex flex-wrap items-center gap-2"
-                                >
-                                    <Button
-                                        as-child
-                                        size="sm"
-                                        variant="ghost"
-                                        class="rounded-full bg-card hover:bg-card/70"
-                                        ><Link
-                                            :href="visitHref(row.visitNumber)"
-                                            >Visit details</Link
-                                        ></Button
-                                    >
-                                    <Button
-                                        v-if="row.triageViewUrl"
-                                        as-child
-                                        size="sm"
-                                        variant="ghost"
-                                        class="rounded-full bg-card hover:bg-card/70"
-                                        ><Link :href="row.triageViewUrl"
-                                            >Triage</Link
-                                        ></Button
-                                    >
-                                    <Button
-                                        v-if="row.can.update"
-                                        as-child
-                                        size="sm"
-                                        variant="ghost"
-                                        class="rounded-full bg-card hover:bg-card/70"
-                                        ><Link :href="editHref(row.visitNumber)"
-                                            >Edit visit</Link
-                                        ></Button
-                                    >
-                                </div>
-                                <div
-                                    class="mt-3 flex flex-wrap items-center gap-2"
-                                >
-                                    <span
-                                        v-if="row.triage && !row.triage.triaged"
-                                        class="inline-flex rounded-md border border-dashed border-border px-2 py-0.5 text-xs text-muted-foreground"
-                                        >No triage yet</span
-                                    >
-                                    <span
-                                        v-if="
-                                            row.callHold?.active ||
-                                            row.callHold?.overridden
-                                        "
-                                        class="block w-full rounded-md border border-warning/25 bg-warning/10 p-2 text-xs break-words text-warning-strong"
-                                    >
-                                        {{
-                                            row.callHold.active
-                                                ? 'Not ready to call'
-                                                : 'Overridden by doctor'
-                                        }}: {{ row.callHold.reason }}
-                                    </span>
-                                    <CallReadinessActions
-                                        v-if="branchId"
-                                        :row="row"
-                                        :branch-id="branchId"
-                                        :from="from ?? 'queue'"
-                                        @changed="$emit('readinessChanged')"
-                                    />
-                                </div>
-                            </div>
-                        </td>
-                    </tr>
+                            </td>
+                        </tr>
+                    </SlideToggle>
                 </template>
                 <tr v-if="!rows.length" class="board-empty-row">
                     <td
@@ -950,7 +1001,7 @@ const triageTextClass = (zone: TriageZone | null) =>
     .registration-board td[data-label='Patient'],
     .registration-board td[data-label='Status'],
     .registration-board td[data-label='Doctor'],
-    .registration-board td[data-label='Who pays'],
+    .registration-board td[data-label='Payment'],
     .registration-board td[data-label='Actions'] {
         grid-column: 1 / -1;
     }

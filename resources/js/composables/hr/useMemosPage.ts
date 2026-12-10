@@ -104,8 +104,20 @@ export function useMemosPage(props: MemosPageProps) {
                     : tabLabels[value],
         })),
     );
-    const selectTab = (value: string | number) =>
-        router.get('/hr/memos', { tab: value }, { preserveScroll: true });
+    // The pill moves on the click; the page keeps its state while the server answers, so the slide stays smooth.
+    const shownTab = ref<string>(props.memos.tab);
+    watch(
+        () => props.memos.tab,
+        (t) => (shownTab.value = t),
+    );
+    const selectTab = (value: string | number) => {
+        shownTab.value = String(value);
+        router.get(
+            '/hr/memos',
+            { tab: value },
+            { preserveScroll: true, preserveState: true },
+        );
+    };
 
     // ---- My memos ----
     // "Open" asks the server for the text; the server records the open first. The PDF download records its own open. Until
@@ -332,7 +344,10 @@ export function useMemosPage(props: MemosPageProps) {
             {
                 forceFormData: true,
                 preserveScroll: true,
-                onSuccess: () => startPublish(),
+                onSuccess: () => {
+                    startPublish();
+                    form.open = false;
+                },
                 onFinish: () => (form.processing = false),
             },
         );
@@ -391,6 +406,7 @@ export function useMemosPage(props: MemosPageProps) {
         statusLabel,
         tabs,
         selectTab,
+        shownTab,
         bodies,
         opening,
         openError,

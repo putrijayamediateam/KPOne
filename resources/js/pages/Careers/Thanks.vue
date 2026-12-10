@@ -2,6 +2,7 @@
 // HR-13: shown after every application, and to robots too. It shows nothing that was sent. HR-17b: after a real
 // application it also shows the private link once (HR-PLAN 19.5); it is not shown again on a reload.
 import { Head } from '@inertiajs/vue3';
+import { CircleCheck } from '@lucide/vue';
 import { ref } from 'vue';
 
 const props = defineProps<{ clinicName: string; statusLink?: string | null }>();
@@ -40,7 +41,15 @@ const copy = async () => {
                 <p class="text-sm font-semibold text-brand-strong">
                     {{ clinicName }}
                 </p>
-                <h1 class="text-xl font-semibold">Thank you for applying</h1>
+                <div class="flex items-center gap-3">
+                    <CircleCheck
+                        class="size-8 shrink-0 text-success"
+                        aria-hidden="true"
+                    />
+                    <h1 class="text-xl font-semibold">
+                        Thank you for applying
+                    </h1>
+                </div>
                 <p class="text-sm">
                     We have your application. If you are shortlisted, the
                     clinic's HR team will contact you by phone or email.
@@ -48,7 +57,7 @@ const copy = async () => {
 
                 <div
                     v-if="statusLink"
-                    class="space-y-3 rounded-xl border border-border bg-card-quiet p-4"
+                    class="space-y-3 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
                     data-test="apply-status-link"
                 >
                     <h2 class="text-sm font-semibold">Your private link</h2>
@@ -66,7 +75,7 @@ const copy = async () => {
                         ref="linkBox"
                         :value="statusLink"
                         readonly
-                        class="min-h-11 w-full min-w-0 rounded-lg border border-input bg-card px-3 font-mono text-xs"
+                        class="min-h-11 w-full min-w-0 rounded-full border border-input bg-card px-4 font-mono text-xs"
                         @focus="linkBox?.select()"
                     />
                     <div class="flex flex-wrap items-center gap-3">

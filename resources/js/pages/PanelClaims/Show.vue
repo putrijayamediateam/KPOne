@@ -1,17 +1,21 @@
 <script setup lang="ts">
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import PanelAdjustmentPanel from '@/components/billing/PanelAdjustmentPanel.vue';
 import PanelClaimVersions from '@/components/billing/PanelClaimVersions.vue';
+import ClaimJourney from '@/components/panel/ClaimJourney.vue';
 import IssuedPacksList from '@/components/panel/IssuedPacksList.vue';
 import type { IssuedPackRow } from '@/components/panel/IssuedPacksList.vue';
 import WhatsAppLink from '@/components/patient/WhatsAppLink.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
-import { PageHeader } from '@/components/ui/page-header';
+import { Input } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/status';
 import { OperationalTable } from '@/components/ui/table';
+import { Textarea } from '@/components/ui/textarea';
+import { openRow } from '@/composables/useRowLink';
 import type { PanelAdjustment, PanelAdjustmentClaim } from '@/types/billing';
 import { myr, toSen } from '@/types/billing';
 
@@ -253,6 +257,8 @@ const recordPayment = () => {
     );
 };
 const printPack = () => window.print();
+// PNL-6: why a reversed payment stays listed.
+const reversedNote = 'recorded by mistake, not counted as received.';
 // PNL-8: the printable pack for this one claim (letterhead, IC or passport, photo names; no clinical content).
 const packError = computed(
     () => (page.props.errors as Record<string, string> | undefined)?.claims,
@@ -354,76 +360,156 @@ const eventTitle = (type: string) =>
 <template>
     <Head :title="`Panel claim · ${claim.claimNo}`" />
     <main
-        class="w-full space-y-6 px-4 py-4 sm:px-6 lg:px-8 lg:py-6 print:max-w-none print:px-0"
+        class="mx-auto w-full max-w-[1400px] space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6 print:max-w-none print:px-0"
     >
-        <PageHeader
-            :title="`Panel Claims ${claim.claimNo}`"
-            class="print:items-center"
-        >
-            <template #title-extra>
-                <StatusBadge :status="claim.status" />
-                <span class="text-lg">for {{ myr(claim.claimAmountSen) }}</span>
-            </template>
-            <template #description>
-                <template v-if="claim.adjustmentClaim?.cancelledNote">
-                    {{ claim.adjustmentClaim.cancelledNote }}<br />
-                </template>
-                <template v-if="claim.submittedOn">
-                    Submitted on {{ claim.submittedOn }}
-                </template>
-                <template v-else> Created on {{ claim.createdAt }} </template>
-                <template v-if="claim.updatedBy">
-                    · Updated by {{ claim.updatedBy }}
-                </template>
-            </template>
-            <template #actions>
-                <ActionLink
-                    href="/panel-claims"
-                    variant="secondary"
-                    aria-label="Back to Panel Claims"
-                    class="print:hidden"
+        <header class="flex flex-wrap items-start gap-3">
+            <BackLink
+                href="/panel-claims"
+                label="Panel claims"
+                class="print:hidden"
+            />
+            <div class="min-w-0 flex-1">
+                <h1
+                    class="text-[19px] font-semibold tracking-[-0.01em] text-foreground"
                 >
-                    ←
-                </ActionLink>
-
-                <Button type="button" variant="secondary" @click="copyLink">
+                    Panel claim {{ claim.claimNo }}
+                </h1>
+                <p class="text-[13px] text-muted-foreground">
+                    <template v-if="claim.adjustmentClaim?.cancelledNote">
+                        {{ claim.adjustmentClaim.cancelledNote }}<br />
+                    </template>
+                    <template v-if="claim.submittedOn">
+                        Submitted on {{ claim.submittedOn }}
+                    </template>
+                    <template v-else>
+                        Created on {{ claim.createdAt }}
+                    </template>
+                    <template v-if="claim.updatedBy">
+                        · Updated by {{ claim.updatedBy }}
+                    </template>
+                    · {{ claim.branchName }}
+                </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 print:hidden">
+                <Button type="button" variant="outline" @click="copyLink">
                     {{ copied ? 'Link copied' : 'Copy link' }}
                 </Button>
                 <Button
                     v-if="claim.message"
                     type="button"
-                    variant="secondary"
+                    variant="outline"
                     @click="copyMessage"
                 >
                     {{ messageCopied ? 'Message copied' : 'Copy message' }}
                 </Button>
-                <Button type="button" variant="secondary" @click="printPack">
+                <Button type="button" variant="outline" @click="printPack">
                     Download PDF
                 </Button>
                 <Button
-                    as-child
-                    variant="outline"
-                    data-testid="print-claim-pack"
-                >
-                    <Link :href="packUrl">Print claim pack</Link>
-                </Button>
-                <Button
                     type="button"
-                    variant="secondary"
+                    variant="outline"
                     @click="editing = !editing"
                 >
                     {{ editing ? 'Done editing' : 'Edit panel claim' }}
                 </Button>
-            </template>
-        </PageHeader>
+                <Button as-child data-testid="print-claim-pack">
+                    <Link :href="packUrl">Print claim pack</Link>
+                </Button>
+            </div>
+        </header>
         <p
             v-if="packError"
             role="alert"
-            class="rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive print:hidden"
+            class="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive print:hidden"
             data-testid="claim-pack-error"
         >
             {{ packError }}
         </p>
+
+        <!-- Page review 109, layout C (owner, 8 Dec 2026): one blue card holds the patient, the claim's stages and its
+             four amounts; the details sit below, with the next step above the logs. It prints plain. -->
+        <section
+            aria-labelledby="h-claim-patient"
+            data-testid="claim-hero"
+            class="grid items-center gap-4 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.24),rgba(0,98,204,0.08))] print:bg-none print:p-0"
+        >
+            <div class="min-w-0 space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                    <h2
+                        id="h-claim-patient"
+                        class="text-[19px] font-semibold tracking-[-0.01em] wrap-anywhere"
+                    >
+                        {{ claim.patientName }}
+                    </h2>
+                    <StatusBadge :status="claim.status" />
+                </div>
+                <p class="text-[13px] text-muted-foreground">
+                    {{ claim.panelName }} ·
+                    <span class="whitespace-nowrap tabular-nums">{{
+                        claim.invoiceNumber
+                    }}</span>
+                </p>
+                <p class="text-[13px] text-muted-foreground">
+                    {{ claim.dueRule }}
+                </p>
+                <ClaimJourney
+                    :status="claim.status"
+                    class="pt-2 print:hidden"
+                />
+            </div>
+            <dl
+                aria-label="Claim amounts"
+                class="grid grid-cols-2 gap-2 sm:grid-cols-4"
+            >
+                <div
+                    class="flex min-w-0 flex-col-reverse justify-end rounded-xl bg-card/70 px-3 py-2"
+                >
+                    <dt class="text-xs text-muted-foreground">Claimed</dt>
+                    <dd
+                        class="text-base font-semibold whitespace-nowrap tabular-nums"
+                    >
+                        {{ myr(claim.claimAmountSen) }}
+                    </dd>
+                </div>
+                <div
+                    class="flex min-w-0 flex-col-reverse justify-end rounded-xl bg-card/70 px-3 py-2"
+                >
+                    <dt class="text-xs text-muted-foreground">
+                        Panel accepted
+                    </dt>
+                    <dd
+                        class="text-base font-semibold whitespace-nowrap tabular-nums"
+                    >
+                        {{
+                            claim.acceptedAmountSen === null
+                                ? 'Not decided'
+                                : myr(claim.acceptedAmountSen)
+                        }}
+                    </dd>
+                </div>
+                <div
+                    class="flex min-w-0 flex-col-reverse justify-end rounded-xl bg-card/70 px-3 py-2"
+                >
+                    <dt class="text-xs text-muted-foreground">Paid</dt>
+                    <dd
+                        class="text-base font-semibold whitespace-nowrap tabular-nums"
+                    >
+                        {{ myr(claim.paidAmountSen) }}
+                    </dd>
+                </div>
+                <div
+                    class="flex min-w-0 flex-col-reverse justify-end rounded-xl bg-card/70 px-3 py-2"
+                >
+                    <dt class="text-xs text-muted-foreground">Amount due</dt>
+                    <dd
+                        class="text-base font-semibold whitespace-nowrap tabular-nums"
+                    >
+                        {{ myr(claim.amountDueSen) }}
+                    </dd>
+                </div>
+            </dl>
+        </section>
+
         <PanelClaimVersions
             v-if="claim.adjustmentClaim"
             :claim="claim.adjustmentClaim"
@@ -448,24 +534,25 @@ const eventTitle = (type: string) =>
         <p
             v-if="error || uploadRecoveryError"
             role="alert"
-            class="rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive print:hidden"
+            class="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive print:hidden"
         >
             {{ error || uploadRecoveryError }}
         </p>
 
-        <div class="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div class="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <div class="min-w-0 space-y-6">
-                <section class="space-y-5 rounded-xl border bg-card p-5">
-                    <h2 class="text-lg font-semibold">Summary</h2>
-                    <dl class="grid gap-x-6 gap-y-5 text-sm sm:grid-cols-3">
+                <section
+                    class="space-y-4 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5 print:p-0 print:shadow-none"
+                >
+                    <h2 class="text-[15px] font-semibold">Summary</h2>
+                    <dl class="grid gap-x-6 gap-y-4 text-sm sm:grid-cols-3">
                         <div>
-                            <dt class="font-medium">Billed to</dt>
-                            <dd class="mt-1">
-                                {{ claim.patientName }}
-                                <span
-                                    class="ml-1 rounded-full border border-brand/30 px-2 py-0.5 text-xs"
-                                    >Self</span
-                                >
+                            <dt class="font-medium">Patient</dt>
+                            <dd
+                                v-if="claim.patientIdentifier"
+                                class="mt-1 text-muted-foreground"
+                            >
+                                {{ claim.patientIdentifier }}
                             </dd>
                             <dd
                                 v-if="claim.patientPhone"
@@ -478,24 +565,10 @@ const eventTitle = (type: string) =>
                                     context="claim"
                                 />
                             </dd>
-                        </div>
-                        <div>
-                            <dt class="font-medium">Patient details</dt>
-                            <dd class="mt-1">{{ claim.patientName }}</dd>
-                            <dd
-                                v-if="claim.patientIdentifier"
-                                class="text-muted-foreground"
-                            >
-                                {{ claim.patientIdentifier }}
-                            </dd>
                             <dd class="wrap-anywhere text-muted-foreground">
                                 Member reference:
                                 {{ claim.memberReference || 'N/A' }}
                             </dd>
-                        </div>
-                        <div>
-                            <dt class="font-medium">Person in charge</dt>
-                            <dd class="mt-1 text-muted-foreground">N/A</dd>
                         </div>
                         <div>
                             <dt class="font-medium">Panel claim number</dt>
@@ -503,13 +576,9 @@ const eventTitle = (type: string) =>
                         </div>
                         <div>
                             <dt class="font-medium">Invoice number</dt>
-                            <dd class="mt-1 font-mono">
+                            <dd class="mt-1 tabular-nums">
                                 {{ claim.invoiceNumber }}
                             </dd>
-                        </div>
-                        <div>
-                            <dt class="font-medium">Created date</dt>
-                            <dd class="mt-1">{{ claim.createdAt }}</dd>
                         </div>
                         <div>
                             <dt class="font-medium">Panel</dt>
@@ -520,6 +589,10 @@ const eventTitle = (type: string) =>
                             <dd class="mt-1">
                                 {{ claim.visitNumber }} · {{ claim.visitDate }}
                             </dd>
+                        </div>
+                        <div>
+                            <dt class="font-medium">Created date</dt>
+                            <dd class="mt-1">{{ claim.createdAt }}</dd>
                         </div>
                         <div>
                             <dt class="font-medium">
@@ -533,7 +606,7 @@ const eventTitle = (type: string) =>
                                 {{ claim.receivedOn || 'N/A' }}
                             </dd>
                         </div>
-                        <div class="sm:col-span-2">
+                        <div>
                             <dt class="font-medium">Verification link</dt>
                             <dd class="mt-1">
                                 <a
@@ -541,7 +614,7 @@ const eventTitle = (type: string) =>
                                     :href="claim.verificationUrl"
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    class="break-all underline"
+                                    class="break-all text-primary underline"
                                 >
                                     {{ claim.verificationUrl }}
                                 </a>
@@ -553,7 +626,7 @@ const eventTitle = (type: string) =>
                     </dl>
 
                     <div class="flex items-center justify-between pt-2">
-                        <h3 class="font-medium">Invoice items</h3>
+                        <h3 class="text-[15px] font-semibold">Invoice items</h3>
                         <ActionLink
                             :href="claim.invoiceUrl"
                             variant="secondary"
@@ -599,7 +672,8 @@ const eventTitle = (type: string) =>
                         </template>
                     </OperationalTable>
                     <p class="text-xs text-muted-foreground">
-                        Total: {{ claim.lines.length }} items
+                        Total: {{ claim.lines.length }}
+                        {{ claim.lines.length === 1 ? 'item' : 'items' }}
                     </p>
                     <p
                         v-if="claim.adjustmentClaim?.kind === 'supplementary'"
@@ -615,7 +689,9 @@ const eventTitle = (type: string) =>
                             "
                         >
                             <div class="flex justify-between gap-4">
-                                <dt>Original subtotal (snapshot)</dt>
+                                <dt class="text-muted-foreground">
+                                    Original subtotal (snapshot)
+                                </dt>
                                 <dd
                                     class="shrink-0 whitespace-nowrap tabular-nums"
                                 >
@@ -623,7 +699,9 @@ const eventTitle = (type: string) =>
                                 </dd>
                             </div>
                             <div class="flex justify-between gap-4">
-                                <dt>Invoice adjustment (snapshot)</dt>
+                                <dt class="text-muted-foreground">
+                                    Invoice adjustment (snapshot)
+                                </dt>
                                 <dd
                                     class="shrink-0 whitespace-nowrap tabular-nums"
                                 >
@@ -644,7 +722,9 @@ const eventTitle = (type: string) =>
                                 v-if="claim.panelAdjustmentSen !== 0"
                                 class="flex justify-between gap-4"
                             >
-                                <dt>Panel adjustment (confirmed)</dt>
+                                <dt class="text-muted-foreground">
+                                    Panel adjustment (confirmed)
+                                </dt>
                                 <dd
                                     class="shrink-0 whitespace-nowrap tabular-nums"
                                 >
@@ -657,7 +737,9 @@ const eventTitle = (type: string) =>
                                 </dd>
                             </div>
                             <div class="flex justify-between gap-4">
-                                <dt>Adjusted invoice total (snapshot)</dt>
+                                <dt class="text-muted-foreground">
+                                    Adjusted invoice total (snapshot)
+                                </dt>
                                 <dd
                                     class="shrink-0 whitespace-nowrap tabular-nums"
                                 >
@@ -665,7 +747,9 @@ const eventTitle = (type: string) =>
                                 </dd>
                             </div>
                             <div class="flex justify-between gap-4">
-                                <dt>Claim-only adjustment (above invoice)</dt>
+                                <dt class="text-muted-foreground">
+                                    Claim-only adjustment (above invoice)
+                                </dt>
                                 <dd
                                     class="shrink-0 whitespace-nowrap tabular-nums"
                                 >
@@ -684,7 +768,9 @@ const eventTitle = (type: string) =>
                             </div>
                         </template>
                         <div class="flex justify-between gap-4">
-                            <dt>Claimed amount</dt>
+                            <dt class="text-muted-foreground">
+                                Claimed amount
+                            </dt>
                             <dd class="shrink-0 whitespace-nowrap tabular-nums">
                                 {{ myr(claim.claimAmountSen) }}
                             </dd>
@@ -693,13 +779,15 @@ const eventTitle = (type: string) =>
                             v-if="claim.acceptedAmountSen !== null"
                             class="flex justify-between gap-4"
                         >
-                            <dt>Panel accepted</dt>
+                            <dt class="text-muted-foreground">
+                                Panel accepted
+                            </dt>
                             <dd class="shrink-0 whitespace-nowrap tabular-nums">
                                 {{ myr(claim.acceptedAmountSen) }}
                             </dd>
                         </div>
                         <div
-                            class="flex justify-between gap-4 border-t pt-2 text-base"
+                            class="flex justify-between gap-4 border-t border-border/60 pt-2 text-base"
                         >
                             <dt class="font-semibold">Amount due</dt>
                             <dd class="font-semibold tabular-nums">
@@ -714,193 +802,134 @@ const eventTitle = (type: string) =>
                     </p>
                 </section>
 
-                <section
-                    class="space-y-3 rounded-xl border bg-card p-5 print:hidden"
-                >
-                    <div class="flex items-center justify-between">
-                        <h2 class="text-lg font-semibold">Documents</h2>
-                        <Button
-                            type="button"
-                            variant="secondary"
-                            size="sm"
-                            :disabled="busy"
-                            @click="fileInput?.click()"
-                        >
-                            Add
-                        </Button>
-                        <input
-                            ref="fileInput"
-                            type="file"
-                            accept="image/jpeg,image/png"
-                            class="sr-only"
-                            aria-label="Upload a JPG or PNG photo"
-                            @change="uploadDocument"
-                        />
-                    </div>
-                    <p
-                        v-if="claim.documents.length === 0"
-                        class="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground"
+                <div class="grid items-start gap-4 xl:grid-cols-3">
+                    <section
+                        class="space-y-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5 print:hidden"
                     >
-                        No document added. JPG or PNG, up to 5 MB each.
-                    </p>
-                    <ul v-else class="divide-y rounded-lg border">
-                        <li
-                            v-for="document in claim.documents"
-                            :key="document.publicId"
-                            class="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"
-                        >
-                            <a
-                                :href="document.url"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                class="min-w-0 font-medium wrap-anywhere underline"
+                        <div class="flex items-center justify-between gap-2">
+                            <h2 class="text-[15px] font-semibold">Documents</h2>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                :disabled="busy"
+                                @click="fileInput?.click()"
                             >
-                                {{ document.name }}
-                            </a>
-                            <span class="text-muted-foreground">
-                                {{ sizeLabel(document.sizeBytes) }} ·
-                                {{ document.uploadedAt }}
-                            </span>
-                        </li>
-                    </ul>
-                </section>
+                                Add
+                            </Button>
+                            <input
+                                ref="fileInput"
+                                type="file"
+                                accept="image/jpeg,image/png"
+                                class="sr-only"
+                                aria-label="Upload a JPG or PNG photo"
+                                @change="uploadDocument"
+                            />
+                        </div>
+                        <p
+                            v-if="claim.documents.length === 0"
+                            class="rounded-xl bg-muted/60 p-4 text-sm text-muted-foreground"
+                        >
+                            No document added. JPG or PNG, up to 5 MB each.
+                        </p>
+                        <ul v-else class="divide-y divide-border/60">
+                            <li
+                                v-for="document in claim.documents"
+                                :key="document.publicId"
+                                class="flex cursor-pointer flex-col gap-0.5 py-2 text-sm hover:bg-muted/40"
+                                @click="openRow($event, document.url, true)"
+                            >
+                                <a
+                                    :href="document.url"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="min-w-0 font-medium wrap-anywhere text-primary underline"
+                                >
+                                    {{ document.name }}
+                                </a>
+                                <span class="text-xs text-muted-foreground">
+                                    {{ sizeLabel(document.sizeBytes) }} ·
+                                    {{ document.uploadedAt }}
+                                </span>
+                            </li>
+                        </ul>
+                    </section>
 
-                <section class="space-y-3 rounded-xl border bg-card p-5">
-                    <h2 class="text-lg font-semibold">Payments</h2>
-                    <p
-                        v-if="claim.payments.length === 0"
-                        class="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground"
+                    <section
+                        class="space-y-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5 print:p-0 print:shadow-none"
                     >
-                        No payment added. Payments are recorded after the Panel
-                        accepts the claim.
-                    </p>
-                    <ul v-else class="divide-y rounded-lg border">
-                        <li
-                            v-for="(payment, index) in claim.payments"
-                            :key="`${payment.receivedAt}-${index}`"
-                            class="flex flex-wrap justify-between gap-2 p-3 text-sm"
+                        <h2 class="text-[15px] font-semibold">Payments</h2>
+                        <p
+                            v-if="claim.payments.length === 0"
+                            class="rounded-xl bg-muted/60 p-4 text-sm text-muted-foreground"
                         >
-                            <span>{{ payment.receivedAt }}</span>
-                            <span class="min-w-0 wrap-anywhere">{{
-                                payment.reference || 'No reference'
-                            }}</span>
-                            <strong
-                                :class="{
-                                    'text-muted-foreground line-through':
-                                        payment.reversed,
-                                }"
-                                >{{ myr(payment.amountSen) }}</strong
+                            No payment added. Payments are recorded after the
+                            Panel accepts the claim.
+                        </p>
+                        <ul v-else class="divide-y divide-border/60">
+                            <li
+                                v-for="(payment, index) in claim.payments"
+                                :key="`${payment.receivedAt}-${index}`"
+                                class="flex flex-wrap justify-between gap-x-2 gap-y-0.5 py-2 text-sm"
                             >
-                            <span
-                                v-if="payment.reversed"
-                                class="w-full text-xs text-muted-foreground"
-                            >
-                                Reversed on {{ payment.reversedOn }}: recorded
-                                by mistake, not counted as received.
-                            </span>
-                        </li>
-                    </ul>
-                </section>
+                                <strong
+                                    class="font-semibold tabular-nums"
+                                    :class="{
+                                        'text-muted-foreground line-through':
+                                            payment.reversed,
+                                    }"
+                                    >{{ myr(payment.amountSen) }}</strong
+                                >
+                                <span class="text-muted-foreground">{{
+                                    payment.receivedAt
+                                }}</span>
+                                <p class="w-full text-xs text-muted-foreground">
+                                    <span class="min-w-0 wrap-anywhere">{{
+                                        payment.reference || 'No reference'
+                                    }}</span>
+                                    <template v-if="payment.reversed">
+                                        <br />Reversed on
+                                        {{ payment.reversedOn }}:
+                                        {{ reversedNote }}
+                                    </template>
+                                </p>
+                            </li>
+                        </ul>
+                    </section>
 
-                <section class="space-y-3 rounded-xl border bg-card p-5">
-                    <h2 class="text-lg font-semibold">Remarks</h2>
-                    <p
-                        v-if="!editing || !claim.canEditRemarks"
-                        class="text-sm wrap-anywhere"
-                        :class="claim.remarks ? '' : 'text-muted-foreground'"
+                    <section
+                        class="space-y-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5 print:p-0 print:shadow-none"
                     >
-                        {{ claim.remarks || 'N/A' }}
-                    </p>
-                    <form
-                        v-else
-                        class="space-y-2 print:hidden"
-                        @submit.prevent="saveRemarks"
-                    >
-                        <textarea
-                            v-model="remarksText"
-                            maxlength="500"
-                            rows="3"
-                            aria-label="Remarks"
-                            class="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                        />
-                        <Button type="submit" size="sm" :disabled="busy">
-                            Save remarks
-                        </Button>
-                    </form>
-                </section>
+                        <h2 class="text-[15px] font-semibold">Remarks</h2>
+                        <p
+                            v-if="!editing || !claim.canEditRemarks"
+                            class="text-sm wrap-anywhere"
+                            :class="
+                                claim.remarks ? '' : 'text-muted-foreground'
+                            "
+                        >
+                            {{ claim.remarks || 'N/A' }}
+                        </p>
+                        <form
+                            v-else
+                            class="space-y-2 print:hidden"
+                            @submit.prevent="saveRemarks"
+                        >
+                            <Textarea
+                                v-model="remarksText"
+                                maxlength="500"
+                                rows="3"
+                                aria-label="Remarks"
+                            />
+                            <Button type="submit" size="sm" :disabled="busy">
+                                Save remarks
+                            </Button>
+                        </form>
+                    </section>
+                </div>
             </div>
 
             <div class="min-w-0 space-y-6">
-                <section class="space-y-3 rounded-xl border bg-card p-5">
-                    <div class="flex items-center justify-between">
-                        <h2 class="text-lg font-semibold">Logs</h2>
-                        <Button
-                            type="button"
-                            variant="secondary"
-                            size="sm"
-                            class="print:hidden"
-                            @click="noteOpen = !noteOpen"
-                        >
-                            Add note
-                        </Button>
-                    </div>
-                    <form
-                        v-if="noteOpen"
-                        class="space-y-2 print:hidden"
-                        @submit.prevent="addNote"
-                    >
-                        <textarea
-                            v-model="noteText"
-                            maxlength="500"
-                            required
-                            rows="2"
-                            aria-label="Note"
-                            class="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                        />
-                        <Button type="submit" size="sm" :disabled="busy">
-                            Save note
-                        </Button>
-                    </form>
-                    <ol class="space-y-3">
-                        <li
-                            v-for="(event, index) in [
-                                ...claim.events,
-                            ].reverse()"
-                            :key="`${event.type}-${index}`"
-                            class="rounded-lg border p-3 text-sm"
-                        >
-                            <strong>{{
-                                event.auto
-                                    ? `Claim prepared automatically when the Panel bill was approved by ${event.approvedBy ?? 'Staff member'}`
-                                    : eventTitle(event.type)
-                            }}</strong>
-                            <p class="text-xs text-muted-foreground">
-                                {{ event.occurredAt }} · {{ event.actor }}
-                            </p>
-                            <p v-if="event.note" class="mt-1 wrap-anywhere">
-                                {{ event.note }}
-                            </p>
-                            <p
-                                v-if="event.externalReference"
-                                class="mt-1 text-xs wrap-anywhere text-muted-foreground"
-                            >
-                                Portal reference: {{ event.externalReference }}
-                            </p>
-                            <p
-                                v-if="event.amountSen !== null"
-                                class="mt-1 font-medium"
-                            >
-                                <template
-                                    v-if="event.previousAmountSen !== null"
-                                >
-                                    {{ myr(event.previousAmountSen) }} →
-                                </template>
-                                {{ myr(event.amountSen) }}
-                            </p>
-                        </li>
-                    </ol>
-                </section>
-
                 <section
                     v-if="
                         (editing && claim.canEditAmount) ||
@@ -909,30 +938,31 @@ const eventTitle = (type: string) =>
                         claim.canRecordDecision ||
                         claim.canRecordPayment
                     "
+                    aria-label="Next step"
+                    data-testid="claim-next-step"
                     class="grid gap-4 print:hidden"
                 >
                     <form
                         v-if="editing && claim.canEditAmount"
-                        class="space-y-3 rounded-xl border bg-card p-4"
+                        class="space-y-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                         @submit.prevent="adjust"
                     >
-                        <h2 class="font-semibold">Edit claim amount</h2>
+                        <h2 class="text-[15px] font-semibold">
+                            Edit claim amount
+                        </h2>
                         <label class="block space-y-1 text-sm">
-                            <span>Claim amount (MYR)</span>
-                            <input
-                                v-model="amount"
-                                inputmode="decimal"
-                                class="w-full rounded-md border bg-background px-3 py-2"
-                            />
+                            <span class="font-medium">Claim amount (MYR)</span>
+                            <Input v-model="amount" inputmode="decimal" />
                         </label>
                         <label class="block space-y-1 text-sm">
-                            <span>Reason for changing the approved amount</span>
-                            <textarea
+                            <span class="font-medium"
+                                >Reason for changing the approved amount</span
+                            >
+                            <Textarea
                                 v-model="amountReason"
                                 maxlength="500"
                                 required
                                 rows="2"
-                                class="w-full rounded-md border bg-background px-3 py-2"
                             />
                         </label>
                         <label
@@ -960,20 +990,23 @@ const eventTitle = (type: string) =>
 
                     <form
                         v-if="claim.canSubmit"
-                        class="space-y-3 rounded-xl border bg-card p-4"
+                        class="space-y-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                         @submit.prevent="submit"
                     >
-                        <h2 class="font-semibold">Record portal submission</h2>
+                        <h2 class="text-[15px] font-semibold">
+                            Record portal submission
+                        </h2>
                         <p class="text-sm text-muted-foreground">
                             Submit the claim pack manually in the Panel portal,
                             then record the submission here.
                         </p>
                         <label class="block space-y-1 text-sm">
-                            <span>Panel portal reference (optional)</span>
-                            <input
+                            <span class="font-medium"
+                                >Panel portal reference (optional)</span
+                            >
+                            <Input
                                 v-model="submissionReference"
                                 maxlength="100"
-                                class="w-full rounded-md border bg-background px-3 py-2"
                             />
                         </label>
                         <p class="text-sm text-muted-foreground">
@@ -987,27 +1020,26 @@ const eventTitle = (type: string) =>
 
                     <form
                         v-if="claim.canRecordQuery"
-                        class="space-y-3 rounded-xl border bg-card p-4"
+                        class="space-y-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                         @submit.prevent="recordQuery"
                     >
-                        <h2 class="font-semibold">Record a Panel query</h2>
+                        <h2 class="text-[15px] font-semibold">
+                            Record a Panel query
+                        </h2>
                         <label class="block space-y-1 text-sm">
-                            <span>Query details</span>
-                            <textarea
+                            <span class="font-medium">Query details</span>
+                            <Textarea
                                 v-model="queryNote"
                                 maxlength="500"
                                 required
                                 rows="2"
-                                class="w-full rounded-md border bg-background px-3 py-2"
                             />
                         </label>
                         <label class="block space-y-1 text-sm">
-                            <span>Panel portal reference (optional)</span>
-                            <input
-                                v-model="queryReference"
-                                maxlength="100"
-                                class="w-full rounded-md border bg-background px-3 py-2"
-                            />
+                            <span class="font-medium"
+                                >Panel portal reference (optional)</span
+                            >
+                            <Input v-model="queryReference" maxlength="100" />
                         </label>
                         <Button type="submit" :disabled="busy">
                             Save query
@@ -1016,15 +1048,17 @@ const eventTitle = (type: string) =>
 
                     <form
                         v-if="claim.canRecordDecision"
-                        class="space-y-3 rounded-xl border bg-card p-4"
+                        class="space-y-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                         @submit.prevent="recordDecision"
                     >
-                        <h2 class="font-semibold">Record Panel decision</h2>
+                        <h2 class="text-[15px] font-semibold">
+                            Record Panel decision
+                        </h2>
                         <label class="block space-y-1 text-sm">
-                            <span>Decision</span>
+                            <span class="font-medium">Decision</span>
                             <select
                                 v-model="decision"
-                                class="w-full rounded-md border bg-background px-3 py-2"
+                                class="h-9 w-full rounded-full border border-input bg-field-fill px-3 text-sm outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40 max-lg:h-11 dark:bg-field-fill/30"
                             >
                                 <option value="accepted">Accepted</option>
                                 <option value="partially_accepted">
@@ -1034,33 +1068,32 @@ const eventTitle = (type: string) =>
                             </select>
                         </label>
                         <label class="block space-y-1 text-sm">
-                            <span
+                            <span class="font-medium"
                                 >Accepted amount (MYR; enter 0 if
                                 rejected)</span
                             >
-                            <input
+                            <Input
                                 v-model="acceptedAmount"
                                 inputmode="decimal"
                                 required
-                                class="w-full rounded-md border bg-background px-3 py-2"
                             />
                         </label>
                         <label class="block space-y-1 text-sm">
-                            <span>Decision details</span>
-                            <textarea
+                            <span class="font-medium">Decision details</span>
+                            <Textarea
                                 v-model="decisionNote"
                                 maxlength="500"
                                 required
                                 rows="2"
-                                class="w-full rounded-md border bg-background px-3 py-2"
                             />
                         </label>
                         <label class="block space-y-1 text-sm">
-                            <span>Panel portal reference (optional)</span>
-                            <input
+                            <span class="font-medium"
+                                >Panel portal reference (optional)</span
+                            >
+                            <Input
                                 v-model="decisionReference"
                                 maxlength="100"
-                                class="w-full rounded-md border bg-background px-3 py-2"
                             />
                         </label>
                         <Button type="submit" :disabled="busy">
@@ -1070,40 +1103,115 @@ const eventTitle = (type: string) =>
 
                     <form
                         v-if="claim.canRecordPayment"
-                        class="space-y-3 rounded-xl border bg-card p-4"
+                        class="space-y-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                         @submit.prevent="recordPayment"
                     >
-                        <h2 class="font-semibold">Record Panel remittance</h2>
+                        <h2 class="text-[15px] font-semibold">
+                            Record Panel remittance
+                        </h2>
                         <p class="text-sm text-muted-foreground">
                             Up to {{ myr(claim.outstandingSen) }} remains on the
                             accepted amount. Remittances do not create patient
                             receipts or change the Invoice.
                         </p>
                         <label class="block space-y-1 text-sm">
-                            <span>Amount received (MYR)</span>
-                            <input
+                            <span class="font-medium"
+                                >Amount received (MYR)</span
+                            >
+                            <Input
                                 v-model="remittanceAmount"
                                 inputmode="decimal"
                                 required
-                                class="w-full rounded-md border bg-background px-3 py-2"
                             />
                         </label>
                         <label class="block space-y-1 text-sm">
-                            <span>Date received</span>
+                            <span class="font-medium">Date received</span>
                             <DateField v-model="remittanceDate" required />
                         </label>
                         <label class="block space-y-1 text-sm">
-                            <span>Panel payment reference (optional)</span>
-                            <input
+                            <span class="font-medium"
+                                >Panel payment reference (optional)</span
+                            >
+                            <Input
                                 v-model="remittanceReference"
                                 maxlength="100"
-                                class="w-full rounded-md border bg-background px-3 py-2"
                             />
                         </label>
                         <Button type="submit" :disabled="busy">
                             Record remittance
                         </Button>
                     </form>
+                </section>
+
+                <section
+                    class="space-y-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5 print:p-0 print:shadow-none"
+                >
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-[15px] font-semibold">Logs</h2>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            class="print:hidden"
+                            @click="noteOpen = !noteOpen"
+                        >
+                            Add note
+                        </Button>
+                    </div>
+                    <form
+                        v-if="noteOpen"
+                        class="space-y-2 print:hidden"
+                        @submit.prevent="addNote"
+                    >
+                        <Textarea
+                            v-model="noteText"
+                            maxlength="500"
+                            required
+                            rows="2"
+                            aria-label="Note"
+                        />
+                        <Button type="submit" size="sm" :disabled="busy">
+                            Save note
+                        </Button>
+                    </form>
+                    <ol data-testid="claim-logs">
+                        <li
+                            v-for="(event, index) in [
+                                ...claim.events,
+                            ].reverse()"
+                            :key="`${event.type}-${index}`"
+                            class="ml-1 border-l-2 border-border pb-3 pl-3 text-sm last:pb-0"
+                        >
+                            <strong class="font-semibold">{{
+                                event.auto
+                                    ? `Claim prepared automatically when the Panel bill was approved by ${event.approvedBy ?? 'Staff member'}`
+                                    : eventTitle(event.type)
+                            }}</strong>
+                            <p class="text-xs text-muted-foreground">
+                                {{ event.occurredAt }} · {{ event.actor }}
+                            </p>
+                            <p v-if="event.note" class="mt-1 wrap-anywhere">
+                                {{ event.note }}
+                            </p>
+                            <p
+                                v-if="event.externalReference"
+                                class="mt-1 text-xs wrap-anywhere text-muted-foreground"
+                            >
+                                Portal reference: {{ event.externalReference }}
+                            </p>
+                            <p
+                                v-if="event.amountSen !== null"
+                                class="mt-1 font-medium tabular-nums"
+                            >
+                                <template
+                                    v-if="event.previousAmountSen !== null"
+                                >
+                                    {{ myr(event.previousAmountSen) }} →
+                                </template>
+                                {{ myr(event.amountSen) }}
+                            </p>
+                        </li>
+                    </ol>
                 </section>
             </div>
         </div>

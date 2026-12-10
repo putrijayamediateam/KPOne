@@ -37,14 +37,14 @@ class InventoryDirectoryTest extends ClinicalTestCase
             $actor = $this->actor($role);
             $this->selectBranch($actor);
             $this->get(route('inventory.index'))->assertOk()->assertHeader('Cache-Control', 'max-age=0, must-revalidate, no-store, private');
-            $this->get(route('dashboard'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('workspace.navigation.inventory', true));
+            $this->get(route('profile.edit'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('workspace.navigation.inventory', true));
         }
 
         foreach (['resident_doctor', 'panel_officer', 'technical_admin'] as $role) {
             $actor = $this->actor($role);
             $this->selectBranch($actor);
             $this->get(route('inventory.index'))->assertForbidden();
-            $this->get(route('dashboard'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('workspace.navigation.inventory', false));
+            $this->get(route('profile.edit'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('workspace.navigation.inventory', false));
         }
 
         $finance = $this->actor('finance_officer');
@@ -73,7 +73,7 @@ class InventoryDirectoryTest extends ClinicalTestCase
             ]);
             $this->selectBranch($current);
             $this->assertTrue($current->can(ProcurementService::WAREHOUSE_PERMISSION));
-            $this->get(route('dashboard'))->assertOk()->assertInertia(
+            $this->get(route('profile.edit'))->assertOk()->assertInertia(
                 fn (Assert $page) => $page->where('workspace.navigation.inventory', true),
             );
             $this->get(route('inventory.index'))->assertOk();
@@ -83,7 +83,7 @@ class InventoryDirectoryTest extends ClinicalTestCase
                 'valid_until' => $branchDate->subDay()->toDateString(),
             ]);
             $this->selectBranch($expired);
-            $this->get(route('dashboard'))->assertOk()->assertInertia(
+            $this->get(route('profile.edit'))->assertOk()->assertInertia(
                 fn (Assert $page) => $page->where('workspace.navigation.inventory', false),
             );
             $this->get(route('inventory.index'))->assertNotFound();
@@ -94,14 +94,14 @@ class InventoryDirectoryTest extends ClinicalTestCase
                 'valid_until' => null,
             ]);
             $this->selectBranch($future);
-            $this->get(route('dashboard'))->assertOk()->assertInertia(
+            $this->get(route('profile.edit'))->assertOk()->assertInertia(
                 fn (Assert $page) => $page->where('workspace.navigation.inventory', false),
             );
             $this->get(route('inventory.index'))->assertNotFound();
 
             $technical = $this->actor('technical_admin');
             $this->selectBranch($technical);
-            $this->get(route('dashboard'))->assertOk()->assertInertia(
+            $this->get(route('profile.edit'))->assertOk()->assertInertia(
                 fn (Assert $page) => $page->where('workspace.navigation.inventory', false),
             );
             $this->get(route('inventory.index'))->assertForbidden();
@@ -118,7 +118,7 @@ class InventoryDirectoryTest extends ClinicalTestCase
 
         $this->post(route('login.store'), ['email' => $actorA->email, 'password' => 'password'])
             ->assertRedirect(route('workspace', absolute: false));
-        $dashboardResponse = $this->get(route('dashboard'))->assertOk();
+        $dashboardResponse = $this->get(route('profile.edit'))->assertOk();
         session([BranchAccessService::SESSION_KEY => $this->branch->id]);
 
         $firstResponse = $this->get(route('inventory.index'))->assertOk();

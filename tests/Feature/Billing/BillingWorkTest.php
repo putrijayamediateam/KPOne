@@ -25,7 +25,7 @@ class BillingWorkTest extends BillingTestCase
         $panel = Panel::factory()->create(['organisation_id' => $visit->organisation_id]);
         app(ResponsibilityService::class)->propose($ca, $visit, $invoice->refresh(), 'panel', ['expected_branch_id' => $visit->branch_id, 'lock_version' => $invoice->lock_version, 'amount_sen' => 3000, 'reason' => 'Synthetic coverage', 'panel_id' => $panel->id, 'member_reference' => 'SYNTHETIC-PRIVATE']);
         $this->selectBranch($panelActor);
-        $this->get(route('dashboard'))->assertOk()->assertInertia(fn (Assert $p) => $p->where('workspace.navigation.panelWork', true)->where('workspace.navigation.financeWork', false)->where('workspace.navigation.registration', false));
+        $this->get(route('profile.edit'))->assertOk()->assertInertia(fn (Assert $p) => $p->where('workspace.navigation.panelWork', true)->where('workspace.navigation.financeWork', false)->where('workspace.navigation.registration', false));
         $response = $this->get(route('clinic.panel-responsibility'))->assertOk()->assertInertia(fn (Assert $p) => $p->component('FinancialWork/Index')->has('work.data', 1)
             ->where('work.data.0.amountSen', 3000)->where('work.data.0.status', 'proposed')->where('work.data.0.reviewUrl', route('billing.show', $visit))
             ->missing('work.data.0.state')->missing('work.data.0.reason')->missing('work.data.0.dueDate')->missing('work.data.0.lines'));
@@ -79,7 +79,7 @@ class BillingWorkTest extends BillingTestCase
         [, , $visit, $invoice] = $this->finalizedFixture();
         $finance = $this->actor('finance_officer');
         $this->selectBranch($finance);
-        $this->get(route('dashboard'))->assertOk()->assertInertia(fn (Assert $p) => $p->where('workspace.navigation.financeWork', true)->where('workspace.navigation.registration', false)->where('workspace.navigation.consultation', false));
+        $this->get(route('profile.edit'))->assertOk()->assertInertia(fn (Assert $p) => $p->where('workspace.navigation.financeWork', true)->where('workspace.navigation.registration', false)->where('workspace.navigation.consultation', false));
         $this->get(route('billing.work'))->assertOk()->assertInertia(fn (Assert $p) => $p->component('FinancialWork/Index')->has('work.data', 1)->where('work.data.0.state.total', 4000)->where('work.data.0.state.due_now', 4000)->where('work.data.0.reviewUrl', route('billing.show', $visit))->missing('work.data.0.lines')->missing('work.data.0.payments')->missing('work.data.0.reason'));
         $this->get(route('billing.show', $visit))->assertOk()->assertInertia(fn (Assert $p) => $p->has('billing.invoice.lines', 1)->where('billing.can.complete', false));
         foreach (['visits.complete.branch', 'encounters.view.own', 'dispensary.complete.branch'] as $permission) {
@@ -99,7 +99,7 @@ class BillingWorkTest extends BillingTestCase
             $this->selectBranch($actor, $visit->branch);
             $this->assertFalse($actor->can('panel.work.view.branch'));
             $this->assertFalse($actor->can('finance.work.view.branch'));
-            $this->get(route('dashboard'))->assertOk()->assertInertia(fn (Assert $page) => $page
+            $this->get(route('profile.edit'))->assertOk()->assertInertia(fn (Assert $page) => $page
                 ->where('workspace.navigation.panelWork', false)
                 ->where('workspace.navigation.financeWork', false)
                 ->missing('work'));
@@ -141,7 +141,7 @@ class BillingWorkTest extends BillingTestCase
         $technical = $this->actor('technical_admin');
 
         $this->selectBranch($panel);
-        $this->get(route('dashboard'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->get(route('profile.edit'))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('workspace.navigation.panelWork', true)
             ->where('workspace.navigation.financeWork', false));
         $this->get(route('clinic.panel-responsibility'))->assertOk();
@@ -149,7 +149,7 @@ class BillingWorkTest extends BillingTestCase
         $this->get(route('billing.work'))->assertForbidden();
 
         $this->selectBranch($finance);
-        $this->get(route('dashboard'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->get(route('profile.edit'))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('workspace.navigation.panelWork', false)
             ->where('workspace.navigation.financeWork', true));
         $this->get(route('clinic.panel-responsibility'))->assertForbidden();
@@ -158,7 +158,7 @@ class BillingWorkTest extends BillingTestCase
         $this->get(route('billing.work'))->assertOk();
 
         $this->selectBranch($technical);
-        $this->get(route('dashboard'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->get(route('profile.edit'))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('workspace.navigation.panelWork', false)
             ->where('workspace.navigation.financeWork', false)
             ->missing('work'));
@@ -178,7 +178,7 @@ class BillingWorkTest extends BillingTestCase
         foreach (['technical_admin', 'resident_doctor'] as $role) {
             $actor = $this->actor($role);
             $this->selectBranch($actor);
-            $this->get(route('dashboard'))->assertInertia(fn (Assert $p) => $p->where('workspace.navigation.panelWork', false)->where('workspace.navigation.financeWork', false));
+            $this->get(route('profile.edit'))->assertInertia(fn (Assert $p) => $p->where('workspace.navigation.panelWork', false)->where('workspace.navigation.financeWork', false));
             $this->get(route('billing.work'))->assertForbidden();
             $this->post(route('billing.complete', $visit), [])->assertForbidden();
             $this->get(route('clinic.panel-responsibility'))->assertForbidden();

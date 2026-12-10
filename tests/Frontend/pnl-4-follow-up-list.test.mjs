@@ -16,9 +16,11 @@ const service = read(
 );
 
 test('The Follow-up list is a read-only page reached from Panel Claims', () => {
+    // Page review 8 Dec 2026 (owner: two Panel hubs): reached through the Panel claims hub tab.
+    assert.match(index, /<PanelHubTabs hub="claims" current="claims" \/>/);
     assert.match(
-        index,
-        /<Link href="\/panel-claims\/follow-up">Follow-up list<\/Link>/,
+        read('resources/js/components/panel/PanelHubTabs.vue'),
+        /label: 'Follow-up',\s*href: '\/panel-claims\/follow-up'/,
     );
     const followUpRoute = routes.indexOf("'panel-claims/follow-up'");
     const claimRoute = routes.indexOf("Route::get('panel-claims/{claim}'");

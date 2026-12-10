@@ -145,7 +145,7 @@ test('DSP-11: the Dispensary page checks by scan on screen only and never saves 
     assert.match(show, /class="sr-only"\s*>, not saved</);
     assert.match(
         show,
-        /\{\{ scanChecked \}\} of \{\{ scanTotal \}\} \(not saved\)/,
+        /\{\{ scanChecked \}\} of \{\{ scanTotal \}\}\s+\(not\s+saved\)/,
     );
     assert.match(show, /watch\(scanLines,/);
     const block = show.slice(

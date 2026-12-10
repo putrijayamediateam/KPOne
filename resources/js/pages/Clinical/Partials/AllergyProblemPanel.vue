@@ -285,14 +285,9 @@ const saveProblem = () => {
                     >
                         Read only while the medicine waits for your check.
                     </p>
+                    <!-- Page review 20: "not yet reviewed" shows once, as the line under the patient card. -->
                     <p
-                        v-if="allergies.status === 'unknown'"
-                        class="text-sm font-medium text-warning-strong"
-                    >
-                        Allergy status not yet reviewed
-                    </p>
-                    <p
-                        v-else-if="allergies.status === 'no_known_allergies'"
+                        v-if="allergies.status === 'no_known_allergies'"
                         class="text-sm font-medium"
                         :title="
                             allergies.reviewedAt
@@ -308,7 +303,10 @@ const saveProblem = () => {
                             }}</span
                         >
                     </p>
-                    <p v-else class="text-sm font-medium">
+                    <p
+                        v-else-if="allergies.status === 'has_allergies'"
+                        class="text-sm font-medium"
+                    >
                         Allergies recorded ·
                         {{ allergies.records.length }} active
                     </p>

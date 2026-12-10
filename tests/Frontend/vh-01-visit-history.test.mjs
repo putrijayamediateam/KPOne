@@ -22,10 +22,7 @@ test('a completed Registration row opens the visit history, without hijacking it
     );
     assert.match(board, /router\.visit\(row\.historyUrl\)/);
     // keyboard users get the same destination from the actions menu
-    assert.match(
-        board,
-        /v-if="row\.historyUrl"[^>]*as-child[\s\S]*?Invoices/,
-    );
+    assert.match(board, /v-if="row\.historyUrl"[^>]*as-child[\s\S]*?Invoices/);
 });
 
 test('the history page shows only what exists today and is read only', () => {
@@ -63,7 +60,11 @@ test('the history page shows only what exists today and is read only', () => {
     );
     // no mutation affordance
     assert.doesNotMatch(page, /<form|router\.(post|put|patch|delete)|useForm/);
-    assert.match(page, /Billing details are not shown for your role\./);
+    // Page review 25 (owner, 8 Dec 2026, layout C): no bill tab at all for people who may not see the bill.
+    assert.match(
+        page,
+        /\.\.\.\(props\.history\.canSeeFinancial\s*\?\s*\[\s*\{\s*value: 'bill',\s*label: 'Bill',/,
+    );
 });
 
 test('the history route is permission-gated and not cacheable', () => {

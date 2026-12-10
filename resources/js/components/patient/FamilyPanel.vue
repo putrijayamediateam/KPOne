@@ -8,6 +8,7 @@ import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { OperationalSelect } from '@/components/ui/select';
+import { openRow } from '@/composables/useRowLink';
 
 type FamilyMember = {
     patientNumber: string;
@@ -362,7 +363,7 @@ const confirmRemove = async () => {
     <section
         v-if="family || loading || loadError"
         aria-labelledby="family-panel-heading"
-        class="mx-4 mb-4 rounded-md border px-3 py-3"
+        class="rounded-[14px] bg-card px-4 py-3.5 shadow-card"
         data-test="family-panel"
     >
         <div class="flex items-center justify-between gap-3">
@@ -393,14 +394,21 @@ const confirmRemove = async () => {
                 v-if="others.length === 0"
                 class="mt-2 text-xs text-muted-foreground"
             >
-                No relatives linked. Link relatives by hand; nothing is
-                suggested from a shared phone number.
+                No relatives linked yet.
             </p>
             <ul v-else class="mt-2 divide-y divide-border/60 text-sm">
                 <li
                     v-for="member in family.members"
                     :key="member.patientNumber"
-                    class="flex flex-wrap items-center justify-between gap-2 py-2"
+                    class="-mx-2 flex flex-wrap items-center justify-between gap-2 rounded-xl px-2 py-2"
+                    :class="
+                        member.isCurrent
+                            ? ''
+                            : 'cursor-pointer hover:bg-muted/40'
+                    "
+                    @click="
+                        openRow($event, member.isCurrent ? null : member.url)
+                    "
                 >
                     <span class="min-w-0">
                         <a

@@ -28,7 +28,7 @@ const byModel = (nodes, model) =>
 
 // UX-6 (UX-3 leftovers): these fields were named only by their placeholder, which screen
 // readers read weakly and which disappears once the field has text.
-test('UX-6: the clinical note box is named by its visible "Clinical Note" heading', () => {
+test('UX-6: the clinical note box is named by its visible "Clinical note" heading', () => {
     const nodes = elements(template('resources/js/pages/Clinical/Show.vue'));
     const note = byModel(nodes, 'form.clinical_note');
     const heading = nodes.find(
@@ -43,7 +43,8 @@ test('UX-6: the clinical note box is named by its visible "Clinical Note" headin
             .map((child) => (child.type === 2 ? child.content : ''))
             .join('')
             .trim(),
-        'Clinical Note',
+        // Page review 20 (owner, 8 Dec 2026): sentence-case headings.
+        'Clinical note',
     );
 });
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 
 type OperationalTab = {
     value: string;
@@ -14,7 +15,7 @@ const props = defineProps<{
     modelValue: string;
     tabs: OperationalTab[];
     label: string;
-    /** Clean Look demo looks: 'pill' (white active pill, solid blue count), 'segmented' (grey track, white active segment)
+    /** Clean Look demo looks: 'pill' (white active pill, solid blue count), 'segmented' (grey track, white active segment, solid blue count)
      *  and 'underline' (demo MyQueue: plain tab words, the chosen one underlined in the accent, grey counts). Default is unchanged. */
     variant?: 'default' | 'pill' | 'segmented' | 'underline';
     /** Let the tabs wrap onto a second line instead of scrolling sideways (for a few tabs with long names on a phone). */
@@ -176,6 +177,8 @@ const handleKeydown = (event: KeyboardEvent, index: number) => {
         :aria-label="label"
         role="tablist"
     >
+        <!-- Owner, 7 Dec 2026: the chosen tab's white pill slides, as every pill choice does. -->
+        <SlidingPill v-if="variant === 'segmented' || variant === 'pill'" />
         <button
             v-for="(tab, index) in tabs"
             :key="tab.value"
@@ -185,10 +188,10 @@ const handleKeydown = (event: KeyboardEvent, index: number) => {
             class="relative flex h-9 shrink-0 max-lg:h-11 max-sm:px-3 cursor-pointer items-center gap-1.5 rounded-full px-4 text-sm outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-50"
             :class="[
                 variant === 'segmented'
-                    ? 'h-[26px]! gap-1! px-3! text-[12.5px]! font-medium hover:bg-transparent'
+                    ? 'h-[26px]! max-lg:h-11! gap-1! px-3! text-[12.5px]! font-medium hover:bg-transparent'
                     : '',
                 variant === 'pill'
-                    ? 'h-[34px]! px-3.5! text-[13.5px]! font-medium hover:bg-transparent'
+                    ? 'h-[34px]! max-lg:h-11! px-3.5! text-[13.5px]! font-medium hover:bg-transparent'
                     : '',
                 variant === 'underline'
                     ? 'h-[38px]! max-lg:h-11! rounded-none! border-b-2 px-0! text-[13.5px]! hover:bg-transparent focus-visible:ring-offset-0'
@@ -217,11 +220,9 @@ const handleKeydown = (event: KeyboardEvent, index: number) => {
                 v-if="tab.count !== undefined"
                 class="rounded-full bg-info-wash px-1.5 py-0.5 text-xs tabular-nums text-info"
                 :class="
-                    variant === 'segmented'
-                        ? 'bg-transparent! px-0! text-[11px]! text-muted-foreground!'
-                        : variant === 'underline'
+                    variant === 'underline'
                           ? 'bg-transparent! px-0! text-[12px]! font-medium text-muted-foreground!'
-                          : variant === 'pill'
+                          : variant === 'pill' || variant === 'segmented'
                           ? 'bg-primary! py-px! text-[11px]! font-semibold text-primary-foreground!'
                           : ''
                 "

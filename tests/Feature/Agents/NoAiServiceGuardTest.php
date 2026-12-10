@@ -85,12 +85,15 @@ class NoAiServiceGuardTest extends TestCase
         $this->assertSame([], $hits);
     }
 
-    /** CHAT-1: only the chatbox's own controller, middleware, command, provider binding and routes may use the chat classes. */
+    /** CHAT-1: only the chatbox's own controller, middleware, command, provider binding and routes (and the Iris consultation helper) may use the chat classes. */
     public function test_no_clinical_patient_billing_or_inventory_code_uses_the_chat_classes(): void
     {
         $allowed = [
             'app/Domain/Agents/Chat/', 'app/Http/Controllers/AgentChatController.php', 'app/Http/Middleware/ChatEnabled.php',
             'app/Console/Commands/PurgeAiChatHistory.php', 'app/Providers/AppServiceProvider.php', 'routes/web.php', 'routes/console.php',
+            // Iris slice 2 (owner approval 2026-12-08, docs/agents/AI-CONSULTATION-DESIGN.md section 6.4): the consultation helper
+            // and its controller. Clinical code itself still never touches the chat classes; it only asks the helper whether to offer it.
+            'app/Domain/Agents/Consultation/', 'app/Http/Controllers/ConsultationIrisController.php',
         ];
         $hits = [];
         $count = 0;

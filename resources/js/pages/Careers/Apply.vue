@@ -224,37 +224,77 @@ const submit = () => {
         },
     });
 };
+const STEP_NAMES = ['You and the position', 'About you', 'CV and privacy'];
 const field =
-    'block w-full rounded-lg border border-input bg-card px-3 py-2.5 text-base text-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-[invalid=true]:border-destructive';
+    'block w-full rounded-xl border border-input bg-card px-3 py-2.5 text-base text-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-[invalid=true]:border-destructive';
 </script>
 
 <template>
     <Head title="Apply for a job"
         ><meta name="referrer" content="no-referrer"
     /></Head>
-    <main class="mx-auto min-h-svh max-w-[560px] px-4 py-5 sm:px-6 sm:py-8">
+    <main
+        class="mx-auto grid min-h-svh max-w-[560px] content-start gap-4 px-4 py-5 sm:px-6 sm:py-8 lg:max-w-[960px] lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start"
+    >
+        <!-- Page review C (owner, 9 Dec 2026): on a computer the clinic, the title and the steps sit in a blue panel
+             beside the form; a phone stacks it above the form. -->
+        <aside
+            class="grid gap-4 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-5 lg:sticky lg:top-8 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
+            data-test="apply-side"
+        >
+            <header class="flex items-center gap-3">
+                <img
+                    src="/kp-mark.png"
+                    :alt="clinicName"
+                    class="size-11 object-contain"
+                />
+                <div class="min-w-0">
+                    <p class="text-sm font-semibold text-brand-strong">
+                        {{ clinicName }}
+                    </p>
+                    <h1 class="text-xl font-semibold">Apply for a job</h1>
+                </div>
+            </header>
+            <ol
+                v-if="positions.length"
+                class="flex flex-wrap gap-1.5 lg:grid"
+                aria-label="Steps"
+            >
+                <li
+                    v-for="(label, index) in STEP_NAMES"
+                    :key="label"
+                    class="flex min-h-9 items-center gap-2 rounded-full px-3 text-[13px] font-medium"
+                    :class="
+                        step === index + 1
+                            ? 'bg-card ring-2 ring-primary/60'
+                            : 'bg-card/70 text-muted-foreground'
+                    "
+                    :aria-current="step === index + 1 ? 'step' : undefined"
+                >
+                    <span
+                        class="flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums"
+                        :class="
+                            step > index + 1
+                                ? 'bg-success/15 text-success'
+                                : step === index + 1
+                                  ? 'bg-primary text-primary-foreground'
+                                  : 'bg-muted'
+                        "
+                        aria-hidden="true"
+                        >{{ step > index + 1 ? '✓' : index + 1 }}</span
+                    >
+                    {{ label }}
+                </li>
+            </ol>
+        </aside>
         <section
-            class="overflow-hidden rounded-[26px] bg-card shadow-card ring-1 ring-foreground/[0.04]"
+            class="min-w-0 overflow-hidden rounded-[26px] bg-card shadow-card ring-1 ring-foreground/[0.04]"
         >
             <div class="h-1.5 bg-brand" aria-hidden="true"></div>
             <div class="space-y-6 p-5 sm:p-8">
-                <header class="flex items-center gap-3">
-                    <img
-                        src="/kp-mark.png"
-                        :alt="clinicName"
-                        class="size-11 object-contain"
-                    />
-                    <div class="min-w-0">
-                        <p class="text-sm font-semibold text-brand-strong">
-                            {{ clinicName }}
-                        </p>
-                        <h1 class="text-xl font-semibold">Apply for a job</h1>
-                    </div>
-                </header>
-
                 <p
                     v-if="!positions.length"
-                    class="rounded-xl border border-border p-4 text-sm"
+                    class="rounded-xl bg-card-quiet p-4 text-sm"
                     data-test="apply-no-positions"
                 >
                     There are no open positions right now. Please check again
@@ -268,7 +308,7 @@ const field =
                     data-test="apply-form"
                     @submit.prevent="submit"
                 >
-                    <div class="space-y-2" data-test="apply-steps">
+                    <div class="space-y-2 lg:hidden" data-test="apply-steps">
                         <p class="text-xs font-medium text-muted-foreground">
                             Step {{ step }} of {{ STEP_COUNT }}
                         </p>
@@ -290,7 +330,7 @@ const field =
                         ref="summary"
                         role="alert"
                         tabindex="-1"
-                        class="rounded-lg border border-destructive bg-destructive/10 p-3 text-sm text-destructive focus-visible:outline-2 focus-visible:outline-ring"
+                        class="rounded-xl bg-destructive/10 p-3 text-sm text-destructive focus-visible:outline-2 focus-visible:outline-ring"
                         data-test="apply-error-summary"
                     >
                         <p class="font-semibold">Please check these answers.</p>
@@ -303,7 +343,7 @@ const field =
                     <p
                         v-else-if="formError"
                         role="alert"
-                        class="rounded-lg border border-destructive bg-destructive/10 p-3 text-sm text-destructive"
+                        class="rounded-xl bg-destructive/10 p-3 text-sm text-destructive"
                         data-test="apply-form-error"
                     >
                         {{ formError }}
@@ -807,7 +847,7 @@ const field =
 
                     <template v-if="step === 3">
                         <section
-                            class="space-y-2 rounded-xl border border-border p-4 text-sm"
+                            class="space-y-2 rounded-xl bg-card-quiet p-4 text-sm"
                             aria-labelledby="apply-privacy-title"
                             data-test="apply-privacy"
                         >
@@ -853,7 +893,7 @@ const field =
                                 {{ form.errors.privacy_accepted }}
                             </p>
                             <label
-                                class="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-border p-3 text-sm"
+                                class="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl bg-card-quiet p-3 text-sm"
                             >
                                 <input
                                     v-model="form.talent_pool"

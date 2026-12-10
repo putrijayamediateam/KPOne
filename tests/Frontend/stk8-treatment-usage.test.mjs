@@ -72,6 +72,11 @@ test('unusable batches point to the governed Write-off and every submission carr
     assert.doesNotMatch(page, /v-html/);
 });
 
+// Page 44 (owner, 8 Dec 2026): a tab of the Stock hub.
 test('the Inventory page links to treatment room usage', () => {
-    assert.match(index, /href="\/inventory\/treatment-usage"/);
+    assert.match(index, /<InventoryHubTabs hub="stock" current="list" \/>/);
+    assert.match(
+        read('resources/js/lib/inventory-hubs.ts'),
+        /href: '\/inventory\/treatment-usage'/,
+    );
 });

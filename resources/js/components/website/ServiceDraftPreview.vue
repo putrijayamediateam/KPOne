@@ -23,11 +23,12 @@ const parentName = () => {
               'A category that is no longer listed')
         : 'None';
 };
-const label = (key: string) => key.replaceAll('_', ' ');
+const label = (key: string) =>
+    key.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase());
 </script>
 <template>
     <section
-        class="min-w-0 space-y-4 rounded-[14px] border bg-card p-5 [overflow-wrap:anywhere]"
+        class="min-w-0 space-y-4 rounded-2xl bg-card p-4 [overflow-wrap:anywhere] shadow-card sm:p-5 dark:ring-1 dark:ring-white/5"
         aria-label="Saved draft preview"
     >
         <h2 class="font-semibold">
@@ -64,23 +65,35 @@ const label = (key: string) => key.replaceAll('_', ' ');
                 <h4 class="font-semibold">{{ section.heading }}</h4>
                 <p>{{ section.body }}</p>
             </section>
-            <div
+            <template
                 v-for="field in ['what_to_expect', 'suitable_for']"
                 :key="field"
             >
-                <h4 class="font-semibold capitalize">{{ label(field) }}</h4>
-                <ul class="list-inside list-disc">
-                    <li
-                        v-for="(entry, index) in revision.content[
-                            field
-                        ] as string[]"
-                        :key="index"
-                    >
-                        {{ entry }}
-                    </li>
-                </ul>
-            </div>
-            <p v-if="revision.content.price_text" class="rounded border p-3">
+                <div
+                    v-if="
+                        (
+                            (revision.content[field] as string[] | undefined) ??
+                            []
+                        ).length
+                    "
+                >
+                    <h4 class="font-semibold">{{ label(field) }}</h4>
+                    <ul class="list-inside list-disc">
+                        <li
+                            v-for="(entry, index) in revision.content[
+                                field
+                            ] as string[]"
+                            :key="index"
+                        >
+                            {{ entry }}
+                        </li>
+                    </ul>
+                </div>
+            </template>
+            <p
+                v-if="revision.content.price_text"
+                class="rounded-xl bg-muted/50 p-3"
+            >
                 {{ revision.content.price_text
                 }}<span class="mt-1 block text-xs"
                     >Manual price text · approval reference:
@@ -102,12 +115,25 @@ const label = (key: string) => key.replaceAll('_', ' ');
                     </figcaption>
                 </figure>
             </div>
-            <p class="text-sm">
-                SEO title: {{ revision.content.seo_title || '—' }}
-            </p>
-            <p class="text-sm">
-                SEO description: {{ revision.content.seo_description || '—' }}
-            </p>
+            <!-- How a search result could read (title and description only; there is no public address). -->
+            <div
+                v-if="
+                    revision.content.seo_title ||
+                    revision.content.seo_description
+                "
+                class="rounded-xl bg-muted/50 p-3"
+                aria-label="On search engines"
+            >
+                <p class="text-[12px] text-muted-foreground">
+                    On search engines
+                </p>
+                <p class="text-[15px] text-link">
+                    {{ revision.content.seo_title || revision.content.name }}
+                </p>
+                <p class="text-[13px] text-muted-foreground">
+                    {{ revision.content.seo_description }}
+                </p>
+            </div>
         </template>
         <dl class="space-y-3">
             <div>

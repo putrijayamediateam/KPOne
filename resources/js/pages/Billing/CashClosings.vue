@@ -1,14 +1,22 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { ChevronDown, ChevronRight } from '@lucide/vue';
-import { computed, nextTick, reactive, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import CollectCloseTabs from '@/components/billing/CollectCloseTabs.vue';
+import HelpfulInfo from '@/components/billing/HelpfulInfo.vue';
 import InputError from '@/components/InputError.vue';
-import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { StatusBadge } from '@/components/ui/status';
 import { formatDate } from '@/lib/presentation';
 import { myr } from '@/types/billing';
@@ -124,6 +132,22 @@ const dayStatus: Record<
     open: { label: 'Open', tone: 'neutral' },
     before_start: { label: 'Not in use yet', tone: 'neutral' },
 };
+// The chosen day reads like its row in the list: a day not counted yet is still Open until it ends.
+const chosenStatus = computed<DayStatus>(() =>
+    day.value.status === 'not_counted' && !day.value.dayEnded
+        ? 'open'
+        : day.value.status,
+);
+const stateText: Record<
+    Closing['state'],
+    { label: string; tone: 'success' | 'warning' | 'danger' | 'neutral' }
+> = {
+    waiting: { label: 'Waiting for approval', tone: 'warning' },
+    approved: { label: 'Approved', tone: 'success' },
+    returned: { label: 'Returned', tone: 'danger' },
+    replaced: { label: 'Replaced', tone: 'neutral' },
+};
+
 const asUtcDate = (iso: string) => {
     const [y, m, d] = iso.split('-').map(Number);
 
@@ -151,92 +175,44 @@ const dayRows = computed(() =>
 );
 const dayDifference = (sen: number | null) =>
     sen === null
-        ? '—'
+        ? ''
         : sen === 0
           ? 'Matches'
           : `${myr(Math.abs(sen))} ${sen < 0 ? 'short' : 'over'}`;
 
-const statusText = computed(
-    () =>
-        ({
-            not_counted: 'Not counted yet',
-            waiting: 'Waiting for approval',
-            returned: 'Returned, count again',
-            approved: 'Closed and approved',
-        })[day.value.status],
+// Layout B (owner, 9 Dec 2026): the month's days on the left, with status pills that filter them.
+type Filter = 'all' | 'waiting' | 'not_counted' | 'returned';
+const filter = ref<Filter>('all');
+const filters = computed(() =>
+    (
+        [
+            ['all', 'All'],
+            ['waiting', 'Waiting'],
+            ['not_counted', 'Not counted'],
+            ['returned', 'Returned'],
+        ] as const
+    ).map(([key, label]) => ({
+        key,
+        label,
+        count:
+            key === 'all'
+                ? 0
+                : dayRows.value.filter((row) => row.status === key).length,
+    })),
 );
-const stateText: Record<Closing['state'], string> = {
-    waiting: 'Waiting for approval',
-    approved: 'Approved',
-    returned: 'Returned',
-    replaced: 'Replaced by a newer count',
-};
+const shownRows = computed(() =>
+    filter.value === 'all'
+        ? dayRows.value
+        : dayRows.value.filter((row) => row.status === filter.value),
+);
 
-// Collect and close frame: the helpful-info stack, which day rows are open (the chosen day starts open, with its
-// counts and decisions), the count accordion, the day chooser and the glance figures.
-const showPanel = ref(true);
-const expanded = ref<Set<string>>(new Set([props.cashClosing.businessDate]));
-const toggleRow = (date: string) => {
-    const next = new Set(expanded.value);
-
-    if (next.has(date)) {
-        next.delete(date);
-    } else {
-        next.add(date);
-    }
-
-    expanded.value = next;
-};
-const countOpen = ref(false);
-const onCountToggle = (event: Event) => {
-    countOpen.value = (event.target as HTMLDetailsElement).open;
-};
-const startCount = async () => {
-    countOpen.value = true;
-    await nextTick();
-    document.getElementById('counted')?.scrollIntoView({ block: 'center' });
-};
-// The latest count that still stands for the chosen day; other days carry no figures on this page, so they show "—".
-const shownCounted = (date: string) =>
-    date === props.cashClosing.businessDate
-        ? (props.cashClosing.closings.find(
-              (closing) => closing.state !== 'replaced',
-          ) ??
-          props.cashClosing.closings[0] ??
-          null)
-        : null;
-// A day other than the chosen one carries no figures on this page; the chosen day with no count says so with a dash.
-const emptyCell = (date: string) =>
-    date === props.cashClosing.businessDate ? '—' : 'Not shown here';
-const dayOptions = computed(() => {
-    const options = dayRows.value.map((row) => ({
-        date: row.date,
-        label: `${dayLabel(row.date)} · ${dayStatus[row.status].label}`,
-    }));
-
-    if (!options.some((option) => option.date === day.value.businessDate)) {
-        options.unshift({
-            date: day.value.businessDate,
-            label: formatDate(day.value.businessDate),
-        });
-    }
-
-    return options;
-});
-const pickDay = (event: Event) => {
-    router.get(
-        '/cash-closings',
-        { date: (event.target as HTMLSelectElement).value },
-        { preserveScroll: true },
-    );
-};
-const glance = computed(() => ({
-    waiting: dayRows.value.filter((row) => row.status === 'waiting').length,
-    notCounted: dayRows.value.filter((row) => row.status === 'not_counted')
-        .length,
-    returned: dayRows.value.filter((row) => row.status === 'returned').length,
-    approved: dayRows.value.filter((row) => row.status === 'approved').length,
-}));
+// The count that still stands for the chosen day.
+const current = computed(
+    () =>
+        day.value.closings.find((closing) => closing.state !== 'replaced') ??
+        day.value.closings[0] ??
+        null,
+);
 
 const loadDate = () =>
     router.get(
@@ -245,6 +221,7 @@ const loadDate = () =>
         { preserveScroll: true },
     );
 
+const counting = ref(false);
 const recordCount = () =>
     form
         .transform((data) => ({
@@ -264,9 +241,11 @@ const recordCount = () =>
                     'note',
                 );
                 form.idempotency_key = crypto.randomUUID();
+                counting.value = false;
             },
         });
 
+const returning = ref<Closing | null>(null);
 const returnReasons = reactive<Record<string, string>>({});
 const busy = reactive<Record<string, boolean>>({});
 const decide = (closing: Closing, decision: 'approved' | 'returned') => {
@@ -285,928 +264,638 @@ const decide = (closing: Closing, decision: 'approved' | 'returned') => {
         {
             preserveScroll: true,
             preserveState: true,
+            onSuccess: () => {
+                returning.value = null;
+            },
             onFinish: () => {
                 busy[closing.publicId] = false;
             },
         },
     );
 };
+
+const helpAbout =
+    "Count the day's cash takings, then someone else approves the closing.";
+const helpTips = [
+    'Expected cash is the cash receipts of the day, less reversed receipts, plus cash refunds paid out. Reversed receipts are left out unless their money was refunded. Only payment methods marked Cash are counted.',
+    'A refund recorded later for one of this day\'s receipts changes the expected figure; an approved day then shows "changed after approval".',
+    "New payments and changes to a day's bills are paused while its count waits for approval. Registration and consultations carry on.",
+    'Approval opens after the day ends (from midnight, branch time). Someone other than the person who counted approves or returns the count.',
+    "A day that is approved is locked: its bills and receipts can't be changed or voided. Only a refund is possible.",
+];
 </script>
 
 <template>
     <Head title="Daily cash closing" />
     <main class="w-full space-y-4 px-4 py-6 md:px-6 lg:px-8">
-        <PageHeader
-            title="Daily cash closing"
-            :description="`${day.branch} · Count the day's cash takings, then someone else approves the closing`"
-        >
-            <template #actions>
-                <ActionLink href="/payment-reconciliations" variant="secondary">
-                    Card Terminal Reconciliation
-                </ActionLink>
-                <ActionLink
-                    :href="`/cash-closings/month?month=${day.businessDate.slice(0, 7)}`"
-                    variant="secondary"
-                >
-                    Month view
-                </ActionLink>
-            </template>
-        </PageHeader>
+        <!-- Owner, 8 Dec 2026: the pills below replace the header shortcuts to the other pages. -->
+        <PageHeader title="Collect and close" :description="day.branch" />
 
         <CollectCloseTabs current="cash" />
 
-        <!-- Collect and close frame (demo CashClosing): the date and status card, the day and quick-jump filters, the
-             count as an accordion and a table of the month's days, beside the helpful-info stack. -->
+        <!-- Layout B (owner, 9 Dec 2026): the month's days on the left; the chosen day in a blue card on the right,
+             with its counts below. Counting and returning open as popups over the page. -->
         <div
-            class="grid items-start gap-4"
-            :class="showPanel ? 'xl:grid-cols-[minmax(0,1fr)_320px]' : ''"
+            class="grid items-start gap-4 lg:grid-cols-[21rem_minmax(0,1fr)]"
             data-testid="cash-columns"
         >
-            <div class="grid min-w-0 gap-4" data-testid="cash-main">
-                <section
-                    class="grid gap-3 rounded-[14px] bg-card p-4 shadow-card"
+            <section
+                id="cash-day-table"
+                class="grid min-w-0 gap-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+                :aria-label="`Days in ${daysTitle}`"
+                data-testid="cash-days"
+            >
+                <h2 class="text-[15px] font-semibold">{{ daysTitle }}</h2>
+                <div
+                    role="group"
+                    aria-label="Show days"
+                    class="flex w-fit flex-wrap gap-0.5 rounded-full bg-muted p-[3px]"
                 >
-                    <form
-                        class="flex flex-wrap items-end gap-2"
-                        @submit.prevent="loadDate"
-                    >
-                        <label
-                            class="grid gap-1 text-sm font-medium"
-                            for="cash-date"
-                        >
-                            Business date
-                            <DateField
-                                id="cash-date"
-                                v-model="selectedDate.value"
-                                :max="day.today"
-                                :echo="false"
-                            />
-                        </label>
-                        <Button type="submit" variant="outline"
-                            >Load day</Button
-                        >
-                    </form>
-                    <p
-                        class="inline-flex w-fit items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[12.5px] font-semibold"
+                    <SlidingPill />
+                    <button
+                        v-for="option in filters"
+                        :key="option.key"
+                        type="button"
+                        class="inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 text-[12.5px] max-lg:min-h-11"
                         :class="
-                            day.status === 'approved'
-                                ? 'border-success/25 bg-success-wash text-success'
-                                : 'border-warning/25 bg-warning-wash text-warning-strong'
+                            filter === option.key
+                                ? 'bg-card font-semibold shadow-card'
+                                : ''
                         "
-                        data-testid="cash-closing-status"
+                        :aria-pressed="filter === option.key"
+                        @click="filter = option.key"
                     >
+                        {{ option.label }}
                         <span
-                            class="size-2 shrink-0 rounded-full bg-current"
-                            aria-hidden="true"
-                        />{{ statusText }}
-                    </p>
+                            v-if="option.count"
+                            class="rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold text-primary-foreground tabular-nums"
+                            >{{ option.count }}</span
+                        >
+                    </button>
+                </div>
+                <ul class="grid gap-0.5" data-testid="cash-day-list">
+                    <li v-for="row in shownRows" :key="row.date">
+                        <Link
+                            :href="`/cash-closings?date=${row.date}`"
+                            preserve-scroll
+                            class="flex min-h-11 flex-wrap items-center gap-x-2 gap-y-0.5 rounded-xl px-2.5 py-1.5 text-sm hover:bg-muted lg:min-h-10"
+                            :class="
+                                row.date === day.businessDate
+                                    ? 'row-chosen hover:bg-transparent'
+                                    : ''
+                            "
+                            :aria-current="
+                                row.date === day.businessDate
+                                    ? 'date'
+                                    : undefined
+                            "
+                            data-testid="cash-day-row"
+                        >
+                            <span
+                                class="w-12 tabular-nums"
+                                :class="
+                                    row.date === day.businessDate
+                                        ? 'font-semibold'
+                                        : 'font-medium'
+                                "
+                                >{{ dayLabel(row.date) }}</span
+                            >
+                            <StatusBadge
+                                :status="row.status"
+                                :label="dayStatus[row.status].label"
+                                :tone="dayStatus[row.status].tone"
+                            />
+                            <span
+                                class="ml-auto text-xs text-muted-foreground tabular-nums"
+                                >{{ dayDifference(row.differenceSen) }}</span
+                            >
+                            <span
+                                v-if="row.changed"
+                                class="basis-full pl-14 text-xs text-warning-strong"
+                                >Changed after approval</span
+                            >
+                        </Link>
+                    </li>
+                    <li
+                        v-if="shownRows.length === 0"
+                        class="px-2.5 py-2 text-sm text-muted-foreground"
+                    >
+                        No days here.
+                    </li>
+                </ul>
+                <form
+                    class="flex flex-wrap items-end gap-2 border-t pt-3"
+                    @submit.prevent="loadDate"
+                >
+                    <label
+                        class="grid min-w-0 flex-1 gap-1 text-xs font-medium text-muted-foreground"
+                        for="cash-date"
+                    >
+                        Another date
+                        <DateField
+                            id="cash-date"
+                            v-model="selectedDate.value"
+                            :max="day.today"
+                            :echo="false"
+                        />
+                    </label>
+                    <Button type="submit" variant="outline">Open</Button>
                     <InputError
                         class="w-full"
                         :message="errors.business_date"
                     />
-                    <div
+                </form>
+            </section>
+
+            <div class="grid min-w-0 gap-4 max-lg:order-first">
+                <section
+                    class="grid gap-3 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 text-sm sm:p-5 dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.30),rgba(0,98,204,0.10))]"
+                    aria-labelledby="cash-day-title"
+                    data-testid="cash-day-card"
+                >
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2
+                            id="cash-day-title"
+                            class="text-lg font-semibold tracking-[-0.01em]"
+                        >
+                            {{ formatDate(day.businessDate) }}
+                        </h2>
+                        <StatusBadge
+                            :status="chosenStatus"
+                            :label="dayStatus[chosenStatus].label"
+                            :tone="dayStatus[chosenStatus].tone"
+                            data-testid="cash-closing-status"
+                        />
+                        <Button
+                            v-if="day.can.count"
+                            type="button"
+                            class="ml-auto max-lg:min-h-11"
+                            :variant="
+                                day.status === 'waiting' ? 'outline' : 'default'
+                            "
+                            @click="counting = true"
+                            >{{
+                                day.status === 'waiting'
+                                    ? 'Count again'
+                                    : 'Count cash'
+                            }}</Button
+                        >
+                    </div>
+                    <p
                         v-if="day.status === 'waiting'"
-                        class="w-full rounded-xl border border-warning/25 bg-warning-wash p-3 text-sm"
+                        class="text-muted-foreground"
                         role="note"
                         data-testid="cash-closing-paused"
                     >
-                        <p class="font-medium text-warning-strong">
-                            Waiting for approval
-                        </p>
-                        <p class="mt-1 text-muted-foreground">
-                            New payments and changes to this day's bills are
-                            paused until it is approved or returned for a
-                            recount. Registration and consultations carry on.
-                        </p>
-                    </div>
+                        Payments and bill changes for this day are paused until
+                        it's approved or returned.
+                    </p>
                     <p
                         v-else-if="day.locked"
-                        class="w-full text-sm text-success"
+                        class="text-success"
                         data-testid="cash-closing-locked"
                     >
-                        Locked: this day's bills and receipts cannot be changed
+                        Locked: this day's bills and receipts can't be changed
                         or voided. Only a refund is possible.
                     </p>
-                </section>
-                <div
-                    class="flex flex-wrap items-center gap-2"
-                    data-testid="cash-filters"
-                >
-                    <label
-                        id="cash-days"
-                        class="inline-flex min-h-11 items-center gap-1.5 rounded-full border bg-card px-3 text-[13px] text-muted-foreground lg:min-h-9"
-                    >
-                        Business day:
-                        <select
-                            :value="day.businessDate"
-                            class="max-w-[14rem] bg-transparent font-medium text-foreground focus-visible:outline-none"
-                            @change="pickDay"
-                        >
-                            <option
-                                v-for="option in dayOptions"
-                                :key="option.date"
-                                :value="option.date"
-                            >
-                                {{ option.label }}
-                            </option>
-                        </select>
-                    </label>
-                    <nav
-                        class="flex flex-wrap items-center gap-2"
-                        aria-label="Jump to"
-                    >
-                        <a
-                            href="#cash-day-table"
-                            class="rounded-full bg-muted px-3 py-2 text-[12.5px] hover:bg-muted/70"
-                            >Days of the month</a
-                        >
-                        <a
-                            href="#cash-counts"
-                            class="rounded-full bg-muted px-3 py-2 text-[12.5px] hover:bg-muted/70"
-                            >Counts for this day</a
-                        >
-                    </nav>
-                    <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        class="rounded-full bg-muted px-3 text-[12.5px] max-lg:min-h-11 sm:ml-auto"
-                        :aria-expanded="showPanel ? 'true' : 'false'"
-                        aria-controls="cash-helpful-info"
-                        @click="showPanel = !showPanel"
-                        >{{
-                            showPanel
-                                ? 'Hide helpful info'
-                                : 'Show helpful info'
-                        }}</Button
-                    >
-                </div>
 
-                <details
-                    class="rounded-[14px] bg-card shadow-card"
-                    :open="countOpen"
-                    data-testid="cash-count-accordion"
-                    @toggle="onCountToggle"
-                >
-                    <summary
-                        class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-[15px] font-semibold"
-                    >
-                        <span
-                            >Count for {{ formatDate(day.businessDate) }} ·
-                            {{ day.branch }}</span
-                        >
-                        <ChevronDown
-                            class="size-4 shrink-0 text-muted-foreground"
-                            aria-hidden="true"
-                        />
-                    </summary>
-                    <div class="grid gap-4 border-t p-4">
+                    <dl class="grid gap-2 sm:grid-cols-3">
                         <div
-                            class="rounded-[10px] bg-card-quiet p-3"
+                            class="rounded-xl bg-card/70 p-3"
                             data-testid="cash-expected"
                         >
-                            <p class="text-xs text-muted-foreground">
-                                Expected cash for
-                                <span class="whitespace-nowrap">{{
-                                    formatDate(day.businessDate)
-                                }}</span>
-                            </p>
-                            <p class="mt-1 text-2xl font-semibold tabular-nums">
+                            <dt class="text-xs text-muted-foreground">
+                                Expected
+                            </dt>
+                            <dd class="text-xl font-semibold tabular-nums">
                                 {{ money(day.expected.cashSen) }}
-                            </p>
-                            <p class="text-xs text-muted-foreground">
+                            </dd>
+                            <dd class="text-xs text-muted-foreground">
                                 {{ day.expected.receiptCount }} cash receipt(s)
-                                counted. Reversed receipts are left out unless
-                                their money was refunded. Only payment methods
-                                marked Cash are counted.
-                            </p>
-                            <p
-                                v-if="day.refunds.count"
-                                class="mt-1 text-xs text-muted-foreground"
-                                data-testid="cash-refunds"
-                            >
-                                Includes {{ day.refunds.count }} cash refund(s)
-                                paid out: −{{ myr(day.refunds.sen) }}.
-                                <span
-                                    v-if="day.refunds.waiting"
-                                    class="font-medium text-warning-strong"
-                                    >{{ day.refunds.waiting }} still waiting for
-                                    approval{{
-                                        day.status === 'approved'
-                                            ? '.'
-                                            : '; the day cannot be approved until they are decided.'
-                                    }}</span
-                                >
-                            </p>
-                            <p class="mt-1 text-xs text-muted-foreground">
-                                A refund recorded later for one of this day's
-                                receipts changes this figure; an approved day
-                                then shows "changed after approval".
-                            </p>
+                            </dd>
                         </div>
-
-                        <form
-                            v-if="day.can.count"
-                            class="grid gap-3"
-                            data-testid="cash-count-form"
-                            @submit.prevent="recordCount"
-                        >
-                            <div>
-                                <h2 class="text-[15px] font-semibold">
-                                    Record the cash count
-                                </h2>
-                                <p class="mt-1 text-sm text-muted-foreground">
-                                    Take out the opening float first, then count
-                                    only the day's takings. If more was refunded
-                                    than taken, enter a minus amount (for
-                                    example -20.00).
-                                </p>
-                            </div>
-                            <label
-                                class="grid gap-1 text-sm font-medium"
-                                for="counted"
+                        <div class="rounded-xl bg-card/70 p-3">
+                            <dt class="text-xs text-muted-foreground">
+                                Counted
+                            </dt>
+                            <dd class="text-xl font-semibold tabular-nums">
+                                {{
+                                    current
+                                        ? money(current.countedCashSen)
+                                        : '—'
+                                }}
+                            </dd>
+                            <dd
+                                v-if="current"
+                                class="truncate text-xs text-muted-foreground"
                             >
-                                Counted cash takings (RM)
-                                <Input
-                                    id="counted"
-                                    v-model="form.counted_cash"
-                                    inputmode="text"
-                                    placeholder="0.00"
-                                    required
-                                />
-                                <InputError
-                                    :message="form.errors.counted_cash"
-                                />
-                            </label>
-                            <p
-                                v-if="difference !== null"
-                                class="text-sm font-medium"
-                                data-testid="cash-difference"
-                            >
-                                Difference:
-                                <span
-                                    :class="
-                                        difference === 0
-                                            ? 'text-success'
-                                            : 'text-warning-strong'
-                                    "
-                                    >{{ signed(difference) }}</span
-                                >
-                            </p>
-                            <label
-                                v-if="difference !== null && difference !== 0"
-                                class="grid gap-1 text-sm font-medium"
-                                for="variance-reason"
-                            >
-                                Reason for the difference
-                                <select
-                                    id="variance-reason"
-                                    v-model="form.variance_reason_code"
-                                    class="h-10 rounded-[10px] border border-input bg-field-fill px-3 text-sm"
-                                    required
-                                >
-                                    <option value="" disabled>
-                                        Choose a reason
-                                    </option>
-                                    <option
-                                        v-for="reason in day.reasons ?? []"
-                                        :key="reason.code"
-                                        :value="reason.code"
-                                    >
-                                        {{ reason.label }}
-                                    </option>
-                                </select>
-                                <InputError
-                                    :message="
-                                        form.errors.variance_reason_code ??
-                                        form.errors.variance_reason
-                                    "
-                                />
-                            </label>
-                            <label
-                                class="grid gap-1 text-sm font-medium"
-                                for="count-note"
-                            >
-                                <span
-                                    >Note
-                                    <span
-                                        class="font-normal text-muted-foreground"
-                                        >·
-                                        {{
-                                            form.variance_reason_code ===
-                                                'other' &&
-                                            difference !== null &&
-                                            difference !== 0
-                                                ? 'needed for Other'
-                                                : 'optional'
-                                        }}</span
-                                    ></span
-                                >
-                                <textarea
-                                    id="count-note"
-                                    v-model="form.note"
-                                    maxlength="500"
-                                    rows="2"
-                                    placeholder="Anything the approver should know"
-                                    class="rounded-[10px] border border-input bg-field-fill px-3 py-2 text-sm"
-                                />
-                                <span
-                                    class="text-xs font-normal text-muted-foreground"
-                                >
-                                    Do not enter patient names or identifiers.
-                                </span>
-                                <InputError :message="form.errors.note" />
-                            </label>
-                            <Button
-                                type="submit"
-                                :disabled="
-                                    form.processing || difference === null
+                                by {{ current.countedBy }}
+                            </dd>
+                        </div>
+                        <div class="rounded-xl bg-card/70 p-3">
+                            <dt class="text-xs text-muted-foreground">
+                                Difference
+                            </dt>
+                            <dd
+                                class="text-xl font-semibold tabular-nums"
+                                :class="
+                                    current && current.varianceSen !== 0
+                                        ? 'text-warning-strong'
+                                        : ''
                                 "
-                                >Record count</Button
                             >
-                        </form>
-                        <p v-else class="text-sm text-muted-foreground">
-                            {{
-                                day.status === 'approved'
-                                    ? 'This day is closed and approved. It cannot be counted again.'
-                                    : 'You can view this day but not record a count.'
-                            }}
-                        </p>
-
-                        <InputError
-                            :message="
-                                errors.cash_closing ??
-                                errors.reason ??
-                                errors.expected_branch_id ??
-                                errors.idempotency_key
-                            "
-                        />
-                        <p
-                            v-if="day.changedSinceApproval"
-                            class="rounded-xl border border-warning/25 bg-warning-wash p-3 text-sm text-warning-strong"
-                            data-testid="cash-changed-since-approval"
-                        >
-                            Cash receipts for this day changed after the closing
-                            was approved (for example, a receipt was reversed or
-                            a refund was recorded). The approved figures are
-                            kept; check Terminal Reconciliation for the change.
-                        </p>
-                    </div>
-                </details>
-
-                <section
-                    id="cash-day-table"
-                    class="day-table min-w-0 rounded-[14px] bg-card p-4 shadow-card"
-                    :aria-label="`Days in ${daysTitle}`"
-                    data-testid="cash-days"
-                >
-                    <h2 class="mb-2 text-[15px] font-semibold">
-                        {{ daysTitle }}
-                    </h2>
-                    <table class="w-full text-left text-sm">
-                        <thead class="text-xs text-muted-foreground">
-                            <tr class="border-b">
-                                <th scope="col" class="py-2 pr-3 font-medium">
-                                    Day
-                                </th>
-                                <th scope="col" class="py-2 pr-3 font-medium">
-                                    Counted by
-                                </th>
-                                <th
-                                    scope="col"
-                                    class="py-2 pr-3 text-right font-medium"
-                                >
-                                    Expected
-                                </th>
-                                <th
-                                    scope="col"
-                                    class="py-2 pr-3 text-right font-medium"
-                                >
-                                    Counted
-                                </th>
-                                <th scope="col" class="py-2 pr-3 font-medium">
-                                    Status
-                                </th>
-                                <th scope="col" class="py-2 font-medium">
-                                    <span class="sr-only">Action</span>
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y">
-                            <template v-for="row in dayRows" :key="row.date">
-                                <tr
-                                    :class="
-                                        row.date === day.businessDate
-                                            ? 'bg-primary/5'
-                                            : ''
-                                    "
-                                    :aria-current="
-                                        row.date === day.businessDate
-                                            ? 'date'
-                                            : undefined
-                                    "
-                                >
-                                    <td class="py-2 pr-3 font-medium">
-                                        <button
-                                            type="button"
-                                            class="-ml-1 flex min-h-11 items-center gap-1 rounded-md px-1 text-left tabular-nums hover:bg-muted lg:min-h-9"
-                                            :aria-expanded="
-                                                expanded.has(row.date)
-                                            "
-                                            :aria-controls="`day-detail-${row.date}`"
-                                            @click="toggleRow(row.date)"
-                                        >
-                                            <ChevronRight
-                                                class="size-4 shrink-0 text-muted-foreground transition-transform"
-                                                :class="
-                                                    expanded.has(row.date)
-                                                        ? 'rotate-90'
-                                                        : ''
-                                                "
-                                                aria-hidden="true"
-                                            />
-                                            {{ dayLabel(row.date) }}
-                                        </button>
-                                    </td>
-                                    <td
-                                        class="py-2 pr-3"
-                                        data-label="Counted by"
-                                    >
-                                        <template
-                                            v-if="shownCounted(row.date)"
-                                            >{{
-                                                shownCounted(row.date)!
-                                                    .countedBy
-                                            }}</template
-                                        >
-                                        <span
-                                            v-else
-                                            class="text-xs text-muted-foreground"
-                                            >{{ emptyCell(row.date) }}</span
-                                        >
-                                    </td>
-                                    <td
-                                        class="py-2 pr-3 text-right whitespace-nowrap tabular-nums"
-                                        data-label="Expected"
-                                    >
-                                        {{
-                                            shownCounted(row.date)
-                                                ? money(
-                                                      shownCounted(row.date)!
-                                                          .expectedCashSen,
-                                                  )
-                                                : ''
-                                        }}<span
-                                            v-if="!shownCounted(row.date)"
-                                            class="text-xs text-muted-foreground"
-                                            >{{ emptyCell(row.date) }}</span
-                                        >
-                                    </td>
-                                    <td
-                                        class="py-2 pr-3 text-right whitespace-nowrap tabular-nums"
-                                        data-label="Counted"
-                                    >
-                                        {{
-                                            shownCounted(row.date)
-                                                ? money(
-                                                      shownCounted(row.date)!
-                                                          .countedCashSen,
-                                                  )
-                                                : ''
-                                        }}<span
-                                            v-if="!shownCounted(row.date)"
-                                            class="text-xs text-muted-foreground"
-                                            >{{ emptyCell(row.date) }}</span
-                                        >
-                                    </td>
-                                    <td class="py-2 pr-3" data-label="Status">
-                                        <StatusBadge
-                                            :status="row.status"
-                                            :label="dayStatus[row.status].label"
-                                            :tone="dayStatus[row.status].tone"
-                                        />
-                                        <span
-                                            class="mt-0.5 block text-xs text-muted-foreground tabular-nums"
-                                            >{{
-                                                dayDifference(row.differenceSen)
-                                            }}</span
-                                        >
-                                    </td>
-                                    <td class="py-2 text-right" data-label="">
-                                        <Button
-                                            v-if="
-                                                row.date === day.businessDate &&
-                                                day.can.count &&
-                                                (day.status === 'not_counted' ||
-                                                    day.status === 'returned')
-                                            "
-                                            type="button"
-                                            size="sm"
-                                            class="max-lg:min-h-11"
-                                            @click="startCount"
-                                            >Count cash</Button
-                                        >
-                                        <Button
-                                            v-else-if="
-                                                row.date !== day.businessDate
-                                            "
-                                            as-child
-                                            size="sm"
-                                            variant="outline"
-                                            class="max-lg:min-h-11"
-                                        >
-                                            <Link
-                                                :href="`/cash-closings?date=${row.date}`"
-                                                :aria-label="`Open ${dayLabel(row.date)}`"
-                                                >Open day</Link
-                                            >
-                                        </Button>
-                                    </td>
-                                </tr>
-                                <tr
-                                    v-if="expanded.has(row.date)"
-                                    :id="`day-detail-${row.date}`"
-                                    data-testid="day-detail"
-                                >
-                                    <td colspan="6" class="pb-3 text-sm">
-                                        <div
-                                            v-if="row.date === day.businessDate"
-                                            id="cash-counts"
-                                            class="space-y-3"
-                                            aria-label="Counts for this day"
-                                            data-testid="cash-right"
-                                        >
-                                            <p
-                                                v-if="day.closings.length === 0"
-                                                class="text-sm text-muted-foreground"
-                                            >
-                                                No count recorded for this day.
-                                            </p>
-                                            <article
-                                                v-for="closing in day.closings"
-                                                :key="closing.publicId"
-                                                class="rounded-[10px] bg-card-quiet p-3"
-                                                data-testid="cash-closing-row"
-                                            >
-                                                <div
-                                                    class="flex flex-wrap items-start justify-between gap-2"
-                                                >
-                                                    <div>
-                                                        <p class="font-medium">
-                                                            Count
-                                                            {{
-                                                                closing.revision
-                                                            }}
-                                                            ·
-                                                            {{
-                                                                stateText[
-                                                                    closing
-                                                                        .state
-                                                                ]
-                                                            }}
-                                                        </p>
-                                                        <p
-                                                            class="text-xs text-muted-foreground"
-                                                        >
-                                                            Counted by
-                                                            {{
-                                                                closing.countedBy
-                                                            }},
-                                                            {{
-                                                                closing.countedAt
-                                                            }}
-                                                        </p>
-                                                    </div>
-                                                    <dl
-                                                        class="grid grid-cols-3 gap-x-4 text-right text-sm tabular-nums"
-                                                    >
-                                                        <dt
-                                                            class="text-xs text-muted-foreground"
-                                                        >
-                                                            Expected
-                                                        </dt>
-                                                        <dt
-                                                            class="text-xs text-muted-foreground"
-                                                        >
-                                                            Counted
-                                                        </dt>
-                                                        <dt
-                                                            class="text-xs text-muted-foreground"
-                                                        >
-                                                            Difference
-                                                        </dt>
-                                                        <dd>
-                                                            {{
-                                                                money(
-                                                                    closing.expectedCashSen,
-                                                                )
-                                                            }}
-                                                        </dd>
-                                                        <dd>
-                                                            {{
-                                                                money(
-                                                                    closing.countedCashSen,
-                                                                )
-                                                            }}
-                                                        </dd>
-                                                        <dd
-                                                            :class="
-                                                                closing.varianceSen ===
-                                                                0
-                                                                    ? ''
-                                                                    : 'font-semibold text-warning-strong'
-                                                            "
-                                                        >
-                                                            {{
-                                                                signed(
-                                                                    closing.varianceSen,
-                                                                )
-                                                            }}
-                                                        </dd>
-                                                    </dl>
-                                                </div>
-                                                <p
-                                                    v-if="
-                                                        closing.varianceReason
-                                                    "
-                                                    class="mt-2 text-sm"
-                                                >
-                                                    Reason:
-                                                    {{ closing.varianceReason }}
-                                                </p>
-                                                <p
-                                                    v-if="closing.note"
-                                                    class="mt-2 text-sm break-words"
-                                                >
-                                                    Note: {{ closing.note }}
-                                                </p>
-                                                <p
-                                                    v-if="closing.decidedBy"
-                                                    class="mt-2 text-xs text-muted-foreground"
-                                                >
-                                                    {{
-                                                        closing.state ===
-                                                        'approved'
-                                                            ? 'Approved'
-                                                            : 'Returned'
-                                                    }}
-                                                    by {{ closing.decidedBy }},
-                                                    {{ closing.decidedAt
-                                                    }}{{
-                                                        closing.decisionReason
-                                                            ? ` · ${closing.decisionReason}`
-                                                            : ''
-                                                    }}
-                                                </p>
-                                                <div
-                                                    v-if="closing.canDecide"
-                                                    class="mt-3 grid gap-3 border-t pt-3 sm:grid-cols-2 sm:items-end"
-                                                >
-                                                    <label
-                                                        class="grid gap-1 text-sm font-medium sm:col-span-2"
-                                                        :for="`return-${closing.publicId}`"
-                                                    >
-                                                        Reason for recount
-                                                        (needed to return)
-                                                        <Input
-                                                            :id="`return-${closing.publicId}`"
-                                                            v-model="
-                                                                returnReasons[
-                                                                    closing
-                                                                        .publicId
-                                                                ]
-                                                            "
-                                                            maxlength="1000"
-                                                        />
-                                                    </label>
-                                                    <Button
-                                                        variant="outline"
-                                                        :disabled="
-                                                            busy[
-                                                                closing.publicId
-                                                            ]
-                                                        "
-                                                        @click="
-                                                            decide(
-                                                                closing,
-                                                                'returned',
-                                                            )
-                                                        "
-                                                        >Return for
-                                                        recount</Button
-                                                    >
-                                                    <Button
-                                                        :disabled="
-                                                            busy[
-                                                                closing.publicId
-                                                            ] ||
-                                                            !closing.canApproveNow
-                                                        "
-                                                        @click="
-                                                            decide(
-                                                                closing,
-                                                                'approved',
-                                                            )
-                                                        "
-                                                        >Approve closing</Button
-                                                    >
-                                                    <p
-                                                        v-if="
-                                                            !closing.canApproveNow
-                                                        "
-                                                        class="text-xs text-muted-foreground sm:col-span-2"
-                                                    >
-                                                        Approval opens after
-                                                        this day ends (from
-                                                        midnight, branch time),
-                                                        so any cash taken later
-                                                        today is included. You
-                                                        can return it for a
-                                                        recount now.
-                                                    </p>
-                                                </div>
-                                                <p
-                                                    v-else-if="
-                                                        day.can.approve &&
-                                                        closing.state ===
-                                                            'waiting' &&
-                                                        closing.countedByYou
-                                                    "
-                                                    class="mt-3 border-t pt-3 text-xs text-muted-foreground"
-                                                >
-                                                    You counted this cash.
-                                                    Someone else must approve or
-                                                    return it.
-                                                </p>
-                                            </article>
-                                        </div>
-                                        <p v-else class="text-muted-foreground">
-                                            Open this day to see its counts and
-                                            decisions.
-                                        </p>
-                                    </td>
-                                </tr>
-                            </template>
-                        </tbody>
-                    </table>
-                </section>
-            </div>
-
-            <aside
-                v-if="showPanel"
-                id="cash-helpful-info"
-                aria-label="Helpful information"
-                class="grid content-start gap-3"
-                data-testid="cash-left"
-            >
-                <section class="rounded-[14px] bg-card px-4 py-3 shadow-card">
-                    <h2 class="text-[13.5px] font-semibold">About this tab</h2>
-                    <p class="mt-2 text-[12.5px] text-foreground/80">
-                        Count the day's cash takings, then someone else approves
-                        the closing. Expected cash is the cash receipts of the
-                        day, less reversed receipts, plus cash refunds paid out.
-                        A reason is needed for any difference.
-                    </p>
-                </section>
-                <section class="rounded-[14px] bg-card px-4 py-3 shadow-card">
-                    <h2 class="text-[13.5px] font-semibold">
-                        Today at a glance
-                    </h2>
-                    <dl class="mt-2 text-[13px]">
-                        <div
-                            class="flex min-h-9 items-center justify-between border-t"
-                        >
-                            <dt>Waiting for approval</dt>
-                            <dd class="text-muted-foreground tabular-nums">
-                                {{ glance.waiting }}
-                            </dd>
-                        </div>
-                        <div
-                            class="flex min-h-9 items-center justify-between border-t"
-                        >
-                            <dt>Not counted</dt>
-                            <dd class="text-muted-foreground tabular-nums">
-                                {{ glance.notCounted }}
-                            </dd>
-                        </div>
-                        <div
-                            class="flex min-h-9 items-center justify-between border-t"
-                        >
-                            <dt>Returned</dt>
-                            <dd class="text-muted-foreground tabular-nums">
-                                {{ glance.returned }}
-                            </dd>
-                        </div>
-                        <div
-                            class="flex min-h-9 items-center justify-between border-t"
-                        >
-                            <dt>Approved</dt>
-                            <dd class="text-muted-foreground tabular-nums">
-                                {{ glance.approved }}
+                                {{
+                                    current
+                                        ? current.varianceSen === 0
+                                            ? 'Matches'
+                                            : signed(current.varianceSen)
+                                        : '—'
+                                }}
                             </dd>
                         </div>
                     </dl>
+                    <p
+                        v-if="day.refunds.count"
+                        class="text-xs text-muted-foreground"
+                        data-testid="cash-refunds"
+                    >
+                        Includes {{ day.refunds.count }} cash refund(s) paid
+                        out: −{{ myr(day.refunds.sen) }}.
+                        <span
+                            v-if="day.refunds.waiting"
+                            class="font-medium text-warning-strong"
+                            >{{ day.refunds.waiting }} still waiting for
+                            approval{{
+                                day.status === 'approved'
+                                    ? '.'
+                                    : '; the day cannot be approved until they are decided.'
+                            }}</span
+                        >
+                    </p>
+                    <p
+                        v-if="day.changedSinceApproval"
+                        class="rounded-xl bg-warning-wash p-3 text-warning-strong"
+                        data-testid="cash-changed-since-approval"
+                    >
+                        Cash receipts changed after approval (a receipt was
+                        reversed or a refund was recorded). The approved figures
+                        are kept; check Terminal Reconciliation.
+                    </p>
+
+                    <template
+                        v-for="closing in day.closings"
+                        :key="closing.publicId"
+                    >
+                        <div
+                            v-if="closing.canDecide"
+                            class="flex flex-wrap items-center justify-end gap-2"
+                            data-testid="cash-decision"
+                        >
+                            <p
+                                v-if="!closing.canApproveNow"
+                                class="mr-auto text-xs text-muted-foreground"
+                            >
+                                Approval opens after this day ends (from
+                                midnight, branch time). You can return it now.
+                            </p>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                class="bg-card max-lg:min-h-11"
+                                :disabled="busy[closing.publicId]"
+                                @click="returning = closing"
+                                >Return for recount…</Button
+                            >
+                            <Button
+                                type="button"
+                                class="max-lg:min-h-11"
+                                :disabled="
+                                    busy[closing.publicId] ||
+                                    !closing.canApproveNow
+                                "
+                                @click="decide(closing, 'approved')"
+                                >Approve closing</Button
+                            >
+                        </div>
+                        <p
+                            v-else-if="
+                                day.can.approve &&
+                                closing.state === 'waiting' &&
+                                closing.countedByYou
+                            "
+                            class="text-xs text-muted-foreground"
+                        >
+                            You counted this cash. Someone else must approve or
+                            return it.
+                        </p>
+                    </template>
+                    <p
+                        v-if="!day.can.count && day.status === 'approved'"
+                        class="text-xs text-muted-foreground"
+                    >
+                        This day is closed and approved. It cannot be counted
+                        again.
+                    </p>
+                    <InputError
+                        :message="
+                            errors.cash_closing ??
+                            errors.expected_branch_id ??
+                            errors.idempotency_key
+                        "
+                    />
                 </section>
-                <details class="rounded-[14px] bg-card shadow-card">
-                    <summary
-                        class="flex min-h-11 cursor-pointer list-none items-center justify-between px-4 py-3 text-[13.5px] font-semibold"
+
+                <section
+                    id="cash-counts"
+                    class="rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+                    aria-labelledby="cash-counts-title"
+                    data-testid="cash-counts"
+                >
+                    <h2
+                        id="cash-counts-title"
+                        class="text-[15px] font-semibold"
                     >
-                        Related pages
-                        <ChevronDown
-                            class="size-4 text-muted-foreground"
-                            aria-hidden="true"
-                        />
-                    </summary>
-                    <ul class="grid gap-1 px-4 pb-3 text-[13px]">
-                        <li>
-                            <Link
-                                href="/payment-reconciliations"
-                                class="text-link hover:underline"
-                                >Terminal Reconciliation</Link
+                        Counts
+                    </h2>
+                    <p
+                        v-if="day.closings.length === 0"
+                        class="mt-2 text-sm text-muted-foreground"
+                    >
+                        No count recorded for this day.
+                    </p>
+                    <ul v-else class="mt-1 divide-y text-sm">
+                        <li
+                            v-for="closing in day.closings"
+                            :key="closing.publicId"
+                            class="grid gap-1 py-2.5"
+                            data-testid="cash-closing-row"
+                        >
+                            <div
+                                class="flex flex-wrap items-center gap-x-3 gap-y-1"
                             >
-                        </li>
-                        <li>
-                            <Link
-                                :href="`/cash-closings/month?month=${day.businessDate.slice(0, 7)}`"
-                                class="text-link hover:underline"
-                                >Month view</Link
+                                <div class="min-w-0 flex-1 max-sm:basis-full">
+                                    <p class="font-medium">
+                                        Count {{ closing.revision }}
+                                    </p>
+                                    <p class="text-xs text-muted-foreground">
+                                        {{ closing.countedBy }} ·
+                                        {{ closing.countedAt }}
+                                    </p>
+                                </div>
+                                <span class="text-right tabular-nums">
+                                    {{ money(closing.countedCashSen) }}
+                                    <span
+                                        class="block text-xs"
+                                        :class="
+                                            closing.varianceSen === 0
+                                                ? 'text-muted-foreground'
+                                                : 'font-semibold text-warning-strong'
+                                        "
+                                        >{{
+                                            closing.varianceSen === 0
+                                                ? 'Matches'
+                                                : signed(closing.varianceSen)
+                                        }}</span
+                                    >
+                                </span>
+                                <StatusBadge
+                                    :status="closing.state"
+                                    :label="stateText[closing.state].label"
+                                    :tone="stateText[closing.state].tone"
+                                />
+                            </div>
+                            <p
+                                v-if="closing.varianceReason"
+                                class="text-muted-foreground"
                             >
+                                Reason: {{ closing.varianceReason }}
+                            </p>
+                            <p
+                                v-if="closing.note"
+                                class="break-words text-muted-foreground"
+                            >
+                                Note: {{ closing.note }}
+                            </p>
+                            <p
+                                v-if="closing.decidedBy"
+                                class="text-xs text-muted-foreground"
+                            >
+                                {{
+                                    closing.state === 'approved'
+                                        ? 'Approved'
+                                        : 'Returned'
+                                }}
+                                by {{ closing.decidedBy }},
+                                {{ closing.decidedAt
+                                }}{{
+                                    closing.decisionReason
+                                        ? ` · ${closing.decisionReason}`
+                                        : ''
+                                }}
+                            </p>
                         </li>
                     </ul>
-                </details>
-                <details class="rounded-[14px] bg-card shadow-card">
-                    <summary
-                        class="flex min-h-11 cursor-pointer list-none items-center justify-between px-4 py-3 text-[13.5px] font-semibold"
-                    >
-                        Good to know
-                        <ChevronDown
-                            class="size-4 text-muted-foreground"
-                            aria-hidden="true"
-                        />
-                    </summary>
-                    <ul
-                        class="list-disc space-y-2 px-4 pb-4 pl-8 text-[12.5px] text-muted-foreground"
-                    >
-                        <li>
-                            New payments and changes to a day's bills are paused
-                            while its count waits for approval.
-                        </li>
-                        <li>
-                            Approval opens after the day ends (from midnight,
-                            branch time). Someone other than the person who
-                            counted approves or returns the count.
-                        </li>
-                        <li>
-                            A day that is approved is locked: its bills and
-                            receipts cannot be changed or voided. Only a refund
-                            is possible.
-                        </li>
-                    </ul>
-                </details>
-            </aside>
+                </section>
+
+                <HelpfulInfo :about="helpAbout" :tips="helpTips" />
+            </div>
         </div>
+
+        <Dialog :open="counting" @update:open="(value) => (counting = value)">
+            <DialogContent class="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle
+                        >Count cash ·
+                        {{ formatDate(day.businessDate) }}</DialogTitle
+                    >
+                    <DialogDescription>
+                        Take out the opening float first, then count only the
+                        day's takings. If more was refunded than taken, enter a
+                        minus amount (for example -20.00).
+                    </DialogDescription>
+                </DialogHeader>
+                <form
+                    class="grid gap-3"
+                    data-testid="cash-count-form"
+                    @submit.prevent="recordCount"
+                >
+                    <p class="text-sm">
+                        Expected
+                        <span class="font-semibold tabular-nums">{{
+                            money(day.expected.cashSen)
+                        }}</span>
+                    </p>
+                    <label class="grid gap-1 text-sm font-medium" for="counted">
+                        Counted cash takings (RM)
+                        <Input
+                            id="counted"
+                            v-model="form.counted_cash"
+                            inputmode="text"
+                            placeholder="0.00"
+                            required
+                        />
+                        <InputError :message="form.errors.counted_cash" />
+                    </label>
+                    <p
+                        v-if="difference !== null"
+                        class="text-sm font-medium"
+                        data-testid="cash-difference"
+                    >
+                        Difference:
+                        <span
+                            :class="
+                                difference === 0
+                                    ? 'text-success'
+                                    : 'text-warning-strong'
+                            "
+                            >{{ signed(difference) }}</span
+                        >
+                    </p>
+                    <label
+                        v-if="difference !== null && difference !== 0"
+                        class="grid gap-1 text-sm font-medium"
+                        for="variance-reason"
+                    >
+                        Reason for the difference
+                        <select
+                            id="variance-reason"
+                            v-model="form.variance_reason_code"
+                            class="h-10 rounded-[10px] border border-input bg-field-fill px-3 text-sm max-lg:h-11"
+                            required
+                        >
+                            <option value="" disabled>Choose a reason</option>
+                            <option
+                                v-for="reason in day.reasons ?? []"
+                                :key="reason.code"
+                                :value="reason.code"
+                            >
+                                {{ reason.label }}
+                            </option>
+                        </select>
+                        <InputError
+                            :message="
+                                form.errors.variance_reason_code ??
+                                form.errors.variance_reason
+                            "
+                        />
+                    </label>
+                    <label
+                        class="grid gap-1 text-sm font-medium"
+                        for="count-note"
+                    >
+                        <span
+                            >Note
+                            <span class="font-normal text-muted-foreground"
+                                >·
+                                {{
+                                    form.variance_reason_code === 'other' &&
+                                    difference !== null &&
+                                    difference !== 0
+                                        ? 'needed for Other'
+                                        : 'optional'
+                                }}</span
+                            ></span
+                        >
+                        <textarea
+                            id="count-note"
+                            v-model="form.note"
+                            maxlength="500"
+                            rows="2"
+                            placeholder="Anything the approver should know"
+                            class="rounded-[10px] border border-input bg-field-fill px-3 py-2 text-sm"
+                        />
+                        <span class="text-xs font-normal text-muted-foreground">
+                            Do not enter patient names or identifiers.
+                        </span>
+                        <InputError :message="form.errors.note" />
+                    </label>
+                    <!-- Q1 (owner, 9 Dec 2026): keep the rule, but warn before a count is sent while the day is still open. -->
+                    <p
+                        v-if="!day.dayEnded"
+                        class="rounded-xl bg-warning-wash p-3 text-sm text-warning-strong"
+                        role="note"
+                        data-testid="cash-count-pause-warning"
+                    >
+                        Counting now pauses new payments for the rest of today,
+                        until it's approved after midnight or returned.
+                    </p>
+                    <InputError
+                        :message="
+                            errors.cash_closing ??
+                            form.errors.business_date ??
+                            form.errors.idempotency_key
+                        "
+                    />
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            class="max-lg:min-h-11"
+                            @click="counting = false"
+                            >Cancel</Button
+                        >
+                        <Button
+                            type="submit"
+                            class="max-lg:min-h-11"
+                            :disabled="form.processing || difference === null"
+                            >Record count</Button
+                        >
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+
+        <Dialog
+            :open="returning !== null"
+            @update:open="(value) => !value && (returning = null)"
+        >
+            <DialogContent v-if="returning" class="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle
+                        >Return count {{ returning.revision }} for
+                        recount?</DialogTitle
+                    >
+                    <DialogDescription>
+                        The day stays paused until it is counted again and
+                        approved.
+                    </DialogDescription>
+                </DialogHeader>
+                <form
+                    class="grid gap-3"
+                    @submit.prevent="decide(returning, 'returned')"
+                >
+                    <label
+                        class="grid gap-1 text-sm font-medium"
+                        :for="`return-${returning.publicId}`"
+                    >
+                        Reason for recount (needed to return)
+                        <Input
+                            :id="`return-${returning.publicId}`"
+                            v-model="returnReasons[returning.publicId]"
+                            maxlength="1000"
+                        />
+                        <InputError
+                            :message="errors.reason ?? errors.cash_closing"
+                        />
+                    </label>
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            class="max-lg:min-h-11"
+                            @click="returning = null"
+                            >Cancel</Button
+                        >
+                        <Button
+                            type="submit"
+                            variant="destructive"
+                            class="max-lg:min-h-11"
+                            :disabled="busy[returning.publicId]"
+                            >Return for recount</Button
+                        >
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
     </main>
 </template>
-
-<style scoped>
-/* Table rule: in a panel narrower than 560 px the day table becomes one card of label/value lines per day. */
-.day-table {
-    container-type: inline-size;
-}
-@container (max-width: 560px) {
-    .day-table table,
-    .day-table tbody,
-    .day-table tr,
-    .day-table td {
-        display: block;
-    }
-    .day-table thead {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-    }
-    .day-table tbody > tr {
-        padding: 0.5rem 0;
-    }
-    .day-table td {
-        padding: 0.125rem 0;
-    }
-    .day-table td[data-label] {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: 0.125rem 0.75rem;
-        text-align: right;
-    }
-    .day-table td[data-label]::before {
-        content: attr(data-label);
-        flex: none;
-        font-size: 0.75rem;
-        font-weight: 500;
-        color: var(--muted-foreground);
-    }
-}
-</style>

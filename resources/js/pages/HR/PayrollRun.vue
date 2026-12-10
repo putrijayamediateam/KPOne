@@ -3,7 +3,9 @@
 // lines and Send. Sent: someone other than the preparer approves or returns it. Approved: the approver locks it. Errors
 // stop sending; warnings never do. KPOne pays nothing and files nothing.
 import { Head, Link } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { ChevronDown, Plus, X } from '@lucide/vue';
+import { computed, ref, watch } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import AccountantNote from '@/components/hr/payroll/AccountantNote.vue';
 import NetPayLine from '@/components/hr/payroll/NetPayLine.vue';
 import RmInput from '@/components/hr/payroll/RmInput.vue';
@@ -12,14 +14,17 @@ import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
+import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
 import {
     Sheet,
+    SheetClose,
     SheetContent,
     SheetDescription,
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/sheet';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState, ErrorState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
 import { usePayrollRunPage } from '@/composables/hr/usePayrollRunPage';
@@ -37,7 +42,7 @@ const {
     mtdNote,
     panel,
     openPerson,
-    current,
+    current: liveCurrent,
     saveMtd,
     manual,
     addManual,
@@ -53,6 +58,31 @@ const {
     dialog,
     statusTone,
 } = usePayrollRunPage(props);
+
+// Lines panel (owner picked B, 9 Dec): the MTD change and the manual line form stay folded until asked for, and
+// open by themselves when the server sends an error for one of their fields.
+const mtdOpen = ref(false);
+const addOpen = ref(false);
+watch(
+    () => panel.person,
+    () => {
+        mtdOpen.value = false;
+        addOpen.value = false;
+    },
+);
+watch(errors, (e) => {
+    if (e.mtd) {
+        mtdOpen.value = true;
+    }
+
+    if (e.item_type_id || e.amount || e.reason_code || e.worker_id) {
+        addOpen.value = true;
+    }
+});
+const linePill = (active: boolean) =>
+    active
+        ? 'bg-card text-foreground shadow-card hover:bg-card hover:text-foreground'
+        : 'text-muted-foreground';
 
 // Layout only: these read what the page already has; no figure is worked out here.
 const anyCheck = computed(() =>
@@ -85,68 +115,124 @@ const progress = computed(() => [
         note: props.run.lockedAt ? on(props.run.lockedAt) : 'Not locked yet',
     },
 ]);
+// Page 82 C (owner, 9 Dec 2026): Net pay leads the hero; the tiles beside it. Total cost is the server's figure.
 const strip = computed(() => [
     { label: 'People', value: String(props.run.people.length) },
     { label: 'Earnings', value: myr(props.run.total.earnings) },
     { label: 'Deductions', value: myr(props.run.total.deduction) },
-    { label: 'Net', value: myr(props.run.total.net) },
+    { label: 'Total cost', value: myr(props.run.totalCostSen) },
 ]);
+const runTitle = computed(
+    () =>
+        `${props.run.group} · ${props.run.month}${props.run.kind === 'adjustment' ? ' · adjustment' : ''}`,
+);
+// One short chip per person in the table, so it fits at 1366 px; the full list is in its tooltip, the lines and the cards.
+const checkChip = (p: { errors: string[]; warnings: string[] }) => {
+    const all = [...p.errors, ...p.warnings];
+
+    return {
+        label: `${all.length} to check`,
+        tone: p.errors.length ? ('danger' as const) : ('warning' as const),
+        title: all.join('\n'),
+    };
+};
+// Owner, 9 Dec 2026: the name reads first and the working ("10.00% of RM 3,100.00") sits small underneath.
+const lineParts = (text: string) => {
+    const at = text.indexOf(' · ');
+
+    return at < 0
+        ? { name: text, detail: '' }
+        : {
+              name: text.slice(0, at),
+              detail: text.slice(at + 3).replace(' (to the nearest sen)', ''),
+          };
+};
+const SHEET_CARD = 'flex flex-col gap-1 rounded-[18px] bg-muted/50 px-4 py-3';
+// Owner, 9 Dec 2026: a row opens from anywhere in it (as useRowLink does); this one opens the person's lines.
+// The sheet keeps showing the last person while it slides closed, so no empty band flashes.
+const lastShown = ref<typeof liveCurrent.value>(null);
+watch(liveCurrent, (v) => v && (lastShown.value = v), { immediate: true });
+const current = computed(() => liveCurrent.value ?? lastShown.value);
+const openFromRow = (
+    event: MouseEvent,
+    p: Parameters<typeof openPerson>[0],
+) => {
+    if (
+        (event.target as HTMLElement | null)?.closest(
+            'a, button, input, select, textarea, label, summary, [role="button"]',
+        ) ||
+        window.getSelection?.()?.toString()
+    ) {
+        return;
+    }
+
+    openPerson(p);
+};
+const HERO =
+    'relative flex flex-col gap-5 overflow-clip rounded-[26px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] p-5 text-white shadow-card lg:flex-row lg:items-center lg:gap-6 lg:p-6 dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]';
+const HERO_TILE =
+    'relative flex min-w-0 flex-col rounded-[18px] bg-white/[0.14] px-4 py-3 lg:min-w-36';
 </script>
 
 <template>
     <Head title="Payroll run" />
     <div
-        class="flex min-w-0 flex-1 flex-col gap-4 pb-5 text-[14px] leading-[1.45] [&>:not(header)]:mx-5"
+        class="flex min-w-0 flex-1 flex-col gap-4 pt-4 pb-5 text-[14px] leading-[1.45] [&>:not(header)]:mx-5"
         data-test="hr-payroll-run"
     >
-        <header
-            class="flex flex-wrap items-center gap-3 border-b border-foreground/5 bg-background/80 px-7 py-3.5 backdrop-blur max-sm:px-4"
+        <PageHeader
+            eyebrow="Human Capital · Payroll run"
+            :title="runTitle"
+            class="mx-5"
         >
-            <div class="text-[13px] text-muted-foreground">Human Capital</div>
-            <span aria-hidden="true" class="text-[#c4c4cc]">/</span>
-            <Link
-                href="/hr/payroll?tab=runs"
-                class="inline-flex min-h-11 items-center text-[13px] text-muted-foreground hover:underline lg:min-h-0"
-                >← Payroll runs</Link
+            <template #back>
+                <BackLink href="/hr/payroll?tab=runs" label="Payroll runs" />
+            </template>
+            <template #title-extra>
+                <StatusBadge
+                    :status="run.status"
+                    :label="runWords[run.status]"
+                    :tone="statusTone"
+                />
+                <span
+                    class="inline-flex rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground/80"
+                    >KPOne makes no payment and files nothing.</span
+                >
+            </template>
+        </PageHeader>
+        <details
+            class="group -mt-2 rounded-[26px] bg-card text-sm shadow-card ring-1 ring-foreground/[0.04]"
+            data-test="run-about"
+        >
+            <summary
+                class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-[26px] px-4 font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden"
             >
-            <span aria-hidden="true" class="text-[#c4c4cc]">/</span>
-            <h1 class="text-[13px] font-semibold">
-                {{
-                    `${run.group} · ${run.month}${run.kind === 'adjustment' ? ' · adjustment' : ''}`
-                }}
-            </h1>
-            <span
-                class="rounded-full bg-warning-wash px-2.5 py-1 text-xs font-semibold text-warning"
-                >KPOne makes no payment and files nothing.</span
-            >
-        </header>
-        <div class="flex flex-col gap-1">
-            <p class="text-[12.5px] text-muted-foreground">
-                A payroll run works out each person's pay from approved records.
-                Someone other than the preparer approves it.
-            </p>
-            <AccountantNote />
-        </div>
-
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            <StatusBadge
-                :status="run.status"
-                :label="runWords[run.status]"
-                :tone="statusTone"
-            />
-            <span class="text-muted-foreground"
-                >Prepared by {{ run.preparedBy
-                }}<template v-if="run.sentBy">
-                    · sent by {{ run.sentBy }}</template
-                ><template v-if="run.approvedBy">
-                    · approved by {{ run.approvedBy }}</template
-                ><template v-if="run.lockedAt">
-                    · locked {{ on(run.lockedAt) }}</template
-                ><template v-if="run.payDay">
-                    · pay day {{ run.payDay }}</template
-                ></span
-            >
-        </div>
+                About this run
+                <ChevronDown
+                    class="size-4 text-muted-foreground transition-transform group-open:rotate-180"
+                    aria-hidden="true"
+                />
+            </summary>
+            <div class="flex flex-col gap-1 px-4 pb-4">
+                <p class="text-[13px] text-muted-foreground">
+                    A payroll run works out each person's pay from approved
+                    records. Someone other than the preparer approves it.
+                </p>
+                <p class="text-[13px] text-muted-foreground">
+                    Prepared by {{ run.preparedBy
+                    }}<template v-if="run.sentBy">
+                        · sent by {{ run.sentBy }}</template
+                    ><template v-if="run.approvedBy">
+                        · approved by {{ run.approvedBy }}</template
+                    ><template v-if="run.lockedAt">
+                        · locked {{ on(run.lockedAt) }}</template
+                    ><template v-if="run.payDay">
+                        · pay day {{ run.payDay }}</template
+                    >
+                </p>
+                <AccountantNote />
+            </div>
+        </details>
 
         <ErrorState v-if="failure && !asking" :message="failure" />
 
@@ -159,52 +245,84 @@ const strip = computed(() => [
             {{ run.draftRefusal }}
         </p>
 
-        <div
-            class="grid items-start gap-4 xl:grid-cols-[15rem_minmax(0,1fr)] 2xl:grid-cols-[13.5rem_minmax(0,1fr)_17rem]"
-            data-test="run-layout"
+        <section
+            :class="HERO"
+            aria-label="Run at a glance"
+            data-test="run-hero"
         >
-            <!-- Left: where the run is (read only; it follows the run's status). -->
-            <aside
-                class="rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
-                aria-labelledby="run-steps-heading"
-                data-test="run-progress"
-            >
-                <h2 id="run-steps-heading" class="mb-2 text-base font-semibold">
-                    Run steps
-                </h2>
-                <ol class="flex flex-col">
+            <span
+                aria-hidden="true"
+                class="pointer-events-none absolute -top-20 -right-16 size-72 rounded-full bg-white/[0.08]"
+            ></span>
+            <div class="relative flex min-w-0 flex-1 flex-col gap-1">
+                <p class="text-[13px] text-white/85">Net pay</p>
+                <p
+                    class="text-[34px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap tabular-nums"
+                >
+                    {{ myr(run.total.net) }}
+                </p>
+                <!-- Where the run is: read only, it follows the run's status. -->
+                <ol
+                    class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs"
+                    aria-label="Run steps"
+                    data-test="run-progress"
+                >
                     <li
-                        v-for="step in progress"
+                        v-for="(step, i) in progress"
                         :key="step.label"
-                        class="flex min-h-11 items-start gap-3 py-2"
+                        class="flex items-center gap-2"
+                        :title="step.note"
                     >
                         <span
-                            class="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border text-xs font-semibold"
+                            v-if="i"
+                            aria-hidden="true"
+                            class="h-0.5 w-4 rounded-full"
+                            :class="step.done ? 'bg-white/70' : 'bg-white/25'"
+                        ></span>
+                        <span
+                            class="flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold"
                             :class="
                                 step.done
-                                    ? 'border-success bg-success-wash text-success'
-                                    : 'border-input text-muted-foreground'
+                                    ? 'bg-white text-[#0062cc]'
+                                    : 'bg-white/15 text-white/70'
                             "
                             aria-hidden="true"
-                            >{{ step.done ? '✓' : '' }}</span
+                            >{{ step.done ? '✓' : i + 1 }}</span
                         >
-                        <span class="min-w-0">
-                            <span
-                                class="block text-sm"
-                                :class="step.done ? 'font-medium' : ''"
-                                >{{ step.label }}</span
-                            >
-                            <span class="block text-xs text-muted-foreground">{{
-                                step.note
-                            }}</span>
-                        </span>
+                        <span
+                            :class="step.done ? 'font-medium' : 'text-white/70'"
+                            >{{ step.label
+                            }}<span class="sr-only">
+                                ({{ step.done ? 'done' : 'not yet' }},
+                                {{ step.note }})</span
+                            ></span
+                        >
                     </li>
                 </ol>
-            </aside>
+            </div>
+            <dl
+                class="relative grid grid-cols-2 gap-2.5 sm:flex"
+                aria-label="Run totals"
+                data-test="run-strip"
+            >
+                <div v-for="tile in strip" :key="tile.label" :class="HERO_TILE">
+                    <dt class="text-xs text-white/85">{{ tile.label }}</dt>
+                    <dd
+                        class="text-[17px] font-semibold whitespace-nowrap tabular-nums lg:text-[20px]"
+                    >
+                        {{ tile.value }}
+                    </dd>
+                </div>
+            </dl>
+        </section>
 
+        <div
+            class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_17rem]"
+            data-test="run-layout"
+        >
             <!-- Right: the figures that are not in the table, the checks and the actions. -->
             <aside
-                class="flex flex-col gap-4 max-xl:order-2 xl:col-start-1 xl:row-start-2 2xl:col-start-3 2xl:row-start-1"
+                class="flex flex-col gap-4 xl:col-start-2 xl:row-start-1"
                 data-test="run-side"
             >
                 <section
@@ -242,16 +360,16 @@ const strip = computed(() => [
                         class="mt-2 flex items-baseline justify-between gap-3 border-t pt-2"
                         data-test="run-total-cost"
                     >
-                        <span class="text-sm font-semibold">Total cost</span>
+                        <span
+                            class="text-sm font-semibold"
+                            title="Gross pay plus employer contributions. Refunds are not part of it."
+                            >Total cost</span
+                        >
                         <span
                             class="text-xl font-semibold whitespace-nowrap tabular-nums"
                             >{{ myr(run.totalCostSen) }}</span
                         >
                     </div>
-                    <p class="mt-1 text-xs text-muted-foreground">
-                        Gross pay plus employer contributions. Refunds are not
-                        part of it.
-                    </p>
                 </section>
                 <section
                     class="rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
@@ -299,6 +417,7 @@ const strip = computed(() => [
                     </ul>
                 </section>
                 <div
+                    v-if="run.status !== 'locked'"
                     class="flex flex-wrap items-center gap-2 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                     data-test="run-steps"
                 >
@@ -354,10 +473,7 @@ const strip = computed(() => [
                             >Lock run</Button
                         >
                         <Button
-                            v-if="
-                                run.status !== 'locked' &&
-                                !run.steps.return.refusal
-                            "
+                            v-if="!run.steps.return.refusal"
                             variant="outline"
                             class="max-lg:min-h-11"
                             data-test="run-return"
@@ -385,39 +501,13 @@ const strip = computed(() => [
                         >
                             {{ run.steps.lock.refusal }}
                         </p>
-                        <p
-                            v-if="run.status === 'locked'"
-                            class="text-sm text-muted-foreground"
-                        >
-                            Locked. Each person's payslip is ready on My HR
-                            details.
-                        </p>
                     </template>
                 </div>
             </aside>
 
             <div
-                class="flex min-w-0 flex-col gap-4 max-xl:order-3 xl:col-start-2 xl:row-span-2 xl:row-start-1 2xl:row-span-1"
+                class="flex min-w-0 flex-col gap-4 xl:col-start-1 xl:row-start-1"
             >
-                <section
-                    class="grid grid-cols-2 gap-3 md:grid-cols-4"
-                    aria-label="Run totals"
-                    data-test="run-strip"
-                >
-                    <div
-                        v-for="tile in strip"
-                        :key="tile.label"
-                        class="rounded-[26px] bg-card px-4 py-3 shadow-card ring-1 ring-foreground/[0.04]"
-                    >
-                        <span
-                            class="block text-lg font-semibold whitespace-nowrap tabular-nums"
-                            >{{ tile.value }}</span
-                        >
-                        <span class="block text-xs text-muted-foreground">{{
-                            tile.label
-                        }}</span>
-                    </div>
-                </section>
                 <p
                     v-if="
                         run.status === 'draft' &&
@@ -786,7 +876,7 @@ const strip = computed(() => [
                             <tr>
                                 <th
                                     scope="col"
-                                    class="sticky left-0 z-10 bg-card-quiet px-3 py-2 font-medium"
+                                    class="sticky left-0 z-10 bg-card bg-linear-to-r from-muted/50 to-muted/50 px-3 py-2 font-medium"
                                 >
                                     Person
                                 </th>
@@ -839,20 +929,23 @@ const strip = computed(() => [
                             <tr
                                 v-for="p in run.people"
                                 :key="p.id"
-                                class="border-t tabular-nums"
+                                class="group cursor-pointer border-t tabular-nums hover:bg-muted/40"
                                 data-test="run-person"
+                                @click="openFromRow($event, p)"
                             >
                                 <th
                                     scope="row"
-                                    class="sticky left-0 bg-card px-3 py-2 text-left font-normal"
+                                    class="sticky left-0 bg-card px-3 py-2 text-left font-normal group-hover:bg-linear-to-r group-hover:from-muted/40 group-hover:to-muted/40"
                                 >
-                                    <Button
-                                        variant="link"
-                                        class="h-auto p-0 text-left"
+                                    <!-- Owner, 9 Dec 2026: the whole row opens the person; the name stays a button only for the keyboard. -->
+                                    <button
+                                        type="button"
+                                        class="cursor-pointer rounded-sm text-left font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                         :aria-label="`Lines for ${p.name}`"
                                         @click="openPerson(p)"
-                                        >{{ p.name }}</Button
                                     >
+                                        {{ p.name }}
+                                    </button>
                                     <span
                                         v-if="p.role"
                                         class="block text-xs font-normal text-muted-foreground"
@@ -890,22 +983,20 @@ const strip = computed(() => [
                                     {{ myr(p.totals.net) }}
                                 </td>
                                 <td v-if="anyCheck" class="px-3 py-2">
-                                    <div class="flex flex-wrap gap-1">
-                                        <StatusBadge
-                                            v-for="e in p.errors"
-                                            :key="e"
-                                            status="error"
-                                            :label="e"
-                                            tone="danger"
-                                        />
-                                        <StatusBadge
-                                            v-for="w in p.warnings"
-                                            :key="w"
-                                            status="warning"
-                                            :label="w"
-                                            tone="warning"
-                                        />
-                                    </div>
+                                    <StatusBadge
+                                        v-if="
+                                            p.errors.length || p.warnings.length
+                                        "
+                                        :status="
+                                            p.errors.length
+                                                ? 'error'
+                                                : 'warning'
+                                        "
+                                        :label="checkChip(p).label"
+                                        :tone="checkChip(p).tone"
+                                        :title="checkChip(p).title"
+                                        class="whitespace-nowrap"
+                                    />
                                 </td>
                             </tr>
                         </tbody>
@@ -961,13 +1052,21 @@ const strip = computed(() => [
                     <li
                         v-for="p in run.people"
                         :key="p.id"
-                        class="flex flex-col gap-2 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
+                        class="flex cursor-pointer flex-col gap-2 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                         data-test="run-person-card"
+                        @click="openFromRow($event, p)"
                     >
                         <div class="flex items-start justify-between gap-2">
                             <div class="min-w-0">
                                 <h3 class="font-semibold break-words">
-                                    {{ p.name }}
+                                    <button
+                                        type="button"
+                                        class="cursor-pointer rounded-sm text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                        :aria-label="`Lines for ${p.name}`"
+                                        @click="openPerson(p)"
+                                    >
+                                        {{ p.name }}
+                                    </button>
                                 </h3>
                                 <span
                                     v-if="p.role"
@@ -1025,13 +1124,6 @@ const strip = computed(() => [
                                 tone="warning"
                             />
                         </div>
-                        <Button
-                            variant="outline"
-                            class="min-h-11 self-start"
-                            :aria-label="`Lines for ${p.name}`"
-                            @click="openPerson(p)"
-                            >Lines</Button
-                        >
                     </li>
                     <li
                         class="flex justify-between rounded-xl border bg-muted/40 p-4 font-semibold tabular-nums"
@@ -1051,33 +1143,103 @@ const strip = computed(() => [
                 class="w-full overflow-y-auto sm:max-w-lg"
                 data-test="run-lines"
             >
-                <SheetHeader>
-                    <SheetTitle>{{ current?.name }}</SheetTitle>
-                    <SheetDescription
-                        >Every line with where it came from. Net
-                        {{ myr(current?.totals.net ?? 0) }}.</SheetDescription
+                <SheetHeader class="px-4 pt-14 pb-0">
+                    <div
+                        class="relative flex flex-col gap-1 overflow-clip rounded-[22px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] p-4 text-white dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]"
+                        data-test="run-lines-band"
                     >
+                        <span
+                            aria-hidden="true"
+                            class="pointer-events-none absolute -top-16 -right-12 size-52 rounded-full bg-white/[0.08]"
+                        ></span>
+                        <SheetTitle
+                            class="relative text-[15px] font-semibold text-white"
+                            >{{ current?.name }}</SheetTitle
+                        >
+                        <SheetDescription
+                            class="relative text-[13px] text-white/85"
+                            >{{ current?.role || 'Net pay' }}</SheetDescription
+                        >
+                        <p
+                            class="relative mt-1 text-[28px] leading-tight font-bold tracking-[-0.02em] tabular-nums"
+                        >
+                            {{ myr(current?.totals.net ?? 0) }}
+                        </p>
+                        <p class="relative text-xs text-white/85">Net pay</p>
+                        <dl class="relative mt-2 grid grid-cols-3 gap-2">
+                            <div
+                                v-for="t in [
+                                    ['Earnings', current?.totals.earnings ?? 0],
+                                    [
+                                        'Contributions',
+                                        current?.totals.employee ?? 0,
+                                    ],
+                                    ['MTD', current?.totals.mtd ?? 0],
+                                ] as const"
+                                :key="t[0]"
+                                class="min-w-0 rounded-[12px] bg-white/[0.14] px-2 py-1.5 sm:px-2.5"
+                            >
+                                <dt class="text-[11.5px] text-white/85">
+                                    {{ t[0] }}
+                                </dt>
+                                <dd
+                                    class="text-[12.5px] font-semibold break-words tabular-nums sm:text-[13.5px]"
+                                >
+                                    {{ myr(t[1]) }}
+                                </dd>
+                            </div>
+                        </dl>
+                    </div>
                 </SheetHeader>
-                <div v-if="current" class="flex flex-col gap-4 px-4 pb-6">
+                <div v-if="current" class="flex flex-col gap-3 px-4 pb-6">
                     <ErrorState v-if="failure" :message="failure" />
                     <template v-for="s in sections" :key="s.key">
-                        <div
+                        <component
+                            :is="s.key === 'employer' ? 'details' : 'section'"
                             v-if="shownLines(current.lines, s.key).length"
-                            class="flex flex-col gap-1"
+                            :class="[SHEET_CARD, 'group']"
                         >
-                            <h4 class="text-sm font-semibold">{{ s.label }}</h4>
-                            <ul class="flex flex-col gap-1 text-sm">
+                            <component
+                                :is="s.key === 'employer' ? 'summary' : 'div'"
+                                class="flex items-center justify-between gap-3 text-sm font-semibold"
+                                :class="
+                                    s.key === 'employer' &&
+                                    'min-h-8 cursor-pointer list-none text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden'
+                                "
+                            >
+                                <h4 class="flex items-center gap-1">
+                                    {{ s.label }}
+                                    <ChevronDown
+                                        v-if="s.key === 'employer'"
+                                        class="size-4 transition-transform group-open:rotate-180"
+                                        aria-hidden="true"
+                                    />
+                                </h4>
+                                <span class="whitespace-nowrap tabular-nums">{{
+                                    myr(current.totals[s.key])
+                                }}</span>
+                            </component>
+                            <ul class="flex flex-col text-sm">
                                 <li
                                     v-for="(l, i) in shownLines(
                                         current.lines,
                                         s.key,
                                     )"
                                     :key="i"
-                                    class="flex justify-between gap-3"
+                                    class="flex justify-between gap-3 py-1"
                                 >
-                                    <span class="min-w-0 break-words">{{
-                                        l.explanation
-                                    }}</span>
+                                    <span class="min-w-0 break-words"
+                                        >{{ lineParts(l.explanation).name
+                                        }}<span
+                                            v-if="
+                                                lineParts(l.explanation).detail
+                                            "
+                                            class="block text-xs text-muted-foreground"
+                                            >{{
+                                                lineParts(l.explanation).detail
+                                            }}</span
+                                        ></span
+                                    >
                                     <span
                                         class="shrink-0 whitespace-nowrap tabular-nums"
                                         >{{ myr(l.amountSen) }}</span
@@ -1091,46 +1253,95 @@ const strip = computed(() => [
                             >
                                 {{ mtdNote(current.lines) }}
                             </p>
-                        </div>
+                        </component>
                     </template>
-                    <NetPayLine :totals="current.totals" />
-
-                    <form
-                        v-if="run.canEdit && current.needsMtd"
-                        class="flex flex-col gap-2 border-t pt-4"
-                        @submit.prevent="saveMtd"
-                    >
-                        <Label for="run-mtd">MTD (PCB) for this run</Label>
-                        <RmInput
-                            id="run-mtd"
-                            v-model="panel.mtd"
-                            describedby="run-mtd-help"
-                            :invalid="!!errors.mtd"
-                        />
-                        <p
-                            id="run-mtd-help"
-                            class="text-xs text-muted-foreground"
-                        >
-                            KPOne works out MTD when the pay profile has MTD
-                            details and the year's MTD schedule is checked. A
-                            figure saved here replaces it for this run; leave it
-                            empty to use the worked-out figure.
-                        </p>
-                        <InputError :message="errors.mtd" />
-                        <Button
-                            type="submit"
-                            variant="outline"
-                            class="self-start max-lg:min-h-11"
-                            :disabled="busy || !!run.draftRefusal"
-                            data-test="run-mtd-save"
-                            >Save MTD</Button
-                        >
-                    </form>
-
                     <div
-                        v-if="run.canEdit"
-                        class="flex flex-col gap-3 border-t pt-4"
+                        v-if="current.errors.length || current.warnings.length"
+                        class="flex flex-wrap items-center gap-1.5 text-sm"
+                        data-test="run-lines-checks"
                     >
+                        <span class="font-semibold">To check</span>
+                        <StatusBadge
+                            v-for="e in current.errors"
+                            :key="e"
+                            status="error"
+                            :label="e"
+                            tone="danger"
+                        />
+                        <span
+                            v-for="w in current.warnings"
+                            :key="w"
+                            class="inline-flex rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground/80"
+                            >{{ w }}</span
+                        >
+                    </div>
+                    <details class="group text-sm" data-test="run-lines-sum">
+                        <summary
+                            class="flex min-h-8 cursor-pointer list-none items-center gap-1 text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden"
+                        >
+                            How net pay is worked out
+                            <ChevronDown
+                                class="size-4 transition-transform group-open:rotate-180"
+                                aria-hidden="true"
+                            />
+                        </summary>
+                        <NetPayLine :totals="current.totals" />
+                    </details>
+
+                    <!-- Owner picked B (9 Dec): the MTD change and manual lines open in place only when needed. -->
+                    <section
+                        v-if="run.canEdit && current.needsMtd"
+                        :class="SHEET_CARD"
+                    >
+                        <button
+                            type="button"
+                            class="flex min-h-11 items-center justify-between gap-2 text-left text-sm font-medium text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                            :aria-expanded="mtdOpen"
+                            aria-controls="run-mtd-form"
+                            data-test="run-mtd-toggle"
+                            @click="mtdOpen = !mtdOpen"
+                        >
+                            Change MTD for this run
+                            <ChevronDown
+                                class="size-4 transition-transform"
+                                :class="mtdOpen && 'rotate-180'"
+                                aria-hidden="true"
+                            />
+                        </button>
+                        <form
+                            v-show="mtdOpen"
+                            id="run-mtd-form"
+                            class="flex flex-col gap-2 pb-1"
+                            @submit.prevent="saveMtd"
+                        >
+                            <Label for="run-mtd">MTD (PCB) for this run</Label>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <RmInput
+                                    id="run-mtd"
+                                    v-model="panel.mtd"
+                                    describedby="run-mtd-help"
+                                    :invalid="!!errors.mtd"
+                                />
+                                <Button
+                                    type="submit"
+                                    variant="ghost"
+                                    class="text-primary max-lg:min-h-11"
+                                    :disabled="busy || !!run.draftRefusal"
+                                    data-test="run-mtd-save"
+                                    >Save MTD</Button
+                                >
+                            </div>
+                            <!-- prettier-ignore -->
+                            <p id="run-mtd-help" class="text-xs text-muted-foreground">
+                                KPOne works out MTD when the pay profile has MTD
+                                details and the year's MTD schedule is checked. A
+                                figure saved here replaces it for this run; leave it
+                                empty to use the worked-out figure.
+                            </p>
+                            <InputError :message="errors.mtd" />
+                        </form>
+                    </section>
+                    <section v-if="run.canEdit" :class="SHEET_CARD">
                         <h4 class="text-sm font-semibold">Manual lines</h4>
                         <ul
                             v-if="manualLines.length"
@@ -1139,24 +1350,38 @@ const strip = computed(() => [
                             <li
                                 v-for="(l, i) in manualLines"
                                 :key="i"
-                                class="flex items-center justify-between gap-2"
+                                class="flex items-center justify-between gap-2 rounded-[12px] bg-muted px-3 py-1"
                             >
                                 <span class="min-w-0 break-words"
                                     >{{ l.explanation }} ·
                                     {{ myr(l.amountSen) }}</span
                                 >
                                 <Button
-                                    variant="outline"
-                                    class="min-h-11 lg:min-h-8"
+                                    variant="ghost"
+                                    size="icon"
+                                    class="size-11 shrink-0 rounded-full lg:size-8"
                                     :aria-label="`Remove manual line ${i + 1}`"
                                     :disabled="busy || !!run.draftRefusal"
                                     @click="removeManual(i)"
-                                    >Remove</Button
-                                >
+                                    ><X class="size-4" aria-hidden="true"
+                                /></Button>
                             </li>
                         </ul>
+                        <button
+                            type="button"
+                            class="flex min-h-11 items-center gap-1.5 self-start text-sm font-medium text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                            :aria-expanded="addOpen"
+                            aria-controls="run-manual-form"
+                            data-test="run-manual-toggle"
+                            @click="addOpen = !addOpen"
+                        >
+                            <Plus class="size-4" aria-hidden="true" />Add a
+                            manual line
+                        </button>
                         <form
-                            class="flex flex-col gap-2"
+                            v-show="addOpen"
+                            id="run-manual-form"
+                            class="flex flex-col gap-3 pb-1"
                             @submit.prevent="addManual"
                         >
                             <div class="grid gap-1.5">
@@ -1165,7 +1390,35 @@ const strip = computed(() => [
                                         >Pay item type *</span
                                     ></Label
                                 >
+                                <div
+                                    v-if="run.options.itemTypes.length <= 5"
+                                    id="manual-type"
+                                    class="relative grid grid-cols-2 gap-0.5 rounded-[18px] bg-muted p-[3px] sm:inline-flex sm:w-fit sm:max-w-full sm:flex-wrap sm:rounded-full"
+                                    role="group"
+                                    aria-labelledby="manual-type-label"
+                                >
+                                    <SlidingPill />
+                                    <Button
+                                        v-for="t in run.options.itemTypes"
+                                        :key="t.value"
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        class="h-auto min-h-11 rounded-full whitespace-normal sm:min-h-8"
+                                        :class="
+                                            linePill(
+                                                manual.type === String(t.value),
+                                            )
+                                        "
+                                        :aria-pressed="
+                                            manual.type === String(t.value)
+                                        "
+                                        @click="manual.type = String(t.value)"
+                                        >{{ t.label }}</Button
+                                    >
+                                </div>
                                 <OperationalSelect
+                                    v-else
                                     id="manual-type"
                                     v-model="manual.type"
                                     labelledby="manual-type-label"
@@ -1192,29 +1445,65 @@ const strip = computed(() => [
                                         >Why *</span
                                     ></Label
                                 >
-                                <OperationalSelect
+                                <div
                                     id="manual-reason"
-                                    v-model="manual.reason"
-                                    labelledby="manual-reason-label"
-                                    label="Why"
-                                    placeholder="Choose a reason"
-                                    trigger-class="max-lg:h-11"
-                                    :options="run.options.manualReasons"
-                                    :invalid="!!errors.reason_code"
-                                />
+                                    class="relative grid grid-cols-2 gap-0.5 rounded-[18px] bg-muted p-[3px] sm:inline-flex sm:w-fit sm:max-w-full sm:flex-wrap sm:rounded-full"
+                                    role="group"
+                                    aria-labelledby="manual-reason-label"
+                                >
+                                    <SlidingPill />
+                                    <Button
+                                        v-for="r in run.options.manualReasons"
+                                        :key="r.value"
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        class="min-h-11 rounded-full sm:min-h-8"
+                                        :class="
+                                            linePill(
+                                                manual.reason ===
+                                                    String(r.value),
+                                            )
+                                        "
+                                        :aria-pressed="
+                                            manual.reason === String(r.value)
+                                        "
+                                        @click="manual.reason = String(r.value)"
+                                        >{{ r.label }}</Button
+                                    >
+                                </div>
                                 <InputError :message="errors.reason_code" />
                             </div>
                             <InputError :message="errors.worker_id" />
                             <Button
                                 type="submit"
-                                variant="outline"
-                                class="self-start max-lg:min-h-11"
+                                variant="ghost"
+                                class="self-start text-primary max-lg:min-h-11"
                                 :disabled="busy || !!run.draftRefusal"
                                 data-test="run-manual-add"
-                                >Add line</Button
+                                ><Plus class="size-4" aria-hidden="true" />Add
+                                line</Button
                             >
                         </form>
-                    </div>
+                    </section>
+                </div>
+                <div
+                    v-if="current"
+                    class="sticky bottom-0 z-10 mt-auto flex gap-2 border-t bg-background px-4 py-3"
+                    data-test="run-lines-foot"
+                >
+                    <SheetClose as-child>
+                        <Button variant="secondary" class="min-h-11 flex-1"
+                            >Close</Button
+                        >
+                    </SheetClose>
+                    <Link
+                        v-if="current.payslipId"
+                        :href="`/hr/payslips/${current.payslipId}`"
+                        class="inline-flex min-h-11 flex-[2] items-center justify-center rounded-full bg-primary px-[18px] font-semibold text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        data-test="run-lines-payslip"
+                        >Open payslip</Link
+                    >
                 </div>
             </SheetContent>
         </Sheet>

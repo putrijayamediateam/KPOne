@@ -68,33 +68,52 @@ const save = () => {
 };
 </script>
 <template>
-    <section class="space-y-3 rounded-xl border bg-card p-4 text-sm">
-        <h2 class="font-semibold">Invoice adjustment threshold</h2>
-        <p class="text-xs text-muted-foreground">
-            One branch-wide threshold, separate from individual Panel and
-            pay-later approval limits. A blank value means not configured. Both
-            blank and RM 0.00 require override authority for any positive
-            adjustment.
-        </p>
-        <p class="text-xs">
-            Current:
-            {{
-                threshold.configured
-                    ? myr(threshold.limitSen ?? 0)
-                    : 'Not configured'
-            }}
-        </p>
-        <form class="flex flex-wrap items-end gap-3" @submit.prevent="save">
-            <label class="space-y-1"
+    <!-- Page 120 layout C (owner, 8 Dec 2026): a compact soft card; the rule folds under Show details. -->
+    <section
+        class="space-y-3 rounded-2xl bg-card p-4 text-sm shadow-card dark:ring-1 dark:ring-white/5"
+        data-testid="adjustment-threshold"
+    >
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 class="text-[15px] font-semibold">
+                Invoice adjustment threshold
+            </h2>
+            <span class="text-[12.5px] text-muted-foreground tabular-nums">
+                Now:
+                {{
+                    threshold.configured
+                        ? myr(threshold.limitSen ?? 0)
+                        : 'Not configured'
+                }}
+            </span>
+        </div>
+        <form class="flex flex-wrap items-end gap-2" @submit.prevent="save">
+            <label class="grid gap-1 text-[12.5px] text-muted-foreground"
                 >Threshold (RM)<input
                     v-model="amount"
                     inputmode="decimal"
-                    class="block h-10 w-44 rounded-md border bg-background px-3"
+                    class="block h-10 w-40 rounded-full border bg-background px-4 text-sm text-foreground tabular-nums max-lg:h-11"
                     :disabled="busy" /></label
-            ><Button type="submit" size="sm" :disabled="busy"
+            ><Button
+                type="submit"
+                size="sm"
+                class="min-h-10 rounded-full px-4 max-lg:min-h-11"
+                :disabled="busy"
                 >Save threshold</Button
             >
         </form>
+        <details class="text-xs text-muted-foreground">
+            <summary
+                class="cursor-pointer select-none hover:text-foreground max-lg:flex max-lg:min-h-11 max-lg:items-center"
+            >
+                Show details
+            </summary>
+            <p class="mt-1">
+                One branch-wide threshold, separate from individual Panel and
+                pay-later approval limits. A blank value means not configured.
+                Both blank and RM 0.00 require override authority for any
+                positive adjustment.
+            </p>
+        </details>
         <div>
             <InputError
                 v-for="(message, field) in errors"

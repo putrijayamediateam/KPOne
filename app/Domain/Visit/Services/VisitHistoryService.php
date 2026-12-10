@@ -9,6 +9,7 @@ use App\Domain\Clinical\Dispensary\Models\DispensaryCase;
 use App\Domain\Clinical\Dispensary\Models\DispensaryHandoff;
 use App\Domain\Clinical\Dispensary\Models\DispensaryItem;
 use App\Domain\Clinical\Dispensary\Models\DispensaryServiceLine;
+use App\Domain\Clinical\Documents\MedicalCertificateDirectory;
 use App\Domain\Clinical\Models\ClinicalEncounter;
 use App\Domain\Clinical\Models\EncounterDiagnosis;
 use App\Domain\Clinical\Models\ServiceDelivery;
@@ -33,6 +34,7 @@ use App\Domain\Visit\Models\Visit;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\DB;
 
 /**
  * VH-01: read-only history of a completed visit, for every role that can see Registration and
@@ -177,8 +179,10 @@ class VisitHistoryService
                 'reason' => $this->reasons->summary($visit),
                 'registeredAt' => $visit->registered_at->setTimezone($timezone)->format('j M Y, g:i A'),
                 'completedAt' => $visit->completed_at?->setTimezone($timezone)->format('j M Y, g:i A'),
+                'timeline' => $this->timeline($visit, $encounter, $timezone),
             ],
             'consultation' => $encounter ? $this->consultation($encounter, $timezone) : null,
+            'medicalCertificate' => $this->medicalCertificate($actor, $visit, $encounter),
             'medicines' => $this->medicines($plan, $handoff),
             'services' => $this->services($plan, $handoff, $timezone),
             'financial' => $invoice ? $this->financial($actor, $visit, $invoice, $canLines, $timezone) : null,
@@ -193,6 +197,67 @@ class VisitHistoryService
                 'consultation' => $actor->can('encounters.history.view.organisation') && $encounter !== null
                     ? route('encounters.history.show', $visit) : null,
             ],
+        ];
+    }
+
+    /**
+     * Page review 25 (owner, 8 Dec 2026): time in clinic. "Seen" is when the consultation started; nothing records
+     * when it ended, so the second part runs from seen to completed (consultation, dispensing and payment together).
+     *
+     * @return array{registered: string, seen: ?string, completed: ?string, waitedMinutes: ?int, seenToDoneMinutes: ?int, totalMinutes: ?int}
+     */
+    private function timeline(Visit $visit, ?ClinicalEncounter $encounter, string $timezone): array
+    {
+        $minutes = fn (?CarbonInterface $from, ?CarbonInterface $to): ?int => $from && $to
+            ? intdiv((int) max(0, $from->diffInSeconds($to, false)), 60) : null;
+        $seen = $encounter?->started_at;
+        $waited = $minutes($visit->registered_at, $seen);
+        $total = $minutes($visit->registered_at, $visit->completed_at);
+        // Whole minutes each, so the two parts are counted to add up to the total shown above them.
+        $seenToDone = $waited !== null && $total !== null ? max(0, $total - $waited) : $minutes($seen, $visit->completed_at);
+
+        return [
+            'registered' => $visit->registered_at->setTimezone($timezone)->format('g:i A'),
+            'seen' => $seen?->setTimezone($timezone)->format('g:i A'),
+            'completed' => $visit->completed_at?->setTimezone($timezone)->format('g:i A'),
+            'waitedMinutes' => $waited,
+            'seenToDoneMinutes' => $seenToDone,
+            'totalMinutes' => $total,
+        ];
+    }
+
+    /**
+     * Page review 25 (owner, 8 Dec 2026): the visit's newest MC with its days and dates. Those live only in the
+     * encrypted copy, so it is opened through MedicalCertificateDirectory, which applies the MC permission and
+     * branch checks and writes a "medical_certificate.viewed" audit record on every open (the owner's choice).
+     *
+     * @return array<string, mixed>|null
+     */
+    private function medicalCertificate(User $actor, Visit $visit, ?ClinicalEncounter $encounter): ?array
+    {
+        $mayView = $encounter !== null && ($actor->can('medical_certificates.view.branch')
+            || ($actor->can('medical_certificates.view.own') && $encounter->attending_clinician_user_id === $actor->id));
+        $id = $mayView ? DB::table('medical_certificates')
+            ->where('organisation_id', $actor->organisation_id)
+            ->where('visit_id', $visit->id)
+            ->max('id') : null;
+        if ($id === null) {
+            return null;
+        }
+
+        ['snapshot' => $snapshot, 'status' => $status] = app(MedicalCertificateDirectory::class)->snapshot($actor, $visit, (int) $id);
+        $fields = $snapshot['fields'];
+        $date = fn (string $value): string => CarbonImmutable::createFromFormat('!d/m/Y', $value)->toDateString();
+
+        return [
+            'number' => $fields['mc_number'],
+            'status' => strtolower($status),
+            'days' => (int) $fields['days_number'],
+            'startDate' => $date($fields['start_date']),
+            'endDate' => $date($fields['end_date']),
+            'printUrl' => $status !== 'VOID' && $actor->can('medical_certificates.print.branch')
+                ? route('medical-certificates.show', [$visit, (int) $id]).'?print=1' : null,
+            'listUrl' => route('medical-certificates.index', $visit),
         ];
     }
 

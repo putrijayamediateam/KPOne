@@ -121,8 +121,9 @@ test('Registration and Queue share one two-line Payment column with full-name/no
         /td\[data-label='Payment'\] \{\s+grid-column: 1 \/ -1;/,
     );
     assert.match(board, /colspan="9"/);
+    // Page review (owner, 7 Dec 2026, layout C): the Coverage filter is a pill choice that applies at once.
     assert.match(
         read('resources/js/pages/Registration/Index.vue'),
-        /v-model="form.coverage_type"/,
+        /\{ key: 'coverage_type', label: 'Coverage', options: coverageOptions \}/,
     );
 });

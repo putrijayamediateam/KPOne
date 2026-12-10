@@ -56,7 +56,7 @@ test('min and max disable days and the Malay wording is available for the public
     assert.match(date, /dateProblem\(typed, props\.min, props\.max/);
     assert.match(
         read('resources/js/lib/date-field.ts'),
-        /choose: 'Pilih tarikh \(dd\/mm\/yyyy\)'/,
+        /choose: 'Pilih tarikh \(hh\/bb\/tttt\)'/,
     );
 });
 
@@ -96,7 +96,10 @@ test('the public QR date of birth uses the patient look', () => {
         ),
         'utf8',
     );
-    assert.match(field, /rounded-xl border-border shadow-none md:text-base/);
+    assert.match(
+        field,
+        /rounded-b-\[4px\] border-0 border-b-2 border-input bg-card-quiet pt-5 shadow-none md:text-base/,
+    );
 });
 
 test('the QR date and sex columns can shrink so nothing passes the card edge', () => {

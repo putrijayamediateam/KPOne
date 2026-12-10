@@ -2,12 +2,14 @@
 import { Head, router } from '@inertiajs/vue3';
 import { Info } from '@lucide/vue';
 import { computed, ref } from 'vue';
-import BackLink from '@/components/BackLink.vue';
+import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
+import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
 import { OperationalTable } from '@/components/ui/table';
+import { openRow } from '@/composables/useRowLink';
 
 /**
  * STK-44: the medicine sales page (Director and Finance Officer). The top 25 medicines for one month, with the cost of
@@ -130,6 +132,14 @@ const moneyCards = computed(() => [
         note: s.value.salesSen === 0 ? 'No sales yet' : null,
     },
 ]);
+// Page review C (owner, 9 Dec 2026): pressing a row shows that medicine's own figures in the side panel.
+const chosenId = ref<number | null>(props.report.rows[0]?.id ?? null);
+const chosen = computed(
+    () =>
+        props.report.rows.find((row) => row.id === chosenId.value) ??
+        props.report.rows[0] ??
+        null,
+);
 const countCards = computed(() => [
     { label: 'Lines below cost', value: String(s.value.belowLines) },
     { label: 'Free lines', value: String(s.value.freeLines) },
@@ -138,451 +148,281 @@ const countCards = computed(() => [
 
 <template>
     <Head title="Medicine sales" />
-    <main class="w-full space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
-        <BackLink href="/inventory" label="Inventory" />
-        <PageHeader
-            title="Medicine sales"
-            description="Your best-selling medicines for one month, with the cost of what was dispensed and the profit."
-        />
-
-        <form
-            class="flex min-w-0 flex-col gap-2"
-            aria-label="Medicine sales filters"
-            data-testid="sales-filters"
-            @submit.prevent="apply"
-        >
-            <div class="flex min-w-0 flex-wrap items-end gap-2">
-                <label class="grid min-w-0 flex-1 basis-48 gap-1 text-sm"
-                    >Month
-                    <select
-                        v-model="month"
-                        class="h-11 rounded-[10px] border border-input bg-field-fill px-3 lg:h-9"
-                        data-testid="sales-month"
-                    >
-                        <option
-                            v-for="option in report.months"
-                            :key="option.value"
-                            :value="option.value"
-                        >
-                            {{ option.label }}
-                        </option>
-                    </select>
-                </label>
-                <label class="grid min-w-0 flex-1 basis-48 gap-1 text-sm"
-                    >Branch
-                    <select
-                        v-model="branch"
-                        class="h-11 rounded-[10px] border border-input bg-field-fill px-3 lg:h-9"
-                        data-testid="sales-branch"
-                    >
-                        <option
-                            v-for="option in branchOptions"
-                            :key="option.value"
-                            :value="option.value"
-                        >
-                            {{ option.label }}
-                        </option>
-                    </select>
-                </label>
-                <label class="grid min-w-0 flex-1 basis-40 gap-1 text-sm"
-                    >Rank by
-                    <select
-                        v-model="rank"
-                        class="h-11 rounded-[10px] border border-input bg-field-fill px-3 lg:h-9"
-                        data-testid="sales-rank"
-                    >
-                        <option value="sales">Sales</option>
-                        <option value="profit">Gross profit</option>
-                    </select>
-                </label>
-                <div class="flex w-full items-center gap-2 sm:w-auto">
-                    <Button
-                        type="submit"
-                        variant="outline"
-                        class="h-11 flex-1 px-5 sm:flex-none lg:h-9"
-                        :disabled="busy"
-                    >
-                        {{ busy ? 'Applying…' : 'Apply' }}
-                    </Button>
-                    <ActionLink
-                        href="/inventory/medicine-sales"
-                        variant="ghost"
-                        class="min-h-11 lg:min-h-9"
-                        data-testid="sales-reset"
-                        >Reset</ActionLink
-                    >
-                </div>
-            </div>
-            <p
-                class="text-sm text-muted-foreground"
-                data-testid="sales-void-note"
-            >
-                Figures can change if an invoice is voided later.
-            </p>
-        </form>
-
-        <p
-            v-if="refused.length"
-            role="alert"
-            class="rounded-xl border border-destructive/25 bg-destructive/10 p-3 text-sm font-medium text-destructive"
-            data-testid="sales-refused"
-        >
-            {{ refused.join(' ') }} Showing the default view instead.
-        </p>
-
-        <p
-            class="flex items-start gap-2 rounded-xl border bg-card-quiet p-3 text-sm font-medium text-foreground"
-            data-testid="sales-banner"
-        >
-            <Info
-                class="mt-0.5 size-4 shrink-0 text-muted-foreground"
-                aria-hidden="true"
-            />
-            <span>{{ report.banner }}</span>
-        </p>
-
+    <main
+        class="flex w-full flex-col gap-4 px-4 py-4 text-sm sm:px-6 lg:px-8 lg:py-6"
+    >
+        <PageHeader class="text-base" title="Stock">
+            <template #actions>
+                <InventoryHubLinks current="stock" />
+            </template>
+        </PageHeader>
+        <InventoryHubTabs hub="stock" current="sales" />
         <section
-            class="space-y-3 rounded-xl bg-card p-4 shadow-card sm:p-5"
+            class="flex flex-col gap-3 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
             aria-labelledby="sales-totals-heading"
+            data-testid="sales-hero"
         >
-            <h2 id="sales-totals-heading" class="text-[17px] font-semibold">
-                {{ report.monthLabel }} · {{ report.scopeLabel }}
-            </h2>
-            <ul
-                class="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4"
-                aria-label="Money totals"
-                data-testid="sales-money-cards"
-            >
-                <li
-                    v-for="card in moneyCards"
-                    :key="card.label"
-                    class="min-w-0 rounded-xl bg-card-quiet p-3"
-                >
-                    <p class="text-xs text-muted-foreground">
-                        {{ card.label }}
-                    </p>
-                    <p
-                        class="mt-1 text-lg font-semibold break-words tabular-nums sm:text-xl"
-                    >
-                        {{ card.value }}
-                    </p>
-                    <p
-                        v-if="'note' in card && card.note"
-                        class="text-xs text-muted-foreground"
-                        data-testid="sales-card-note"
-                    >
-                        {{ card.note }}
-                    </p>
-                </li>
-            </ul>
             <p
-                v-if="anyIncomplete"
-                class="flex items-center gap-2 text-sm"
-                data-testid="sales-incomplete-line"
+                class="text-[13px] text-muted-foreground"
+                data-testid="hub-page-note"
             >
-                <span
-                    class="size-2 shrink-0 rounded-full bg-warning"
+                Your best-selling medicines for one month, with the cost of what
+                was dispensed and the profit.
+            </p>
+
+            <form
+                class="flex min-w-0 flex-col gap-2"
+                aria-label="Medicine sales filters"
+                data-testid="sales-filters"
+                @submit.prevent="apply"
+            >
+                <div class="flex min-w-0 flex-wrap items-end gap-2">
+                    <label class="grid min-w-0 flex-1 basis-48 gap-1 text-sm"
+                        >Month
+                        <select
+                            v-model="month"
+                            class="h-11 rounded-full border border-input bg-card px-4 lg:h-9"
+                            data-testid="sales-month"
+                        >
+                            <option
+                                v-for="option in report.months"
+                                :key="option.value"
+                                :value="option.value"
+                            >
+                                {{ option.label }}
+                            </option>
+                        </select>
+                    </label>
+                    <label class="grid min-w-0 flex-1 basis-48 gap-1 text-sm"
+                        >Branch
+                        <select
+                            v-model="branch"
+                            class="h-11 rounded-full border border-input bg-card px-4 lg:h-9"
+                            data-testid="sales-branch"
+                        >
+                            <option
+                                v-for="option in branchOptions"
+                                :key="option.value"
+                                :value="option.value"
+                            >
+                                {{ option.label }}
+                            </option>
+                        </select>
+                    </label>
+                    <label class="grid min-w-0 flex-1 basis-40 gap-1 text-sm"
+                        >Rank by
+                        <select
+                            v-model="rank"
+                            class="h-11 rounded-full border border-input bg-card px-4 lg:h-9"
+                            data-testid="sales-rank"
+                        >
+                            <option value="sales">Sales</option>
+                            <option value="profit">Gross profit</option>
+                        </select>
+                    </label>
+                    <div class="flex w-full items-center gap-2 sm:w-auto">
+                        <Button
+                            type="submit"
+                            variant="outline"
+                            class="h-11 flex-1 rounded-full bg-card px-5 sm:flex-none lg:h-9"
+                            :disabled="busy"
+                        >
+                            {{ busy ? 'Applying…' : 'Apply' }}
+                        </Button>
+                        <ActionLink
+                            href="/inventory/medicine-sales"
+                            variant="ghost"
+                            class="min-h-11 rounded-full lg:min-h-9"
+                            data-testid="sales-reset"
+                            >Reset</ActionLink
+                        >
+                    </div>
+                </div>
+                <p
+                    class="text-[12.5px] text-muted-foreground"
+                    data-testid="sales-void-note"
+                >
+                    Figures can change if an invoice is voided later.
+                </p>
+            </form>
+
+            <p
+                v-if="refused.length"
+                role="alert"
+                class="rounded-xl bg-destructive/10 p-3 text-sm font-medium text-destructive"
+                data-testid="sales-refused"
+            >
+                {{ refused.join(' ') }} Showing the default view instead.
+            </p>
+
+            <p
+                class="flex items-start gap-2 rounded-xl bg-card/70 px-3 py-2 text-[12.5px] font-medium text-foreground"
+                data-testid="sales-banner"
+            >
+                <Info
+                    class="mt-0.5 size-4 shrink-0 text-muted-foreground"
                     aria-hidden="true"
                 />
-                <span
-                    >{{ s.incompleteMedicines }}
-                    {{
-                        s.incompleteMedicines === 1
-                            ? 'medicine with cost not complete is'
-                            : 'medicines with cost not complete are'
-                    }}
-                    left out of cost, profit and margin.</span
-                >
+                <span>{{ report.banner }}</span>
             </p>
-            <ul
-                class="grid grid-cols-2 gap-2 sm:max-w-md sm:gap-3"
-                aria-label="Line counts"
-                data-testid="sales-count-cards"
-            >
-                <li
-                    v-for="card in countCards"
-                    :key="card.label"
-                    class="min-w-0 rounded-xl bg-card-quiet px-3 py-2"
+
+            <div class="grid gap-3">
+                <h2 id="sales-totals-heading" class="text-[17px] font-semibold">
+                    {{ report.monthLabel }} · {{ report.scopeLabel }}
+                </h2>
+                <div
+                    class="grid gap-2 sm:gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,17rem)]"
                 >
-                    <p class="text-xs text-muted-foreground">
-                        {{ card.label }}
-                    </p>
-                    <p class="text-base font-semibold tabular-nums">
-                        {{ card.value }}
-                    </p>
-                </li>
-            </ul>
+                    <ul
+                        class="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4"
+                        aria-label="Money totals"
+                        data-testid="sales-money-cards"
+                    >
+                        <li
+                            v-for="card in moneyCards"
+                            :key="card.label"
+                            class="min-w-0 rounded-xl bg-card/70 p-3"
+                        >
+                            <p
+                                class="text-lg font-semibold break-words tabular-nums sm:text-xl"
+                            >
+                                {{ card.value }}
+                            </p>
+                            <p class="text-xs text-muted-foreground">
+                                {{ card.label }}
+                            </p>
+                            <p
+                                v-if="'note' in card && card.note"
+                                class="text-xs text-muted-foreground"
+                                data-testid="sales-card-note"
+                            >
+                                {{ card.note }}
+                            </p>
+                        </li>
+                    </ul>
+                    <ul
+                        class="grid grid-cols-2 gap-2 sm:max-w-md sm:gap-3 xl:max-w-none"
+                        aria-label="Line counts"
+                        data-testid="sales-count-cards"
+                    >
+                        <li
+                            v-for="card in countCards"
+                            :key="card.label"
+                            class="min-w-0 rounded-xl bg-card/70 px-3 py-2"
+                        >
+                            <p class="text-base font-semibold tabular-nums">
+                                {{ card.value }}
+                            </p>
+                            <p class="text-xs text-muted-foreground">
+                                {{ card.label }}
+                            </p>
+                        </li>
+                    </ul>
+                </div>
+                <p
+                    v-if="anyIncomplete"
+                    class="flex items-center gap-2 text-sm"
+                    data-testid="sales-incomplete-line"
+                >
+                    <span
+                        class="size-2 shrink-0 rounded-full bg-warning"
+                        aria-hidden="true"
+                    />
+                    <span
+                        >{{ s.incompleteMedicines }}
+                        {{
+                            s.incompleteMedicines === 1
+                                ? 'medicine with cost not complete is'
+                                : 'medicines with cost not complete are'
+                        }}
+                        left out of cost, profit and margin.</span
+                    >
+                </p>
+            </div>
         </section>
 
-        <section
-            class="space-y-3 rounded-xl bg-card p-4 shadow-card sm:p-5"
-            aria-labelledby="sales-top-heading"
+        <div
+            class="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start"
         >
-            <h2 id="sales-top-heading" class="text-[17px] font-semibold">
-                {{
-                    report.medicineCount === 0
-                        ? 'Top medicines'
-                        : `Top ${Math.min(25, report.medicineCount)} medicines`
-                }}
-                by
-                {{
-                    report.filters.rank === 'profit' ? 'gross profit' : 'sales'
-                }}
-            </h2>
-
-            <p
-                v-if="report.rows.length === 0"
-                class="hidden rounded-xl bg-card-quiet p-3 text-sm text-muted-foreground lg:block"
-                data-testid="sales-empty"
+            <section
+                class="min-w-0 space-y-3 rounded-2xl bg-card p-4 shadow-card sm:p-5 dark:ring-1 dark:ring-white/5"
+                aria-labelledby="sales-top-heading"
             >
-                No medicine was sold this month.
-            </p>
-            <div v-else class="hidden lg:block" data-testid="sales-table">
-                <OperationalTable
-                    label="Top medicines"
-                    :columns="9"
-                    min-width="0px"
-                >
-                    <template #head>
-                        <tr>
-                            <th scope="col" class="text-right">Rank</th>
-                            <th scope="col">Medicine</th>
-                            <th scope="col" class="text-right">Units</th>
-                            <th scope="col" class="text-right">Sales</th>
-                            <th scope="col" class="text-right">Cost</th>
-                            <th scope="col" class="text-right">Gross profit</th>
-                            <th scope="col" class="text-right">Margin</th>
-                            <th scope="col" class="text-right">
-                                Lines below cost
-                            </th>
-                            <th scope="col" class="text-right">Free lines</th>
-                        </tr>
-                    </template>
-                    <template #body>
-                        <tr v-for="row in report.rows" :key="row.id">
-                            <td class="text-right tabular-nums">
-                                {{ row.rank }}
-                            </td>
-                            <td>
-                                <span class="block font-medium">{{
-                                    row.medicine
-                                }}</span>
-                                <span
-                                    v-if="row.code"
-                                    class="block font-mono text-xs text-muted-foreground"
-                                    >{{ unbroken(row.code) }}</span
-                                >
-                            </td>
-                            <td class="text-right tabular-nums">
-                                <span
-                                    v-for="u in row.units"
-                                    :key="u.unit"
-                                    class="block whitespace-nowrap"
-                                    >{{ u.quantity }} {{ u.unit }}</span
-                                >
-                                <span
-                                    v-if="row.units.length > 1"
-                                    class="block text-xs text-muted-foreground"
-                                    >mixed units</span
-                                >
-                            </td>
-                            <td
-                                class="text-right whitespace-nowrap tabular-nums"
-                            >
-                                {{ money(row.salesSen) }}
-                            </td>
-                            <template v-if="row.costComplete">
-                                <td
-                                    class="text-right whitespace-nowrap tabular-nums"
-                                >
-                                    {{
-                                        withEstimate(
-                                            money(row.costSen),
-                                            row.estimate,
-                                        )
-                                    }}
-                                </td>
-                                <td
-                                    class="text-right whitespace-nowrap tabular-nums"
-                                >
-                                    {{ money(row.profitSen) }}
-                                </td>
-                                <td
-                                    class="text-right whitespace-nowrap tabular-nums"
-                                >
-                                    {{ percent(row.marginPercent) }}
-                                </td>
-                            </template>
-                            <td
-                                v-else
-                                colspan="3"
-                                class="text-right text-sm text-muted-foreground"
-                                :title="NOT_COMPLETE_REASON"
-                                :aria-label="NOT_COMPLETE_REASON"
-                                data-testid="sales-not-complete"
-                            >
-                                {{ NOT_COMPLETE }}
-                            </td>
-                            <td class="text-right tabular-nums">
-                                {{ count(row.belowLines) }}
-                            </td>
-                            <td class="text-right tabular-nums">
-                                {{ count(row.freeLines) }}
-                            </td>
-                        </tr>
-                    </template>
-                </OperationalTable>
-            </div>
+                <h2 id="sales-top-heading" class="text-[17px] font-semibold">
+                    {{
+                        report.medicineCount === 0
+                            ? 'Top medicines'
+                            : `Top ${Math.min(25, report.medicineCount)} medicines`
+                    }}
+                    by
+                    {{
+                        report.filters.rank === 'profit'
+                            ? 'gross profit'
+                            : 'sales'
+                    }}
+                </h2>
 
-            <ul
-                class="space-y-2 lg:hidden"
-                aria-label="Top medicines"
-                data-testid="sales-cards"
-            >
-                <li
+                <p
                     v-if="report.rows.length === 0"
-                    class="rounded-xl bg-card-quiet p-3 text-sm text-muted-foreground"
+                    class="hidden rounded-xl bg-card-quiet p-3 text-sm text-muted-foreground lg:block"
+                    data-testid="sales-empty"
                 >
                     No medicine was sold this month.
-                </li>
-                <li
-                    v-for="row in report.rows"
-                    :key="row.id"
-                    class="min-w-0 rounded-xl bg-card-quiet p-3"
-                >
-                    <p class="font-medium">
-                        <span class="tabular-nums">{{ row.rank }}.</span>
-                        {{ row.medicine }}
-                        <span
-                            v-if="row.code"
-                            class="font-mono text-xs text-muted-foreground"
-                            >{{ unbroken(row.code) }}</span
-                        >
-                    </p>
-                    <dl
-                        class="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-sm tabular-nums"
-                    >
-                        <dt class="text-muted-foreground">Sales</dt>
-                        <dd class="text-right">{{ money(row.salesSen) }}</dd>
-                        <template v-if="row.costComplete">
-                            <dt class="text-muted-foreground">Cost</dt>
-                            <dd class="text-right">
-                                {{
-                                    withEstimate(
-                                        money(row.costSen),
-                                        row.estimate,
-                                    )
-                                }}
-                            </dd>
-                            <dt class="text-muted-foreground">Gross profit</dt>
-                            <dd class="text-right">
-                                {{ money(row.profitSen) }}
-                            </dd>
-                            <dt class="text-muted-foreground">Margin</dt>
-                            <dd class="text-right">
-                                {{ percent(row.marginPercent) }}
-                            </dd>
-                        </template>
-                        <template v-else>
-                            <dt class="text-muted-foreground">Cost</dt>
-                            <dd
-                                class="text-right text-muted-foreground"
-                                :aria-label="NOT_COMPLETE_REASON"
-                            >
-                                {{ NOT_COMPLETE }}
-                            </dd>
-                        </template>
-                        <dt class="text-muted-foreground">Units</dt>
-                        <dd class="text-right">
-                            <span
-                                v-for="u in row.units"
-                                :key="u.unit"
-                                class="block"
-                                >{{ u.quantity }} {{ u.unit }}</span
-                            >
-                            <span
-                                v-if="row.units.length > 1"
-                                class="block text-xs text-muted-foreground"
-                                >mixed units</span
-                            >
-                        </dd>
-                        <template v-if="row.belowLines > 0">
-                            <dt class="text-muted-foreground">
-                                Lines below cost
-                            </dt>
-                            <dd class="text-right">{{ row.belowLines }}</dd>
-                        </template>
-                        <template v-if="row.freeLines > 0">
-                            <dt class="text-muted-foreground">Free lines</dt>
-                            <dd class="text-right">{{ row.freeLines }}</dd>
-                        </template>
-                    </dl>
-                    <p
-                        v-if="!row.costComplete"
-                        class="mt-2 text-xs text-muted-foreground"
-                    >
-                        {{ NOT_COMPLETE_REASON }}
-                    </p>
-                </li>
-            </ul>
-
-            <p
-                v-if="report.rows.some((r) => !r.costComplete)"
-                class="text-xs text-muted-foreground"
-                data-testid="sales-not-complete-note"
-            >
-                {{ NOT_COMPLETE_REASON }}
-            </p>
-            <p
-                v-if="report.medicineCount > 0"
-                class="text-sm text-muted-foreground"
-                data-testid="sales-showing"
-            >
-                Showing the top {{ report.rows.length }} of
-                {{ report.medicineCount }}
-                {{ report.medicineCount === 1 ? 'medicine' : 'medicines' }}
-                sold this month.
-            </p>
-        </section>
-
-        <section
-            class="space-y-3 rounded-xl bg-card p-4 shadow-card sm:p-5"
-            aria-labelledby="sales-below-heading"
-        >
-            <h2 id="sales-below-heading" class="text-[17px] font-semibold">
-                Sold below cost
-            </h2>
-            <p
-                v-if="report.below.total === 0"
-                class="rounded-xl bg-card-quiet p-3 text-sm text-muted-foreground"
-                data-testid="sales-below-empty"
-            >
-                No medicine was sold below cost this month.
-            </p>
-            <template v-else>
-                <div class="hidden lg:block" data-testid="sales-below-table">
+                </p>
+                <div v-else class="hidden lg:block" data-testid="sales-table">
                     <OperationalTable
-                        label="Medicines sold below cost"
-                        :columns="3"
+                        label="Top medicines"
+                        :columns="9"
                         min-width="0px"
                     >
                         <template #head>
                             <tr>
+                                <th scope="col" class="text-right">Rank</th>
                                 <th scope="col">Medicine</th>
+                                <th scope="col" class="text-right">Units</th>
+                                <th scope="col" class="text-right">Sales</th>
+                                <th scope="col" class="text-right">Cost</th>
+                                <th scope="col" class="text-right">
+                                    Gross profit
+                                </th>
+                                <th scope="col" class="text-right">Margin</th>
                                 <th scope="col" class="text-right">
                                     Lines below cost
                                 </th>
                                 <th scope="col" class="text-right">
-                                    Shortfall
+                                    Free lines
                                 </th>
                             </tr>
                         </template>
                         <template #body>
-                            <tr v-for="row in report.below.rows" :key="row.id">
+                            <tr
+                                v-for="row in report.rows"
+                                :key="row.id"
+                                class="cursor-pointer hover:bg-muted/40"
+                                :class="
+                                    chosen?.id === row.id ? 'row-chosen' : ''
+                                "
+                                @click="
+                                    openRow($event, () => (chosenId = row.id))
+                                "
+                            >
+                                <td class="text-right tabular-nums">
+                                    {{ row.rank }}
+                                </td>
                                 <td>
-                                    <span class="block font-medium">{{
-                                        row.medicine
-                                    }}</span>
+                                    <button
+                                        type="button"
+                                        class="block text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                        :class="
+                                            chosen?.id === row.id
+                                                ? 'font-semibold'
+                                                : 'font-medium'
+                                        "
+                                        :aria-pressed="chosen?.id === row.id"
+                                        @click="chosenId = row.id"
+                                    >
+                                        {{ row.medicine }}
+                                    </button>
                                     <span
                                         v-if="row.code"
                                         class="block font-mono text-xs text-muted-foreground"
@@ -590,28 +430,84 @@ const countCards = computed(() => [
                                     >
                                 </td>
                                 <td class="text-right tabular-nums">
-                                    {{ row.belowLines }}
+                                    <span
+                                        v-for="u in row.units"
+                                        :key="u.unit"
+                                        class="block whitespace-nowrap"
+                                        >{{ u.quantity }} {{ u.unit }}</span
+                                    >
+                                    <span
+                                        v-if="row.units.length > 1"
+                                        class="block text-xs text-muted-foreground"
+                                        >mixed units</span
+                                    >
                                 </td>
                                 <td
                                     class="text-right whitespace-nowrap tabular-nums"
                                 >
-                                    {{ money(row.shortfallSen) }}
+                                    {{ money(row.salesSen) }}
+                                </td>
+                                <template v-if="row.costComplete">
+                                    <td
+                                        class="text-right whitespace-nowrap tabular-nums"
+                                    >
+                                        {{
+                                            withEstimate(
+                                                money(row.costSen),
+                                                row.estimate,
+                                            )
+                                        }}
+                                    </td>
+                                    <td
+                                        class="text-right whitespace-nowrap tabular-nums"
+                                    >
+                                        {{ money(row.profitSen) }}
+                                    </td>
+                                    <td
+                                        class="text-right whitespace-nowrap tabular-nums"
+                                    >
+                                        {{ percent(row.marginPercent) }}
+                                    </td>
+                                </template>
+                                <td
+                                    v-else
+                                    colspan="3"
+                                    class="text-right text-sm text-muted-foreground"
+                                    :title="NOT_COMPLETE_REASON"
+                                    :aria-label="NOT_COMPLETE_REASON"
+                                    data-testid="sales-not-complete"
+                                >
+                                    {{ NOT_COMPLETE }}
+                                </td>
+                                <td class="text-right tabular-nums">
+                                    {{ count(row.belowLines) }}
+                                </td>
+                                <td class="text-right tabular-nums">
+                                    {{ count(row.freeLines) }}
                                 </td>
                             </tr>
                         </template>
                     </OperationalTable>
                 </div>
+
                 <ul
                     class="space-y-2 lg:hidden"
-                    aria-label="Medicines sold below cost"
-                    data-testid="sales-below-cards"
+                    aria-label="Top medicines"
+                    data-testid="sales-cards"
                 >
                     <li
-                        v-for="row in report.below.rows"
+                        v-if="report.rows.length === 0"
+                        class="rounded-xl bg-card-quiet p-3 text-sm text-muted-foreground"
+                    >
+                        No medicine was sold this month.
+                    </li>
+                    <li
+                        v-for="row in report.rows"
                         :key="row.id"
                         class="min-w-0 rounded-xl bg-card-quiet p-3"
                     >
                         <p class="font-medium">
+                            <span class="tabular-nums">{{ row.rank }}.</span>
                             {{ row.medicine }}
                             <span
                                 v-if="row.code"
@@ -622,26 +518,288 @@ const countCards = computed(() => [
                         <dl
                             class="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-sm tabular-nums"
                         >
-                            <dt class="text-muted-foreground">
-                                Lines below cost
-                            </dt>
-                            <dd class="text-right">{{ row.belowLines }}</dd>
-                            <dt class="text-muted-foreground">Shortfall</dt>
+                            <dt class="text-muted-foreground">Sales</dt>
                             <dd class="text-right">
-                                {{ money(row.shortfallSen) }}
+                                {{ money(row.salesSen) }}
                             </dd>
+                            <template v-if="row.costComplete">
+                                <dt class="text-muted-foreground">Cost</dt>
+                                <dd class="text-right">
+                                    {{
+                                        withEstimate(
+                                            money(row.costSen),
+                                            row.estimate,
+                                        )
+                                    }}
+                                </dd>
+                                <dt class="text-muted-foreground">
+                                    Gross profit
+                                </dt>
+                                <dd class="text-right">
+                                    {{ money(row.profitSen) }}
+                                </dd>
+                                <dt class="text-muted-foreground">Margin</dt>
+                                <dd class="text-right">
+                                    {{ percent(row.marginPercent) }}
+                                </dd>
+                            </template>
+                            <template v-else>
+                                <dt class="text-muted-foreground">Cost</dt>
+                                <dd
+                                    class="text-right text-muted-foreground"
+                                    :aria-label="NOT_COMPLETE_REASON"
+                                >
+                                    {{ NOT_COMPLETE }}
+                                </dd>
+                            </template>
+                            <dt class="text-muted-foreground">Units</dt>
+                            <dd class="text-right">
+                                <span
+                                    v-for="u in row.units"
+                                    :key="u.unit"
+                                    class="block"
+                                    >{{ u.quantity }} {{ u.unit }}</span
+                                >
+                                <span
+                                    v-if="row.units.length > 1"
+                                    class="block text-xs text-muted-foreground"
+                                    >mixed units</span
+                                >
+                            </dd>
+                            <template v-if="row.belowLines > 0">
+                                <dt class="text-muted-foreground">
+                                    Lines below cost
+                                </dt>
+                                <dd class="text-right">{{ row.belowLines }}</dd>
+                            </template>
+                            <template v-if="row.freeLines > 0">
+                                <dt class="text-muted-foreground">
+                                    Free lines
+                                </dt>
+                                <dd class="text-right">{{ row.freeLines }}</dd>
+                            </template>
                         </dl>
+                        <p
+                            v-if="!row.costComplete"
+                            class="mt-2 text-xs text-muted-foreground"
+                        >
+                            {{ NOT_COMPLETE_REASON }}
+                        </p>
                     </li>
                 </ul>
-                <CompactPagination
-                    v-if="report.below.lastPage > 1"
-                    :current-page="report.below.page"
-                    :last-page="report.below.lastPage"
-                    :total="report.below.total"
-                    @change="belowPage"
-                />
-            </template>
-        </section>
+
+                <p
+                    v-if="report.rows.some((r) => !r.costComplete)"
+                    class="text-xs text-muted-foreground"
+                    data-testid="sales-not-complete-note"
+                >
+                    {{ NOT_COMPLETE_REASON }}
+                </p>
+                <p
+                    v-if="report.medicineCount > 0"
+                    class="text-sm text-muted-foreground"
+                    data-testid="sales-showing"
+                >
+                    Showing the top {{ report.rows.length }} of
+                    {{ report.medicineCount }}
+                    {{ report.medicineCount === 1 ? 'medicine' : 'medicines' }}
+                    sold this month.
+                </p>
+            </section>
+
+            <div class="grid min-w-0 gap-4">
+                <section
+                    v-if="chosen"
+                    class="hidden min-w-0 gap-3 rounded-2xl bg-card p-4 shadow-card lg:grid dark:ring-1 dark:ring-white/5"
+                    aria-label="Chosen medicine"
+                    data-testid="sales-chosen"
+                >
+                    <div>
+                        <p class="text-xs text-muted-foreground tabular-nums">
+                            Rank {{ chosen.rank }}
+                        </p>
+                        <h2 class="text-[15px] font-semibold break-words">
+                            {{ chosen.medicine }}
+                        </h2>
+                        <p
+                            v-if="chosen.code"
+                            class="font-mono text-xs text-muted-foreground"
+                        >
+                            {{ unbroken(chosen.code) }}
+                        </p>
+                    </div>
+                    <dl class="grid grid-cols-2 gap-2 tabular-nums">
+                        <div class="rounded-xl bg-card-quiet px-3 py-2">
+                            <dd class="text-base font-semibold">
+                                {{ money(chosen.salesSen) }}
+                            </dd>
+                            <dt class="text-xs text-muted-foreground">Sales</dt>
+                        </div>
+                        <div class="rounded-xl bg-card-quiet px-3 py-2">
+                            <dd
+                                v-for="u in chosen.units"
+                                :key="u.unit"
+                                class="text-base font-semibold"
+                            >
+                                {{ u.quantity }}
+                                <span class="text-xs font-normal">{{
+                                    u.unit
+                                }}</span>
+                            </dd>
+                            <dt class="text-xs text-muted-foreground">Units</dt>
+                        </div>
+                        <template v-if="chosen.costComplete">
+                            <div class="rounded-xl bg-card-quiet px-3 py-2">
+                                <dd class="text-base font-semibold">
+                                    {{
+                                        withEstimate(
+                                            money(chosen.costSen),
+                                            chosen.estimate,
+                                        )
+                                    }}
+                                </dd>
+                                <dt class="text-xs text-muted-foreground">
+                                    Cost
+                                </dt>
+                            </div>
+                            <div class="rounded-xl bg-card-quiet px-3 py-2">
+                                <dd class="text-base font-semibold">
+                                    {{ money(chosen.profitSen) }}
+                                </dd>
+                                <dt class="text-xs text-muted-foreground">
+                                    Gross profit ·
+                                    {{ percent(chosen.marginPercent) }}
+                                </dt>
+                            </div>
+                        </template>
+                    </dl>
+                    <p
+                        v-if="!chosen.costComplete"
+                        class="text-[12.5px] text-muted-foreground"
+                    >
+                        {{ NOT_COMPLETE_REASON }}
+                    </p>
+                    <p class="text-[12.5px] text-muted-foreground tabular-nums">
+                        Lines below cost: {{ count(chosen.belowLines)
+                        }}<template v-if="chosen.belowLines > 0">
+                            · short by
+                            {{ money(chosen.shortfallSen) }}</template
+                        >
+                        · Free lines: {{ count(chosen.freeLines) }}
+                    </p>
+                </section>
+                <section
+                    class="min-w-0 space-y-3 rounded-2xl bg-card p-4 shadow-card sm:p-5 dark:ring-1 dark:ring-white/5"
+                    aria-labelledby="sales-below-heading"
+                >
+                    <h2
+                        id="sales-below-heading"
+                        class="text-[17px] font-semibold"
+                    >
+                        Sold below cost
+                    </h2>
+                    <p
+                        v-if="report.below.total === 0"
+                        class="rounded-xl bg-card-quiet p-3 text-sm text-muted-foreground"
+                        data-testid="sales-below-empty"
+                    >
+                        No medicine was sold below cost this month.
+                    </p>
+                    <template v-else>
+                        <div
+                            class="hidden lg:block"
+                            data-testid="sales-below-table"
+                        >
+                            <OperationalTable
+                                label="Medicines sold below cost"
+                                :columns="3"
+                                min-width="0px"
+                            >
+                                <template #head>
+                                    <tr>
+                                        <th scope="col">Medicine</th>
+                                        <th scope="col" class="text-right">
+                                            Lines below cost
+                                        </th>
+                                        <th scope="col" class="text-right">
+                                            Shortfall
+                                        </th>
+                                    </tr>
+                                </template>
+                                <template #body>
+                                    <tr
+                                        v-for="row in report.below.rows"
+                                        :key="row.id"
+                                    >
+                                        <td>
+                                            <span class="block font-medium">{{
+                                                row.medicine
+                                            }}</span>
+                                            <span
+                                                v-if="row.code"
+                                                class="block font-mono text-xs text-muted-foreground"
+                                                >{{ unbroken(row.code) }}</span
+                                            >
+                                        </td>
+                                        <td class="text-right tabular-nums">
+                                            {{ row.belowLines }}
+                                        </td>
+                                        <td
+                                            class="text-right whitespace-nowrap tabular-nums"
+                                        >
+                                            {{ money(row.shortfallSen) }}
+                                        </td>
+                                    </tr>
+                                </template>
+                            </OperationalTable>
+                        </div>
+                        <ul
+                            class="space-y-2 lg:hidden"
+                            aria-label="Medicines sold below cost"
+                            data-testid="sales-below-cards"
+                        >
+                            <li
+                                v-for="row in report.below.rows"
+                                :key="row.id"
+                                class="min-w-0 rounded-xl bg-card-quiet p-3"
+                            >
+                                <p class="font-medium">
+                                    {{ row.medicine }}
+                                    <span
+                                        v-if="row.code"
+                                        class="font-mono text-xs text-muted-foreground"
+                                        >{{ unbroken(row.code) }}</span
+                                    >
+                                </p>
+                                <dl
+                                    class="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-sm tabular-nums"
+                                >
+                                    <dt class="text-muted-foreground">
+                                        Lines below cost
+                                    </dt>
+                                    <dd class="text-right">
+                                        {{ row.belowLines }}
+                                    </dd>
+                                    <dt class="text-muted-foreground">
+                                        Shortfall
+                                    </dt>
+                                    <dd class="text-right">
+                                        {{ money(row.shortfallSen) }}
+                                    </dd>
+                                </dl>
+                            </li>
+                        </ul>
+                        <CompactPagination
+                            v-if="report.below.lastPage > 1"
+                            :current-page="report.below.page"
+                            :last-page="report.below.lastPage"
+                            :total="report.below.total"
+                            @change="belowPage"
+                        />
+                    </template>
+                </section>
+            </div>
+        </div>
 
         <details
             class="group rounded-lg border bg-card"

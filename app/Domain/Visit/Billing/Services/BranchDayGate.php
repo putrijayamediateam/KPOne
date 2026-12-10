@@ -31,9 +31,9 @@ use Illuminate\Validation\ValidationException;
  */
 final class BranchDayGate
 {
-    public const PAUSED = 'Today\'s cash has been counted and is waiting for the Branch Manager\'s approval. New payments are paused until it is approved or returned for a recount.';
+    public const PAUSED = 'Today\'s cash has been counted and is waiting for approval. New payments are paused until it is approved or returned for a recount.';
 
-    public const PAUSED_EARLIER = 'This day\'s cash has been counted and is waiting for the Branch Manager\'s approval. Changes to that day\'s bills are paused until it is approved or returned for a recount.';
+    public const PAUSED_EARLIER = 'This day\'s cash has been counted and is waiting for approval. Changes to that day\'s bills are paused until it is approved or returned for a recount.';
 
     public const LOCKED = 'This day\'s cash is closed and locked. A bill or receipt of that day cannot be changed or voided; only a refund is possible.';
 

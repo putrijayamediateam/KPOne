@@ -152,44 +152,75 @@ test('the yellow sign override below the suggestion is allowed only with every r
 });
 
 test('the triage form keeps the retry key on a refusal, renews it on success and follows the server versions', () => {
-    const show = read('resources/js/pages/Triage/Show.vue').replace(/\s+/g, ' ');
+    const show = read('resources/js/pages/Triage/Show.vue').replace(
+        /\s+/g,
+        ' ',
+    );
     assert.match(show, /idempotency_key: crypto\.randomUUID\(\)/);
-    assert.match(show, /onSuccess: \(\) => \{ form\.idempotency_key = crypto\.randomUUID\(\); \}/);
+    assert.match(
+        show,
+        /onSuccess: \(\) => \{ form\.idempotency_key = crypto\.randomUUID\(\); \}/,
+    );
     assert.doesNotMatch(show, /onError: \(\) => \{ form\.idempotency_key/);
-    assert.match(show, /\(\) => props\.expected, \(expected\) => \{ form\.visit_lock_version = expected\.visitLockVersion;/);
+    assert.match(
+        show,
+        /\(\) => props\.expected, \(expected\) => \{ form\.visit_lock_version = expected\.visitLockVersion;/,
+    );
     assert.match(show, /\/visits\/\$\{props\.visit\.visitNumber\}\/triage/);
     assert.doesNotMatch(show, /dateOfBirth|date_of_birth/);
     assert.match(show, /aria-pressed/);
 });
 
 test('the guideline page uses fixed heading ids and shows the two-person rule', () => {
-    const page = read('resources/js/pages/TriageGuideline/Index.vue').replace(/\s+/g, ' ');
+    const page = read('resources/js/pages/TriageGuideline/Index.vue').replace(
+        /\s+/g,
+        ' ',
+    );
     assert.match(page, /heading-\$\{section\.id\}/);
-    assert.match(page, /someone else must check it against the signed copy and approve it/);
+    assert.match(
+        page,
+        /someone else must check it against the signed copy and approve it/,
+    );
     assert.match(page, /'Very high · yellow'/);
     assert.match(page, /'Very high · red'/);
 });
 
 test('the Registration board shows the Triage tab only with its server count and links each row to the form', () => {
-    const board = read('resources/js/pages/Registration/Index.vue').replace(/\s+/g, ' ');
-    assert.match(board, /tabCounts\.value\?\.triage !== undefined \|\| props\.visits\?\.tabCounts\?\.triage !== undefined/);
+    const board = read('resources/js/pages/Registration/Index.vue').replace(
+        /\s+/g,
+        ' ',
+    );
+    assert.match(
+        board,
+        /tabCounts\.value\?\.triage !== undefined \|\| props\.visits\?\.tabCounts\?\.triage !== undefined/,
+    );
     assert.match(board, /:aria-label="`Triage \$\{row\.patientName\}`"/);
 });
 
 test("Daniel's review: the zone selector, the Held box, reading notes, outline buttons and the guideline page", () => {
-    const show = read('resources/js/pages/Triage/Show.vue').replace(/\s+/g, ' ');
+    const show = read('resources/js/pages/Triage/Show.vue').replace(
+        /\s+/g,
+        ' ',
+    );
     assert.match(show, /<Check v-if="form\.chosen_zone === zone"/);
     assert.match(show, /zoneDot\(zone\)/);
     assert.match(show, /Held at \{\{ zoneLabel\(offered\.zone\) \}\}/);
     assert.match(show, /<TriangleAlert/);
     assert.match(show, /not allowed until the/);
     assert.match(show, /Retake: this reading crossed a limit earlier/);
-    assert.match(show, /border-2 border-warning/);
-    const board = read('resources/js/pages/Registration/Index.vue').replace(/\s+/g, ' ');
+    // Page review 15 (owner, 7 Dec 2026): the thick yellow outline became a yellow tint, with no border lines.
+    assert.match(show, /yellow: 'bg-warning-wash text-warning-strong'/);
+    const board = read('resources/js/pages/Registration/Index.vue').replace(
+        /\s+/g,
+        ' ',
+    );
     // Apply is outline on every tab, so Register Visit stays the board's one filled button.
     assert.match(board, /type="submit" variant="outline" :disabled="loading"/);
     assert.doesNotMatch(board, /activeTab === 'triage' \? 'outline'/);
-    const page = read('resources/js/pages/TriageGuideline/Index.vue').replace(/\s+/g, ' ');
+    const page = read('resources/js/pages/TriageGuideline/Index.vue').replace(
+        /\s+/g,
+        ' ',
+    );
     assert.match(page, /it becomes the guideline in force/);
     assert.match(page, /<DateField id="tg-signed"/);
     assert.match(page, /class="space-y-2 md:hidden"/);

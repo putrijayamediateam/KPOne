@@ -96,8 +96,20 @@ export function useLettersPage(props: LettersPageProps) {
     const tabs = computed(() =>
         props.letters.tabs.map((value) => ({ value, label: tabLabels[value] })),
     );
-    const selectTab = (value: string | number) =>
-        router.get('/hr/letters', { tab: value }, { preserveScroll: true });
+    // The pill moves on the click; the page keeps its state while the server answers, so the slide stays smooth.
+    const shownTab = ref<string>(props.letters.tab);
+    watch(
+        () => props.letters.tab,
+        (t) => (shownTab.value = t),
+    );
+    const selectTab = (value: string | number) => {
+        shownTab.value = String(value);
+        router.get(
+            '/hr/letters',
+            { tab: value },
+            { preserveScroll: true, preserveState: true },
+        );
+    };
     const letterUrl = (id: string) => `/hr/letters/${id}`;
     const option = (record: Record<string, string>) =>
         Object.entries(record).map(([value, label]) => ({ value, label }));
@@ -247,7 +259,10 @@ export function useLettersPage(props: LettersPageProps) {
             },
             {
                 preserveScroll: true,
-                onSuccess: () => startIssue(),
+                onSuccess: () => {
+                    startIssue();
+                    issue.open = false;
+                },
                 onFinish: () => (issue.processing = false),
             },
         );
@@ -407,6 +422,7 @@ export function useLettersPage(props: LettersPageProps) {
         statusLabel,
         tabs,
         selectTab,
+        shownTab,
         letterUrl,
         option,
         fields,

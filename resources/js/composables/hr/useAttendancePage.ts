@@ -199,6 +199,14 @@ export const useAttendancePage = (props: AttendanceProps) => {
     const tabs = computed(() =>
         props.attendance.tabs.map((value) => ({
             value,
+            text: tabLabels[value],
+            // Owner rule (8 Dec 2026): the pill shows its count as a blue badge, on 0 too; label stays the tab's spoken name.
+            count:
+                value === 'review'
+                    ? props.attendance.pendingCount
+                    : value === 'overtime'
+                      ? props.attendance.overtimePendingCount
+                      : null,
             label:
                 value === 'review' && props.attendance.pendingCount > 0
                     ? `Review (${props.attendance.pendingCount})`

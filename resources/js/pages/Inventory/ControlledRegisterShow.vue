@@ -261,11 +261,6 @@ const waitingReason = computed(
 <template>
     <Head :title="`Controlled register: ${register.sku.medicine}`" />
     <main class="w-full space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
-        <BackLink
-            href="/inventory/controlled-register"
-            label="Controlled
-            register"
-        />
         <PageHeader
             :title="register.sku.medicine"
             :description="
@@ -273,104 +268,120 @@ const waitingReason = computed(
                     ? `${register.sku.skuCode} · ${register.branchName} · on hand shown after your count`
                     : `${register.sku.skuCode} · ${register.branchName} · on hand now ${register.balanceNow} ${register.sku.stockUnit}`
             "
-        />
+        >
+            <template #back>
+                <BackLink
+                    href="/inventory/controlled-register"
+                    label="Controlled
+                    register"
+                />
+            </template>
+        </PageHeader>
         <p
-            class="rounded-xl border border-warning/25 bg-warning-wash p-3 text-sm font-medium text-warning-strong"
+            class="rounded-xl bg-warning-wash p-3 text-sm font-medium text-warning-strong"
             data-testid="cd-draft-banner"
         >
             Draft register — pending pharmacist review. Not a statutory register
             until a pharmacist approves its format.
         </p>
 
-        <!-- CL3 (demo "Controlled medicines"): the other registers as a wrapping row above the dates, so the
-             movements keep their full width (Daniel, #1400). -->
-        <nav
-            v-if="register.medicines?.length"
-            aria-labelledby="cd-medicines-heading"
-            class="min-w-0 rounded-xl bg-card px-3 py-4 shadow-card"
-            data-testid="cd-medicines"
+        <!-- Page review 58 (owner, 9 Dec 2026, layout B): the other registers, the dates and Print share one blue panel.
+             The movements keep the full width so every column shows at 1366. -->
+        <section
+            class="grid min-w-0 gap-3 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
+            data-testid="cd-hero"
         >
-            <h2
-                id="cd-medicines-heading"
-                class="px-2 pb-2 text-base font-semibold"
+            <!-- CL3 (demo "Controlled medicines"): the other registers as a wrapping row above the dates, so the
+             movements keep their full width (Daniel, #1400). -->
+            <nav
+                v-if="register.medicines?.length"
+                aria-labelledby="cd-medicines-heading"
+                class="min-w-0"
+                data-testid="cd-medicines"
             >
-                Controlled medicines
-            </h2>
-            <ul class="flex flex-wrap gap-1.5">
-                <li
-                    v-for="medicine in register.medicines"
-                    :key="medicine.skuPublicId"
-                    class="min-w-0"
+                <h2
+                    id="cd-medicines-heading"
+                    class="pb-2 text-[15px] font-semibold"
                 >
-                    <Link
-                        :href="medicineHref(medicine.skuPublicId)"
-                        :aria-current="
-                            medicine.skuPublicId === register.sku.publicId
-                                ? 'page'
-                                : undefined
-                        "
-                        class="flex min-h-11 min-w-0 flex-col justify-center rounded-[10px] px-3 py-1.5 text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                        :class="
-                            medicine.skuPublicId === register.sku.publicId
-                                ? 'bg-info-wash shadow-[inset_0_0_0_1.5px_currentColor]'
-                                : 'border border-input bg-card'
-                        "
-                        ><span class="font-medium break-words">{{
-                            medicine.medicine
-                        }}</span
-                        ><span
-                            class="text-xs break-words text-muted-foreground"
-                            >{{ medicine.skuCode }}</span
-                        ></Link
+                    Controlled medicines
+                </h2>
+                <ul class="flex flex-wrap gap-1.5">
+                    <li
+                        v-for="medicine in register.medicines"
+                        :key="medicine.skuPublicId"
+                        class="min-w-0"
                     >
-                </li>
-            </ul>
-        </nav>
+                        <Link
+                            :href="medicineHref(medicine.skuPublicId)"
+                            :aria-current="
+                                medicine.skuPublicId === register.sku.publicId
+                                    ? 'page'
+                                    : undefined
+                            "
+                            class="flex min-h-11 min-w-0 flex-col justify-center rounded-[10px] px-3 py-1.5 text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                            :class="
+                                medicine.skuPublicId === register.sku.publicId
+                                    ? 'bg-card ring-2 ring-primary/60'
+                                    : 'bg-card/70'
+                            "
+                            ><span class="font-medium break-words">{{
+                                medicine.medicine
+                            }}</span
+                            ><span
+                                class="text-xs break-words text-muted-foreground"
+                                >{{ medicine.skuCode }}</span
+                            ></Link
+                        >
+                    </li>
+                </ul>
+            </nav>
+            <form
+                class="flex flex-wrap items-end gap-3"
+                aria-label="Register dates"
+                @submit.prevent="visit(1)"
+            >
+                <label class="min-w-0 text-sm"
+                    ><span class="font-medium">From</span
+                    ><DateField v-model="from" class="mt-1"
+                /></label>
+                <label class="min-w-0 text-sm"
+                    ><span class="font-medium">To</span
+                    ><DateField v-model="to" class="mt-1"
+                /></label>
+                <Button
+                    type="submit"
+                    variant="outline"
+                    class="min-h-11 rounded-full bg-card"
+                    >Show</Button
+                >
+                <ActionLink
+                    v-if="!register.blind"
+                    :href="printHref"
+                    class="min-h-11 rounded-full"
+                    data-testid="cd-print"
+                    >Print register</ActionLink
+                >
+                <p
+                    v-else
+                    class="text-sm text-muted-foreground"
+                    data-testid="cd-print-after"
+                >
+                    Print the register after your count.
+                </p>
+            </form>
+        </section>
 
         <!-- CL3 (demo Controlled register, ledger view; Daniel): the dates and movements take the full width so
              every column shows; checking and the earlier checks sit side by side below from xl. -->
         <div class="grid grid-cols-[minmax(0,1fr)] items-start gap-4">
             <div class="flex min-w-0 flex-col gap-4">
-                <form
-                    class="flex flex-wrap items-end gap-3"
-                    aria-label="Register dates"
-                    @submit.prevent="visit(1)"
-                >
-                    <label class="min-w-0 text-sm"
-                        ><span class="font-medium">From</span
-                        ><DateField v-model="from" class="mt-1"
-                    /></label>
-                    <label class="min-w-0 text-sm"
-                        ><span class="font-medium">To</span
-                        ><DateField v-model="to" class="mt-1"
-                    /></label>
-                    <Button type="submit" variant="outline" class="min-h-11"
-                        >Show</Button
-                    >
-                    <ActionLink
-                        v-if="!register.blind"
-                        :href="printHref"
-                        variant="outline"
-                        class="min-h-11"
-                        data-testid="cd-print"
-                        >Print register</ActionLink
-                    >
-                    <p
-                        v-else
-                        class="text-sm text-muted-foreground"
-                        data-testid="cd-print-after"
-                    >
-                        Print the register after your count.
-                    </p>
-                </form>
-
                 <section aria-labelledby="cd-lines-heading" class="space-y-3">
                     <h2 id="cd-lines-heading" class="text-lg font-semibold">
                         Movements ({{ register.lines.total }})
                     </h2>
                     <p
                         v-if="register.blind"
-                        class="rounded-xl bg-card p-4 text-sm shadow-card"
+                        class="rounded-2xl bg-card p-4 text-sm shadow-card dark:ring-1 dark:ring-white/5"
                         data-testid="cd-blind-note"
                     >
                         Quantities are hidden until you record your count, so
@@ -398,7 +409,7 @@ const waitingReason = computed(
                             <li
                                 v-for="line in register.lines.rows"
                                 :key="line.id"
-                                class="space-y-1 rounded-xl bg-card p-4 text-sm shadow-card"
+                                class="space-y-1 rounded-2xl bg-card p-4 text-sm shadow-card dark:ring-1 dark:ring-white/5"
                             >
                                 <div
                                     class="flex flex-wrap justify-between gap-2"
@@ -431,7 +442,7 @@ const waitingReason = computed(
                             </li>
                         </ul>
                         <div
-                            class="hidden overflow-x-auto rounded-xl bg-card px-2 shadow-card lg:block"
+                            class="hidden overflow-x-auto rounded-2xl bg-card px-2 shadow-card lg:block dark:ring-1 dark:ring-white/5"
                         >
                             <table class="w-full text-sm">
                                 <caption class="sr-only">
@@ -549,7 +560,7 @@ const waitingReason = computed(
             <div class="grid min-w-0 items-start gap-4 xl:grid-cols-2">
                 <section
                     aria-labelledby="cd-check-heading"
-                    class="space-y-3 rounded-xl bg-card p-4 shadow-card sm:p-5"
+                    class="space-y-3 rounded-2xl bg-card p-4 shadow-card sm:p-5 dark:ring-1 dark:ring-white/5"
                     data-testid="cd-check"
                 >
                     <h2 id="cd-check-heading" class="text-lg font-semibold">
@@ -588,7 +599,7 @@ const waitingReason = computed(
                     </p>
                     <p
                         v-if="register.checkBlockedReason"
-                        class="rounded-xl border border-warning/25 bg-warning-wash p-3 text-sm text-warning-strong"
+                        class="rounded-xl bg-warning-wash p-3 text-sm text-warning-strong"
                         data-testid="cd-check-blocked"
                     >
                         <!-- CL3 (Daniel): the blocker named with a dot and a word, where the count would be. -->
@@ -613,7 +624,7 @@ const waitingReason = computed(
                     >
                         <p
                             v-if="waitingReason"
-                            class="rounded-xl border border-warning/25 bg-warning-wash p-3 text-sm text-warning-strong"
+                            class="rounded-xl bg-warning-wash p-3 text-sm text-warning-strong"
                             data-testid="cd-earlier-reason-waiting"
                         >
                             Check {{ waitingReason.sequence }} differs from the
@@ -678,7 +689,7 @@ const waitingReason = computed(
                         <li
                             v-for="check in register.checks"
                             :key="check.publicId"
-                            class="space-y-1 rounded-xl bg-card p-4 text-sm shadow-card"
+                            class="space-y-1 rounded-2xl bg-card p-4 text-sm shadow-card dark:ring-1 dark:ring-white/5"
                         >
                             <div class="flex flex-wrap items-center gap-2">
                                 <StatusBadge

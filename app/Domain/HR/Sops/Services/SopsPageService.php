@@ -55,6 +55,20 @@ final class SopsPageService
         return $this->toRead->count($actor);
     }
 
+    /** HR dashboard: acknowledgements still owed on active SOPs, clinic-wide. The caller checks SopPermissions::MANAGE. */
+    public function notAcknowledged(User $actor): int
+    {
+        $sops = $this->manage($actor, $this->zone($actor->organisation_id))['sops'];
+        $owed = 0;
+        foreach (is_array($sops) ? $sops : [] as $s) {
+            if (is_array($s) && ($s['isActive'] ?? false) === true) {
+                $owed += (int) $s['audience'] - (int) $s['acknowledged'];
+            }
+        }
+
+        return $owed;
+    }
+
     /** @return list<array<string, mixed>> */
     private function my(User $actor, string $zone): array
     {

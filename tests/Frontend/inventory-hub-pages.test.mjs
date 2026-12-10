@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+
+const read = (name) =>
+    readFileSync(
+        new URL(
+            `../../resources/js/pages/Inventory/${name}.vue`,
+            import.meta.url,
+        ),
+        'utf8',
+    );
+
+// Owner, 8 Dec 2026: a tab on a hub's row opens a page with the same hub header and tab row, so the pill slides and
+// the menu's Purchasing link lands on a page that looks like the rest of Purchasing.
+const hubPages = {
+    stock: [
+        'Index',
+        'StockReview',
+        'StockHealth',
+        'GovernedStock',
+        'TreatmentUsage',
+        'StockValue',
+        'MedicineSales',
+        'Readiness',
+    ],
+    purchasing: [
+        'PurchaseRequests',
+        'ReorderSuggestions',
+        'Rfqs',
+        'BranchReplenishment',
+        'CentralStore',
+        'SupplierInvoices',
+        'SupplierReturns',
+        'SupplierTerms',
+        'HandCosts',
+    ],
+    safety: ['BatchHolds', 'Recalls', 'ControlledRegister'],
+};
+
+test('every Stock, Purchasing and Safety tab page has its hub header and tab row', () => {
+    for (const [hub, names] of Object.entries(hubPages)) {
+        for (const name of names) {
+            const page = read(name);
+            assert.match(
+                page,
+                new RegExp(`<InventoryHubLinks current="${hub}" />`),
+                name,
+            );
+            assert.match(
+                page,
+                new RegExp(`<InventoryHubTabs[\\s\\S]{0,80}hub="${hub}"`),
+                name,
+            );
+            assert.doesNotMatch(
+                page,
+                /BackLink href="\/inventory" label="Inventory"/,
+                name,
+            );
+        }
+    }
+});

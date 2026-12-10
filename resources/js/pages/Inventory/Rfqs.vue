@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
+import { Info } from '@lucide/vue';
 import { computed, reactive, ref } from 'vue';
-import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
+import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
+import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import InventorySearchSelect from '@/components/inventory/InventorySearchSelect.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
@@ -20,7 +22,7 @@ import { CompactPagination } from '@/components/ui/pagination';
 import { OperationalSelect } from '@/components/ui/select';
 import { EmptyState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
-import { OperationalTabs } from '@/components/ui/tabs';
+import { openRow } from '@/composables/useRowLink';
 import { roundStateLabel, roundStateTone } from '@/lib/rfq';
 import type { RoundState } from '@/lib/rfq';
 
@@ -61,13 +63,22 @@ const tabLabel: Record<Tab, string> = {
     converted: 'Order made',
     cancelled: 'Cancelled',
 };
-const tabs = computed(() =>
+// Page 62 (owner pick B, 9 Dec 2026): the blue card's tiles choose the list; the choice still goes to the server as ?tab=.
+const tiles = computed(() =>
     (['open', 'converted', 'cancelled'] as Tab[]).map((t) => ({
         value: t,
         label: tabLabel[t],
         count: props.rfqs.counts[t],
     })),
 );
+const emptyTitle: Record<Tab, string> = {
+    open: 'No open quote rounds.',
+    converted: 'No quote round has been made into an order yet.',
+    cancelled: 'No quote round has been cancelled.',
+};
+const aboutOpen = ref(false);
+const rowGrid =
+    'grid gap-x-4 gap-y-1 lg:grid-cols-[minmax(200px,1.7fr)_minmax(130px,1fr)_minmax(110px,0.8fr)_minmax(100px,0.7fr)_minmax(150px,1fr)_minmax(120px,0.8fr)] lg:items-center';
 const visit = (query: Record<string, string | number>) =>
     router.get('/inventory/rfqs', query, {
         preserveScroll: true,
@@ -199,65 +210,151 @@ const submitStart = () => {
 <template>
     <Head title="Requests for quotation" />
     <main class="flex w-full flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
-        <BackLink href="/inventory" label="Inventory" />
-        <PageHeader
-            title="Requests for quotation"
-            :description="`Ask several suppliers for prices at ${rfqs.branchName}, compare them and make the chosen quote a draft purchase order. KPOne does not send or receive anything.`"
-        />
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <OperationalTabs
-                :model-value="rfqs.tab"
-                :tabs="tabs"
-                label="Quote round status"
-                variant="segmented"
-                class="min-w-0 max-lg:[&>button]:h-11 max-sm:[&>button]:px-2.5"
-                @update:model-value="(tab) => visit({ tab })"
-            />
-            <Button
-                v-if="rfqs.can.start"
-                type="button"
-                class="min-h-11 w-full rounded-full sm:w-auto lg:min-h-9"
-                data-testid="rfq-start"
-                @click="openStart"
-                >Start a quote round</Button
+        <PageHeader title="Purchasing" :description="rfqs.branchName">
+            <template #actions>
+                <InventoryHubLinks current="purchasing" />
+                <Button
+                    v-if="rfqs.can.start"
+                    type="button"
+                    class="min-h-11 w-full rounded-full px-[22px] font-semibold sm:w-auto lg:min-h-9"
+                    data-testid="rfq-start"
+                    @click="openStart"
+                    >Start a quote round</Button
+                >
+            </template>
+        </PageHeader>
+        <InventoryHubTabs hub="purchasing" current="rfqs" />
+
+        <section
+            class="rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
+            aria-label="Quote round status"
+            data-testid="rfq-hero"
+        >
+            <ul
+                class="grid grid-cols-3 gap-2 sm:gap-3"
+                aria-label="Quote rounds by status"
             >
-        </div>
+                <li v-for="tile in tiles" :key="tile.value" class="flex">
+                    <button
+                        type="button"
+                        class="flex w-full min-w-0 flex-col gap-0.5 rounded-xl px-3 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        :class="
+                            rfqs.tab === tile.value
+                                ? 'bg-card ring-2 ring-primary/60'
+                                : 'bg-card/70 hover:bg-card'
+                        "
+                        :aria-pressed="rfqs.tab === tile.value"
+                        data-testid="rfq-tile"
+                        @click="visit({ tab: tile.value })"
+                    >
+                        <span
+                            class="text-xl font-semibold tracking-[-0.02em] tabular-nums sm:text-2xl"
+                        >
+                            {{ tile.count }}
+                        </span>
+                        <span class="text-xs text-muted-foreground">
+                            {{ tile.label }}
+                        </span>
+                    </button>
+                </li>
+            </ul>
+            <div class="mt-3 flex flex-col items-start gap-2">
+                <button
+                    type="button"
+                    class="inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-[13px] text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
+                    :aria-expanded="aboutOpen"
+                    aria-controls="rfq-about"
+                    @click="aboutOpen = !aboutOpen"
+                >
+                    <Info class="size-4" aria-hidden="true" />
+                    {{ aboutOpen ? 'Hide' : 'About this page' }}
+                </button>
+                <p
+                    v-show="aboutOpen"
+                    id="rfq-about"
+                    class="rounded-xl bg-card/70 px-4 py-3 text-[12.5px] text-muted-foreground"
+                    data-testid="hub-page-note"
+                >
+                    {{
+                        `Ask several suppliers for prices at ${rfqs.branchName}, compare them and make the chosen quote a draft purchase order. KPOne does not send or receive anything.`
+                    }}
+                </p>
+            </div>
+        </section>
 
         <EmptyState
             v-if="!rfqs.rounds.rows.length"
-            title="No quote rounds here"
-            description="Start a quote round to ask suppliers for prices."
-        />
-        <ul v-else class="space-y-3" aria-label="Quote rounds">
+            :title="emptyTitle[rfqs.tab]"
+        >
+            <template v-if="rfqs.can.start && rfqs.tab === 'open'" #action>
+                <Button
+                    type="button"
+                    variant="outline"
+                    class="min-h-11 rounded-full lg:min-h-9"
+                    @click="openStart"
+                    >Start a quote round</Button
+                >
+            </template>
+        </EmptyState>
+        <ul
+            v-else
+            class="divide-y rounded-2xl bg-card px-3 py-1.5 shadow-card sm:px-4 dark:ring-1 dark:ring-white/5"
+            aria-label="Quote rounds"
+        >
+            <li
+                class="hidden py-2 text-[11.5px] font-medium text-muted-foreground lg:grid"
+                :class="rowGrid"
+                aria-hidden="true"
+            >
+                <span>Items</span><span>Deliver to</span><span>Quotes</span
+                ><span>Quote by</span><span>Started</span><span>Status</span>
+            </li>
             <li
                 v-for="round in rfqs.rounds.rows"
                 :key="round.publicId"
-                class="rounded-[14px] border bg-card p-4 shadow-card"
+                class="-mx-2 min-h-[50px] cursor-pointer px-2 py-2.5 hover:bg-muted/40"
+                :class="rowGrid"
                 data-testid="rfq-round-row"
+                @click="
+                    openRow($event, `/inventory/rfqs/rounds/${round.publicId}`)
+                "
             >
-                <div class="flex flex-wrap items-start justify-between gap-2">
-                    <div class="min-w-0 space-y-1">
-                        <ActionLink
-                            :href="`/inventory/rfqs/rounds/${round.publicId}`"
-                            variant="link"
-                            class="h-auto p-0 text-base font-semibold break-words whitespace-normal"
-                            >{{ itemsText(round.items) }}</ActionLink
-                        >
-                        <p class="text-sm text-muted-foreground">
-                            To {{ round.location }} · {{ quotesText(round) }} ·
-                            quote by {{ round.quoteBy }}
-                        </p>
-                        <p class="text-xs text-muted-foreground">
-                            Started {{ round.startedOn }} by
-                            {{ round.startedBy }}
-                        </p>
-                    </div>
-                    <StatusBadge
-                        :status="round.state"
-                        :label="roundStateLabel[round.state]"
-                        :tone="roundStateTone[round.state]"
-                    />
+                <div class="min-w-0">
+                    <ActionLink
+                        :href="`/inventory/rfqs/rounds/${round.publicId}`"
+                        variant="link"
+                        class="h-auto p-0 text-left font-semibold break-words whitespace-normal"
+                        >{{ itemsText(round.items) }}</ActionLink
+                    >
+                    <p class="text-[12.5px] text-muted-foreground lg:hidden">
+                        To {{ round.location }} · {{ quotesText(round) }} ·
+                        quote by {{ round.quoteBy }}
+                    </p>
+                    <p class="text-xs text-muted-foreground lg:hidden">
+                        Started {{ round.startedOn }} by {{ round.startedBy }}
+                    </p>
                 </div>
+                <p class="hidden min-w-0 text-[13px] break-words lg:block">
+                    {{ round.location }}
+                </p>
+                <p class="hidden text-[13px] tabular-nums lg:block">
+                    {{ quotesText(round) }}
+                </p>
+                <p class="hidden text-[13px] tabular-nums lg:block">
+                    {{ round.quoteBy }}
+                </p>
+                <p class="hidden min-w-0 text-[13px] break-words lg:block">
+                    {{ round.startedOn }}
+                    <span class="block text-[12.5px] text-muted-foreground">{{
+                        round.startedBy
+                    }}</span>
+                </p>
+                <StatusBadge
+                    class="justify-self-start"
+                    :status="round.state"
+                    :label="roundStateLabel[round.state]"
+                    :tone="roundStateTone[round.state]"
+                />
             </li>
         </ul>
         <CompactPagination
@@ -335,7 +432,7 @@ const submitStart = () => {
                         <div
                             v-for="(line, index) in start.lines"
                             :key="line.key"
-                            class="grid min-w-0 gap-2 rounded-[10px] bg-card-quiet p-3 sm:grid-cols-[1fr_10rem_auto] sm:items-start"
+                            class="grid min-w-0 gap-2 rounded-xl bg-muted/50 p-3 sm:grid-cols-[1fr_10rem_auto] sm:items-start"
                             data-testid="rfq-start-line"
                         >
                             <div class="min-w-0 space-y-1">
@@ -436,7 +533,7 @@ const submitStart = () => {
                         <InputError :message="errors.supplier_public_ids" />
                     </fieldset>
                     <p
-                        class="rounded-[10px] bg-card-quiet p-2 text-sm"
+                        class="rounded-xl bg-muted/50 p-3 text-sm"
                         data-testid="rfq-start-summary"
                     >
                         {{ summary }}
@@ -453,7 +550,7 @@ const submitStart = () => {
                         >
                         <Button
                             type="submit"
-                            class="min-h-11 rounded-full lg:min-h-9"
+                            class="min-h-11 rounded-full px-[22px] font-semibold lg:min-h-9"
                             :disabled="busy"
                             >Make the RFQs</Button
                         >

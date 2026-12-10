@@ -13,7 +13,12 @@ const page = readFileSync(
 );
 
 test('DD-44: Bills to collect runs at the standard page width', () => {
-    assert.match(page, /<main class="w-full space-y-4 px-4 py-6 md:px-6">/);
+    // Owner, 8 Dec 2026: lg:px-8 like the other three collect-and-close pages, so switching pills does not shift it.
+    assert.match(
+        page,
+        /<main class="w-full space-y-4 px-4 py-6 md:px-6 lg:px-8">/,
+    );
     assert.doesNotMatch(page, /max-w-\[1600px\]/);
-    assert.match(page, /min-width="1120px"/);
+    // Page 39 (layout C, owner 2026-12-08): the 1,120 px table became soft rows, so there is no minimum width.
+    assert.doesNotMatch(page, /min-width=/);
 });

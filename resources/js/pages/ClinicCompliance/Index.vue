@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // Clinic compliance: licences (HR-11a), fridge log (HR-11b), audits and tasks (HR-11c), and Settings. Statuses come from the server, worked out
 // when the page opens; this page only shows them. Warnings only: nothing here blocks clinical work.
-import { Head, router, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { ChevronDown, TriangleAlert } from '@lucide/vue';
-import { computed, reactive, ref } from 'vue';
+import { computed, nextTick, reactive, ref } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import FileChooseButton from '@/components/catalogue/FileChooseButton.vue';
 import AuditSettings from '@/components/compliance/AuditSettings.vue';
 import AuditsTab from '@/components/compliance/AuditsTab.vue';
@@ -17,6 +18,15 @@ import type {
     FridgeSetting,
     FridgeTabData,
 } from '@/components/compliance/fridgeTypes';
+import {
+    panelBand,
+    panelContent,
+    panelFoot,
+    panelForm,
+    panelGroup,
+    panelLabel,
+} from '@/components/compliance/panel';
+import PanelPills from '@/components/compliance/PanelPills.vue';
 import { dateLabel } from '@/components/hr/records/types';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -35,6 +45,7 @@ import {
 } from '@/components/ui/sheet';
 import { EmptyState, ErrorState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
+import { openRow } from '@/composables/useRowLink';
 
 type Status = { code: string; words: string; short: string };
 type FileView = { id: string; label: string; kind: string; bytes: number };
@@ -169,7 +180,12 @@ const size = (bytes: number) =>
         ? `${(bytes / 1048576).toFixed(1)} MB`
         : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 
-const openRows = ref(new Set<string>());
+// Every licence's history starts open in the detail panel; the chevron folds it.
+const openRows = ref(
+    new Set<string>(
+        (props.compliance.licences?.rows ?? []).map((row) => row.id),
+    ),
+);
 const toggleHistory = (id: string) => {
     const next = new Set(openRows.value);
 
@@ -179,6 +195,81 @@ const toggleHistory = (id: string) => {
 
     openRows.value = next;
 };
+
+// ---- Layout C (owner pick, 9 Dec 2026): list in the middle, the chosen licence on the right ----
+const licenceRows = computed(() => props.compliance.licences?.rows ?? []);
+// The Overview links here with ?licence=<id>; the server ignores the extra query and the page picks the row.
+const selectedId = ref<string | null>(
+    typeof window === 'undefined'
+        ? null
+        : new URLSearchParams(window.location.search).get('licence'),
+);
+const selected = computed(
+    () =>
+        licenceRows.value.find((row) => row.id === selectedId.value) ??
+        licenceRows.value[0] ??
+        null,
+);
+// One-item list so the detail panel can name the chosen licence `row`, like the list does.
+const selectedRows = computed(() => (selected.value ? [selected.value] : []));
+const aside = ref<HTMLElement | null>(null);
+const selectLicence = async (row: Row) => {
+    selectedId.value = row.id;
+
+    // Below 1280 px the panel sits under the list, so bring it into view.
+    if (!window.matchMedia('(min-width: 1280px)').matches) {
+        await nextTick();
+        aside.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+};
+// Owner, 9 Dec 2026: a row opens from anywhere in it. It opens the panel beside the list, not another page.
+const onLicenceRow = (event: MouseEvent, row: Row) => {
+    if (
+        (event.target as HTMLElement | null)?.closest('a, button') ||
+        window.getSelection?.()?.toString()
+    ) {
+        return;
+    }
+
+    void selectLicence(row);
+};
+const licenceHref = (id: string) =>
+    `${base}?tab=licences&licence=${encodeURIComponent(id)}`;
+const hasAside = computed(
+    () =>
+        (props.compliance.tab === 'overview' &&
+            !!props.compliance.overview &&
+            props.compliance.setUp) ||
+        (props.compliance.tab === 'licences' && selectedRows.value.length > 0),
+);
+const settingsAnchors = computed(() =>
+    [
+        {
+            href: '#licence-types',
+            label: 'Licence types',
+            show: !!props.compliance.settings?.types,
+        },
+        {
+            href: '#audit-checklist',
+            label: 'Audit checklist',
+            show: !!props.compliance.settings?.audit,
+        },
+        {
+            href: '#audit-settings',
+            label: 'Audit settings',
+            show: !!props.compliance.settings?.audit,
+        },
+        {
+            href: '#vaccine-fridges',
+            label: 'Vaccine fridges',
+            show: !!props.compliance.settings?.fridges,
+        },
+    ].filter((anchor) => anchor.show),
+);
+const cardClass =
+    'min-w-0 rounded-2xl bg-card p-4 shadow-card sm:p-5 dark:ring-1 dark:ring-white/5';
+const topCard =
+    'rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 shadow-card sm:p-5 dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.30),rgba(0,98,204,0.10))]';
 
 // ---- Add or renew a licence ----
 const sheet = reactive({
@@ -211,6 +302,31 @@ const branchOptions = computed(() => [
 const sheetType = computed(() =>
     (props.compliance.licences?.types ?? []).find((t) => t.id === sheet.typeId),
 );
+// The blue band in the panel: the licence as it will be saved, from what is typed so far.
+const licencePreview = computed(() => {
+    const type = sheetType.value;
+    const branch =
+        branchOptions.value.find((b) => b.value === sheet.branch)?.label ?? '';
+    const expiry = !type
+        ? null
+        : !type.expires
+          ? 'Does not expire'
+          : sheet.expiresOn
+            ? `Valid until ${dateLabel(sheet.expiresOn)}`
+            : 'Expiry date not typed yet';
+
+    return {
+        title: type?.name ?? sheet.row?.typeName ?? 'Choose a licence type',
+        line: [branch, expiry].filter(Boolean).join(' · '),
+        chips: [
+            sheet.reference.trim() ? `Ref ${sheet.reference.trim()}` : '',
+            sheet.issuedOn ? `Issued ${dateLabel(sheet.issuedOn)}` : '',
+            sheet.files.length
+                ? `${sheet.files.length} file${sheet.files.length === 1 ? '' : 's'}`
+                : '',
+        ].filter(Boolean),
+    };
+});
 const openSheet = (row: Row | null) => {
     Object.assign(sheet, {
         open: true,
@@ -278,6 +394,15 @@ const mistake = reactive({
     key: '',
     processing: false,
 });
+const versionLine = (row: Row, version: Version) =>
+    [
+        row.branchName,
+        version.reference ? `Ref ${version.reference}` : null,
+        version.issuedOn ? `Issued ${dateLabel(version.issuedOn)}` : null,
+        version.expiresOn ? `Expires ${dateLabel(version.expiresOn)}` : null,
+    ]
+        .filter(Boolean)
+        .join(' · ');
 const openMistake = (row: Row, version: Version) =>
     Object.assign(mistake, {
         open: true,
@@ -381,32 +506,21 @@ const unusedSuggestions = computed(() => {
     <Head title="Compliance & Quality" />
     <PageFrame>
         <PageHeader
-            eyebrow="Clinic compliance"
             title="Compliance & Quality"
-            description="Clinic licences and the vaccine fridge log. Warnings only: nothing here stops clinical work. Dates and temperatures are what someone typed; KPOne does not check them."
+            description="Licences, the vaccine fridge log and monthly audits. Warnings only: nothing here stops clinical work."
         >
-            <template
-                v-if="compliance.tab === 'licences' && compliance.licences"
-                #actions
-            >
-                <Button
-                    type="button"
-                    class="min-h-11 lg:min-h-9"
-                    :disabled="!compliance.licences.types.length"
-                    data-test="add-licence"
-                    @click="openSheet(null)"
-                    >Add a licence</Button
-                >
+            <template #back>
+                <BackLink href="/clinic-management" label="Clinic Management" />
             </template>
         </PageHeader>
 
         <div
-            class="grid min-w-0 gap-4 lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start"
+            class="grid min-w-0 items-start gap-4 lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_320px]"
         >
             <nav
                 v-if="tabs.length > 1"
                 aria-label="Clinic compliance sections"
-                class="flex min-w-0 gap-1 overflow-x-auto rounded-[14px] bg-card p-2 shadow-card lg:flex-col lg:overflow-visible lg:p-3"
+                class="flex min-w-0 gap-1 overflow-x-auto rounded-2xl bg-card p-2 shadow-card lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:flex-col lg:overflow-visible lg:p-3 dark:ring-1 dark:ring-white/5"
                 data-test="compliance-nav"
             >
                 <button
@@ -426,14 +540,19 @@ const unusedSuggestions = computed(() => {
                 >
                     <span>{{ item.label }}</span>
                     <span
-                        v-if="item.count !== undefined && item.count > 0"
-                        class="rounded-full bg-info-wash px-2 text-[12.5px] font-semibold text-info tabular-nums"
+                        v-if="item.count !== undefined"
+                        class="min-w-6 rounded-full bg-primary px-2 text-center text-[12.5px] font-semibold text-primary-foreground tabular-nums"
                         >{{ item.count }}</span
                     >
                 </button>
             </nav>
 
-            <div class="flex min-w-0 flex-col gap-4">
+            <div
+                :class="[
+                    'flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-1',
+                    hasAside ? '' : 'xl:col-end-4',
+                ]"
+            >
                 <ErrorState
                     v-if="
                         errors.compliance &&
@@ -455,7 +574,7 @@ const unusedSuggestions = computed(() => {
                     v-else-if="
                         compliance.tab === 'overview' && compliance.overview
                     "
-                    class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start"
+                    class="flex flex-col gap-4"
                     aria-label="Overview"
                 >
                     <EmptyState
@@ -464,108 +583,122 @@ const unusedSuggestions = computed(() => {
                         description="Add the licences your clinic holds under Settings, then record each one."
                     />
                     <template v-else>
-                        <ul
-                            class="grid grid-cols-2 gap-3 lg:grid-cols-5 xl:col-start-1 xl:row-start-1"
+                        <section
+                            :class="topCard"
+                            aria-labelledby="overview-licences-heading"
+                            data-test="overview-licences"
                         >
-                            <li
-                                class="rounded-[14px] bg-gradient-to-r from-[#007aff] to-[#0a84ff] p-4 text-white"
-                                data-test="count-attention"
+                            <div
+                                class="flex flex-wrap items-center justify-between gap-3"
                             >
-                                <p class="text-2xl font-semibold tabular-nums">
-                                    {{ compliance.overview.attention.length }}
-                                </p>
-                                <p class="text-sm opacity-90">
-                                    Need attention now
-                                </p>
-                            </li>
-                            <li
-                                v-for="[code, label] in [
-                                    ['expired', 'Expired'],
-                                    ['expiring', 'Expiring soon'],
-                                    ['valid', 'Valid'],
-                                    ['no_expiry', 'No expiry'],
-                                ]"
-                                :key="code"
-                                :class="[
-                                    'rounded-[14px] p-4 shadow-card',
-                                    code === 'expired' &&
-                                    (compliance.overview.counts.expired ?? 0) >
-                                        0
-                                        ? 'bg-warning/10 ring-1 ring-warning'
-                                        : 'bg-card',
-                                ]"
-                                :data-test="`count-${code}`"
+                                <div class="min-w-0">
+                                    <h2
+                                        id="overview-licences-heading"
+                                        class="text-[17px] font-semibold"
+                                    >
+                                        {{
+                                            compliance.navCounts?.licences ?? 0
+                                        }}
+                                        {{
+                                            (compliance.navCounts?.licences ??
+                                                0) === 1
+                                                ? 'licence'
+                                                : 'licences'
+                                        }}
+                                        held
+                                    </h2>
+                                    <p class="text-sm text-muted-foreground">
+                                        Soonest expiry first. Click a licence to
+                                        see its record and files.
+                                    </p>
+                                </div>
+                                <Button
+                                    v-if="
+                                        tabs.some((t) => t.value === 'licences')
+                                    "
+                                    type="button"
+                                    variant="outline"
+                                    class="min-h-11 bg-card lg:min-h-9"
+                                    @click="selectTab('licences')"
+                                    >Open Licences</Button
+                                >
+                            </div>
+                            <ul
+                                class="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5"
                             >
-                                <p
+                                <li
+                                    class="rounded-xl bg-primary p-3 text-primary-foreground"
+                                    data-test="count-attention"
+                                >
+                                    <p
+                                        class="text-xl font-semibold tabular-nums"
+                                    >
+                                        {{
+                                            compliance.overview.attention.length
+                                        }}
+                                    </p>
+                                    <p class="text-[13px] opacity-90">
+                                        Need attention
+                                    </p>
+                                </li>
+                                <li
+                                    v-for="[code, label] in [
+                                        ['expired', 'Expired'],
+                                        ['expiring', 'Expiring soon'],
+                                        ['valid', 'Valid'],
+                                        ['no_expiry', 'No expiry'],
+                                    ]"
+                                    :key="code"
                                     :class="[
-                                        'flex items-center gap-1.5 text-2xl font-semibold tabular-nums',
+                                        'rounded-xl p-3',
                                         code === 'expired' &&
                                         (compliance.overview.counts.expired ??
                                             0) > 0
-                                            ? 'text-warning-strong'
-                                            : '',
+                                            ? 'bg-warning/10 ring-1 ring-warning'
+                                            : 'bg-card/70',
                                     ]"
+                                    :data-test="`count-${code}`"
                                 >
-                                    <TriangleAlert
-                                        v-if="
+                                    <p
+                                        :class="[
+                                            'flex items-center gap-1.5 text-xl font-semibold tabular-nums',
                                             code === 'expired' &&
                                             (compliance.overview.counts
                                                 .expired ?? 0) > 0
-                                        "
-                                        class="size-5 shrink-0"
-                                        aria-hidden="true"
-                                    />
-                                    {{ compliance.overview.counts[code] ?? 0 }}
-                                </p>
-                                <p class="text-sm text-muted-foreground">
-                                    {{ label }}
-                                </p>
-                            </li>
-                        </ul>
-                        <section
-                            class="rounded-[14px] bg-card p-4 shadow-card xl:col-start-1 xl:row-start-2"
-                            aria-label="Licences"
-                            data-test="overview-licences"
-                        >
-                            <h2 class="text-[17px] font-semibold">Licences</h2>
-                            <p class="mt-1 text-sm text-muted-foreground">
-                                {{ compliance.navCounts?.licences ?? 0 }}
-                                held, soonest expiry first. The full list, with
-                                every record and file, is on the Licences tab.
-                            </p>
-                            <Button
-                                v-if="tabs.some((t) => t.value === 'licences')"
-                                type="button"
-                                variant="outline"
-                                class="mt-3 min-h-11 lg:min-h-9"
-                                @click="selectTab('licences')"
-                                >Open Licences</Button
-                            >
+                                                ? 'text-warning-strong'
+                                                : '',
+                                        ]"
+                                    >
+                                        <TriangleAlert
+                                            v-if="
+                                                code === 'expired' &&
+                                                (compliance.overview.counts
+                                                    .expired ?? 0) > 0
+                                            "
+                                            class="size-5 shrink-0"
+                                            aria-hidden="true"
+                                        />
+                                        {{
+                                            compliance.overview.counts[code] ??
+                                            0
+                                        }}
+                                    </p>
+                                    <p
+                                        class="text-[13px] text-muted-foreground"
+                                    >
+                                        {{ label }}
+                                    </p>
+                                </li>
+                            </ul>
                         </section>
                         <section
-                            v-if="tabs.some((t) => t.value === 'fridge')"
-                            class="rounded-[14px] bg-card p-4 shadow-card xl:col-start-2 xl:row-start-1"
-                            aria-label="Add a reading"
-                            data-test="overview-add-reading"
+                            :class="cardClass"
+                            aria-labelledby="needs-attention-heading"
                         >
-                            <h2 class="text-[17px] font-semibold">
-                                Add a reading
-                            </h2>
-                            <p class="mt-1 text-sm text-muted-foreground">
-                                Fridge temperatures are recorded on the Fridge
-                                log tab.
-                            </p>
-                            <Button
-                                type="button"
-                                class="mt-3 min-h-11 lg:min-h-9"
-                                @click="selectTab('fridge')"
-                                >Open Fridge log</Button
+                            <h2
+                                id="needs-attention-heading"
+                                class="text-[17px] font-semibold"
                             >
-                        </section>
-                        <div
-                            class="rounded-[14px] bg-card p-4 shadow-card xl:col-start-2 xl:row-start-2"
-                        >
-                            <h2 class="text-[17px] font-semibold">
                                 Needs attention
                             </h2>
                             <p
@@ -574,15 +707,22 @@ const unusedSuggestions = computed(() => {
                             >
                                 Nothing is expired or close to expiring.
                             </p>
-                            <ul v-else class="mt-2 divide-y">
+                            <ul v-else class="-mx-2 mt-2 divide-y">
                                 <li
                                     v-for="item in compliance.overview
                                         .attention"
                                     :key="item.id"
-                                    class="flex flex-wrap items-center justify-between gap-2 py-2"
+                                    class="flex cursor-pointer flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-2.5 hover:bg-muted/40"
+                                    @click="
+                                        openRow($event, licenceHref(item.id))
+                                    "
                                 >
                                     <span class="min-w-0 text-sm">
-                                        {{ item.typeName }}
+                                        <Link
+                                            :href="licenceHref(item.id)"
+                                            class="font-medium hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                            >{{ item.typeName }}</Link
+                                        >
                                         <span class="text-muted-foreground"
                                             >· {{ item.branchName }}</span
                                         >
@@ -617,22 +757,7 @@ const unusedSuggestions = computed(() => {
                                     </span>
                                 </li>
                             </ul>
-                        </div>
-                        <div
-                            v-if="compliance.overview.typesWithoutRecord.length"
-                            class="rounded-[14px] bg-card p-4 shadow-card"
-                        >
-                            <h2 class="text-sm font-semibold">
-                                Not recorded yet
-                            </h2>
-                            <p class="mt-2 text-sm text-muted-foreground">
-                                {{
-                                    compliance.overview.typesWithoutRecord.join(
-                                        ', ',
-                                    )
-                                }}
-                            </p>
-                        </div>
+                        </section>
                     </template>
                 </section>
 
@@ -641,39 +766,71 @@ const unusedSuggestions = computed(() => {
                     v-else-if="
                         compliance.tab === 'licences' && compliance.licences
                     "
-                    class="flex flex-col gap-3"
+                    class="flex flex-col gap-4"
                     aria-label="Licences"
                 >
-                    <ul class="flex flex-wrap gap-3" data-test="licence-strip">
-                        <li
-                            v-for="item in licenceStrip"
-                            :key="item.code"
-                            class="flex items-baseline gap-2 rounded-[14px] bg-card px-4 py-3 shadow-card"
+                    <section
+                        :class="topCard"
+                        aria-labelledby="licences-heading"
+                    >
+                        <div
+                            class="flex flex-wrap items-center justify-between gap-3"
                         >
-                            <span class="text-lg font-semibold tabular-nums">{{
-                                item.value
-                            }}</span>
-                            <span class="text-[13px] text-muted-foreground">{{
-                                item.label
-                            }}</span>
-                        </li>
-                    </ul>
+                            <h2
+                                id="licences-heading"
+                                class="text-[17px] font-semibold"
+                            >
+                                {{ licenceRows.length }}
+                                {{
+                                    licenceRows.length === 1
+                                        ? 'licence'
+                                        : 'licences'
+                                }}
+                                held
+                            </h2>
+                            <Button
+                                type="button"
+                                class="min-h-11 lg:min-h-9"
+                                :disabled="!compliance.licences.types.length"
+                                data-test="add-licence"
+                                @click="openSheet(null)"
+                                >Add a licence</Button
+                            >
+                        </div>
+                        <ul
+                            class="mt-4 grid grid-cols-3 gap-2.5"
+                            data-test="licence-strip"
+                        >
+                            <li
+                                v-for="item in licenceStrip"
+                                :key="item.code"
+                                class="rounded-xl bg-card/70 p-3"
+                            >
+                                <p class="text-xl font-semibold tabular-nums">
+                                    {{ item.value }}
+                                </p>
+                                <p class="text-[13px] text-muted-foreground">
+                                    {{ item.label }}
+                                </p>
+                            </li>
+                        </ul>
+                    </section>
                     <EmptyState
                         v-if="!compliance.licences.types.length"
                         title="No licence types yet."
                         description="Add the types under Settings first."
                     />
                     <EmptyState
-                        v-else-if="!compliance.licences.rows.length"
+                        v-else-if="!licenceRows.length"
                         title="No licences recorded yet."
                         description="Press Add a licence and enter its dates and reference."
                     />
                     <div
                         v-else
-                        class="overflow-hidden rounded-[14px] bg-card shadow-card"
+                        class="overflow-hidden rounded-2xl bg-card shadow-card dark:ring-1 dark:ring-white/5"
                     >
                         <div
-                            class="hidden gap-3.5 border-b bg-card-quiet px-4 py-2.5 text-[12.5px] font-semibold text-muted-foreground lg:grid lg:grid-cols-[minmax(0,1fr)_120px_130px_240px]"
+                            class="hidden gap-3 border-b bg-card-quiet px-4 py-2.5 text-[12.5px] font-semibold text-muted-foreground lg:grid lg:grid-cols-[minmax(0,1fr)_110px_110px_150px]"
                             aria-hidden="true"
                         >
                             <span>Licence</span>
@@ -683,19 +840,36 @@ const unusedSuggestions = computed(() => {
                         </div>
                         <ul class="divide-y">
                             <li
-                                v-for="row in compliance.licences.rows"
+                                v-for="row in licenceRows"
                                 :key="row.id"
-                                class="px-4 py-3"
+                                :class="[
+                                    'cursor-pointer px-4 py-3',
+                                    selected?.id === row.id
+                                        ? 'row-chosen'
+                                        : 'hover:bg-muted/40',
+                                ]"
                                 data-test="licence-row"
+                                @click="onLicenceRow($event, row)"
                             >
                                 <div
-                                    class="grid items-center gap-x-3.5 gap-y-2 lg:grid-cols-[minmax(0,1fr)_120px_130px_240px]"
+                                    class="grid items-center gap-x-3 gap-y-1.5 lg:grid-cols-[minmax(0,1fr)_110px_110px_150px]"
                                 >
                                     <div class="min-w-0">
                                         <h2
                                             class="text-sm font-semibold break-words"
                                         >
-                                            {{ row.typeName }}
+                                            <button
+                                                type="button"
+                                                class="text-left hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                                :aria-current="
+                                                    selected?.id === row.id
+                                                        ? 'true'
+                                                        : undefined
+                                                "
+                                                @click="selectLicence(row)"
+                                            >
+                                                {{ row.typeName }}
+                                            </button>
                                         </h2>
                                         <p
                                             v-if="inForceReference(row)"
@@ -726,153 +900,26 @@ const unusedSuggestions = computed(() => {
                                                 : ''
                                         }}</span
                                     >
-                                    <div
-                                        class="flex flex-wrap items-center gap-2 lg:justify-end"
+                                    <span
+                                        class="inline-flex items-center gap-1 lg:justify-end"
                                     >
-                                        <span
-                                            class="inline-flex items-center gap-1"
-                                        >
-                                            <TriangleAlert
-                                                v-if="isExpired(row.status)"
-                                                class="size-3.5 shrink-0 text-warning-strong"
-                                                aria-hidden="true"
-                                            />
-                                            <StatusBadge
-                                                :status="row.status.code"
-                                                :label="row.status.words"
-                                                :tone="tone(row.status.code)"
-                                                :dot="!isExpired(row.status)"
-                                                :class="
-                                                    isExpired(row.status)
-                                                        ? 'font-semibold'
-                                                        : undefined
-                                                "
-                                            />
-                                        </span>
-                                        <Button
-                                            v-if="row.typeActive"
-                                            type="button"
-                                            variant="outline"
-                                            class="min-h-11 lg:min-h-9"
-                                            @click="openSheet(row)"
-                                            >Renew<span class="sr-only">
-                                                {{ row.typeName }},
-                                                {{ row.branchName }}</span
-                                            ></Button
-                                        >
-                                    </div>
-                                </div>
-                                <div class="mt-3">
-                                    <button
-                                        type="button"
-                                        class="inline-flex min-h-11 items-center gap-1.5 rounded-md py-2 text-sm text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                                        :aria-expanded="openRows.has(row.id)"
-                                        :aria-controls="`history-${row.id}`"
-                                        @click="toggleHistory(row.id)"
-                                    >
-                                        <ChevronDown
-                                            :class="[
-                                                'size-4 transition-transform',
-                                                openRows.has(row.id)
-                                                    ? 'rotate-180'
-                                                    : '',
-                                            ]"
+                                        <TriangleAlert
+                                            v-if="isExpired(row.status)"
+                                            class="size-3.5 shrink-0 text-warning-strong"
                                             aria-hidden="true"
                                         />
-                                        History ({{ row.history.length }})
-                                    </button>
-                                    <ul
-                                        v-if="openRows.has(row.id)"
-                                        :id="`history-${row.id}`"
-                                        class="mt-2 divide-y"
-                                    >
-                                        <li
-                                            v-for="v in row.history"
-                                            :key="v.id"
-                                            class="flex flex-col gap-1 py-3 text-sm"
-                                        >
-                                            <p class="font-medium">
-                                                Version {{ v.version }}
-                                                <span
-                                                    v-if="v.inForce"
-                                                    class="text-xs font-normal text-muted-foreground"
-                                                    >· in force</span
-                                                >
-                                                <span
-                                                    v-if="v.errorReason"
-                                                    class="text-xs font-normal text-muted-foreground"
-                                                    >· entered in error ({{
-                                                        v.errorReason
-                                                    }})</span
-                                                >
-                                            </p>
-                                            <p
-                                                v-if="v.reference"
-                                                class="break-words"
-                                            >
-                                                Reference: {{ v.reference }}
-                                            </p>
-                                            <p class="text-muted-foreground">
-                                                {{
-                                                    [
-                                                        v.issuedOn
-                                                            ? `Issued ${dateLabel(v.issuedOn)}`
-                                                            : null,
-                                                        v.expiresOn
-                                                            ? `Expires ${dateLabel(v.expiresOn)}`
-                                                            : null,
-                                                    ]
-                                                        .filter(Boolean)
-                                                        .join(' · ')
-                                                }}
-                                            </p>
-                                            <p
-                                                v-if="v.note"
-                                                class="break-words"
-                                            >
-                                                {{ v.note }}
-                                            </p>
-                                            <p
-                                                class="text-xs text-muted-foreground"
-                                            >
-                                                Entered by {{ v.enteredBy }},
-                                                {{ when(v.enteredAt) }}
-                                            </p>
-                                            <ul
-                                                v-if="v.files.length"
-                                                class="flex flex-wrap gap-2"
-                                            >
-                                                <li
-                                                    v-for="f in v.files"
-                                                    :key="f.id"
-                                                >
-                                                    <a
-                                                        :href="`${base}/files/${f.id}`"
-                                                        target="_blank"
-                                                        rel="noopener"
-                                                        class="inline-flex min-h-11 items-center rounded-md border border-input bg-card px-3 text-sm font-medium text-brand-strong hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                                                        >{{ f.label }} ({{
-                                                            size(f.bytes)
-                                                        }})</a
-                                                    >
-                                                </li>
-                                            </ul>
-                                            <div v-if="!v.errorReason">
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    class="min-h-11 px-2 sm:min-h-9"
-                                                    @click="openMistake(row, v)"
-                                                    >Mark entered in error<span
-                                                        class="sr-only"
-                                                    >
-                                                        , version
-                                                        {{ v.version }}</span
-                                                    ></Button
-                                                >
-                                            </div>
-                                        </li>
-                                    </ul>
+                                        <StatusBadge
+                                            :status="row.status.code"
+                                            :label="row.status.words"
+                                            :tone="tone(row.status.code)"
+                                            :dot="!isExpired(row.status)"
+                                            :class="
+                                                isExpired(row.status)
+                                                    ? 'font-semibold'
+                                                    : undefined
+                                            "
+                                        />
+                                    </span>
                                 </div>
                             </li>
                         </ul>
@@ -900,48 +947,39 @@ const unusedSuggestions = computed(() => {
                     class="flex flex-col gap-8"
                 >
                     <nav
-                        class="flex flex-wrap gap-2 text-sm"
+                        class="flex flex-wrap gap-2 text-[13px]"
                         aria-label="On this page"
                         data-test="settings-anchors"
                     >
                         <a
-                            v-if="compliance.settings.types"
-                            href="#licence-types"
-                            class="inline-flex min-h-11 items-center rounded-md border border-input bg-card px-3 font-medium text-brand-strong hover:bg-muted/50 lg:min-h-9"
-                            >Licence types</a
-                        >
-                        <a
-                            v-if="compliance.settings.audit"
-                            href="#audit-checklist"
-                            class="inline-flex min-h-11 items-center rounded-md border border-input bg-card px-3 font-medium text-brand-strong hover:bg-muted/50 lg:min-h-9"
-                            >Audit checklist</a
-                        >
-                        <a
-                            v-if="compliance.settings.audit"
-                            href="#audit-settings"
-                            class="inline-flex min-h-11 items-center rounded-md border border-input bg-card px-3 font-medium text-brand-strong hover:bg-muted/50 lg:min-h-9"
-                            >Audit settings</a
-                        >
-                        <a
-                            v-if="compliance.settings.fridges"
-                            href="#vaccine-fridges"
-                            class="inline-flex min-h-11 items-center rounded-md border border-input bg-card px-3 font-medium text-brand-strong hover:bg-muted/50 lg:min-h-9"
-                            >Vaccine fridges</a
+                            v-for="anchor in settingsAnchors"
+                            :key="anchor.href"
+                            :href="anchor.href"
+                            class="inline-flex min-h-11 items-center rounded-full bg-card px-4 font-medium text-foreground shadow-card hover:text-link focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                            >{{ anchor.label }}</a
                         >
                     </nav>
                     <section
                         v-if="compliance.settings.types"
                         id="licence-types"
                         class="flex scroll-mt-20 flex-col gap-3"
-                        aria-label="Licence types"
+                        aria-labelledby="licence-types-heading"
                     >
                         <div
                             class="flex flex-wrap items-center justify-between gap-2"
                         >
-                            <p class="text-sm text-muted-foreground">
-                                KPOne ships no licence list. Add the ones your
-                                clinic holds.
-                            </p>
+                            <div class="min-w-0">
+                                <h2
+                                    id="licence-types-heading"
+                                    class="text-[17px] font-semibold"
+                                >
+                                    Licence types
+                                </h2>
+                                <p class="text-sm text-muted-foreground">
+                                    KPOne ships no licence list. Add the ones
+                                    your clinic holds.
+                                </p>
+                            </div>
                             <Button
                                 type="button"
                                 class="min-h-11 lg:min-h-9"
@@ -972,11 +1010,14 @@ const unusedSuggestions = computed(() => {
                             title="No licence types yet."
                             description="Add the first one above."
                         />
-                        <ul v-else class="flex flex-col gap-3">
+                        <ul
+                            v-else
+                            class="divide-y overflow-hidden rounded-2xl bg-card shadow-card dark:ring-1 dark:ring-white/5"
+                        >
                             <li
                                 v-for="t in compliance.settings.types ?? []"
                                 :key="t.id"
-                                class="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-card p-4 shadow-card"
+                                class="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
                             >
                                 <div class="min-w-0">
                                     <p
@@ -1031,6 +1072,238 @@ const unusedSuggestions = computed(() => {
                     />
                 </div>
             </div>
+
+            <aside
+                v-if="hasAside"
+                ref="aside"
+                class="min-w-0 scroll-mt-20 space-y-4 lg:col-start-2 xl:col-start-3 xl:row-start-1"
+                :aria-label="
+                    compliance.tab === 'licences'
+                        ? 'Chosen licence'
+                        : 'More on compliance'
+                "
+            >
+                <!-- Overview: what is missing, and where to go next -->
+                <template v-if="compliance.tab === 'overview'">
+                    <section
+                        v-if="compliance.overview?.typesWithoutRecord.length"
+                        :class="cardClass"
+                        aria-labelledby="not-recorded-heading"
+                    >
+                        <h2
+                            id="not-recorded-heading"
+                            class="text-sm font-semibold"
+                        >
+                            Not recorded yet
+                        </h2>
+                        <ul class="mt-2 flex flex-wrap gap-1.5">
+                            <li
+                                v-for="name in compliance.overview
+                                    .typesWithoutRecord"
+                                :key="name"
+                                class="rounded-full bg-muted px-2.5 py-1 text-[12.5px]"
+                            >
+                                {{ name }}
+                            </li>
+                        </ul>
+                    </section>
+                    <section
+                        :class="cardClass"
+                        aria-labelledby="go-to-heading"
+                        data-test="overview-add-reading"
+                    >
+                        <h2 id="go-to-heading" class="text-sm font-semibold">
+                            Go to
+                        </h2>
+                        <div class="mt-3 grid gap-2">
+                            <Button
+                                v-if="tabs.some((t) => t.value === 'fridge')"
+                                type="button"
+                                class="min-h-11 justify-start lg:min-h-9"
+                                @click="selectTab('fridge')"
+                                >Add a fridge reading</Button
+                            >
+                            <Button
+                                v-if="tabs.some((t) => t.value === 'audits')"
+                                type="button"
+                                variant="outline"
+                                class="min-h-11 justify-start lg:min-h-9"
+                                @click="selectTab('audits')"
+                                >Monthly audits</Button
+                            >
+                            <Button
+                                v-if="tabs.some((t) => t.value === 'settings')"
+                                type="button"
+                                variant="outline"
+                                class="min-h-11 justify-start lg:min-h-9"
+                                @click="selectTab('settings')"
+                                >Licence types and checklists</Button
+                            >
+                        </div>
+                    </section>
+                </template>
+
+                <!-- Licences: the chosen licence -->
+                <template v-else>
+                    <section
+                        v-for="row in selectedRows"
+                        :key="row.id"
+                        :class="cardClass"
+                        :aria-labelledby="`licence-detail-${row.id}`"
+                        data-test="licence-detail"
+                    >
+                        <h2
+                            :id="`licence-detail-${row.id}`"
+                            class="text-[17px] font-semibold break-words"
+                        >
+                            {{ row.typeName }}
+                        </h2>
+                        <p
+                            class="text-[13px] break-words text-muted-foreground"
+                        >
+                            {{ row.branchName }}
+                            <template v-if="inForceReference(row)">
+                                · {{ inForceReference(row) }}</template
+                            >
+                        </p>
+                        <div class="mt-3 flex flex-wrap items-center gap-2">
+                            <span class="inline-flex items-center gap-1">
+                                <TriangleAlert
+                                    v-if="isExpired(row.status)"
+                                    class="size-3.5 shrink-0 text-warning-strong"
+                                    aria-hidden="true"
+                                />
+                                <StatusBadge
+                                    :status="row.status.code"
+                                    :label="row.status.words"
+                                    :tone="tone(row.status.code)"
+                                    :dot="!isExpired(row.status)"
+                                />
+                            </span>
+                            <span
+                                v-if="row.expiresOn"
+                                class="text-[13px] text-muted-foreground"
+                                >Expires {{ dateLabel(row.expiresOn) }}</span
+                            >
+                            <Button
+                                v-if="row.typeActive"
+                                type="button"
+                                variant="outline"
+                                class="ml-auto min-h-11 lg:min-h-9"
+                                @click="openSheet(row)"
+                                >Renew<span class="sr-only">
+                                    {{ row.typeName }},
+                                    {{ row.branchName }}</span
+                                ></Button
+                            >
+                        </div>
+                        <div class="mt-4">
+                            <button
+                                type="button"
+                                class="inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm font-semibold hover:text-link focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                                :aria-expanded="openRows.has(row.id)"
+                                :aria-controls="`history-${row.id}`"
+                                @click="toggleHistory(row.id)"
+                            >
+                                History ({{ row.history.length }})
+                                <ChevronDown
+                                    :class="[
+                                        'size-4 transition-transform',
+                                        openRows.has(row.id)
+                                            ? 'rotate-180'
+                                            : '',
+                                    ]"
+                                    aria-hidden="true"
+                                />
+                            </button>
+                            <ol
+                                v-if="openRows.has(row.id)"
+                                :id="`history-${row.id}`"
+                                class="mt-2 space-y-4 border-l-2 border-primary/60 pl-3"
+                            >
+                                <li
+                                    v-for="v in row.history"
+                                    :key="v.id"
+                                    class="flex flex-col gap-1 text-sm"
+                                >
+                                    <p class="font-medium">
+                                        Version {{ v.version }}
+                                        <span
+                                            v-if="v.inForce"
+                                            class="text-xs font-normal text-muted-foreground"
+                                            >· in force</span
+                                        >
+                                        <span
+                                            v-if="v.errorReason"
+                                            class="text-xs font-normal text-muted-foreground"
+                                            >· entered in error ({{
+                                                v.errorReason
+                                            }})</span
+                                        >
+                                    </p>
+                                    <p v-if="v.reference" class="break-words">
+                                        Reference: {{ v.reference }}
+                                    </p>
+                                    <p
+                                        v-if="v.issuedOn || v.expiresOn"
+                                        class="text-muted-foreground"
+                                    >
+                                        {{
+                                            [
+                                                v.issuedOn
+                                                    ? `Issued ${dateLabel(v.issuedOn)}`
+                                                    : null,
+                                                v.expiresOn
+                                                    ? `Expires ${dateLabel(v.expiresOn)}`
+                                                    : null,
+                                            ]
+                                                .filter(Boolean)
+                                                .join(' · ')
+                                        }}
+                                    </p>
+                                    <p v-if="v.note" class="break-words">
+                                        {{ v.note }}
+                                    </p>
+                                    <p class="text-xs text-muted-foreground">
+                                        Entered by {{ v.enteredBy }},
+                                        {{ when(v.enteredAt) }}
+                                    </p>
+                                    <ul
+                                        v-if="v.files.length"
+                                        class="flex flex-wrap gap-2"
+                                    >
+                                        <li v-for="f in v.files" :key="f.id">
+                                            <a
+                                                :href="`${base}/files/${f.id}`"
+                                                target="_blank"
+                                                rel="noopener"
+                                                class="inline-flex min-h-11 items-center rounded-md border border-input bg-card px-3 text-sm font-medium text-link hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                                                >{{ f.label }} ({{
+                                                    size(f.bytes)
+                                                }})</a
+                                            >
+                                        </li>
+                                    </ul>
+                                    <div v-if="!v.errorReason">
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            class="min-h-11 px-2 text-muted-foreground sm:min-h-9"
+                                            @click="openMistake(row, v)"
+                                            >Mark entered in error<span
+                                                class="sr-only"
+                                            >
+                                                , version
+                                                {{ v.version }}</span
+                                            ></Button
+                                        >
+                                    </div>
+                                </li>
+                            </ol>
+                        </div>
+                    </section>
+                </template>
+            </aside>
         </div>
 
         <!-- Add or renew -->
@@ -1038,11 +1311,8 @@ const unusedSuggestions = computed(() => {
             :open="sheet.open"
             @update:open="(v: boolean) => (sheet.open = v)"
         >
-            <SheetContent
-                class="w-full overflow-y-auto sm:max-w-md"
-                data-test="licence-sheet"
-            >
-                <SheetHeader>
+            <SheetContent :class="panelContent" data-test="licence-sheet">
+                <SheetHeader class="px-4 pt-5 pb-3">
                     <SheetTitle>{{
                         sheet.row
                             ? `Renew ${sheet.row.typeName}`
@@ -1054,118 +1324,177 @@ const unusedSuggestions = computed(() => {
                     >
                 </SheetHeader>
                 <form
-                    class="flex flex-col gap-4 px-4 pb-6"
+                    id="licence-form"
+                    :class="panelForm"
                     @submit.prevent="sendLicence"
                 >
                     <ErrorState
                         v-if="errors.compliance"
                         :message="errors.compliance"
                     />
-                    <div class="grid gap-1.5">
-                        <Label for="lic-type"
-                            ><span id="lic-type-label"
-                                >Licence type *</span
-                            ></Label
+                    <!-- The licence as it will be saved; it follows the form. -->
+                    <div
+                        :class="panelBand"
+                        aria-live="polite"
+                        data-test="licence-preview"
+                    >
+                        <p class="text-base font-semibold">
+                            {{ licencePreview.title }}
+                        </p>
+                        <p class="text-[12.5px] text-white/85">
+                            {{ licencePreview.line }}
+                        </p>
+                        <p
+                            v-if="licencePreview.chips.length"
+                            class="mt-1 flex flex-wrap gap-1.5"
                         >
-                        <OperationalSelect
-                            id="lic-type"
-                            v-model="sheet.typeId"
-                            labelledby="lic-type-label"
-                            trigger-class="max-lg:h-11"
-                            label="Licence type"
-                            placeholder="Choose"
-                            :options="typeOptions"
-                            :disabled="!!sheet.row"
-                            :invalid="!!errors.type_id"
-                        />
-                        <InputError :message="errors.type_id" />
+                            <span
+                                v-for="c in licencePreview.chips"
+                                :key="c"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                >{{ c }}</span
+                            >
+                        </p>
                     </div>
-                    <div class="grid gap-1.5">
-                        <Label for="lic-branch"
-                            ><span id="lic-branch-label"
-                                >Applies to *</span
-                            ></Label
+                    <section :class="panelGroup">
+                        <h3 class="text-sm font-semibold">Licence</h3>
+                        <div class="grid gap-1.5">
+                            <Label for="lic-type"
+                                ><span id="lic-type-label"
+                                    >Licence type *</span
+                                ></Label
+                            >
+                            <OperationalSelect
+                                id="lic-type"
+                                v-model="sheet.typeId"
+                                labelledby="lic-type-label"
+                                trigger-class="max-lg:h-11"
+                                label="Licence type"
+                                placeholder="Choose"
+                                :options="typeOptions"
+                                :disabled="!!sheet.row"
+                                :invalid="!!errors.type_id"
+                            />
+                            <InputError :message="errors.type_id" />
+                        </div>
+                        <div class="grid gap-1.5">
+                            <p id="lic-branch-label" :class="panelLabel">
+                                Applies to *
+                            </p>
+                            <PanelPills
+                                v-if="branchOptions.length <= 4"
+                                v-model="sheet.branch"
+                                :options="branchOptions"
+                                labelledby="lic-branch-label"
+                                :disabled="!!sheet.row"
+                            />
+                            <OperationalSelect
+                                v-else
+                                id="lic-branch"
+                                v-model="sheet.branch"
+                                labelledby="lic-branch-label"
+                                trigger-class="max-lg:h-11"
+                                label="Applies to"
+                                :options="branchOptions"
+                                :disabled="!!sheet.row"
+                                :invalid="!!errors.branch_id"
+                            />
+                            <InputError :message="errors.branch_id" />
+                        </div>
+                        <div class="grid gap-1.5">
+                            <Label for="lic-ref"
+                                >Licence number or reference</Label
+                            >
+                            <Input
+                                id="lic-ref"
+                                v-model="sheet.reference"
+                                class="max-lg:h-11"
+                                maxlength="120"
+                                :aria-invalid="!!errors.reference"
+                            />
+                            <InputError :message="errors.reference" />
+                        </div>
+                    </section>
+                    <section :class="panelGroup">
+                        <h3 class="text-sm font-semibold">Dates</h3>
+                        <div
+                            class="grid gap-3"
+                            :class="sheetType?.expires && 'sm:grid-cols-2'"
                         >
-                        <OperationalSelect
-                            id="lic-branch"
-                            v-model="sheet.branch"
-                            labelledby="lic-branch-label"
-                            trigger-class="max-lg:h-11"
-                            label="Applies to"
-                            :options="branchOptions"
-                            :disabled="!!sheet.row"
-                            :invalid="!!errors.branch_id"
-                        />
-                        <InputError :message="errors.branch_id" />
-                    </div>
-                    <div class="grid gap-1.5">
-                        <Label for="lic-ref">Licence number or reference</Label>
-                        <Input
-                            id="lic-ref"
-                            v-model="sheet.reference"
-                            class="max-lg:h-11"
-                            maxlength="120"
-                            :aria-invalid="!!errors.reference"
-                        />
-                        <InputError :message="errors.reference" />
-                    </div>
-                    <div class="grid gap-1.5">
-                        <Label for="lic-issued">Issue date</Label>
-                        <DateField
-                            id="lic-issued"
-                            v-model="sheet.issuedOn"
-                            :aria-invalid="
-                                errors.issued_on ? 'true' : undefined
-                            "
-                        />
-                        <InputError :message="errors.issued_on" />
-                    </div>
-                    <div v-if="sheetType?.expires" class="grid gap-1.5">
-                        <Label for="lic-expires">Expiry date *</Label>
-                        <DateField
-                            id="lic-expires"
-                            v-model="sheet.expiresOn"
-                            :aria-invalid="
-                                errors.expires_on ? 'true' : undefined
-                            "
-                        />
-                        <InputError :message="errors.expires_on" />
-                    </div>
-                    <div class="grid gap-1.5">
-                        <Label for="lic-note">Note (optional)</Label>
-                        <Input
-                            id="lic-note"
-                            v-model="sheet.note"
-                            class="max-lg:h-11"
-                            maxlength="300"
-                            :aria-invalid="!!errors.note"
-                        />
-                        <InputError :message="errors.note" />
-                    </div>
-                    <div class="grid gap-1.5">
-                        <FileChooseButton
-                            id="lic-file"
-                            ref="chooser"
-                            accept="application/pdf,image/jpeg,image/png"
-                            label="Add a scan or photo"
-                            :status="
-                                sheet.files.length
-                                    ? sheet.files.map((f) => f.name).join(', ')
-                                    : 'No file chosen'
-                            "
-                            status-id="lic-file-state"
-                            :disabled="sheet.files.length >= 3"
-                            @change="addFile"
-                        />
-                        <InputError :message="errors.files" />
-                    </div>
+                            <div class="grid gap-1.5">
+                                <Label for="lic-issued">Issue date</Label>
+                                <DateField
+                                    id="lic-issued"
+                                    v-model="sheet.issuedOn"
+                                    :aria-invalid="
+                                        errors.issued_on ? 'true' : undefined
+                                    "
+                                />
+                                <InputError :message="errors.issued_on" />
+                            </div>
+                            <div v-if="sheetType?.expires" class="grid gap-1.5">
+                                <Label for="lic-expires">Expiry date *</Label>
+                                <DateField
+                                    id="lic-expires"
+                                    v-model="sheet.expiresOn"
+                                    :aria-invalid="
+                                        errors.expires_on ? 'true' : undefined
+                                    "
+                                />
+                                <InputError :message="errors.expires_on" />
+                            </div>
+                        </div>
+                    </section>
+                    <section :class="panelGroup">
+                        <h3 class="text-sm font-semibold">Note and files</h3>
+                        <div class="grid gap-1.5">
+                            <Label for="lic-note">Note (optional)</Label>
+                            <Input
+                                id="lic-note"
+                                v-model="sheet.note"
+                                class="max-lg:h-11"
+                                maxlength="300"
+                                :aria-invalid="!!errors.note"
+                            />
+                            <InputError :message="errors.note" />
+                        </div>
+                        <div class="grid gap-1.5">
+                            <FileChooseButton
+                                id="lic-file"
+                                ref="chooser"
+                                accept="application/pdf,image/jpeg,image/png"
+                                label="Add a scan or photo"
+                                :status="
+                                    sheet.files.length
+                                        ? sheet.files
+                                              .map((f) => f.name)
+                                              .join(', ')
+                                        : 'No file chosen'
+                                "
+                                status-id="lic-file-state"
+                                :disabled="sheet.files.length >= 3"
+                                @change="addFile"
+                            />
+                            <InputError :message="errors.files" />
+                        </div>
+                    </section>
+                </form>
+                <div :class="panelFoot">
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        class="min-h-11 flex-1"
+                        @click="sheet.open = false"
+                        >Cancel</Button
+                    >
                     <Button
                         type="submit"
-                        class="min-h-11 lg:min-h-9"
+                        form="licence-form"
+                        class="min-h-11 flex-[2]"
                         :disabled="sheet.processing"
                         >Save licence</Button
                     >
-                </form>
+                </div>
             </SheetContent>
         </Sheet>
 
@@ -1174,11 +1503,8 @@ const unusedSuggestions = computed(() => {
             :open="mistake.open"
             @update:open="(v: boolean) => (mistake.open = v)"
         >
-            <SheetContent
-                class="w-full overflow-y-auto sm:max-w-md"
-                data-test="mistake-sheet"
-            >
-                <SheetHeader>
+            <SheetContent :class="panelContent" data-test="mistake-sheet">
+                <SheetHeader class="px-4 pt-5 pb-3">
                     <SheetTitle>Mark entered in error</SheetTitle>
                     <SheetDescription
                         >The entry stays in the history. The one before it
@@ -1186,38 +1512,57 @@ const unusedSuggestions = computed(() => {
                     >
                 </SheetHeader>
                 <form
-                    class="flex flex-col gap-4 px-4 pb-6"
+                    id="licence-mistake-form"
+                    :class="panelForm"
                     @submit.prevent="sendMistake"
                 >
                     <ErrorState
                         v-if="errors.compliance"
                         :message="errors.compliance"
                     />
-                    <div class="grid gap-1.5">
-                        <Label for="mistake-reason"
-                            ><span id="mistake-reason-label"
-                                >Reason *</span
-                            ></Label
-                        >
-                        <OperationalSelect
-                            id="mistake-reason"
-                            v-model="mistake.reason"
-                            labelledby="mistake-reason-label"
-                            trigger-class="max-lg:h-11"
-                            label="Reason"
-                            placeholder="Choose"
-                            :options="compliance.options.correctionReasons"
-                            :invalid="!!errors.reason"
-                        />
-                        <InputError :message="errors.reason" />
+                    <div
+                        v-if="mistake.row && mistake.version"
+                        :class="panelBand"
+                        data-test="mistake-preview"
+                    >
+                        <p class="text-base font-semibold">
+                            {{ mistake.row.typeName }} · version
+                            {{ mistake.version.version }}
+                        </p>
+                        <p class="text-[12.5px] text-white/85">
+                            {{ versionLine(mistake.row, mistake.version) }}
+                        </p>
                     </div>
+                    <section :class="panelGroup">
+                        <div class="grid gap-1.5">
+                            <p id="mistake-reason-label" :class="panelLabel">
+                                Reason *
+                            </p>
+                            <PanelPills
+                                v-model="mistake.reason"
+                                :options="compliance.options.correctionReasons"
+                                labelledby="mistake-reason-label"
+                            />
+                            <InputError :message="errors.reason" />
+                        </div>
+                    </section>
+                </form>
+                <div :class="panelFoot">
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        class="min-h-11 flex-1"
+                        @click="mistake.open = false"
+                        >Cancel</Button
+                    >
                     <Button
                         type="submit"
-                        class="min-h-11 lg:min-h-9"
-                        :disabled="mistake.processing"
+                        form="licence-mistake-form"
+                        class="min-h-11 flex-[2]"
+                        :disabled="mistake.processing || !mistake.reason"
                         >Mark entered in error</Button
                     >
-                </form>
+                </div>
             </SheetContent>
         </Sheet>
 
@@ -1226,11 +1571,8 @@ const unusedSuggestions = computed(() => {
             :open="typeSheet.open"
             @update:open="(v: boolean) => (typeSheet.open = v)"
         >
-            <SheetContent
-                class="w-full overflow-y-auto sm:max-w-md"
-                data-test="type-sheet"
-            >
-                <SheetHeader>
+            <SheetContent :class="panelContent" data-test="type-sheet">
+                <SheetHeader class="px-4 pt-5 pb-3">
                     <SheetTitle>{{
                         typeSheet.type
                             ? 'Edit licence type'
@@ -1244,64 +1586,89 @@ const unusedSuggestions = computed(() => {
                     >
                 </SheetHeader>
                 <form
-                    class="flex flex-col gap-4 px-4 pb-6"
+                    id="licence-type-form"
+                    :class="panelForm"
                     @submit.prevent="sendType"
                 >
                     <ErrorState
                         v-if="errors.compliance"
                         :message="errors.compliance"
                     />
-                    <div class="grid gap-1.5">
-                        <Label for="type-name">Name *</Label>
-                        <Input
-                            id="type-name"
-                            v-model="typeSheet.name"
-                            class="max-lg:h-11"
-                            maxlength="120"
-                            :aria-invalid="!!errors.name"
-                        />
-                        <InputError :message="errors.name" />
-                    </div>
-                    <div class="grid gap-1.5">
-                        <Label for="type-expires"
-                            ><span id="type-expires-label"
-                                >Does it expire? *</span
-                            ></Label
-                        >
-                        <OperationalSelect
-                            id="type-expires"
-                            v-model="typeSheet.expires"
-                            labelledby="type-expires-label"
-                            trigger-class="max-lg:h-11"
-                            label="Does it expire?"
-                            :options="yesNo"
-                            :invalid="!!errors.expires"
-                        />
-                        <InputError :message="errors.expires" />
-                    </div>
                     <div
-                        v-if="typeSheet.expires === 'yes'"
-                        class="grid gap-1.5"
+                        :class="panelBand"
+                        aria-live="polite"
+                        data-test="type-preview"
                     >
-                        <Label for="type-warn"
-                            >Warn this many days before *</Label
-                        >
-                        <Input
-                            id="type-warn"
-                            v-model="typeSheet.warn"
-                            inputmode="numeric"
-                            class="max-lg:h-11"
-                            :aria-invalid="!!errors.warn_from_days"
-                        />
-                        <InputError :message="errors.warn_from_days" />
+                        <p class="text-base font-semibold">
+                            {{ typeSheet.name.trim() || 'New licence type' }}
+                        </p>
+                        <p class="text-[12.5px] text-white/85">
+                            {{
+                                typeSheet.expires === 'yes'
+                                    ? typeSheet.warn.trim()
+                                        ? `Expires · reminder ${typeSheet.warn.trim()} days before`
+                                        : 'Expires · reminder days not typed yet'
+                                    : 'Does not expire'
+                            }}
+                        </p>
                     </div>
+                    <section :class="panelGroup">
+                        <div class="grid gap-1.5">
+                            <Label for="type-name">Name *</Label>
+                            <Input
+                                id="type-name"
+                                v-model="typeSheet.name"
+                                class="max-lg:h-11"
+                                maxlength="120"
+                                :aria-invalid="!!errors.name"
+                            />
+                            <InputError :message="errors.name" />
+                        </div>
+                        <div class="grid gap-1.5">
+                            <p id="type-expires-label" :class="panelLabel">
+                                Does it expire? *
+                            </p>
+                            <PanelPills
+                                v-model="typeSheet.expires"
+                                :options="yesNo"
+                                labelledby="type-expires-label"
+                            />
+                            <InputError :message="errors.expires" />
+                        </div>
+                        <div
+                            v-if="typeSheet.expires === 'yes'"
+                            class="grid gap-1.5"
+                        >
+                            <Label for="type-warn"
+                                >Warn this many days before *</Label
+                            >
+                            <Input
+                                id="type-warn"
+                                v-model="typeSheet.warn"
+                                inputmode="numeric"
+                                class="max-lg:h-11"
+                                :aria-invalid="!!errors.warn_from_days"
+                            />
+                            <InputError :message="errors.warn_from_days" />
+                        </div>
+                    </section>
+                </form>
+                <div :class="panelFoot">
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        class="min-h-11 flex-1"
+                        @click="typeSheet.open = false"
+                        >Cancel</Button
+                    >
                     <Button
                         type="submit"
-                        class="min-h-11 lg:min-h-9"
+                        form="licence-type-form"
+                        class="min-h-11 flex-[2]"
                         :disabled="typeSheet.processing"
                         >Save licence type</Button
                     >
-                </form>
+                </div>
             </SheetContent>
         </Sheet>
     </PageFrame>

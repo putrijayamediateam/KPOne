@@ -14,6 +14,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { openRow } from '@/composables/useRowLink';
 import { formatStatusLabel } from '@/lib/presentation';
 import type { PanelAdjustment, PanelAdjustmentClaim } from '@/types/billing';
 import { myr, toSen } from '@/types/billing';
@@ -287,6 +288,10 @@ const signed = (dir: string, value: number) =>
                             v-for="child in adjustment.supplementaryClaims"
                             :key="child.number"
                             class="flex flex-wrap items-center justify-between gap-2 py-2 tabular-nums"
+                            :class="
+                                child.url && 'cursor-pointer hover:bg-muted/40'
+                            "
+                            @click="openRow($event, child.url)"
                         >
                             <span
                                 >{{ child.number }} · supplementary to

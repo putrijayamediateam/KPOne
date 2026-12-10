@@ -137,6 +137,11 @@ test('TAB-COUNTS-1: the actual shared badge renders zero and omits an unavailabl
         ),
     )(
         (name) => {
+            // The shared sliding pill (owner, 7 Dec 2026) is decoration only; it renders nothing here.
+            if (name === '@/components/ui/sliding-pill/SlidingPill.vue') {
+                return { default: { render: () => null } };
+            }
+
             assert.equal(name, 'vue');
 
             return Vue;

@@ -3,7 +3,7 @@ import { Head } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import BillToRecipient from '@/components/billing/BillToRecipient.vue';
 import OfficialDocument from '@/components/billing/OfficialDocument.vue';
-import type { BillingPage, Receipt } from '@/types/billing';
+import type { BillingPage, IssuedCopy, Receipt } from '@/types/billing';
 import { myr } from '@/types/billing';
 import type { BillToRecipientData } from '@/types/billTo';
 import type { PrintLetterhead } from '@/types/letterhead';
@@ -27,6 +27,10 @@ const props = defineProps<{
         backLabel: string;
         /** PCA-1: an earlier invoice copy of a Panel patient, for reading only. */
         viewOnly?: boolean;
+        /** Page review 36: this copy's document, the way back and every issued copy of the visit, for IssuedCopyLayout. */
+        documentId?: string;
+        from?: 'billing' | 'payments' | 'invoice' | 'history';
+        copies?: IssuedCopy[];
     } | null;
 }>();
 const labelText = computed(() => {
@@ -52,48 +56,12 @@ const addressLines = computed(() =>
             .join(', '),
     ].filter((line): line is string => !!line),
 );
-const print = () => window.print();
 </script>
 <template>
     <Head :title="receipt ? 'Receipt' : 'Invoice'" />
     <main
-        class="document-print mx-auto max-w-3xl min-w-0 p-4 text-sm sm:p-8 print:bg-white print:text-black"
+        class="document-print mx-auto w-full max-w-3xl min-w-0 rounded-md bg-white p-4 text-sm text-black shadow-card max-lg:order-3 sm:p-8 print:rounded-none print:bg-white print:text-black print:shadow-none"
     >
-        <div
-            class="mb-4 flex flex-wrap items-center gap-3 print:hidden"
-            data-testid="print-toolbar"
-        >
-            <button
-                v-if="!issued?.viewOnly"
-                class="rounded border px-3 py-2"
-                @click="print"
-            >
-                Print {{ receipt ? 'receipt' : 'invoice' }}
-            </button>
-            <a
-                v-if="issued"
-                :href="issued.backUrl"
-                class="rounded px-3 py-2 underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                >{{ issued.backLabel }}</a
-            >
-            <p
-                v-if="issued?.viewOnly"
-                class="text-xs text-muted-foreground"
-                data-testid="view-only-note"
-            >
-                Viewing the last recorded print (version
-                {{ issued.version }}). This invoice is not printed again for a
-                Panel patient.
-            </p>
-            <p v-else-if="issued" class="text-xs text-muted-foreground">
-                This print was recorded as
-                {{ issued.recordedLabel.toUpperCase() }} (version
-                {{ issued.version }}){{
-                    issued.printedByYou ? ' by you' : ''
-                }}
-                at {{ issued.printedAt }} (branch time).
-            </p>
-        </div>
         <p
             v-if="issued?.viewOnly"
             class="hidden text-center text-lg font-bold print:block"

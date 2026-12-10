@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
+import { openRow } from '@/composables/useRowLink';
 
 // Clean Look CA Supervisor home: the "Approvals on your desk" card, drawn beside the hero like the demo. It only links to each source's
 // own desk; nothing is decided here.
@@ -76,7 +77,10 @@ const RC = 2 * Math.PI * 34;
         </div>
         <ul v-if="desk.sources.length" class="scards-list">
             <li v-for="s in desk.sources" :key="s.label + s.area">
-                <div class="scards-row">
+                <div
+                    class="scards-row cursor-pointer hover:bg-muted/40"
+                    @click="openRow($event, s.href)"
+                >
                     <span class="scards-col2">
                         <strong>{{ s.label }}</strong>
                         <span class="space-muted"

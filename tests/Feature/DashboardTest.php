@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class DashboardTest extends TestCase
@@ -17,18 +16,12 @@ class DashboardTest extends TestCase
         $response->assertRedirect(route('login'));
     }
 
-    public function test_authenticated_users_can_visit_the_dashboard()
+    public function test_the_old_dashboard_address_sends_someone_without_clinic_management_pages_home()
     {
+        // Page review (owner, 8 Dec 2026): the old Clinic Management copy (Dashboard.vue) was removed; /dashboard only redirects.
         $user = $this->grantPermissions(User::factory()->create(), 'dashboard.view.own');
         $this->actingAs($user);
 
-        $response = $this->get(route('dashboard'));
-        $response->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->component('Dashboard')
-            ->has('summary.organisation')
-            ->has('summary.activeBranch')
-            ->missing('summary.availableBranches')
-            ->missing('summary.visibleStaff')
-            ->missing('summary.accessScope'));
+        $this->get(route('dashboard'))->assertRedirectToRoute('my-day');
     }
 }

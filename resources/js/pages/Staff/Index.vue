@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { Check, ChevronRight, Plus, Search, X } from '@lucide/vue';
+import { ChevronRight, Plus, Search } from '@lucide/vue';
 import { computed, nextTick, reactive, ref, watch } from 'vue';
+import StaffAccessTabs from '@/components/staff/StaffAccessTabs.vue';
 import { Button } from '@/components/ui/button';
 import {
     Card,
@@ -15,6 +16,7 @@ import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
 import { StatusBadge } from '@/components/ui/status';
+import { OperationalTabs } from '@/components/ui/tabs';
 import { formatAuditEventLabel, formatRoleLabel } from '@/lib/displayLabels';
 import { formatDate, formatDateTime } from '@/lib/presentation';
 import type {
@@ -177,6 +179,29 @@ const applyFilters = () =>
         preserveScroll: true,
         replace: true,
     });
+// Page review 139: filters apply as soon as they change; the search waits until typing pauses (Enter applies at once).
+// Clear all sends one request itself, so the watchers skip the changes it makes.
+let clearing = false;
+watch(
+    () => [form.status, form.role, form.branch, form.department],
+    () => !clearing && applyFilters(),
+);
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+watch(
+    () => form.search,
+    () => {
+        clearTimeout(searchTimer);
+
+        if (clearing) {
+            return;
+        }
+
+        searchTimer = setTimeout(applyFilters, 400);
+    },
+);
+const hasFilters = computed(() =>
+    Object.values(form).some((value) => value !== ''),
+);
 const clearFilters = () => {
     Object.assign(form, {
         search: '',
@@ -185,8 +210,23 @@ const clearFilters = () => {
         role: '',
         status: '',
     });
+    clearing = true;
     applyFilters();
+    void nextTick(() => (clearing = false));
 };
+
+// Page review 139 (layout C): the helpful info column can be hidden; the person's details sit under section tabs.
+const showPanel = ref(true);
+// Recent access changes is the helpful column; people who may not read the audit log get none (null from the server).
+const hasHelpfulInfo = computed(
+    () => !!props.selectedDetail && props.selectedDetail.recentAudit !== null,
+);
+const detailTab = ref('roles');
+const detailTabs = computed(() => [
+    { value: 'roles', label: 'Roles and branches' },
+    { value: 'employment', label: 'Employment' },
+    ...(props.selectedDetail ? [{ value: 'signin', label: 'Sign-in' }] : []),
+]);
 
 // Stage 3: master-detail like the demo. The selected person is built from the rows already on this page.
 const selectedId = ref<number | null>(props.staff.data[0]?.id ?? null);
@@ -231,17 +271,6 @@ watch(selectedId, (id) => {
         });
     }
 });
-// The demo's Rules card: the staff-authority rules the server already enforces (AGENTS.md).
-const rules = [
-    'Nobody can change their own roles, branches or status.',
-    'You can only give a role whose rights you hold yourself.',
-    'Every active staff member keeps exactly one primary branch.',
-    'Only a Director can change a Director.',
-];
-// All roles the filter lists, plus any role this person holds that the list omits.
-const allRoles = (member: StaffSummary) => [
-    ...new Set([...props.filterOptions.roles, ...member.roles]),
-];
 const profileHref = (member: StaffSummary) => `/staff/${member.id}`;
 const initials = (name: string) =>
     name
@@ -257,18 +286,6 @@ const summaryLine = (member: StaffSummary) =>
     ]
         .filter(Boolean)
         .join(' · ');
-const roleChips = computed(() => [
-    { value: '', label: 'All' },
-    ...props.filterOptions.roles.map((role) => ({
-        value: role,
-        label: formatRoleLabel(role),
-    })),
-]);
-const pickRole = (role: string) => {
-    form.role = role;
-    applyFilters();
-};
-
 // The paginator sends labels as HTML entities (sometimes escaped twice); show arrows, never the raw entity text.
 const pageLabel = (label: string) =>
     label
@@ -278,12 +295,11 @@ const pageLabel = (label: string) =>
 </script>
 
 <template>
-    <Head title="Staff directory" />
+    <Head title="Staff & access" />
     <PageFrame>
-        <PageHeader
-            title="Staff directory"
-            description="Operational identities and access within your authorised scope."
-        >
+        <!-- Page review 139 (owner, 8 Dec 2026, layout C): the Staff & access hub. The branch shows under the title
+             (PageHeader); one Create staff button; the helpful info column can be hidden. -->
+        <PageHeader title="Staff & access">
             <template v-if="canCreate" #actions>
                 <Button as-child
                     ><Link href="/staff/create"
@@ -292,6 +308,22 @@ const pageLabel = (label: string) =>
                 >
             </template>
         </PageHeader>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <StaffAccessTabs current="staff" />
+            <Button
+                v-if="hasHelpfulInfo"
+                type="button"
+                variant="ghost"
+                class="rounded-full bg-muted px-4 text-[13px] max-xl:hidden"
+                :aria-expanded="showPanel ? 'true' : 'false'"
+                aria-controls="staff-helpful-info"
+                data-test="staff-helpful-toggle"
+                @click="showPanel = !showPanel"
+                >{{
+                    showPanel ? 'Hide helpful info' : 'Show helpful info'
+                }}</Button
+            >
+        </div>
 
         <Card
             v-if="accountRequests && accountRequests.length"
@@ -312,7 +344,7 @@ const pageLabel = (label: string) =>
                     <li
                         v-for="request in accountRequests"
                         :key="request.id"
-                        class="flex flex-col gap-2 rounded-lg border p-3 text-sm sm:flex-row sm:items-center sm:justify-between"
+                        class="flex flex-col gap-2 rounded-xl bg-muted/50 p-3 text-sm sm:flex-row sm:items-center sm:justify-between"
                     >
                         <div class="flex min-w-0 flex-col">
                             <span class="font-medium break-words">{{
@@ -374,7 +406,7 @@ const pageLabel = (label: string) =>
                     <li
                         v-for="request in locumSignIns.requests"
                         :key="request.id"
-                        class="flex flex-col gap-3 rounded-lg border p-3 text-sm lg:flex-row lg:items-end lg:justify-between"
+                        class="flex flex-col gap-3 rounded-xl bg-muted/50 p-3 text-sm lg:flex-row lg:items-end lg:justify-between"
                     >
                         <div class="flex min-w-0 flex-col">
                             <span class="font-medium break-words">{{
@@ -429,24 +461,27 @@ const pageLabel = (label: string) =>
         />
 
         <div
-            class="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(300px,340px)_minmax(0,1fr)_minmax(260px,300px)]"
+            class="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(300px,360px)_minmax(0,1fr)]"
+            :class="
+                hasHelpfulInfo && showPanel
+                    ? 'xl:grid-cols-[minmax(280px,320px)_minmax(0,1fr)_minmax(250px,290px)] 2xl:grid-cols-[minmax(300px,360px)_minmax(0,1fr)_minmax(270px,320px)]'
+                    : ''
+            "
             data-test="staff-master-detail"
         >
             <section
-                class="flex min-w-0 flex-col gap-3 rounded-[14px] bg-card p-3 shadow-card"
+                class="flex min-w-0 flex-col gap-4 rounded-2xl bg-card p-4 shadow-card sm:p-5 dark:ring-1 dark:ring-white/5"
                 aria-labelledby="staff-list-title"
             >
-                <div class="flex items-center justify-between px-2 pt-1">
+                <div class="flex items-baseline justify-between gap-3">
                     <h2
                         id="staff-list-title"
                         class="text-[17px] font-semibold tracking-[-0.01em]"
                     >
                         Staff
                     </h2>
-                    <span
-                        class="text-[12.5px] text-muted-foreground tabular-nums"
-                        >{{ staff.data.length }} shown of
-                        {{ staff.total }}</span
+                    <span class="text-[13px] text-muted-foreground tabular-nums"
+                        >{{ staff.total }} in all</span
                     >
                 </div>
                 <form
@@ -456,110 +491,96 @@ const pageLabel = (label: string) =>
                     <label class="relative">
                         <span class="sr-only">Search</span
                         ><Search
-                            class="absolute top-3 left-3 size-4 text-muted-foreground lg:top-2.5"
+                            class="absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground"
+                            aria-hidden="true"
                         />
                         <input
                             v-model="form.search"
-                            class="h-11 w-full rounded-[10px] border border-input bg-field-fill pr-3 pl-9 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/20 lg:h-9"
+                            type="search"
+                            class="h-11 w-full rounded-full border border-input bg-field-fill pr-4 pl-10 text-[14px] outline-none focus:border-ring focus:ring-2 focus:ring-ring/30"
                             placeholder="Name, email, staff number"
+                            data-test="staff-search"
                         />
                     </label>
                     <div
-                        class="flex flex-wrap gap-1.5"
-                        role="group"
-                        aria-label="Role"
-                        data-test="staff-role-chips"
+                        class="grid grid-cols-2 gap-3"
+                        data-test="staff-filters"
                     >
-                        <button
-                            v-for="chip in roleChips"
-                            :key="chip.value"
-                            type="button"
-                            :aria-pressed="form.role === chip.value"
-                            class="rounded-full px-3 py-1.5 text-[12.5px] transition-colors max-lg:min-h-11"
-                            :class="
-                                form.role === chip.value
-                                    ? 'bg-card font-semibold text-foreground shadow-card ring-1 ring-input'
-                                    : 'bg-muted text-foreground hover:bg-accent'
-                            "
-                            @click="pickRole(chip.value)"
-                        >
-                            {{ chip.label }}
-                        </button>
+                        <OperationalSelect
+                            id="staff-filter-status"
+                            v-model="form.status"
+                            label="Status"
+                            :options="statusOptions"
+                        />
+                        <OperationalSelect
+                            id="staff-filter-role"
+                            v-model="form.role"
+                            label="Role"
+                            :options="roleOptions"
+                        />
+                        <OperationalSelect
+                            id="staff-filter-branch"
+                            v-model="form.branch"
+                            label="Branch"
+                            :options="branchOptions"
+                        />
+                        <OperationalSelect
+                            id="staff-filter-department"
+                            v-model="form.department"
+                            label="Department"
+                            :options="departmentOptions"
+                        />
                     </div>
-                    <details class="group/more" data-test="staff-more-filters">
-                        <summary
-                            class="flex min-h-11 cursor-pointer items-center text-[12.5px] font-medium text-muted-foreground lg:min-h-8"
+                    <p
+                        class="flex flex-wrap items-center gap-x-2 text-[13px] text-muted-foreground"
+                        data-test="staff-showing"
+                    >
+                        <span class="tabular-nums"
+                            >Showing {{ staff.data.length }} of
+                            {{ staff.total }}</span
                         >
-                            More filters
-                        </summary>
-                        <div
-                            class="mt-2 grid gap-3 sm:grid-cols-2 xl:grid-cols-1"
-                        >
-                            <OperationalSelect
-                                id="staff-filter-branch"
-                                v-model="form.branch"
-                                label="Branch"
-                                :options="branchOptions"
-                            />
-                            <OperationalSelect
-                                id="staff-filter-department"
-                                v-model="form.department"
-                                label="Department"
-                                :options="departmentOptions"
-                            />
-                            <OperationalSelect
-                                id="staff-filter-role"
-                                v-model="form.role"
-                                label="Role"
-                                :options="roleOptions"
-                            />
-                            <OperationalSelect
-                                id="staff-filter-status"
-                                v-model="form.status"
-                                label="Status"
-                                :options="statusOptions"
-                            />
-                        </div>
-                    </details>
-                    <div class="flex gap-2">
-                        <Button size="sm" type="submit" variant="outline"
-                            >Apply</Button
-                        >
-                        <Button
-                            size="sm"
-                            type="button"
-                            variant="outline"
-                            aria-label="Clear filters"
-                            @click="clearFilters"
-                            ><X class="size-4"
-                        /></Button>
-                    </div>
+                        <template v-if="hasFilters">
+                            <span aria-hidden="true">·</span>
+                            <button
+                                type="button"
+                                class="inline-flex min-h-11 items-center font-medium text-link hover:underline lg:min-h-0"
+                                @click="clearFilters"
+                            >
+                                Clear all
+                            </button>
+                        </template>
+                    </p>
                 </form>
-
-                <ul class="flex flex-col gap-0.5" data-test="staff-list">
+                <ul class="flex flex-col gap-1" data-test="staff-list">
                     <li v-for="member in staff.data" :key="member.id">
                         <button
                             type="button"
                             :aria-pressed="selected?.id === member.id"
-                            class="flex min-h-12 w-full items-center gap-3 rounded-[14px] px-2 py-1.5 text-left transition-colors hover:bg-accent"
-                            :class="
-                                selected?.id === member.id &&
-                                'bg-accent shadow-[inset_3px_0_0_0_var(--accent-blue)]'
-                            "
+                            class="flex min-h-14 w-full items-center gap-3 rounded-2xl px-3 py-2 text-left transition-colors hover:bg-muted"
+                            :class="selected?.id === member.id && 'row-chosen'"
                             @click="pick(member.id)"
                         >
                             <span
-                                class="flex size-9 flex-none items-center justify-center rounded-full bg-muted text-[12.5px] font-semibold"
+                                class="flex size-10 flex-none items-center justify-center rounded-full bg-muted text-[13px] font-semibold"
+                                :class="
+                                    selected?.id === member.id &&
+                                    'bg-primary text-primary-foreground'
+                                "
                                 aria-hidden="true"
                                 >{{ initials(member.name) }}</span
                             >
                             <span class="min-w-0 flex-1">
                                 <span
-                                    class="block truncate text-sm font-medium"
+                                    class="block truncate text-[14.5px]"
+                                    :class="
+                                        selected?.id === member.id
+                                            ? 'font-semibold'
+                                            : 'font-medium'
+                                    "
                                     >{{ member.name }}</span
                                 >
                                 <span
-                                    class="block truncate text-[12.5px] text-muted-foreground"
+                                    class="block truncate text-[13px] text-muted-foreground"
                                     >{{ summaryLine(member) }}</span
                                 >
                             </span>
@@ -578,13 +599,12 @@ const pageLabel = (label: string) =>
                         No staff accounts match the current filters.
                     </li>
                 </ul>
-
                 <div
                     v-if="staff.last_page > 1"
-                    class="flex flex-wrap items-center justify-between gap-2 border-t px-2 pt-3"
+                    class="flex flex-wrap items-center justify-between gap-2 border-t pt-3"
                 >
-                    <span class="text-[12.5px] text-muted-foreground"
-                        >Showing {{ staff.from }}–{{ staff.to }} of
+                    <span class="text-[13px] text-muted-foreground"
+                        >{{ staff.from }}–{{ staff.to }} of
                         {{ staff.total }}</span
                     >
                     <div class="flex flex-wrap gap-1">
@@ -593,6 +613,7 @@ const pageLabel = (label: string) =>
                                 v-if="link.url"
                                 size="sm"
                                 :variant="link.active ? 'default' : 'outline'"
+                                class="rounded-full"
                                 as-child
                                 ><Link
                                     :href="link.url"
@@ -605,302 +626,350 @@ const pageLabel = (label: string) =>
                                 v-else
                                 size="sm"
                                 variant="outline"
+                                class="rounded-full"
                                 disabled
                                 >{{ pageLabel(link.label) }}</Button
                             >
                         </template>
                     </div>
                 </div>
-                <Button
-                    v-if="canCreate"
-                    variant="secondary"
-                    class="mt-1 min-h-11 w-full rounded-[12px] text-sm lg:min-h-10"
-                    as-child
-                    ><Link href="/staff/create">+ Add staff</Link></Button
-                >
             </section>
-
             <div
                 v-if="selected"
-                class="flex min-w-0 flex-col gap-4"
+                class="flex min-w-0 flex-col gap-5"
                 data-test="staff-detail"
                 aria-live="polite"
             >
+                <!-- The blue top card: the person and their key figures; Open profile is the main step. -->
                 <section
-                    class="flex flex-wrap items-center gap-4 rounded-[14px] bg-card p-5 shadow-card"
+                    class="flex flex-col gap-5 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-5 shadow-card sm:p-6 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.28),rgba(10,132,255,0.08))] dark:ring-1 dark:ring-white/5"
+                    data-test="staff-record-card"
                 >
-                    <span
-                        class="flex size-14 flex-none items-center justify-center rounded-full bg-primary text-lg font-semibold text-primary-foreground"
-                        aria-hidden="true"
-                        >{{ initials(selected.name) }}</span
+                    <div class="flex flex-wrap items-center gap-4">
+                        <span
+                            class="flex size-14 flex-none items-center justify-center rounded-full bg-primary text-lg font-semibold text-primary-foreground"
+                            aria-hidden="true"
+                            >{{ initials(selected.name) }}</span
+                        >
+                        <div class="min-w-[200px] flex-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h2
+                                    class="text-[22px] font-semibold tracking-[-0.02em] [overflow-wrap:anywhere]"
+                                >
+                                    {{ selected.name }}
+                                </h2>
+                                <StatusBadge
+                                    :status="
+                                        selected.isActive
+                                            ? 'active'
+                                            : 'inactive'
+                                    "
+                                    :tone="
+                                        selected.isActive
+                                            ? 'success'
+                                            : 'neutral'
+                                    "
+                                    :label="
+                                        selected.isActive
+                                            ? 'Active'
+                                            : 'Inactive'
+                                    "
+                                />
+                            </div>
+                            <p
+                                class="mt-0.5 text-[13.5px] [overflow-wrap:anywhere] text-muted-foreground"
+                            >
+                                {{ selected.email
+                                }}<template v-if="selected.staffNumber">
+                                    · {{ selected.staffNumber }}</template
+                                >
+                            </p>
+                        </div>
+                        <Button as-child class="rounded-full max-lg:min-h-11"
+                            ><Link :href="profileHref(selected)"
+                                >Open profile
+                                <ChevronRight class="size-4" /><span
+                                    class="sr-only"
+                                    >: {{ selected.name }}</span
+                                ></Link
+                            ></Button
+                        >
+                    </div>
+                    <dl
+                        class="grid grid-cols-3 gap-3"
+                        data-test="staff-record-tiles"
                     >
-                    <div class="min-w-[200px] flex-1">
-                        <h2
-                            class="text-[22px] font-semibold tracking-[-0.02em] [overflow-wrap:anywhere]"
-                        >
-                            <Link
-                                :href="profileHref(selected)"
-                                class="hover:text-link hover:underline"
-                                >{{ selected.name }}</Link
+                        <div class="rounded-2xl bg-card/70 px-4 py-3">
+                            <dd class="text-[22px] font-semibold tabular-nums">
+                                {{ selected.roles.length }}
+                            </dd>
+                            <dt class="text-[13px] text-muted-foreground">
+                                {{
+                                    selected.roles.length === 1
+                                        ? 'Role'
+                                        : 'Roles'
+                                }}
+                            </dt>
+                        </div>
+                        <div class="rounded-2xl bg-card/70 px-4 py-3">
+                            <dd class="text-[22px] font-semibold tabular-nums">
+                                {{ selected.currentAssignments.length }}
+                            </dd>
+                            <dt class="text-[13px] text-muted-foreground">
+                                {{
+                                    selected.currentAssignments.length === 1
+                                        ? 'Branch'
+                                        : 'Branches'
+                                }}
+                            </dt>
+                        </div>
+                        <div class="rounded-2xl bg-card/70 px-4 py-3">
+                            <dd
+                                class="text-[17px] leading-[33px] font-semibold"
                             >
-                        </h2>
-                        <p
-                            class="text-[13px] [overflow-wrap:anywhere] text-muted-foreground"
-                        >
-                            {{ selected.email
-                            }}<template v-if="selected.staffNumber">
-                                · {{ selected.staffNumber }}</template
-                            ><template v-if="detail?.createdAt">
-                                · Staff since
-                                {{ formatDate(detail.createdAt) }}</template
+                                {{
+                                    detail?.createdAt
+                                        ? formatDate(detail.createdAt)
+                                        : '—'
+                                }}
+                            </dd>
+                            <dt class="text-[13px] text-muted-foreground">
+                                Staff since
+                            </dt>
+                        </div>
+                    </dl>
+                </section>
+                <section
+                    class="flex flex-col gap-4 rounded-2xl bg-card p-5 shadow-card sm:p-6 dark:ring-1 dark:ring-white/5"
+                    data-test="staff-detail-sections"
+                >
+                    <OperationalTabs
+                        v-model="detailTab"
+                        :tabs="detailTabs"
+                        label="Staff details"
+                        variant="pill"
+                    />
+                    <div
+                        v-show="detailTab === 'roles'"
+                        role="tabpanel"
+                        aria-label="Roles and branches"
+                        class="flex flex-col gap-5"
+                    >
+                        <div>
+                            <h3 class="mb-2.5 text-[15px] font-semibold">
+                                Roles held
+                            </h3>
+                            <ul
+                                v-if="selected.roles.length"
+                                class="flex flex-wrap gap-2"
+                                aria-label="Roles held"
                             >
+                                <li
+                                    v-for="role in selected.roles"
+                                    :key="role"
+                                    class="inline-flex min-h-9 items-center rounded-full bg-[rgba(0,122,255,0.10)] px-4 text-[14px] font-medium text-[#0062cc] dark:bg-[rgba(10,132,255,0.2)] dark:text-[#64b5ff]"
+                                >
+                                    {{ formatRoleLabel(role) }}
+                                </li>
+                            </ul>
+                            <p v-else class="text-[14px] text-warning">
+                                No roles
+                            </p>
+                        </div>
+                        <div>
+                            <div
+                                class="mb-1 flex items-center justify-between gap-3"
+                            >
+                                <h3 class="text-[15px] font-semibold">
+                                    Branches
+                                </h3>
+                                <Link
+                                    v-if="canCreate"
+                                    :href="profileHref(selected)"
+                                    class="inline-flex min-h-11 items-center text-[13.5px] font-medium text-link hover:underline lg:min-h-8"
+                                    >+ Add assignment</Link
+                                >
+                            </div>
+                            <ul
+                                v-if="selected.currentAssignments.length"
+                                class="divide-y"
+                            >
+                                <li
+                                    v-for="assignment in selected.currentAssignments"
+                                    :key="assignment.id"
+                                    class="flex min-h-14 items-center gap-3 py-2.5"
+                                >
+                                    <span class="min-w-0 flex-1">
+                                        <span
+                                            class="block text-[14.5px] font-medium"
+                                            >{{ assignment.branch.name }}</span
+                                        >
+                                        <span
+                                            class="text-[13px] text-muted-foreground"
+                                            >From
+                                            {{ formatDate(assignment.validFrom)
+                                            }}{{
+                                                assignment.validUntil
+                                                    ? ` to ${formatDate(assignment.validUntil)}`
+                                                    : ', no end date'
+                                            }}</span
+                                        >
+                                    </span>
+                                    <StatusBadge
+                                        v-if="assignment.isPrimary"
+                                        status="primary"
+                                        tone="success"
+                                        label="Primary"
+                                    />
+                                    <StatusBadge
+                                        v-else
+                                        status="extra"
+                                        tone="neutral"
+                                        label="Extra"
+                                    />
+                                </li>
+                            </ul>
+                            <p v-else class="pt-2 text-[14px] text-warning">
+                                No current assignment
+                            </p>
+                        </div>
+                        <p class="text-[13px] text-muted-foreground">
+                            Roles and branches are changed on the person's page.
                         </p>
                     </div>
-                    <StatusBadge
-                        :status="selected.isActive ? 'active' : 'inactive'"
-                        :tone="selected.isActive ? 'success' : 'neutral'"
-                        :label="selected.isActive ? 'Active' : 'Inactive'"
-                    />
-                    <Button
-                        variant="outline"
-                        size="icon"
-                        as-child
-                        class="max-lg:size-11"
-                        ><Link :href="profileHref(selected)"
-                            ><ChevronRight class="size-4" /><span
-                                class="sr-only"
-                                >Open {{ selected.name }}</span
-                            ></Link
-                        ></Button
+                    <div
+                        v-show="detailTab === 'employment'"
+                        role="tabpanel"
+                        aria-label="Employment"
+                        class="divide-y"
                     >
-                </section>
-
-                <section
-                    class="flex flex-col gap-3 rounded-[14px] bg-card p-5 shadow-card"
-                >
-                    <h3 class="text-[17px] font-semibold">Roles</h3>
-                    <ul
-                        class="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-2"
-                        aria-label="Roles held"
+                        <div
+                            class="flex min-h-13 items-center justify-between gap-3 py-2 text-[14.5px]"
+                        >
+                            <span class="text-muted-foreground"
+                                >Department</span
+                            >
+                            <span class="text-right font-medium">{{
+                                selected.department ?? 'Not assigned'
+                            }}</span>
+                        </div>
+                        <div
+                            class="flex min-h-13 items-center justify-between gap-3 py-2 text-[14.5px]"
+                        >
+                            <span class="text-muted-foreground">Job title</span>
+                            <span class="text-right font-medium">{{
+                                selected.jobTitle ?? 'No job title'
+                            }}</span>
+                        </div>
+                    </div>
+                    <div
+                        v-if="detail"
+                        v-show="detailTab === 'signin'"
+                        role="tabpanel"
+                        aria-label="Sign-in"
+                        class="divide-y"
+                        data-test="staff-signin"
                     >
-                        <li
-                            v-for="role in allRoles(selected)"
-                            :key="role"
-                            class="flex min-h-11 items-center gap-2.5 rounded-[12px] border px-3 text-sm"
-                            :class="
-                                selected.roles.includes(role)
-                                    ? 'bg-muted font-medium'
-                                    : 'text-foreground'
-                            "
+                        <div
+                            class="flex min-h-14 items-center justify-between gap-3 py-2 text-[14.5px]"
                         >
                             <span
-                                class="flex size-[18px] flex-none items-center justify-center rounded-[5px] border"
-                                :class="
-                                    selected.roles.includes(role)
-                                        ? 'border-primary bg-primary text-primary-foreground'
-                                        : 'border-input'
-                                "
-                                aria-hidden="true"
-                                ><Check
-                                    v-if="selected.roles.includes(role)"
-                                    class="size-3"
-                            /></span>
-                            <span class="min-w-0 leading-tight">{{
-                                formatRoleLabel(role)
+                                ><span class="block">Google</span
+                                ><span class="text-[13px] text-muted-foreground"
+                                    >Only an existing active account can sign
+                                    in</span
+                                ></span
+                            >
+                            <span class="text-right font-medium">{{
+                                detail.signInConfiguration === 'google_linked'
+                                    ? 'Linked'
+                                    : detail.signInConfiguration ===
+                                        'google_awaiting_first_sign_in'
+                                      ? 'Awaiting first sign-in'
+                                      : 'Not linked'
                             }}</span>
-                            <span class="sr-only">{{
-                                selected.roles.includes(role)
-                                    ? 'held'
-                                    : 'not held'
+                        </div>
+                        <div
+                            class="flex min-h-14 items-center justify-between gap-3 py-2 text-[14.5px]"
+                        >
+                            <span
+                                ><span class="block">Password</span
+                                ><span class="text-[13px] text-muted-foreground"
+                                    >Set by the person; never shown</span
+                                ></span
+                            >
+                            <span class="text-right font-medium">{{
+                                detail.signInConfiguration === 'password'
+                                    ? 'Set'
+                                    : '—'
                             }}</span>
-                        </li>
-                    </ul>
-                    <p class="text-[12.5px] text-muted-foreground">
-                        View only: these boxes show the roles held and cannot be
-                        ticked. Roles are changed on the person's page, where
-                        the existing checks apply (no self-escalation, and a
-                        role you do not hold yourself cannot be given).
-                    </p>
-                </section>
-
-                <section
-                    class="flex flex-col gap-1 rounded-[14px] bg-card p-5 shadow-card"
-                >
-                    <div class="flex items-center justify-between gap-3">
-                        <h3 class="text-[17px] font-semibold">Branches</h3>
-                        <Link
-                            v-if="canCreate"
-                            :href="profileHref(selected)"
-                            class="inline-flex min-h-11 items-center text-[13px] font-medium lg:min-h-8"
-                            >+ Add assignment</Link
-                        >
-                    </div>
-                    <p class="text-[12.5px] text-muted-foreground">
-                        Current effective assignments shown
-                    </p>
-                    <ul v-if="selected.currentAssignments.length">
-                        <li
-                            v-for="assignment in selected.currentAssignments"
-                            :key="assignment.id"
-                            class="flex min-h-13 items-center gap-3 border-b py-2 last:border-b-0"
-                        >
-                            <span class="min-w-0 flex-1">
-                                <span class="block text-sm font-medium">{{
-                                    assignment.branch.name
-                                }}</span>
-                                <span
-                                    class="text-[12.5px] text-muted-foreground"
-                                    >From {{ formatDate(assignment.validFrom)
-                                    }}{{
-                                        assignment.validUntil
-                                            ? ` to ${formatDate(assignment.validUntil)}`
-                                            : ', no end date'
-                                    }}</span
-                                >
-                            </span>
-                            <StatusBadge
-                                v-if="assignment.isPrimary"
-                                status="primary"
-                                tone="success"
-                                label="Primary"
-                            />
-                            <StatusBadge
-                                v-else
-                                status="extra"
-                                tone="neutral"
-                                label="Extra"
-                            />
-                        </li>
-                    </ul>
-                    <p v-else class="pt-2 text-[13px] text-warning">
-                        No current assignment
-                    </p>
-                </section>
-
-                <section
-                    class="flex flex-col gap-1 rounded-[14px] bg-card p-5 shadow-card"
-                >
-                    <h3 class="text-[17px] font-semibold">Employment</h3>
-                    <div
-                        class="flex min-h-12 items-center justify-between gap-3 border-b text-sm"
-                    >
-                        <span class="text-muted-foreground">Department</span>
-                        <span class="font-medium">{{
-                            selected.department ?? 'Not assigned'
-                        }}</span>
-                    </div>
-                    <div
-                        class="flex min-h-12 items-center justify-between gap-3 text-sm"
-                    >
-                        <span class="text-muted-foreground">Job title</span>
-                        <span class="text-right font-medium">{{
-                            selected.jobTitle ?? 'No job title'
-                        }}</span>
-                    </div>
-                </section>
-
-                <section
-                    v-if="detail"
-                    class="flex flex-col gap-1 rounded-[14px] bg-card p-5 shadow-card"
-                    data-test="staff-signin"
-                >
-                    <h3 class="text-[17px] font-semibold">Sign-in</h3>
-                    <div
-                        class="flex min-h-12 items-center justify-between gap-3 border-b text-sm"
-                    >
-                        <span
-                            ><span class="block">Google</span
-                            ><span class="text-[12.5px] text-muted-foreground"
-                                >Only an existing active account can sign
-                                in</span
-                            ></span
-                        >
-                        <span class="text-right text-muted-foreground">{{
-                            detail.signInConfiguration === 'google_linked'
-                                ? 'Linked'
-                                : detail.signInConfiguration ===
-                                    'google_awaiting_first_sign_in'
-                                  ? 'Awaiting first sign-in'
-                                  : 'Not linked'
-                        }}</span>
-                    </div>
-                    <div
-                        class="flex min-h-12 items-center justify-between gap-3 text-sm"
-                    >
-                        <span
-                            ><span class="block">Password</span
-                            ><span class="text-[12.5px] text-muted-foreground"
-                                >Set by the person; never shown</span
-                            ></span
-                        >
-                        <span class="text-right text-muted-foreground">{{
-                            detail.signInConfiguration === 'password'
-                                ? 'Set'
-                                : '—'
-                        }}</span>
+                        </div>
                     </div>
                 </section>
             </div>
-
-            <div class="flex min-w-0 flex-col gap-4">
+            <Transition name="helpful-panel">
                 <aside
-                    v-if="detail && detail.recentAudit !== null"
-                    class="flex min-w-0 flex-col gap-1 rounded-[14px] bg-card p-4 shadow-card"
-                    aria-labelledby="staff-recent-access"
-                    data-test="staff-recent-access"
+                    v-if="hasHelpfulInfo && showPanel"
+                    id="staff-helpful-info"
+                    aria-label="Helpful information"
+                    class="flex min-w-0 flex-col gap-5 lg:col-span-2 xl:col-span-1"
                 >
-                    <h3
-                        id="staff-recent-access"
-                        class="mb-1.5 text-[15px] font-semibold"
+                    <section
+                        class="flex min-w-0 flex-col gap-1 rounded-2xl bg-card p-5 shadow-card dark:ring-1 dark:ring-white/5"
+                        aria-labelledby="staff-recent-access"
+                        data-test="staff-recent-access"
                     >
-                        Recent access changes
-                    </h3>
-                    <ul v-if="detail.recentAudit.length">
-                        <li
-                            v-for="entry in detail.recentAudit"
-                            :key="entry.id"
-                            class="flex gap-2.5 border-b py-2 last:border-b-0"
+                        <h3
+                            id="staff-recent-access"
+                            class="mb-2 text-[15px] font-semibold"
                         >
-                            <span
-                                class="mt-1.5 size-2 flex-none rounded-full bg-muted-foreground"
-                                aria-hidden="true"
-                            ></span>
-                            <span class="min-w-0 flex-1">
-                                <span class="block text-[13px] font-medium">{{
-                                    formatAuditEventLabel(
-                                        entry.event,
-                                        entry.roleNames,
-                                    )
-                                }}</span>
+                            Recent access changes
+                        </h3>
+                        <ol
+                            v-if="detail?.recentAudit?.length"
+                            class="flex flex-col"
+                        >
+                            <li
+                                v-for="entry in detail.recentAudit"
+                                :key="entry.id"
+                                class="relative flex gap-3 pb-4 last:pb-0"
+                            >
                                 <span
-                                    class="text-[12.5px] text-muted-foreground tabular-nums"
-                                    >{{ entry.actor ?? 'System' }} ·
-                                    {{ formatDateTime(entry.occurredAt) }}</span
-                                >
-                            </span>
-                        </li>
-                    </ul>
-                    <p v-else class="text-[13px] text-muted-foreground">
-                        No access changes recorded yet.
-                    </p>
+                                    class="mt-1.5 size-2.5 flex-none rounded-full bg-accent-blue"
+                                    aria-hidden="true"
+                                ></span>
+                                <span class="min-w-0 flex-1">
+                                    <span
+                                        class="block text-[14px] font-medium"
+                                        >{{
+                                            formatAuditEventLabel(
+                                                entry.event,
+                                                entry.roleNames,
+                                            )
+                                        }}</span
+                                    >
+                                    <span
+                                        class="text-[13px] text-muted-foreground tabular-nums"
+                                        >{{ entry.actor ?? 'System' }} ·
+                                        {{
+                                            formatDateTime(entry.occurredAt)
+                                        }}</span
+                                    >
+                                </span>
+                            </li>
+                        </ol>
+                        <p
+                            v-else-if="detail"
+                            class="text-[14px] text-muted-foreground"
+                        >
+                            No access changes recorded yet.
+                        </p>
+                        <p v-else class="text-[14px] text-muted-foreground">
+                            Loading…
+                        </p>
+                    </section>
                 </aside>
-                <aside
-                    class="flex min-w-0 flex-col gap-2 rounded-[14px] bg-card p-4 shadow-card"
-                    aria-labelledby="staff-rules"
-                    data-test="staff-rules"
-                >
-                    <h3 id="staff-rules" class="mb-1 text-[15px] font-semibold">
-                        Rules
-                    </h3>
-                    <p
-                        v-for="rule in rules"
-                        :key="rule"
-                        class="rounded-[12px] bg-muted/60 px-3 py-2 text-[13px]"
-                    >
-                        {{ rule }}
-                    </p>
-                </aside>
-            </div>
+            </Transition>
         </div>
     </PageFrame>
 </template>

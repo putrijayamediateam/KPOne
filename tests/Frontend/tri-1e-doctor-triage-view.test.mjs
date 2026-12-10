@@ -41,7 +41,8 @@ test('TRI-1e: zones show their word, never colour alone', () => {
 test('TRI-1e: "View triage" links come only from the server URL', () => {
     assert.match(
         consultation,
-        /v-if="clinical\.visit\.triageViewUrl" :href="clinical\.visit\.triageViewUrl"/,
+        // Page review 20: still the server URL, with ?from so the triage page's Back returns to the consultation.
+        /v-if="clinical\.visit\.triageViewUrl" :href="`\$\{clinical\.visit\.triageViewUrl\}\?from=consultation`"/,
     );
     assert.match(
         consultation,
@@ -58,12 +59,14 @@ test('TRI-1e: "View triage" links come only from the server URL', () => {
     );
 });
 
-test('TRI-1e (Daniel): readings show what was measured, and the link is underlined', () => {
+test('TRI-1e (Daniel): readings show what was measured, and the link is plain text on the card', () => {
     assert.match(view, /value\.replace\(\/\\\.\?0\+\$\/, ''\)/);
-    assert.match(view, /trimReading\(save\.readings\[f\.key\]/);
+    // Page review 16 (owner, 7 Dec 2026): the reading tiles trim each reading they show.
+    assert.match(view, /trimReading\(s!\.readings\[key\] as string\)/);
     assert.match(
         consultation,
-        /font-medium text-white underline underline-offset-4 lg:min-h-0" data-testid="consultation-view-triage"/,
+        // Page review 20 (owner, 8 Dec 2026): "simple, no border": no underline, a soft tint on hover only.
+        /rounded-full px-3 font-medium text-white transition-colors hover:bg-white\/15 lg:min-h-9" data-testid="consultation-view-triage"/,
     );
     assert.match(consultation, /min-h-11/);
 });

@@ -10,6 +10,7 @@ import { computed, ref, watch } from 'vue';
 
 type DateRange = { from: string; to: string };
 type PresetId =
+    | 'today'
     | 'yesterday'
     | 'last-7-days'
     | 'last-30-days'
@@ -21,12 +22,31 @@ type PresetId =
     | 'last-month'
     | 'custom';
 
-const props = defineProps<DateRange>();
+// maxDays is the largest gap between the two dates. presetIds and maxDays let a page with a shorter server limit (Registration: 31 days) offer only the ranges it accepts.
+const props = withDefaults(
+    defineProps<DateRange & { presetIds?: PresetId[]; maxDays?: number }>(),
+    {
+        presetIds: () => [
+            'yesterday',
+            'last-7-days',
+            'last-30-days',
+            'last-90-days',
+            'this-week',
+            'this-month',
+            'this-year',
+            'last-week',
+            'last-month',
+            'custom',
+        ],
+        maxDays: 365,
+    },
+);
 const emit = defineEmits<{
     change: [range: DateRange];
 }>();
 
-const presets: { id: PresetId; label: string }[] = [
+const allPresets: { id: PresetId; label: string }[] = [
+    { id: 'today', label: 'Today' },
     { id: 'yesterday', label: 'Yesterday' },
     { id: 'last-7-days', label: 'Last 7 days' },
     { id: 'last-30-days', label: 'Last 30 days' },
@@ -38,6 +58,11 @@ const presets: { id: PresetId; label: string }[] = [
     { id: 'last-month', label: 'Last month' },
     { id: 'custom', label: 'Custom' },
 ];
+const presets = computed(() =>
+    props.presetIds
+        .map((id) => allPresets.find((preset) => preset.id === id))
+        .filter((preset) => preset !== undefined),
+);
 const weekdayLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const open = ref(false);
 const draftFrom = ref(props.from);
@@ -84,7 +109,7 @@ const displayLabel = computed(() => {
         draftFrom.value && draftTo.value
             ? `${formatDisplayDate(draftFrom.value)} – ${formatDisplayDate(draftTo.value)}`
             : 'Select date range';
-    const preset = presets.find((item) => item.id === activePreset.value);
+    const preset = presets.value.find((item) => item.id === activePreset.value);
 
     return activePreset.value === 'custom' || !preset
         ? range
@@ -95,13 +120,15 @@ const hasValidDraft = computed(
         draftFrom.value !== '' &&
         draftTo.value !== '' &&
         draftTo.value >= draftFrom.value &&
-        daysBetween(draftFrom.value, draftTo.value) <= 365,
+        daysBetween(draftFrom.value, draftTo.value) <= props.maxDays,
 );
 const rangeError = computed(() =>
     draftFrom.value !== '' &&
     draftTo.value !== '' &&
-    daysBetween(draftFrom.value, draftTo.value) > 365
-        ? 'Choose a date range of one year or less.'
+    daysBetween(draftFrom.value, draftTo.value) > props.maxDays
+        ? props.maxDays === 365
+            ? 'Choose a date range of one year or less.'
+            : `Choose a date range of ${props.maxDays + 1} days or less.`
         : '',
 );
 
@@ -150,6 +177,7 @@ function rangesForToday(
     const currentWeekStart = addDays(today, -((today.getDay() + 6) % 7));
 
     return {
+        today: { from: formatDate(today), to: formatDate(today) },
         yesterday: {
             from: formatDate(addDays(today, -1)),
             to: formatDate(addDays(today, -1)),
@@ -200,7 +228,7 @@ function findPreset(from: string, to: string): PresetId {
     const ranges = rangesForToday(today);
 
     return (
-        presets.find(
+        presets.value.find(
             (preset) =>
                 preset.id !== 'custom' &&
                 ranges[preset.id].from === from &&

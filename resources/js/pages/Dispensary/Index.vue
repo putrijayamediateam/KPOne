@@ -17,8 +17,10 @@ import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
 import { OperationalSelect } from '@/components/ui/select';
+import SlideToggle from '@/components/ui/slide/SlideToggle.vue';
 import { EmptyState } from '@/components/ui/state';
 import OperationalTabs from '@/components/ui/tabs/OperationalTabs.vue';
+import { openRow as openRowLink } from '@/composables/useRowLink';
 import { waitingTone, waitingToneDescription } from '@/lib/waiting-time';
 import type { WaitingTone } from '@/lib/waiting-time';
 
@@ -233,6 +235,7 @@ onBeforeUnmount(() => timer && clearInterval(timer));
         <PageHeader title="Dispensing" :description="list.branchName" />
 
         <OperationalTabs
+            variant="segmented"
             :model-value="list.tab"
             label="Dispensary cases by status"
             :tabs="tabs"
@@ -514,64 +517,68 @@ onBeforeUnmount(() => timer && clearInterval(timer));
                                     >
                                 </span>
                             </div>
-                            <div
-                                v-if="row.details && openRow === row.publicId"
-                                :id="`details-${row.publicId}`"
-                                data-testid="dispensary-row-details"
-                                class="mx-5 mb-3.5 ml-14 rounded-[10px] bg-muted/60 px-3.5 py-3"
-                            >
-                                <dl
-                                    class="grid [grid-template-columns:repeat(auto-fit,minmax(190px,1fr))] gap-x-[18px] gap-y-2 text-[13px]"
+                            <SlideToggle>
+                                <div
+                                    v-if="
+                                        row.details && openRow === row.publicId
+                                    "
+                                    :id="`details-${row.publicId}`"
+                                    data-testid="dispensary-row-details"
+                                    class="mx-5 mb-3.5 ml-14 rounded-[10px] bg-muted/60 px-3.5 py-3"
                                 >
-                                    <div>
-                                        <dt
-                                            class="text-[12px] text-muted-foreground"
-                                        >
-                                            Visit
-                                        </dt>
-                                        <dd>
-                                            {{
-                                                row.caseType === 'otc'
-                                                    ? 'Medicine only (OTC)'
-                                                    : 'Consultation'
-                                            }}
-                                        </dd>
-                                    </div>
-                                    <div>
-                                        <dt
-                                            class="text-[12px] text-muted-foreground"
-                                        >
-                                            Allergies
-                                        </dt>
-                                        <dd
-                                            :class="
-                                                hasAllergy(row) &&
-                                                'inline-flex items-center gap-1.5 font-medium text-warning-strong'
-                                            "
-                                        >
-                                            <TriangleAlert
-                                                v-if="hasAllergy(row)"
-                                                class="size-4 shrink-0"
-                                                aria-hidden="true"
-                                            />{{ allergyText(row) }}
-                                        </dd>
-                                    </div>
-                                    <div>
-                                        <dt
-                                            class="text-[12px] text-muted-foreground"
-                                        >
-                                            Items
-                                        </dt>
-                                        <dd>
-                                            {{
-                                                row.details.items
-                                                    .map(itemText)
-                                                    .join(' · ') || '—'
-                                            }}
-                                        </dd>
-                                    </div>
-                                </dl>
-                            </div>
+                                    <dl
+                                        class="grid [grid-template-columns:repeat(auto-fit,minmax(190px,1fr))] gap-x-[18px] gap-y-2 text-[13px]"
+                                    >
+                                        <div>
+                                            <dt
+                                                class="text-[12px] text-muted-foreground"
+                                            >
+                                                Visit
+                                            </dt>
+                                            <dd>
+                                                {{
+                                                    row.caseType === 'otc'
+                                                        ? 'Medicine only (OTC)'
+                                                        : 'Consultation'
+                                                }}
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt
+                                                class="text-[12px] text-muted-foreground"
+                                            >
+                                                Allergies
+                                            </dt>
+                                            <dd
+                                                :class="
+                                                    hasAllergy(row) &&
+                                                    'inline-flex items-center gap-1.5 font-medium text-warning-strong'
+                                                "
+                                            >
+                                                <TriangleAlert
+                                                    v-if="hasAllergy(row)"
+                                                    class="size-4 shrink-0"
+                                                    aria-hidden="true"
+                                                />{{ allergyText(row) }}
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt
+                                                class="text-[12px] text-muted-foreground"
+                                            >
+                                                Items
+                                            </dt>
+                                            <dd>
+                                                {{
+                                                    row.details.items
+                                                        .map(itemText)
+                                                        .join(' · ') || '—'
+                                                }}
+                                            </dd>
+                                        </div>
+                                    </dl>
+                                </div>
+                            </SlideToggle>
                         </div>
                     </section>
 
@@ -582,8 +589,9 @@ onBeforeUnmount(() => timer && clearInterval(timer));
                         <li
                             v-for="row in list.rows"
                             :key="row.publicId"
-                            class="rounded-xl border bg-card p-4 text-sm"
+                            class="cursor-pointer rounded-xl border bg-card p-4 text-sm hover:bg-muted/40"
                             data-testid="dispensary-list-card"
+                            @click="openRowLink($event, row.caseUrl)"
                         >
                             <div class="flex items-start justify-between gap-3">
                                 <div class="min-w-0">
@@ -731,53 +739,65 @@ onBeforeUnmount(() => timer && clearInterval(timer));
                 </template>
             </div>
 
-            <aside
-                v-if="showPanel"
-                id="dispensary-helpful-info"
-                aria-label="Helpful information"
-                class="flex w-full min-w-0 flex-[1_1_280px] flex-col gap-2.5 lg:max-w-[320px]"
-            >
-                <section class="rounded-[14px] bg-card px-4 py-3 shadow-card">
-                    <h2
-                        class="flex items-center justify-between text-[13.5px] font-semibold"
+            <Transition name="helpful-panel">
+                <aside
+                    v-if="showPanel"
+                    id="dispensary-helpful-info"
+                    aria-label="Helpful information"
+                    class="flex w-full min-w-0 flex-[1_1_280px] flex-col gap-2.5 lg:max-w-[320px]"
+                >
+                    <section
+                        class="rounded-[14px] bg-card px-4 py-3 shadow-card"
                     >
-                        About this tab
-                        <span
-                            class="text-xs font-medium text-muted-foreground"
-                            >{{
-                                tabs.find((t) => t.value === list.tab)?.label
-                            }}</span
+                        <h2
+                            class="flex items-center justify-between text-[13.5px] font-semibold"
                         >
-                    </h2>
-                    <p class="mt-2 text-[12.5px] text-foreground/80">
-                        {{ aboutText }}
-                    </p>
-                </section>
-                <section class="rounded-[14px] bg-card px-4 py-3 shadow-card">
-                    <h2 class="text-[13.5px] font-semibold">
-                        Today at a glance
-                    </h2>
-                    <dl class="mt-2 text-[13px]">
-                        <div
-                            v-for="item in tabs"
-                            :key="item.value"
-                            class="flex min-h-9 items-center justify-between border-t"
-                        >
-                            <dt>{{ item.label }}</dt>
-                            <dd class="text-muted-foreground tabular-nums">
-                                {{ item.count }}
-                            </dd>
-                        </div>
-                    </dl>
-                </section>
-                <section class="rounded-[14px] bg-card px-4 py-3 shadow-card">
-                    <h2 class="text-[13.5px] font-semibold">Good to know</h2>
-                    <p class="mt-2 text-[12.5px] text-muted-foreground">
-                        Open a case to prepare the lines, check allergies and
-                        print labels. Labels print from the saved lines only.
-                    </p>
-                </section>
-            </aside>
+                            About this tab
+                            <span
+                                class="text-xs font-medium text-muted-foreground"
+                                >{{
+                                    tabs.find((t) => t.value === list.tab)
+                                        ?.label
+                                }}</span
+                            >
+                        </h2>
+                        <p class="mt-2 text-[12.5px] text-foreground/80">
+                            {{ aboutText }}
+                        </p>
+                    </section>
+                    <section
+                        class="rounded-[14px] bg-card px-4 py-3 shadow-card"
+                    >
+                        <h2 class="text-[13.5px] font-semibold">
+                            Today at a glance
+                        </h2>
+                        <dl class="mt-2 text-[13px]">
+                            <div
+                                v-for="item in tabs"
+                                :key="item.value"
+                                class="flex min-h-9 items-center justify-between border-t"
+                            >
+                                <dt>{{ item.label }}</dt>
+                                <dd class="text-muted-foreground tabular-nums">
+                                    {{ item.count }}
+                                </dd>
+                            </div>
+                        </dl>
+                    </section>
+                    <section
+                        class="rounded-[14px] bg-card px-4 py-3 shadow-card"
+                    >
+                        <h2 class="text-[13.5px] font-semibold">
+                            Good to know
+                        </h2>
+                        <p class="mt-2 text-[12.5px] text-muted-foreground">
+                            Open a case to prepare the lines, check allergies
+                            and print labels. Labels print from the saved lines
+                            only.
+                        </p>
+                    </section>
+                </aside>
+            </Transition>
         </div>
     </main>
 </template>

@@ -43,11 +43,12 @@ final class MyDayTest extends VisitTestCase
         $this->assertNotContains('/my-day', array_column(app(AccountMenuLinks::class)->for($tv)['links'], 'href'));
     }
 
-    public function test_the_main_menu_still_opens_and_sign_in_lands_on_my_day_for_a_branch_manager(): void
+    public function test_the_old_main_menu_address_opens_clinic_management_and_sign_in_lands_on_my_day_for_a_branch_manager(): void
     {
         $manager = $this->actor('branch_manager');
         $this->selectBranch($manager);
         $this->actingAs($manager)->get(route('workspace'))->assertRedirectToRoute('my-day');
-        $this->actingAs($manager)->get(route('dashboard'))->assertOk();
+        // Page review (owner, 8 Dec 2026): /dashboard now sends someone with Clinic Management pages there.
+        $this->actingAs($manager)->get(route('dashboard'))->assertRedirectToRoute('clinic-management.index');
     }
 }

@@ -1,118 +1,168 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { computed, nextTick, onMounted, ref } from 'vue';
+import { computed, onMounted, useTemplateRef } from 'vue';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 
-// Clean Look (Stage 3): the demo's "Website sections" strip. Links are only shown when the account may open the page,
-// using the same permissions the routes enforce; the server stays the authority.
-defineProps<{ current: string }>();
+/**
+ * Page review (owner, 8 Dec 2026): the Website hub. Seven page tabs in the shared sliding-pill style
+ * (components/billing/CollectCloseTabs.vue); Services and "Promotions & FAQs" add a small second pill row for the pages
+ * inside them. Every page keeps its own address, forms and permissions; a link shows only when the account may open the
+ * page (the same permissions the routes enforce). Releases are not a tab: they open from the header button.
+ */
+const props = defineProps<{ current: string }>();
 
 const page = usePage();
-const strip = ref<HTMLElement | null>(null);
-// On a phone the strip scrolls sideways: bring the current section into view on load.
-onMounted(async () => {
-    await nextTick();
-
-    const element = strip.value?.querySelector<HTMLElement>(
-        '[aria-current="page"]',
-    );
-
-    if (strip.value && element) {
-        const box = strip.value.getBoundingClientRect();
-        const target = element.getBoundingClientRect();
-
-        strip.value.scrollLeft +=
-            target.left - box.left - (box.width - target.width) / 2;
-    }
-});
 const can = (permission: string) =>
     page.props.auth.permissions.includes(permission);
 const view = 'website.content.view.organisation';
-const sections = computed(() =>
-    [
-        {
-            key: 'profiles',
-            label: 'Branch profiles',
-            href: '/website/branch-profiles',
-            permission: view,
-        },
-        {
-            key: 'doctors',
-            label: 'Doctors',
-            href: '/website/doctor-profiles',
-            permission: view,
-        },
-        {
-            key: 'careers',
-            label: 'Careers',
-            href: '/website/careers',
-            permission: view,
-        },
-        {
-            key: 'categories',
-            label: 'Service categories',
-            href: '/website/service-categories',
-            permission: view,
-        },
-        {
-            key: 'services',
-            label: 'Website Services',
-            href: '/website/services',
-            permission: view,
-        },
-        {
-            key: 'promotions',
-            label: 'Promotions',
-            href: '/website/promotions',
-            permission: view,
-        },
-        {
-            key: 'activities',
-            label: 'Activities',
-            href: '/website/activities',
-            permission: view,
-        },
-        { key: 'faqs', label: 'FAQs', href: '/website/faqs', permission: view },
-        {
-            key: 'shield',
-            label: 'Little Shield Programme',
-            href: '/website/little-shield',
-            permission: view,
-        },
-        {
-            key: 'media',
-            label: 'Media',
-            href: '/website/media',
-            permission: 'website.assets.manage.organisation',
-        },
-        {
-            key: 'releases',
-            label: 'Releases',
-            href: '/website/releases',
-            permission: 'website.releases.prepare.organisation',
-        },
-    ].filter((section) => can(section.permission)),
+
+const groups = [
+    {
+        key: 'branches',
+        label: 'Branches',
+        pages: [
+            {
+                key: 'profiles',
+                label: 'Branches',
+                href: '/website/branch-profiles',
+            },
+        ],
+        permission: view,
+    },
+    {
+        key: 'doctors',
+        label: 'Doctors',
+        pages: [
+            {
+                key: 'doctors',
+                label: 'Doctors',
+                href: '/website/doctor-profiles',
+            },
+        ],
+        permission: view,
+    },
+    {
+        key: 'careers',
+        label: 'Careers',
+        pages: [{ key: 'careers', label: 'Careers', href: '/website/careers' }],
+        permission: view,
+    },
+    {
+        key: 'services',
+        label: 'Services',
+        pages: [
+            { key: 'services', label: 'Services', href: '/website/services' },
+            {
+                key: 'categories',
+                label: 'Categories',
+                href: '/website/service-categories',
+            },
+        ],
+        permission: view,
+    },
+    {
+        key: 'news',
+        label: 'Promotions & FAQs',
+        pages: [
+            {
+                key: 'promotions',
+                label: 'Promotions',
+                href: '/website/promotions',
+            },
+            {
+                key: 'activities',
+                label: 'Activities',
+                href: '/website/activities',
+            },
+            { key: 'faqs', label: 'FAQs', href: '/website/faqs' },
+        ],
+        permission: view,
+    },
+    {
+        key: 'shield',
+        label: 'Little Shield',
+        pages: [
+            {
+                key: 'shield',
+                label: 'Little Shield',
+                href: '/website/little-shield',
+            },
+        ],
+        permission: view,
+    },
+    {
+        key: 'media',
+        label: 'Media',
+        pages: [{ key: 'media', label: 'Media', href: '/website/media' }],
+        permission: 'website.assets.manage.organisation',
+    },
+];
+
+const tabs = computed(() => groups.filter((group) => can(group.permission)));
+const currentGroup = computed(() =>
+    groups.find((group) =>
+        group.pages.some((item) => item.key === props.current),
+    ),
 );
+const track =
+    'flex w-fit max-w-full min-w-0 [scrollbar-width:none] flex-nowrap gap-0.5 overflow-x-auto rounded-full bg-muted p-[3px]';
+const item =
+    'inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-[13.5px] font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9';
+// Phone sweep (9 Dec 2026): on a narrow screen the chosen tab may sit past the edge of its strip, so bring it into view.
+const sectionNav = useTemplateRef<HTMLElement>('sectionNav');
+const subsectionNav = useTemplateRef<HTMLElement>('subsectionNav');
+onMounted(() => {
+    for (const nav of [sectionNav.value, subsectionNav.value]) {
+        nav?.querySelector('[aria-current="page"]')?.scrollIntoView({
+            inline: 'nearest',
+            block: 'nearest',
+        });
+    }
+});
+const tone = (active: boolean) =>
+    active
+        ? 'bg-card text-foreground shadow-card'
+        : 'text-muted-foreground hover:text-foreground';
 </script>
 
 <template>
-    <nav
-        ref="strip"
-        aria-label="Website sections"
-        class="-mx-1 flex gap-1 overflow-x-auto [mask-image:linear-gradient(to_right,transparent,black_16px,black_calc(100%-28px),transparent)] px-1 pb-1 xl:[mask-image:none]"
-        data-test="website-section-nav"
-    >
-        <Link
-            v-for="section in sections"
-            :key="section.key"
-            :href="section.href"
-            :aria-current="section.key === current ? 'page' : undefined"
-            class="inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-[13.5px] font-medium whitespace-nowrap lg:min-h-9"
-            :class="
-                section.key === current
-                    ? 'bg-primary/10 text-link'
-                    : 'text-foreground hover:bg-muted'
-            "
-            >{{ section.label }}</Link
+    <div class="flex min-w-0 flex-col gap-2">
+        <nav
+            ref="sectionNav"
+            aria-label="Website sections"
+            :class="track"
+            data-test="website-section-nav"
         >
-    </nav>
+            <SlidingPill remember="website" />
+            <Link
+                v-for="tab in tabs"
+                :key="tab.key"
+                :href="tab.pages[0].href"
+                prefetch
+                :aria-current="
+                    tab.key === currentGroup?.key ? 'page' : undefined
+                "
+                :class="[item, tone(tab.key === currentGroup?.key)]"
+                >{{ tab.label }}</Link
+            >
+        </nav>
+        <nav
+            v-if="currentGroup && currentGroup.pages.length > 1"
+            ref="subsectionNav"
+            :aria-label="`${currentGroup.label} pages`"
+            :class="track"
+            data-test="website-subsection-nav"
+        >
+            <SlidingPill :remember="`website-${currentGroup.key}`" />
+            <Link
+                v-for="sub in currentGroup.pages"
+                :key="sub.key"
+                :href="sub.href"
+                prefetch
+                :aria-current="sub.key === current ? 'page' : undefined"
+                :class="[item, tone(sub.key === current)]"
+                >{{ sub.label }}</Link
+            >
+        </nav>
+    </div>
 </template>

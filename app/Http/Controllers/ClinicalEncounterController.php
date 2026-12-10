@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Clinical\Documents\AttendanceService;
+use App\Domain\Clinical\Documents\MedicalCertificateDirectory;
+use App\Domain\Clinical\Documents\ReferralService;
 use App\Domain\Clinical\Services\ClinicalEncounterDirectoryService;
 use App\Domain\Clinical\Services\ClinicalEncounterService;
 use App\Domain\Clinical\Services\EncounterDiagnosisPresetDirectoryService;
@@ -58,6 +61,12 @@ class ClinicalEncounterController extends Controller
             // BIL-37: the doctor's read-only bill of this visit, once a non-draft invoice exists.
             'billViewUrl' => $request->user()->can(BillingReviewService::PERMISSION) && $billReview->canOpen($request->user(), $visit) && $billReview->hasBill($visit)
                 ? route('billing.review', $visit) : null,
+            // Page review 20 (owner, 8 Dec 2026, build A): the Documents tab issues MCs and letters in place. Each history
+            // loads only when the tab asks for it, through the same service, permission and audit as its own page.
+            'certificates' => Inertia::optional(fn () => $request->user()->canAny(['medical_certificates.view.own', 'medical_certificates.view.branch'])
+                ? app(MedicalCertificateDirectory::class)->history($request->user(), $visit) : null),
+            'referrals' => Inertia::optional(fn () => $request->user()->can('referrals.view.own') ? app(ReferralService::class)->history($request->user(), $visit, 1) : null),
+            'attendance' => Inertia::optional(fn () => $request->user()->can('attendance_documents.view.own') ? app(AttendanceService::class)->history($request->user(), $visit, 1) : null),
         ]);
     }
 

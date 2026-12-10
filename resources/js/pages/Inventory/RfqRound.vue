@@ -25,11 +25,14 @@ import {
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/sheet';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { StatusBadge } from '@/components/ui/status';
 import { Textarea } from '@/components/ui/textarea';
 import {
     cancelReasons,
     chooseReasons,
+    packThousandths,
+    priceSen,
     rfqStatusLabel,
     rfqStatusTone,
     rm,
@@ -127,6 +130,11 @@ const HIDDEN = 'Prices are hidden for your role.';
 const busy = ref(false);
 const open = computed(() => props.rfq.round.status === 'open');
 const lineCount = computed(() => props.rfq.lines.length);
+// Page 63 (owner pick B, 9 Dec 2026): the blue card shows how many suppliers have answered.
+const quotesIn = computed(
+    () =>
+        `${props.rfq.rfqs.filter((r) => r.quote).length} of ${props.rfq.rfqs.length}`,
+);
 const chosen = computed(
     () => props.rfq.rfqs.find((r) => r.status === 'chosen') ?? null,
 );
@@ -204,6 +212,61 @@ const openQuote = (r: Rfq) => {
     quoteErrors.value = {};
     quoting.value = r;
 };
+// Side panel preview: a rough total for the asked quantities, worked out on screen only (never sent).
+const quotePreview = computed(() => {
+    const lines = props.rfq.lines;
+    let priced = 0;
+    let cannot = 0;
+    let totalSen = 0;
+
+    for (const l of lines) {
+        const q = quote.lines[l.id];
+
+        if (!q) {
+            continue;
+        }
+
+        if (q.cannot) {
+            cannot++;
+            continue;
+        }
+
+        const sen = priceSen(q.price);
+        const thousandths = packThousandths(q.pack);
+        const quantity = Number(l.quantity);
+
+        if (sen === null || thousandths === null || !(quantity > 0)) {
+            continue;
+        }
+
+        priced++;
+        totalSen += (sen * quantity * 1000) / thousandths;
+    }
+
+    const valid = /^\d{4}-\d{2}-\d{2}$/.test(quote.validUntil)
+        ? new Date(`${quote.validUntil}T00:00:00Z`).toLocaleDateString(
+              'en-GB',
+              {
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric',
+                  timeZone: 'UTC',
+              },
+          )
+        : null;
+    const lead = /^\d+$/.test(quote.lead.trim()) ? Number(quote.lead) : null;
+
+    return {
+        total: priced ? rm(Math.round(totalSen)) : null,
+        line: `${priced} of ${lines.length} ${lines.length === 1 ? 'line' : 'lines'} priced${cannot ? ` · ${cannot} can't supply` : ''}`,
+        chips: [
+            lead === null
+                ? null
+                : `${lead} ${lead === 1 ? 'day' : 'days'} lead time`,
+            valid ? `Valid to ${valid}` : null,
+        ].filter((c): c is string => c !== null),
+    };
+});
 const quoteGeneral = computed(
     () =>
         Object.entries(quoteErrors.value).find(
@@ -444,8 +507,13 @@ const canCancelRfq = (r: Rfq) =>
 <template>
     <Head title="Quote round" />
     <main class="flex w-full flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
-        <BackLink href="/inventory/rfqs" label="Requests for quotation" />
         <PageHeader title="Quote round">
+            <template #back>
+                <BackLink
+                    href="/inventory/rfqs"
+                    label="Requests for quotation"
+                />
+            </template>
             <template #title-extra>
                 <StatusBadge
                     :status="rfq.round.state"
@@ -453,16 +521,11 @@ const canCancelRfq = (r: Rfq) =>
                     :tone="roundStateTone[rfq.round.state]"
                 />
             </template>
-            <template #description>
-                To {{ rfq.round.location }} · please quote by
-                {{ rfq.round.quoteBy }} · started {{ rfq.round.startedOn }} by
-                {{ rfq.round.startedBy }}
-            </template>
             <template #actions>
                 <Button
                     v-if="rfq.can.convert"
                     type="button"
-                    class="min-h-11 rounded-full lg:min-h-9"
+                    class="min-h-11 rounded-full px-[22px] font-semibold lg:min-h-9"
                     data-testid="rfq-convert"
                     :disabled="busy"
                     @click="
@@ -482,6 +545,53 @@ const canCancelRfq = (r: Rfq) =>
                 >
             </template>
         </PageHeader>
+        <section
+            class="rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
+            aria-label="About this quote round"
+            data-testid="rfq-round-facts"
+        >
+            <dl class="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+                <div
+                    class="flex min-w-0 flex-col-reverse justify-end rounded-xl bg-card/70 px-3 py-2.5"
+                >
+                    <dt class="text-xs text-muted-foreground">Deliver to</dt>
+                    <dd class="text-[15px] font-semibold wrap-anywhere">
+                        {{ rfq.round.location }}
+                    </dd>
+                </div>
+                <div
+                    class="flex min-w-0 flex-col-reverse justify-end rounded-xl bg-card/70 px-3 py-2.5"
+                >
+                    <dt class="text-xs text-muted-foreground">
+                        Please quote by
+                    </dt>
+                    <dd class="text-[15px] font-semibold tabular-nums">
+                        {{ rfq.round.quoteBy }}
+                    </dd>
+                </div>
+                <div
+                    class="flex min-w-0 flex-col-reverse justify-end rounded-xl bg-card/70 px-3 py-2.5"
+                >
+                    <dt class="text-xs text-muted-foreground">Quotes in</dt>
+                    <dd
+                        class="text-[15px] font-semibold tabular-nums"
+                        data-testid="rfq-quotes-in"
+                    >
+                        {{ quotesIn }}
+                    </dd>
+                </div>
+                <div
+                    class="flex min-w-0 flex-col-reverse justify-end rounded-xl bg-card/70 px-3 py-2.5"
+                >
+                    <dt class="text-xs wrap-anywhere text-muted-foreground">
+                        Started by {{ rfq.round.startedBy }}
+                    </dt>
+                    <dd class="text-[15px] font-semibold tabular-nums">
+                        {{ rfq.round.startedOn }}
+                    </dd>
+                </div>
+            </dl>
+        </section>
         <p
             v-if="!rfq.can.seePrices"
             class="rounded-xl bg-info-wash px-4 py-2 text-[13px] text-info"
@@ -494,7 +604,9 @@ const canCancelRfq = (r: Rfq) =>
         </p>
 
         <!-- From 1024 px: suppliers as columns, items as rows. -->
-        <div class="hidden rounded-[14px] border bg-card shadow-card lg:block">
+        <div
+            class="hidden rounded-2xl bg-card px-1 shadow-card lg:block dark:ring-1 dark:ring-white/5"
+        >
             <table class="w-full text-sm" data-testid="rfq-comparison">
                 <caption class="sr-only">
                     Quotes compared by item
@@ -668,58 +780,60 @@ const canCancelRfq = (r: Rfq) =>
                                 >
                                     Draft order {{ r.order.number }}
                                 </p>
-                                <ActionLink
-                                    :href="`/inventory/rfqs/${r.publicId}/print`"
-                                    variant="outline"
-                                    class="min-h-9"
-                                    :aria-label="`Print ${r.number}`"
-                                    >Print</ActionLink
-                                >
-                                <Button
-                                    v-if="
-                                        rfq.can.act &&
-                                        open &&
-                                        r.status === 'draft'
-                                    "
-                                    type="button"
-                                    variant="outline"
-                                    class="min-h-9"
-                                    :disabled="busy"
-                                    :aria-label="`Mark ${r.number} as sent`"
-                                    @click="markSent(r)"
-                                    >Mark as sent</Button
-                                >
-                                <Button
-                                    v-if="canQuote(r)"
-                                    type="button"
-                                    variant="outline"
-                                    class="min-h-9"
-                                    :aria-label="`Record the quote for ${r.number}`"
-                                    @click="openQuote(r)"
-                                    >{{
-                                        r.quote
-                                            ? 'Correct quote'
-                                            : 'Record quote'
-                                    }}</Button
-                                >
-                                <Button
-                                    v-if="canChoose(r)"
-                                    type="button"
-                                    variant="outline"
-                                    class="min-h-9"
-                                    :aria-label="`Choose ${r.number}`"
-                                    @click="openChoose(r)"
-                                    >Choose</Button
-                                >
-                                <Button
-                                    v-if="canCancelRfq(r)"
-                                    type="button"
-                                    variant="ghost"
-                                    class="min-h-9"
-                                    :aria-label="`Cancel ${r.number}`"
-                                    @click="openCancel('rfq', r)"
-                                    >Cancel RFQ</Button
-                                >
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <ActionLink
+                                        :href="`/inventory/rfqs/${r.publicId}/print`"
+                                        variant="outline"
+                                        class="min-h-9 rounded-full"
+                                        :aria-label="`Print ${r.number}`"
+                                        >Print</ActionLink
+                                    >
+                                    <Button
+                                        v-if="
+                                            rfq.can.act &&
+                                            open &&
+                                            r.status === 'draft'
+                                        "
+                                        type="button"
+                                        variant="outline"
+                                        class="min-h-9 rounded-full"
+                                        :disabled="busy"
+                                        :aria-label="`Mark ${r.number} as sent`"
+                                        @click="markSent(r)"
+                                        >Mark as sent</Button
+                                    >
+                                    <Button
+                                        v-if="canQuote(r)"
+                                        type="button"
+                                        variant="outline"
+                                        class="min-h-9 rounded-full"
+                                        :aria-label="`Record the quote for ${r.number}`"
+                                        @click="openQuote(r)"
+                                        >{{
+                                            r.quote
+                                                ? 'Correct quote'
+                                                : 'Record quote'
+                                        }}</Button
+                                    >
+                                    <Button
+                                        v-if="canChoose(r)"
+                                        type="button"
+                                        variant="outline"
+                                        class="min-h-9 rounded-full"
+                                        :aria-label="`Choose ${r.number}`"
+                                        @click="openChoose(r)"
+                                        >Choose</Button
+                                    >
+                                    <Button
+                                        v-if="canCancelRfq(r)"
+                                        type="button"
+                                        variant="ghost"
+                                        class="min-h-9 rounded-full px-2.5 text-muted-foreground"
+                                        :aria-label="`Cancel ${r.number}`"
+                                        @click="openCancel('rfq', r)"
+                                        >Cancel RFQ</Button
+                                    >
+                                </div>
                             </div>
                         </td>
                     </tr>
@@ -732,7 +846,7 @@ const canCancelRfq = (r: Rfq) =>
             <section
                 v-for="line in rfq.lines"
                 :key="line.id"
-                class="rounded-[14px] border bg-card p-4 shadow-card"
+                class="rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                 data-testid="rfq-item-card"
             >
                 <h2 class="font-medium break-words">{{ line.item }}</h2>
@@ -799,7 +913,7 @@ const canCancelRfq = (r: Rfq) =>
             <section
                 v-for="r in rfq.rfqs"
                 :key="r.publicId"
-                class="space-y-2 rounded-[14px] border bg-card p-4 shadow-card"
+                class="space-y-2 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                 data-testid="rfq-supplier-card"
             >
                 <div class="flex flex-wrap items-start justify-between gap-2">
@@ -863,7 +977,9 @@ const canCancelRfq = (r: Rfq) =>
                 <p v-if="r.order" class="text-xs text-muted-foreground">
                     Draft order {{ r.order.number }}
                 </p>
-                <div class="flex flex-col gap-2 [&>*]:min-h-11">
+                <div
+                    class="flex flex-col gap-2 [&>*]:min-h-11 [&>*]:rounded-full"
+                >
                     <ActionLink
                         :href="`/inventory/rfqs/${r.publicId}/print`"
                         variant="outline"
@@ -910,8 +1026,11 @@ const canCancelRfq = (r: Rfq) =>
             :open="quoting !== null"
             @update:open="(v: boolean) => !v && (quoting = null)"
         >
-            <SheetContent class="w-full overflow-y-auto sm:max-w-lg">
-                <SheetHeader>
+            <SheetContent
+                class="w-full gap-0 overflow-y-auto sm:max-w-lg"
+                data-testid="rfq-quote-sheet"
+            >
+                <SheetHeader class="px-4 pt-5 pr-12 pb-3">
                     <SheetTitle>Quote from {{ quoting?.supplier }}</SheetTitle>
                     <SheetDescription
                         >This records the supplier's answer. KPOne does not send
@@ -920,7 +1039,8 @@ const canCancelRfq = (r: Rfq) =>
                 </SheetHeader>
                 <form
                     v-if="quoting"
-                    class="flex flex-col gap-4 px-4 pb-6"
+                    id="rfq-quote-form"
+                    class="flex flex-1 flex-col gap-3 px-4 pb-4"
                     novalidate
                     @submit.prevent="saveQuote"
                 >
@@ -931,45 +1051,95 @@ const canCancelRfq = (r: Rfq) =>
                     >
                         {{ quoteGeneral }}
                     </p>
-                    <fieldset
+                    <!-- What will be saved; it follows the form. -->
+                    <div
+                        class="flex flex-col gap-0.5 rounded-[20px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] px-4 py-3.5 text-white dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]"
+                        aria-live="polite"
+                        data-testid="rfq-quote-preview"
+                    >
+                        <p class="text-base font-semibold tabular-nums">
+                            {{
+                                quotePreview.total
+                                    ? `About ${quotePreview.total}`
+                                    : 'No prices yet'
+                            }}
+                        </p>
+                        <p class="text-[12.5px] text-white/85">
+                            {{ quotePreview.line
+                            }}<template v-if="quotePreview.total">
+                                · for the asked quantities</template
+                            >
+                        </p>
+                        <p
+                            v-if="quotePreview.chips.length"
+                            class="mt-1 flex flex-wrap gap-1.5"
+                        >
+                            <span
+                                v-for="c in quotePreview.chips"
+                                :key="c"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                >{{ c }}</span
+                            >
+                        </p>
+                    </div>
+                    <section
                         v-for="(line, index) in rfq.lines"
                         :key="line.id"
-                        class="min-w-0 space-y-2 rounded-[10px] bg-card-quiet p-3"
+                        class="flex min-w-0 flex-col gap-2.5 rounded-[18px] bg-muted/50 px-4 py-3"
                         data-testid="rfq-quote-line"
                     >
-                        <legend class="px-1 text-sm font-medium">
+                        <h3 class="text-sm font-semibold">
                             {{ line.item }} · {{ line.quantity }}
                             {{ line.stockUnit }}
-                        </legend>
-                        <label class="flex min-h-11 items-center gap-2 text-sm">
-                            <Checkbox
-                                :model-value="quote.lines[line.id].cannot"
-                                @update:model-value="
-                                    (v) =>
-                                        (quote.lines[line.id].cannot =
-                                            v === true)
+                        </h3>
+                        <div
+                            class="relative inline-flex w-fit max-w-full rounded-full bg-muted p-[3px]"
+                            role="group"
+                            :aria-label="`Can the supplier supply ${line.item}?`"
+                        >
+                            <SlidingPill />
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                class="min-h-11 rounded-full sm:min-h-8"
+                                :class="
+                                    !quote.lines[line.id].cannot
+                                        ? 'bg-card text-foreground shadow-card hover:bg-card hover:text-foreground'
+                                        : 'text-muted-foreground'
                                 "
-                                :aria-label="`Can't supply ${line.item}`"
-                            />
-                            <span>{{
-                                quote.lines[line.id].cannot
-                                    ? "Can't supply: on"
-                                    : "Can't supply: off"
-                            }}</span>
-                        </label>
+                                :aria-pressed="!quote.lines[line.id].cannot"
+                                @click="quote.lines[line.id].cannot = false"
+                                >Supplying</Button
+                            >
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                class="min-h-11 rounded-full sm:min-h-8"
+                                :class="
+                                    quote.lines[line.id].cannot
+                                        ? 'bg-card text-foreground shadow-card hover:bg-card hover:text-foreground'
+                                        : 'text-muted-foreground'
+                                "
+                                :aria-pressed="quote.lines[line.id].cannot"
+                                @click="quote.lines[line.id].cannot = true"
+                                >Can't supply</Button
+                            >
+                        </div>
                         <template v-if="!quote.lines[line.id].cannot">
-                            <div class="grid gap-2 sm:grid-cols-2">
-                                <div class="space-y-1">
+                            <div class="grid grid-cols-2 gap-3">
+                                <div class="flex flex-col gap-1.5">
                                     <label
                                         :for="`quote-price-${index}`"
-                                        class="text-sm"
+                                        class="text-[12.5px] font-medium"
                                         >Pack price (RM)</label
                                     >
                                     <Input
                                         :id="`quote-price-${index}`"
                                         v-model="quote.lines[line.id].price"
                                         inputmode="decimal"
-                                        class="min-h-11"
+                                        class="max-lg:min-h-11"
                                     />
                                     <InputError
                                         :message="
@@ -979,10 +1149,10 @@ const canCancelRfq = (r: Rfq) =>
                                         "
                                     />
                                 </div>
-                                <div class="space-y-1">
+                                <div class="flex flex-col gap-1.5">
                                     <label
                                         :for="`quote-pack-${index}`"
-                                        class="text-sm"
+                                        class="text-[12.5px] font-medium"
                                         >Stock units in one pack ({{
                                             line.stockUnit
                                         }})</label
@@ -991,7 +1161,7 @@ const canCancelRfq = (r: Rfq) =>
                                         :id="`quote-pack-${index}`"
                                         v-model="quote.lines[line.id].pack"
                                         inputmode="decimal"
-                                        class="min-h-11"
+                                        class="max-lg:min-h-11"
                                     />
                                     <InputError
                                         :message="
@@ -1003,7 +1173,7 @@ const canCancelRfq = (r: Rfq) =>
                                 </div>
                             </div>
                             <p
-                                class="text-sm text-muted-foreground tabular-nums"
+                                class="text-[12.5px] text-muted-foreground tabular-nums"
                                 aria-live="polite"
                             >
                                 {{
@@ -1015,64 +1185,94 @@ const canCancelRfq = (r: Rfq) =>
                                 }}
                             </p>
                         </template>
-                    </fieldset>
-                    <div class="grid gap-3 sm:grid-cols-2">
-                        <div class="space-y-1">
-                            <label for="quote-lead" class="text-sm font-medium"
-                                >Lead time (days)</label
+                    </section>
+                    <section
+                        class="flex flex-col gap-3 rounded-[18px] bg-muted/50 px-4 py-3"
+                    >
+                        <h3 class="text-sm font-semibold">Terms</h3>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="flex flex-col gap-1.5">
+                                <label
+                                    for="quote-lead"
+                                    class="text-[12.5px] font-medium"
+                                    >Lead time (days)</label
+                                >
+                                <Input
+                                    id="quote-lead"
+                                    v-model="quote.lead"
+                                    inputmode="numeric"
+                                    class="max-lg:min-h-11"
+                                />
+                                <InputError
+                                    :message="quoteErrors.lead_time_days"
+                                />
+                            </div>
+                            <div class="flex flex-col gap-1.5">
+                                <label
+                                    for="quote-valid"
+                                    class="text-[12.5px] font-medium"
+                                    >Valid until</label
+                                >
+                                <DateField
+                                    id="quote-valid"
+                                    v-model="quote.validUntil"
+                                    :min="rfq.today"
+                                    :max="rfq.validUntilMax"
+                                    class="max-lg:min-h-11"
+                                />
+                                <p class="text-xs text-muted-foreground">
+                                    From today to one year ahead.
+                                </p>
+                                <InputError
+                                    :message="quoteErrors.valid_until"
+                                />
+                            </div>
+                        </div>
+                        <div class="flex flex-col gap-1.5">
+                            <label
+                                for="quote-reference"
+                                class="text-[12.5px] font-medium"
+                                >Supplier quote reference (optional)</label
                             >
                             <Input
-                                id="quote-lead"
-                                v-model="quote.lead"
-                                inputmode="numeric"
-                                class="min-h-11"
+                                id="quote-reference"
+                                v-model="quote.reference"
+                                maxlength="60"
+                                class="max-lg:min-h-11"
+                                aria-describedby="quote-reference-count"
                             />
-                            <InputError :message="quoteErrors.lead_time_days" />
-                        </div>
-                        <div class="space-y-1">
-                            <label for="quote-valid" class="text-sm font-medium"
-                                >Valid until</label
+                            <p
+                                id="quote-reference-count"
+                                class="text-xs text-muted-foreground"
                             >
-                            <DateField
-                                id="quote-valid"
-                                v-model="quote.validUntil"
-                                :min="rfq.today"
-                                :max="rfq.validUntilMax"
-                                class="min-h-11"
-                            />
-                            <p class="text-xs text-muted-foreground">
-                                From today to one year ahead.
+                                {{ quote.reference.length }} / 60
                             </p>
-                            <InputError :message="quoteErrors.valid_until" />
+                            <InputError
+                                :message="quoteErrors.quote_reference"
+                            />
                         </div>
-                    </div>
-                    <div class="space-y-1">
-                        <label for="quote-reference" class="text-sm font-medium"
-                            >Supplier quote reference (optional)</label
-                        >
-                        <Input
-                            id="quote-reference"
-                            v-model="quote.reference"
-                            maxlength="60"
-                            class="min-h-11"
-                            aria-describedby="quote-reference-count"
-                        />
-                        <p
-                            id="quote-reference-count"
-                            class="text-xs text-muted-foreground"
-                        >
-                            {{ quote.reference.length }} / 60
-                        </p>
-                        <InputError :message="quoteErrors.quote_reference" />
-                    </div>
+                    </section>
+                </form>
+                <div
+                    class="sticky bottom-0 z-10 mt-auto flex gap-2 border-t bg-background px-4 py-3"
+                    data-testid="rfq-quote-foot"
+                >
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        class="min-h-11 flex-1"
+                        @click="quoting = null"
+                        >Cancel</Button
+                    >
                     <Button
                         type="submit"
-                        class="min-h-11"
+                        form="rfq-quote-form"
+                        class="min-h-11 flex-[2]"
                         :disabled="busy"
                         data-testid="rfq-save-quote"
                         >Save quote</Button
                     >
-                </form>
+                </div>
             </SheetContent>
         </Sheet>
 

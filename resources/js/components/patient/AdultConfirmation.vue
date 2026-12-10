@@ -6,7 +6,9 @@ const confirmed = defineModel<boolean>({ default: false });
 </script>
 
 <template>
-    <div class="space-y-2 rounded-md border p-3 md:col-span-2">
+    <div
+        class="adult-confirmation space-y-2 rounded-md border p-3 md:col-span-2"
+    >
         <label class="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
             <span class="flex size-11 shrink-0 items-center justify-center">
                 <Checkbox

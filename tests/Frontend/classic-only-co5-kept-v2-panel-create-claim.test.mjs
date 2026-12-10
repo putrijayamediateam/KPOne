@@ -40,7 +40,6 @@ test('Classic Create claim keeps its wording', () => {
         'Cancel',
         'Create claim',
         'Invoice details',
-        'Visit date and time',
         'Treatment items',
         'Item name',
         'Rate',
@@ -61,11 +60,10 @@ test('Classic Create claim keeps its wording', () => {
     }
 });
 
-test('one row says Billed to and Patient details (Classic prints the same name twice)', () => {
-    assert.ok(
-        classic.includes('Billing details') &&
-            classic.includes('Patient details'),
-    );
+// Page review 108 (owner, 8 Dec 2026): the Patient details and Billing details cards became the blue top card, which
+// names the patient once.
+test('the blue top card names the patient once', () => {
+    assert.equal(classic.match(/allocation\.patientName/g)?.length, 1);
 });
 
 test('Classic claim page shows the PC-02 recovery error after a partial failure', () => {

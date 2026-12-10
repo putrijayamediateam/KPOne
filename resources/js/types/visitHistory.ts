@@ -113,8 +113,27 @@ export type VisitHistoryPage = {
         reason: string | null;
         registeredAt: string;
         completedAt: string | null;
+        // Page review 25: clock times in the branch's time zone, and whole minutes between them.
+        timeline: {
+            registered: string;
+            seen: string | null;
+            completed: string | null;
+            waitedMinutes: number | null;
+            seenToDoneMinutes: number | null;
+            totalMinutes: number | null;
+        };
     };
     consultation: VisitHistoryConsultation | null;
+    // Page review 25: the visit's newest MC, only for people who may view it (each open is audited).
+    medicalCertificate?: {
+        number: string;
+        status: 'current' | 'replaced' | 'void';
+        days: number;
+        startDate: string;
+        endDate: string;
+        printUrl: string | null;
+        listUrl: string;
+    } | null;
     medicines: VisitHistoryMedicine[];
     services: VisitHistoryService[];
     financial: VisitHistoryFinancial | null;

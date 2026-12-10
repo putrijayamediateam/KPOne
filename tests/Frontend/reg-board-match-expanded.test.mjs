@@ -15,7 +15,7 @@ const flat = rows.replace(/\s+/g, ' ');
 
 test('the opened row shows the demo facts', () => {
     for (const label of [
-        'Who pays',
+        'Coverage',
         'Doctor and room',
         'Phone',
         'Today',

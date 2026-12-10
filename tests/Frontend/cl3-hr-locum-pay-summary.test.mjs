@@ -12,5 +12,8 @@ test('the statements tab shows the month summary and marks the open locum', () =
 });
 
 test('the page uses the standard frame', () => {
-    assert.match(page, /flex min-w-0 flex-1 flex-col[^"]*\[&>:not\(header\)\]:mx-5/);
+    assert.match(
+        page,
+        /flex min-w-0 flex-1 flex-col[^"]*\[&>:not\(header\)\]:mx-5/,
+    );
 });

@@ -506,6 +506,7 @@ class PublicIntakeReviewService
         }
         $candidates = $this->identity->possibleDuplicates($actor->organisation_id, $normalised);
         $identifier = Arr::wrap($patientData['identifiers'][0] ?? []);
+        $exactKeptId = null;
         if ($identifier !== []) {
             $exactId = PatientIdentifier::query()
                 ->where('organisation_id', $actor->organisation_id)
@@ -518,12 +519,14 @@ class PublicIntakeReviewService
                 $exact = Patient::query()->whereKey($exactId)->where('organisation_id', $actor->organisation_id)->first();
                 if ($exact) {
                     // REG-3: an IC or passport on a merged-away record offers its kept record.
-                    $candidates->prepend(PatientMergeLinks::kept($exact));
+                    $kept = PatientMergeLinks::kept($exact);
+                    $exactKeptId = $kept->id;
+                    $candidates->prepend($kept);
                 }
             }
         }
 
-        $results = $candidates->unique('id')->take(5)->map(function (Patient $patient) use ($actor): array {
+        $results = $candidates->unique('id')->take(5)->map(function (Patient $patient) use ($actor, $exactKeptId): array {
             $patient->loadMissing('identifiers');
             $identifier = $patient->identifiers->firstWhere('retired_at', null);
 
@@ -535,6 +538,8 @@ class PublicIntakeReviewService
                 'canWhatsapp' => $actor->can('patients.view.organisation') && WhatsAppNumber::normalize($patient->mobile_phone) !== null,
                 'maskedIdentifier' => $identifier
                     ? $this->identity->maskIdentifier($identifier->identifier_type, $identifier->normalized_value) : null,
+                // Page review 13: the same IC or passport as the form, so the review page picks it for the CA to check.
+                'exactIdentifier' => $patient->id === $exactKeptId,
             ];
         })->all();
 

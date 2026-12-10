@@ -33,6 +33,9 @@ use Illuminate\Support\Carbon;
  * @property string|null $city
  * @property string|null $state
  * @property string|null $country_code
+ * @property string|null $emergency_contact_name
+ * @property string|null $emergency_contact_relationship
+ * @property string|null $emergency_contact_phone
  * @property int $lock_version
  * @property int|null $merged_into_patient_id
  * @property CarbonImmutable|null $merged_at

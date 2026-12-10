@@ -54,26 +54,14 @@ const fieldClass =
 const tileClass =
     'flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm focus-within:ring-3 focus-within:ring-ring/40 has-[:checked]:border-brand lg:min-h-9';
 
-const waitingCount = computed(
-    () =>
-        props.returns.lines
-            .flatMap((line) => line.returns)
-            .filter((row) => row.status === 'waiting_check').length,
-);
-const countsLine = computed(() => {
-    const lines = `${props.returns.lines.length} medicine ${props.returns.lines.length === 1 ? 'line' : 'lines'}`;
-    const total = props.returns.lines.reduce(
-        (sum, line) => sum + line.returnCount,
-        0,
-    );
-
-    if (total === 0) {
-        return `${lines} · No returns recorded`;
-    }
-
-    return `${lines} · ${waitingCount.value} ${waitingCount.value === 1 ? 'return' : 'returns'} waiting for a check`;
-});
 const canStillReturn = (line: ReturnLine) => Number(line.returnable) > 0;
+const returnedShare = (line: ReturnLine) => {
+    const given = Number(line.dispensed);
+
+    return given > 0
+        ? Math.min(100, Math.round((Number(line.returned) / given) * 100))
+        : 0;
+};
 const fieldId = (line: ReturnLine, name: string) =>
     `return-${line.publicId}-${name}`;
 const describedBy = (line: ReturnLine, name: string, error?: string) =>
@@ -245,20 +233,10 @@ const onChecked = async (row: ReturnRow, message: string) => {
         class="mt-8 grid gap-4 print:hidden"
         data-testid="medicine-returns"
     >
-        <div
-            class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"
-        >
-            <h2 id="returns-heading" class="text-base font-semibold">
-                Medicine returns
-            </h2>
-            <p class="text-xs text-muted-foreground tabular-nums">
-                {{ countsLine }}
-            </p>
-        </div>
-        <p v-if="!viewOnly" class="-mt-2 text-sm text-muted-foreground">
-            Record medicine the patient brings back. Nothing goes back into
-            stock until someone else checks the return.
-        </p>
+        <!-- Page review 29 (owner: "too many words"): the counts live in the page's top card; the form says what happens to stock. -->
+        <h2 id="returns-heading" class="text-base font-semibold">
+            Medicine returns
+        </h2>
         <p
             v-if="!viewOnly"
             role="note"
@@ -268,9 +246,7 @@ const onChecked = async (row: ReturnRow, message: string) => {
             <span class="font-semibold"
                 >Recording a return gives no money back.</span
             >
-            If the patient should get money back, a CA Supervisor or Finance
-            Officer records it under Refunds on the visit's billing page, and
-            someone else approves it.
+            Refunds go under Refunds on the visit's billing page.
         </p>
         <p class="sr-only" aria-live="polite">{{ announcement }}</p>
 
@@ -280,7 +256,7 @@ const onChecked = async (row: ReturnRow, message: string) => {
                     :id="`line-${line.publicId}`"
                     :aria-labelledby="`return-${line.publicId}-heading`"
                     :data-line="line.publicId"
-                    class="grid gap-4 rounded-lg border bg-card p-4 lg:grid-cols-[minmax(220px,1fr)_minmax(0,2fr)]"
+                    class="grid gap-4 rounded-xl bg-muted/50 p-4 lg:grid-cols-[minmax(220px,1fr)_minmax(0,2fr)] dark:bg-white/5"
                 >
                     <div class="grid content-start gap-2">
                         <div>
@@ -304,37 +280,28 @@ const onChecked = async (row: ReturnRow, message: string) => {
                             data-testid="return-controlled"
                             >Controlled</Badge
                         >
-                        <dl
-                            class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 text-xs tabular-nums"
+                        <!-- Page review 29 (C): how much of the line has come back; the numbers below say it in words. -->
+                        <div
+                            class="h-1.5 overflow-hidden rounded-full bg-background dark:bg-white/10"
+                            aria-hidden="true"
+                            data-testid="return-progress"
                         >
-                            <dt class="text-muted-foreground">Dispensed</dt>
-                            <dd>
-                                {{
-                                    line.dispensedPacks ??
-                                    `${line.dispensed} ${line.unit}`
-                                }}
-                            </dd>
-                            <dt class="text-muted-foreground">
-                                Returned so far
-                            </dt>
-                            <dd>
-                                {{ line.returned }} {{ line.unit }}
-                                <span
-                                    v-if="
-                                        line.returns.some(
-                                            (row) =>
-                                                row.status === 'waiting_check',
-                                        )
-                                    "
-                                    class="text-muted-foreground"
-                                    >(waiting for a check)</span
-                                >
-                            </dd>
-                            <dt class="text-muted-foreground">
-                                Can still return
-                            </dt>
-                            <dd>{{ line.returnable }} {{ line.unit }}</dd>
-                        </dl>
+                            <div
+                                class="h-full rounded-full bg-warning"
+                                :style="{ width: `${returnedShare(line)}%` }"
+                            ></div>
+                        </div>
+                        <p
+                            class="text-xs text-muted-foreground tabular-nums"
+                            data-testid="return-line-counts"
+                        >
+                            {{
+                                line.dispensedPacks ??
+                                `${line.dispensed} ${line.unit}`
+                            }}
+                            given · {{ line.returned }} {{ line.unit }} back ·
+                            {{ line.returnable }} {{ line.unit }} left
+                        </p>
                         <Button
                             v-if="
                                 returns.canRecord &&
@@ -367,7 +334,7 @@ const onChecked = async (row: ReturnRow, message: string) => {
                             v-if="openLine === line.publicId"
                             :id="`return-${line.publicId}-form`"
                             :aria-labelledby="`return-${line.publicId}-form-title`"
-                            class="grid gap-4 rounded-md border bg-background p-4"
+                            class="grid gap-4 rounded-xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                             novalidate
                             data-testid="return-form"
                             :aria-busy="form.processing"
@@ -611,10 +578,8 @@ const onChecked = async (row: ReturnRow, message: string) => {
                         </form>
 
                         <div v-if="line.returns.length" class="grid gap-2">
-                            <h4
-                                class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
-                            >
-                                Returns on this line ({{ line.returns.length }})
+                            <h4 class="text-xs font-medium">
+                                Returns ({{ line.returns.length }})
                             </h4>
                             <ol class="grid gap-2">
                                 <li
@@ -623,7 +588,7 @@ const onChecked = async (row: ReturnRow, message: string) => {
                                     tabindex="-1"
                                     data-return-item
                                     :data-return-id="row.publicId"
-                                    class="grid gap-1 rounded-md border bg-background p-3 text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
+                                    class="grid gap-1 rounded-xl bg-card p-3 text-xs shadow-card outline-none focus-visible:ring-3 focus-visible:ring-ring/40 dark:ring-1 dark:ring-white/5"
                                 >
                                     <p
                                         class="flex flex-wrap items-center gap-2 text-sm font-medium tabular-nums"
@@ -645,34 +610,48 @@ const onChecked = async (row: ReturnRow, message: string) => {
                                     <p v-if="row.note" class="break-words">
                                         Note: “{{ row.note }}”
                                     </p>
-                                    <p class="text-muted-foreground">
-                                        Recorded by {{ row.recordedBy }} ·
-                                        {{ row.recordedAt }}
-                                    </p>
-                                    <p
-                                        v-if="row.check"
-                                        class="text-muted-foreground"
+                                    <details
+                                        class="group text-muted-foreground"
                                     >
-                                        {{ outcomeLine(row) }}
-                                    </p>
-                                    <p
-                                        v-if="
-                                            row.check &&
-                                            batchesLine(
-                                                row.check.batches,
-                                                line.unit,
-                                            )
-                                        "
-                                        class="text-xs [overflow-wrap:anywhere] text-muted-foreground"
-                                        data-testid="return-check-batches"
-                                    >
-                                        {{
-                                            batchesLine(
-                                                row.check.batches,
-                                                line.unit,
-                                            )
-                                        }}
-                                    </p>
+                                        <summary
+                                            class="inline-flex min-h-8 cursor-pointer list-none items-center gap-1 rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/40 max-lg:min-h-11 [&::-webkit-details-marker]:hidden"
+                                        >
+                                            Who and when
+                                            <span
+                                                class="transition-transform group-open:rotate-90"
+                                                aria-hidden="true"
+                                                >›</span
+                                            >
+                                        </summary>
+                                        <p class="text-muted-foreground">
+                                            Recorded by {{ row.recordedBy }} ·
+                                            {{ row.recordedAt }}
+                                        </p>
+                                        <p
+                                            v-if="row.check"
+                                            class="text-muted-foreground"
+                                        >
+                                            {{ outcomeLine(row) }}
+                                        </p>
+                                        <p
+                                            v-if="
+                                                row.check &&
+                                                batchesLine(
+                                                    row.check.batches,
+                                                    line.unit,
+                                                )
+                                            "
+                                            class="text-xs [overflow-wrap:anywhere] text-muted-foreground"
+                                            data-testid="return-check-batches"
+                                        >
+                                            {{
+                                                batchesLine(
+                                                    row.check.batches,
+                                                    line.unit,
+                                                )
+                                            }}
+                                        </p>
+                                    </details>
                                     <p
                                         v-if="row.check?.refuseReason"
                                         class="break-words"

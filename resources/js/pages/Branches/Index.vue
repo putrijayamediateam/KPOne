@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { Head, Link, usePage } from '@inertiajs/vue3';
-import { Clock3, MapPin } from '@lucide/vue';
+import { ChevronRight, Mail, MapPin, Phone } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import StaffAccessTabs from '@/components/staff/StaffAccessTabs.vue';
 import { Button } from '@/components/ui/button';
 import { PageFrame } from '@/components/ui/page-frame';
+import { PageHeader } from '@/components/ui/page-header';
 import { StatusBadge } from '@/components/ui/status';
+import { OperationalTabs } from '@/components/ui/tabs';
 import { formatRoleLabel } from '@/lib/displayLabels';
 
 defineOptions({
@@ -112,324 +115,471 @@ const readinessText = computed(() => {
         ? 'Needs footer'
         : 'Letterhead and footer are set';
 });
-const branchName = computed(
-    () => usePage().props.branchContext?.active?.name ?? null,
+const hasContact = computed(() => {
+    const contact = detail.value?.contact;
+
+    return !!(contact?.address || contact?.phone || contact?.email);
+});
+
+// Page review 143 (owner, 9 Dec 2026, layout A): Rooms and Staff today are pill tabs with solid blue counts.
+const staffTotal = computed(() =>
+    (detail.value?.staffCounts ?? []).reduce((sum, row) => sum + row.count, 0),
+);
+const sectionTabs = computed(() => [
+    ...(detail.value?.rooms
+        ? [
+              {
+                  value: 'rooms',
+                  label: 'Rooms',
+                  count: detail.value.rooms.length,
+              },
+          ]
+        : []),
+    ...(detail.value?.staffCounts
+        ? [{ value: 'staff', label: 'Staff today', count: staffTotal.value }]
+        : []),
+]);
+const pickedSection = ref('rooms');
+const section = computed({
+    get: () =>
+        sectionTabs.value.some((tab) => tab.value === pickedSection.value)
+            ? pickedSection.value
+            : (sectionTabs.value[0]?.value ?? ''),
+    set: (value: string) => (pickedSection.value = value),
+});
+const showPanel = ref(true);
+const hasHelpfulInfo = computed(
+    () =>
+        current.value !== null &&
+        (changeLinks.value.length > 0 ||
+            !!detail.value?.readiness ||
+            !!props.links?.report),
 );
 </script>
 
 <template>
-    <Head title="Branches" />
+    <Head title="Staff & access" />
     <PageFrame>
-        <header class="flex flex-wrap items-start justify-between gap-4">
-            <div class="min-w-0 space-y-1">
-                <h1
-                    class="text-[26px] font-semibold tracking-[-0.02em] text-foreground lg:text-[30px]"
-                >
-                    Branches
-                </h1>
-                <p class="text-[13px] text-muted-foreground">
-                    Locations available within your current permission scope.
-                </p>
-                <p
-                    v-if="branchName"
-                    class="text-[12.5px] text-muted-foreground"
-                    data-test="page-branch"
-                >
-                    {{ branchName }}
-                </p>
-            </div>
-            <Button v-if="links?.businessDetails" as-child>
-                <Link href="/business-details">Edit in Business details</Link>
-            </Button>
-        </header>
+        <!-- Page review 143 (owner, 9 Dec 2026, layout A): Branches is a tab of the Staff & access hub, laid out like
+             Staff. The branch shows under the title (PageHeader); the helpful info column can be hidden. -->
+        <!-- No header description: the Staff & access tab bar sits at the same height on all four tab pages. -->
+        <PageHeader title="Staff & access">
+            <template v-if="links?.businessDetails" #actions>
+                <Button as-child>
+                    <Link href="/business-details"
+                        >Edit in Business details</Link
+                    >
+                </Button>
+            </template>
+        </PageHeader>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <StaffAccessTabs current="branches" />
+            <Button
+                v-if="hasHelpfulInfo"
+                type="button"
+                variant="ghost"
+                class="rounded-full bg-muted px-4 text-[13px] max-xl:hidden"
+                :aria-expanded="showPanel ? 'true' : 'false'"
+                aria-controls="branch-helpful-info"
+                data-test="branch-helpful-toggle"
+                @click="showPanel = !showPanel"
+                >{{
+                    showPanel ? 'Hide helpful info' : 'Show helpful info'
+                }}</Button
+            >
+        </div>
         <div
-            class="grid items-start gap-4 lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)_300px]"
+            class="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(240px,300px)_minmax(0,1fr)]"
+            :class="
+                hasHelpfulInfo && showPanel
+                    ? 'xl:grid-cols-[minmax(240px,280px)_minmax(0,1fr)_minmax(250px,290px)] 2xl:grid-cols-[minmax(260px,320px)_minmax(0,1fr)_minmax(270px,320px)]'
+                    : ''
+            "
             data-test="branches-workspace"
         >
-            <aside
-                class="flex min-w-0 flex-col gap-0.5 rounded-[14px] bg-card p-3 shadow-card"
-                aria-label="Branches"
+            <section
+                class="flex min-w-0 flex-col gap-1 rounded-2xl bg-card p-4 shadow-card sm:p-5 dark:ring-1 dark:ring-white/5"
+                aria-labelledby="branch-list-title"
             >
-                <h2
-                    class="px-2 pb-2.5 text-[17px] font-semibold tracking-[-0.01em]"
-                >
-                    Branches
-                </h2>
-                <button
-                    v-for="branch in branches"
-                    :key="branch.id"
-                    type="button"
-                    :aria-pressed="current?.id === branch.id"
-                    class="flex min-h-11 w-full items-center gap-3 rounded-[12px] px-2 py-2 text-left transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-pressed:bg-muted"
-                    @click="pickedId = branch.id"
-                >
-                    <span
-                        class="flex size-9 flex-none items-center justify-center rounded-[10px] bg-muted text-[13px] font-semibold"
-                        aria-hidden="true"
-                        >{{ initial(branch.name) }}</span
+                <div class="flex items-baseline justify-between gap-3 pb-2">
+                    <h2
+                        id="branch-list-title"
+                        class="text-[17px] font-semibold tracking-[-0.01em]"
                     >
-                    <span class="min-w-0 flex-1">
-                        <span class="block truncate text-sm font-medium">{{
-                            branch.name
-                        }}</span>
-                        <span
-                            class="block truncate text-[12.5px] text-muted-foreground"
-                            >{{ branch.code }} · {{ branch.timezone }}</span
+                        Branches
+                    </h2>
+                    <span class="text-[13px] text-muted-foreground tabular-nums"
+                        >{{ branches.length }} in all</span
+                    >
+                </div>
+                <p class="-mt-1 pb-2 text-[12.5px] text-muted-foreground">
+                    Locations available within your current permission scope.
+                </p>
+                <ul class="flex flex-col gap-1">
+                    <li v-for="branch in branches" :key="branch.id">
+                        <button
+                            type="button"
+                            :aria-pressed="current?.id === branch.id"
+                            class="flex min-h-14 w-full items-center gap-3 rounded-2xl px-3 py-2 text-left transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            :class="
+                                current?.id === branch.id &&
+                                'bg-[rgba(0,122,255,0.10)] hover:bg-[rgba(0,122,255,0.14)] dark:bg-[rgba(10,132,255,0.18)]'
+                            "
+                            @click="pickedId = branch.id"
                         >
-                    </span>
-                    <StatusBadge
-                        :status="branch.isActive ? 'active' : 'inactive'"
-                        :tone="branch.isActive ? 'success' : 'danger'"
-                        :label="branch.isActive ? 'Active' : 'Inactive'"
-                    />
-                </button>
-                <p class="px-2 pt-2 text-[12.5px] text-muted-foreground">
+                            <span
+                                class="flex size-10 flex-none items-center justify-center rounded-full bg-muted text-[13px] font-semibold"
+                                :class="
+                                    current?.id === branch.id &&
+                                    'bg-primary text-primary-foreground'
+                                "
+                                aria-hidden="true"
+                                >{{ initial(branch.name) }}</span
+                            >
+                            <span class="min-w-0 flex-1">
+                                <span
+                                    class="block truncate text-[14.5px] font-medium"
+                                    >{{ branch.name }}</span
+                                >
+                                <span
+                                    class="block truncate text-[13px] text-muted-foreground"
+                                    >{{ branch.code }}</span
+                                >
+                            </span>
+                            <StatusBadge
+                                v-if="!branch.isActive"
+                                status="inactive"
+                                tone="danger"
+                                label="Inactive"
+                            />
+                        </button>
+                    </li>
+                </ul>
+                <p class="px-3 pt-2 text-[13px] text-muted-foreground">
                     One organisation, {{ branches.length }}
                     {{ branches.length === 1 ? 'branch' : 'branches' }}. A
                     branch is never deleted.
                 </p>
-            </aside>
+            </section>
 
-            <main v-if="current" class="flex min-w-0 flex-col gap-3.5">
+            <div v-if="current" class="flex min-w-0 flex-col gap-5">
+                <!-- The blue top card: the branch and its key figures. -->
                 <section
-                    class="flex flex-col gap-4 rounded-[14px] bg-card p-4 shadow-card sm:p-5"
+                    class="flex flex-col gap-5 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-5 shadow-card sm:p-6 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.28),rgba(10,132,255,0.08))] dark:ring-1 dark:ring-white/5"
                     :aria-label="current.name"
+                    data-test="branch-record-card"
                 >
-                    <div class="flex flex-wrap items-center gap-2.5">
-                        <h2
-                            class="text-[22px] font-semibold tracking-[-0.02em]"
+                    <div class="flex flex-wrap items-center gap-4">
+                        <span
+                            class="flex size-14 flex-none items-center justify-center rounded-full bg-primary text-lg font-semibold text-primary-foreground"
+                            aria-hidden="true"
+                            >{{ initial(current.name) }}</span
                         >
-                            {{ current.name }}
-                        </h2>
-                        <StatusBadge
-                            :status="current.isActive ? 'active' : 'inactive'"
-                            :tone="current.isActive ? 'success' : 'danger'"
-                            :label="current.isActive ? 'Active' : 'Inactive'"
-                        />
+                        <div class="min-w-[180px] flex-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h2
+                                    class="text-[22px] font-semibold tracking-[-0.02em] [overflow-wrap:anywhere]"
+                                >
+                                    {{ current.name }}
+                                </h2>
+                                <StatusBadge
+                                    :status="
+                                        current.isActive ? 'active' : 'inactive'
+                                    "
+                                    :tone="
+                                        current.isActive ? 'success' : 'danger'
+                                    "
+                                    :label="
+                                        current.isActive ? 'Active' : 'Inactive'
+                                    "
+                                />
+                            </div>
+                            <p
+                                class="mt-0.5 text-[13.5px] text-muted-foreground"
+                            >
+                                Klinik Putrijaya branch
+                            </p>
+                        </div>
+                        <Link
+                            :href="`/branches/${current.id}`"
+                            class="inline-flex min-h-11 items-center font-medium text-link hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:min-h-9"
+                            >View authorised branch →</Link
+                        >
                     </div>
-                    <div
-                        class="grid gap-2.5 sm:grid-cols-[repeat(auto-fit,minmax(180px,1fr))]"
+                    <dl
+                        class="grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)_minmax(0,0.8fr)]"
+                        data-test="branch-record-tiles"
                     >
-                        <div class="min-w-0 rounded-[12px] bg-card-quiet p-3.5">
-                            <span
-                                class="block text-[12.5px] text-muted-foreground"
-                                >Code</span
+                        <div class="min-w-0 rounded-2xl bg-card/70 px-4 py-3">
+                            <dd
+                                class="text-[17px] font-semibold [overflow-wrap:anywhere]"
                             >
-                            <span
-                                class="font-medium [overflow-wrap:anywhere]"
-                                >{{ current.code }}</span
-                            >
-                        </div>
-                        <div class="min-w-0 rounded-[12px] bg-card-quiet p-3.5">
-                            <span
-                                class="flex items-center gap-1.5 text-[12.5px] text-muted-foreground"
-                                ><Clock3 class="size-3.5" aria-hidden="true" />
-                                Time zone</span
-                            >
-                            <span
-                                class="font-medium [overflow-wrap:anywhere]"
-                                >{{ current.timezone }}</span
-                            >
-                        </div>
-                        <div class="min-w-0 rounded-[12px] bg-card-quiet p-3.5">
-                            <span
-                                class="flex items-center gap-1.5 text-[12.5px] text-muted-foreground"
-                                ><MapPin class="size-3.5" aria-hidden="true" />
-                                Location</span
-                            >
-                            <span class="font-medium"
-                                >Klinik Putrijaya branch</span
-                            >
+                                {{ current.code }}
+                            </dd>
+                            <dt class="text-[13px] text-muted-foreground">
+                                Code
+                            </dt>
                         </div>
                         <div
-                            v-if="detail?.contact?.address"
-                            class="min-w-0 rounded-[12px] bg-card-quiet p-3.5"
+                            class="min-w-0 rounded-2xl bg-card/70 px-4 py-3 max-sm:order-last max-sm:col-span-2"
                         >
-                            <span
-                                class="block text-[12.5px] text-muted-foreground"
-                                >Address</span
+                            <dd
+                                class="text-[17px] font-semibold [overflow-wrap:break-word]"
                             >
-                            <span
-                                class="font-medium [overflow-wrap:anywhere]"
-                                >{{ detail.contact.address }}</span
-                            >
+                                {{ current.timezone }}
+                            </dd>
+                            <dt class="text-[13px] text-muted-foreground">
+                                Time zone
+                            </dt>
                         </div>
                         <div
-                            v-if="detail?.contact?.phone"
-                            class="min-w-0 rounded-[12px] bg-card-quiet p-3.5"
+                            v-if="detail?.rooms"
+                            class="min-w-0 rounded-2xl bg-card/70 px-4 py-3"
                         >
-                            <span
-                                class="block text-[12.5px] text-muted-foreground"
-                                >Phone</span
-                            >
-                            <span
-                                class="font-medium [overflow-wrap:anywhere] tabular-nums"
-                                >{{ detail.contact.phone }}</span
-                            >
+                            <dd class="text-[17px] font-semibold tabular-nums">
+                                {{ detail.rooms.length }}
+                            </dd>
+                            <dt class="text-[13px] text-muted-foreground">
+                                {{
+                                    detail.rooms.length === 1 ? 'Room' : 'Rooms'
+                                }}
+                            </dt>
                         </div>
-                        <div
-                            v-if="detail?.contact?.email"
-                            class="min-w-0 rounded-[12px] bg-card-quiet p-3.5"
-                        >
-                            <span
-                                class="block text-[12.5px] text-muted-foreground"
-                                >Email</span
-                            >
-                            <span
-                                class="font-medium [overflow-wrap:break-word]"
-                                :title="detail.contact.email"
-                                >{{ detail.contact.email.split('@')[0]
-                                }}<wbr />@{{
-                                    detail.contact.email.split('@')[1] ?? ''
-                                }}</span
-                            >
-                        </div>
-                    </div>
-                    <Link
-                        :href="`/branches/${current.id}`"
-                        class="inline-flex min-h-11 items-center self-start font-medium text-link hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:min-h-9"
-                        >View authorised branch →</Link
-                    >
+                    </dl>
                 </section>
+
                 <section
-                    v-if="detail?.rooms"
-                    class="flex flex-col gap-0.5 rounded-[14px] bg-card p-4 shadow-card"
-                    aria-label="Rooms"
-                    data-test="branch-rooms"
+                    v-if="detail?.contact"
+                    class="flex flex-col gap-3 rounded-2xl bg-card p-5 shadow-card sm:p-6 dark:ring-1 dark:ring-white/5"
+                    aria-labelledby="branch-contact-title"
+                    data-test="branch-contact"
                 >
-                    <div
-                        class="mb-2 flex flex-wrap items-center gap-2.5 px-1.5"
+                    <h3
+                        id="branch-contact-title"
+                        class="text-[15px] font-semibold"
                     >
-                        <h2 class="text-[15px] font-semibold">Rooms</h2>
-                        <span class="text-[12.5px] text-muted-foreground"
-                            >Used by the waiting-room TV and Call In</span
-                        >
-                    </div>
-                    <p
-                        v-if="detail.rooms.length === 0"
-                        class="px-1.5 py-3 text-sm text-muted-foreground"
+                        Contact
+                    </h3>
+                    <ul
+                        v-if="hasContact"
+                        class="flex flex-col gap-2.5 text-[14px]"
                     >
-                        No rooms are set up for this branch.
-                    </p>
-                    <ul v-else class="flex flex-col">
                         <li
-                            v-for="room in detail.rooms"
-                            :key="room.id"
-                            class="flex min-h-11 items-center gap-3 border-b px-1.5 py-1 last:border-b-0"
+                            v-if="detail.contact.address"
+                            class="flex items-start gap-2.5"
                         >
-                            <span class="min-w-0 flex-1 font-medium">{{
-                                room.name
+                            <MapPin
+                                class="mt-0.5 size-4 flex-none text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                            <span class="sr-only">Address: </span>
+                            <span class="[overflow-wrap:anywhere]">{{
+                                detail.contact.address
                             }}</span>
-                            <span class="text-[12.5px] text-muted-foreground">{{
-                                kindLabel[room.kind] ?? room.kind
+                        </li>
+                        <li
+                            v-if="detail.contact.phone"
+                            class="flex items-start gap-2.5"
+                        >
+                            <Phone
+                                class="mt-0.5 size-4 flex-none text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                            <span class="sr-only">Phone: </span>
+                            <span class="tabular-nums">{{
+                                detail.contact.phone
+                            }}</span>
+                        </li>
+                        <li
+                            v-if="detail.contact.email"
+                            class="flex items-start gap-2.5"
+                        >
+                            <Mail
+                                class="mt-0.5 size-4 flex-none text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                            <span class="sr-only">Email: </span>
+                            <span class="[overflow-wrap:anywhere]">{{
+                                detail.contact.email
                             }}</span>
                         </li>
                     </ul>
-                </section>
-                <section
-                    v-if="detail?.staffCounts"
-                    class="flex flex-col gap-2 rounded-[14px] bg-card p-4 shadow-card"
-                    aria-label="Staff assigned today"
-                    data-test="branch-staff-counts"
-                >
-                    <h2 class="px-1.5 text-[15px] font-semibold">
-                        Staff assigned today
-                    </h2>
-                    <p
-                        v-if="detail.staffCounts.length === 0"
-                        class="px-1.5 text-sm text-muted-foreground"
-                    >
-                        No staff are assigned to this branch today.
+                    <p v-else class="text-[14px] text-muted-foreground">
+                        No address, phone or email is set for this branch yet.
                     </p>
-                    <div v-else class="flex flex-wrap gap-2.5 px-1.5">
-                        <div
-                            v-for="row in detail.staffCounts"
-                            :key="row.role"
-                            class="min-w-[120px] flex-1 rounded-[12px] bg-card-quiet p-3.5"
-                        >
-                            <span
-                                class="block text-lg font-semibold tabular-nums"
-                                >{{ row.count }}</span
-                            >
-                            <span class="text-[12.5px] text-muted-foreground">{{
-                                formatRoleLabel(row.role)
-                            }}</span>
-                        </div>
-                    </div>
-                    <span class="px-1.5 text-[12.5px] text-muted-foreground"
-                        >Counts of effective branch assignments by role.</span
-                    >
                 </section>
-            </main>
-            <aside
-                v-if="current"
-                class="flex min-w-0 flex-col gap-3.5 lg:col-span-2 xl:col-span-1"
-            >
+
                 <section
-                    v-if="changeLinks.length"
-                    class="flex flex-col gap-1 rounded-[14px] bg-card p-4 shadow-card"
-                    aria-label="Where each thing is changed"
-                    data-test="branch-where-changed"
+                    v-if="sectionTabs.length"
+                    class="flex flex-col gap-4 rounded-2xl bg-card p-5 shadow-card sm:p-6 dark:ring-1 dark:ring-white/5"
+                    data-test="branch-sections"
                 >
-                    <h2 class="mb-1 text-[17px] font-semibold">
-                        Where each thing is changed
-                    </h2>
-                    <Link
-                        v-for="row in changeLinks"
-                        :key="row.href"
-                        :href="row.href"
-                        class="flex min-h-12 items-center gap-2 border-b py-2 last:border-b-0 focus-visible:outline-2 focus-visible:outline-ring"
-                    >
-                        <span class="min-w-0 flex-1">
-                            <span class="block text-sm font-medium">{{
-                                row.title
-                            }}</span>
-                            <span class="text-[12.5px] text-muted-foreground">{{
-                                row.note
-                            }}</span>
-                        </span>
-                        <span class="text-muted-foreground" aria-hidden="true"
-                            >›</span
-                        >
-                    </Link>
-                </section>
-                <section
-                    class="flex flex-col gap-2 rounded-[14px] bg-card p-4 shadow-card"
-                    aria-label="Document readiness"
-                    data-test="branch-readiness"
-                >
-                    <h2 class="text-[15px] font-semibold">
-                        Document readiness
-                    </h2>
-                    <StatusBadge
-                        v-if="detail?.readiness"
-                        :status="detail.readiness.status"
-                        :tone="
-                            detail.readiness.status === 'ready'
-                                ? 'success'
-                                : detail.readiness.status === 'needs_footer'
-                                  ? 'warning'
-                                  : 'danger'
-                        "
-                        :label="readinessText"
-                        class="self-start"
+                    <OperationalTabs
+                        v-model="section"
+                        :tabs="sectionTabs"
+                        label="Branch details"
+                        variant="pill"
                     />
-                    <p
-                        v-if="detail?.readiness?.missing.length"
-                        class="text-[13px] text-muted-foreground"
+                    <div
+                        v-if="detail?.rooms"
+                        v-show="section === 'rooms'"
+                        role="tabpanel"
+                        aria-label="Rooms"
+                        data-test="branch-rooms"
+                        class="flex flex-col gap-2"
                     >
-                        Missing: {{ detail.readiness.missing.join(', ') }}
-                    </p>
-                    <Button
-                        v-if="links?.report"
-                        variant="outline"
-                        class="self-start"
-                        as-child
+                        <p class="text-[13px] text-muted-foreground">
+                            Used by the waiting-room TV and Call In
+                        </p>
+                        <p
+                            v-if="detail.rooms.length === 0"
+                            class="py-2 text-[14px] text-muted-foreground"
+                        >
+                            No rooms are set up for this branch.
+                        </p>
+                        <ul v-else class="flex flex-col">
+                            <li
+                                v-for="room in detail.rooms"
+                                :key="room.id"
+                                class="flex min-h-12 items-center gap-3 border-b py-1 last:border-b-0"
+                            >
+                                <span
+                                    class="min-w-0 flex-1 text-[14px] font-medium"
+                                    >{{ room.name }}</span
+                                >
+                                <span
+                                    class="text-[13px] text-muted-foreground"
+                                    >{{
+                                        kindLabel[room.kind] ?? room.kind
+                                    }}</span
+                                >
+                            </li>
+                        </ul>
+                    </div>
+                    <div
+                        v-if="detail?.staffCounts"
+                        v-show="section === 'staff'"
+                        role="tabpanel"
+                        aria-label="Staff assigned today"
+                        data-test="branch-staff-counts"
+                        class="flex flex-col gap-3"
                     >
-                        <Link href="/insights/today">Open branch report</Link>
-                    </Button>
+                        <p class="text-[13px] text-muted-foreground">
+                            Counts of effective branch assignments by role.
+                        </p>
+                        <p
+                            v-if="detail.staffCounts.length === 0"
+                            class="text-[14px] text-muted-foreground"
+                        >
+                            No staff are assigned to this branch today.
+                        </p>
+                        <dl
+                            v-else
+                            class="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-4"
+                        >
+                            <div
+                                v-for="row in detail.staffCounts"
+                                :key="row.role"
+                                class="min-w-0 rounded-2xl bg-muted/60 px-4 py-3"
+                            >
+                                <dd
+                                    class="text-[20px] font-semibold tabular-nums"
+                                >
+                                    {{ row.count }}
+                                </dd>
+                                <dt class="text-[13px] text-muted-foreground">
+                                    {{ formatRoleLabel(row.role) }}
+                                </dt>
+                            </div>
+                        </dl>
+                    </div>
                 </section>
-            </aside>
+            </div>
+
+            <Transition name="helpful-panel">
+                <aside
+                    v-if="hasHelpfulInfo && showPanel"
+                    id="branch-helpful-info"
+                    aria-label="Helpful information"
+                    class="flex min-w-0 flex-col gap-5 lg:col-span-2 xl:col-span-1"
+                >
+                    <section
+                        v-if="changeLinks.length"
+                        class="flex flex-col gap-1 rounded-2xl bg-card p-5 shadow-card dark:ring-1 dark:ring-white/5"
+                        aria-labelledby="branch-where-changed-title"
+                        data-test="branch-where-changed"
+                    >
+                        <h3
+                            id="branch-where-changed-title"
+                            class="mb-1 text-[15px] font-semibold"
+                        >
+                            Where each thing is changed
+                        </h3>
+                        <Link
+                            v-for="row in changeLinks"
+                            :key="row.href"
+                            :href="row.href"
+                            class="flex min-h-12 items-center gap-2 rounded-lg border-b py-2 last:border-b-0 focus-visible:outline-2 focus-visible:outline-ring"
+                        >
+                            <span class="min-w-0 flex-1">
+                                <span class="block text-[14px] font-medium">{{
+                                    row.title
+                                }}</span>
+                                <span
+                                    class="text-[13px] text-muted-foreground"
+                                    >{{ row.note }}</span
+                                >
+                            </span>
+                            <ChevronRight
+                                class="size-4 flex-none text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    </section>
+                    <section
+                        v-if="detail?.readiness || links?.report"
+                        class="flex flex-col gap-2.5 rounded-2xl bg-card p-5 shadow-card dark:ring-1 dark:ring-white/5"
+                        aria-labelledby="branch-readiness-title"
+                        data-test="branch-readiness"
+                    >
+                        <h3
+                            id="branch-readiness-title"
+                            class="text-[15px] font-semibold"
+                        >
+                            Document readiness
+                        </h3>
+                        <StatusBadge
+                            v-if="detail?.readiness"
+                            :status="detail.readiness.status"
+                            :tone="
+                                detail.readiness.status === 'ready'
+                                    ? 'success'
+                                    : detail.readiness.status === 'needs_footer'
+                                      ? 'warning'
+                                      : 'danger'
+                            "
+                            :label="readinessText"
+                            class="self-start"
+                        />
+                        <p
+                            v-if="detail?.readiness?.missing.length"
+                            class="text-[13px] text-muted-foreground"
+                        >
+                            Missing: {{ detail.readiness.missing.join(', ') }}
+                        </p>
+                        <Button
+                            v-if="links?.report"
+                            variant="outline"
+                            class="self-start rounded-full"
+                            as-child
+                        >
+                            <Link href="/insights/today"
+                                >Open branch report</Link
+                            >
+                        </Button>
+                    </section>
+                </aside>
+            </Transition>
         </div>
     </PageFrame>
 </template>

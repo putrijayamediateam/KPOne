@@ -1,7 +1,12 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
 import { ChevronDown, ChevronRight } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import GaugeRing from '@/components/insights/charts/GaugeRing.vue';
+import RadarChart from '@/components/insights/charts/RadarChart.vue';
+import { PageHeader } from '@/components/ui/page-header';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
+import { openRow } from '@/composables/useRowLink';
 import { useScrollStrip } from '@/composables/useScrollStrip';
 import { myr, myrNoBreak } from '@/types/billing';
 
@@ -249,70 +254,92 @@ const totals = computed(() => {
     };
 });
 const firstRow = computed(() => props.overview.branches[0]);
+
+// Page review (owner pick, 9 Dec 2026): the branches side by side. Each measure is drawn from 0 to 100 so they fit
+// one shape: money measures against the biggest branch, the target as its own percent (stopping at 100). The words
+// beside it give the real amounts; nothing is recalculated.
+const panelOwed = (row: BranchRow) =>
+    row.panel.awaitingDecisionSen +
+    row.panel.acceptedOutstandingSen +
+    row.panel.unclaimedSen;
+const radar = computed(() => {
+    const rows = props.overview.branches;
+    const largest = (pick: (row: BranchRow) => number | null) =>
+        Math.max(1, ...rows.map((row) => pick(row) ?? 0));
+    const scale = (value: number | null, top: number) =>
+        Math.round(((value ?? 0) / top) * 100);
+    const tops = {
+        today: largest((row) => row.sales.todaySoFarSen),
+        month: largest((row) => row.sales.monthToYesterdaySen),
+        lastMonth: largest((row) => row.sales.lastMonthSameDaysSen),
+        panel: largest(panelOwed),
+    };
+
+    return {
+        axes: [
+            'Today so far',
+            'Month to yesterday',
+            'Last month, same days',
+            'Target reached',
+            'Panel money owed',
+        ],
+        series: rows.map((row) => ({
+            name: row.branch,
+            values: [
+                scale(row.sales.todaySoFarSen, tops.today),
+                scale(row.sales.monthToYesterdaySen, tops.month),
+                scale(row.sales.lastMonthSameDaysSen, tops.lastMonth),
+                Math.min(100, row.target.percent ?? 0),
+                scale(panelOwed(row), tops.panel),
+            ],
+            detail: `${row.branch}: today ${myrNoBreak(row.sales.todaySoFarSen)}, month to yesterday ${row.sales.monthToYesterdaySen === null ? 'none' : myrNoBreak(row.sales.monthToYesterdaySen)}, target ${row.target.percent === null ? 'not set' : `${row.target.percent}%`}, Panel money owed ${myrNoBreak(panelOwed(row))}.`,
+        })),
+    };
+});
 </script>
 
 <template>
     <Head title="Business Analysis · Overview" />
     <div class="flex min-w-0 flex-1 flex-col">
-        <header
-            class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-foreground/5 bg-background/80 px-5 py-3.5 backdrop-blur lg:px-7"
-            data-testid="overview-breadcrumb"
-        >
-            <div class="text-[13px] text-muted-foreground">Insights</div>
-            <span aria-hidden="true" class="text-muted-foreground/60">/</span>
-            <div class="text-[13px] font-semibold">Overview</div>
-        </header>
         <div
-            class="flex min-w-0 flex-1 flex-col gap-3.5 px-4 pt-4 pb-5 lg:px-5"
+            class="flex min-w-0 flex-1 flex-col gap-3.5 px-4 pt-6 pb-5 md:px-6 lg:px-8"
         >
             <main class="flex min-w-0 flex-1 flex-col gap-5 md:gap-6">
-                <header
-                    class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
-                >
-                    <div class="min-w-0">
-                        <p
-                            class="text-[13px] font-medium text-muted-foreground"
-                        >
-                            {{ eyebrow }}
-                        </p>
-                        <h1 class="mt-1 text-2xl font-semibold tracking-tight">
-                            Management Overview
-                        </h1>
-                        <p class="mt-1 text-sm text-muted-foreground">
-                            Every branch, as it stands now. Each figure links to
-                            the page that holds the detail.
-                        </p>
-                    </div>
-                </header>
+                <PageHeader
+                    :eyebrow="eyebrow"
+                    title="Management Overview"
+                    description="Every branch, as it stands now. Each figure links to the page that holds the detail."
+                />
 
                 <nav
                     ref="reportTabs"
-                    class="flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-muted p-[3px]"
+                    class="flex w-fit max-w-full min-w-0 [scrollbar-width:none] flex-nowrap gap-0.5 overflow-x-auto rounded-full bg-muted p-[3px]"
                     :style="reportTabsFade"
                     aria-label="Insights reports"
                     @scroll.passive="measureReportTabs"
                 >
-                    <a
+                    <SlidingPill remember="insights" />
+                    <Link
                         v-for="item in sections"
                         :key="item.id"
                         :href="item.href"
-                        class="inline-flex items-center rounded-full px-4 py-1.5 text-sm whitespace-nowrap max-lg:min-h-11"
+                        prefetch
+                        class="inline-flex shrink-0 items-center rounded-full px-4 text-[13.5px] font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-lg:min-h-11 lg:min-h-9"
                         :class="
                             item.id === 'overview'
-                                ? 'bg-card font-medium text-foreground shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]'
-                                : 'text-foreground hover:bg-accent'
+                                ? 'bg-card text-foreground shadow-card'
+                                : 'text-muted-foreground hover:text-foreground'
                         "
                         :aria-current="
                             item.id === 'overview' ? 'page' : undefined
                         "
+                        >{{ item.title }}</Link
                     >
-                        {{ item.title }}
-                    </a>
                 </nav>
 
                 <div class="grid gap-5 xl:grid-cols-2">
                     <section
-                        class="min-w-0 rounded-[22px] bg-card p-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                        class="min-w-0 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                         aria-labelledby="overview-targets"
                         data-testid="overview-targets"
                     >
@@ -334,11 +361,46 @@ const firstRow = computed(() => props.overview.branches[0]);
                             <li
                                 v-for="row in overview.branches"
                                 :key="row.branchId"
-                                class="grid gap-1 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-3"
+                                class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-1 py-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]"
+                                :class="
+                                    overview.canSetTargets
+                                        ? '-mx-2 cursor-pointer rounded-xl px-2 hover:bg-muted/40'
+                                        : ''
+                                "
                                 :data-testid="`overview-target-${row.code}`"
+                                @click="
+                                    openRow(
+                                        $event,
+                                        overview.canSetTargets
+                                            ? '/sales-targets'
+                                            : null,
+                                    )
+                                "
                             >
+                                <GaugeRing
+                                    :percent="
+                                        row.target.targetSen === null
+                                            ? null
+                                            : (row.target.percent ?? 0)
+                                    "
+                                    :label="
+                                        row.target.targetSen === null
+                                            ? `${row.branch}: no target set`
+                                            : `${row.branch}: ${row.target.percent ?? 0}% of the target reached`
+                                    "
+                                />
                                 <div class="min-w-0">
-                                    <p class="font-medium">{{ row.branch }}</p>
+                                    <p class="font-medium">
+                                        <a
+                                            v-if="overview.canSetTargets"
+                                            href="/sales-targets"
+                                            class="hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                            >{{ row.branch }}</a
+                                        >
+                                        <template v-else>{{
+                                            row.branch
+                                        }}</template>
+                                    </p>
                                     <template
                                         v-if="row.target.targetSen !== null"
                                     >
@@ -377,27 +439,6 @@ const firstRow = computed(() => props.overview.branches[0]);
                                         {{ myrNoBreak(row.target.achievedSen) }}
                                         so far
                                     </p>
-                                    <div
-                                        v-if="row.target.targetSen !== null"
-                                        class="mt-1 h-1.5 overflow-hidden rounded-full bg-muted"
-                                        role="progressbar"
-                                        :aria-valuenow="
-                                            Math.min(
-                                                100,
-                                                row.target.percent ?? 0,
-                                            )
-                                        "
-                                        aria-valuemin="0"
-                                        aria-valuemax="100"
-                                        :aria-label="`${row.branch}: ${row.target.percent ?? 0}% of the target reached`"
-                                    >
-                                        <div
-                                            class="h-full bg-brand"
-                                            :style="{
-                                                width: `${Math.min(100, row.target.percent ?? 0)}%`,
-                                            }"
-                                        />
-                                    </div>
                                 </div>
                                 <a
                                     v-if="
@@ -405,7 +446,7 @@ const firstRow = computed(() => props.overview.branches[0]);
                                         overview.canSetTargets
                                     "
                                     href="/sales-targets"
-                                    class="view-link justify-self-start sm:justify-self-end"
+                                    class="view-link col-start-2 justify-self-start sm:col-start-3 sm:justify-self-end"
                                     :data-testid="`overview-set-target-${row.code}`"
                                     >Set target</a
                                 >
@@ -414,7 +455,7 @@ const firstRow = computed(() => props.overview.branches[0]);
                     </section>
 
                     <section
-                        class="min-w-0 rounded-[22px] bg-card p-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                        class="min-w-0 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                         aria-labelledby="overview-waiting"
                         data-testid="overview-waiting"
                     >
@@ -486,7 +527,7 @@ const firstRow = computed(() => props.overview.branches[0]);
                     </section>
 
                     <section
-                        class="min-w-0 rounded-[22px] bg-card p-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                        class="min-w-0 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                         aria-labelledby="overview-panel"
                         data-testid="overview-panel"
                     >
@@ -590,7 +631,28 @@ const firstRow = computed(() => props.overview.branches[0]);
                     </section>
 
                     <section
-                        class="min-w-0 rounded-[22px] bg-card p-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                        v-if="overview.branches.length > 1"
+                        class="min-w-0 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+                        aria-labelledby="overview-radar"
+                        data-testid="overview-radar"
+                    >
+                        <h2 id="overview-radar" class="font-semibold">
+                            Branches side by side
+                        </h2>
+                        <p class="mt-1 mb-3 text-xs text-muted-foreground">
+                            The outer edge is the biggest branch for each
+                            amount, and 100% for the target. Point at a branch
+                            to bring it forward.
+                        </p>
+                        <RadarChart
+                            label="Branches side by side"
+                            :axes="radar.axes"
+                            :series="radar.series"
+                        />
+                    </section>
+
+                    <section
+                        class="min-w-0 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                         aria-labelledby="overview-month"
                         data-testid="overview-month"
                     >
@@ -844,7 +906,7 @@ const firstRow = computed(() => props.overview.branches[0]);
                 aria-label="About this page"
             >
                 <section
-                    class="flex flex-col gap-2 rounded-[26px] bg-card px-[18px] py-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                    class="flex flex-col gap-2 rounded-2xl bg-card px-[18px] py-4 shadow-card dark:ring-1 dark:ring-white/5"
                     aria-label="About this page"
                 >
                     <h2 class="text-[15px] font-semibold">About this page</h2>

@@ -22,7 +22,7 @@ test('the details dialog reads one audited endpoint, shows only the agreed field
         'Allergies',
         'Last BP',
         'Last visit',
-        'Who pays',
+        'Coverage',
         'Reason',
         'Vitals (triage)',
     ]) {

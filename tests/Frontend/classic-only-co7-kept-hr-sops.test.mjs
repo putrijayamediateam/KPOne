@@ -19,8 +19,8 @@ test('Classic SOPs takes its requests from useSopsPage', () => {
 });
 
 test('Classic SOPs renders its own markup and no V2 part', () => {
-    // Demo port: the page header is the breadcrumb bar (HR / SOPs) of the HR demo, not PageHeader.
-    assert.match(classic, /<h1[^>]*>\s*SOPs\s*<\/h1>/);
+    // Notices hub (owner, 9 Dec 2026): the standard PageHeader with the hub tabs, like Letters and Messages.
+    assert.match(classic, /<PageHeader[^>]*title="SOPs"/);
     assert.doesNotMatch(classic, /V2WorkLayout|V2Dialog/);
 });
 

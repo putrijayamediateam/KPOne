@@ -236,8 +236,8 @@ export const AVATARS: Record<string, Avatar> = {
     },
     inventory_analyst: {
         skin: '#e0ac7e',
-        hair: '#db2777',
-        shirt: '#f9a8d4',
+        hair: '#5b21b6',
+        shirt: '#a5b4fc',
         style: 'hijab',
     },
     stocktake_officer: {

@@ -6,7 +6,6 @@ import { toast } from 'vue-sonner';
 import CatalogueAddMenu from '@/components/catalogue/CatalogueAddMenu.vue';
 import CatalogueFormSectionHeading from '@/components/catalogue/CatalogueFormSectionHeading.vue';
 import CatalogueOptionPicker from '@/components/catalogue/CatalogueOptionPicker.vue';
-import CatalogueTabs from '@/components/catalogue/CatalogueTabs.vue';
 import InventorySkuPicker from '@/components/catalogue/InventorySkuPicker.vue';
 import LocationPicker from '@/components/catalogue/LocationPicker.vue';
 import PanelPricesReadOnly from '@/components/catalogue/PanelPricesReadOnly.vue';
@@ -14,6 +13,8 @@ import type { PanelPriceLine } from '@/components/catalogue/PanelPricesReadOnly.
 import PanelPriceValue from '@/components/catalogue/PanelPriceValue.vue';
 import SupplierPicker from '@/components/catalogue/SupplierPicker.vue';
 import InputError from '@/components/InputError.vue';
+import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
+import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
@@ -41,6 +42,7 @@ import { OperationalSelect } from '@/components/ui/select';
 import { EmptyState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
 import { OperationalTable } from '@/components/ui/table';
+import { openRow } from '@/composables/useRowLink';
 import { JsonRequestError, requestJson } from '@/lib/json-client';
 import { rmToSen } from '@/lib/money';
 
@@ -555,43 +557,45 @@ const toggleDescription = computed(() => {
 <template>
     <PageFrame width="wide">
         <PageHeader
+            class="text-base"
             title="Catalogue"
             description="Create and manage the organisation Medicine catalogue."
         >
             <template #actions>
+                <InventoryHubLinks current="catalogue" />
                 <CatalogueAddMenu current="medicine" @add="openCreate" />
             </template>
         </PageHeader>
-        <CatalogueTabs current="medicine" />
+        <InventoryHubTabs hub="catalogue" current="medicine" />
 
         <section
-            class="flex flex-wrap gap-2"
+            class="flex flex-wrap gap-2 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-3 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
             aria-label="Summary"
             data-testid="medicine-strip"
         >
             <span
-                class="inline-flex items-baseline gap-2 rounded-[14px] bg-gradient-to-r from-[#007aff] to-[#0a84ff] px-4 py-3 text-sm text-white"
+                class="inline-flex items-baseline gap-2 rounded-xl bg-gradient-to-r from-[#007aff] to-[#0a84ff] px-4 py-2.5 text-sm text-white"
                 ><span class="text-lg font-semibold tabular-nums">{{
                     counts.all
                 }}</span
                 >medicines</span
             >
             <span
-                class="inline-flex items-baseline gap-2 rounded-[14px] bg-card px-4 py-3 text-sm shadow-card"
+                class="inline-flex items-baseline gap-2 rounded-xl bg-card/70 px-4 py-2.5 text-sm"
                 ><span class="text-lg font-semibold tabular-nums">{{
                     counts.active
                 }}</span
                 >active</span
             >
             <span
-                class="inline-flex items-baseline gap-2 rounded-[14px] bg-card px-4 py-3 text-sm shadow-card"
+                class="inline-flex items-baseline gap-2 rounded-xl bg-card/70 px-4 py-2.5 text-sm"
                 ><span class="text-lg font-semibold tabular-nums">{{
                     counts.inactive
                 }}</span
                 >inactive</span
             >
             <span
-                class="inline-flex items-baseline gap-2 rounded-[14px] bg-card px-4 py-3 text-sm shadow-card"
+                class="inline-flex items-baseline gap-2 rounded-xl bg-card/70 px-4 py-2.5 text-sm"
                 ><span class="text-lg font-semibold tabular-nums">{{
                     counts.controlled
                 }}</span
@@ -842,9 +846,16 @@ const toggleDescription = computed(() => {
                             <tr
                                 v-for="row in medicines.data"
                                 :key="row.publicId"
+                                class="cursor-pointer hover:bg-muted/40"
+                                @click="
+                                    openRow(
+                                        $event,
+                                        () => (selectedId = row.publicId),
+                                    )
+                                "
                                 :class="
                                     selected?.publicId === row.publicId
-                                        ? '[&>td]:bg-accent [&>td:first-child]:shadow-[inset_3px_0_0_0_var(--accent-blue)]'
+                                        ? 'row-chosen'
                                         : ''
                                 "
                             >
@@ -856,7 +867,12 @@ const toggleDescription = computed(() => {
                                 <td>
                                     <button
                                         type="button"
-                                        class="text-left font-medium hover:underline"
+                                        class="text-left hover:underline"
+                                        :class="
+                                            selected?.publicId === row.publicId
+                                                ? 'font-semibold'
+                                                : 'font-medium'
+                                        "
                                         :aria-pressed="
                                             selected?.publicId === row.publicId
                                         "
@@ -1032,6 +1048,7 @@ const toggleDescription = computed(() => {
                 </div>
 
                 <CompactPagination
+                    v-if="medicines.lastPage > 1"
                     :current-page="medicines.currentPage"
                     :last-page="medicines.lastPage"
                     :total="medicines.total"

@@ -7,40 +7,27 @@ const read = (p) =>
     readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
 const classic = read('resources/js/pages/Inventory/Index.vue');
 
+// Page 44 (owner, 8 Dec 2026: four hubs): the 16 shared links and the three guarded ones are hub tabs now; the Stock
+// page shows its hub's tabs and links to the other hubs.
 test('Classic Inventory home keeps its 16 task links in order', () => {
-    // CL3 (owner standing approval 28 Nov, layout only): the links sit once under the group pills, in the task nav.
-    const desktop = classic.slice(
-        classic.indexOf('<nav aria-label="Inventory tasks"'),
-        classic.indexOf('</nav>'),
+    const hubs = read('resources/js/lib/inventory-hubs.ts');
+    const hrefs = [...hubs.matchAll(/href: '(\/inventory\/[a-z-]+)'/g)].map(
+        (m) => m[1],
     );
-    const classicLinks = [
-        ...desktop.matchAll(
-            /href="([^"]+)"[\s\S]*?>\s*([^<]+?)\s*<\/ActionLink/g,
-        ),
-    ]
-        .map((m) => `${m[1]}=${m[2]}`)
-        // Stock value and Medicine sales are not in the shared list: each layout adds them for their holders (asserted
-        // below). STK-44 (owner-approved assertion change): Medicine sales joins this filter, so the count stays 16.
-        .filter(
-            (link) =>
-                link !== '/inventory/stock-value=Stock value and cost' &&
-                link !== '/inventory/medicine-sales=Medicine sales' &&
-                link !== '/inventory/hand-costs=Costs to fill in',
-        );
-    // STK-46 owner-approved 26 Nov: the separately guarded hand-cost link is not one of the 16 common links.
-    assert.equal(classicLinks.length, 16);
-    assert.match(
-        desktop,
-        /href="\/inventory\/hand-costs"\s+variant="outline"\s+v-if="referenceData\.canFillCosts"[\s\S]*?>Costs to fill in<\/ActionLink/,
+    const shared = hrefs.filter(
+        (href) =>
+            ![
+                '/inventory/stock-value',
+                '/inventory/medicine-sales',
+                '/inventory/hand-costs',
+                '/inventory/rfqs',
+                '/inventory/central-store',
+                '/inventory/opening-import',
+            ].includes(href),
     );
-    assert.match(
-        desktop,
-        /href="\/inventory\/stock-value"\s+variant="outline"\s+v-if="referenceData\.canViewStockValue"[\s\S]*?>Stock value and cost<\/ActionLink/,
-    );
-    assert.match(
-        desktop,
-        /href="\/inventory\/medicine-sales"\s+variant="outline"\s+v-if="referenceData\.canViewMedicineSales"[\s\S]*?>Medicine sales<\/ActionLink/,
-    );
+    assert.equal(shared.length, 16);
+    assert.match(classic, /<InventoryHubTabs hub="stock" current="list" \/>/);
+    assert.match(classic, /<InventoryHubLinks current="stock" \/>/);
 });
 
 test('Classic Inventory home keeps its props', () => {

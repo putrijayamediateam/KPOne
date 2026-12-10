@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { router, usePage } from '@inertiajs/vue3';
+import { Head, router, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import BackLink from '@/components/BackLink.vue';
 import { Button } from '@/components/ui/button';
@@ -114,6 +114,16 @@ const mutedStatus = (row: Row) =>
 // A replaced RM 0.00 version is history: only a price in use or scheduled is flagged as free.
 const flagFree = (row: Row) => row.amountSen === 0 && isBadge(row);
 
+// Prices hub: a step line of the versions on this page, oldest first, drawn only when they are all in one book
+// (otherwise the steps would mix books). It reuses the rows above; nothing new comes from the server.
+const steps = computed(() => {
+    const rows = props.result.rows;
+
+    return rows.length > 1 && rows.every((row) => row.book === rows[0].book)
+        ? [...rows].reverse()
+        : [];
+});
+
 const emptyTitle = computed(() =>
     props.filters.book
         ? 'No prices in this price book yet.'
@@ -127,9 +137,17 @@ const emptyDescription = computed(() =>
 </script>
 
 <template>
+    <Head title="Price history" />
     <main class="flex w-full min-w-0 flex-1 flex-col gap-4 px-4 py-6 md:px-6">
-        <BackLink :href="back.href" :label="back.label" data-action="back" />
-        <PageHeader title="Price history" :description="subtitle" />
+        <PageHeader title="Price history" :description="subtitle">
+            <template #back>
+                <BackLink
+                    :href="back.href"
+                    :label="back.label"
+                    data-action="back"
+                />
+            </template>
+        </PageHeader>
 
         <div
             v-if="!result.charge.isActive"
@@ -166,6 +184,61 @@ const emptyDescription = computed(() =>
                 @update:model-value="(value) => changeBook(String(value ?? ''))"
             />
         </div>
+
+        <section
+            v-if="steps.length"
+            class="min-w-0 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+            aria-label="Price steps"
+            data-testid="price-steps"
+        >
+            <h2 class="text-[15px] font-semibold">
+                Price steps in {{ bookLabel(steps[0]) }}
+            </h2>
+            <p class="text-[12.5px] text-muted-foreground">
+                Oldest on the left. Each step is a published version.
+            </p>
+            <ol
+                class="mt-3 flex min-w-0 [scrollbar-width:thin] items-stretch gap-2 overflow-x-auto pb-1"
+            >
+                <li
+                    v-for="(step, index) in steps"
+                    :key="step.id"
+                    class="flex shrink-0 items-center gap-2"
+                >
+                    <span
+                        v-if="index > 0"
+                        aria-hidden="true"
+                        class="text-muted-foreground"
+                        >→</span
+                    >
+                    <span
+                        class="grid min-w-28 gap-0.5 rounded-xl px-3 py-2"
+                        :class="
+                            step.status === 'in_use'
+                                ? 'bg-primary text-primary-foreground'
+                                : 'bg-muted'
+                        "
+                    >
+                        <span class="text-[15px] font-semibold tabular-nums">{{
+                            rm(step.amountSen)
+                        }}</span>
+                        <span class="text-[12px] tabular-nums opacity-80"
+                            >v{{ step.version }} ·
+                            <time :datetime="step.effectiveAtIso">{{
+                                step.effectiveAt
+                            }}</time></span
+                        >
+                        <span class="text-[12px] opacity-80">{{
+                            step.status === 'in_use'
+                                ? 'In use'
+                                : step.status === 'scheduled'
+                                  ? 'Scheduled'
+                                  : mutedStatus(step)
+                        }}</span>
+                    </span>
+                </li>
+            </ol>
+        </section>
 
         <section
             class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:hidden"
