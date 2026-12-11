@@ -14,6 +14,7 @@ import {
 import type { Ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import InventorySearchSelect from '@/components/inventory/InventorySearchSelect.vue';
+import ReceiptPhotoPicker from '@/components/inventory/ReceiptPhotoPicker.vue';
 import ReceivingReviews from '@/components/inventory/ReceivingReviews.vue';
 import TransferDifferences from '@/components/inventory/TransferDifferences.vue';
 import TransferReceiptForm from '@/components/inventory/TransferReceiptForm.vue';
@@ -82,6 +83,8 @@ const props = defineProps<{
 const shows = (part: 'receive' | 'transfers') =>
     props.section === undefined || props.section === part;
 const deliveryReferences = reactive<Record<string, string>>({});
+// STK-62b: required delivery-order photos per order; never remembered between visits.
+const receiptPhotos = reactive<Record<string, File[]>>({});
 const busy = ref(false);
 const operationError = ref<string | null>(null);
 const operationErrorContext = ref('Inventory operation');
@@ -666,6 +669,10 @@ watchEffect(() => {
             delete deliveryReferences[key];
         }
 
+        for (const key of Object.keys(receiptPhotos)) {
+            delete receiptPhotos[key];
+        }
+
         restoredReceiptOrders.clear();
         activeReceiptContext = context;
     }
@@ -959,6 +966,7 @@ const receivePurchaseOrder = (row: DocumentRow) => {
             ...version(row),
             idempotency_key: submitted.idempotencyKey,
             delivery_reference: deliveryReferences[row.publicId] ?? '',
+            photos: receiptPhotos[row.publicId] ?? [],
             receipt_session_nonce: props.receiptMemoryContext.sessionNonce,
             lines: submitted.payload,
         },
@@ -1574,6 +1582,13 @@ const saveReorder = () =>
                                 :aria-label="`${row.number} delivery reference`"
                             />
                         </label>
+                        <ReceiptPhotoPicker
+                            :model-value="receiptPhotos[row.publicId] ?? []"
+                            :label="`${row.number} quick receipt delivery order photos`"
+                            @update:model-value="
+                                receiptPhotos[row.publicId] = $event
+                            "
+                        />
                         <fieldset
                             v-for="line in row.lines"
                             :key="line.publicId"

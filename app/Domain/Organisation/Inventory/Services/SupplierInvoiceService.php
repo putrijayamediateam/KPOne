@@ -248,9 +248,11 @@ final class SupplierInvoiceService
         };
         $page = $list
             ->paginate(self::PAGE_SIZE, ['i.id', 'i.public_id', 'i.invoice_number', 'i.invoice_date', 'i.lines_total_sen', 'i.status', 'i.lock_version', 'i.recorded_by_user_id', 'i.recorded_at',
-                'i.decided_by_user_id', 'i.decided_at', 'i.decision_reason', 'i.decision_note', 'i.payment_terms_days', 'i.due_date', 'po.order_number', 's.name as supplier'], 'page', max(1, (int) ($query['page'] ?? 1)));
+                'i.decided_by_user_id', 'i.decided_at', 'i.decision_reason', 'i.decision_note', 'i.payment_terms_days', 'i.due_date', 'i.purchase_order_id', 'po.order_number', 's.name as supplier'], 'page', max(1, (int) ($query['page'] ?? 1)));
         /** @var list<stdClass> $invoices */
         $invoices = $page->items();
+        // STK-62b: delivery-order photos of the order's receipts, for the people who may open them.
+        $photos = $actor->canAny(ReceiptPhotoService::VIEW_PERMISSIONS) ? app(ReceiptPhotoService::class)->linksForOrders(array_values(array_unique(array_map(fn (stdClass $row): int => (int) $row->purchase_order_id, $invoices)))) : [];
         $ids = array_map(fn (stdClass $row): int => (int) $row->id, $invoices);
         $lines = DB::table('inventory_supplier_invoice_lines as l')->join('inventory_purchase_order_lines as pol', 'pol.id', '=', 'l.purchase_order_line_id')
             ->join('inventory_skus as sku', 'sku.id', '=', 'pol.inventory_sku_id')->join('inventory_items as item', 'item.id', '=', 'sku.inventory_item_id')
@@ -277,6 +279,7 @@ final class SupplierInvoiceService
                 'recordedBy' => $names->get((int) $row->recorded_by_user_id, 'Staff member'), 'recordedOn' => $local((string) $row->recorded_at), 'recordedByYou' => (int) $row->recorded_by_user_id === $actor->id,
                 'decidedBy' => $row->decided_by_user_id === null ? null : $names->get((int) $row->decided_by_user_id, 'Staff member'), 'decidedOn' => $local($row->decided_at),
                 'decisionReason' => $row->decision_reason, 'decisionNote' => $row->decision_note,
+                'photos' => $photos[(int) $row->purchase_order_id] ?? [],
                 ...$this->dueAndPayment($row, collect($payments->get($row->id, [])), $today, $names, $branch->timezone, $can['record'] || $can['approve']),
                 ...($cost ? ['totalSen' => (int) $row->lines_total_sen] : []),
                 'lines' => collect($lines->get($row->id, []))->map(fn (stdClass $line): array => [

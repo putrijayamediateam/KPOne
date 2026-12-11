@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { router, usePage } from '@inertiajs/vue3';
 import { computed, reactive, ref, watch } from 'vue';
+import ReceiptPhotoLinks from '@/components/inventory/ReceiptPhotoLinks.vue';
+import ReceiptPhotoPicker from '@/components/inventory/ReceiptPhotoPicker.vue';
 import { formatInventoryReason } from '@/lib/inventory-picker';
 import { formatDate } from '@/lib/presentation';
 type Review = {
@@ -43,6 +45,7 @@ type ReceiptRow = {
     order_version: number;
     canCorrect: boolean;
     correction_id: number | null;
+    photos?: string[];
 };
 type ReviewPage = {
     branchId: number;
@@ -105,6 +108,8 @@ const requestCorrection = (row: ReceiptRow) => {
     );
 };
 const busy = ref(false);
+// STK-62b: photos of the delivery order, required to post an approved delivery.
+const postPhotos = reactive<Record<string, File[]>>({});
 const load = (number = 1) =>
     router.get(
         '/inventory',
@@ -141,6 +146,9 @@ const act = (row: Review, approve: boolean) => {
             idempotency_key: row.public_id,
             retry_key: keys[row.public_id],
             receipt_session_nonce: props.nonce,
+            ...(!approve && row.kind !== 'correction'
+                ? { photos: postPhotos[row.public_id] ?? [] }
+                : {}),
         },
         {
             preserveScroll: true,
@@ -224,6 +232,7 @@ watch(
                             : 'Original receipt retained'
                     }}
                 </p>
+                <ReceiptPhotoLinks :photos="receipt.photos" />
                 <template v-if="receipt.canCorrect">
                     <label class="grid gap-2 text-[13px] font-medium"
                         >Correction reason<select
@@ -355,6 +364,12 @@ watch(
                 >
                     Approve delivery exception
                 </button>
+                <ReceiptPhotoPicker
+                    v-if="row.canPost && row.kind !== 'correction'"
+                    :model-value="postPhotos[row.public_id] ?? []"
+                    @update:model-value="postPhotos[row.public_id] = $event"
+                    :label="`${row.order_number} delivery order photos`"
+                />
                 <button
                     v-if="row.canPost"
                     class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
