@@ -19,6 +19,7 @@ use App\Domain\Organisation\Inventory\Services\InventoryPickerService;
 use App\Domain\Organisation\Inventory\Services\InventoryReferenceAdministrationService;
 use App\Domain\Organisation\Inventory\Services\LegacyStockPath;
 use App\Domain\Organisation\Inventory\Services\ProcurementService;
+use App\Domain\Organisation\Inventory\Services\ReceiptPhotoService;
 use App\Domain\Organisation\Inventory\Services\StockRequestService;
 use App\Domain\Organisation\Inventory\Services\SupplierAdministrationService;
 use App\Domain\Organisation\Models\Branch;
@@ -27,7 +28,9 @@ use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use LogicException;
@@ -249,6 +252,7 @@ class InventoryOperationsTest extends ClinicalTestCase
 
     public function test_goods_receipt_http_boundary_rejects_missing_malformed_and_foreign_session_nonces_before_mutation(): void
     {
+        Storage::fake(ReceiptPhotoService::DISK);
         $finance = $this->actor('finance_officer');
         $director = $this->actor('director');
         $receiverA = $this->actor('ca_supervisor');
@@ -298,7 +302,8 @@ class InventoryOperationsTest extends ClinicalTestCase
         $this->assertSame($baseline['audits'], DB::table('audit_logs')->count());
 
         $nonceB = $this->get(route('inventory.index'))->assertOk()->inertiaProps('receiptMemoryContext.sessionNonce');
-        $valid = [...$input, 'receipt_session_nonce' => $nonceB];
+        // STK-62b: a receipt now needs a photo of the delivery order.
+        $valid = [...$input, 'receipt_session_nonce' => $nonceB, 'photos' => [UploadedFile::fake()->image('delivery-order.jpg')]];
         $this->post(route('inventory.purchase-orders.receipts.store', $order), $valid)
             ->assertSessionHasNoErrors();
         $this->post(route('inventory.purchase-orders.receipts.store', $order), $valid)

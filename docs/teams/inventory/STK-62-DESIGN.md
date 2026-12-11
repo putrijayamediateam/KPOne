@@ -41,7 +41,7 @@ If any recorded notes would clash or become empty under the new matching, the mi
 in the delivery note round, the second purchase order with the same note used to be refused (`REFUSED
 delivery_reference`); it is now received, after waiting for the first. The lock_version round is unchanged.
 
-## Job card STK-62b: delivery photos (next PR, after STK-62a merges)
+## Job card STK-62b: delivery photos (built 11 Dec 2026)
 
 **What changes for staff.** The Receive dialog gets a required "Delivery order photos" field: take a photo with the
 phone camera or choose a file. Receive stays disabled until at least one photo is attached. The receipt list and the
@@ -60,3 +60,18 @@ supplier invoice page show "Photos (n)", which opens a viewer.
 
 **Needs before building:** the Lead UI/UX Designer's look at the Receive dialog and the viewer (screen change); a new
 migration for the photo table (Red: the owner's OK at the PR).
+
+**As built (11 Dec 2026), where it differs from the plan above:**
+- The photo field is on both receiving forms (Quick receipt, Split lots and exceptions) and beside "Post approved
+  delivery". The browser asks for a file before Quick receipt and Split lots submit; the server refuses a receipt with
+  no photo either way ("Add at least one photo of the delivery order.").
+- The exception path: an exception request carries no photos; the receiver attaches them when posting the approved
+  delivery, so every posted receipt still has its photos.
+- The viewer is a "Photos (n)" line of links on the receipt list and on the supplier invoice; each link opens one photo
+  in a new tab, private and not cached. Receipts recorded before STK-62b show no photo line.
+- The rule sits in `ReceiptPhotoService::receive()`, which the Receive endpoint calls. `ProcurementService::receive()`
+  itself does not require photos, so the synthetic trial data and the older service-level tests still post receipts
+  without them; a new caller that posts receipts must go through `ReceiptPhotoService`.
+- Table `inventory_receipt_photos` (migration `2026_12_11_100200`): append-only by trigger, at most 10 per receipt,
+  scoped to the receipt's organisation and branch. Audit events `inventory.goods_receipt.photos_added` (count only)
+  and `inventory.receipt_photo.viewed` (photo id only).
