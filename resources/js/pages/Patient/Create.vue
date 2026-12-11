@@ -92,7 +92,7 @@ const islandSummary = computed(() => {
             : 'IC or passport needed',
         form.emergency_contact_name.trim()
             ? 'emergency contact set'
-            : 'emergency contact needed',
+            : 'no emergency contact',
     ].join(' · ');
 });
 const identityTypeOptions = [
@@ -237,23 +237,30 @@ const submit = () => {
         form.setError('identifiers', identifier);
     }
 
-    // Page review (owner, 4 Dec 2026): the emergency contact a new patient needs, checked with the server's words so
-    // every missing field shows on the first press of Save. The server still checks it again.
+    // Owner, 10 Dec 2026 (4 Dec registration meeting): the emergency contact is optional, but once any of it is typed
+    // all three are checked with the server's words so every missing field shows on the first press of Save. The
+    // server still checks it again.
     const emergency: Record<string, string> = {};
+    const emergencyStarted = !!(
+        form.emergency_contact_name.trim() ||
+        form.emergency_contact_relationship ||
+        form.emergency_contact_phone.trim()
+    );
 
-    if (!form.emergency_contact_name.trim()) {
+    if (emergencyStarted && !form.emergency_contact_name.trim()) {
         emergency.emergency_contact_name = 'Enter the emergency contact name.';
     }
 
-    if (!form.emergency_contact_relationship) {
+    if (emergencyStarted && !form.emergency_contact_relationship) {
         emergency.emergency_contact_relationship =
             'Choose how the emergency contact is related to the patient.';
     }
 
-    if (!form.emergency_contact_phone.trim()) {
+    if (emergencyStarted && !form.emergency_contact_phone.trim()) {
         emergency.emergency_contact_phone =
             'Enter the emergency contact phone number.';
     } else if (
+        emergencyStarted &&
         phoneError(
             form.emergency_contact_phone,
             form.emergency_contact_phone_country ?? 'MY',

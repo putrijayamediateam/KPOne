@@ -37,7 +37,7 @@ const props = defineProps<{
 const shows = (name: NonNullable<typeof props.section>) =>
     !props.section || props.section === name;
 const fields = reactive(props.model);
-// Page review (owner, 4 Dec 2026): required for a new patient; once saved it can change but not be removed.
+// Optional for a new patient (owner, 10 Dec 2026); once saved it can change but not be removed.
 const emergencyRelationOptions = [
     { value: 'spouse', label: 'Spouse' },
     { value: 'parent', label: 'Parent' },
@@ -47,7 +47,7 @@ const emergencyRelationOptions = [
     { value: 'friend', label: 'Friend' },
     { value: 'other', label: 'Other' },
 ];
-const emergencyRequired = props.newPatient || !!props.originalEmergencyName;
+const emergencyRequired = !!props.originalEmergencyName;
 // Register look (owner, 4 Dec 2026): email and address fold under "More details" unless Registration settings require
 // them, something is typed there, or the server sent an error for one of them.
 const moreOpen = ref(false);

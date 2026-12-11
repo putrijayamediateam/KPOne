@@ -35,11 +35,10 @@ class PatientAdministrationService
 
     /**
      * @param  array<string, mixed>  $attributes
-     * @param  bool  $requireEmergencyContact  the staff Create patient screen requires one (page review, 4 Dec 2026)
      */
-    public function create(User $actor, array $attributes, bool $requireEmergencyContact = false): Patient
+    public function create(User $actor, array $attributes): Patient
     {
-        return DB::transaction(function () use ($actor, $attributes, $requireEmergencyContact): Patient {
+        return DB::transaction(function () use ($actor, $attributes): Patient {
             app(RegistrationSettingsService::class)->validateNewPatient($attributes, app(RegistrationSettingsService::class)->policy($actor->organisation_id));
             $adult = app(PatientAdultConfirmationService::class);
             if ($adult->required($attributes)) {
@@ -59,7 +58,7 @@ class PatientAdministrationService
                 }
             }
 
-            return $this->createUsingPolicy($actor, $attributes, app(RegistrationSettingsService::class)->policy($actor->organisation_id), requireEmergencyContact: $requireEmergencyContact);
+            return $this->createUsingPolicy($actor, $attributes, app(RegistrationSettingsService::class)->policy($actor->organisation_id));
         });
     }
 
@@ -80,7 +79,7 @@ class PatientAdministrationService
     /** @param array<string,mixed> $attributes
      * @param  array{requireDateOfBirth:bool,requireNationality:bool,requireEmail:bool,requireAddress:bool,lockVersion:int}  $policy
      */
-    private function createUsingPolicy(User $actor, array $attributes, array $policy, bool $staff = true, bool $requireEmergencyContact = false): Patient
+    private function createUsingPolicy(User $actor, array $attributes, array $policy, bool $staff = true): Patient
     {
         Gate::forUser($actor)->authorize('create', Patient::class);
         app(RegistrationSettingsService::class)->validateNewPatient($attributes, $policy);
@@ -89,7 +88,7 @@ class PatientAdministrationService
         (new PatientPhoneNormalizer)->normalize($attributes['mobile_phone'] ?? null, $attributes['phone_country'] ?? 'MY', required: ! $guardianService->minor($attributes['date_of_birth'] ?? null, $actor));
         $normalized = $this->validatePatient($this->identity->normalizePatient($attributes));
         $identifiers = $this->normalizeIdentifierList($attributes['identifiers'] ?? []);
-        $emergency = app(PatientEmergencyContact::class)->normalize($attributes, $requireEmergencyContact) ?? [];
+        $emergency = app(PatientEmergencyContact::class)->normalize($attributes) ?? [];
 
         if ($this->identity->possibleDuplicates($actor->organisation_id, $normalized)->isNotEmpty()
             && ! ($attributes['duplicate_override'] ?? false)) {
@@ -173,7 +172,7 @@ class PatientAdministrationService
         }
         $expectedVersion = (int) ($attributes['lock_version'] ?? 0);
         $guardianChange = app(PatientGuardianService::class)->validate($actor, $attributes, $patient);
-        $emergency = app(PatientEmergencyContact::class)->normalize($attributes, false, $patient) ?? [];
+        $emergency = app(PatientEmergencyContact::class)->normalize($attributes, $patient) ?? [];
 
         return DB::transaction(function () use ($patient, $actor, $normalized, $expectedVersion, $attributes, $guardianChange, $emergency): Patient {
             $adult = app(PatientAdultConfirmationService::class);
