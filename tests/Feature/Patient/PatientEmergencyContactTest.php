@@ -8,7 +8,7 @@ use App\Domain\Patient\Services\PatientAdministrationService;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
-/** Page review (owner, 4 Dec 2026): name, relation and phone, required on Create patient, all three or none. */
+/** Page review (owner, 4 Dec 2026): name, relation and phone, all three or none; optional on Create patient (owner, 10 Dec 2026). */
 class PatientEmergencyContactTest extends PatientTestCase
 {
     public function test_create_patient_stores_the_emergency_contact_with_a_normalised_phone(): void
@@ -22,22 +22,26 @@ class PatientEmergencyContactTest extends PatientTestCase
         $this->assertSame('+60123456700', $patient->emergency_contact_phone);
     }
 
-    public function test_create_patient_requires_all_three_details(): void
+    public function test_create_patient_allows_no_emergency_contact_but_never_half_of_one(): void
     {
         $ca = $this->actor('ca');
         $this->actingAs($ca)->post(route('patients.store'), $this->patientAttributes([
-            'emergency_contact_name' => '', 'emergency_contact_relationship' => '', 'emergency_contact_phone' => '',
-        ]))->assertSessionHasErrors(['emergency_contact_name', 'emergency_contact_relationship', 'emergency_contact_phone']);
-
-        $without = $this->patientAttributes();
-        unset($without['emergency_contact_name'], $without['emergency_contact_relationship'], $without['emergency_contact_phone']);
-        $this->post(route('patients.store'), $without)->assertSessionHasErrors('emergency_contact_name');
-
+            'emergency_contact_name' => 'Synthetic Spouse', 'emergency_contact_relationship' => '', 'emergency_contact_phone' => '',
+        ]))->assertSessionHasErrors(['emergency_contact_relationship', 'emergency_contact_phone']);
         $this->post(route('patients.store'), $this->patientAttributes(['emergency_contact_relationship' => 'neighbour']))
             ->assertSessionHasErrors('emergency_contact_relationship');
         $this->post(route('patients.store'), $this->patientAttributes(['emergency_contact_phone' => '12']))
             ->assertSessionHasErrors('emergency_contact_phone');
         $this->assertDatabaseCount('patients', 0);
+
+        $this->post(route('patients.store'), $this->patientAttributes([
+            'emergency_contact_name' => '', 'emergency_contact_relationship' => '', 'emergency_contact_phone' => '',
+        ]))->assertSessionHasNoErrors()->assertRedirect();
+        $without = $this->patientAttributes();
+        unset($without['emergency_contact_name'], $without['emergency_contact_relationship'], $without['emergency_contact_phone']);
+        $this->post(route('patients.store'), $without)->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertSame(2, Patient::query()->whereNull('emergency_contact_name')->whereNull('emergency_contact_phone')->count());
     }
 
     public function test_other_creation_paths_may_leave_it_empty_but_never_half_filled(): void

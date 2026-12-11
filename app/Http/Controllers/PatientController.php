@@ -59,7 +59,7 @@ class PatientController extends Controller
 
     public function store(StorePatientRequest $request, PatientAdministrationService $administration): RedirectResponse
     {
-        $patient = $administration->create($request->user(), $request->validated(), requireEmergencyContact: true);
+        $patient = $administration->create($request->user(), $request->validated());
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Patient record created.')]);
 
         // Opened from Register visit: go back there with the new patient picked (page review, 4 Dec 2026).
