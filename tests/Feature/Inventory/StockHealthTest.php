@@ -120,7 +120,8 @@ final class StockHealthTest extends VisitTestCase
         // 30 days: nothing was used, so the stock shows as unused, first, with no days on hand.
         $health = $this->page($ca, ['days' => 30]);
         $this->assertSame([null, true, '0.000', null], [$health['rows'][0]['daysOnHand'], $health['rows'][0]['noUse'], $health['rows'][0]['used'], $health['rows'][0]['expiryLossPercent']]);
-        $this->assertSame(['slow' => 0, 'noUse' => 1, 'expiryLoss' => 0], $health['summary']);
+        // STK-63 (owner, 11 Dec 2026): "too much on hand" always uses the 90-day pace (810 days), whichever period is shown.
+        $this->assertSame(['slow' => 1, 'noUse' => 1, 'expiryLoss' => 0], $health['summary']);
         // A period outside the list is refused; search narrows the list.
         $this->actingAs($ca)->get(route('inventory.stock-health', ['days' => 45]))->assertSessionHasErrors('days');
         $this->assertSame(0, $this->page($ca, ['q' => 'NOTHING-MATCHES'])['total']);
@@ -137,7 +138,7 @@ final class StockHealthTest extends VisitTestCase
         $unused = (new GovernedStockFixture($this->branch))->build('20.000');
         $ca = $this->staff('ca');
 
-        // Hand check over 90 days: 45 left after 5 used gives 45 x 90 / 5 = 810 days on hand (slow, over 180); the second
+        // Hand check over 90 days: 45 left after 5 used gives 45 x 90 / 5 = 810 days on hand (slow, over the 90-day limit); the second
         // SKU was never used (no use). Nothing was written off as expired.
         $all = $this->page($ca);
         $this->assertSame(['slow' => 1, 'noUse' => 1, 'expiryLoss' => 0], $all['summary']);
@@ -149,6 +150,27 @@ final class StockHealthTest extends VisitTestCase
         $this->assertSame(0, $this->page($ca, ['show' => 'expiry_loss'])['total']);
         $this->assertSame([true, false, false], [$slow['rows'][0]['slow'], $slow['rows'][0]['noUse'], $slow['rows'][0]['expiryLoss']]);
         $this->actingAs($ca)->get(route('inventory.stock-health', ['show' => 'everything']))->assertSessionHasErrors('show');
+    }
+
+    public function test_stk63_too_much_on_hand_is_more_than_90_days_at_the_90_day_pace_in_every_period(): void
+    {
+        $now = now();
+        $this->travelTo($now->copy()->subDays(60));
+        $f = (new GovernedStockFixture($this->branch))->build('70.000');
+        app(TreatmentUsageService::class)->record($this->staff('ca'), ['expected_branch_id' => $this->branch->id, 'retry_key' => (string) Str::uuid(), 'location_id' => $f['location']->id,
+            'batch_id' => $f['batch']->id, 'unit' => 'unit', 'quantity' => '30.000', 'kind' => 'usage', 'reason' => 'wound_care']);
+        $this->travelTo($now);
+        $ca = $this->staff('ca');
+
+        // Hand check: 40 left × 90 ÷ 30 used = 120 days: over the 90-day limit (under the old 180-day mark it was not).
+        $ninety = $this->page($ca);
+        $row = collect($ninety['rows'])->firstWhere('skuCode', $f['sku']->sku_code);
+        $this->assertSame([120, true, 90, 90], [$row['daysOnHand'], $row['slow'], $ninety['holdingDays'], $ninety['holdingLookBackDays']]);
+        $this->assertSame(1, $ninety['summary']['slow']);
+
+        // The 30-day view saw no use, yet the holding answer still uses the 90-day pace.
+        $thirty = collect($this->page($ca, ['days' => 30])['rows'])->firstWhere('skuCode', $f['sku']->sku_code);
+        $this->assertSame([null, true, true], [$thirty['daysOnHand'], $thirty['noUse'], $thirty['slow']]);
     }
 
     public function test_reversals_transfers_held_stock_inactive_skus_and_search(): void
