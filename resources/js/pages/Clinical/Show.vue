@@ -62,6 +62,7 @@ import AllergyProblemPanel from '@/pages/Clinical/Partials/AllergyProblemPanel.v
 import ClinicalHistoryPanel from '@/pages/Clinical/Partials/ClinicalHistoryPanel.vue';
 import DispensaryAttentionPanel from '@/pages/Clinical/Partials/DispensaryAttentionPanel.vue';
 import DispensaryCheckPanel from '@/pages/Clinical/Partials/DispensaryCheckPanel.vue';
+import PackageSuggestionsStrip from '@/pages/Clinical/Partials/PackageSuggestionsStrip.vue';
 import TreatmentPlanPanel from '@/pages/Clinical/Partials/TreatmentPlanPanel.vue';
 import type MedicalCertificatesPage from '@/pages/MedicalCertificates/Index.vue';
 import type ReferralsPage from '@/pages/Referrals/Index.vue';
@@ -2457,6 +2458,10 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                             aria-label="Medicines and services"
                             class="mt-4"
                         >
+                            <PackageSuggestionsStrip
+                                :suggestions="clinical.packageSuggestions"
+                                :visit-number="clinical.visit.visitNumber"
+                            />
                             <div data-testid="consultation-treatment-pane">
                                 <TreatmentPlanPanel
                                     ref="treatmentPlanPanelRef"

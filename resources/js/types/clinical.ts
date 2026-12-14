@@ -281,6 +281,8 @@ export type ClinicalEncounterPage = {
     vitals: ClinicalVitals;
     /** Q-12: the triage guideline's red limits and the patient's age band; null when no guideline is in force. */
     vitalLimits: ClinicalVitalLimits | null;
+    /** PKG-3: soft package suggestions for the attending doctor (rules only); empty when none match. */
+    packageSuggestions: ClinicalPackageSuggestion[];
     diagnoses: ClinicalDiagnosis[];
     allergies: ClinicalAllergySafety | null;
     problems: ClinicalProblemList | null;
@@ -349,4 +351,16 @@ export type IrisConsultationSuggestions = {
         allergen: string | null;
     }[];
     missing: string[];
+};
+
+/** PKG-3 (owner, 14 Dec 2026): one suggested package on the Consultation page. */
+export type ClinicalPackageSuggestion = {
+    publicId: string;
+    code: string;
+    name: string;
+    doctorNote: string | null;
+    contents: string[];
+    priceSen: number;
+    savingSen: number | null;
+    reasons: string[];
 };
