@@ -80,6 +80,17 @@ type IdentifierInput = {
     issuing_country_code: string;
     value: string;
 };
+// EC-1 (owner, 14 Dec 2026): Registration settings decide whether the emergency contact is required. When it is optional,
+// a contact that was started must still be whole (name, relation and phone), as the server checks.
+const emergencyRequired = computed(
+    () => props.requirements.requireEmergencyContact,
+);
+const emergencyStarted = computed(
+    () =>
+        !!form.emergency_contact_name.trim() ||
+        !!form.emergency_contact_relationship ||
+        !!form.emergency_contact_phone.trim(),
+);
 // Redesign round 2 (owner, 9 Dec 2026, layout B): a one-line summary beside Create patient in the dark island.
 const islandSummary = computed(() => {
     const identifier = form.identifiers[0];
@@ -92,8 +103,12 @@ const islandSummary = computed(() => {
             : 'IC or passport needed',
         form.emergency_contact_name.trim()
             ? 'emergency contact set'
-            : 'emergency contact needed',
-    ].join(' · ');
+            : emergencyRequired.value
+              ? 'emergency contact needed'
+              : '',
+    ]
+        .filter(Boolean)
+        .join(' · ');
 });
 const identityTypeOptions = [
     { value: 'nric', label: 'Malaysian IC' },
@@ -240,17 +255,20 @@ const submit = () => {
     // Page review (owner, 4 Dec 2026): the emergency contact a new patient needs, checked with the server's words so
     // every missing field shows on the first press of Save. The server still checks it again.
     const emergency: Record<string, string> = {};
+    const checkEmergency = emergencyRequired.value || emergencyStarted.value;
 
-    if (!form.emergency_contact_name.trim()) {
+    if (checkEmergency && !form.emergency_contact_name.trim()) {
         emergency.emergency_contact_name = 'Enter the emergency contact name.';
     }
 
-    if (!form.emergency_contact_relationship) {
+    if (checkEmergency && !form.emergency_contact_relationship) {
         emergency.emergency_contact_relationship =
             'Choose how the emergency contact is related to the patient.';
     }
 
-    if (!form.emergency_contact_phone.trim()) {
+    if (!checkEmergency) {
+        // Optional and left empty: nothing to check.
+    } else if (!form.emergency_contact_phone.trim()) {
         emergency.emergency_contact_phone =
             'Enter the emergency contact phone number.';
     } else if (

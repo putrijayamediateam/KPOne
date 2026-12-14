@@ -19,22 +19,22 @@ final class RegistrationSettingsService
 
     public function __construct(private TransactionalActorAuthority $authority, private BranchAccessService $branches, private AuditRecorder $audit) {}
 
-    /** @return array{requireDateOfBirth:bool,requireNationality:bool,requireEmail:bool,requireAddress:bool,lockVersion:int} */
+    /** @return array{requireDateOfBirth:bool,requireNationality:bool,requireEmail:bool,requireAddress:bool,requireEmergencyContact:bool,lockVersion:int} */
     public function policy(int $organisationId): array
     {
         $settings = RegistrationSetting::query()->where('organisation_id', $organisationId)->first();
 
         return ['requireDateOfBirth' => $settings->require_date_of_birth ?? false,
-            'requireNationality' => $settings->require_nationality ?? false, 'requireEmail' => $settings->require_email ?? false, 'requireAddress' => $settings->require_address ?? false, 'lockVersion' => $settings->lock_version ?? 0];
+            'requireNationality' => $settings->require_nationality ?? false, 'requireEmail' => $settings->require_email ?? false, 'requireAddress' => $settings->require_address ?? false, 'requireEmergencyContact' => $settings->require_emergency_contact ?? true, 'lockVersion' => $settings->lock_version ?? 0];
     }
 
-    /** @return array{requireDateOfBirth:bool,requireNationality:bool,requireEmail:bool,requireAddress:bool,lockVersion:int} */
+    /** @return array{requireDateOfBirth:bool,requireNationality:bool,requireEmail:bool,requireAddress:bool,requireEmergencyContact:bool,lockVersion:int} */
     public function sessionPolicy(PublicIntakeSession $session): array
     {
         $policy = $session->registration_policy;
 
         return ['requireDateOfBirth' => (bool) ($policy['requireDateOfBirth'] ?? false),
-            'requireNationality' => (bool) ($policy['requireNationality'] ?? false), 'requireEmail' => (bool) ($policy['requireEmail'] ?? false), 'requireAddress' => (bool) ($policy['requireAddress'] ?? false), 'lockVersion' => (int) ($policy['lockVersion'] ?? 0)];
+            'requireNationality' => (bool) ($policy['requireNationality'] ?? false), 'requireEmail' => (bool) ($policy['requireEmail'] ?? false), 'requireAddress' => (bool) ($policy['requireAddress'] ?? false), 'requireEmergencyContact' => (bool) ($policy['requireEmergencyContact'] ?? true), 'lockVersion' => (int) ($policy['lockVersion'] ?? 0)];
     }
 
     /** @return array<string,mixed> */
@@ -54,10 +54,10 @@ final class RegistrationSettingsService
     {
         $data = Validator::make($attributes, [
             'expected_branch_id' => ['required', 'integer', 'min:1'], 'lock_version' => ['required', 'integer', 'min:0'],
-            'idempotency_key' => ['required', 'uuid'], 'require_date_of_birth' => ['required', 'boolean'], 'require_nationality' => ['required', 'boolean'], 'require_email' => ['sometimes', 'boolean'], 'require_address' => ['sometimes', 'boolean'],
+            'idempotency_key' => ['required', 'uuid'], 'require_date_of_birth' => ['required', 'boolean'], 'require_nationality' => ['required', 'boolean'], 'require_email' => ['sometimes', 'boolean'], 'require_address' => ['sometimes', 'boolean'], 'require_emergency_contact' => ['sometimes', 'boolean'],
         ])->validate();
         $values = ['require_date_of_birth' => (bool) $data['require_date_of_birth'], 'require_nationality' => (bool) $data['require_nationality']];
-        foreach (['require_email', 'require_address'] as $field) {
+        foreach (['require_email', 'require_address', 'require_emergency_contact'] as $field) {
             if (array_key_exists($field, $data)) {
                 $values[$field] = (bool) $data[$field];
             }
@@ -79,7 +79,7 @@ final class RegistrationSettingsService
             if (($settings->lock_version ?? 0) !== (int) $data['lock_version']) {
                 throw ValidationException::withMessages(['lock_version' => 'Registration settings changed after this page was opened. Reload and review the latest settings before saving.']);
             }
-            $changed = array_keys(array_filter($values, fn (bool $value, string $key): bool => $value !== ($settings->$key ?? false), ARRAY_FILTER_USE_BOTH));
+            $changed = array_keys(array_filter($values, fn (bool $value, string $key): bool => $value !== ($settings->$key ?? $key === 'require_emergency_contact'), ARRAY_FILTER_USE_BOTH));
             $settings ??= new RegistrationSetting;
             if (! $settings->exists || $changed !== []) {
                 $settings->forceFill(['organisation_id' => $actor->organisation_id, ...$values, 'lock_version' => ($settings->lock_version ?? 0) + 1])->save();
@@ -91,7 +91,7 @@ final class RegistrationSettingsService
     }
 
     /** @param array<string,mixed> $attributes
-     * @param  array{requireDateOfBirth:bool,requireNationality:bool,requireEmail:bool,requireAddress:bool,lockVersion:int}  $policy
+     * @param  array{requireDateOfBirth:bool,requireNationality:bool,requireEmail:bool,requireAddress:bool,requireEmergencyContact:bool,lockVersion:int}  $policy
      */
     public function validateNewPatient(array $attributes, array $policy, bool $publicIntake = false): void
     {
