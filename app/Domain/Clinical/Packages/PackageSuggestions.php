@@ -4,6 +4,7 @@ namespace App\Domain\Clinical\Packages;
 
 use App\Domain\Clinical\Models\ClinicalEncounter;
 use App\Domain\Clinical\Models\EncounterDiagnosis;
+use App\Domain\Clinical\Services\TreatmentPlanDirectoryService;
 use App\Domain\Visit\Billing\Models\ChargeDefinition;
 use App\Domain\Visit\Billing\Models\PriceBook;
 use App\Models\User;
@@ -47,7 +48,7 @@ final class PackageSuggestions
         $names = $encounter->diagnoses->map(fn (EncounterDiagnosis $d): string => $this->normalise($d->diagnosis_text))->filter()->values()->all();
 
         $packages = CataloguePackage::query()->where('organisation_id', $encounter->organisation_id)->where('is_active', true)
-            ->with(['items.service:id,display_name', 'items.medicine:id,display_name', 'diagnoses:id,name,normalized_name,icd10_code'])
+            ->with(['items.service', 'items.medicine', 'diagnoses:id,name,normalized_name,icd10_code'])
             ->orderBy('display_name')->get();
         $charges = ChargeDefinition::query()->where('organisation_id', $encounter->organisation_id)
             ->where('type', 'package')->where('is_active', true)->pluck('id', 'catalogue_package_id');
@@ -57,6 +58,10 @@ final class PackageSuggestions
             $reasons = $this->match($package, $age, $patient->sex, $bmi, $codes, $names);
             $chargeId = $charges->get($package->id);
             if ($reasons === null || $chargeId === null) {
+                continue;
+            }
+            // A package with an item no longer in the catalogue cannot be ordered, so it is not suggested.
+            if ($package->items->contains(fn (CataloguePackageItem $item): bool => ! (bool) ($item->service ?? $item->medicine)?->is_active)) {
                 continue;
             }
             // Billing's order: the branch's own Self-pay book, then the clinic-wide one.
@@ -76,6 +81,12 @@ final class PackageSuggestions
                 'priceSen' => $price['amountSen'],
                 'savingSen' => $items['totalSen'] !== null && $items['totalSen'] > $price['amountSen'] ? $items['totalSen'] - $price['amountSen'] : null,
                 'reasons' => $reasons,
+                // PKG-4a: what Add package puts into the treatment plan, in the medicine search's own shape.
+                'medicines' => $package->items->whereNotNull('medicine_catalogue_item_id')->map(fn (CataloguePackageItem $item): array => $this->medicine($item))->values()->all(),
+                'services' => $package->items->whereNotNull('clinical_service_catalogue_item_id')->map(fn (CataloguePackageItem $item): array => [
+                    'publicId' => $item->service->public_id, 'code' => $item->service->code, 'displayName' => $item->service->display_name,
+                    'unit' => $item->service->order_unit, 'quantity' => $this->number($item->quantity),
+                ])->values()->all(),
                 'ruleCount' => count($reasons),
             ];
         }
@@ -123,6 +134,32 @@ final class PackageSuggestions
         }
 
         return $reasons === [] ? null : $reasons;
+    }
+
+    /**
+     * A package medicine as the medicine search presents it, with the package's own quantity and directions first
+     * (owner, 14 Dec 2026: agreed with a doctor before the package is set up) and the medicine's defaults after.
+     *
+     * @return array<string, mixed>
+     */
+    private function medicine(CataloguePackageItem $item): array
+    {
+        $own = $item->dosage_amount !== null;
+
+        return [
+            ...TreatmentPlanDirectoryService::presentMedicine($item->medicine),
+            'usualQuantity' => $this->number($item->quantity),
+            'defaultDosageAmount' => $own ? $this->number($item->dosage_amount) : $item->medicine->default_dosage_amount,
+            'defaultDosageUnit' => $own ? $item->dosage_unit : $item->medicine->default_dosage_unit,
+            'defaultFrequency' => $item->frequency ?? $item->medicine->default_frequency,
+            'defaultDuration' => $item->duration ?? $item->medicine->default_duration,
+            'defaultInstruction' => $item->instruction ?? $item->medicine->default_instruction,
+        ];
+    }
+
+    private function number(mixed $value): string
+    {
+        return rtrim(rtrim((string) $value, '0'), '.');
     }
 
     /** The diagnosis presets' own normalisation (DiagnosisPresetSettingsService): single spaces, trimmed, lower case. */

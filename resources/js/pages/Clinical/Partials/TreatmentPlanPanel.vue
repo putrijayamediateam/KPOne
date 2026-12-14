@@ -181,6 +181,9 @@ type AmountUnitComposer = {
 type MedicineFormRow = {
     public_id: string | null;
     catalogue_public_id: string | null;
+    // PKG-4a: the package this order is added with; kept by the order once saved.
+    package_public_id: string | null;
+    package_name: string | null;
     quantity_ordered: string;
     dosage: string;
     frequency: string;
@@ -204,6 +207,8 @@ type MedicineFormRow = {
 type ServiceFormRow = {
     public_id: string | null;
     catalogue_public_id: string | null;
+    package_public_id: string | null;
+    package_name: string | null;
     quantity_ordered: string;
     clinical_instruction: string;
     display_name: string;
@@ -316,6 +321,8 @@ const medicineRow = (
         ),
         route_choice: route.choice,
         route_custom: route.custom,
+        package_public_id: item.packagePublicId,
+        package_name: item.packageName,
     };
 };
 
@@ -329,6 +336,8 @@ const serviceRow = (
     display_name: item.displayName,
     code: item.code,
     unit: item.unit,
+    package_public_id: item.packagePublicId,
+    package_name: item.packageName,
 });
 
 const form = useForm({
@@ -516,7 +525,8 @@ const search = async (kind: 'medicines' | 'services') => {
     }
 };
 
-const addMedicine = (item: MedicineSearch) => {
+type PackageMark = { publicId: string; name: string } | null;
+const addMedicine = (item: MedicineSearch, pack: PackageMark = null) => {
     if (
         form.medicines.some((row) => row.catalogue_public_id === item.publicId)
     ) {
@@ -529,6 +539,8 @@ const addMedicine = (item: MedicineSearch) => {
     const row: MedicineFormRow = {
         public_id: null,
         catalogue_public_id: item.publicId,
+        package_public_id: pack?.publicId ?? null,
+        package_name: pack?.name ?? null,
         quantity_ordered: prefill.quantity,
         dosage: '',
         frequency: '',
@@ -631,7 +643,11 @@ const moveRow = <T,>(rows: T[], index: number, direction: -1 | 1) => {
     const [row] = rows.splice(index, 1);
     rows.splice(target, 0, row);
 };
-const addService = (item: ServiceSearch) => {
+const addService = (
+    item: ServiceSearch,
+    pack: PackageMark = null,
+    quantity = '1',
+) => {
     if (
         form.services.some((row) => row.catalogue_public_id === item.publicId)
     ) {
@@ -641,7 +657,9 @@ const addService = (item: ServiceSearch) => {
     form.services.push({
         public_id: null,
         catalogue_public_id: item.publicId,
-        quantity_ordered: '1',
+        package_public_id: pack?.publicId ?? null,
+        package_name: pack?.name ?? null,
+        quantity_ordered: quantity,
         clinical_instruction: '',
         display_name: item.displayName,
         code: item.code,
@@ -680,6 +698,7 @@ const save = (onSuccess?: () => void, onError?: (message: string) => void) => {
         medicines: data.medicines.map((row) => ({
             public_id: row.public_id,
             catalogue_public_id: row.catalogue_public_id,
+            package_public_id: row.public_id ? null : row.package_public_id,
             quantity_ordered: row.quantity_ordered,
             dosage: row.dosage,
             frequency: row.frequency,
@@ -692,6 +711,7 @@ const save = (onSuccess?: () => void, onError?: (message: string) => void) => {
         services: data.services.map((row) => ({
             public_id: row.public_id,
             catalogue_public_id: row.catalogue_public_id,
+            package_public_id: row.public_id ? null : row.package_public_id,
             quantity_ordered: row.quantity_ordered,
             clinical_instruction: row.clinical_instruction,
         })),
@@ -721,8 +741,45 @@ const save = (onSuccess?: () => void, onError?: (message: string) => void) => {
 // "Hold without saving" - needs a way to discard them. Exposed as plain
 // functions (not refs) so the parent's own computed properties can call them
 // directly without unwrapping.
+// PKG-4a (owner, 14 Dec 2026): Add package puts the package's contents into this draft, prefilled with the package's
+// directions; the doctor reviews them and saves the plan as usual. Returns why it could not, or null when added.
+const addPackage = (pack: {
+    publicId: string;
+    name: string;
+    medicines: MedicineSearch[];
+    services: Array<ServiceSearch & { quantity: string }>;
+}): string | null => {
+    if (!props.plan.canSave) {
+        return 'The treatment plan cannot be changed now.';
+    }
+
+    if (pack.medicines.length && !medicineSearchOpen.value) {
+        return 'Review allergies first: this package has medicines.';
+    }
+
+    const inPlan = [...form.medicines, ...form.services];
+    const clash = [...pack.medicines, ...pack.services].find((item) =>
+        inPlan.some(
+            (row) =>
+                row.catalogue_public_id === item.publicId ||
+                (row.public_id !== null && row.code === item.code),
+        ),
+    );
+
+    if (clash) {
+        return `${clash.displayName} is already in the plan. Withdraw it first, or order the package's items one by one.`;
+    }
+
+    const mark = { publicId: pack.publicId, name: pack.name };
+    pack.medicines.forEach((item) => addMedicine(item, mark));
+    pack.services.forEach((item) => addService(item, mark, item.quantity));
+
+    return null;
+};
+
 defineExpose({
     isDirty: () => form.isDirty,
+    addPackage,
     // Iris slice 2: a suggested catalogue medicine goes through the same add, and only once allergies are reviewed.
     addSuggestedMedicine: (item: MedicineSearch): boolean => {
         if (!medicineSearchOpen.value) {
@@ -943,6 +1000,12 @@ defineExpose({
                                 <span class="text-[15px] break-words">{{
                                     item.display_name
                                 }}</span>
+                                <span
+                                    v-if="item.package_name"
+                                    class="ml-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary"
+                                    data-testid="order-package-badge"
+                                    >{{ item.package_name }}</span
+                                >
                                 <span
                                     class="ml-1 font-normal text-muted-foreground"
                                     >· {{ item.code
@@ -1325,6 +1388,12 @@ defineExpose({
                             /></span>
                             <span class="min-w-0">
                                 {{ item.display_name }}
+                                <span
+                                    v-if="item.package_name"
+                                    class="ml-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary"
+                                    data-testid="order-package-badge"
+                                    >{{ item.package_name }}</span
+                                >
                                 <span
                                     class="block text-xs font-normal text-muted-foreground"
                                 >

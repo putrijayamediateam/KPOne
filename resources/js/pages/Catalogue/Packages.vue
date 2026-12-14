@@ -33,7 +33,42 @@ type Option = {
     name: string;
     unit: string;
 };
-type PackageItem = Option & { quantity: string };
+// PKG-4a: a medicine's default directions, agreed with a doctor; empty means the medicine's own catalogue default.
+type Directions = {
+    dosageAmount: string | null;
+    dosageUnit: string | null;
+    frequency: string | null;
+    duration: string | null;
+    instruction: string | null;
+};
+type PackageItem = Option & { quantity: string } & Directions;
+type FormItem = {
+    type: ItemType;
+    public_id: string;
+    quantity: string;
+    dosage_amount: string;
+    dosage_unit: string;
+    frequency: string;
+    duration: string;
+    instruction: string;
+};
+const blankDirections = {
+    dosage_amount: '',
+    dosage_unit: '',
+    frequency: '',
+    duration: '',
+    instruction: '',
+};
+const directionsText = (item: Directions) =>
+    [
+        item.dosageAmount &&
+            `${item.dosageAmount} ${item.dosageUnit ?? ''}`.trim(),
+        item.frequency,
+        item.duration,
+        item.instruction,
+    ]
+        .filter(Boolean)
+        .join(' · ');
 type PriceCell = {
     current: { amountSen: number; version: number } | null;
     version: number;
@@ -274,7 +309,7 @@ const form = useForm({
     rule_sex: '',
     rule_min_bmi: '' as string | number,
     rule_max_bmi: '' as string | number,
-    items: [] as Array<{ type: ItemType; public_id: string; quantity: string }>,
+    items: [] as FormItem[],
     diagnosis_ids: [] as number[],
 });
 const openForm = (row: PackageRow | null) => {
@@ -294,6 +329,11 @@ const openForm = (row: PackageRow | null) => {
         type: item.type,
         public_id: item.publicId,
         quantity: item.quantity,
+        dosage_amount: item.dosageAmount ?? '',
+        dosage_unit: item.dosageUnit ?? '',
+        frequency: item.frequency ?? '',
+        duration: item.duration ?? '',
+        instruction: item.instruction ?? '',
     }));
     form.diagnosis_ids = row?.rules.diagnoses.map((d) => d.id) ?? [];
     dialogOpen.value = true;
@@ -328,7 +368,12 @@ const addItem = (value: string | number) => {
     const [type, publicId] = String(value).split(':') as [ItemType, string];
 
     if (publicId) {
-        form.items.push({ type, public_id: publicId, quantity: '1' });
+        form.items.push({
+            type,
+            public_id: publicId,
+            quantity: '1',
+            ...blankDirections,
+        });
     }
 
     addChoice.value = '';
@@ -346,9 +391,17 @@ const toggleDiagnosis = (id: number, checked: boolean) => {
 const itemError = (index: number): string | undefined => {
     const errors = form.errors as Record<string, string>;
 
-    return (
-        errors[`items.${index}.public_id`] ?? errors[`items.${index}.quantity`]
-    );
+    return [
+        'public_id',
+        'quantity',
+        'dosage_amount',
+        'dosage_unit',
+        'frequency',
+        'duration',
+        'instruction',
+    ]
+        .map((key) => errors[`items.${index}.${key}`])
+        .find(Boolean);
 };
 
 const submit = () => {
@@ -545,7 +598,17 @@ const confirmToggle = () => {
                             :key="`${item.type}:${item.publicId}`"
                             class="flex justify-between gap-2"
                         >
-                            <span>{{ item.name }} × {{ item.quantity }}</span>
+                            <span
+                                >{{ item.name }} × {{ item.quantity }}
+                                <span
+                                    v-if="
+                                        item.type === 'medicine' &&
+                                        directionsText(item)
+                                    "
+                                    class="block text-xs text-muted-foreground"
+                                    >{{ directionsText(item) }}</span
+                                ></span
+                            >
                             <span class="text-xs text-muted-foreground">{{
                                 item.type === 'service' ? 'Service' : 'Medicine'
                             }}</span>
@@ -751,6 +814,41 @@ const confirmToggle = () => {
                                     @click="form.items.splice(index, 1)"
                                     >Remove</Button
                                 >
+                            </div>
+                            <div
+                                v-if="item.type === 'medicine'"
+                                class="grid grid-cols-2 gap-1.5 sm:grid-cols-6"
+                                :data-testid="`package-directions-${index}`"
+                            >
+                                <Input
+                                    v-model="item.dosage_amount"
+                                    aria-label="Dose amount"
+                                    placeholder="Dose"
+                                    inputmode="decimal"
+                                />
+                                <Input
+                                    v-model="item.dosage_unit"
+                                    aria-label="Dose unit"
+                                    placeholder="Unit (tablet)"
+                                />
+                                <Input
+                                    v-model="item.frequency"
+                                    class="sm:col-span-2"
+                                    aria-label="How often"
+                                    placeholder="How often"
+                                />
+                                <Input
+                                    v-model="item.duration"
+                                    class="sm:col-span-2"
+                                    aria-label="How long"
+                                    placeholder="How long"
+                                />
+                                <Input
+                                    v-model="item.instruction"
+                                    class="col-span-2 sm:col-span-6"
+                                    aria-label="Instruction"
+                                    placeholder="Instruction (empty uses the medicine's own default)"
+                                />
                             </div>
                             <InputError :message="itemError(index)" />
                         </div>

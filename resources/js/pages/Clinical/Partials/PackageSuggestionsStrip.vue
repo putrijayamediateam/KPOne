@@ -5,11 +5,30 @@ import type { ClinicalPackageSuggestion } from '@/types/clinical';
 
 // PKG-3 (owner, 14 Dec 2026; PACKAGE-DESIGN.md section 1): soft package suggestions above the treatment section, for
 // the attending doctor only. Rules only. "Not now" hides a card for this visit only; it is kept in this browser and
-// changes no clinic record. "Add package" arrives with PKG-4.
+// changes no clinic record. PKG-4a: "Add package" puts the contents into the treatment plan draft; the doctor saves it.
 const props = defineProps<{
     suggestions: ClinicalPackageSuggestion[];
     visitNumber: string;
+    // Packages already in the saved plan are not suggested again.
+    inPlan: string[];
+    // Returns why the package could not be added, or null when it was.
+    add: (card: ClinicalPackageSuggestion) => string | null;
 }>();
+const added = ref<string[]>([]);
+const message = ref<{ text: string; ok: boolean } | null>(null);
+const addPackage = (card: ClinicalPackageSuggestion) => {
+    const refused = props.add(card);
+    message.value = refused
+        ? { text: refused, ok: false }
+        : {
+              text: `${card.name} added. Check the directions, then save the treatment plan.`,
+              ok: true,
+          };
+
+    if (!refused) {
+        added.value = [...added.value, card.publicId];
+    }
+};
 
 const storageKey = computed(
     () => `kpjaya.package-not-now.${props.visitNumber}`,
@@ -27,7 +46,11 @@ const readHidden = (): string[] => {
 };
 const hidden = ref<string[]>(readHidden());
 const shown = computed(() =>
-    props.suggestions.filter((card) => !hidden.value.includes(card.publicId)),
+    props.suggestions.filter(
+        (card) =>
+            !hidden.value.includes(card.publicId) &&
+            !props.inPlan.includes(card.publicId),
+    ),
 );
 const notNow = (publicId: string) => {
     hidden.value = [...hidden.value, publicId];
@@ -91,16 +114,37 @@ const rm = (sen: number) => `RM ${(sen / 100).toFixed(2)}`;
                             {{ card.doctorNote }}
                         </div>
                     </div>
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        class="shrink-0"
-                        :aria-label="`Not now: ${card.name}`"
-                        @click="notNow(card.publicId)"
-                        >Not now</Button
-                    >
+                    <div class="flex shrink-0 gap-1.5">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            :aria-label="`Not now: ${card.name}`"
+                            @click="notNow(card.publicId)"
+                            >Not now</Button
+                        >
+                        <Button
+                            size="sm"
+                            :disabled="added.includes(card.publicId)"
+                            :data-testid="`add-package-${card.code}`"
+                            @click="addPackage(card)"
+                            >{{
+                                added.includes(card.publicId)
+                                    ? 'Added'
+                                    : '+ Add package'
+                            }}</Button
+                        >
+                    </div>
                 </div>
             </article>
         </div>
+        <p
+            v-if="message"
+            class="mt-2 text-xs"
+            :class="message.ok ? 'text-success' : 'text-destructive'"
+            role="status"
+            data-testid="package-add-message"
+        >
+            {{ message.text }}
+        </p>
     </section>
 </template>

@@ -91,6 +91,8 @@ export type ClinicalProblemList = {
 
 export type TreatmentPlanMedicine = {
     publicId: string;
+    packagePublicId: string | null;
+    packageName: string | null;
     code: string;
     displayName: string;
     strength: string | null;
@@ -109,6 +111,8 @@ export type TreatmentPlanMedicine = {
 
 export type TreatmentPlanService = {
     publicId: string;
+    packagePublicId: string | null;
+    packageName: string | null;
     code: string;
     displayName: string;
     unit: string;
@@ -363,4 +367,31 @@ export type ClinicalPackageSuggestion = {
     priceSen: number;
     savingSen: number | null;
     reasons: string[];
+    /** PKG-4a: what Add package puts into the treatment plan (medicines in the medicine search's shape). */
+    medicines: ClinicalPackageMedicine[];
+    services: Array<{
+        publicId: string;
+        code: string;
+        displayName: string;
+        unit: string;
+        quantity: string;
+    }>;
+};
+
+/** PKG-4a: a package medicine in the medicine search's shape, with the package's own quantity and directions first. */
+export type ClinicalPackageMedicine = {
+    publicId: string;
+    code: string;
+    displayName: string;
+    strength: string | null;
+    dosageForm: string | null;
+    unit: string;
+    usualQuantity?: string | null;
+    defaultDosageAmount?: string | null;
+    defaultDosageUnit?: string | null;
+    defaultFrequency?: string | null;
+    defaultDuration?: string | null;
+    defaultInstruction?: string | null;
+    defaultPrecaution?: string | null;
+    defaultIndication?: string | null;
 };
