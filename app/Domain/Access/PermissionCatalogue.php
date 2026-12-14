@@ -140,6 +140,7 @@ final class PermissionCatalogue
             'public_intakes.review.branch',
             'medicines.manage.organisation',
             'clinical_services.manage.organisation',
+            'catalogue.packages.manage.organisation',
             'catalogue.settings.manage.organisation',
             'business_details.manage.organisation',
             'branch_context.switch.branch',
@@ -276,6 +277,8 @@ final class PermissionCatalogue
                 'public_checkin_links.manage.organisation',
                 'medicines.manage.organisation',
                 'clinical_services.manage.organisation',
+                // PKG-1 (owner, 14 Dec 2026): the Director and the Administrator set up packages.
+                'catalogue.packages.manage.organisation',
                 'catalogue.settings.manage.organisation',
                 'business_details.manage.organisation',
                 'inventory.references.manage.organisation',
@@ -424,6 +427,8 @@ final class PermissionCatalogue
                 ...$organisation,
                 'medicines.manage.organisation',
                 'clinical_services.manage.organisation',
+                // PKG-1 (owner, 14 Dec 2026): the Director and the Administrator set up packages.
+                'catalogue.packages.manage.organisation',
                 'catalogue.settings.manage.organisation',
                 'business_details.manage.organisation',
                 'inventory.view.branch',

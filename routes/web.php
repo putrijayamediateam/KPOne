@@ -90,6 +90,7 @@ use App\Http\Controllers\MedicineSalesController;
 use App\Http\Controllers\MyDayController;
 use App\Http\Controllers\MyRoutineController;
 use App\Http\Controllers\OpeningImportController;
+use App\Http\Controllers\PackageCatalogueController;
 use App\Http\Controllers\PanelClaimAdjustmentController;
 use App\Http\Controllers\PanelClaimPackCopiesController;
 use App\Http\Controllers\PanelClaimsController;
@@ -1377,6 +1378,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::patch('{clinicalService}', [ClinicalServiceCatalogueController::class, 'update'])->whereUuid('clinicalService')->middleware('throttle:30,1')->name('clinical-services.update');
             Route::post('{clinicalService}/activate', [ClinicalServiceCatalogueController::class, 'activate'])->whereUuid('clinicalService')->middleware('throttle:20,1')->name('clinical-services.activate');
             Route::post('{clinicalService}/deactivate', [ClinicalServiceCatalogueController::class, 'deactivate'])->whereUuid('clinicalService')->middleware('throttle:20,1')->name('clinical-services.deactivate');
+        });
+
+        // PKG-1 (owner, 14 Dec 2026): packages for the Director and the Administrator.
+        Route::middleware(['permission:catalogue.packages.manage.organisation', 'sensitive.no-store'])->prefix('catalogue/packages')->group(function () {
+            Route::get('/', [PackageCatalogueController::class, 'index'])->name('catalogue-packages.index');
+            Route::post('/', [PackageCatalogueController::class, 'store'])->middleware('throttle:30,1')->name('catalogue-packages.store');
+            Route::patch('{package}', [PackageCatalogueController::class, 'update'])->whereUuid('package')->middleware('throttle:30,1')->name('catalogue-packages.update');
+            Route::post('{package}/activate', [PackageCatalogueController::class, 'activate'])->whereUuid('package')->middleware('throttle:20,1')->name('catalogue-packages.activate');
+            Route::post('{package}/archive', [PackageCatalogueController::class, 'archive'])->whereUuid('package')->middleware('throttle:20,1')->name('catalogue-packages.archive');
         });
 
         Route::get('catalogue-options/{type}', [CatalogueOptionController::class, 'index'])

@@ -171,6 +171,13 @@ const HUBS: Record<
                 href: '/clinical-services',
                 anyOf: ['clinical_services.manage.organisation'],
             },
+            // PKG-1 (owner, 14 Dec 2026): packages, for the Director and the Administrator.
+            {
+                key: 'packages',
+                label: 'Package',
+                href: '/catalogue/packages',
+                anyOf: ['catalogue.packages.manage.organisation'],
+            },
             {
                 key: 'options',
                 label: 'Prescribing options',
