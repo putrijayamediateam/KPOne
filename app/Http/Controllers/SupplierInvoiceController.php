@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Access\BranchAccessService;
+use App\Domain\Organisation\Inventory\Services\SupplierBillHoldService;
 use App\Domain\Organisation\Inventory\Services\SupplierBillPaymentService;
 use App\Domain\Organisation\Inventory\Services\SupplierInvoiceService;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -75,6 +76,33 @@ final class SupplierInvoiceController extends Controller
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Paid in Bukku undone.']);
+
+        return redirect()->to($this->back($request));
+    }
+
+    /** STK-64: hold an unpaid bill while a claim with the supplier is open. */
+    public function hold(Request $request, string $supplierInvoice, SupplierBillHoldService $service): RedirectResponse
+    {
+        try {
+            $service->hold($request->user(), $supplierInvoice, $request->only(['expected_branch_id', 'idempotency_key', 'reason', 'note']));
+        } catch (ValidationException $e) {
+            throw $e->redirectTo($this->back($request));
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Bill on hold. It is off the unpaid list until you release it.']);
+
+        return redirect()->to($this->back($request));
+    }
+
+    public function releaseHold(Request $request, string $hold, SupplierBillHoldService $service): RedirectResponse
+    {
+        try {
+            $service->release($request->user(), $hold, $request->only(['expected_branch_id', 'idempotency_key', 'lock_version']));
+        } catch (ValidationException $e) {
+            throw $e->redirectTo($this->back($request));
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Hold released. The bill is back on the unpaid list.']);
 
         return redirect()->to($this->back($request));
     }
