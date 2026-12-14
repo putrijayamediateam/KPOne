@@ -231,6 +231,7 @@ export type BillingPage = {
         | 'build'
         | 'finalize'
         | 'pay'
+        | 'payNext'
         | 'panelPropose'
         | 'panelApprove'
         | 'deferPropose'

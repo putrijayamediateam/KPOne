@@ -142,16 +142,31 @@ const openTreatmentDialog = (key: string) => {
     setTimeout(() => (treatmentDialogKey.value = key), 0);
 };
 
+// DSP-PAY-1 (owner, 14 Dec 2026): a Dispensing row opens its dispensary page and an Awaiting billing row
+// opens the payment page, the same links the row's own buttons already offer. (Kept beside the click handler
+// in both board tables, so the page render tests need no new import.)
+const rowWork = (row: PatientBoardRow): string | null =>
+    (row.can.openDispensary && row.dispensaryUrl) ||
+    (row.awaitingBilling && row.billingUrl) ||
+    null;
 // A completed visit opens its read-only history when its row is clicked. Clicks on links,
 // buttons and the actions menu keep their own behaviour.
 const openHistory = (event: MouseEvent, row: PatientBoardRow) => {
-    if (!row.historyUrl) {
-        return;
-    }
-
     const target = event.target as HTMLElement | null;
 
     if (target?.closest('a, button, [role="menuitem"], [role="menu"]')) {
+        return;
+    }
+
+    const work = rowWork(row);
+
+    if (work) {
+        router.visit(work);
+
+        return;
+    }
+
+    if (!row.historyUrl) {
         return;
     }
 
@@ -357,7 +372,10 @@ const triageTextClass = (zone: TriageZone | null) =>
                     v-for="row in rows"
                     :key="row.key"
                     class="border-b border-border/60 transition-colors last:border-0 hover:bg-muted/20"
-                    :class="row.historyUrl ? 'cursor-pointer' : ''"
+                    :class="[
+                        row.historyUrl ? 'cursor-pointer' : '',
+                        rowWork(row) ? 'cursor-pointer' : '',
+                    ]"
                     :data-history-url="row.historyUrl ?? undefined"
                     @click="openHistory($event, row)"
                 >
