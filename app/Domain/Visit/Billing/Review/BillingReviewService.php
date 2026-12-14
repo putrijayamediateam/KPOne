@@ -118,6 +118,7 @@ final class BillingReviewService
         return $head + ['invoice' => $base + [
             'lines' => InvoiceLine::query()->where('invoice_id', $invoice->id)->orderBy('id')->get()->map(fn (InvoiceLine $line): array => [
                 'name' => $line->display_name, 'quantity' => $line->quantity, 'unitPriceSen' => $line->unit_price_sen, 'totalSen' => $line->line_total_sen,
+                ...($line->catalogue_package_id !== null && $line->line_type !== 'package' ? ['inPackage' => true] : []),
             ])->values()->all(),
             // Daniel: every figure that moves the total is shown, so the total adds up by eye. The same parts as
             // FinancialLedger::calculate(): items + discount or surcharge + Panel claim adjustment - refund credit.

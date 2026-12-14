@@ -249,14 +249,14 @@ final class IssuedBillingDocumentService
             // BIL-11: the category frozen on the line; lines finalised before BIL-11 (NULL) keep reading the live one.
             ->where('l.invoice_id', $invoice->id)->orderBy('l.id')->get(['l.line_type', DB::raw('COALESCE(l.service_category_snapshot, s.category) AS category')])
             ->map(fn (object $l): string => self::category((string) $l->line_type, $l->category === null ? null : (string) $l->category))->all();
-        /** @var list<array{name: string, quantity: string, unit: string|null, unitPriceSen: int, totalSen: int}> $sourceLines */
+        /** @var list<array{name: string, quantity: string, unit: string|null, unitPriceSen: int, totalSen: int, inPackage?: true}> $sourceLines */
         $sourceLines = array_values($source['lines']);
         $lines = [];
         $totals = array_fill_keys(self::CATEGORIES, 0);
         foreach ($sourceLines as $i => $l) {
             $category = $categories[$i] ?? null;
             abort_if($category === null, 409, 'Invoice lines changed while printing. Try again.');
-            $lines[] = ['name' => $l['name'], 'quantity' => $l['quantity'], 'unit' => $l['unit'], 'unitPriceSen' => $l['unitPriceSen'], 'totalSen' => $l['totalSen'], 'category' => $category];
+            $lines[] = ['name' => $l['name'], 'quantity' => $l['quantity'], 'unit' => $l['unit'], 'unitPriceSen' => $l['unitPriceSen'], 'totalSen' => $l['totalSen'], 'category' => $category, ...(isset($l['inPackage']) ? ['inPackage' => true] : [])];
             $totals[$category] += $l['totalSen'];
         }
         abort_if(count($categories) !== count($sourceLines), 409, 'Invoice lines changed while printing. Try again.');
@@ -288,6 +288,9 @@ final class IssuedBillingDocumentService
         }
         if ($lineType === 'medicine') {
             return 'Medicine';
+        }
+        if ($lineType === 'package') {
+            return 'Package';
         }
 
         return match (mb_strtolower(trim((string) $serviceCategory))) {

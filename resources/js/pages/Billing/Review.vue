@@ -16,6 +16,7 @@ type Line = {
     quantity: string | number;
     unitPriceSen: number;
     totalSen: number;
+    inPackage?: true;
 };
 type Payment = {
     receivedAt: string;
@@ -249,9 +250,11 @@ const statusLabel = (totals: Totals): string =>
                             :key="index"
                             class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t py-2 first:border-t-0 dark:border-foreground/10"
                         >
-                            <span class="min-w-0 flex-1 max-sm:basis-full">{{
-                                line.name
-                            }}</span>
+                            <span
+                                class="min-w-0 flex-1 max-sm:basis-full"
+                                :class="{ 'pl-6': line.inPackage }"
+                                >{{ line.name }}</span
+                            >
                             <span class="text-muted-foreground tabular-nums"
                                 >{{ quantity(line.quantity) }} ×
                                 {{ myr(line.unitPriceSen) }}</span
