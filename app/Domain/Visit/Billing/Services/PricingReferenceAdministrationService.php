@@ -369,6 +369,10 @@ class PricingReferenceAdministrationService
         if (! $owned instanceof $model) {
             throw new ModelNotFoundException;
         }
+        if ($owned instanceof ChargeDefinition && $owned->type === 'package') {
+            // PKG-2: a package's charge follows its package (name, archive); it is changed on the Package tab only.
+            $this->invalid('charge', 'A package\'s price record follows the package. Change the package on the Package tab.');
+        }
 
         return $owned;
     }

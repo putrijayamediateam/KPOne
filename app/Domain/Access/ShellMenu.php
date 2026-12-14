@@ -77,7 +77,7 @@ final class ShellMenu
     private const INVENTORY_MATCH = [
         'Purchasing' => ['/inventory/purchase-requests', '/inventory/reorder-suggestions', '/inventory/rfqs', '/inventory/branch-replenishment', '/inventory/central-store', '/inventory/supplier-invoices', '/inventory/supplier-returns', '/inventory/supplier-terms', '/inventory/hand-costs'],
         'Safety' => ['/inventory/batch-holds', '/inventory/recalls', '/inventory/controlled-register'],
-        'Catalogue' => ['/inventory/skus', '/inventory/opening-import'],
+        'Catalogue' => ['/inventory/skus', '/inventory/opening-import', '/catalogue/packages'],
     ];
 
     public function __construct(private ClinicManagementNavigation $management, private BranchAccessService $branches) {}
