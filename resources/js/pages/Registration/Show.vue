@@ -733,8 +733,8 @@ const dispensaryStatusLabel: Record<string, string> = {
                             target="_blank"
                             rel="noopener"
                             class="block rounded-md border px-3 py-2 text-sm underline"
-                            >Attendance confirmation — {{ copy.number }} — Open
-                            COPY / print</a
+                            >Time slip — {{ copy.number }} — Open COPY /
+                            print</a
                         >
                     </template>
                     <template v-if="canViewMedicalCertificates">

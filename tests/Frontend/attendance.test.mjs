@@ -42,7 +42,7 @@ test('attendance branch switch cancels loads and hides history and CA links', ()
 
     assert.match(
         read('resources/js/pages/Clinical/Show.vue'),
-        /attendance_documents\.view\.own[\s\S]*target="_blank"[\s\S]*Attendance confirmation/,
+        /attendance_documents\.view\.own[\s\S]*target="_blank"[\s\S]*Time slip/,
     );
     const visit = read('resources/js/pages/Registration/Show.vue');
     assert.match(visit, /attendance_documents\.view\.branch/);

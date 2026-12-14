@@ -210,7 +210,7 @@ const bandChips = computed(() => {
                         <InputError :message="errors.amount" />
                     </div>
                     <div class="grid gap-1.5">
-                        <Label for="claim-date">Date you paid *</Label>
+                        <Label for="claim-date">Date *</Label>
                         <DateField
                             id="claim-date"
                             v-model="form.spentOn"

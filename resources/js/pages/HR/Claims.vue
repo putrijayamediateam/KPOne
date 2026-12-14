@@ -978,7 +978,7 @@ const categoryChips = computed(() => {
                             variant="secondary"
                             class="max-lg:min-h-11"
                             @click="askWithdraw(selectedMy)"
-                            >Withdraw</Button
+                            >Cancel claim</Button
                         >
                         <Button
                             v-if="selectedMy.canResend"
@@ -1304,14 +1304,14 @@ const categoryChips = computed(() => {
 
         <OperationalConfirmDialog
             :open="withdrawing !== null"
-            title="Withdraw this claim?"
+            title="Cancel this claim?"
             :description="
                 withdrawing
-                    ? `${withdrawing.number} · ${withdrawing.amount}. It is kept as withdrawn and nobody approves it.`
+                    ? `${withdrawing.number} · ${withdrawing.amount}. It is kept as cancelled and nobody approves it.`
                     : ''
             "
-            confirm-label="Withdraw"
-            processing-label="Withdrawing…"
+            confirm-label="Cancel claim"
+            processing-label="Cancelling…"
             :processing="busy"
             :error="errors.claims"
             @update:open="(v: boolean) => !v && (withdrawing = null)"

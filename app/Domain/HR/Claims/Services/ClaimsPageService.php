@@ -256,7 +256,7 @@ final class ClaimsPageService
                     'waiting' => 'Waiting for approval',
                     'approved' => 'Approved',
                     'rejected' => 'Rejected',
-                    'withdrawn' => 'Withdrawn',
+                    'withdrawn' => 'Cancelled',
                     'paid' => 'Paid '.($paid['paidOn'] ?? ''),
                     default => $status,
                 },
