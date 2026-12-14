@@ -6,10 +6,11 @@ import test from 'node:test';
 const page = readFileSync('resources/js/pages/Catalogue/Packages.vue', 'utf8');
 const hubs = readFileSync('resources/js/lib/inventory-hubs.ts', 'utf8');
 
-test('the Catalogue hub shows a Package tab only to holders of the package permission', () => {
+// PKG-2 (owner, 14 Dec 2026): the price publishers see the tab too, to publish the package price.
+test('the Catalogue hub shows a Package tab to package managers and price publishers', () => {
     assert.match(
         hubs,
-        /key: 'packages',\s+label: 'Package',\s+href: '\/catalogue\/packages',\s+anyOf: \['catalogue\.packages\.manage\.organisation'\]/,
+        /key: 'packages',\s+label: 'Package',\s+href: '\/catalogue\/packages',\s+anyOf: \[\s+'catalogue\.packages\.manage\.organisation',\s+'prices\.publish\.organisation',\s+\]/,
     );
     assert.match(
         page,

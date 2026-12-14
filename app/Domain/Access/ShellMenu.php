@@ -18,7 +18,7 @@ final class ShellMenu
         'dispensary' => ['Dispensing', 'pill', ['/dispensary']],
         'billing' => ['Revenue & Collection', 'receipt', ['/payments', '/payment-', '/pay-later', '/cash-closings', '/billing', '/outstanding', '/invoices', '/terminal']],
         'panel' => ['Panel Management', 'building', ['/panel', '/checkout-settings']],
-        'inventory' => ['Procurement & Inventory', 'package', ['/inventory', '/stock', '/pricing', '/medicines', '/clinical-services', '/suppliers']],
+        'inventory' => ['Procurement & Inventory', 'package', ['/inventory', '/stock', '/pricing', '/medicines', '/clinical-services', '/catalogue', '/suppliers']],
         'hr' => ['Human Capital', 'users', ['/hr']],
         'reports' => ['Business Analysis', 'chart', ['/reports', '/insights', '/agents']],
         'settings' => ['Settings', 'settings', []],

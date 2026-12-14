@@ -1380,13 +1380,19 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('{clinicalService}/deactivate', [ClinicalServiceCatalogueController::class, 'deactivate'])->whereUuid('clinicalService')->middleware('throttle:20,1')->name('clinical-services.deactivate');
         });
 
-        // PKG-1 (owner, 14 Dec 2026): packages for the Director and the Administrator.
-        Route::middleware(['permission:catalogue.packages.manage.organisation', 'sensitive.no-store'])->prefix('catalogue/packages')->group(function () {
-            Route::get('/', [PackageCatalogueController::class, 'index'])->name('catalogue-packages.index');
-            Route::post('/', [PackageCatalogueController::class, 'store'])->middleware('throttle:30,1')->name('catalogue-packages.store');
-            Route::patch('{package}', [PackageCatalogueController::class, 'update'])->whereUuid('package')->middleware('throttle:30,1')->name('catalogue-packages.update');
-            Route::post('{package}/activate', [PackageCatalogueController::class, 'activate'])->whereUuid('package')->middleware('throttle:20,1')->name('catalogue-packages.activate');
-            Route::post('{package}/archive', [PackageCatalogueController::class, 'archive'])->whereUuid('package')->middleware('throttle:20,1')->name('catalogue-packages.archive');
+        // PKG-1 (owner, 14 Dec 2026): packages for the Director and the Administrator. PKG-2: the price publishers open the
+        // page too and publish the package price; contents and rules stay with the package managers.
+        Route::middleware('sensitive.no-store')->prefix('catalogue/packages')->group(function () {
+            Route::get('/', [PackageCatalogueController::class, 'index'])
+                ->middleware('permission:catalogue.packages.manage.organisation,prices.publish.organisation')->name('catalogue-packages.index');
+            Route::post('{package}/price', [PackageCatalogueController::class, 'publishPrice'])->whereUuid('package')
+                ->middleware(['permission:prices.publish.organisation', 'throttle:20,1'])->name('catalogue-packages.price');
+            Route::middleware('permission:catalogue.packages.manage.organisation')->group(function () {
+                Route::post('/', [PackageCatalogueController::class, 'store'])->middleware('throttle:30,1')->name('catalogue-packages.store');
+                Route::patch('{package}', [PackageCatalogueController::class, 'update'])->whereUuid('package')->middleware('throttle:30,1')->name('catalogue-packages.update');
+                Route::post('{package}/activate', [PackageCatalogueController::class, 'activate'])->whereUuid('package')->middleware('throttle:20,1')->name('catalogue-packages.activate');
+                Route::post('{package}/archive', [PackageCatalogueController::class, 'archive'])->whereUuid('package')->middleware('throttle:20,1')->name('catalogue-packages.archive');
+            });
         });
 
         Route::get('catalogue-options/{type}', [CatalogueOptionController::class, 'index'])

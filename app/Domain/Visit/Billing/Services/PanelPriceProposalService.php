@@ -324,6 +324,10 @@ final class PanelPriceProposalService
     {
         $charge = ChargeDefinition::query()->whereKey($routeCharge->id)->where('organisation_id', $actor->organisation_id)
             ->when($requireActive, fn ($q) => $q->where('is_active', true))->lockForUpdate()->firstOrFail();
+        if ($charge->type === 'package') {
+            // PKG-2 (owner, 14 Dec 2026): packages are Self-pay only.
+            throw ValidationException::withMessages(['charge' => 'Packages are Self-pay only and have no Panel price.']);
+        }
         $book = PriceBook::query()->where('organisation_id', $actor->organisation_id)
             ->when($target->book !== null, fn ($q) => $q->whereKey($target->book->id), fn ($q) => $q->where('scope_key', $target->scopeKey()))
             ->when($requireActive, fn ($q) => $q->where('is_active', true))->where('currency', 'MYR')->lockForUpdate()->first();

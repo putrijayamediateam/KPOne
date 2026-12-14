@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { router, useForm } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { router, useForm, usePage } from '@inertiajs/vue3';
+import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
@@ -21,9 +21,10 @@ import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
 import { EmptyState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
+import { rmToSen } from '@/lib/money';
 
 // PKG-1 (owner, 14 Dec 2026; docs/teams/catalogue-settings/PACKAGE-DESIGN.md): packages, their contents and the rules
-// that decide when the doctor is shown one. The package price comes in PKG-2; suggestions on Consultation in PKG-3.
+// that decide when the doctor is shown one. PKG-2: one Self-pay package price, published like every price.
 type ItemType = 'service' | 'medicine';
 type Option = {
     type: ItemType;
@@ -33,6 +34,12 @@ type Option = {
     unit: string;
 };
 type PackageItem = Option & { quantity: string };
+type PriceCell = {
+    current: { amountSen: number; version: number } | null;
+    version: number;
+    itemsTotalSen: number | null;
+    missing: string[];
+};
 type PackageRow = {
     publicId: string;
     code: string;
@@ -49,10 +56,19 @@ type PackageRow = {
         diagnoses: Array<{ id: number; name: string }>;
     };
     items: PackageItem[];
+    chargePublicId: string | null;
+    prices: Record<string, PriceCell>;
 };
 
 const props = defineProps<{
     packages: PackageRow[];
+    canManage: boolean;
+    canPublish: boolean;
+    priceBooks: Array<{
+        publicId: string;
+        name: string;
+        branchId: number | null;
+    }>;
     options: {
         services: Option[];
         medicines: Option[];
@@ -67,6 +83,137 @@ const selected = computed(
         props.packages[0] ??
         null,
 );
+// PKG-2 prices. A branch's own Self-pay book comes before the clinic-wide one, the order billing reads them in.
+const activeBranchId = usePage().props.branchContext?.active?.id ?? null;
+const books = computed(() =>
+    props.priceBooks
+        .filter(
+            (book) =>
+                book.branchId === null || book.branchId === activeBranchId,
+        )
+        .sort(
+            (a, b) =>
+                (b.branchId === null ? 0 : 1) - (a.branchId === null ? 0 : 1),
+        ),
+);
+const bookId = ref(books.value[0]?.publicId ?? '');
+const book = computed(
+    () =>
+        books.value.find((candidate) => candidate.publicId === bookId.value) ??
+        books.value[0] ??
+        null,
+);
+const bookOptions = computed(() =>
+    books.value.map((candidate) => ({
+        value: candidate.publicId,
+        label: candidate.name,
+    })),
+);
+const rm = (sen: number) => `RM ${(sen / 100).toFixed(2)}`;
+const cell = computed<PriceCell | null>(() =>
+    selected.value && book.value
+        ? (selected.value.prices[book.value.publicId] ?? null)
+        : null,
+);
+const saving = computed(() =>
+    cell.value?.current && cell.value.itemsTotalSen !== null
+        ? cell.value.itemsTotalSen - cell.value.current.amountSen
+        : null,
+);
+// The price at this branch for the list: the branch's own book, else the clinic-wide book.
+const listPrice = (row: PackageRow): string => {
+    for (const candidate of books.value) {
+        const current = row.prices[candidate.publicId]?.current;
+
+        if (current) {
+            return rm(current.amountSen);
+        }
+    }
+
+    return 'Not priced';
+};
+
+const priceAmount = ref('');
+const priceError = ref('');
+const priceBusy = ref(false);
+const pendingPrice = ref<{
+    amountSen: number;
+    confirmNotLower: boolean;
+    message: string;
+} | null>(null);
+watch([() => selected.value?.publicId, bookId], () => {
+    priceAmount.value = '';
+    priceError.value = '';
+});
+const startPublish = () => {
+    priceError.value = '';
+    const amount = priceAmount.value.trim();
+
+    if (!/^\d{1,9}(\.\d{1,2})?$/.test(amount)) {
+        priceError.value = 'Enter an amount in ringgit, for example 120.00.';
+
+        return;
+    }
+
+    const amountSen = rmToSen(amount) as number;
+
+    if (!selected.value || !book.value) {
+        return;
+    }
+
+    pendingPrice.value = {
+        amountSen,
+        confirmNotLower: false,
+        message: `Publish ${rm(amountSen)} for ${selected.value.name} in ${book.value.name}? This adds a new price version that billing uses from now. Earlier versions stay in the price history.`,
+    };
+};
+const sendPublish = () => {
+    const pending = pendingPrice.value;
+    const row = selected.value;
+
+    if (!pending || !row || !book.value || !cell.value) {
+        return;
+    }
+
+    priceBusy.value = true;
+    router.post(
+        `/catalogue/packages/${row.publicId}/price`,
+        {
+            price_book_public_id: book.value.publicId,
+            amount_sen: pending.amountSen,
+            expected_version: cell.value.version,
+            expected_branch_id: activeBranchId,
+            confirm_not_lower: pending.confirmNotLower,
+        },
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                pendingPrice.value = null;
+                priceAmount.value = '';
+            },
+            onError: (errors) => {
+                // Owner, 14 Dec 2026: a price that is not lower than the items is allowed after a warning.
+                if (errors.confirm_not_lower) {
+                    pendingPrice.value = {
+                        ...pending,
+                        confirmNotLower: true,
+                        message: errors.confirm_not_lower,
+                    };
+
+                    return;
+                }
+
+                pendingPrice.value = null;
+                priceError.value =
+                    Object.values(errors)[0] ?? 'The price was not published.';
+            },
+            onFinish: () => {
+                priceBusy.value = false;
+            },
+        },
+    );
+};
+
 const activeCount = computed(
     () => props.packages.filter((row) => row.isActive).length,
 );
@@ -272,7 +419,10 @@ const confirmToggle = () => {
         >
             <template #actions>
                 <InventoryHubLinks current="catalogue" />
-                <Button data-testid="package-new" @click="openForm(null)"
+                <Button
+                    v-if="canManage"
+                    data-testid="package-new"
+                    @click="openForm(null)"
                     >+ New package</Button
                 >
             </template>
@@ -297,7 +447,7 @@ const confirmToggle = () => {
                     v-if="packages.length === 0"
                     class="m-4"
                     title="Set up the first package"
-                    description="Bundle services and medicines, and choose when doctors are shown it. The package price comes next."
+                    description="Bundle services and medicines, and choose when doctors are shown it. Then publish its one Self-pay price."
                 />
                 <table v-else class="w-full table-fixed text-sm">
                     <thead>
@@ -311,6 +461,7 @@ const confirmToggle = () => {
                             >
                                 Suggest to doctors when
                             </th>
+                            <th class="w-28 px-2 py-2 font-medium">Price</th>
                             <th class="w-24 px-4 py-2 font-medium">Status</th>
                         </tr>
                     </thead>
@@ -348,6 +499,11 @@ const confirmToggle = () => {
                                 class="hidden px-2 py-3 align-top text-xs lg:table-cell"
                             >
                                 {{ ruleText(row) }}
+                            </td>
+                            <td
+                                class="px-2 py-3 align-top text-sm font-semibold tabular-nums"
+                            >
+                                {{ listPrice(row) }}
                             </td>
                             <td class="px-4 py-3 align-top">
                                 <StatusBadge
@@ -394,8 +550,92 @@ const confirmToggle = () => {
                                 item.type === 'service' ? 'Service' : 'Medicine'
                             }}</span>
                         </div>
-                        <p class="mt-1 text-xs text-muted-foreground">
-                            The package price is set in the next step (PKG-2).
+                    </div>
+                    <div class="grid gap-1.5" data-testid="package-price">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="font-semibold">Self-pay price</div>
+                            <div v-if="books.length > 1" class="w-44">
+                                <OperationalSelect
+                                    id="package-price-book"
+                                    v-model="bookId"
+                                    label="Price book"
+                                    :options="bookOptions"
+                                />
+                            </div>
+                        </div>
+                        <template v-if="cell">
+                            <div class="flex justify-between gap-2">
+                                <span>Package price</span>
+                                <span class="font-semibold tabular-nums">{{
+                                    cell.current
+                                        ? rm(cell.current.amountSen)
+                                        : 'Not priced yet'
+                                }}</span>
+                            </div>
+                            <div
+                                class="flex justify-between gap-2 text-muted-foreground"
+                            >
+                                <span>Items bought one by one</span>
+                                <span class="tabular-nums">{{
+                                    cell.itemsTotalSen !== null
+                                        ? rm(cell.itemsTotalSen)
+                                        : '—'
+                                }}</span>
+                            </div>
+                            <div
+                                v-if="saving !== null"
+                                class="text-xs font-medium"
+                                :class="
+                                    saving > 0
+                                        ? 'text-success'
+                                        : 'text-destructive'
+                                "
+                            >
+                                {{
+                                    saving > 0
+                                        ? `The patient saves ${rm(saving)}`
+                                        : 'Not lower than the items bought one by one'
+                                }}
+                            </div>
+                            <p
+                                v-if="cell.missing.length"
+                                class="text-xs text-destructive"
+                            >
+                                Give these items their own Self-pay price here
+                                first: {{ cell.missing.join(', ') }}.
+                            </p>
+                            <p
+                                v-else-if="canPublish && !selected.isActive"
+                                class="text-xs text-muted-foreground"
+                            >
+                                Make the package active before pricing it.
+                            </p>
+                            <form
+                                v-else-if="canPublish"
+                                class="flex gap-2"
+                                @submit.prevent="startPublish"
+                            >
+                                <Label
+                                    for="package-price-amount"
+                                    class="sr-only"
+                                    >New package price in ringgit</Label
+                                >
+                                <Input
+                                    id="package-price-amount"
+                                    v-model="priceAmount"
+                                    inputmode="decimal"
+                                    placeholder="0.00"
+                                />
+                                <Button
+                                    type="submit"
+                                    data-testid="package-price-publish"
+                                    >Publish price</Button
+                                >
+                            </form>
+                            <InputError :message="priceError" />
+                        </template>
+                        <p v-else class="text-xs text-muted-foreground">
+                            No Self-pay price book for this branch.
                         </p>
                     </div>
                     <div>
@@ -406,7 +646,7 @@ const confirmToggle = () => {
                         <div class="font-semibold">Note for the doctor</div>
                         <div>{{ selected.doctorNote }}</div>
                     </div>
-                    <div class="flex gap-2">
+                    <div v-if="canManage" class="flex gap-2">
                         <Button
                             class="flex-1"
                             variant="outline"
@@ -667,6 +907,27 @@ const confirmToggle = () => {
                 </DialogFooter>
             </DialogContent>
         </Dialog>
+
+        <OperationalConfirmDialog
+            :open="pendingPrice !== null"
+            :title="
+                pendingPrice?.confirmNotLower
+                    ? 'Not lower than the items'
+                    : 'Publish package price'
+            "
+            :description="pendingPrice?.message ?? ''"
+            :confirm-label="
+                pendingPrice?.confirmNotLower ? 'Publish anyway' : 'Publish'
+            "
+            :destructive="pendingPrice?.confirmNotLower ?? false"
+            :processing="priceBusy"
+            @update:open="
+                (open) => {
+                    if (!open) pendingPrice = null;
+                }
+            "
+            @confirm="sendPublish"
+        />
 
         <OperationalConfirmDialog
             :open="pendingToggle !== null"
