@@ -21,27 +21,35 @@ class PackageCatalogueController extends Controller
     {
         $package = $packages->save($request->user(), null, $request->all());
 
-        return back()->with('success', "Package {$package->code} saved.");
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Package {$package->code} saved."]);
+
+        return to_route('catalogue-packages.index');
     }
 
     public function update(Request $request, CataloguePackage $package, PackageCatalogueService $packages): RedirectResponse
     {
         $packages->save($request->user(), $package, $request->all());
 
-        return back()->with('success', "Package {$package->code} saved.");
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Package {$package->code} saved."]);
+
+        return to_route('catalogue-packages.index');
     }
 
     public function activate(Request $request, CataloguePackage $package, PackageCatalogueService $packages): RedirectResponse
     {
         $packages->setActive($request->user(), $package, true, $request->all());
 
-        return back()->with('success', "Package {$package->code} is active again.");
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Package {$package->code} is active again."]);
+
+        return to_route('catalogue-packages.index');
     }
 
     public function archive(Request $request, CataloguePackage $package, PackageCatalogueService $packages): RedirectResponse
     {
         $packages->setActive($request->user(), $package, false, $request->all());
 
-        return back()->with('success', "Package {$package->code} archived. Doctors are no longer shown it.");
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Package {$package->code} archived. Doctors are no longer shown it."]);
+
+        return to_route('catalogue-packages.index');
     }
 }
