@@ -7,8 +7,11 @@ use App\Domain\Clinical\Models\ClinicalServiceCatalogueItem;
 use App\Domain\Clinical\Models\DiagnosisPreset;
 use App\Domain\Clinical\Models\MedicineCatalogueItem;
 use App\Domain\Organisation\Models\Organisation;
+use App\Domain\Visit\Billing\Models\ChargeDefinition;
+use App\Domain\Visit\Billing\Models\PriceBook;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
@@ -24,22 +27,39 @@ final class PackageCatalogueService
 {
     public const PERMISSION = 'catalogue.packages.manage.organisation';
 
+    public const PUBLISH_PERMISSION = 'prices.publish.organisation';
+
     public const MAX_ITEMS = 20;
 
-    public function __construct(private AuditRecorder $audit) {}
+    public function __construct(private AuditRecorder $audit, private PackagePrices $prices) {}
 
     /** @return array<string, mixed> */
     public function page(User $actor): array
     {
-        $this->authorize($actor);
+        // PKG-2 (owner, 14 Dec 2026): package prices are published like every price, so the price publishers (the
+        // Finance Officer among them) open this page too; only package managers change contents and rules.
+        $canManage = $actor->can(self::PERMISSION);
+        $canPublish = $actor->can(self::PUBLISH_PERMISSION);
+        if (! $canManage && ! $canPublish) {
+            throw new AuthorizationException('You may not open packages.');
+        }
+        $this->authorizeActive($actor);
         $org = $actor->organisation_id;
+        $books = $this->prices->selfPayBooks($org);
+        $charges = ChargeDefinition::query()->where('organisation_id', $org)->where('type', 'package')->get(['id', 'public_id', 'catalogue_package_id'])->keyBy('catalogue_package_id');
         $packages = CataloguePackage::query()->where('organisation_id', $org)
             ->with(['items.service:id,public_id,code,display_name,order_unit', 'items.medicine:id,public_id,code,display_name,order_unit', 'diagnoses:id,name'])
             ->orderByDesc('is_active')->orderBy('display_name')->get();
 
         return [
-            'packages' => $packages->map(fn (CataloguePackage $package): array => $this->row($package))->values()->all(),
-            'options' => [
+            'packages' => $packages->map(fn (CataloguePackage $package): array => [
+                ...$this->row($package),
+                ...$this->priceRow($package, $charges->get($package->id), $books),
+            ])->values()->all(),
+            'canManage' => $canManage,
+            'canPublish' => $canPublish,
+            'priceBooks' => $books->map(fn (PriceBook $book): array => ['publicId' => $book->public_id, 'name' => $book->name, 'branchId' => $book->branch_id])->values()->all(),
+            'options' => $canManage ? [
                 'services' => ClinicalServiceCatalogueItem::query()->where('organisation_id', $org)->where('is_active', true)
                     ->orderBy('display_name')->get(['public_id', 'code', 'display_name', 'order_unit'])
                     ->map(fn ($s): array => ['type' => 'service', 'publicId' => $s->public_id, 'code' => $s->code, 'name' => $s->display_name, 'unit' => $s->order_unit])->values()->all(),
@@ -48,7 +68,7 @@ final class PackageCatalogueService
                     ->map(fn ($m): array => ['type' => 'medicine', 'publicId' => $m->public_id, 'code' => $m->code, 'name' => $m->display_name, 'unit' => $m->order_unit])->values()->all(),
                 'diagnoses' => DiagnosisPreset::query()->where('organisation_id', $org)->where('is_active', true)->where('status', 'approved')
                     ->orderBy('name')->get(['id', 'name'])->map(fn ($d): array => ['id' => $d->id, 'name' => $d->name])->values()->all(),
-            ],
+            ] : ['services' => [], 'medicines' => [], 'diagnoses' => []],
         ];
     }
 
@@ -70,6 +90,10 @@ final class PackageCatalogueService
                 throw ValidationException::withMessages(['lock_version' => 'This package changed after the page was opened. Reload and review it before saving.']);
             }
             $this->assertUniqueCode($actor->organisation_id, $values['code'], $locked?->id);
+            if ($locked === null && ChargeDefinition::query()->where('organisation_id', $actor->organisation_id)->whereRaw('LOWER(code) = ?', [Str::lower($values['code'])])->exists()) {
+                // The package's price record takes the package code, and price record codes are unique.
+                throw ValidationException::withMessages(['code' => 'This code is already used by another price record. Choose another code.']);
+            }
             $items = $this->resolveItems($actor, $data['items']);
             $diagnoses = $this->resolveDiagnoses($actor, $data['diagnosis_ids']);
 
@@ -90,6 +114,7 @@ final class PackageCatalogueService
                     (new CataloguePackageItem)->forceFill(['catalogue_package_id' => $target->id, ...$item, 'position' => $position + 1])->save();
                 }
                 $target->diagnoses()->sync($diagnoses);
+                $this->syncCharge($actor, $target, $locked === null);
                 $this->audit->record($before === null ? 'catalogue_package.created' : 'catalogue_package.updated', $target, [
                     'package_public_id' => $target->public_id, 'changed_fields' => $changed, 'record_version' => $target->lock_version,
                 ], $actor, organisationId: $actor->organisation_id);
@@ -301,9 +326,54 @@ final class PackageCatalogueService
     private function authorize(User $actor): void
     {
         Gate::forUser($actor)->authorize(self::PERMISSION);
+        $this->authorizeActive($actor);
+    }
+
+    private function authorizeActive(User $actor): void
+    {
         if (! $actor->is_active || ! $actor->organisation_id) {
             throw new AuthorizationException('You may not manage packages.');
         }
+    }
+
+    /**
+     * PKG-2: every package has one Charge Definition, made with the package and renamed with it, so its price is
+     * published, kept in history and audited like every other price. The package row is already locked here.
+     */
+    private function syncCharge(User $actor, CataloguePackage $package, bool $created): void
+    {
+        if ($created) {
+            $charge = new ChargeDefinition;
+            $charge->forceFill(['public_id' => (string) Str::uuid(), 'organisation_id' => $actor->organisation_id, 'code' => $package->code,
+                'type' => 'package', 'display_name' => $package->display_name, 'unit' => 'package',
+                'catalogue_package_id' => $package->id, 'source_key' => 'package:'.$package->id, 'is_active' => true])->save();
+
+            return;
+        }
+        $charge = ChargeDefinition::query()->where('catalogue_package_id', $package->id)->lockForUpdate()->firstOrFail();
+        if ($charge->display_name !== $package->display_name) {
+            $charge->forceFill(['display_name' => $package->display_name])->save();
+        }
+    }
+
+    /**
+     * @param  Collection<int, PriceBook>  $books
+     * @return array{chargePublicId:string|null, prices:array<string, array<string, mixed>>}
+     */
+    private function priceRow(CataloguePackage $package, ?ChargeDefinition $charge, Collection $books): array
+    {
+        $prices = [];
+        foreach ($books as $book) {
+            $items = $this->prices->itemsTotal($package, $book, $books);
+            $prices[$book->public_id] = [
+                'current' => $charge ? $this->prices->current($charge->id, $book) : null,
+                'version' => $charge ? $this->prices->version($charge->id, $book) : 0,
+                'itemsTotalSen' => $items['totalSen'],
+                'missing' => $items['missing'],
+            ];
+        }
+
+        return ['chargePublicId' => $charge?->public_id, 'prices' => $prices];
     }
 
     private function lockOrganisation(User $actor): void

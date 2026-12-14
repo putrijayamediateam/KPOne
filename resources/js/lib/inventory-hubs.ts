@@ -176,7 +176,10 @@ const HUBS: Record<
                 key: 'packages',
                 label: 'Package',
                 href: '/catalogue/packages',
-                anyOf: ['catalogue.packages.manage.organisation'],
+                anyOf: [
+                    'catalogue.packages.manage.organisation',
+                    'prices.publish.organisation',
+                ],
             },
             {
                 key: 'options',
