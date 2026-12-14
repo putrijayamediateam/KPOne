@@ -8,6 +8,7 @@ use App\Domain\Clinical\Dispensary\Services\DoctorDispensaryAttentionService;
 use App\Domain\Clinical\Models\ClinicalEncounter;
 use App\Domain\Clinical\Models\EncounterDiagnosis;
 use App\Domain\Clinical\Models\EncounterVitalObservation;
+use App\Domain\Clinical\Packages\PackageSuggestions;
 use App\Domain\Clinical\Triage\TriageGuidelineService;
 use App\Domain\Clinical\Triage\TriageService;
 use App\Domain\Clinical\Triage\TriageViewProjection;
@@ -34,6 +35,7 @@ class ClinicalEncounterDirectoryService
         private VisitReasonService $visitReasons,
         private TriageGuidelineService $triageGuidelines,
         private TriageService $triage,
+        private PackageSuggestions $packageSuggestions,
     ) {}
 
     /** @return array<string, mixed> */
@@ -163,6 +165,8 @@ class ClinicalEncounterDirectoryService
             // Q-12: the red limits of the triage guideline in force and the patient's age band (never the signs), for the "Check" line on
             // vitals read from the note. Null when no guideline is in force. Reference limits only; the doctor already sees the date of birth.
             'vitalLimits' => $this->vitalLimits($actor, $encounter),
+            // PKG-3 (owner, 14 Dec 2026): soft package suggestions for the attending doctor, rules only. Empty when none match.
+            'packageSuggestions' => $this->packageSuggestions->forEncounter($actor, $encounter, $canActOnConsultation, $this->vitals($vitals)['bmi']),
             'diagnoses' => $encounter->diagnoses->map(fn (EncounterDiagnosis $diagnosis): array => [
                 'diagnosisText' => $diagnosis->diagnosis_text,
                 'diagnosisCode' => $diagnosis->diagnosis_code,
