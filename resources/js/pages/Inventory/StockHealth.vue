@@ -40,7 +40,8 @@ const props = defineProps<{
     health: {
         branchName: string;
         periods: number[];
-        slowDays: number;
+        holdingDays: number;
+        holdingLookBackDays: number;
         filters: {
             days: number;
             q: string;
@@ -263,9 +264,13 @@ const plural = (count: number, one: string, many: string) =>
                     <strong>Expiry loss</strong> is the stock written off as
                     expired ÷ (used + all write-offs).
                 </p>
-                <p class="sm:col-span-2">
+                <p class="sm:col-span-2" data-testid="holding-definition">
+                    <strong>Days of stock</strong> = usable stock now ÷ the
+                    average use a day over the last
+                    {{ health.holdingLookBackDays }} days.
                     <strong>Too much on hand</strong> is more than
-                    {{ health.slowDays }} days of stock at the current pace.
+                    {{ health.holdingDays }} days of stock, whichever period you
+                    choose.
                 </p>
                 <p class="text-muted-foreground sm:col-span-2">
                     Quantities only. Money figures are on Stock value.
@@ -372,8 +377,7 @@ const plural = (count: number, one: string, many: string) =>
                                         v-else
                                         :class="{
                                             'font-medium text-warning':
-                                                row.daysOnHand >
-                                                health.slowDays,
+                                                row.slow,
                                         }"
                                         >{{
                                             plural(

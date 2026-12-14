@@ -242,10 +242,14 @@ final class ProcurementService
             $this->requireCurrentVersion($locked, $attributes);
             $this->requireStatus($locked, [PurchaseOrder::STATUS_APPROVED, PurchaseOrder::STATUS_PARTIALLY_RECEIVED]);
             $reference = $payload['delivery_reference'];
-            $referenceKey = (string) DB::scalar('SELECT upper(?)', [$reference]);
+            // STK-62a: match ignoring case, spaces and punctuation; the same number may be used once per order.
+            $referenceKey = (string) DB::scalar("SELECT upper(regexp_replace(?, '[^[:alnum:]]', '', 'g'))", [$reference]);
+            if ($referenceKey === '') {
+                throw ValidationException::withMessages(['delivery_reference' => 'The delivery note number needs at least one letter or digit.']);
+            }
             DB::select('SELECT pg_advisory_xact_lock(hashtext(?), hashtext(?))', ['verified-receiving-delivery', $actor->organisation_id.':'.$locked->supplier_id.':'.$branch->id.':'.$referenceKey]);
-            if (DB::table('inventory_receipt_delivery_evidence')->where('organisation_id', $actor->organisation_id)->where('supplier_id', $locked->supplier_id)->where('branch_id', $branch->id)->where('reference_key', $referenceKey)->exists()) {
-                throw ValidationException::withMessages(['delivery_reference' => 'This delivery reference is already recorded for this supplier at this branch.']);
+            if (DB::table('inventory_receipt_delivery_evidence')->where('organisation_id', $actor->organisation_id)->where('supplier_id', $locked->supplier_id)->where('branch_id', $branch->id)->where('purchase_order_id', $locked->id)->where('reference_key', $referenceKey)->exists()) {
+                throw ValidationException::withMessages(['delivery_reference' => 'This delivery note is already recorded on this purchase order.']);
             }
             $plans = $this->receiptPlan($actor, $locked, $branch, $payload);
             $reasons = $this->exceptionReasons($plans);
@@ -257,7 +261,7 @@ final class ProcurementService
                 return $this->matchingReceiptOrFail(GoodsReceipt::query()->where('organisation_id', $actor->organisation_id)->where('idempotency_key', $key)->lockForUpdate()->firstOrFail(), $locked, $hash);
             }
             $receipt = GoodsReceipt::query()->where('public_id', $publicId)->firstOrFail();
-            DB::table('inventory_receipt_delivery_evidence')->insert(['organisation_id' => $actor->organisation_id, 'goods_receipt_id' => $receipt->id, 'branch_id' => $branch->id, 'supplier_id' => $locked->supplier_id, 'delivery_reference' => $reference, 'reference_key' => $referenceKey, 'received_by_user_id' => $actor->id, 'received_at' => $receipt->received_at, 'lock_version' => 1]);
+            DB::table('inventory_receipt_delivery_evidence')->insert(['organisation_id' => $actor->organisation_id, 'goods_receipt_id' => $receipt->id, 'branch_id' => $branch->id, 'supplier_id' => $locked->supplier_id, 'purchase_order_id' => $locked->id, 'delivery_reference' => $reference, 'reference_key' => $referenceKey, 'received_by_user_id' => $actor->id, 'received_at' => $receipt->received_at, 'lock_version' => 1]);
             foreach ($plans as $plan) {
                 $line = $plan['line'];
                 $sku = $plan['sku'];

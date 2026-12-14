@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import { computed, nextTick, ref, watch } from 'vue';
+import ReceiptPhotoPicker from '@/components/inventory/ReceiptPhotoPicker.vue';
 import ScanInput from '@/components/inventory/ScanInput.vue';
 import { DateField } from '@/components/ui/date-field';
 import { formatInventoryReason } from '@/lib/inventory-picker';
@@ -23,6 +24,7 @@ const lot = () => ({
     cost_total_rm: '',
     unit: null as string | null,
 });
+const photos = ref<File[]>([]);
 const form = useForm({
     expected_branch_id: props.branchId,
     lock_version: props.row.lockVersion,
@@ -83,6 +85,7 @@ const submit = (review: boolean) => {
     form.receipt_session_nonce = props.nonce;
     form.transform((data) => ({
         ...data,
+        ...(review ? {} : { photos: photos.value }),
         lines: data.lines
             .filter((line) => line.included)
             .map(({ included, ...line }) => {
@@ -221,6 +224,10 @@ watch(
                     required
                     class="h-11 min-w-0 rounded-[10px] border border-input bg-field-fill px-3 text-foreground"
             /></label>
+            <ReceiptPhotoPicker
+                v-model="photos"
+                :label="`${row.number} delivery order photos`"
+            />
             <h3 class="text-[15px] font-semibold">Lines on the order</h3>
             <fieldset
                 v-for="(line, index) in form.lines"

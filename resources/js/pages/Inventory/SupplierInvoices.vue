@@ -5,6 +5,7 @@ import { computed, nextTick, reactive, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
+import ReceiptPhotoLinks from '@/components/inventory/ReceiptPhotoLinks.vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
 import { Input } from '@/components/ui/input';
@@ -65,6 +66,8 @@ type Invoice = {
     decidedOn: string | null;
     decisionReason: string | null;
     decisionNote: string | null;
+    // STK-62b: delivery-order photos of the order's receipts.
+    photos?: string[];
     totalSen?: number;
     lines: InvoiceLine[];
     // STK-49: terms and due date frozen when recorded, and the "paid in Bukku" record.
@@ -1106,6 +1109,7 @@ const decisionError = computed(() =>
                                     {{ money(current.totalSen) }}</template
                                 >
                             </p>
+                            <ReceiptPhotoLinks :photos="current.photos" />
                         </div>
                         <div
                             v-if="!recordOpen && current.status === 'waiting'"

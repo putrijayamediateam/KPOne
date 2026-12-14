@@ -9,6 +9,7 @@ use App\Domain\Organisation\Inventory\Models\StockRequest;
 use App\Domain\Organisation\Inventory\Services\InventoryControlService;
 use App\Domain\Organisation\Inventory\Services\ProcurementService;
 use App\Domain\Organisation\Inventory\Services\ReceiptCorrectionService;
+use App\Domain\Organisation\Inventory\Services\ReceiptPhotoService;
 use App\Domain\Organisation\Inventory\Services\ReceivingReviewService;
 use App\Domain\Organisation\Inventory\Services\StockRequestService;
 use App\Domain\Organisation\Inventory\Services\SupplierAdministrationService;
@@ -16,9 +17,11 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class InventoryOperationsController extends Controller
 {
@@ -152,7 +155,8 @@ class InventoryOperationsController extends Controller
                 ]);
             }
 
-            $service->receive($request->user(), $purchaseOrder, $request->only(['expected_branch_id', 'lock_version', 'idempotency_key', 'delivery_reference', 'review_public_id', 'review_lock_version', 'lines']));
+            // STK-62b: a receipt is posted only with at least one photo of the delivery order.
+            app(ReceiptPhotoService::class)->receive($request->user(), $purchaseOrder, $request->only(['expected_branch_id', 'lock_version', 'idempotency_key', 'delivery_reference', 'review_public_id', 'review_lock_version', 'lines']), (array) $request->file('photos', []));
         } catch (ValidationException $exception) {
             throw $this->stayOnInventory($exception);
         }
@@ -379,5 +383,17 @@ class InventoryOperationsController extends Controller
     private function stayOnInventory(ValidationException $exception): ValidationException
     {
         return $exception->redirectTo(route('inventory.index'));
+    }
+
+    public function receiptPhoto(Request $request, string $photo, ReceiptPhotoService $service): StreamedResponse
+    {
+        $file = $service->open($request->user(), $photo);
+
+        return Storage::disk(ReceiptPhotoService::DISK)->response($file['path'], null, [
+            'Content-Type' => $file['mime'],
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Disposition' => 'inline',
+        ]);
     }
 }
