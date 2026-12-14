@@ -5,89 +5,160 @@ namespace App\Domain\Access;
 use App\Models\User;
 
 /**
- * Clean Look shell: the icon rail's areas and each area's menu panel, built from the same permission-filtered rows as Clinic
- * management (never from a role table), so a link shows only for someone who may open its page. An area with no visible link is
- * left out. Today (My day and the approvals) is always first. Reading only; nothing is cached.
+ * Clean Look side panel (owner, 11 Dec 2026, option C): one row per department; the open row lists that department's hubs,
+ * and each hub page carries its own page tabs. Built from the same permission-filtered rows as Clinic management (never from
+ * a role table), so a hub shows only when the person may open at least one of its pages, and a department with no hub is
+ * left out. Home (My day and the approvals) is always first. Reading only; nothing is cached.
  */
 final class ShellMenu
 {
-    /** area key => [title, icon, href prefixes] in rail order; anything not matched falls into "settings". */
-    private const AREAS = [
-        'front_desk' => ['Patient Access & Front Office', 'clipboard', ['/registration', '/patients', '/patient-merges', '/check-in']],
-        'consultation' => ['Consultation', 'stethoscope', ['/queue', '/consultation', '/encounters', '/triage', '/treatment', '/queue-display']],
-        'dispensary' => ['Dispensing', 'pill', ['/dispensary']],
-        'billing' => ['Revenue & Collection', 'receipt', ['/payments', '/payment-', '/pay-later', '/cash-closings', '/billing', '/outstanding', '/invoices', '/terminal']],
-        'panel' => ['Panel Management', 'building', ['/panel', '/checkout-settings']],
-        'inventory' => ['Procurement & Inventory', 'package', ['/inventory', '/stock', '/pricing', '/medicines', '/clinical-services', '/suppliers']],
-        'hr' => ['Human Capital', 'users', ['/hr']],
-        'reports' => ['Business Analysis', 'chart', ['/reports', '/insights', '/agents']],
-        'settings' => ['Settings', 'settings', []],
+    /**
+     * department key => [title, icon, hubs]; a hub is [title, hrefs]. A href ending in "*" matches by prefix. The hubs follow
+     * the hub pages' own page tabs (CollectCloseTabs, PanelHubTabs, inventory-hubs.ts, HrHubTabs, ReportNav, ClinicSettingsTabs,
+     * StaffAccessTabs, MoneySetupTabs, PricesTabs, AgentHub, WebsiteSectionNav), so every page is reachable from its hub.
+     */
+    private const DEPARTMENTS = [
+        'today' => ['Home', 'home', [
+            ['My day', ['/my-day']],
+            ['Approvals', ['/approvals']],
+        ]],
+        'front_desk' => ['Front desk', 'clipboard', [
+            ['Registration board', ['/registration']],
+            ['Check-in requests', ['/registration-review']],
+            ['Patients', ['/patients']],
+        ]],
+        'consultation' => ['Consultation', 'stethoscope', [
+            ['Consultation queue', ['/queue']],
+            ['Dispensary board', ['/registration?tab=dispensary']],
+            ['Dispensary settings', ['/dispensary-settings']],
+            ['Waiting-room display', ['/queue-display']],
+            ['Display settings', ['/queue-display-settings']],
+        ]],
+        'billing' => ['Billing and Panel', 'receipt', [
+            ['Billing desk', ['/financial-work', '/panel-responsibility']],
+            ['Awaiting billing', ['/registration?tab=billing']],
+            ['Collect and close', ['/pay-later-collections', '/cash-closings', '/payment-reconciliations']],
+            ['Panel claims', ['/panel-claims', '/panel-claims/follow-up', '/panel-invoices', '/panel-remittances', '/panel-payment-corrections']],
+            ['Panel setup', ['/checkout-settings', '/panel-price-changes']],
+        ]],
+        'inventory' => ['Inventory', 'package', [
+            ['Stock', ['/inventory']],
+            ['Purchasing', ['/inventory/purchase-requests']],
+            ['Safety', ['/inventory/batch-holds']],
+            ['Catalogue', ['/medicines', '/clinical-services', '/inventory-services-settings/medicine-details', '/inventory-services-settings/suppliers', '/inventory/skus']],
+            ['Prices', ['/pricing', '/pricing/price-check']],
+        ]],
+        'hr' => ['HR', 'users', [
+            ['Dashboard', ['/hr/dashboard']],
+            ['Time', ['/hr/roster', '/hr/open-shifts', '/hr/leave', '/hr/attendance']],
+            ['Pay', ['/hr/payroll', '/hr/locum-pay', '/hr/labour-cost', '/hr/claims']],
+            ['People', ['/hr/records', '/hr/credentials', '/clinician-credentials', '/clinician-credentials/me', '/hr/applications']],
+            ['Notices', ['/hr/memos', '/hr/sops', '/hr/letters', '/hr/messages']],
+            ['Conduct', ['/hr/incidents', '/hr/discipline', '/hr/appraisals']],
+        ]],
+        'reports' => ['Reports', 'chart', [
+            ['Insights', ['/insights/today']],
+            ['Management overview', ['/insights/overview']],
+            ['Sales targets', ['/sales-targets']],
+            ['Branch reports', ['/reports/daily-summary', '/reports/transactions', '/reports/billing-detail', '/reports/panel-summary', '/reports/stock-movement']],
+            ['AI agents', ['/agents', '/agents/office', '/agents/daily-summary', '/agents/inbox']],
+        ]],
+        'settings' => ['Settings', 'settings', [
+            ['Clinic settings', ['/business-details', '/registration-settings', '/consultation-settings', '/consultation-settings/review', '/triage-guideline', '/medical-certificate-templates']],
+            ['Staff and access', ['/staff', '/branches', '/access-control', '/audit-logs']],
+            ['Money setup', ['/payment-methods', '/billing-approval-limits']],
+            ['Compliance', ['/clinic-compliance']],
+            ['Check-in QR links', ['/public-checkin-links']],
+            ['Website drafts', ['/website/*']],
+        ]],
     ];
 
-    public function __construct(private ClinicManagementNavigation $management) {}
+    /** Inventory hub pages that are not menu rows, so the open hub still lights on them (the pages of inventory-hubs.ts). */
+    private const INVENTORY_MATCH = [
+        'Purchasing' => ['/inventory/purchase-requests', '/inventory/reorder-suggestions', '/inventory/rfqs', '/inventory/branch-replenishment', '/inventory/central-store', '/inventory/supplier-invoices', '/inventory/supplier-returns', '/inventory/supplier-terms', '/inventory/hand-costs'],
+        'Safety' => ['/inventory/batch-holds', '/inventory/recalls', '/inventory/controlled-register'],
+        'Catalogue' => ['/inventory/skus', '/inventory/opening-import'],
+    ];
+
+    public function __construct(private ClinicManagementNavigation $management, private BranchAccessService $branches) {}
 
     /**
-     * @return list<array{key: string, title: string, icon: string, href: string, sections: list<array{title: string, links: list<array{title: string, href: string}>}>}>
+     * @return list<array{key: string, title: string, icon: string, href: string, sections: list<array{title: string, href: string, match: list<string>, links: list<array{title: string, href: string}>}>}>
      */
     public function for(User $actor): array
     {
-        $areas = [];
-        // The TV account is refused My day (MyDayController::show), so the rail must not offer it a link that opens a 403 dialog.
+        $links = [];
+        // The TV account is refused My day (MyDayController::show), so the panel must not offer it a link that opens a 403 dialog.
         // The same check as the controller, so the two cannot drift (a test opens the page for both kinds of account).
-        $today = $actor->hasRole(PermissionCatalogue::QUEUE_DISPLAY_ROLE) ? [] : [['title' => 'My day', 'href' => route('my-day', absolute: false)]];
-        $areas['today'] = ['key' => 'today', 'title' => 'Today', 'icon' => 'home', 'sections' => [['title' => 'Today', 'links' => $today]]];
-
-        $bySection = [];
+        if (! $actor->hasRole(PermissionCatalogue::QUEUE_DISPLAY_ROLE)) {
+            $links[] = ['title' => 'My day', 'href' => route('my-day', absolute: false)];
+        }
         foreach ($this->management->groupsForMenu($actor) as $group) {
             foreach ($group['links'] as $link) {
-                $key = $this->areaOf($link['href']);
-                if ($link['href'] === route('approvals.index', absolute: false)) {
-                    $areas['today']['sections'][0]['links'][] = ['title' => $link['title'], 'href' => $link['href']];
-
-                    continue;
-                }
-                $bySection[$key][$key === 'settings' && $group['title'] === 'Reports' ? 'Targets' : $group['title']][] = ['title' => $link['title'], 'href' => $link['href']];
+                $links[] = ['title' => $link['title'], 'href' => $link['href']];
             }
         }
 
         // The Dispensary and Awaiting billing boards are tabs of the Registration board, so no Clinic Management row names them:
-        // they get their own rail entries, behind the permission of the tab itself.
+        // they get their own hubs, behind the permission of the tab itself.
         if ($actor->can('visits.view.branch') && $actor->can('dispensary.view.branch')) {
-            $bySection['dispensary']['Dispensing'][] = ['title' => 'Dispensary board', 'href' => route('registration.index', ['tab' => 'dispensary'], absolute: false)];
+            $links[] = ['title' => 'Dispensary board', 'href' => route('registration.index', ['tab' => 'dispensary'], absolute: false)];
         }
         if ($actor->can('visits.view.branch') && $actor->can('billing.view.branch')) {
-            $bySection['billing']['Revenue & Collection'][] = ['title' => 'Awaiting billing', 'href' => route('registration.index', ['tab' => 'billing'], absolute: false)];
+            $links[] = ['title' => 'Awaiting billing', 'href' => route('registration.index', ['tab' => 'billing'], absolute: false)];
+        }
+        // The Purchasing and Safety hubs and the SKU list open with the stock view (inventory-hubs.ts: the same check as Stock).
+        if ($this->branches->activeBranch($actor) !== null && $actor->can('inventory.view.branch')) {
+            $links[] = ['title' => 'Purchase requests', 'href' => '/inventory/purchase-requests'];
+            $links[] = ['title' => 'Batch holds', 'href' => '/inventory/batch-holds'];
+            $links[] = ['title' => 'SKUs', 'href' => '/inventory/skus'];
         }
 
-        foreach (self::AREAS as $key => [$title, $icon]) {
-            if (! isset($bySection[$key])) {
-                continue;
+        /** @var array<string, array<string, list<array{title: string, href: string}>>> $placed */
+        $placed = [];
+        foreach ($links as $link) {
+            [$key, $hub] = $this->hubOf($link['href']) ?? ['settings', $link['title']];
+            if (! in_array($link['href'], array_column($placed[$key][$hub] ?? [], 'href'), true)) {
+                $placed[$key][$hub][] = $link;
             }
+        }
+
+        $areas = [];
+        foreach (self::DEPARTMENTS as $key => [$title, $icon, $hubs]) {
             $sections = [];
-            foreach ($bySection[$key] as $sectionTitle => $links) {
-                $sections[] = ['title' => $sectionTitle, 'links' => $links];
+            // Defined hubs first, in their order; anything else that landed here keeps its own row after them.
+            foreach (array_unique([...array_column($hubs, 0), ...array_keys($placed[$key] ?? [])]) as $hub) {
+                if (! isset($placed[$key][$hub])) {
+                    continue;
+                }
+                $sections[] = [
+                    'title' => $hub,
+                    'href' => $placed[$key][$hub][0]['href'],
+                    'match' => $key === 'inventory' ? (self::INVENTORY_MATCH[$hub] ?? []) : [],
+                    'links' => $placed[$key][$hub],
+                ];
             }
-            $areas[$key] = ['key' => $key, 'title' => $title, 'icon' => $icon, 'sections' => $sections];
+            if ($sections !== []) {
+                $areas[] = ['key' => $key, 'title' => $title, 'icon' => $icon, 'href' => $sections[0]['href'], 'sections' => $sections];
+            }
         }
 
-        // An area with no link is left out, Today included (the TV account has no My day and no approvals).
-        if ($areas['today']['sections'][0]['links'] === []) {
-            unset($areas['today']);
-        }
-
-        return array_values(array_map(static fn (array $a): array => $a + ['href' => $a['sections'][0]['links'][0]['href']], $areas));
+        return $areas;
     }
 
-    private function areaOf(string $href): string
+    /** @return array{0: string, 1: string}|null */
+    private function hubOf(string $href): ?array
     {
-        foreach (self::AREAS as $key => [, , $prefixes]) {
-            foreach ($prefixes as $prefix) {
-                if ($href === $prefix || str_starts_with($href, $prefix)) {
-                    return $key;
+        foreach (self::DEPARTMENTS as $key => [, , $hubs]) {
+            foreach ($hubs as [$hub, $hrefs]) {
+                foreach ($hrefs as $candidate) {
+                    if ($href === $candidate || (str_ends_with($candidate, '*') && str_starts_with($href, rtrim($candidate, '*')))) {
+                        return [$key, $hub];
+                    }
                 }
             }
         }
 
-        return 'settings';
+        return null;
     }
 }

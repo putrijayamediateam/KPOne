@@ -33,7 +33,7 @@ class ShellMenuTest extends VisitTestCase
         $this->assertSame('/my-day', $areas[0]['href']);
         $byArea = $this->hrefsByArea($ca);
         $this->assertContains('/registration', $byArea['front_desk']);
-        $this->assertContains('/registration?tab=dispensary', $byArea['dispensary']);
+        $this->assertContains('/registration?tab=dispensary', $byArea['consultation']);
         $this->assertContains('/registration?tab=billing', $byArea['billing']);
         $this->assertArrayNotHasKey('hr_admin', $byArea);
         $this->assertNotContains('/hr/payroll', array_merge(...array_values($byArea)));
@@ -83,5 +83,36 @@ class ShellMenuTest extends VisitTestCase
             $this->assertContains('/my-day', $this->hrefsByArea($actor)['today'], $role);
             $this->get(route('my-day'))->assertOk();
         }
+    }
+
+    public function test_every_menu_page_sits_in_a_named_hub_and_a_hub_opens_its_first_page(): void
+    {
+        $roles = ['director', 'resident_doctor', 'ca', 'ca_supervisor', 'medical_assistant', 'panel_officer', 'finance_officer', 'business_development', 'marketing', 'hr_manager', 'technical_admin', 'administrator', 'branch_manager', 'account_assistant', 'store_admin', 'locum', 'queue_display'];
+        $named = ['My day', 'Approvals', 'Registration board', 'Check-in requests', 'Patients', 'Consultation queue', 'Dispensary board', 'Dispensary settings', 'Waiting-room display', 'Display settings', 'Billing desk', 'Awaiting billing', 'Collect and close', 'Panel claims', 'Panel setup', 'Stock', 'Purchasing', 'Safety', 'Catalogue', 'Prices', 'Dashboard', 'Time', 'Pay', 'People', 'Notices', 'Conduct', 'Insights', 'Management overview', 'Sales targets', 'Branch reports', 'AI agents', 'Clinic settings', 'Staff and access', 'Money setup', 'Compliance', 'Check-in QR links', 'Website drafts'];
+        foreach ($roles as $role) {
+            $actor = $this->actor($role);
+            $this->selectBranch($actor);
+            foreach (app(ShellMenu::class)->for($actor) as $area) {
+                $this->assertSame($area['sections'][0]['href'], $area['href'], $role);
+                foreach ($area['sections'] as $hub) {
+                    // A page with no named hub would add a long ad-hoc row; every menu page must belong to a hub page.
+                    $this->assertContains($hub['title'], $named, "{$role}: {$hub['title']}");
+                    $this->assertSame($hub['links'][0]['href'], $hub['href'], $role);
+                }
+            }
+        }
+    }
+
+    public function test_the_inventory_hubs_follow_the_stock_view_and_the_director_gets_one_row_per_department(): void
+    {
+        $store = $this->actor('store_admin');
+        $this->selectBranch($store);
+        $inventory = collect(app(ShellMenu::class)->for($store))->firstWhere('key', 'inventory');
+        $this->assertSame(['Stock', 'Purchasing', 'Safety', 'Catalogue'], array_column($inventory['sections'], 'title'));
+        $this->assertContains('/inventory/rfqs', $inventory['sections'][1]['match']);
+
+        $director = $this->actor('director');
+        $this->selectBranch($director);
+        $this->assertSame(['today', 'front_desk', 'consultation', 'billing', 'inventory', 'hr', 'reports', 'settings'], array_column(app(ShellMenu::class)->for($director), 'key'));
     }
 }
