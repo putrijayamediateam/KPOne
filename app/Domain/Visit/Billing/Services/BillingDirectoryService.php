@@ -108,6 +108,8 @@ class BillingDirectoryService
                 'panels' => $actor->can('coverage.propose.branch') ? Panel::query()->where('organisation_id', $actor->organisation_id)->where('is_active', true)->orderBy('name')->limit(100)->get(['id', 'name'])->toArray() : [],
                 'can' => ['build' => $actor->can('billing.build.branch') && $visit->status === Visit::STATUS_REGISTERED && (($checkout !== null && ($checkout->route === 'billing' || $case?->status === DispensaryCase::STATUS_COMPLETED)) || ($visit->visit_type === 'otc' && $case?->case_type === DispensaryCase::TYPE_OTC && $case->status === DispensaryCase::STATUS_COMPLETED)) && (! $invoice || $invoice->status === 'draft'),
                     'finalize' => ! $paused && $visit->status === Visit::STATUS_REGISTERED && $actor->can('billing.finalize.branch') && $invoice?->status === 'draft' && ! $invoice->source_stale,
+                    // DSP-PAY-1: who may take the payment once the bill is confirmed (names the Confirm bill button).
+                    'payNext' => $actor->can('payments.add.branch'),
                     'pay' => ! $paused && in_array($visit->status, [Visit::STATUS_REGISTERED, Visit::STATUS_COMPLETED], true) && $actor->can('payments.add.branch') && $invoice?->status === 'finalized' && ! $invoice->correction_hold && ($state['due_now'] + $state['deferred']) > 0,
                     'panelPropose' => $money && $actor->can('coverage.propose.branch'), 'panelApprove' => $money && $actor->can('coverage.approve.branch') && in_array('panel', $approvalCapabilities, true),
                     'deferPropose' => $money && $actor->can('outstanding.request.branch'), 'deferApprove' => $money && $actor->can('outstanding.approve.branch') && in_array('deferment', $approvalCapabilities, true),
