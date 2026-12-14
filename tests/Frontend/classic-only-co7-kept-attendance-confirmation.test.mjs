@@ -57,9 +57,9 @@ test('Classic void sends its body keys and starts with Details corrected', () =>
 
 test('Classic Attendance confirmation keeps its wording', () => {
     for (const text of [
-        'Attendance confirmation',
+        'Time slip',
         'Own attendance documents only',
-        'New attendance confirmation',
+        'New time slip',
         'Doctor-approved EN/BM wording.',
         'Pre-signature evidence only; wet-sign paper and retain a signed duplicate. No charge.',
         'Each attendance has its own chain; voiding closes that chain.',

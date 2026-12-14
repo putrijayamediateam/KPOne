@@ -58,6 +58,8 @@ export type PatientBoardRow = {
     dispensaryUrl?: string;
     billingUrl?: string | null;
     historyUrl?: string | null;
+    /** DSP-PAY-1: the visit waits for its bill; a row click opens the payment page. */
+    awaitingBilling?: boolean;
     completedAt?: string | null;
     statusLabel: string;
     statusTone: PatientBoardStatusTone;

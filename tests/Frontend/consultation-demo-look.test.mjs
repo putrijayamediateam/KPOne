@@ -133,7 +133,7 @@ test('safety controls and functions are kept', () => {
         '<DiagnosisPresetPicker',
         'Medical certificates',
         'Referral letters',
-        'Attendance confirmation',
+        'Time slip',
     ]) {
         assert.ok(show.includes(text), text);
     }

@@ -78,7 +78,7 @@ export function removedLineMessage(line: ScanCheckLine): string {
 }
 
 function countText(checked: number, total: number): string {
-    return `${checked} of ${total} ${total === 1 ? 'line' : 'lines'} checked by scan.`;
+    return `${checked} of ${total} ${total === 1 ? 'item' : 'items'} checked by scan.`;
 }
 
 /** What one scan means for this case; `marks` is the new set to keep when it matched. */
@@ -124,7 +124,7 @@ export function checkScan(
     const what =
         matched.length === 1
             ? `Matches: ${lineName(matched[0])}.`
-            : `Matches ${matched.length} lines: ${lineName(matched[0])}.`;
+            : `Matches ${matched.length} items: ${lineName(matched[0])}.`;
 
     return {
         kind: 'match',

@@ -35,6 +35,7 @@ use App\Domain\Organisation\Models\Organisation;
 use App\Domain\Queue\Services\QueueDirectoryService;
 use App\Domain\Queue\Services\QueueEntryService;
 use App\Domain\Visit\Billing\Models\ChargeDefinition;
+use App\Domain\Visit\Billing\Models\Invoice;
 use App\Domain\Visit\Billing\Models\InvoiceLine;
 use App\Domain\Visit\Billing\Models\PriceBook;
 use App\Domain\Visit\Billing\Models\PriceEntry;
@@ -1288,6 +1289,41 @@ class TreatmentPlanTest extends ClinicalTestCase
         $this->assertSame(51, $line->line_total_sen);
         $this->assertSame(4051, $invoice->total_sen);
         $this->assertSame($before, [$f['balance']->refresh()->quantity, DB::table('stock_movements')->count(), $f['case']->treatmentPlan->fresh()->attributesToArray()]);
+    }
+
+    public function test_dsp_pay_1_completing_dispensing_builds_the_draft_bill_for_the_ca(): void
+    {
+        $f = $this->stockedPartialFixture();
+        $book = new PriceBook;
+        $book->forceFill(['public_id' => (string) Str::uuid(), 'organisation_id' => $f['ca']->organisation_id, 'scope_key' => 'organisation', 'name' => 'Synthetic billing prices', 'currency' => 'MYR'])->save();
+        foreach (['consultation', 'medicine'] as $type) {
+            $charge = new ChargeDefinition;
+            $charge->forceFill(['public_id' => (string) Str::uuid(), 'organisation_id' => $f['ca']->organisation_id, 'type' => $type, 'code' => 'UAT-'.$type, 'display_name' => 'Synthetic '.$type,
+                'source_key' => $type === 'consultation' ? 'consultation' : 'medicine:'.$f['item']->medicine_catalogue_item_id, 'medicine_catalogue_item_id' => $type === 'medicine' ? $f['item']->medicine_catalogue_item_id : null, 'unit' => $type === 'consultation' ? 'consultation' : $f['item']->unit_snapshot])->save();
+            $price = new PriceEntry;
+            $price->forceFill(['organisation_id' => $f['ca']->organisation_id, 'price_book_id' => $book->id, 'charge_definition_id' => $charge->id, 'version' => 1, 'unit_price_sen' => $type === 'consultation' ? 4000 : 101, 'effective_at' => now()->subMinute(), 'published_by_user_id' => $f['ca']->id])->save();
+        }
+        $this->selectBranch($f['ca'], $f['visit']->branch);
+
+        $this->post(route('dispensary.complete', $f['case']), ['expected_branch_id' => $f['visit']->branch_id, 'case_lock_version' => $f['case']->refresh()->lock_version])
+            ->assertRedirect(route('billing.show', $f['visit']))->assertSessionHasNoErrors();
+
+        $invoice = Invoice::query()->where('visit_id', $f['visit']->id)->sole();
+        $this->assertSame('draft', $invoice->status);
+        $this->assertSame(4051, $invoice->total_sen);
+        $this->assertDatabaseHas('audit_logs', ['event' => 'billing.draft_built', 'actor_user_id' => $f['ca']->id]);
+    }
+
+    public function test_dsp_pay_1_a_bill_that_cannot_be_built_yet_leaves_dispensing_complete_and_build_invoice_to_the_ca(): void
+    {
+        $f = $this->stockedPartialFixture(); // no published prices
+        $this->selectBranch($f['ca'], $f['visit']->branch);
+
+        $this->post(route('dispensary.complete', $f['case']), ['expected_branch_id' => $f['visit']->branch_id, 'case_lock_version' => $f['case']->refresh()->lock_version])
+            ->assertRedirect(route('billing.show', $f['visit']))->assertSessionHasNoErrors();
+
+        $this->assertSame(DispensaryCase::STATUS_COMPLETED, $f['case']->refresh()->status);
+        $this->assertSame(0, Invoice::query()->where('visit_id', $f['visit']->id)->count());
     }
 
     public function test_completed_zero_actual_medicine_is_not_billed_or_priced(): void

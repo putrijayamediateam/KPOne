@@ -17,6 +17,7 @@ use App\Domain\Clinical\Dispensary\Services\OtcDispensaryService;
 use App\Domain\Organisation\Models\Branch;
 use App\Domain\Queue\Display\RoomCallService;
 use App\Domain\Queue\Models\BranchRoom;
+use App\Domain\Visit\Billing\Services\BillingBuilderService;
 use App\Domain\Visit\Models\Visit;
 use App\Http\Requests\AcknowledgeDispensaryPartialRequest;
 use App\Http\Requests\AddDispensaryItemRequest;
@@ -33,12 +34,14 @@ use App\Http\Requests\RemoveDispensaryServiceLineRequest;
 use App\Http\Requests\SearchDispensaryMedicinesRequest;
 use App\Http\Requests\SearchDispensaryServicesRequest;
 use App\Http\Requests\UpdateDispensaryItemRequest;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class DispensaryController extends Controller
 {
@@ -287,12 +290,31 @@ class DispensaryController extends Controller
         return to_route('registration.index');
     }
 
-    public function complete(DispensaryCaseActionRequest $request, DispensaryCase $dispensaryCase, DispensaryService $service): RedirectResponse
+    public function complete(DispensaryCaseActionRequest $request, DispensaryCase $dispensaryCase, DispensaryService $service, BillingBuilderService $builder): RedirectResponse
     {
         $this->stayOnCase($dispensaryCase, fn () => $service->complete($request->user(), $dispensaryCase, $request->validated()));
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Dispensary completed.']);
+        $this->buildBill($request->user(), $dispensaryCase->visit, $builder);
 
         return $request->user()->can('billing.view.branch') ? to_route('billing.show', $dispensaryCase->visit) : to_route('registration.index');
+    }
+
+    /**
+     * DSP-PAY-1 (owner, 14 Dec 2026): dispense, then pay on one page. The draft bill is built for the CA once
+     * dispensing has committed, through the same service and checks as the Build invoice button. If it cannot be
+     * built yet (no permission, services still open, a price missing), the billing page offers Build invoice as before.
+     */
+    private function buildBill(User $actor, Visit $visit, BillingBuilderService $builder): void
+    {
+        if (! $actor->can('billing.build.branch')) {
+            return;
+        }
+
+        try {
+            $builder->build($actor, $visit, ['expected_branch_id' => $visit->branch_id]);
+        } catch (ValidationException|HttpExceptionInterface) {
+            // Left to the Build invoice button, which shows the reason.
+        }
     }
 
     public function acknowledge(AcknowledgeDispensaryPartialRequest $request, DispensaryItemException $exception, DispensaryService $service): RedirectResponse

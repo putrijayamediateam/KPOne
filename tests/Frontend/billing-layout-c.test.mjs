@@ -52,14 +52,15 @@ test('Cash or Non-cash first; a kind with one method chooses it at once, more th
     assert.match(hero, /\]\.filter\(\(k\) => k\.count\)/);
 });
 
-test('the next step is the big button in the card: Build invoice, then Finalize invoice, then Take, then Complete', () => {
+test('the next step is the big button in the card: Build invoice, then Confirm bill and take, then Complete', () => {
     assert.match(
         hero,
         /data-testid="billing-hero-build" @click="post\(`\$\{base\}\/build`\)" >Build invoice</,
     );
     assert.match(
         hero,
-        /data-testid="billing-hero-finalize" @click="post\(`\$\{invoiceBase\}\/finalize`\)" >Finalize invoice</,
+        // DSP-PAY-1 (owner, 14 Dec 2026): Finalize and Take are one button; Finalize invoice stays for a role that cannot take payment.
+        /data-testid="billing-hero-finalize" @click="confirmBill" >\{\{ billing\.can\.payNext && dueNowText !== '0\.00' \? `Confirm bill and take RM \$\{dueNowText\}` : 'Finalize invoice' \}\}</,
     );
     assert.match(hero, />Complete Visitation<\/Button/);
     // Once an invoice exists the invoice card only refreshes the draft.
