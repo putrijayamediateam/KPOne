@@ -41,6 +41,8 @@ type Row = {
     suggestedPacks: number | null;
     suggestedQuantity: string;
     coveredByOrders: boolean;
+    holdingDaysAfterOrder?: number | null;
+    holding?: 'within' | 'over' | 'unused' | null;
     estimateSen?: number | null;
 };
 
@@ -50,6 +52,7 @@ const props = defineProps<{
         canSeeCost: boolean;
         canRequest: boolean;
         lookBackDays: number;
+        holdingDays: number;
         filters: { q: string; need: 'order' | 'all' };
         rows: Row[];
         page: number;
@@ -243,6 +246,13 @@ const requestThese = () => {
                     levels at {{ suggestions.branchName }}; not the AI agent.
                     Nothing is ordered from this page.
                 </p>
+                <p class="leading-relaxed" data-testid="holding-definition">
+                    Days of stock = stock ÷ the average use a day over the last
+                    90 days. A branch holds at most
+                    {{ suggestions.holdingDays }} days of one item; a row warns
+                    when stock, orders on their way and this suggestion together
+                    would hold more. The suggestion is not cut.
+                </p>
                 <p
                     class="text-muted-foreground"
                     data-testid="reorder-sold-note"
@@ -421,6 +431,25 @@ const requestThese = () => {
                                 >
                                     {{ suggestedText(row) }}
                                 </p>
+                                <span
+                                    v-if="
+                                        needsOrder(row) &&
+                                        row.holding === 'over'
+                                    "
+                                    class="inline-flex rounded-full bg-warning-wash px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-warning"
+                                    data-testid="holding-over"
+                                    >Holds {{ row.holdingDaysAfterOrder }} days
+                                    (over {{ suggestions.holdingDays }})</span
+                                >
+                                <span
+                                    v-else-if="
+                                        needsOrder(row) &&
+                                        row.holding === 'unused'
+                                    "
+                                    class="inline-flex rounded-full bg-warning-wash px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-warning"
+                                    data-testid="holding-unused"
+                                    >No use in 90 days</span
+                                >
                                 <span
                                     v-if="row.onHand === '0.000'"
                                     class="inline-flex items-center rounded-full bg-destructive/10 px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-destructive"
