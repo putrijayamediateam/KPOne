@@ -110,6 +110,33 @@ final class ReorderSuggestionTest extends VisitTestCase
         $this->assertSame(0, DB::table('audit_logs')->where('event', 'like', 'inventory.reorder%')->count());
     }
 
+    public function test_stk63_a_suggestion_that_would_hold_more_than_90_days_is_flagged_but_not_cut(): void
+    {
+        $f = $this->setUpBranch();
+        $sku = $f['sku']->sku_code;
+        $this->setLevel($f, $f['onHand'] + 20000);
+        $finance = $f['actors']->actor('finance_officer');
+
+        // Hand check: (on hand + 6 on order + 30 suggested) × 90 ÷ 3 used in 90 days, rounded down; still 3 packs.
+        $page = $this->page($finance);
+        $row = collect($page['rows'])->firstWhere('skuCode', $sku);
+        $expected = intdiv(($f['onHand'] + 6000 + 30000) * 90, 3000);
+        $this->assertGreaterThan(90, $expected);
+        $this->assertSame([90, 3, '30.000', $expected, 'over'], [$page['holdingDays'], $row['suggestedPacks'], $row['suggestedQuantity'], $row['holdingDaysAfterOrder'], $row['holding']]);
+
+        // A row with nothing to order carries no holding answer.
+        $this->setLevel($f, $f['onHand'] + 5000);
+        $covered = collect($this->page($finance, ['need' => 'all'])['rows'])->firstWhere('skuCode', $sku);
+        $this->assertSame([true, null, null], [$covered['coveredByOrders'], $covered['holdingDaysAfterOrder'], $covered['holding']]);
+        $this->setLevel($f, $f['onHand'] + 20000);
+
+        // No use in the last 90 days: no days figure, flagged as unused.
+        $this->travel(91)->days();
+        $later = collect($this->page($finance)['rows'])->firstWhere('skuCode', $sku);
+        $this->assertSame([null, 'unused'], [$later['holdingDaysAfterOrder'], $later['holding']]);
+
+    }
+
     public function test_stock_already_covered_by_orders_is_listed_only_when_asked(): void
     {
         $f = $this->setUpBranch();

@@ -30,8 +30,14 @@ final class StockHealthService
 
     public const DEFAULT_PERIOD = 90;
 
-    /** A SKU and location with more than this many days of stock is counted as "slow" in the summary. */
-    public const SLOW_DAYS = 180;
+    /**
+     * STK-63 (owner, 11 Dec 2026): the holding limit. Days of stock = usable stock ÷ average daily use over the last
+     * HOLDING_LOOK_BACK_DAYS days, whichever period the page shows; more than HOLDING_DAYS is "Too much on hand", and
+     * Reorder suggestions warn when an order would hold more. It replaces the 180-day "slow" mark.
+     */
+    public const HOLDING_DAYS = 90;
+
+    public const HOLDING_LOOK_BACK_DAYS = 90;
 
     public const PER_PAGE = 25;
 
@@ -62,6 +68,8 @@ final class StockHealthService
         $locationIds = array_values(array_unique(array_map(fn (\stdClass $row): int => (int) $row->location_id, $pairs)));
         $usable = $this->usable($organisationId, $branch, $locationIds);
         $used = $this->used($organisationId, $since, $locationIds);
+        // STK-63: the holding limit always uses the 90-day pace, so the same stock gets the same answer in every period.
+        $holdingUsed = $days === self::HOLDING_LOOK_BACK_DAYS ? $used : $this->used($organisationId, self::holdingSince($branch->timezone), $locationIds);
         [$in, $out] = $this->flows($organisationId, $since, $locationIds);
         [$expired, $writtenOff] = $this->writeOffs($organisationId, $since, $locationIds);
         // One grouped query for the whole page: A fast, B normal, C slow; stock never dispensed is slow too.
@@ -84,7 +92,7 @@ final class StockHealthService
             // Whole days of usable stock at the period's average daily use, rounded down.
             $daysOnHand = $usedMilli === 0 ? null : intdiv($usableNow * $days, $usedMilli);
             $noUse = $usedMilli === 0 && $usableNow > 0;
-            $slow = $daysOnHand !== null && $daysOnHand > self::SLOW_DAYS;
+            $slow = self::overHoldingLimit($usableNow, $holdingUsed[$key] ?? 0);
             $summary['noUse'] += $noUse ? 1 : 0;
             $summary['slow'] += $slow ? 1 : 0;
             $summary['expiryLoss'] += $expiredMilli > 0 ? 1 : 0;
@@ -136,7 +144,8 @@ final class StockHealthService
         return [
             'branchName' => $branch->name,
             'periods' => self::PERIODS,
-            'slowDays' => self::SLOW_DAYS,
+            'holdingDays' => self::HOLDING_DAYS,
+            'holdingLookBackDays' => self::HOLDING_LOOK_BACK_DAYS,
             'filters' => ['days' => $days, 'q' => $data['q'] ?? '', 'show' => $show, 'move' => $move],
             'movementDays' => CycleCountService::LOOK_BACK_DAYS,
             'summary' => $summary,
@@ -145,6 +154,26 @@ final class StockHealthService
             'lastPage' => $lastPage,
             'total' => $total,
         ];
+    }
+
+    /** STK-63: the start of the 90-day pace window, branch-local midnight, as a UTC timestamp string. */
+    public static function holdingSince(string $timezone): string
+    {
+        return CarbonImmutable::now($timezone)->startOfDay()->subDays(self::HOLDING_LOOK_BACK_DAYS - 1)->utc()->format('Y-m-d H:i:sP');
+    }
+
+    /** STK-63: whole days of stock at the 90-day pace, rounded down; none when nothing was used. */
+    public static function holdingDaysOf(int $stockMilli, int $usedMilli): ?int
+    {
+        return $usedMilli === 0 ? null : intdiv($stockMilli * self::HOLDING_LOOK_BACK_DAYS, $usedMilli);
+    }
+
+    /** STK-63: more than the holding limit. Stock with no use in the window is "Not used", not over the limit. */
+    public static function overHoldingLimit(int $stockMilli, int $usedMilli): bool
+    {
+        $held = self::holdingDaysOf($stockMilli, $usedMilli);
+
+        return $held !== null && $held > self::HOLDING_DAYS;
     }
 
     /**
@@ -199,7 +228,7 @@ final class StockHealthService
      * @param  list<int>  $locationIds
      * @return array<string,int>
      */
-    private function used(int $organisationId, string $since, array $locationIds): array
+    public function used(int $organisationId, string $since, array $locationIds): array
     {
         if ($locationIds === []) {
             return [];
