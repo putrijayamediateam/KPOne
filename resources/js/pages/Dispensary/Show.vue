@@ -2021,12 +2021,12 @@ const exceptionStatusLabels: Record<string, string> = {
                     data-testid="dispensary-unsaved"
                 >
                     <span
-                        >{{ unsaved.length + unsavedServices.length }} line{{
+                        >{{ unsaved.length + unsavedServices.length }} item{{
                             unsaved.length + unsavedServices.length === 1
                                 ? ''
                                 : 's'
                         }}
-                        not saved yet. Save each line to confirm it, then
+                        not saved yet. Save each item to confirm it, then
                         complete.</span
                     >
                     <Button

@@ -193,7 +193,7 @@ const facts = computed(() => {
             k: 'Shift today',
             v: s ? `${clock24(s.start)} – ${clock24(s.end)}` : 'No shift',
         },
-        props.place ?? { k: 'Where', v: where || '–' },
+        props.place ?? { k: 'Location', v: where || '–' },
     ];
 
     if (state.value === 'in') {
@@ -208,7 +208,7 @@ const facts = computed(() => {
                       : ''),
             good: r?.onTime === true,
         });
-        rows.push({ k: 'So far today', v: hm(workedMin.value) });
+        rows.push({ k: 'Duration', v: hm(workedMin.value) });
     } else {
         rows.push({
             k: 'Attendance',

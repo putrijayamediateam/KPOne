@@ -180,7 +180,7 @@ const documentPanel = ref<DocumentPanel | null>(null);
 const documentTitles: Record<DocumentPanel, string> = {
     certificates: 'Medical certificates',
     referrals: 'Referral letters',
-    attendance: 'Attendance confirmation',
+    attendance: 'Time slip',
 };
 const loadDocument = (panel: DocumentPanel) => router.reload({ only: [panel] });
 const toggleDocument = (panel: DocumentPanel) => {
@@ -2788,9 +2788,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                     class="w-fit rounded-full bg-success-wash px-2.5 py-0.5 text-xs font-medium text-success"
                                     >Issued</span
                                 >
-                                <h3 class="font-semibold">
-                                    Attendance confirmation
-                                </h3>
+                                <h3 class="font-semibold">Time slip</h3>
                                 <p
                                     class="truncate text-xs text-muted-foreground"
                                 >
@@ -2844,7 +2842,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                                     .currentAttendance,
                                             )
                                         }}<span class="sr-only">
-                                            attendance confirmation</span
+                                            time slip</span
                                         ></Button
                                     >
                                 </div>

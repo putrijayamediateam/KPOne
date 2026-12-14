@@ -260,7 +260,7 @@ async function voidAttendance() {
 </script>
 
 <template>
-    <Head v-if="!embedded" title="Attendance confirmation" />
+    <Head v-if="!embedded" title="Time slip" />
     <component
         :is="embedded ? 'div' : 'main'"
         class="w-full space-y-6"
@@ -274,7 +274,7 @@ async function voidAttendance() {
             />
             <div v-if="!embedded" class="flex min-w-0 flex-col gap-0.5">
                 <h1 class="text-[19px] font-semibold tracking-[-0.01em]">
-                    Attendance confirmation
+                    Time slip
                 </h1>
                 <p class="text-[13px] text-muted-foreground">
                     {{ attendance.visitNumber }}
@@ -286,7 +286,7 @@ async function voidAttendance() {
                 :variant="editing || current ? 'outline' : 'default'"
                 :disabled="busy || branchChanged"
                 @click="compose()"
-                >New attendance confirmation</Button
+                >New time slip</Button
             >
         </header>
         <p
@@ -320,7 +320,7 @@ async function voidAttendance() {
                 >
                     <DialogTitle
                         class="text-[19px] font-semibold tracking-[-0.01em]"
-                        >Attendance confirmation</DialogTitle
+                        >Time slip</DialogTitle
                     >
                     <DialogDescription class="sr-only"
                         >Doctor-approved wording. Only the original issuer may
