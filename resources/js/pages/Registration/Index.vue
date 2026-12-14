@@ -328,6 +328,7 @@ const boardRows = computed<PatientBoardRow[]>(() =>
             dispensaryUrl: visit.dispensaryUrl,
             billingUrl: visit.billingUrl,
             historyUrl: visit.historyUrl,
+            awaitingBilling: visit.awaitingBilling,
             completedAt: visit.completedAt,
             statusLabel: visit.isHeld ? 'On Hold' : status.label,
             statusTone: visit.isHeld ? ('held' as const) : status.tone,
