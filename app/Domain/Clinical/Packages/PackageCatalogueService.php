@@ -27,6 +27,9 @@ final class PackageCatalogueService
 {
     public const PERMISSION = 'catalogue.packages.manage.organisation';
 
+    /** PKG-4a: a package medicine's default directions (the medicine catalogue's own default fields). */
+    public const DIRECTIONS = ['dosage_amount', 'dosage_unit', 'frequency', 'duration', 'instruction'];
+
     public const PUBLISH_PERMISSION = 'prices.publish.organisation';
 
     public const MAX_ITEMS = 20;
@@ -172,6 +175,8 @@ final class PackageCatalogueService
                     'type' => $item->service ? 'service' : 'medicine', 'publicId' => $source?->public_id, 'code' => $source?->code,
                     'name' => $source?->display_name,
                     'unit' => $source?->order_unit, 'quantity' => rtrim(rtrim((string) $item->quantity, '0'), '.'),
+                    'dosageAmount' => $item->dosage_amount === null ? null : rtrim(rtrim((string) $item->dosage_amount, '0'), '.'),
+                    'dosageUnit' => $item->dosage_unit, 'frequency' => $item->frequency, 'duration' => $item->duration, 'instruction' => $item->instruction,
                 ];
             })->values()->all(),
         ];
@@ -198,11 +203,19 @@ final class PackageCatalogueService
             'items.*.type' => ['required', Rule::in(['service', 'medicine'])],
             'items.*.public_id' => ['required', 'uuid'],
             'items.*.quantity' => ['required', 'numeric', 'gt:0', 'max:9999'],
+            // PKG-4a: a medicine's default directions, agreed with a doctor; empty falls back to the medicine's own defaults.
+            'items.*.dosage_amount' => ['nullable', 'numeric', 'gt:0', 'max:1000000', 'required_with:items.*.dosage_unit'],
+            'items.*.dosage_unit' => ['nullable', 'string', 'max:100', 'required_with:items.*.dosage_amount'],
+            'items.*.frequency' => ['nullable', 'string', 'max:200'],
+            'items.*.duration' => ['nullable', 'string', 'max:100'],
+            'items.*.instruction' => ['nullable', 'string', 'max:200'],
             'diagnosis_ids' => ['present', 'array', 'max:20'],
             'diagnosis_ids.*' => ['integer', 'distinct'],
         ], [
             'items.required' => 'Add at least one service or medicine to the package.',
             'items.min' => 'Add at least one service or medicine to the package.',
+            'items.*.dosage_amount.required_with' => 'Give the dose amount with its unit.',
+            'items.*.dosage_unit.required_with' => 'Give the dose unit with its amount.',
             'rule_max_age.gte' => 'The highest age must not be lower than the lowest age.',
             'rule_max_bmi.gte' => 'The highest BMI must not be lower than the lowest BMI.',
         ]);
@@ -234,8 +247,8 @@ final class PackageCatalogueService
     }
 
     /**
-     * @param  list<array{type:string,public_id:string,quantity:mixed}>  $items
-     * @return list<array{clinical_service_catalogue_item_id:?int,medicine_catalogue_item_id:?int,quantity:string}>
+     * @param  list<array<string, mixed>>  $items
+     * @return list<array<string, mixed>>
      */
     private function resolveItems(User $actor, array $items): array
     {
@@ -250,10 +263,28 @@ final class PackageCatalogueService
                 'clinical_service_catalogue_item_id' => $item['type'] === 'service' ? $id : null,
                 'medicine_catalogue_item_id' => $item['type'] === 'medicine' ? $id : null,
                 'quantity' => number_format((float) $item['quantity'], 3, '.', ''),
+                ...$this->directions($item['type'] === 'medicine' ? $item : []),
             ];
         }
 
         return $resolved;
+    }
+
+    /**
+     * A medicine's default directions in their stored form; services carry none.
+     *
+     * @param  array<string, mixed>  $item
+     * @return array<string, ?string>
+     */
+    private function directions(array $item): array
+    {
+        $text = fn (string $key): ?string => ($value = trim((string) ($item[$key] ?? ''))) === '' ? null : $value;
+        $amount = $item['dosage_amount'] ?? null;
+
+        return [
+            'dosage_amount' => $amount === null || $amount === '' ? null : number_format((float) $amount, 3, '.', ''),
+            'dosage_unit' => $text('dosage_unit'), 'frequency' => $text('frequency'), 'duration' => $text('duration'), 'instruction' => $text('instruction'),
+        ];
     }
 
     /**
@@ -277,7 +308,8 @@ final class PackageCatalogueService
         return $this->proposed(
             $package->only(['code', 'display_name', 'doctor_note', 'rule_min_age', 'rule_max_age', 'rule_sex', 'rule_min_bmi', 'rule_max_bmi']),
             $package->items()->get()->map(fn (CataloguePackageItem $item): array => ['clinical_service_catalogue_item_id' => $item->clinical_service_catalogue_item_id,
-                'medicine_catalogue_item_id' => $item->medicine_catalogue_item_id, 'quantity' => (string) $item->quantity])->values()->all(),
+                'medicine_catalogue_item_id' => $item->medicine_catalogue_item_id, 'quantity' => (string) $item->quantity,
+                ...$this->directions($item->only(self::DIRECTIONS))])->values()->all(),
             array_values(array_map('intval', $package->diagnoses()->pluck('diagnosis_presets.id')->all())),
         );
     }
@@ -300,7 +332,7 @@ final class PackageCatalogueService
             'rules' => [$values['rule_min_age'] === null ? null : (int) $values['rule_min_age'], $values['rule_max_age'] === null ? null : (int) $values['rule_max_age'],
                 $values['rule_sex'], $bmi($values['rule_min_bmi']), $bmi($values['rule_max_bmi']), array_map('intval', $diagnoses)],
             'items' => array_map(fn (array $item): array => [$item['clinical_service_catalogue_item_id'], $item['medicine_catalogue_item_id'],
-                number_format((float) $item['quantity'], 3, '.', '')], $items),
+                number_format((float) $item['quantity'], 3, '.', ''), ...array_map(fn (string $key): mixed => $item[$key] ?? null, self::DIRECTIONS)], $items),
         ];
     }
 

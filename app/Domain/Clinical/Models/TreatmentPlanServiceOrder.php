@@ -2,6 +2,7 @@
 
 namespace App\Domain\Clinical\Models;
 
+use App\Domain\Clinical\Packages\CataloguePackage;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Database\Factories\TreatmentPlanServiceOrderFactory;
@@ -15,6 +16,16 @@ use LogicException;
 #[Guarded(['*'])]
 class TreatmentPlanServiceOrder extends Model
 {
+    /**
+     * PKG-4a: the package this order was added with, if any.
+     *
+     * @return BelongsTo<CataloguePackage, $this>
+     */
+    public function package(): BelongsTo
+    {
+        return $this->belongsTo(CataloguePackage::class, 'catalogue_package_id');
+    }
+
     /** @use HasFactory<TreatmentPlanServiceOrderFactory> */
     use HasFactory;
 
