@@ -448,6 +448,8 @@ class VisitHistoryService
                     'quantity' => $line->quantity,
                     'unitPriceSen' => $line->unit_price_sen,
                     'totalSen' => $line->line_total_sen,
+                    // PKG-4b: only a package's item lines carry this key.
+                    ...($line->catalogue_package_id !== null && $line->line_type !== 'package' ? ['inPackage' => true] : []),
                 ])->all() : [],
             'payments' => $payments->map(fn (Payment $payment): array => [
                 'receiptNumber' => $payment->receipt_number,
