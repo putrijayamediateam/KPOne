@@ -221,7 +221,12 @@ final class PermissionCatalogue
             'inventory.valuation.view.organisation',
             'inventory.pack_conversions.verify.organisation',
             'inventory.medicine_sales.view.organisation',
+            'inventory.stock.all_branches.view.organisation',
+            'inventory.activity.export.branch',
+            'inventory.stock.export.branch',
+            'inventory.supplier_invoices.export.branch',
             'inventory.differences.report.branch',
+            'inventory.deliveries.record.branch',
             'inventory.stock_reviews.manage.branch',
             'inventory.view.branch',
             'inventory.opening_balance.branch',
@@ -283,6 +288,8 @@ final class PermissionCatalogue
                 'business_details.manage.organisation',
                 'inventory.references.manage.organisation',
                 'inventory.view.branch',
+                // Setup (owner, 15 Dec 2026): the Director also records opening stock; the recorder never signs off their own.
+                'inventory.opening_balance.branch',
                 'inventory.suppliers.manage.organisation',
                 'inventory.purchase_orders.approve.organisation',
                 'access.view.organisation',
@@ -636,6 +643,22 @@ final class PermissionCatalogue
             $roles[$holder][] = 'inventory.cost.check.organisation';
         }
 
+        // Inventory rebuild, Menu 1 (owner, 15 Dec 2026): stock at every branch and the central store, read only. A CA,
+        // CA Supervisor and Branch Manager see only their own branch (the Medical Assistant follows the CA).
+        foreach (['director', 'finance_officer', 'store_admin', 'account_assistant', 'administrator'] as $holder) {
+            $roles[$holder][] = 'inventory.stock.all_branches.view.organisation';
+        }
+
+        // CSV downloads, first batch (owner, 15 Dec 2026, "Yes, first batch"): Activity and Live stock for the Director,
+        // Finance Officer, Branch Manager and Store Admin; Supplier bills for the Finance Officer and Account Assistant.
+        foreach (['director', 'finance_officer', self::BRANCH_MANAGER_ROLE, 'store_admin'] as $holder) {
+            $roles[$holder][] = 'inventory.activity.export.branch';
+            $roles[$holder][] = 'inventory.stock.export.branch';
+        }
+        foreach (['finance_officer', 'account_assistant'] as $holder) {
+            $roles[$holder][] = 'inventory.supplier_invoices.export.branch';
+        }
+
         // STK-19 (owner decision 2026-11-11, "agree all"): a Finance Officer approves purchase orders as well as the
         // Director, never one they raised or submitted (ProcurementService and PostgreSQL).
         $roles['finance_officer'][] = 'inventory.purchase_orders.approve.organisation';
@@ -692,6 +715,12 @@ final class PermissionCatalogue
         // joins a governed count; it never moves stock. The Medical Assistant gets it through the CA rule below.
         foreach (['ca', 'ca_supervisor', 'store_admin', 'branch_manager'] as $holder) {
             $roles[$holder][] = 'inventory.differences.report.branch';
+        }
+
+        // Inventory rebuild, Menu 4 (owner pick C, 15 Dec 2026): staff note that a delivery has arrived (boxes and a note)
+        // so the receiver knows; it never moves stock. The Medical Assistant gets it through the CA rule below.
+        foreach (['ca', 'ca_supervisor', 'store_admin'] as $holder) {
+            $roles[$holder][] = 'inventory.deliveries.record.branch';
         }
 
         // DSP-23 (owner answers 21 Nov 2026: P3, 12 = A, 13 = B): the attending doctor checks the prepared medicine; a

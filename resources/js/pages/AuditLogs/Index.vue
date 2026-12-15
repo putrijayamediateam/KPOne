@@ -174,11 +174,11 @@ const formatTime = (value: string) =>
             >
                 <label
                     class="grid min-w-0 gap-1.5 text-[13px] font-medium text-muted-foreground max-sm:w-full"
-                    >From<DateField v-model="form.from" :echo="false"
+                    >From<DateField v-model="form.from"
                 /></label>
                 <label
                     class="grid min-w-0 gap-1.5 text-[13px] font-medium text-muted-foreground max-sm:w-full"
-                    >To<DateField v-model="form.to" :echo="false"
+                    >To<DateField v-model="form.to"
                 /></label>
                 <label
                     class="grid min-w-0 flex-[1_1_200px] gap-1.5 text-[13px] font-medium text-muted-foreground max-sm:w-full"

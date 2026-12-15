@@ -137,13 +137,16 @@ test('held inventory with no reason reads Held without changing known reason lab
 
     assert.equal(
         // Prettier may wrap the call over lines inside the narrower cells; count it whatever the whitespace.
-        (index.match(/formatInventoryReason\(\s*row\.holdReason,?\s*\)/g) ?? [])
-            .length,
-        2,
+        // STK-66b (owner, 15 Dec 2026): one stock table (the Batches tab is gone), so one holdLabel() call site.
+        (
+            index.match(
+                /formatInventoryReason\(\s*row\.holdReason(?: as string \| null \| undefined)?,?\s*\)/g,
+            ) ?? []
+        ).length,
+        1,
     );
     assert.doesNotMatch(index, /String\(row\.holdReason\)/);
     assert.match(index, /availabilityStatus[\s\S]*?===\s*'held'/i);
-    assert.match(index, /batchStatus[\s\S]*?===\s*'held'/i);
 });
 
 test('invoice and receipt print headings keep visual classes and use ordered levels', () => {

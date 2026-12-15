@@ -729,3 +729,14 @@ export const inventoryFilterError = (
 
     return null;
 };
+
+/** Menu 3 (15 Dec 2026): lines handed over from Reorder suggestions to a quote, purchase order or transfer request form. */
+export type InventoryPrefill = {
+    location: { publicId: string; name: string };
+    lines: Array<{
+        skuPublicId: string;
+        label: string;
+        stockUnit: string;
+        quantity: string;
+    }>;
+};

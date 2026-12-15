@@ -12,13 +12,11 @@ const page = readFileSync(
 const flat = page.replace(/\s+/g, ' ');
 
 // Page 52 (owner pick C, 9 Dec 2026).
-test('Opening stock is a tab of the Catalogue hub', () => {
-    assert.match(flat, /<PageHeader class="text-base" title="Catalogue"/);
-    assert.match(page, /<InventoryHubLinks current="catalogue" \/>/);
-    assert.match(
-        page,
-        /<InventoryHubTabs hub="catalogue" current="opening" \/>/,
-    );
+// Menu 8 (owner, 15 Dec 2026): Opening stock moved from the Catalogue hub to Setup.
+test('Opening stock is a tab of the Setup hub', () => {
+    assert.match(flat, /<PageHeader class="text-base" title="Setup"/);
+    assert.doesNotMatch(page, /<InventoryHubLinks/);
+    assert.match(page, /<InventoryHubTabs hub="setup" current="opening" \/>/);
     assert.doesNotMatch(page, /BackLink/);
     assert.doesNotMatch(page, /Related pages/);
 });

@@ -179,9 +179,9 @@ test('catalogue filters have connected labels and the lists follow the list widt
         // Page review C (owner, 9 Dec 2026): Medicine and Service sit in the one Catalogue hub, with the same header and tab row as SKUs.
         assert.match(
             source,
-            /<InventoryHubTabs hub="catalogue" current="(medicine|service)" \/>/,
+            /<InventoryHubTabs hub="setup" current="(medicine|service)" \/>/,
         );
-        assert.match(source, /<InventoryHubLinks current="catalogue" \/>/);
+        assert.doesNotMatch(source, /<InventoryHubLinks/);
     }
 });
 

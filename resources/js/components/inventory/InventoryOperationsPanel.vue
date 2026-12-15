@@ -5,6 +5,7 @@ import {
     computed,
     nextTick,
     onBeforeUnmount,
+    onMounted,
     reactive,
     ref,
     shallowRef,
@@ -49,6 +50,7 @@ import type {
 import type {
     InventoryDocument as DocumentRow,
     InventoryOperations,
+    InventoryPrefill,
     InventoryTransferDifference,
     InventoryReceiptMemoryContext,
     InventoryReceiptRememberedState,
@@ -79,12 +81,50 @@ const props = defineProps<{
     canViewCentralStore?: boolean;
     // Owner, 8 Dec 2026 (page 44): the Stock page shows these blocks under its section pills. Without it, all show.
     section?: 'receive' | 'transfers';
+    // Menus 2 and 3 (15 Dec 2026): on Transfer stock or Purchase orders every action returns there (the server reads `from`).
+    returnTo?: 'transfers' | 'purchase-orders' | 'receiving';
+    // Menu 4 (15 Dec 2026): PO receiving shows only the delivery tabs; Reorder levels stays on Purchase orders.
+    receiveTabsShown?: string[];
+    // Menu 3: lines handed over from Reorder suggestions; the page they are on decides the form they open.
+    prefill?: InventoryPrefill | null;
 }>();
 const shows = (part: 'receive' | 'transfers') =>
     props.section === undefined || props.section === part;
 const deliveryReferences = reactive<Record<string, string>>({});
 // STK-62b: required delivery-order photos per order; never remembered between visits.
 const receiptPhotos = reactive<Record<string, File[]>>({});
+// Menu 4, owner pick C (15 Dec 2026): the quick receipt shows one medicine at a time beside a list of the order's
+// lines; every line's fields stay mounted (v-show), so switching lines never loses what was typed.
+const openReceiptLine = reactive<Record<string, string>>({});
+const shownReceiptLine = (row: {
+    publicId: string;
+    lines: { publicId: string }[];
+}) => openReceiptLine[row.publicId] ?? row.lines[0]?.publicId;
+const receiptLineReady = (lineId: string) => {
+    const entry = receipt[lineId];
+
+    return (
+        !!entry &&
+        entry.batchNumber.trim() !== '' &&
+        entry.expiryDate !== '' &&
+        Number(entry.quantity) > 0
+    );
+};
+// Units still to come after this receipt; only a hint, the server keeps the order open for the rest.
+const receiptLineShortBy = (
+    lineId: string,
+    outstanding: string | undefined,
+) => {
+    const typed = Number(receipt[lineId]?.quantity ?? '');
+
+    if (!receiptLineReady(lineId) || outstanding === undefined) {
+        return 0;
+    }
+
+    const left = Number(outstanding) - typed;
+
+    return left > 0 ? left : 0;
+};
 const busy = ref(false);
 const operationError = ref<string | null>(null);
 const operationErrorContext = ref('Inventory operation');
@@ -406,6 +446,44 @@ const purchaseOrderStatusLabel = (row: DocumentRow) =>
               closed: 'Closed',
               cancelled: 'Cancelled',
           }[row.status] ?? undefined);
+// Menu 2 (owner, 15 Dec 2026): how much is usable at the source, beside each request line's quantity. The server says
+// whether this person may see that place's stock (Live stock rule); a hidden or failed read shows nothing.
+type SourceStock = {
+    visible: boolean;
+    quantity: string | null;
+    unit: string | null;
+    place: string | null;
+};
+const sourceStock = reactive<Record<string, SourceStock | 'loading'>>({});
+const sourceStockKey = (sku: string) => `${stockRequest.source}|${sku}`;
+watch(
+    () =>
+        stockRequest.lines
+            .filter((line) => line.sku !== '' && stockRequest.source !== '')
+            .map((line) => sourceStockKey(String(line.sku))),
+    (keys) => {
+        for (const key of keys) {
+            if (sourceStock[key]) {
+                continue;
+            }
+
+            const [location, sku] = key.split('|');
+            sourceStock[key] = 'loading';
+            requestJson<SourceStock>(
+                `/inventory/transfers/source-stock?location=${encodeURIComponent(location)}&sku=${encodeURIComponent(sku)}`,
+            )
+                .then((result) => (sourceStock[key] = result))
+                .catch(() => delete sourceStock[key]);
+        }
+    },
+);
+const sourceStockText = (sku: string): string | null => {
+    const read = sku === '' ? undefined : sourceStock[sourceStockKey(sku)];
+
+    return read && read !== 'loading' && read.visible
+        ? `${trimQuantity(read.quantity ?? '0')} ${read.unit ?? ''} usable at ${read.place}`
+        : null;
+};
 /** "40 unit" for a quantity in the line's stock unit, without trailing zeros. */
 const lineQuantity = (value: string | null | undefined, unit?: string) =>
     `${trimQuantity(value ?? '0')}${unit ? ` ${unit}` : ''}`;
@@ -425,7 +503,9 @@ const receiveGroup = (row: DocumentRow): ReceiveTab =>
 const ordersIn = (tab: ReceiveTab) =>
     props.operations.purchaseOrders.filter((row) => receiveGroup(row) === tab);
 const receiveTab = ref<ReceiveTab>(
-    ordersIn('to_receive').length === 0 && ordersIn('waiting').length > 0
+    ordersIn('to_receive').length === 0 &&
+        ordersIn('waiting').length > 0 &&
+        (props.receiveTabsShown?.includes('waiting') ?? true)
         ? 'waiting'
         : 'to_receive',
 );
@@ -456,6 +536,13 @@ const receiveTabs = computed(() => [
         count: props.operations.lowStock.length,
     },
 ]);
+const shownReceiveTabs = computed(() =>
+    props.receiveTabsShown
+        ? receiveTabs.value.filter((tab) =>
+              props.receiveTabsShown?.includes(tab.value),
+          )
+        : receiveTabs.value,
+);
 const listedPurchaseOrders = computed(() => ordersIn(receiveTab.value));
 const showsOrders = computed(() =>
     ['to_receive', 'waiting', 'received'].includes(receiveTab.value),
@@ -536,12 +623,25 @@ const scrollToId = (id: string) =>
     void nextTick(() => document.getElementById(id)?.scrollIntoView());
 
 // STK-60: "Start a store request" (the reminder) opens the request form, with the store chosen when there is exactly one.
-const openStoreRequest = () => {
+// Live stock's Move (STK-66b) opens the form with that medicine on the first empty line.
+const pickedSkus = ref<Array<{ value: string; label: string }>>([]);
+const openStoreRequest = (sku?: { value: string; label: string }) => {
     if (!props.operations.permissions.createRequests) {
         return;
     }
 
     requestFormOpen.value = true;
+
+    if (sku) {
+        if (!skuOptions.value.some((option) => option.value === sku.value)) {
+            pickedSkus.value = [...pickedSkus.value, sku];
+        }
+
+        const line =
+            stockRequest.lines.find((row) => row.sku === '') ??
+            stockRequest.lines[stockRequest.lines.push(blankLine()) - 1];
+        line.sku = sku.value;
+    }
 
     if (
         props.storeDay?.storeLocationPublicIds.length === 1 &&
@@ -553,7 +653,59 @@ const openStoreRequest = () => {
     scrollToId('store-request');
 };
 
+// Menu 3 (15 Dec 2026): Reorder suggestions hands over ticked lines. A transfer request brings them into the location
+// that needs them; a purchase order delivers them there. The person still checks, picks the rest and sends.
+const prefillLines = (prefill: InventoryPrefill) => {
+    const known = new Set(skuOptions.value.map((option) => option.value));
+    pickedSkus.value = [
+        ...pickedSkus.value,
+        ...prefill.lines
+            .filter((line) => !known.has(line.skuPublicId))
+            .map((line) => ({ value: line.skuPublicId, label: line.label })),
+    ];
+
+    return prefill.lines.map((line) => ({
+        ...blankLine(),
+        sku: line.skuPublicId,
+        quantity: line.quantity,
+    }));
+};
+const openTransferRequest = (prefill: InventoryPrefill) => {
+    if (!props.operations.permissions.createRequests) {
+        return;
+    }
+
+    stockRequest.lines.splice(
+        0,
+        stockRequest.lines.length,
+        ...prefillLines(prefill),
+    );
+    stockRequest.destination = prefill.location.publicId;
+    openStoreRequest();
+};
+const openPurchaseOrder = (prefill: InventoryPrefill) => {
+    if (!props.operations.permissions.createPurchaseOrders) {
+        return;
+    }
+
+    purchaseOrder.lines.splice(
+        0,
+        purchaseOrder.lines.length,
+        ...prefillLines(prefill),
+    );
+    purchaseOrder.destination = prefill.location.publicId;
+    poDialogOpen.value = true;
+};
+
 defineExpose({ openStoreRequest });
+
+onMounted(() => {
+    if (props.prefill && props.returnTo === 'purchase-orders') {
+        openPurchaseOrder(props.prefill);
+    } else if (props.prefill && props.returnTo === 'transfers') {
+        openTransferRequest(props.prefill);
+    }
+});
 
 // From My day the reminder links to #store-request; an "Open" link on the Central store page picks that stock request.
 if (typeof window !== 'undefined') {
@@ -761,12 +913,13 @@ const locationOptions = computed(() =>
         label: `${item.name} · ${item.type}`,
     })),
 );
-const skuOptions = computed(() =>
-    props.operations.skus.map((item) => ({
+const skuOptions = computed(() => [
+    ...props.operations.skus.map((item) => ({
         value: item.publicId,
         label: `${item.code} · ${item.name}`,
     })),
-);
+    ...pickedSkus.value,
+]);
 const batchOptions = (sku?: string) =>
     props.operations.batches
         .filter((item) => !sku || item.skuPublicId === sku)
@@ -789,7 +942,11 @@ const send = (
 
     operationError.value = null;
     operationErrorContext.value = inventoryOperationErrorContext(url);
-    router[method](url, data, {
+    const payload =
+        props.returnTo && data && !(data instanceof FormData)
+            ? { ...(data as Record<string, unknown>), from: props.returnTo }
+            : data;
+    router[method](url, payload as RequestPayload, {
         preserveScroll: true,
         errorBag: 'inventoryOperations',
         onStart: () => (busy.value = true),
@@ -1281,7 +1438,7 @@ const saveReorder = () =>
                     variant="pill"
                     wrap
                     label="Receive and order"
-                    :tabs="receiveTabs"
+                    :tabs="shownReceiveTabs"
                     data-testid="receive-tabs"
                 />
                 <ul
@@ -1561,17 +1718,33 @@ const saveReorder = () =>
                     </form>
                     <form
                         v-if="canPurchase(row, 'receive')"
-                        class="space-y-2"
+                        class="grid items-start gap-2 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.6fr)] [&>fieldset]:grid-cols-1!"
+                        data-testid="quick-receipt-panes"
                         :aria-labelledby="`quick-receipt-${row.publicId}`"
                         @submit.prevent="confirmPurchaseOrderReceipt(row)"
                     >
-                        <h4
-                            :id="`quick-receipt-${row.publicId}`"
-                            class="text-sm font-semibold"
+                        <div
+                            class="flex flex-wrap items-center justify-between gap-2 md:col-span-2"
                         >
-                            Quick receipt
-                        </h4>
-                        <label class="grid gap-1 text-sm"
+                            <h4
+                                :id="`quick-receipt-${row.publicId}`"
+                                class="text-sm font-semibold"
+                            >
+                                Quick receipt
+                            </h4>
+                            <Button
+                                type="submit"
+                                :disabled="busy"
+                                data-testid="quick-receipt-post"
+                                >Post receipt ({{
+                                    row.lines.filter((line) =>
+                                        receiptLineReady(line.publicId),
+                                    ).length
+                                }}
+                                of {{ row.lines.length }} ready)</Button
+                            >
+                        </div>
+                        <label class="grid gap-1 text-sm md:col-span-2"
                             >Delivery note or supplier invoice reference
                             (required)
                             <Input
@@ -1583,22 +1756,106 @@ const saveReorder = () =>
                             />
                         </label>
                         <ReceiptPhotoPicker
+                            class="md:col-span-2"
                             :model-value="receiptPhotos[row.publicId] ?? []"
                             :label="`${row.number} quick receipt delivery order photos`"
                             @update:model-value="
                                 receiptPhotos[row.publicId] = $event
                             "
                         />
+                        <ul
+                            class="overflow-hidden rounded-[18px] ring-1 ring-border"
+                            :aria-label="`${row.number} medicines to receive`"
+                        >
+                            <li
+                                v-for="line in row.lines"
+                                :key="`pick-${line.publicId}`"
+                                class="border-b border-border last:border-0"
+                            >
+                                <button
+                                    type="button"
+                                    class="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-sm"
+                                    :class="
+                                        shownReceiptLine(row) === line.publicId
+                                            ? 'bg-primary/10'
+                                            : 'hover:bg-muted'
+                                    "
+                                    :aria-pressed="
+                                        shownReceiptLine(row) === line.publicId
+                                    "
+                                    data-testid="quick-receipt-line"
+                                    @click="
+                                        openReceiptLine[row.publicId] =
+                                            line.publicId
+                                    "
+                                >
+                                    <AlertTriangle
+                                        v-if="
+                                            receiptLineShortBy(
+                                                line.publicId,
+                                                line.outstandingQuantity,
+                                            ) > 0
+                                        "
+                                        class="size-4 shrink-0 text-amber-600"
+                                        aria-label="Fewer than still to come"
+                                    />
+                                    <Check
+                                        v-else-if="
+                                            receiptLineReady(line.publicId)
+                                        "
+                                        class="size-4 shrink-0 text-emerald-600"
+                                        aria-label="Ready"
+                                    />
+                                    <span
+                                        v-else
+                                        class="size-4 shrink-0 rounded-full ring-1 ring-border"
+                                        aria-hidden="true"
+                                    />
+                                    <span class="min-w-0 flex-1">
+                                        <span
+                                            class="block truncate font-medium"
+                                            >{{ line.item ?? line.sku }}</span
+                                        >
+                                        <span
+                                            class="block text-[12.5px] text-muted-foreground"
+                                            >{{
+                                                trimQuantity(
+                                                    receipt[line.publicId]
+                                                        ?.quantity || '0',
+                                                )
+                                            }}
+                                            of
+                                            {{
+                                                lineQuantity(
+                                                    line.outstandingQuantity,
+                                                    line.stockUnit,
+                                                )
+                                            }}</span
+                                        >
+                                    </span>
+                                </button>
+                            </li>
+                        </ul>
                         <fieldset
                             v-for="line in row.lines"
+                            v-show="shownReceiptLine(row) === line.publicId"
                             :key="line.publicId"
                             class="grid items-start gap-2 rounded-[18px] bg-card-quiet p-3.5 sm:grid-cols-2 xl:grid-cols-4"
                         >
-                            <legend class="px-1 text-[13px] font-semibold">
-                                {{ line.sku }} · {{ line.receivedQuantity }}/{{
-                                    line.orderedQuantity
-                                }}
-                                · Base stock unit: {{ line.stockUnit }}
+                            <!-- float-left keeps the legend inside the card instead of on its top border -->
+                            <legend
+                                class="col-span-full float-left mb-1 w-full min-w-0"
+                            >
+                                <span
+                                    class="block text-sm font-semibold wrap-anywhere"
+                                    >{{ line.item ?? line.sku }}</span
+                                >
+                                <span
+                                    class="block text-[12.5px] wrap-anywhere text-muted-foreground"
+                                    ><template v-if="line.item"
+                                        >{{ line.sku }} · </template
+                                    >{{ lineProgress(row, line) }}</span
+                                >
                             </legend>
                             <label class="grid min-w-0 gap-1 text-xs"
                                 >Batch number (required)
@@ -1611,7 +1868,6 @@ const saveReorder = () =>
                                 <DateField
                                     v-model="receipt[line.publicId].expiryDate"
                                     :aria-label="`${line.sku} expiry date`"
-                                    :echo="false"
                             /></label>
                             <label class="grid min-w-0 gap-1 text-xs"
                                 >Quantity this receipt ({{ line.stockUnit }},
@@ -1644,10 +1900,32 @@ const saveReorder = () =>
                                     use the order's estimate.
                                 </p>
                             </div>
+                            <p
+                                v-if="
+                                    receiptLineShortBy(
+                                        line.publicId,
+                                        line.outstandingQuantity,
+                                    ) > 0
+                                "
+                                class="col-span-full text-[12.5px] text-amber-700 dark:text-amber-400"
+                                data-testid="quick-receipt-short"
+                            >
+                                {{
+                                    lineQuantity(
+                                        String(
+                                            receiptLineShortBy(
+                                                line.publicId,
+                                                line.outstandingQuantity,
+                                            ),
+                                        ),
+                                        line.stockUnit,
+                                    )
+                                }}
+                                still to come. The order stays open for the
+                                rest. For damaged or rejected items, use Split
+                                lots and exceptions below.
+                            </p>
                         </fieldset>
-                        <Button type="submit" :disabled="busy"
-                            >Post receipt</Button
-                        >
                     </form>
                     <VerifiedReceivingForm
                         v-if="canPurchase(row, 'receive')"
@@ -1675,26 +1953,32 @@ const saveReorder = () =>
                             <div
                                 v-for="step in purchaseOrderSteps"
                                 :key="step.key"
-                                class="flex min-h-11 items-center justify-between gap-3"
+                                class="flex min-h-11 items-start justify-between gap-3 border-b border-border py-2 last:border-0"
                             >
                                 <dt
-                                    class="shrink-0 font-medium whitespace-nowrap"
+                                    class="shrink-0 text-sm font-medium whitespace-nowrap"
                                 >
                                     {{ step.label }}
                                 </dt>
-                                <dd
-                                    class="text-right text-[12.5px] text-muted-foreground"
-                                >
+                                <dd class="min-w-0 text-right">
                                     <template v-if="row.people[step.key]"
-                                        >{{ row.people[step.key]?.name
-                                        }}<template
+                                        ><span
+                                            class="block text-sm wrap-anywhere"
+                                            >{{
+                                                row.people[step.key]?.name
+                                            }}</span
+                                        ><span
                                             v-if="row.people[step.key]?.on"
-                                            >,
-                                            {{
+                                            class="block text-[12.5px] whitespace-nowrap text-muted-foreground"
+                                            >{{
                                                 row.people[step.key]?.on
-                                            }}</template
+                                            }}</span
                                         ></template
-                                    ><template v-else>Not yet</template>
+                                    ><span
+                                        v-else
+                                        class="text-sm text-muted-foreground"
+                                        >Not yet</span
+                                    >
                                 </dd>
                             </div>
                         </dl>
@@ -2474,12 +2758,27 @@ const saveReorder = () =>
                             context="operations"
                             :expected-branch-id="operations.expectedBranchId"
                         />
-                        <Input
-                            v-model="line.quantity"
-                            :aria-label="`Requested quantity ${index + 1}`"
-                            placeholder="Quantity"
-                            required
-                        />
+                        <div class="flex flex-col gap-1">
+                            <Input
+                                v-model="line.quantity"
+                                :aria-label="`Requested quantity ${index + 1}`"
+                                :aria-describedby="
+                                    sourceStockText(String(line.sku))
+                                        ? `source-stock-${line.key}`
+                                        : undefined
+                                "
+                                placeholder="Quantity"
+                                required
+                            />
+                            <p
+                                v-if="sourceStockText(String(line.sku))"
+                                :id="`source-stock-${line.key}`"
+                                class="text-[12px] text-muted-foreground"
+                                data-testid="source-stock"
+                            >
+                                {{ sourceStockText(String(line.sku)) }}
+                            </p>
+                        </div>
                         <Button
                             type="button"
                             size="sm"
@@ -2503,84 +2802,12 @@ const saveReorder = () =>
             </section>
         </div>
 
+        <!-- STK-66b (owner, 15 Dec 2026): the old read-only Stocktake and Manual adjustment history boxes are gone;
+             counts and write-offs live on their own Stock pages. -->
         <div
-            v-show="
-                shows('receive') &&
-                (receiveTab === 'received' || receiveTab === 'reorder')
-            "
+            v-show="shows('receive') && receiveTab === 'reorder'"
             class="grid gap-4 lg:grid-cols-2"
         >
-            <section
-                v-show="receiveTab === 'received'"
-                class="space-y-3 rounded-xl border bg-card p-4"
-            >
-                <h3 class="font-semibold">Stocktake</h3>
-                <p class="text-sm text-muted-foreground">
-                    Legacy stocktake and manual adjustment are read-only. Use
-                    the governed workflow.
-                </p>
-                <div class="flex flex-wrap gap-2">
-                    <a
-                        class="inline-flex min-h-11 items-center underline"
-                        href="/inventory/counts"
-                        >Stock count (governed)</a
-                    >
-                    <a
-                        class="inline-flex min-h-11 items-center underline"
-                        href="/inventory/writeoffs"
-                        >Write-off (governed)</a
-                    >
-                </div>
-                <article
-                    v-for="row in operations.stocktakes"
-                    :key="row.publicId"
-                    class="space-y-2 rounded-xl border bg-card-quiet p-3"
-                >
-                    <div class="flex justify-between">
-                        <span class="font-mono text-xs">{{ row.number }}</span
-                        ><StatusBadge :status="row.status" />
-                    </div>
-                    <div
-                        v-for="line in row.lines"
-                        :key="line.publicId"
-                        class="text-xs break-words"
-                    >
-                        {{ line.sku }} / {{ line.batch }} · Expected
-                        {{ line.expectedQuantity }} · Counted
-                        {{ line.physicalQuantity ?? 'Not recorded' }} · Variance
-                        {{ line.varianceQuantity ?? 'Not recorded' }}
-                    </div>
-                </article>
-            </section>
-
-            <section
-                v-show="receiveTab === 'received'"
-                class="space-y-3 rounded-xl border bg-card p-4"
-            >
-                <h3 class="font-semibold">Manual adjustment</h3>
-                <p class="text-sm text-muted-foreground">
-                    Read-only legacy history. New changes require governed
-                    approval.
-                </p>
-                <article
-                    v-for="row in operations.adjustments"
-                    :key="row.publicId"
-                    class="space-y-1 rounded-xl border bg-card-quiet p-3 text-sm break-words"
-                >
-                    <p>{{ row.sku }} / {{ row.batch }} · {{ row.location }}</p>
-                    <p>
-                        {{ row.direction }} {{ row.quantity }} ·
-                        {{ row.reasonCode }} · {{ row.postedAt }}
-                    </p>
-                </article>
-                <p
-                    v-if="operations.adjustments.length === 0"
-                    class="text-sm text-muted-foreground"
-                >
-                    No legacy adjustments.
-                </p>
-            </section>
-
             <section
                 v-show="receiveTab === 'reorder'"
                 class="grid gap-x-6 gap-y-3 rounded-[26px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04] lg:col-span-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"

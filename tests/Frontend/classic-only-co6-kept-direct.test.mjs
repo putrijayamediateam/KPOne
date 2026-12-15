@@ -12,7 +12,11 @@ const classic = read('resources/js/pages/Inventory/StockValue.vue');
 test('STK-28: the Classic Stock value page keeps its report route, journal download, banner, tabs and page size', () => {
     // Classic no longer asks the Director to turn on the new layout.
     assert.doesNotMatch(classic, /\/spaces\/preference|Turn on the new layout/);
-    assert.match(classic, /defineProps<\{ report: Report \}>\(\)/);
+    // CSV downloads, second batch (owner, 15 Dec 2026): the page also learns whether to offer its CSV.
+    assert.match(
+        classic,
+        /defineProps<\{ report: Report; canDownload\?: boolean \}>\(\)/,
+    );
     assert.match(classic, /router\.get\(\s*'\/inventory\/stock-value'/);
     assert.equal(
         (classic.match(/\/inventory\/stock-value\/journal/g) ?? []).length,
@@ -56,11 +60,12 @@ test('Classic Inventory home keeps its route, query keys, tab and filter navigat
             "'inventory.controlled_register.view.branch'",
         ),
     );
+    // Menu 7 (owner, 15 Dec 2026): on Activity the same filters stay on /inventory/activity.
     assert.match(
         flat,
-        /router\.get\( '\/inventory', \{ tab: props\.inventory\.tab,/,
+        /router\.get\( onActivity\.value \? '\/inventory\/activity' : '\/inventory', \{ tab: onActivity\.value \? undefined : props\.inventory\.tab,/,
     );
-    const query = flat.slice(flat.indexOf("router.get( '/inventory',"));
+    const query = flat.slice(flat.indexOf('router.get( onActivity.value'));
     let at = 0;
 
     for (const key of [
@@ -82,16 +87,12 @@ test('Classic Inventory home keeps its route, query keys, tab and filter navigat
     }
 
     assert.ok(flat.includes('preserveState: true, replace: true,'));
-    assert.ok(
-        home.includes(
-            'const changeTab = (tab: string) => visit({ tab, page: 1 });',
-        ),
-    );
+    // Menu 8 (owner, 15 Dec 2026): the section pills are gone, so the page no longer changes tab itself.
+    assert.doesNotMatch(home, /changeTab/);
     assert.ok(home.includes('const applyFilters = () => visit({ page: 1 });'));
-    assert.equal(
-        (home.match(/formatInventoryHoldLabel\(/g) ?? []).length >= 2,
-        true,
-    );
+    // STK-66b (owner, 15 Dec 2026): one stock table, so the hold label rule lives in one function the table calls.
+    assert.equal((home.match(/formatInventoryHoldLabel\(/g) ?? []).length, 1);
+    assert.match(home, /:hold-label="holdLabel"/);
 });
 
 test('Classic Inventory pages keep their routes', () => {

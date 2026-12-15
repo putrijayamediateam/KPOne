@@ -4,7 +4,6 @@ import { Info, Search } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import DifferenceRowMenu from '@/components/inventory/DifferenceRowMenu.vue';
-import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import ReportDifferenceSheet from '@/components/inventory/ReportDifferenceSheet.vue';
 import type {
@@ -270,9 +269,6 @@ watch(
             title="Stock"
             :description="`${review.branchName} · Today, ${formatDate(review.today)}`"
         >
-            <template #actions>
-                <InventoryHubLinks current="stock" />
-            </template>
         </PageHeader>
         <InventoryHubTabs hub="stock" current="review" />
 

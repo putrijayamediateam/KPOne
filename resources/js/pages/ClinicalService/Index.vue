@@ -9,7 +9,6 @@ import PanelPricesReadOnly from '@/components/catalogue/PanelPricesReadOnly.vue'
 import type { PanelPriceLine } from '@/components/catalogue/PanelPricesReadOnly.vue';
 import PanelPriceValue from '@/components/catalogue/PanelPriceValue.vue';
 import InputError from '@/components/InputError.vue';
-import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -297,15 +296,14 @@ const toggleDescription = computed(() => {
     <PageFrame width="wide">
         <PageHeader
             class="text-base"
-            title="Catalogue"
+            title="Setup"
             description="Create and manage clinical services available for ordering on a Treatment Plan."
         >
             <template #actions>
-                <InventoryHubLinks current="catalogue" />
                 <CatalogueAddMenu current="service" @add="openCreate" />
             </template>
         </PageHeader>
-        <InventoryHubTabs hub="catalogue" current="service" />
+        <InventoryHubTabs hub="setup" current="service" />
 
         <section
             class="flex flex-wrap gap-2 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-3 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"

@@ -23,11 +23,28 @@ test('Classic Inventory home keeps its 16 task links in order', () => {
                 '/inventory/rfqs',
                 '/inventory/central-store',
                 '/inventory/opening-import',
+                // Menu 2 (15 Dec 2026): new Stock movement pages.
+                '/inventory/update-stock',
+                '/inventory/transfers',
+                // Menu 3 (15 Dec 2026): new Purchasing pages.
+                '/inventory/purchase-orders',
+                '/inventory/suppliers',
+                // Menu 4 (15 Dec 2026): PO receiving pages.
+                '/inventory/receiving',
+                '/inventory/receiving-log',
+                // Menu 5 (15 Dec 2026): the new Stock management tab.
+                '/inventory/stock-control',
+                // Menu 6 (15 Dec 2026): the new Self pay vs panel tab.
+                '/inventory/payer-mix',
+                // Menu 7 (15 Dec 2026): the Activity menu.
+                '/inventory/activity',
+                // Menu 8 (15 Dec 2026): the Setup menu.
+                '/inventory/setup',
             ].includes(href),
     );
     assert.equal(shared.length, 16);
     assert.match(classic, /<InventoryHubTabs hub="stock" current="list" \/>/);
-    assert.match(classic, /<InventoryHubLinks current="stock" \/>/);
+    assert.doesNotMatch(classic, /<InventoryHubLinks/);
 });
 
 test('Classic Inventory home keeps its props', () => {
@@ -49,6 +66,11 @@ test('Classic Inventory home imports no V2 code', () => {
     );
 });
 
+// STK-66b (owner, 15 Dec 2026): the stock list is the Live stock table, one row per medicine.
 test('Classic Inventory home shows a quantity with its stock unit', () => {
-    assert.match(classic, /\{\{ row\.quantity \}\} \{\{ row\.stockUnit \}\}/);
+    assert.match(classic, /<LiveStockTable/);
+    assert.match(
+        read('resources/js/components/inventory/LiveStockTable.vue'),
+        /\{\{ group\.quantity \}\} \{\{ group\.stockUnit \}\}/,
+    );
 });

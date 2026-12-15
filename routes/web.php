@@ -118,6 +118,7 @@ use App\Http\Controllers\PublicCheckInLinkController;
 use App\Http\Controllers\PublicIntakeReviewController;
 use App\Http\Controllers\PurchaseOrderPrintController;
 use App\Http\Controllers\PurchaseRequestController;
+use App\Http\Controllers\PurchasingController;
 use App\Http\Controllers\QueueController;
 use App\Http\Controllers\QueueDisplayController;
 use App\Http\Controllers\QueueDisplaySettingsController;
@@ -1053,6 +1054,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             });
 
         Route::get('inventory/counts', [GovernedStockController::class, 'counts'])->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.governed-counts');
+        Route::get('inventory/stock-control', [GovernedStockController::class, 'management'])->middleware(['permission:inventory.variances.approve.branch', 'sensitive.no-store'])->name('inventory.stock-control');
         Route::get('inventory/writeoffs', [GovernedStockController::class, 'writeoffs'])->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.governed-writeoffs');
         Route::post('inventory/difference-reports', [DifferenceReportController::class, 'store'])->middleware(['permission:inventory.differences.report.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.difference-reports.store');
         Route::post('inventory/counts/cycle', [GovernedStockController::class, 'startCycleCount'])->middleware(['permission:inventory.stocktake.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.governed-counts.cycle');
@@ -1070,6 +1072,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('inventory/stock-value/journal', [StockValuationController::class, 'journal'])->middleware(['permission:inventory.valuation.view.organisation', 'sensitive.no-store', 'throttle:10,1'])->name('inventory.stock-value.journal');
         Route::get('inventory/stock-value', StockValuationController::class)->middleware(['permission:inventory.valuation.view.organisation', 'sensitive.no-store', 'throttle:60,1'])->name('inventory.stock-value');
         Route::get('inventory/medicine-sales', MedicineSalesController::class)->middleware(['permission:inventory.medicine_sales.view.organisation', 'sensitive.no-store', 'throttle:60,1'])->name('inventory.medicine-sales');
+        Route::get('inventory/payer-mix', MedicineSalesController::class)->middleware(['permission:inventory.medicine_sales.view.organisation', 'sensitive.no-store', 'throttle:60,1'])->name('inventory.payer-mix');
         Route::get('inventory/recalls', [InventoryRecallController::class, 'index'])->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.recalls');
         Route::get('inventory/recalls/batches', [InventoryRecallController::class, 'batches'])->middleware(['permission:inventory.recalls.manage.organisation', 'sensitive.no-store', 'throttle:60,1'])->name('inventory.recalls.batches');
         Route::post('inventory/recalls', [InventoryRecallController::class, 'store'])->middleware(['permission:inventory.recalls.manage.organisation', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.recalls.store');
@@ -1078,6 +1081,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('inventory/supplier-returns', [SupplierReturnController::class, 'store'])->middleware(['permission:inventory.supplier_returns.request.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.supplier-returns.store');
         Route::post('inventory/supplier-returns/{supplierReturn}/{action}', [SupplierReturnController::class, 'act'])->whereNumber('supplierReturn')->whereIn('action', ['approved', 'rejected', 'cancelled', 'dispatched', 'credit_recorded'])->middleware(['sensitive.no-store', 'throttle:30,1'])->name('inventory.supplier-returns.act');
         Route::get('inventory/supplier-invoices', [SupplierInvoiceController::class, 'index'])->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.supplier-invoices');
+        Route::get('inventory/supplier-invoices/download', [SupplierInvoiceController::class, 'download'])->middleware(['permission:inventory.supplier_invoices.export.branch', 'sensitive.no-store', 'throttle:10,1'])->name('inventory.supplier-invoices.download');
         Route::post('inventory/supplier-invoices', [SupplierInvoiceController::class, 'store'])->middleware(['permission:inventory.supplier_invoices.record.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.supplier-invoices.store');
         // STK-49: Finance records that a bill was paid in Bukku, and may undo a wrong tick. KPOne pays nothing.
         Route::post('inventory/supplier-invoices/{supplierInvoice}/paid', [SupplierInvoiceController::class, 'paid'])->whereUuid('supplierInvoice')->middleware(['permission:inventory.supplier_invoices.approve.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.supplier-invoices.paid');
@@ -1113,6 +1117,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('inventory/supplier-terms', [SupplierTermsController::class, 'index'])->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.supplier-terms');
         Route::post('inventory/supplier-terms', [SupplierTermsController::class, 'store'])->middleware(['permission:inventory.suppliers.manage.organisation', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.supplier-terms.store');
         Route::put('inventory/supplier-terms/{term}', [SupplierTermsController::class, 'update'])->whereUuid('term')->middleware(['permission:inventory.suppliers.manage.organisation', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.supplier-terms.update');
+        Route::post('inventory/invoice-name-checks/{check}/{decision}', [SupplierTermsController::class, 'resolveName'])->whereUuid('check')->whereIn('decision', ['saved', 'dismissed'])->middleware(['permission:inventory.suppliers.manage.organisation', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.invoice-name-checks.resolve');
         Route::get('inventory/treatment-usage', [TreatmentUsageController::class, 'index'])->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.treatment-usage');
         Route::post('inventory/treatment-usage', [TreatmentUsageController::class, 'store'])->middleware(['permission:inventory.usage.record.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.treatment-usage.store');
         Route::post('inventory/treatment-usage/{treatmentUsage}/reverse', [TreatmentUsageController::class, 'reverse'])->whereNumber('treatmentUsage')->middleware(['permission:inventory.variances.approve.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.treatment-usage.reverse');
@@ -1133,6 +1138,34 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->middleware(['permission:inventory.view.branch', 'throttle:120,1'])->name('inventory.picker');
         Route::get('inventory', InventoryController::class)
             ->middleware('permission:inventory.view.branch')->name('inventory.index');
+        // Menu 7 (owner, 15 Dec 2026): Activity, the movement history on its own menu (same page, movements list).
+        Route::get('inventory/activity', [InventoryController::class, 'activity'])
+            ->middleware('permission:inventory.view.branch')->name('inventory.activity');
+        // Menu 8 (owner, 15 Dec 2026): Setup, the steps to add a medicine to stock (the Stock page with only its setup steps).
+        Route::get('inventory/setup', [InventoryController::class, 'setup'])
+            ->middleware(['permission:inventory.view.branch', 'permission:inventory.references.manage.organisation'])->name('inventory.setup');
+        // CSV downloads, first batch (owner, 15 Dec 2026): Activity and Live stock, with the page's filters.
+        Route::get('inventory/{kind}/download', [InventoryController::class, 'download'])->whereIn('kind', ['activity', 'stock', 'stock-value', 'medicine-sales', 'stock-health', 'purchase-orders', 'count-results'])
+            ->middleware(['permission:inventory.view.branch', 'sensitive.no-store', 'throttle:10,1'])->name('inventory.download');
+        // Inventory rebuild, Menu 2 (owner, 15 Dec 2026): Stock movement's two tabs.
+        Route::get('inventory/transfers', [InventoryController::class, 'transfers'])
+            ->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.transfers');
+        Route::get('inventory/transfers/source-stock', [InventoryController::class, 'transferSourceStock'])
+            ->middleware(['permission:inventory.view.branch', 'throttle:120,1'])->name('inventory.transfers.source-stock');
+        // Inventory rebuild, Menu 3 (owner pick C, 15 Dec 2026): Purchasing's Purchase orders, Suppliers and activity strip.
+        Route::get('inventory/purchase-orders', [InventoryController::class, 'purchaseOrders'])
+            ->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.purchase-orders');
+        // Inventory rebuild, Menu 4 (15 Dec 2026): PO receiving and its log, read only here; posting keeps its own routes.
+        Route::get('inventory/receiving', [InventoryController::class, 'receiving'])
+            ->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.receiving');
+        Route::get('inventory/receiving-log', [InventoryController::class, 'receivingLog'])
+            ->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.receiving-log');
+        Route::get('inventory/suppliers', [PurchasingController::class, 'suppliers'])
+            ->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.suppliers');
+        Route::get('inventory/purchasing/activity', [PurchasingController::class, 'activity'])
+            ->middleware(['permission:inventory.view.branch', 'sensitive.no-store', 'throttle:120,1'])->name('inventory.purchasing.activity');
+        Route::get('inventory/update-stock', [InventoryController::class, 'updateStock'])
+            ->middleware('permission:inventory.view.branch')->name('inventory.update-stock');
         Route::get('visits/{visit}/referrals', [ReferralController::class, 'index'])->middleware(['permission:referrals.view.own', 'sensitive.no-store'])->name('referrals.index');
         Route::get('visits/{visit}/referrals/source', [ReferralController::class, 'source'])->middleware(['permission:referrals.issue.own', 'sensitive.no-store', 'throttle:20,1'])->name('referrals.source');
         Route::post('visits/{visit}/referrals/preview', [ReferralController::class, 'preview'])->middleware(['permission:referrals.issue.own', 'sensitive.no-store', 'throttle:20,1'])->name('referrals.preview');
@@ -1363,6 +1396,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('inventory/purchase-orders/{purchaseOrder}/cancel', [InventoryOperationsController::class, 'cancelPurchaseOrder'])->middleware(['permission:inventory.purchase_orders.create.organisation,inventory.purchase_orders.approve.organisation', 'throttle:20,1'])->name('inventory.purchase-orders.cancel');
         Route::post('inventory/purchase-orders/{purchaseOrder}/close', [InventoryOperationsController::class, 'closePurchaseOrder'])->middleware(['permission:inventory.purchase_orders.approve.organisation', 'throttle:20,1'])->name('inventory.purchase-orders.close');
         Route::post('inventory/purchase-orders/{purchaseOrder}/short-close', [InventoryOperationsController::class, 'shortClosePurchaseOrder'])->middleware(['permission:inventory.purchase_orders.approve.organisation', 'throttle:20,1'])->name('inventory.purchase-orders.short-close');
+        Route::post('inventory/purchase-orders/{purchaseOrder}/arrivals', [InventoryOperationsController::class, 'recordDeliveryArrival'])->whereUuid('purchaseOrder')->middleware(['permission:inventory.deliveries.record.branch', 'throttle:30,1'])->name('inventory.purchase-orders.arrivals.store');
         Route::post('inventory/purchase-orders/{purchaseOrder}/receipts', [InventoryOperationsController::class, 'receivePurchaseOrder'])->middleware(['permission:inventory.receiving.branch', 'throttle:30,1'])->name('inventory.purchase-orders.receipts.store');
         Route::get('inventory/receipt-photos/{photo}', [InventoryOperationsController::class, 'receiptPhoto'])->whereUuid('photo')->middleware(['same-origin.open', 'sensitive.no-store', 'throttle:60,1'])->name('inventory.receipt-photos.show');
         Route::post('inventory/purchase-orders/{purchaseOrder}/receiving-reviews', [InventoryOperationsController::class, 'requestReceivingReview'])->middleware(['permission:inventory.receiving.branch', 'throttle:30,1'])->name('inventory.receiving.reviews.store');
