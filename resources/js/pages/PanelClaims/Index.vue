@@ -761,7 +761,6 @@ const visitTypeLabel = (value: string) =>
                             v-model="draft.from"
                             @change="go({ claims_page: null })"
                             class="w-40"
-                            :echo="false"
                         />
                     </span>
                     <span class="flex items-center gap-1.5">
@@ -775,7 +774,6 @@ const visitTypeLabel = (value: string) =>
                             v-model="draft.to"
                             @change="go({ claims_page: null })"
                             class="w-40"
-                            :echo="false"
                         />
                     </span>
                 </template>
@@ -1193,13 +1191,11 @@ const visitTypeLabel = (value: string) =>
                                 v-model="draft.visitFrom"
                                 aria-label="Visit date from"
                                 class="w-40"
-                                :echo="false"
                             />
                             <DateField
                                 v-model="draft.visitTo"
                                 aria-label="Visit date to"
                                 class="w-40"
-                                :echo="false"
                             />
                         </span>
                     </label>
@@ -1210,13 +1206,11 @@ const visitTypeLabel = (value: string) =>
                                 v-model="draft.dueFrom"
                                 aria-label="Due date from"
                                 class="w-40"
-                                :echo="false"
                             />
                             <DateField
                                 v-model="draft.dueTo"
                                 aria-label="Due date to"
                                 class="w-40"
-                                :echo="false"
                             />
                         </span>
                     </label>
@@ -1342,7 +1336,6 @@ const visitTypeLabel = (value: string) =>
                                 :min="minSubmittedDate || undefined"
                                 :max="work.branch.today"
                                 class="mt-1 w-44"
-                                :echo="false"
                             />
                         </label>
                         <label

@@ -123,11 +123,11 @@ test('STK-60: the reminder shows in info tone with one outline link on Inventory
     );
 
     assert.match(inventory, /v-if="storeDay\?\.reminder"/);
-    // On Inventory itself the button opens the Transfers section and the request form in the panel; My day links to it.
+    // Menu 2 (15 Dec 2026): the button opens the request form on Transfer stock; My day links there too.
     assert.match(inventory, /@click="startStoreRequest"/);
     assert.match(
         inventory,
-        /section\.value = 'transfers';\s+void nextTick\(\(\) => operationsPanel\.value\?\.openStoreRequest\(\)\);/,
+        /router\.visit\('\/inventory\/transfers#store-request'\)/,
     );
     assert.match(panel, /defineExpose\(\{ openStoreRequest \}\);/);
     assert.match(myDay, /v-if="storeReminder"/);

@@ -190,7 +190,8 @@ final class DispensaryReturnsLocationTest extends VisitTestCase
         $f = $this->fx()->received('10.000');
         $supervisor = $this->fx()->actor('ca_supervisor');
         $this->actingAs($supervisor)->post(route('inventory-references.locations.store'), ['branch_id' => $this->branch->id, 'code' => 'SYN-RET-HTTP', 'name' => 'Synthetic returns shelf', 'type' => 'dispensary_returns'])
-            ->assertRedirect(route('inventory.index'))->assertSessionHasNoErrors();
+            // Menu 8 (owner, 15 Dec 2026): the setup steps live on the Setup page.
+            ->assertRedirect(route('inventory.setup'))->assertSessionHasNoErrors();
         $returns = InventoryLocation::query()->where('code', 'SYN-RET-HTTP')->sole();
         $this->assertSame([InventoryLocation::TYPE_DISPENSARY_RETURNS, $this->branch->id], [$returns->type, $returns->branch_id]);
         $this->actingAs($supervisor)->post(route('inventory-references.locations.store'), ['code' => 'SYN-RET-NOBRANCH', 'name' => 'Shared returns', 'type' => 'dispensary_returns'])

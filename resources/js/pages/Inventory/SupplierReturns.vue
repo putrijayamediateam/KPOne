@@ -3,7 +3,6 @@ import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { Info, ScanBarcode } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
-import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import ScanInput from '@/components/inventory/ScanInput.vue';
 import { Button } from '@/components/ui/button';
@@ -551,11 +550,8 @@ watch(
             title="Purchasing"
             :description="returns.branchName"
         >
-            <template #actions>
-                <InventoryHubLinks current="purchasing" />
-            </template>
         </PageHeader>
-        <InventoryHubTabs hub="purchasing" current="returns" />
+        <InventoryHubTabs hub="purchasing" current="suppliers" sub="returns" />
         <section
             class="rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
             aria-label="Supplier returns at a glance"

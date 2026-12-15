@@ -10,7 +10,6 @@ import {
     watch,
 } from 'vue';
 import InputError from '@/components/InputError.vue';
-import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -263,11 +262,7 @@ const labelError = (index: number) =>
     <main
         class="flex w-full flex-col gap-4 px-4 py-4 text-sm sm:px-6 lg:px-8 lg:py-6"
     >
-        <PageHeader class="text-base" title="Catalogue">
-            <template #actions>
-                <InventoryHubLinks current="catalogue" />
-            </template>
-        </PageHeader>
+        <PageHeader class="text-base" title="Catalogue"> </PageHeader>
         <InventoryHubTabs hub="catalogue" current="options" />
         <section class="flex min-w-0 flex-col gap-4">
             <div

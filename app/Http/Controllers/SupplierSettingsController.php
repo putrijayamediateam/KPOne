@@ -47,15 +47,18 @@ class SupplierSettingsController extends Controller
 
     public function update(Request $request, InventorySupplier $supplier, SupplierSettingsService $service): RedirectResponse
     {
+        // Menu 3 (15 Dec 2026): the credit limit is set from Purchasing's Suppliers list, which gets the person back there.
+        $back = $request->input('from') === 'purchasing' ? 'inventory.suppliers' : 'supplier-settings.index';
         try {
             $service->update($this->actor($request), $supplier, $request->all());
         } catch (ValidationException $e) {
-            throw $e->redirectTo(route('supplier-settings.index'));
+            throw $e->redirectTo(route($back));
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Payment terms saved.']);
+        $fields = is_array($request->input('fields')) ? array_keys($request->input('fields')) : [];
+        Inertia::flash('toast', ['type' => 'success', 'message' => $fields === ['credit_limit_sen'] ? 'Credit limit saved.' : 'Payment terms saved.']);
 
-        return to_route('supplier-settings.index');
+        return to_route($back);
     }
 
     private function actor(Request $request): User

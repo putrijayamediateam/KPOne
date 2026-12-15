@@ -13,7 +13,6 @@ import type { PanelPriceLine } from '@/components/catalogue/PanelPricesReadOnly.
 import PanelPriceValue from '@/components/catalogue/PanelPriceValue.vue';
 import SupplierPicker from '@/components/catalogue/SupplierPicker.vue';
 import InputError from '@/components/InputError.vue';
-import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -562,7 +561,6 @@ const toggleDescription = computed(() => {
             description="Create and manage the organisation Medicine catalogue."
         >
             <template #actions>
-                <InventoryHubLinks current="catalogue" />
                 <CatalogueAddMenu current="medicine" @add="openCreate" />
             </template>
         </PageHeader>

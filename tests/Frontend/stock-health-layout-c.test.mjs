@@ -12,13 +12,14 @@ const page = readFileSync(
 const flat = page.replace(/\s+/g, ' ');
 
 // Page 45 (owner pick C, 8 Dec 2026).
-test('Stock health is a tab of the Stock hub with the hub links in the header', () => {
+test('Stock health is a tab of the Sales & cost hub with the hub links in the header', () => {
+    // Menu 6 (owner, 15 Dec 2026): Stock value, Medicine sales and Not moving moved to the Sales & cost hub.
     assert.match(
         flat,
-        /<PageHeader title="Stock" :description="health\.branchName">/,
+        /<PageHeader title="Sales & cost" :description="health\.branchName">/,
     );
-    assert.match(flat, /<InventoryHubLinks current="stock" \/>/);
-    assert.match(flat, /<InventoryHubTabs hub="stock" current="health" \/>/);
+    assert.doesNotMatch(flat, /<InventoryHubLinks/);
+    assert.match(flat, /<InventoryHubTabs hub="sales" current="health" \/>/);
     assert.doesNotMatch(page, /BackLink|>Related</);
 });
 

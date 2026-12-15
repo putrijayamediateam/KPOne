@@ -636,11 +636,11 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                 <div class="flex flex-wrap items-end gap-2.5">
                     <label
                         class="grid min-w-0 flex-[1_1_150px] gap-1 text-[12px] font-medium text-muted-foreground max-sm:flex-[1_1_100%]"
-                        >From<DateField v-model="draft.from" :echo="false"
+                        >From<DateField v-model="draft.from"
                     /></label>
                     <label
                         class="grid min-w-0 flex-[1_1_150px] gap-1 text-[12px] font-medium text-muted-foreground max-sm:flex-[1_1_100%]"
-                        >To<DateField v-model="draft.to" :echo="false"
+                        >To<DateField v-model="draft.to"
                     /></label>
                     <MultiSelectFilterChip
                         v-if="options?.methods"

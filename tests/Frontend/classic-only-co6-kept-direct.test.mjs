@@ -56,11 +56,12 @@ test('Classic Inventory home keeps its route, query keys, tab and filter navigat
             "'inventory.controlled_register.view.branch'",
         ),
     );
+    // Menu 7 (owner, 15 Dec 2026): on Activity the same filters stay on /inventory/activity.
     assert.match(
         flat,
-        /router\.get\( '\/inventory', \{ tab: props\.inventory\.tab,/,
+        /router\.get\( onActivity\.value \? '\/inventory\/activity' : '\/inventory', \{ tab: onActivity\.value \? undefined : props\.inventory\.tab,/,
     );
-    const query = flat.slice(flat.indexOf("router.get( '/inventory',"));
+    const query = flat.slice(flat.indexOf('router.get( onActivity.value'));
     let at = 0;
 
     for (const key of [
@@ -82,16 +83,12 @@ test('Classic Inventory home keeps its route, query keys, tab and filter navigat
     }
 
     assert.ok(flat.includes('preserveState: true, replace: true,'));
-    assert.ok(
-        home.includes(
-            'const changeTab = (tab: string) => visit({ tab, page: 1 });',
-        ),
-    );
+    // Menu 8 (owner, 15 Dec 2026): the section pills are gone, so the page no longer changes tab itself.
+    assert.doesNotMatch(home, /changeTab/);
     assert.ok(home.includes('const applyFilters = () => visit({ page: 1 });'));
-    assert.equal(
-        (home.match(/formatInventoryHoldLabel\(/g) ?? []).length >= 2,
-        true,
-    );
+    // STK-66b (owner, 15 Dec 2026): one stock table, so the hold label rule lives in one function the table calls.
+    assert.equal((home.match(/formatInventoryHoldLabel\(/g) ?? []).length, 1);
+    assert.match(home, /:hold-label="holdLabel"/);
 });
 
 test('Classic Inventory pages keep their routes', () => {

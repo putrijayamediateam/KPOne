@@ -3,7 +3,6 @@ import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { Info, Search } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
-import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import {
@@ -146,9 +145,6 @@ watch(
             title="Stock"
             :description="holds.branchName"
         >
-            <template #actions>
-                <InventoryHubLinks current="stock" />
-            </template>
         </PageHeader>
         <InventoryHubTabs hub="stock" current="review" sub="holds" />
 

@@ -22,24 +22,24 @@ use Illuminate\Support\Str;
  */
 class NAV01ExplicitRedirectsTest extends ClinicalTestCase
 {
-    public function test_store_item_redirects_to_inventory_index_on_success_and_on_a_duplicate_code(): void
+    public function test_store_item_redirects_to_setup_on_success_and_on_a_duplicate_code(): void
     {
         $supervisor = $this->actor('ca_supervisor');
         $this->selectBranch($supervisor);
 
         $this->post(route('inventory-references.items.store'), ['code' => 'NAV-ITEM', 'generic_name' => 'Synthetic item'])
-            ->assertRedirect(route('inventory.index'));
+            ->assertRedirect(route('inventory.setup'));
         $this->assertDatabaseHas('inventory_items', ['code' => 'NAV-ITEM']);
 
         // A duplicate code fails inside the domain service (after the request's
         // own validation already passed), and must land back on the same page
         // with the error visible, not on whatever page url()->previous() picks.
         $response = $this->post(route('inventory-references.items.store'), ['code' => 'NAV-ITEM', 'generic_name' => 'Synthetic duplicate']);
-        $response->assertRedirect(route('inventory.index'));
+        $response->assertRedirect(route('inventory.setup'));
         $response->assertSessionHasErrors('code');
     }
 
-    public function test_store_item_redirects_to_inventory_index_on_a_form_request_validation_failure(): void
+    public function test_store_item_redirects_to_setup_on_a_form_request_validation_failure(): void
     {
         $supervisor = $this->actor('ca_supervisor');
         $this->selectBranch($supervisor);
@@ -48,12 +48,12 @@ class NAV01ExplicitRedirectsTest extends ClinicalTestCase
         // rules, before the controller method (or the domain service) runs at
         // all - a different failure stage from the test above.
         $response = $this->post(route('inventory-references.items.store'), ['code' => 'NAV-BLANK']);
-        $response->assertRedirect(route('inventory.index'));
+        $response->assertRedirect(route('inventory.setup'));
         $response->assertSessionHasErrors('generic_name');
         $this->assertDatabaseMissing('inventory_items', ['code' => 'NAV-BLANK']);
     }
 
-    public function test_store_sku_redirects_to_inventory_index(): void
+    public function test_store_sku_redirects_to_setup(): void
     {
         $supervisor = $this->actor('ca_supervisor');
         $this->selectBranch($supervisor);
@@ -62,20 +62,20 @@ class NAV01ExplicitRedirectsTest extends ClinicalTestCase
         $this->post(route('inventory-references.skus.store'), [
             'inventory_item_public_id' => $item->public_id, 'sku_code' => 'NAV-SKU', 'pack_size' => '1',
             'purchase_unit' => 'box', 'stock_unit' => 'tablet', 'dispensing_unit' => 'tablet', 'unit_conversion' => '1',
-        ])->assertRedirect(route('inventory.index'));
+        ])->assertRedirect(route('inventory.setup'));
     }
 
-    public function test_store_location_redirects_to_inventory_index(): void
+    public function test_store_location_redirects_to_setup(): void
     {
         $supervisor = $this->actor('ca_supervisor');
         $this->selectBranch($supervisor);
 
         $this->post(route('inventory-references.locations.store'), [
             'branch_id' => $this->branch->id, 'code' => 'NAV-LOC', 'name' => 'Synthetic location', 'type' => 'branch_store',
-        ])->assertRedirect(route('inventory.index'));
+        ])->assertRedirect(route('inventory.setup'));
     }
 
-    public function test_store_batch_redirects_to_inventory_index(): void
+    public function test_store_batch_redirects_to_setup(): void
     {
         $supervisor = $this->actor('ca_supervisor');
         $this->selectBranch($supervisor);
@@ -88,10 +88,10 @@ class NAV01ExplicitRedirectsTest extends ClinicalTestCase
 
         $this->post(route('inventory-references.batches.store'), [
             'inventory_sku_public_id' => $sku->public_id, 'batch_number' => 'NAV-BATCH', 'expiry_date' => now()->addYear()->toDateString(),
-        ])->assertRedirect(route('inventory.index'));
+        ])->assertRedirect(route('inventory.setup'));
     }
 
-    public function test_store_mapping_redirects_to_inventory_index(): void
+    public function test_store_mapping_redirects_to_setup(): void
     {
         $supervisor = $this->actor('ca_supervisor');
         $this->selectBranch($supervisor);
@@ -108,10 +108,10 @@ class NAV01ExplicitRedirectsTest extends ClinicalTestCase
 
         $this->post(route('inventory-references.mappings.store'), [
             'medicine_public_id' => $medicine->public_id, 'inventory_sku_public_id' => $sku->public_id,
-        ])->assertRedirect(route('inventory.index'));
+        ])->assertRedirect(route('inventory.setup'));
     }
 
-    public function test_opening_balance_redirects_to_inventory_index(): void
+    public function test_opening_balance_redirects_to_setup(): void
     {
         $supervisor = $this->actor('ca_supervisor');
         $this->selectBranch($supervisor);
@@ -123,7 +123,7 @@ class NAV01ExplicitRedirectsTest extends ClinicalTestCase
             'sku_public_id' => $fixture['sku']->public_id,
             'batch_public_id' => $fixture['batch']->public_id,
             'quantity' => '5.000',
-        ])->assertRedirect(route('inventory.index'));
+        ])->assertRedirect(route('inventory.setup'));
     }
 
     public function test_transfer_redirects_to_inventory_index(): void

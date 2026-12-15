@@ -3,7 +3,6 @@ import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { Info, Lock, Search } from '@lucide/vue';
 import { ref } from 'vue';
 import InputError from '@/components/InputError.vue';
-import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import PackConversionBlock from '@/components/inventory/PackConversionBlock.vue';
 import type { PackConversion } from '@/components/inventory/PackConversionBlock.vue';
@@ -293,9 +292,6 @@ const errorFor = (field: string) =>
             title="Stock"
             :description="skus.branchName"
         >
-            <template #actions>
-                <InventoryHubLinks current="stock" />
-            </template>
         </PageHeader>
         <InventoryHubTabs hub="stock" current="skus" />
 

@@ -11,7 +11,8 @@ const hubs = read('resources/js/lib/inventory-hubs.ts');
 const tabs = read('resources/js/components/inventory/InventoryHubTabs.vue');
 const stock = hubs.slice(
     hubs.indexOf('stock: {'),
-    hubs.indexOf('purchasing: {'),
+    // Menu 2 (15 Dec 2026): Stock movement now follows the Stock hub.
+    hubs.indexOf('movement: {'),
 );
 
 test('the Stock row has four main tabs in order, then the More tabs', () => {
@@ -20,17 +21,15 @@ test('the Stock row has four main tabs in order, then the More tabs', () => {
         'Stock',
         'Live stock',
         'Masterlist',
-        'Expiry and batches',
+        // Inventory rebuild, Menu 1 (owner, 15 Dec 2026): the prototype's name for this tab.
+        'Batch & expiry',
         'Batch holds',
-        'Not moving',
-        'Counts',
-        'Write-offs',
+        // Menu 6 (owner, 15 Dec 2026): Not moving, Stock value and Medicine sales moved to Sales & cost.
+        // Menu 5 (owner, 15 Dec 2026): Counts and Write-offs moved to Stock control.
+        // Menu 8 (owner, 15 Dec 2026): Readiness moved to Setup.
         'Treatment usage',
-        'Stock value',
-        'Medicine sales',
-        'Readiness',
     ]);
-    assert.equal([...stock.matchAll(/more: true/g)].length, 6);
+    assert.equal([...stock.matchAll(/more: true/g)].length, 1);
     assert.match(
         stock,
         /key: 'holds',[\s\S]{0,120}href: '\/inventory\/batch-holds',\s+anyOf: VIEW,\s+under: 'review'/,
