@@ -6,7 +6,7 @@ export type InventoryHub = 'stock' | 'purchasing' | 'safety' | 'catalogue';
 
 /**
  * STK-66 (owner pick A, 15 Dec 2026): `more` tabs sit behind the More menu; an `under` tab is a second-row pill of the
- * tab it names (Batch holds under Expiry and batches), whose `subLabel` names it in that second row.
+ * tab it names (Batch holds under Batch & expiry), whose `subLabel` names it in that second row.
  */
 export type InventoryHubTab = {
     key: string;
@@ -41,7 +41,7 @@ const HUBS: Record<
             },
             {
                 key: 'review',
-                label: 'Expiry and batches',
+                label: 'Batch & expiry',
                 subLabel: 'Expiry review',
                 href: '/inventory/stock-review',
                 anyOf: VIEW,
@@ -246,18 +246,4 @@ export function inventoryHubTabs(
             under,
             subLabel,
         }));
-}
-
-/** The other hubs this person may open, each linked to its first tab they may open. */
-export function otherInventoryHubs(
-    current: InventoryHub,
-    permissions: readonly string[],
-): Array<{ hub: InventoryHub; label: string; href: string }> {
-    return (Object.keys(HUBS) as InventoryHub[]).flatMap((hub) => {
-        const first = inventoryHubTabs(hub, permissions)[0];
-
-        return hub === current || first === undefined
-            ? []
-            : [{ hub, label: HUBS[hub].label, href: first.href }];
-    });
 }

@@ -3,7 +3,6 @@ import { Head, router, usePage } from '@inertiajs/vue3';
 import { Info } from '@lucide/vue';
 import { computed, nextTick, reactive, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
-import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import ReceiptPhotoLinks from '@/components/inventory/ReceiptPhotoLinks.vue';
 import { Button } from '@/components/ui/button';
@@ -719,7 +718,6 @@ const decisionError = computed(() =>
             :description="invoices.branchName"
         >
             <template #actions>
-                <InventoryHubLinks current="purchasing" />
                 <template v-if="invoices.can.record">
                     <Button
                         v-if="!recordOpen"

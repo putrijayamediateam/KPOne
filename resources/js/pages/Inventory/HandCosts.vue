@@ -2,7 +2,6 @@
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { Info, Search, TriangleAlert } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
-import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -308,11 +307,7 @@ watch(
     <main
         class="flex w-full flex-col gap-4 px-4 py-4 text-sm sm:px-6 lg:px-8 lg:py-6"
     >
-        <PageHeader class="text-base" title="Purchasing">
-            <template #actions>
-                <InventoryHubLinks current="purchasing" />
-            </template>
-        </PageHeader>
+        <PageHeader class="text-base" title="Purchasing"> </PageHeader>
         <InventoryHubTabs hub="purchasing" current="costs" />
 
         <section

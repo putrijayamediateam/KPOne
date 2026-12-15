@@ -221,6 +221,7 @@ final class PermissionCatalogue
             'inventory.valuation.view.organisation',
             'inventory.pack_conversions.verify.organisation',
             'inventory.medicine_sales.view.organisation',
+            'inventory.stock.all_branches.view.organisation',
             'inventory.differences.report.branch',
             'inventory.stock_reviews.manage.branch',
             'inventory.view.branch',
@@ -634,6 +635,12 @@ final class PermissionCatalogue
         }
         foreach (['finance_officer', 'store_admin', 'director'] as $holder) {
             $roles[$holder][] = 'inventory.cost.check.organisation';
+        }
+
+        // Inventory rebuild, Menu 1 (owner, 15 Dec 2026): stock at every branch and the central store, read only. A CA,
+        // CA Supervisor and Branch Manager see only their own branch (the Medical Assistant follows the CA).
+        foreach (['director', 'finance_officer', 'store_admin', 'account_assistant', 'administrator'] as $holder) {
+            $roles[$holder][] = 'inventory.stock.all_branches.view.organisation';
         }
 
         // STK-19 (owner decision 2026-11-11, "agree all"): a Finance Officer approves purchase orders as well as the

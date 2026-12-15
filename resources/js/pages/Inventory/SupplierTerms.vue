@@ -3,7 +3,6 @@ import { Head, router, useForm } from '@inertiajs/vue3';
 import { Info } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
-import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import InventorySearchSelect from '@/components/inventory/InventorySearchSelect.vue';
 import { Button } from '@/components/ui/button';
@@ -227,7 +226,6 @@ const submitEdit = (row: Row) => {
             :description="terms.branchName"
         >
             <template #actions>
-                <InventoryHubLinks current="purchasing" />
                 <Button
                     v-if="terms.canManage"
                     type="button"

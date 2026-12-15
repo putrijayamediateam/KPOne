@@ -91,7 +91,12 @@ final class InventoryOperationsDirectoryService
                 'receiveTransfers' => $actor->can(StockRequestService::RECEIVE_PERMISSION),
                 'resolveTransferDifferences' => $actor->can(StockRequestService::RESOLVE_PERMISSION),
                 'stocktake' => false,
+                // STK-66b: the stock list's Count button shows only to people who can count.
+                'count' => $actor->can(InventoryControlService::STOCKTAKE_PERMISSION),
                 'adjust' => false,
+                // Inventory rebuild, Menu 1: the Live stock row's Update stock menu shows only what the person may do.
+                'writeOff' => $actor->can(InventoryControlService::ADJUST_PERMISSION),
+                'recordUsage' => $actor->can(TreatmentUsageService::RECORD),
                 'manageReorder' => $actor->can(InventoryControlService::REORDER_PERMISSION),
                 // STK-48: estimated cost is cost, so the order form shows its cost fields only with cost view.
                 'viewCost' => $actor->can(SupplierTermsService::COST_PERMISSION),

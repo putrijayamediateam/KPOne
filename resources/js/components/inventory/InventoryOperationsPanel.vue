@@ -536,12 +536,25 @@ const scrollToId = (id: string) =>
     void nextTick(() => document.getElementById(id)?.scrollIntoView());
 
 // STK-60: "Start a store request" (the reminder) opens the request form, with the store chosen when there is exactly one.
-const openStoreRequest = () => {
+// Live stock's Move (STK-66b) opens the form with that medicine on the first empty line.
+const pickedSkus = ref<Array<{ value: string; label: string }>>([]);
+const openStoreRequest = (sku?: { value: string; label: string }) => {
     if (!props.operations.permissions.createRequests) {
         return;
     }
 
     requestFormOpen.value = true;
+
+    if (sku) {
+        if (!skuOptions.value.some((option) => option.value === sku.value)) {
+            pickedSkus.value = [...pickedSkus.value, sku];
+        }
+
+        const line =
+            stockRequest.lines.find((row) => row.sku === '') ??
+            stockRequest.lines[stockRequest.lines.push(blankLine()) - 1];
+        line.sku = sku.value;
+    }
 
     if (
         props.storeDay?.storeLocationPublicIds.length === 1 &&
@@ -761,12 +774,13 @@ const locationOptions = computed(() =>
         label: `${item.name} · ${item.type}`,
     })),
 );
-const skuOptions = computed(() =>
-    props.operations.skus.map((item) => ({
+const skuOptions = computed(() => [
+    ...props.operations.skus.map((item) => ({
         value: item.publicId,
         label: `${item.code} · ${item.name}`,
     })),
-);
+    ...pickedSkus.value,
+]);
 const batchOptions = (sku?: string) =>
     props.operations.batches
         .filter((item) => !sku || item.skuPublicId === sku)
@@ -2503,84 +2517,12 @@ const saveReorder = () =>
             </section>
         </div>
 
+        <!-- STK-66b (owner, 15 Dec 2026): the old read-only Stocktake and Manual adjustment history boxes are gone;
+             counts and write-offs live on their own Stock pages. -->
         <div
-            v-show="
-                shows('receive') &&
-                (receiveTab === 'received' || receiveTab === 'reorder')
-            "
+            v-show="shows('receive') && receiveTab === 'reorder'"
             class="grid gap-4 lg:grid-cols-2"
         >
-            <section
-                v-show="receiveTab === 'received'"
-                class="space-y-3 rounded-xl border bg-card p-4"
-            >
-                <h3 class="font-semibold">Stocktake</h3>
-                <p class="text-sm text-muted-foreground">
-                    Legacy stocktake and manual adjustment are read-only. Use
-                    the governed workflow.
-                </p>
-                <div class="flex flex-wrap gap-2">
-                    <a
-                        class="inline-flex min-h-11 items-center underline"
-                        href="/inventory/counts"
-                        >Stock count (governed)</a
-                    >
-                    <a
-                        class="inline-flex min-h-11 items-center underline"
-                        href="/inventory/writeoffs"
-                        >Write-off (governed)</a
-                    >
-                </div>
-                <article
-                    v-for="row in operations.stocktakes"
-                    :key="row.publicId"
-                    class="space-y-2 rounded-xl border bg-card-quiet p-3"
-                >
-                    <div class="flex justify-between">
-                        <span class="font-mono text-xs">{{ row.number }}</span
-                        ><StatusBadge :status="row.status" />
-                    </div>
-                    <div
-                        v-for="line in row.lines"
-                        :key="line.publicId"
-                        class="text-xs break-words"
-                    >
-                        {{ line.sku }} / {{ line.batch }} · Expected
-                        {{ line.expectedQuantity }} · Counted
-                        {{ line.physicalQuantity ?? 'Not recorded' }} · Variance
-                        {{ line.varianceQuantity ?? 'Not recorded' }}
-                    </div>
-                </article>
-            </section>
-
-            <section
-                v-show="receiveTab === 'received'"
-                class="space-y-3 rounded-xl border bg-card p-4"
-            >
-                <h3 class="font-semibold">Manual adjustment</h3>
-                <p class="text-sm text-muted-foreground">
-                    Read-only legacy history. New changes require governed
-                    approval.
-                </p>
-                <article
-                    v-for="row in operations.adjustments"
-                    :key="row.publicId"
-                    class="space-y-1 rounded-xl border bg-card-quiet p-3 text-sm break-words"
-                >
-                    <p>{{ row.sku }} / {{ row.batch }} · {{ row.location }}</p>
-                    <p>
-                        {{ row.direction }} {{ row.quantity }} ·
-                        {{ row.reasonCode }} · {{ row.postedAt }}
-                    </p>
-                </article>
-                <p
-                    v-if="operations.adjustments.length === 0"
-                    class="text-sm text-muted-foreground"
-                >
-                    No legacy adjustments.
-                </p>
-            </section>
-
             <section
                 v-show="receiveTab === 'reorder'"
                 class="grid gap-x-6 gap-y-3 rounded-[26px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04] lg:col-span-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"

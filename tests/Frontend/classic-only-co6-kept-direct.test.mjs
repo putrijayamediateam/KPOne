@@ -88,10 +88,9 @@ test('Classic Inventory home keeps its route, query keys, tab and filter navigat
         ),
     );
     assert.ok(home.includes('const applyFilters = () => visit({ page: 1 });'));
-    assert.equal(
-        (home.match(/formatInventoryHoldLabel\(/g) ?? []).length >= 2,
-        true,
-    );
+    // STK-66b (owner, 15 Dec 2026): one stock table, so the hold label rule lives in one function the table calls.
+    assert.equal((home.match(/formatInventoryHoldLabel\(/g) ?? []).length, 1);
+    assert.match(home, /:hold-label="holdLabel"/);
 });
 
 test('Classic Inventory pages keep their routes', () => {

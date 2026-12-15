@@ -181,7 +181,7 @@ test('catalogue filters have connected labels and the lists follow the list widt
             source,
             /<InventoryHubTabs hub="catalogue" current="(medicine|service)" \/>/,
         );
-        assert.match(source, /<InventoryHubLinks current="catalogue" \/>/);
+        assert.doesNotMatch(source, /<InventoryHubLinks/);
     }
 });
 

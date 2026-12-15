@@ -2,7 +2,6 @@
 import { Head, router } from '@inertiajs/vue3';
 import { Info, Search } from '@lucide/vue';
 import { computed, ref } from 'vue';
-import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
@@ -54,6 +53,8 @@ const props = defineProps<{
         page: number;
         lastPage: number;
         total: number;
+        // STK-66b: only people who can count see the Count button.
+        canCount?: boolean;
     };
 }>();
 
@@ -125,9 +126,6 @@ const plural = (count: number, one: string, many: string) =>
     <main class="flex w-full flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
         <!-- Page 45 (owner pick C, 8 Dec 2026; groups as tabs, pick B 9 Dec): a tab of the Stock hub; the blue card holds the groups and the period. -->
         <PageHeader title="Stock" :description="health.branchName">
-            <template #actions>
-                <InventoryHubLinks current="stock" />
-            </template>
         </PageHeader>
         <InventoryHubTabs hub="stock" current="health" />
 
@@ -412,6 +410,7 @@ const plural = (count: number, one: string, many: string) =>
                             data-testid="stock-health-actions"
                         >
                             <ActionLink
+                                v-if="health.canCount"
                                 :href="`/inventory/counts?q=${encodeURIComponent(row.skuCode)}`"
                                 variant="outline"
                                 class="min-h-11 rounded-full lg:min-h-8"

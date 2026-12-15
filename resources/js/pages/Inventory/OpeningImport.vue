@@ -4,7 +4,6 @@ import { Info } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import FileChooseButton from '@/components/catalogue/FileChooseButton.vue';
 import InputError from '@/components/InputError.vue';
-import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
@@ -182,9 +181,6 @@ const record = () => {
             title="Catalogue"
             :description="props.import.branchName"
         >
-            <template #actions>
-                <InventoryHubLinks current="catalogue" />
-            </template>
         </PageHeader>
         <InventoryHubTabs hub="catalogue" current="opening" />
 

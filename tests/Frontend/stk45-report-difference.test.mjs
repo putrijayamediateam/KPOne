@@ -89,10 +89,16 @@ test('STK-45: My reports is a closed disclosure with its count, an empty line an
 
 test('STK-45: Inventory shows the menu, the Count open chip and My reports only for P10 holders', () => {
     const ui = read('resources/js/pages/Inventory/Index.vue');
+    // STK-66b (owner, 15 Dec 2026): the menu sits on each batch row of the Live stock table.
+    const live = read('resources/js/components/inventory/LiveStockTable.vue');
     assert.match(ui, /<MyDifferenceReports\s+v-if="\s*canReport/);
-    assert.match(ui, /<th v-if="canReport"/);
-    assert.match(ui, /<DifferenceRowMenu\s+v-if="row\.difference"/);
-    assert.match(ui, /label="Count open"/);
+    assert.match(ui, /:can="\{\s*report: canReport,/);
+    assert.match(live, /<th\s+v-if="can\.report"/);
+    assert.match(live, /<DifferenceRowMenu\s+v-if="row\.difference"/);
+    assert.match(
+        live,
+        /row\.difference\s*\?\.openCount\s*"[\s\S]{0,200}label="Count open"/,
+    );
     assert.match(ui, /return-to="inventory"/);
     assert.match(ui, /reportTrigger\?\.focus\(\)/);
     // The Inventory page still makes no direct writes (i1b): the sheet posts on its own.

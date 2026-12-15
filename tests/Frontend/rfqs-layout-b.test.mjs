@@ -8,11 +8,13 @@ const page = readFileSync(
 );
 
 // Page 62 (owner pick B, 9 Dec 2026).
-test('Start a quote round sits in the Purchasing header after the hub links', () => {
+// STK-66b (owner, 15 Dec 2026): the hub link row is gone, so the button is the header's own action.
+test('Start a quote round sits in the Purchasing header actions', () => {
     assert.match(
         page,
-        /<InventoryHubLinks current="purchasing" \/>\s*<Button[\s\S]{0,200}data-testid="rfq-start"/,
+        /<PageHeader title="Purchasing"[^>]*>\s*<template #actions>\s*<Button[\s\S]{0,200}data-testid="rfq-start"/,
     );
+    assert.doesNotMatch(page, /<InventoryHubLinks/);
     assert.match(page, /<InventoryHubTabs hub="purchasing" current="rfqs" \/>/);
 });
 

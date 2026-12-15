@@ -3,7 +3,6 @@ import { Head, router } from '@inertiajs/vue3';
 import { ChevronDown, Info, Search } from '@lucide/vue';
 import { computed, reactive, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
-import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -278,9 +277,6 @@ const generalError = computed(
     >
         <!-- Page 49 (owner pick C, 8 Dec 2026): the Other branches tab of the Purchasing hub. -->
         <PageHeader title="Purchasing" :description="suggestions.branchName">
-            <template #actions>
-                <InventoryHubLinks current="purchasing" />
-            </template>
         </PageHeader>
         <InventoryHubTabs hub="purchasing" current="replenishment" />
 

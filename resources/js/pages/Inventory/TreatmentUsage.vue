@@ -3,7 +3,6 @@ import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { Info, Search } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
-import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import ScanInput from '@/components/inventory/ScanInput.vue';
 import { ActionLink } from '@/components/ui/action-link';
@@ -273,9 +272,6 @@ function openStock(event: MouseEvent, row: StockRow) {
             title="Stock"
             :description="usage.branchName"
         >
-            <template #actions>
-                <InventoryHubLinks current="stock" />
-            </template>
         </PageHeader>
         <InventoryHubTabs hub="stock" current="usage" />
 

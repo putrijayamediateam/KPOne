@@ -13,7 +13,7 @@ const page = readFileSync(
 // Page 48 (owner pick C, 8 Dec 2026).
 test('Reorder suggestions is the Reorder tab of the Purchasing hub', () => {
     assert.match(page, /<PageHeader title="Purchasing"/);
-    assert.match(page, /<InventoryHubLinks current="purchasing" \/>/);
+    assert.doesNotMatch(page, /<InventoryHubLinks/);
     assert.match(
         page,
         /<InventoryHubTabs hub="purchasing" current="reorder" \/>/,

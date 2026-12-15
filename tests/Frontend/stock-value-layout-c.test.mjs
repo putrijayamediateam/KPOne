@@ -14,7 +14,7 @@ const flat = page.replace(/\s+/g, ' ');
 // Page 47 (owner pick C, 8 Dec 2026).
 test('Stock value is a tab of the Stock hub; the Related card is gone', () => {
     assert.match(flat, /<PageHeader title="Stock"/);
-    assert.match(flat, /<InventoryHubLinks current="stock" \/>/);
+    assert.doesNotMatch(flat, /<InventoryHubLinks/);
     assert.match(flat, /<InventoryHubTabs hub="stock" current="value" \/>/);
     assert.doesNotMatch(page, /relatedLinks|valuation-related|>Related</);
 });

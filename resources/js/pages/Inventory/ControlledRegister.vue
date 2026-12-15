@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
-import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { PageHeader } from '@/components/ui/page-header';
@@ -74,9 +73,6 @@ const statusTone = (row: Row) =>
             title="Safety"
             :description="register.branchName"
         >
-            <template #actions>
-                <InventoryHubLinks current="safety" />
-            </template>
         </PageHeader>
         <InventoryHubTabs hub="safety" current="register" />
         <section

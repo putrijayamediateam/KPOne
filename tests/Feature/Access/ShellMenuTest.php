@@ -108,7 +108,10 @@ class ShellMenuTest extends VisitTestCase
         $store = $this->actor('store_admin');
         $this->selectBranch($store);
         $inventory = collect(app(ShellMenu::class)->for($store))->firstWhere('key', 'inventory');
-        $this->assertSame(['Stock', 'Purchasing', 'Safety', 'Catalogue'], array_column($inventory['sections'], 'title'));
+        // STK-66b (owner, 15 Dec 2026): the SKU list (Masterlist) is a Stock tab, so a Store Admin, whose only Catalogue
+        // page was the SKU list, reaches it from the Stock hub tabs and has no Catalogue row.
+        $this->assertSame(['Stock', 'Purchasing', 'Safety'], array_column($inventory['sections'], 'title'));
+        $this->assertSame(['/inventory'], array_column($inventory['sections'][0]['links'], 'href'));
         $this->assertContains('/inventory/rfqs', $inventory['sections'][1]['match']);
 
         $director = $this->actor('director');

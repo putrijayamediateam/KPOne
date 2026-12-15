@@ -47,7 +47,10 @@ test('Inventory is an executable permission-backed navigation destination', () =
 });
 
 test('Inventory workspace exposes three read-only operational views and filters', () => {
-    const page = read('resources/js/pages/Inventory/Index.vue');
+    // STK-66b (owner, 15 Dec 2026): the stock and batch columns are drawn by the Live stock table the page uses.
+    const page =
+        read('resources/js/pages/Inventory/Index.vue') +
+        read('resources/js/components/inventory/LiveStockTable.vue');
 
     for (const label of [
         // Page 44 (owner pick C, 8 Dec 2026): sentence case, and the stock list says Medicine.

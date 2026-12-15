@@ -17,7 +17,7 @@ test('Stock health is a tab of the Stock hub with the hub links in the header', 
         flat,
         /<PageHeader title="Stock" :description="health\.branchName">/,
     );
-    assert.match(flat, /<InventoryHubLinks current="stock" \/>/);
+    assert.doesNotMatch(flat, /<InventoryHubLinks/);
     assert.match(flat, /<InventoryHubTabs hub="stock" current="health" \/>/);
     assert.doesNotMatch(page, /BackLink|>Related</);
 });

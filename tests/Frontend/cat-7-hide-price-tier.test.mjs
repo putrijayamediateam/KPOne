@@ -27,7 +27,7 @@ test('Prescribing Options and Suppliers are Catalogue hub tabs with no Price tie
             source,
             new RegExp(`<InventoryHubTabs hub="catalogue" current="${key}" />`),
         );
-        assert.match(source, /<InventoryHubLinks current="catalogue" \/>/);
+        assert.doesNotMatch(source, /<InventoryHubLinks/);
         assert.doesNotMatch(source, /Price tier/);
         assert.doesNotMatch(
             source,

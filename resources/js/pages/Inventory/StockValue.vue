@@ -2,7 +2,6 @@
 import { Head, router, usePage } from '@inertiajs/vue3';
 import { ChevronDown, Info, TriangleAlert } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
-import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import ReportNav from '@/components/reports/ReportNav.vue';
 import { Button } from '@/components/ui/button';
@@ -447,11 +446,7 @@ const lossHelp: Record<string, string> = {
             <ReportNav />
         </template>
         <template v-else>
-            <PageHeader title="Stock" :description="headerLine">
-                <template #actions>
-                    <InventoryHubLinks current="stock" />
-                </template>
-            </PageHeader>
+            <PageHeader title="Stock" :description="headerLine"> </PageHeader>
             <InventoryHubTabs hub="stock" current="value" />
         </template>
 

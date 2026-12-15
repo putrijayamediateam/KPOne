@@ -42,10 +42,10 @@ final class ShellMenu
             ['Panel setup', ['/checkout-settings', '/panel-price-changes']],
         ]],
         'inventory' => ['Inventory', 'package', [
-            ['Stock', ['/inventory']],
+            ['Stock', ['/inventory', '/inventory/skus', '/inventory/batch-holds']],
             ['Purchasing', ['/inventory/purchase-requests']],
-            ['Safety', ['/inventory/batch-holds']],
-            ['Catalogue', ['/medicines', '/clinical-services', '/inventory-services-settings/medicine-details', '/inventory-services-settings/suppliers', '/inventory/skus']],
+            ['Safety', ['/inventory/recalls']],
+            ['Catalogue', ['/medicines', '/clinical-services', '/inventory-services-settings/medicine-details', '/inventory-services-settings/suppliers']],
             ['Prices', ['/pricing', '/pricing/price-check']],
         ]],
         'hr' => ['HR', 'users', [
@@ -76,8 +76,9 @@ final class ShellMenu
     /** Inventory hub pages that are not menu rows, so the open hub still lights on them (the pages of inventory-hubs.ts). */
     private const INVENTORY_MATCH = [
         'Purchasing' => ['/inventory/purchase-requests', '/inventory/reorder-suggestions', '/inventory/rfqs', '/inventory/branch-replenishment', '/inventory/central-store', '/inventory/supplier-invoices', '/inventory/supplier-returns', '/inventory/supplier-terms', '/inventory/hand-costs'],
-        'Safety' => ['/inventory/batch-holds', '/inventory/recalls', '/inventory/controlled-register'],
-        'Catalogue' => ['/inventory/skus', '/inventory/opening-import', '/catalogue/packages'],
+        // STK-66b: the SKU list (Masterlist) and Batch holds are Stock tabs, so they light Stock through its own /inventory link.
+        'Safety' => ['/inventory/recalls', '/inventory/controlled-register'],
+        'Catalogue' => ['/inventory/opening-import', '/catalogue/packages'],
     ];
 
     public function __construct(private ClinicManagementNavigation $management, private BranchAccessService $branches) {}
@@ -107,11 +108,10 @@ final class ShellMenu
         if ($actor->can('visits.view.branch') && $actor->can('billing.view.branch')) {
             $links[] = ['title' => 'Awaiting billing', 'href' => route('registration.index', ['tab' => 'billing'], absolute: false)];
         }
-        // The Purchasing and Safety hubs and the SKU list open with the stock view (inventory-hubs.ts: the same check as Stock).
+        // The Purchasing and Safety hubs open with the stock view (inventory-hubs.ts: the same check as Stock).
         if ($this->branches->activeBranch($actor) !== null && $actor->can('inventory.view.branch')) {
             $links[] = ['title' => 'Purchase requests', 'href' => '/inventory/purchase-requests'];
-            $links[] = ['title' => 'Batch holds', 'href' => '/inventory/batch-holds'];
-            $links[] = ['title' => 'SKUs', 'href' => '/inventory/skus'];
+            $links[] = ['title' => 'Recalls', 'href' => '/inventory/recalls'];
         }
 
         /** @var array<string, array<string, list<array{title: string, href: string}>>> $placed */

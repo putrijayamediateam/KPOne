@@ -20,7 +20,8 @@ test('the Stock row has four main tabs in order, then the More tabs', () => {
         'Stock',
         'Live stock',
         'Masterlist',
-        'Expiry and batches',
+        // Inventory rebuild, Menu 1 (owner, 15 Dec 2026): the prototype's name for this tab.
+        'Batch & expiry',
         'Batch holds',
         'Not moving',
         'Counts',

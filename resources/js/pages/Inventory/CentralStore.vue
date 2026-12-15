@@ -3,7 +3,6 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { Info, Search } from '@lucide/vue';
 import { computed, reactive, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
-import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -234,11 +233,7 @@ const saveDay = () =>
     <Head title="Central store" />
     <main class="flex w-full flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
         <!-- Page 50 (owner pick C, 8 Dec 2026): the Central store tab of the Purchasing hub. -->
-        <PageHeader title="Purchasing">
-            <template #actions>
-                <InventoryHubLinks current="purchasing" />
-            </template>
-        </PageHeader>
+        <PageHeader title="Purchasing"> </PageHeader>
         <InventoryHubTabs hub="purchasing" current="central" />
 
         <!-- Page 50 (owner pick B, 9 Dec 2026): one slim blue card holds the request day, this week per branch, the

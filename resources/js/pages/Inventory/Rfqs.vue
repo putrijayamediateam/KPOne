@@ -3,7 +3,6 @@ import { Head, router } from '@inertiajs/vue3';
 import { Info } from '@lucide/vue';
 import { computed, reactive, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
-import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import InventorySearchSelect from '@/components/inventory/InventorySearchSelect.vue';
 import { ActionLink } from '@/components/ui/action-link';
@@ -212,7 +211,6 @@ const submitStart = () => {
     <main class="flex w-full flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
         <PageHeader title="Purchasing" :description="rfqs.branchName">
             <template #actions>
-                <InventoryHubLinks current="purchasing" />
                 <Button
                     v-if="rfqs.can.start"
                     type="button"

@@ -18,6 +18,7 @@ use App\Domain\Organisation\Inventory\Models\InventoryLocation;
 use App\Domain\Organisation\Inventory\Models\InventorySku;
 use App\Domain\Organisation\Inventory\Models\MedicineCatalogueInventorySku;
 use App\Domain\Organisation\Inventory\Models\StockMovement;
+use App\Domain\Organisation\Inventory\Services\InventoryControlService;
 use App\Domain\Organisation\Inventory\Services\InventoryMovementService;
 use App\Domain\Organisation\Inventory\Services\InventoryReferenceAdministrationService;
 use App\Domain\Organisation\Inventory\Services\ProcurementService;
@@ -368,8 +369,10 @@ class InventoryDirectoryTest extends ClinicalTestCase
 
         $movementCount = DB::table('stock_movements')->count();
         $this->selectBranch($supervisor);
+        // Menu 1 (15 Dec 2026): days of stock = 990 on hand over 10 used in 30 days (one third a day) = 2,970 days.
         $this->get(route('inventory.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->where('inventory.data.0.quantity', '990'));
+            ->where('inventory.data.0.quantity', '990')
+            ->where('inventory.groups.0.byPlace.b'.$this->branch->id.'.daysLeft', 2970));
         $this->get(route('inventory.index', ['tab' => 'movements', 'movement_type' => 'dispense']))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->has('inventory.data', 1)
             ->where('inventory.data.0.typeLabel', 'Dispense')
@@ -383,6 +386,53 @@ class InventoryDirectoryTest extends ClinicalTestCase
             'quantity' => 990,
         ]);
         $this->assertSame($movementCount, DB::table('stock_movements')->count());
+    }
+
+    public function test_stock_by_location_shows_other_branches_only_to_holders_of_the_all_branches_permission(): void
+    {
+        // Inventory rebuild, Menu 1 (owner, 15 Dec 2026): a CA, CA Supervisor and Branch Manager see their own branch only.
+        $supervisor = $this->actor('ca_supervisor');
+        $this->selectBranch($supervisor);
+        $fixture = $this->inventoryFixture($supervisor, 'PLACE', 'Synthetic Place Medicine');
+        app(InventoryMovementService::class)->openingBalance($supervisor, $this->openingAttributes($fixture, '100.000'));
+        $other = Branch::query()->where('organisation_id', $this->organisation->id)->where('code', 'SUNGAI_BESI')->firstOrFail();
+        $otherSupervisor = $this->actor('ca_supervisor', $other);
+        $this->selectBranch($otherSupervisor, $other);
+        $otherLocation = app(InventoryReferenceAdministrationService::class)->createLocation($otherSupervisor, $other, null, [
+            'code' => 'PLACE-SB', 'name' => 'Synthetic Sungai Besi Dispensary', 'type' => InventoryLocation::TYPE_DISPENSARY,
+        ]);
+        app(InventoryMovementService::class)->openingBalance($otherSupervisor, [
+            'expected_branch_id' => $other->id, 'location_public_id' => $otherLocation->public_id,
+            'sku_public_id' => $fixture['sku']->public_id, 'batch_public_id' => $fixture['batch']->public_id, 'quantity' => '40.000',
+        ]);
+
+        $levels = app(InventoryControlService::class);
+        $levels->setReorderLevel($otherSupervisor, ['expected_branch_id' => $other->id, 'location_public_id' => $otherLocation->public_id,
+            'sku_public_id' => $fixture['sku']->public_id, 'reorder_level' => '30', 'max_level' => '35', 'expected_lock_version' => null, 'idempotency_key' => (string) Str::uuid()]);
+        $this->selectBranch($supervisor);
+        $levels->setReorderLevel($supervisor, ['expected_branch_id' => $this->branch->id, 'location_public_id' => $fixture['location']->public_id,
+            'sku_public_id' => $fixture['sku']->public_id, 'reorder_level' => '80', 'max_level' => null, 'expected_lock_version' => null, 'idempotency_key' => (string) Str::uuid()]);
+
+        foreach (['ca_supervisor', 'ca', 'branch_manager', 'medical_assistant'] as $role) {
+            $viewer = $role === 'ca_supervisor' ? $supervisor : $this->actor($role);
+            $this->selectBranch($viewer);
+            $this->get(route('inventory.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
+                ->has('inventory.places', 1)
+                ->where('inventory.places.0.label', $this->branch->name)
+                ->where('inventory.groups.0.byPlace', ['b'.$this->branch->id => ['quantity' => '100', 'state' => 'soon', 'daysLeft' => null]]));
+        }
+
+        foreach (['director', 'finance_officer', 'store_admin', 'account_assistant', 'administrator'] as $role) {
+            $viewer = $this->actor($role);
+            $this->selectBranch($viewer);
+            $this->get(route('inventory.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
+                ->where('inventory.places.0.key', 'b'.$this->branch->id)
+                ->where('inventory.places', fn ($places): bool => collect($places)->pluck('label')->contains($other->name)
+                    && collect($places)->last()['key'] === 'central')
+                ->where('inventory.groups.0.byPlace.b'.$this->branch->id.'.quantity', '100')
+                ->where('inventory.groups.0.byPlace.b'.$other->id, ['quantity' => '40', 'state' => 'over', 'daysLeft' => null])
+                ->where('inventory.groups.0.byPlace.central', ['quantity' => '0', 'state' => 'out', 'daysLeft' => null]));
+        }
     }
 
     public function test_filters_remain_inside_active_branch_and_no_balance_is_not_fabricated(): void

@@ -54,6 +54,8 @@ final class InventoryDirectoryService
         StockMovement::TYPE_DISPENSARY_RETURN => 'Patient Return',
     ];
 
+    public const ALL_BRANCHES_PERMISSION = 'inventory.stock.all_branches.view.organisation';
+
     public function __construct(private BranchAccessService $branches) {}
 
     /**
@@ -120,19 +122,25 @@ final class InventoryDirectoryService
     }
 
     /** @param array{tab:string,search:?string,location:?string,status:?string,movement_type:?string,date_from:?string,date_to:?string,batch:?string,page:int} $filters
-     * @return array{data:list<array<string, mixed>>,total:int,currentPage:int,lastPage:int}
+     * @return array{data:list<array<string, mixed>>,total:int,currentPage:int,lastPage:int,groups:list<array<string, mixed>>,places:list<array{key:string,label:string,own:bool}>}
      */
     private function stock(User $actor, Branch $branch, array $filters, ?int $locationId): array
     {
         $query = $this->balanceQuery($actor, $branch);
         $localDate = now()->setTimezone($branch->timezone)->toDateString();
         $this->applyCommonFilters($query, $filters, $locationId, $localDate);
-        $results = $query->orderBy('s.sku_code')->orderBy('l.name')->orderBy('batch.expiry_date')->paginate(self::PER_PAGE, page: $filters['page']);
-        $medicineNames = $this->medicineNames($actor, $this->skuIds($results->items()));
+        $this->applyBatchFilter($query, $filters['batch']);
+        // STK-66b (owner pick C, 15 Dec 2026): one row per medicine with its batches inside, so a page is a page of
+        // medicines; `data` keeps one row per batch and location, and `groups` adds each medicine's totals.
+        $results = (clone $query)->reorder()->select('s.id', 's.sku_code')->groupBy('s.id', 's.sku_code')->orderBy('s.sku_code')->paginate(self::PER_PAGE, page: $filters['page']);
+        $pageSkuIds = array_values(array_map(fn (mixed $row): int => (int) ((array) $row)['id'], $results->items()));
+        $rows = $pageSkuIds === [] ? [] : $query->whereIn('s.id', $pageSkuIds)->orderBy('s.sku_code')->orderBy('batch.expiry_date')->orderBy('l.name')->get()->all();
+        $medicineNames = $this->medicineNames($actor, $pageSkuIds);
         // STK-45: Report a difference, for P10 holders only. Returns locations are counted with Stock count directly.
-        $differences = app(DifferenceReportService::class)->forRows($actor, $branch, array_values(array_map(fn (mixed $row): int => (int) ((array) $row)['id'], $results->items())));
+        $differences = app(DifferenceReportService::class)->forRows($actor, $branch, array_values(array_map(fn (mixed $row): int => (int) ((array) $row)['id'], $rows)));
         $data = [];
-        foreach ($results->items() as $row) {
+        $groups = [];
+        foreach ($rows as $row) {
             $values = (array) $row;
             $expiryDate = CarbonImmutable::parse($values['expiry_date'])->toDateString();
             $returned = $values['location_type'] === InventoryLocation::TYPE_DISPENSARY_RETURNS;
@@ -144,15 +152,152 @@ final class InventoryDirectoryService
                 'branch' => $branch->name, 'quantity' => $this->quantity((string) $values['quantity']),
                 'stockUnit' => (string) $values['stock_unit'], 'batchNumber' => (string) $values['batch_number'],
                 'expiryDate' => CarbonImmutable::parse($expiryDate)->format('j M Y'),
+                'expired' => $expiryDate <= $localDate,
+                'receivedDate' => $values['received_at'] ? CarbonImmutable::parse($values['received_at'])->format('j M Y') : null,
                 'active' => (bool) $values['item_active'] && (bool) $values['sku_active'],
                 'available' => $available,
                 'availabilityStatus' => $returned ? 'Patient return' : ($values['hold_reason'] ? 'Held' : ($available ? 'Available' : 'Unavailable')),
                 ...($values['hold_reason'] ? ['holdReason' => $values['hold_reason']] : []),
                 ...(isset($differences[(int) $values['id']]) ? ['difference' => $differences[(int) $values['id']]] : []),
             ];
+            $sku = (string) $values['sku_code'];
+            $group = $groups[$sku] ?? ['skuCode' => $sku, 'skuPublicId' => (string) $values['sku_public_id'], 'itemName' => $this->itemName($values),
+                'medicineName' => $medicineNames[(int) $values['inventory_sku_id']] ?? null, 'stockUnit' => (string) $values['stock_unit'],
+                '_milli' => 0, 'batchCount' => 0, 'earliestExpiry' => null, 'expired' => false, '_expiry' => null];
+            // Returned stock is never usable, so it stays out of the medicine's total (its own row still shows it).
+            if (! $returned) {
+                $group['_milli'] += (int) round((float) $values['quantity'] * 1000); // quantities hold 3 decimals
+            }
+            $group['batchCount']++;
+            if ((float) $values['quantity'] > 0 && ($group['_expiry'] === null || $expiryDate < $group['_expiry'])) {
+                $group['_expiry'] = $expiryDate;
+                $group['earliestExpiry'] = CarbonImmutable::parse($expiryDate)->format('j M Y');
+                $group['expired'] = $expiryDate <= $localDate;
+            }
+            $groups[$sku] = $group;
+        }
+        $groups = array_values(array_map(function (array $group): array {
+            $group['quantity'] = $this->quantity(number_format($group['_milli'] / 1000, 3, '.', ''));
+            unset($group['_expiry'], $group['_milli']);
+
+            return $group;
+        }, $groups));
+
+        $places = $this->places($actor, $branch);
+        $onHand = $this->onHandByPlace($actor, $branch, $pageSkuIds, array_column($places, 'key'));
+        foreach ($groups as $index => $group) {
+            $groups[$index]['byPlace'] = $onHand[$group['skuCode']] ?? [];
         }
 
-        return $this->page($results, $data);
+        return [...$this->page($results, $data), 'groups' => $groups, 'places' => $places];
+    }
+
+    /**
+     * Inventory rebuild, Menu 1 (owner, 15 Dec 2026): stock by location. The active branch comes first; holders of
+     * the all-branches permission also see every other active branch and the central store (locations with no branch).
+     *
+     * @return list<array{key:string,label:string,own:bool}>
+     */
+    private function places(User $actor, Branch $branch): array
+    {
+        $places = [['key' => 'b'.$branch->id, 'label' => $branch->name, 'own' => true]];
+        if (! $actor->can(self::ALL_BRANCHES_PERMISSION)) {
+            return $places;
+        }
+        $others = DB::table('branches')->where('organisation_id', $actor->organisation_id)->where('is_active', true)
+            ->where('id', '<>', $branch->id)->orderBy('name')->get(['id', 'name']);
+        foreach ($others as $other) {
+            $places[] = ['key' => 'b'.$other->id, 'label' => (string) $other->name, 'own' => false];
+        }
+        $places[] = ['key' => 'central', 'label' => 'Central store', 'own' => false];
+
+        return $places;
+    }
+
+    /**
+     * On-hand quantity per SKU code and place, with a risk state from the place's reorder and maximum levels (owner,
+     * 15 Dec 2026, option B in colour): out, low (at or below reorder), soon (up to 1.5 times reorder), over (above the
+     * maximum), ok, or none when no reorder level is set. Returned stock (never usable) is left out. `daysLeft` (Menu 1,
+     * 15 Dec 2026) is on hand over the place's average daily use, the same 30-day rate as Reorder suggestions; null with
+     * no use in that window.
+     *
+     * @param  list<int>  $skuIds
+     * @param  list<string>  $keys
+     * @return array<string, array<string, array{quantity:string,state:string,daysLeft:?int}>>
+     */
+    private function onHandByPlace(User $actor, Branch $branch, array $skuIds, array $keys): array
+    {
+        if ($skuIds === []) {
+            return [];
+        }
+        $branchIds = array_map(fn (string $key): int => (int) substr($key, 1), array_filter($keys, fn (string $key): bool => $key !== 'central'));
+        $places = fn (Builder $query) => $query->where('l.organisation_id', $actor->organisation_id)
+            ->where('l.type', '<>', InventoryLocation::TYPE_DISPENSARY_RETURNS)
+            ->where(fn (Builder $place) => $place->whereIn('l.branch_id', $branchIds)
+                ->when(in_array('central', $keys, true), fn (Builder $central) => $central->orWhereNull('l.branch_id')));
+        $stock = DB::table('inventory_stock_balances as balance')
+            ->join('inventory_locations as l', fn ($join) => $join->on('l.id', '=', 'balance.inventory_location_id')->on('l.organisation_id', '=', 'balance.organisation_id'))
+            ->where('balance.organisation_id', $actor->organisation_id)->whereIn('balance.inventory_sku_id', $skuIds)
+            ->tap($places)->groupBy('balance.inventory_sku_id', 'l.branch_id')
+            ->get(['balance.inventory_sku_id as sku_id', 'l.branch_id', DB::raw('SUM(balance.quantity) as quantity')]);
+        $levels = DB::table('inventory_reorder_levels as level')
+            ->join('inventory_locations as l', fn ($join) => $join->on('l.id', '=', 'level.inventory_location_id')->on('l.organisation_id', '=', 'level.organisation_id'))
+            ->where('level.organisation_id', $actor->organisation_id)->whereIn('level.inventory_sku_id', $skuIds)
+            ->tap($places)->groupBy('level.inventory_sku_id', 'l.branch_id')
+            ->get(['level.inventory_sku_id as sku_id', 'l.branch_id', DB::raw('SUM(level.reorder_level) as reorder'), DB::raw('SUM(level.max_level) as maximum'), DB::raw('COUNT(level.max_level) as with_max'), DB::raw('COUNT(*) as levels')]);
+        $key = fn (\stdClass $row): string => $row->sku_id.'|'.($row->branch_id === null ? 'central' : 'b'.$row->branch_id);
+        $quantities = [];
+        foreach ($stock as $row) {
+            $quantities[$key($row)] = (float) $row->quantity;
+        }
+        $limits = [];
+        foreach ($levels as $row) {
+            $limits[$key($row)] = ['reorder' => (float) $row->reorder, 'max' => (int) $row->with_max === (int) $row->levels ? (float) $row->maximum : null];
+        }
+        $codes = DB::table('inventory_skus')->where('organisation_id', $actor->organisation_id)->whereIn('id', $skuIds)->pluck('sku_code', 'id');
+        $placeOf = DB::table('inventory_locations as l')->tap($places)->pluck('l.branch_id', 'l.id')
+            ->map(fn (mixed $branchId): string => $branchId === null ? 'central' : 'b'.$branchId)->all();
+        [$usedByLocation] = app(ReorderSuggestionService::class)->used((int) $actor->organisation_id, $branch->timezone, array_map('intval', array_keys($placeOf)), $skuIds);
+        $used = [];
+        foreach ($usedByLocation as $locationSku => $milli) {
+            [$locationId, $skuId] = explode(':', $locationSku);
+            $used[$skuId.'|'.$placeOf[(int) $locationId]] = ($used[$skuId.'|'.$placeOf[(int) $locationId]] ?? 0) + $milli;
+        }
+        $onHand = [];
+        foreach ($skuIds as $skuId) {
+            foreach ($keys as $place) {
+                $quantity = $quantities[$skuId.'|'.$place] ?? 0.0;
+                $limit = $limits[$skuId.'|'.$place] ?? null;
+                $onHand[(string) $codes[$skuId]][$place] = [
+                    'quantity' => $this->quantity(number_format($quantity, 3, '.', '')),
+                    'state' => $this->placeState($quantity, $limit),
+                    'daysLeft' => isset($used[$skuId.'|'.$place]) && $used[$skuId.'|'.$place] > 0
+                        ? (int) floor($quantity * 1000 / ($used[$skuId.'|'.$place] / ReorderSuggestionService::LOOK_BACK_DAYS)) : null,
+                ];
+            }
+        }
+
+        return $onHand;
+    }
+
+    /** @param array{reorder:float,max:?float}|null $limit */
+    private function placeState(float $quantity, ?array $limit): string
+    {
+        return match (true) {
+            $quantity <= 0 => 'out',
+            $limit === null || $limit['reorder'] <= 0 => $limit !== null && $limit['max'] !== null && $quantity > $limit['max'] ? 'over' : 'none',
+            $quantity <= $limit['reorder'] => 'low',
+            $limit['max'] !== null && $quantity > $limit['max'] => 'over',
+            $quantity <= $limit['reorder'] * 1.5 => 'soon',
+            default => 'ok',
+        };
+    }
+
+    private function applyBatchFilter(Builder $query, ?string $batch): void
+    {
+        if ($batch) {
+            $query->whereRaw('LOWER(batch.batch_number) LIKE ?', ['%'.mb_strtolower($batch).'%']);
+        }
     }
 
     /** @param array{tab:string,search:?string,location:?string,status:?string,movement_type:?string,date_from:?string,date_to:?string,batch:?string,page:int} $filters
@@ -163,9 +308,7 @@ final class InventoryDirectoryService
         $query = $this->balanceQuery($actor, $branch);
         $localDate = now()->setTimezone($branch->timezone)->toDateString();
         $this->applyCommonFilters($query, $filters, $locationId, $localDate);
-        if ($filters['batch']) {
-            $query->whereRaw('LOWER(batch.batch_number) LIKE ?', ['%'.mb_strtolower($filters['batch']).'%']);
-        }
+        $this->applyBatchFilter($query, $filters['batch']);
         $results = $query->orderBy('batch.expiry_date')->orderBy('s.sku_code')->paginate(self::PER_PAGE, page: $filters['page']);
         $medicineNames = $this->medicineNames($actor, $this->skuIds($results->items()));
         $data = [];
@@ -289,7 +432,7 @@ final class InventoryDirectoryService
             ->join('inventory_items as i', fn ($join) => $join->on('i.id', '=', 's.inventory_item_id')->on('i.organisation_id', '=', 'balance.organisation_id'))
             ->joinSub(app(InventoryBatchEligibility::class)->query($actor->organisation_id, $branch), 'batch', fn ($join) => $join->on('batch.id', '=', 'balance.inventory_batch_id')->on('batch.organisation_id', '=', 'balance.organisation_id'))
             ->where('balance.organisation_id', $actor->organisation_id)->where('l.branch_id', $branch->id)
-            ->select(['balance.id', 'balance.quantity', 's.id as inventory_sku_id', 's.sku_code', 's.stock_unit', 's.is_active as sku_active',
+            ->select(['balance.id', 'balance.quantity', 's.id as inventory_sku_id', 's.public_id as sku_public_id', 's.sku_code', 's.stock_unit', 's.is_active as sku_active',
                 'i.generic_name', 'i.brand_name', 'i.strength', 'i.dosage_form', 'i.is_active as item_active',
                 'l.name as location_name', 'l.type as location_type', 'l.is_active as location_active', 'batch.batch_number', 'batch.expiry_date', 'batch.received_at', 'batch.status as batch_status', 'batch.eligibility_reason', 'batch.hold_reason']);
     }

@@ -27,7 +27,7 @@ test('Classic Inventory home keeps its 16 task links in order', () => {
     );
     assert.equal(shared.length, 16);
     assert.match(classic, /<InventoryHubTabs hub="stock" current="list" \/>/);
-    assert.match(classic, /<InventoryHubLinks current="stock" \/>/);
+    assert.doesNotMatch(classic, /<InventoryHubLinks/);
 });
 
 test('Classic Inventory home keeps its props', () => {
@@ -49,6 +49,11 @@ test('Classic Inventory home imports no V2 code', () => {
     );
 });
 
+// STK-66b (owner, 15 Dec 2026): the stock list is the Live stock table, one row per medicine.
 test('Classic Inventory home shows a quantity with its stock unit', () => {
-    assert.match(classic, /\{\{ row\.quantity \}\} \{\{ row\.stockUnit \}\}/);
+    assert.match(classic, /<LiveStockTable/);
+    assert.match(
+        read('resources/js/components/inventory/LiveStockTable.vue'),
+        /\{\{ group\.quantity \}\} \{\{ group\.stockUnit \}\}/,
+    );
 });

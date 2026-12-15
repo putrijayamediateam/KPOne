@@ -3,7 +3,6 @@ import { Head, router } from '@inertiajs/vue3';
 import { Info } from '@lucide/vue';
 import { computed, nextTick, reactive, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
-import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import InventorySearchSelect from '@/components/inventory/InventorySearchSelect.vue';
 import { ActionLink } from '@/components/ui/action-link';
@@ -389,9 +388,6 @@ const choose = (id: string) => {
             title="Safety"
             :description="recalls.branchName"
         >
-            <template #actions>
-                <InventoryHubLinks current="safety" />
-            </template>
         </PageHeader>
         <InventoryHubTabs hub="safety" current="recalls" />
 

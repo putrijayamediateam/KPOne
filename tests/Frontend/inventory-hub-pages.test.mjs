@@ -44,11 +44,8 @@ test('every Stock, Purchasing and Safety tab page has its hub header and tab row
     for (const [hub, names] of Object.entries(hubPages)) {
         for (const name of names) {
             const page = read(name);
-            assert.match(
-                page,
-                new RegExp(`<InventoryHubLinks current="${hub}" />`),
-                name,
-            );
+            // STK-66b (owner, 15 Dec 2026): the side menu carries the hubs; the header's hub link row is gone.
+            assert.doesNotMatch(page, /<InventoryHubLinks/, name);
             assert.match(
                 page,
                 new RegExp(`<InventoryHubTabs[\\s\\S]{0,80}hub="${hub}"`),

@@ -22,15 +22,13 @@ test('the hub tabs copy the Collect and close pills and never scroll up inside t
     assert.doesNotMatch(tabs, /font-semibold/);
 });
 
-test('four hubs, and another hub is linked only when the person may open one of its tabs', () => {
+// STK-66b (owner, 15 Dec 2026): the side menu links the hubs, so the header's other-hub links are gone.
+test('four hubs, and no other-hub links in the page header', () => {
     for (const hub of ['stock', 'purchasing', 'safety', 'catalogue']) {
         assert.match(hubs, new RegExp(`\\b${hub}: \\{`));
     }
 
-    assert.match(
-        hubs,
-        /return hub === current \|\| first === undefined\s+\? \[\]/,
-    );
+    assert.doesNotMatch(hubs, /otherInventoryHubs/);
 });
 
 test('the Stock page: blue card with counts and the main buttons, then section pills', () => {
@@ -48,16 +46,15 @@ test('the Stock page: blue card with counts and the main buttons, then section p
     assert.match(page, /openingHash === '#store-request'/);
 });
 
+// STK-66b (owner, 15 Dec 2026): one Live stock row per medicine; the name truncates with the full item name on hover.
 test('the stock list rows keep long words on one line with the full text on hover', () => {
+    const live = read('resources/js/components/inventory/LiveStockTable.vue');
+    assert.match(page, /<LiveStockTable/);
     assert.match(
-        page,
-        /data-label="Medicine"\s+class="max-w-0 max-lg:max-w-none"/,
+        live,
+        /class="block truncate font-medium"\s+:title="group\.itemName"/,
     );
-    assert.match(
-        page,
-        /class="block truncate font-medium max-lg:whitespace-normal"/,
-    );
-    assert.match(page, /whitespace-nowrap! max-lg:whitespace-normal!/);
+    assert.match(live, /min-w-\[14rem\]/);
     assert.doesNotMatch(page, /<aside/);
     assert.doesNotMatch(page, /Not mapped to Medicine/);
 });
