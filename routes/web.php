@@ -96,6 +96,7 @@ use App\Http\Controllers\PanelClaimPackCopiesController;
 use App\Http\Controllers\PanelClaimsController;
 use App\Http\Controllers\PanelInvoicesController;
 use App\Http\Controllers\PanelMedicineListsController;
+use App\Http\Controllers\PanelMedicineMatchesController;
 use App\Http\Controllers\PanelPaymentCorrectionsController;
 use App\Http\Controllers\PanelPriceChangesController;
 use App\Http\Controllers\PanelRemittancesController;
@@ -853,6 +854,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('panel-medicine-lists/{list}/discard', [PanelMedicineListsController::class, 'discard'])->whereUuid('list')->middleware('throttle:20,1')->name('panel-medicine-lists.discard');
         Route::post('panel-medicine-lists/{list}/approve', [PanelMedicineListsController::class, 'approve'])->whereUuid('list')->middleware(['throttle:20,1', 'approvals.forget'])->name('panel-medicine-lists.approve');
         Route::post('panel-medicine-lists/{list}/reject', [PanelMedicineListsController::class, 'reject'])->whereUuid('list')->middleware(['throttle:20,1', 'approvals.forget'])->name('panel-medicine-lists.reject');
+        // PNL-MED-2: lines of a list grouped for matching; a match is saved by a Panel price proposer only.
+        Route::get('panel-medicine-lists/{list}/match', [PanelMedicineMatchesController::class, 'lines'])->whereUuid('list')->name('panel-medicine-lists.match');
+        Route::post('panel-medicine-lists/{list}/matches', [PanelMedicineMatchesController::class, 'save'])->whereUuid('list')->middleware(['permission:panel.prices.propose.organisation', 'throttle:60,1'])->name('panel-medicine-lists.matches.save');
+        Route::get('panel-medicine-lists/medicines', [PanelMedicineMatchesController::class, 'search'])->middleware(['permission:panel.prices.propose.organisation', 'throttle:60,1'])->name('panel-medicine-lists.medicines');
+    });
+
+    // PNL-MED-2: look one medicine up across every Panel's list in force.
+    Route::middleware(['permission:panel.work.view.branch', 'sensitive.no-store'])->group(function () {
+        Route::get('panel-medicines', [PanelMedicineMatchesController::class, 'lookup'])->middleware('throttle:60,1')->name('panel-medicines.lookup');
     });
 
     Route::middleware(['permission:panel.prices.propose.organisation,panel.prices.approve.organisation', 'sensitive.no-store'])->group(function () {
