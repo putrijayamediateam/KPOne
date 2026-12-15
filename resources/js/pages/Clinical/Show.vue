@@ -62,11 +62,13 @@ import AllergyProblemPanel from '@/pages/Clinical/Partials/AllergyProblemPanel.v
 import ClinicalHistoryPanel from '@/pages/Clinical/Partials/ClinicalHistoryPanel.vue';
 import DispensaryAttentionPanel from '@/pages/Clinical/Partials/DispensaryAttentionPanel.vue';
 import DispensaryCheckPanel from '@/pages/Clinical/Partials/DispensaryCheckPanel.vue';
+import PackageSuggestionsStrip from '@/pages/Clinical/Partials/PackageSuggestionsStrip.vue';
 import TreatmentPlanPanel from '@/pages/Clinical/Partials/TreatmentPlanPanel.vue';
 import type MedicalCertificatesPage from '@/pages/MedicalCertificates/Index.vue';
 import type ReferralsPage from '@/pages/Referrals/Index.vue';
 import type {
     ClinicalEncounterPage,
+    ClinicalPackageSuggestion,
     IrisConsultationSuggestions as IrisSuggestions,
     TreatmentProgress,
 } from '@/types';
@@ -615,6 +617,30 @@ watch(
 const treatmentPlanPanelRef = ref<InstanceType<
     typeof TreatmentPlanPanel
 > | null>(null);
+// PKG-4a: Add package goes through the treatment plan draft, so the doctor saves it with the usual checks.
+const addPackageToPlan = (card: ClinicalPackageSuggestion): string | null => {
+    const panel = treatmentPlanPanelRef.value;
+
+    // null means added; only a missing panel is reported as such.
+    return panel
+        ? panel.addPackage({
+              publicId: card.publicId,
+              name: card.name,
+              medicines: card.medicines,
+              services: card.services,
+          })
+        : 'Open Medicines and services first.';
+};
+const packagesInPlan = computed(() => [
+    ...new Set(
+        [
+            ...props.clinical.treatmentPlan.medicines,
+            ...props.clinical.treatmentPlan.services,
+        ]
+            .map((order) => order.packagePublicId)
+            .filter((id): id is string => id !== null),
+    ),
+]);
 const noteDirty = computed(
     () => form.clinical_note !== (props.clinical.encounter.clinicalNote ?? ''),
 );
@@ -2457,6 +2483,12 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                             aria-label="Medicines and services"
                             class="mt-4"
                         >
+                            <PackageSuggestionsStrip
+                                :suggestions="clinical.packageSuggestions"
+                                :visit-number="clinical.visit.visitNumber"
+                                :in-plan="packagesInPlan"
+                                :add="addPackageToPlan"
+                            />
                             <div data-testid="consultation-treatment-pane">
                                 <TreatmentPlanPanel
                                     ref="treatmentPlanPanelRef"

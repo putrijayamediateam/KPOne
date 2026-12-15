@@ -15,6 +15,9 @@ use App\Domain\Clinical\Models\ClinicalServiceCatalogueItem;
 use App\Domain\Clinical\Models\MedicineCatalogueItem;
 use App\Domain\Clinical\Models\PatientAllergyProfile;
 use App\Domain\Clinical\Models\PatientAllergyRecord;
+use App\Domain\Clinical\Models\TreatmentPlanMedicineOrder;
+use App\Domain\Clinical\Models\TreatmentPlanServiceOrder;
+use App\Domain\Clinical\Packages\CataloguePackage;
 use App\Domain\Organisation\Inventory\Models\InventorySku;
 use App\Domain\Organisation\Inventory\Models\MedicineCatalogueInventorySku;
 use App\Domain\Organisation\Inventory\Services\InventoryAvailabilityService;
@@ -117,7 +120,7 @@ class DispensaryDirectoryService
             $mapping = MedicineCatalogueInventorySku::query()->where('organisation_id', $actor->organisation_id)->where('medicine_catalogue_item_id', $item->medicine_catalogue_item_id)->where('is_active', true)->with('sku')->first();
 
             return ['publicId' => $item->public_id, 'lockVersion' => $item->lock_version, 'name' => $item->medicine_name_snapshot, 'code' => $item->medicine_code_snapshot, 'strength' => $item->strength_snapshot, 'dosageForm' => $item->dosage_form_snapshot, 'unit' => $item->unit_snapshot, 'quantityOrdered' => $item->quantity_ordered, 'quantityDispensed' => $item->quantity_dispensed, 'packsDispensed' => $packs[$item->id]['packs'] ?? null, 'packText' => $packs[$item->id]['text'] ?? null, 'packConversion' => $mapping ? $this->packConversion($actor, $mapping->inventory_sku_id) : null, 'status' => $item->status, 'reason' => $item->reason, 'dosage' => $item->effective('dosage'), 'frequency' => $item->effective('frequency'), 'duration' => $item->effective('duration'), 'route' => $item->effective('route'), 'instruction' => $item->effective('administration_instruction'), 'precaution' => $item->effective('precaution'), 'source' => $item->source, 'changeState' => $item->change_state, 'original' => ['quantity' => $item->quantity_ordered, 'dosage' => $item->dosage, 'frequency' => $item->frequency, 'duration' => $item->duration, 'route' => $item->route, 'instruction' => $item->administration_instruction, 'precaution' => $item->precaution], 'sku' => $mapping ? ['publicId' => $mapping->sku->public_id, 'unit' => $mapping->sku->dispensing_unit] : null, 'availability' => $mapping ? $this->availability->forSku($actor, $mapping->inventory_sku_id, $case->branch_id, dispensaryOnly: true) : [], 'allocations' => $item->allocations->map(fn (DispensaryItemBatchAllocation $a): array => $this->allocationProjection($a))->values()->all(), 'exception' => $item->exceptions->whereIn('status', ['awaiting_acknowledgement', 'acknowledged'])->last()?->only(['public_id', 'status', 'proposed_quantity_dispensed']), 'allergyMatches' => $matches = $this->allergyMatchesFor($activeAllergies, [$item->medicine_name_snapshot, ...($catalogue->get($item->medicine_catalogue_item_id)?->allergyMatchTerms() ?? [])]), 'allergyUnconfirmed' => $this->hasUnconfirmedMatch($item, $activeAllergies, $matches)];
-        })->values(), 'services' => DispensaryServiceLine::query()->where('dispensary_handoff_id', $handoff->id)->orderBy('id')->get()->map(fn (DispensaryServiceLine $line): array => ['publicId' => $line->public_id, 'lockVersion' => $line->lock_version, 'name' => $line->service_name_snapshot, 'code' => $line->service_code_snapshot, 'unit' => $line->unit_snapshot, 'quantityOrdered' => $line->quantity_ordered, 'quantityPerformed' => $line->quantity_performed, 'disposition' => $line->disposition, 'instruction' => $line->effectiveInstruction(), 'source' => $line->source, 'changeState' => $line->change_state, 'original' => ['quantity' => $line->doctor_quantity_performed, 'instruction' => $line->clinical_instruction]])->values(), 'caseType' => $case->case_type, 'otc' => $case->case_type === DispensaryCase::TYPE_OTC ? ['allergyStatement' => $handoff->otc_allergy_statement, 'allergyConfirmed' => $handoff->otc_allergy_confirmed_at !== null] : null, 'can' => ['start' => $actor->can('dispensary.start.branch') && $case->status === DispensaryCase::STATUS_PENDING, 'update' => $actor->can('dispensary.update.branch') && $ownsDispensingCase, 'complete' => $actor->can('dispensary.complete.branch') && $ownsDispensingCase, 'addOtcAllergy' => $case->case_type === DispensaryCase::TYPE_OTC && $actor->can('allergies.record_otc.branch') && $ownsDispensingCase, 'return' => $actor->can('dispensary.return_to_doctor.branch') && $case->case_type !== DispensaryCase::TYPE_OTC && in_array($case->status, [DispensaryCase::STATUS_PENDING, DispensaryCase::STATUS_DISPENSING], true)], 'doctorCheck' => $this->doctorCheck($actor, $case, $branch)];
+        })->values(), 'services' => DispensaryServiceLine::query()->where('dispensary_handoff_id', $handoff->id)->orderBy('id')->get()->map(fn (DispensaryServiceLine $line): array => ['publicId' => $line->public_id, 'lockVersion' => $line->lock_version, 'name' => $line->service_name_snapshot, 'code' => $line->service_code_snapshot, 'unit' => $line->unit_snapshot, 'quantityOrdered' => $line->quantity_ordered, 'quantityPerformed' => $line->quantity_performed, 'disposition' => $line->disposition, 'instruction' => $line->effectiveInstruction(), 'source' => $line->source, 'changeState' => $line->change_state, 'original' => ['quantity' => $line->doctor_quantity_performed, 'instruction' => $line->clinical_instruction]])->values(), 'caseType' => $case->case_type, 'otc' => $case->case_type === DispensaryCase::TYPE_OTC ? ['allergyStatement' => $handoff->otc_allergy_statement, 'allergyConfirmed' => $handoff->otc_allergy_confirmed_at !== null] : null, 'can' => ['start' => $actor->can('dispensary.start.branch') && $case->status === DispensaryCase::STATUS_PENDING, 'update' => $actor->can('dispensary.update.branch') && $ownsDispensingCase, 'complete' => $actor->can('dispensary.complete.branch') && $ownsDispensingCase, 'addOtcAllergy' => $case->case_type === DispensaryCase::TYPE_OTC && $actor->can('allergies.record_otc.branch') && $ownsDispensingCase, 'return' => $actor->can('dispensary.return_to_doctor.branch') && $case->case_type !== DispensaryCase::TYPE_OTC && in_array($case->status, [DispensaryCase::STATUS_PENDING, DispensaryCase::STATUS_DISPENSING], true)], 'doctorCheck' => $this->doctorCheck($actor, $case, $branch), 'packages' => $this->packages($case, $handoff)];
     }
 
     /**
@@ -410,5 +413,33 @@ class DispensaryDirectoryService
             ->get(['public_id', 'code', 'display_name', 'order_unit'])
             ->map(fn (ClinicalServiceCatalogueItem $service): array => ['publicId' => $service->public_id, 'name' => $service->display_name, 'code' => $service->code, 'unit' => $service->order_unit])
             ->values()->all();
+    }
+
+    /**
+     * PKG-4b (owner, 14 Dec 2026): the packages the doctor ordered on a Self-pay visit, with the quantity each line must
+     * reach. A package is all or nothing on the bill, so the CA is told what giving less does.
+     *
+     * @return array<int, array{name: string, items: list<array{publicId: string, kind: string, name: string, quantity: string}>}>
+     */
+    private function packages(DispensaryCase $case, DispensaryHandoff $handoff): array
+    {
+        if ($case->visit->coverage_type !== 'self_pay') {
+            return [];
+        }
+        $medicines = $handoff->items->whereNotNull('treatment_plan_medicine_order_id');
+        $services = DispensaryServiceLine::query()->where('dispensary_handoff_id', $handoff->id)->whereNotNull('treatment_plan_service_order_id')->orderBy('id')->get();
+        $medicineMarks = TreatmentPlanMedicineOrder::query()->whereIn('id', $medicines->pluck('treatment_plan_medicine_order_id'))->whereNotNull('catalogue_package_id')->pluck('catalogue_package_id', 'id');
+        $serviceMarks = TreatmentPlanServiceOrder::query()->whereIn('id', $services->pluck('treatment_plan_service_order_id'))->whereNotNull('catalogue_package_id')->pluck('catalogue_package_id', 'id');
+        $packages = CataloguePackage::query()->where('organisation_id', $case->organisation_id)->where('is_active', true)
+            ->whereIn('id', $medicineMarks->merge($serviceMarks)->unique()->values())->with('items')->orderBy('id')->get();
+
+        return $packages->map(fn (CataloguePackage $package): array => ['name' => $package->display_name, 'items' => [
+            ...$medicines->filter(fn (DispensaryItem $item): bool => $medicineMarks->get($item->treatment_plan_medicine_order_id) === $package->id)
+                ->map(fn (DispensaryItem $item): array => ['publicId' => $item->public_id, 'kind' => 'medicine', 'name' => $item->medicine_name_snapshot,
+                    'quantity' => (string) $package->items->firstWhere('medicine_catalogue_item_id', $item->medicine_catalogue_item_id)?->quantity])->values()->all(),
+            ...$services->filter(fn (DispensaryServiceLine $line): bool => $serviceMarks->get($line->treatment_plan_service_order_id) === $package->id)
+                ->map(fn (DispensaryServiceLine $line): array => ['publicId' => $line->public_id, 'kind' => 'service', 'name' => $line->service_name_snapshot,
+                    'quantity' => (string) $package->items->firstWhere('clinical_service_catalogue_item_id', $line->clinical_service_catalogue_item_id)?->quantity])->values()->all(),
+        ]])->values()->all();
     }
 }
