@@ -23,6 +23,8 @@ type OrderLine = {
     stockUnit: string;
     orderedQuantity: string;
     receivedQuantity: string;
+    // STK-72: the quantity on the delivery orders; null when a receipt did not record it.
+    deliveryNoteQuantity: string | null;
     // STK-65a: this supplier's own name for the item on its invoices.
     supplierInvoiceName: string | null;
 };
@@ -47,6 +49,7 @@ type InvoiceLine = {
     orderedQuantity: string;
     receivedQuantity: string;
     invoicedQuantity: string;
+    deliveryNoteQuantity: string | null;
     invoicedSen?: number;
     expectedSen?: number | null;
     priceBasis?: 'receipt' | 'estimate' | 'none';
@@ -1166,7 +1169,20 @@ const decisionError = computed(() =>
                                                 line.orderedQuantity,
                                                 line.stockUnit,
                                             )
-                                        }}</span
+                                        }}<template
+                                            v-if="
+                                                line.deliveryNoteQuantity !==
+                                                null
+                                            "
+                                        >
+                                            · On the DO
+                                            {{
+                                                quantity(
+                                                    line.deliveryNoteQuantity,
+                                                    line.stockUnit,
+                                                )
+                                            }}</template
+                                        ></span
                                     >
                                 </p>
                                 <label
@@ -1402,6 +1418,13 @@ const decisionError = computed(() =>
                             </p>
                             <p class="text-[13px] tabular-nums">
                                 Ordered {{ trimQuantity(line.orderedQuantity) }}
+                                <template
+                                    v-if="line.deliveryNoteQuantity !== null"
+                                    >· On the DO
+                                    {{
+                                        trimQuantity(line.deliveryNoteQuantity)
+                                    }}
+                                </template>
                                 · Received
                                 {{ trimQuantity(line.receivedQuantity) }} ·
                                 Invoiced
@@ -1485,6 +1508,20 @@ const decisionError = computed(() =>
                                         >
                                         {{
                                             trimQuantity(line.orderedQuantity)
+                                        }}</span
+                                    >
+                                    <span
+                                        class="block"
+                                        data-testid="line-delivery-note"
+                                        ><span class="text-muted-foreground"
+                                            >On the DO</span
+                                        >
+                                        {{
+                                            line.deliveryNoteQuantity === null
+                                                ? 'Not recorded'
+                                                : trimQuantity(
+                                                      line.deliveryNoteQuantity,
+                                                  )
                                         }}</span
                                     >
                                     <span class="block"

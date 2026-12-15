@@ -476,6 +476,13 @@ Source of truth: `app/Domain/Access/PermissionCatalogue.php`. Key ones:
     receipt line; "6 of 10" received in full is not a shortage. The rest is not kept open: the receipt offers "Ask
     for the rest", a new request pre-filled with the shortfall. The audit holds reason codes and counts, never the
     note. No existing assertion changed: no test pinned the old "must match the approved request" rule.
+66. STK-72 delivery order quantity (owner, 16 Dec 2026, after the inventory audit: build the DO column of the prototype's
+    matching table). Each received line may carry the quantity printed on the delivery order ("On the delivery order",
+    optional, on both receiving forms), stored on `inventory_receipt_line_evidence.delivery_note_quantity` (migration
+    `2026_12_16_100400`, nullable, not negative). It is added to the receiving payload only when given, so earlier
+    receipts and reviews keep their hash. Supplier bills show "On the DO" beside ordered, received and invoiced, summed
+    over receipts not reversed, and only when every such receipt recorded it ("Not recorded" otherwise). It changes no
+    stock, match result or approval. No new permission.
 
 ## 7. Open items and known limits
 

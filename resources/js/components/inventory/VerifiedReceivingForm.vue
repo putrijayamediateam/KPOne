@@ -41,6 +41,8 @@ const form = useForm({
         included: true,
         line_public_id: line.publicId,
         physical_quantity: '',
+        // STK-72: the quantity printed on the delivery order; blank when the paper has none.
+        delivery_note_quantity: '',
         short_delivery: false,
         lots: [lot()],
     })),
@@ -98,6 +100,9 @@ const submit = (review: boolean) => {
 
                 return {
                     ...line,
+                    delivery_note_quantity:
+                        String(line.delivery_note_quantity ?? '').trim() ||
+                        null,
                     lots: line.lots.map(({ cost_total_rm, ...lot }) => ({
                         ...lot,
                         // A rejected lot never enters stock, so it carries no cost.
@@ -303,6 +308,14 @@ watch(
                     />Include this order line</label
                 >
                 <template v-if="line.included">
+                    <label class="grid min-w-0 gap-1 text-xs font-medium"
+                        >On the delivery order ({{
+                            row.lines[index].stockUnit
+                        }}, optional)<input
+                            v-model="line.delivery_note_quantity"
+                            inputmode="decimal"
+                            :class="field"
+                    /></label>
                     <label class="grid min-w-0 gap-1 text-xs font-medium"
                         >Physical quantity counted ({{
                             row.lines[index].stockUnit
