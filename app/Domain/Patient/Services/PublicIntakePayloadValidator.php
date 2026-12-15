@@ -33,7 +33,7 @@ class PublicIntakePayloadValidator
      *                                                   A newer configured notice must not rewrite earlier consent
      *                                                   or block an in-flight session. Null uses the configured
      *                                                   version only for standalone validation.
-     * @param  array{requireDateOfBirth:bool,requireNationality:bool,requireEmail:bool,requireAddress:bool,lockVersion:int}|null  $registrationPolicy
+     * @param  array{requireDateOfBirth:bool,requireNationality:bool,requireEmail:bool,requireAddress:bool,requireEmergencyContact:bool,lockVersion:int}|null  $registrationPolicy
      * @return array<string, mixed>
      */
     public function validate(
