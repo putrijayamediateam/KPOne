@@ -8,9 +8,12 @@ const page = read('resources/js/pages/Spaces/Show.vue');
 const css = read('resources/css/space-shell-layout.css');
 const clock = read('resources/js/composables/useClockShortcut.ts');
 
-test('DS-12: the account menu lists the own pages from the server, then My profile, Security and Sign out', () => {
+// NAV-3 (owner, 15 Dec 2026, option A): the own pages are in the side panel, so the menu no longer lists them; it keeps
+// Clock in, Clinic Management, My profile, Security and Sign out. The server list still feeds the approvals count.
+test('DS-12 and NAV-3: the account menu keeps Clock in, then My profile, Security and Sign out, and lists no own pages', () => {
     assert.match(menu, /page\.props\.workspace\?\.accountMenu/);
-    assert.match(menu, /v-for="link in accountMenu\?\.links/);
+    assert.doesNotMatch(menu, /v-for="link in accountMenu\?\.links/);
+    assert.match(menu, /data-test="clock-shortcut-row"/);
     assert.match(menu, /My profile/);
     assert.match(menu, /href="\/settings\/security"/);
     assert.match(menu, /data-test="logout-button"/);
@@ -38,6 +41,12 @@ test('DS-12: the shortcut reads the attendance state and opens the camera dialog
     );
 });
 
-test('DS-12: the own-page rows line up with the icon rows and a phone gets a dim layer behind the open menu', () => {
-    assert.match(menu, /class="pl-10 max-lg:min-h-11"/);
+test('NAV-3: Clock in is the blue pill, the side panel has no Return to workspace and the approvals count still reads the server list', () => {
+    assert.match(menu, /rounded-full bg-primary/);
+    const rail = read('resources/js/components/shell/WorkspaceRail.vue');
+    assert.doesNotMatch(rail, /Return to workspace/);
+    assert.match(
+        read('resources/js/composables/useApprovalCount.ts'),
+        /accountMenu\?\.links\.some/,
+    );
 });

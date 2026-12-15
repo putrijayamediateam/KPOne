@@ -41,7 +41,7 @@ import { useIris } from '@/composables/useIris';
 // department; the open row slides its hubs down, and each hub page carries its own page tabs. It folds to an icon column,
 // and below 1024 px it is a drawer. The menu comes from the server (ShellMenu, built from the permission-filtered Clinic
 // management rows), so a hub shows only for someone who may open its page.
-const props = defineProps<{ context?: 'clinic' | 'admin' }>();
+defineProps<{ context?: 'clinic' | 'admin' }>();
 
 const page = usePage();
 const user = computed(() => page.props.auth.user!);
@@ -334,21 +334,6 @@ const closeDrawer = () => {
                 />
             </div>
             <div class="mx-3 mt-2 space-y-1.5 border-t border-border/60 pt-2">
-                <Button
-                    v-if="
-                        props.context === 'admin' &&
-                        workspace?.canEnterClinic &&
-                        !collapsed
-                    "
-                    as-child
-                    size="sm"
-                    variant="outline"
-                    class="w-full"
-                >
-                    <Link :href="workspace.defaultUrl"
-                        >Return to workspace</Link
-                    >
-                </Button>
                 <WorkspaceBranchSwitcher v-if="!collapsed" />
                 <Tooltip v-else-if="branch">
                     <TooltipTrigger as-child>
@@ -412,7 +397,7 @@ const closeDrawer = () => {
                     <DropdownMenuContent
                         align="start"
                         side="right"
-                        class="w-60 p-1.5"
+                        class="w-64 rounded-[20px] p-2"
                     >
                         <UserMenuContent :user="user" />
                     </DropdownMenuContent>
@@ -537,15 +522,6 @@ const closeDrawer = () => {
                     @open="(key) => (drawerKey = key)"
                     @picked="closeDrawer"
                 />
-                <Link
-                    v-if="
-                        props.context === 'admin' && workspace?.canEnterClinic
-                    "
-                    :href="workspace.defaultUrl"
-                    class="flex min-h-11 items-center rounded-[14px] px-3 text-sm text-link hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    @click="closeDrawer"
-                    >Return to workspace</Link
-                >
             </nav>
         </SheetContent>
     </Sheet>
