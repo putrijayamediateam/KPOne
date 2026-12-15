@@ -895,8 +895,10 @@ defineExpose({
         class="flex min-w-0 flex-col"
         data-testid="consultation-treatment-plan"
     >
-        <div
-            class="max-h-[calc(100dvh-15rem)] min-h-0 flex-1 space-y-4 overflow-y-auto p-1"
+        <!-- UI-P0-2 (audit S-03): read only once the consultation is completed; Reopen stays below. -->
+        <fieldset
+            :disabled="plan.checkout !== null"
+            class="max-h-[calc(100dvh-15rem)] min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto p-1"
         >
             <!-- Page review 20 (owner, 8 Dec 2026, tab layout C): one summary line and a tinted status, no outlined chip. -->
             <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -1544,7 +1546,7 @@ defineExpose({
                     No service or procedure ordered.
                 </p>
             </div>
-        </div>
+        </fieldset>
         <div
             class="sticky bottom-0 z-10 shrink-0 space-y-2 border-t bg-card px-1 pt-3 pb-1"
             data-testid="consultation-treatment-actions"
