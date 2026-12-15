@@ -12,10 +12,10 @@ const page = readFileSync(
 
 // Page 60 (owner pick B, 9 Dec 2026).
 test('Purchase requests keeps the Purchasing hub header and tab row', () => {
-    assert.match(page, /<InventoryHubLinks current="purchasing" \/>/);
+    assert.doesNotMatch(page, /<InventoryHubLinks/);
     assert.match(
         page,
-        /<InventoryHubTabs hub="purchasing" current="requests" \/>/,
+        /<InventoryHubTabs hub="purchasing" current="reorder" sub="requests" \/>/,
     );
 });
 

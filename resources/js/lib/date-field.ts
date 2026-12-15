@@ -527,58 +527,6 @@ export const monthProblem = (
         : rangeSentence(locale, min, max, formatDisplayMonth);
 };
 
-const SHORT_MONTHS = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-];
-const SHORT_MONTHS_MS = [
-    'Jan',
-    'Feb',
-    'Mac',
-    'Apr',
-    'Mei',
-    'Jun',
-    'Jul',
-    'Ogo',
-    'Sep',
-    'Okt',
-    'Nov',
-    'Dis',
-];
-
-/** "10 Nov 2026" for the echo under the box (same idea as the ringgit echo on the limits page). */
-export const formatEchoDate = (
-    iso: string | null | undefined,
-    locale: DateFieldLocale = 'en',
-): string => {
-    const clean = normaliseIso(iso);
-
-    if (!clean) {
-        return '';
-    }
-
-    const names = locale === 'ms' ? SHORT_MONTHS_MS : SHORT_MONTHS;
-
-    return `${Number(clean.slice(8, 10))} ${names[Number(clean.slice(5, 7)) - 1]} ${clean.slice(0, 4)}`;
-};
-
-/** "5:16 PM" for the echo of a date and time. */
-export const formatEchoTime = (time: string | null | undefined): string => {
-    const parts = to12Hour(time);
-
-    return parts ? `${parts.hour}:${parts.minute} ${parts.meridiem}` : '';
-};
-
 /** What is wrong with the typed time, in words; '' when the hour and minute are both usable. */
 export const timeProblem = (
     hour: string,

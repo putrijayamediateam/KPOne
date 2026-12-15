@@ -153,6 +153,8 @@ final class StockHealthService
             'page' => $page,
             'lastPage' => $lastPage,
             'total' => $total,
+            // STK-66b: the Count button shows only to people who can count.
+            'canCount' => $actor->can(InventoryControlService::STOCKTAKE_PERMISSION),
         ];
     }
 

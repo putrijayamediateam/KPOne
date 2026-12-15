@@ -88,7 +88,7 @@ test('action buttons follow server flags and each submission carries a retry key
 
 // Page 44 (owner, 8 Dec 2026): a tab of the Purchasing hub, reached from the Stock page's hub links.
 test('the Inventory page links to supplier returns', () => {
-    assert.match(index, /<InventoryHubLinks current="stock" \/>/);
+    assert.doesNotMatch(index, /<InventoryHubLinks/);
     assert.match(
         read('resources/js/lib/inventory-hubs.ts'),
         /href: '\/inventory\/supplier-returns'/,

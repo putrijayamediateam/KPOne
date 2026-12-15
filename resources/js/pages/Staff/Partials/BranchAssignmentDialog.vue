@@ -182,8 +182,7 @@ const endAssignment = () =>
                 <div class="flex items-end gap-2">
                     <label class="grid flex-1 gap-1 text-xs font-medium"
                         >Access valid through (inclusive)<DateField
-                            v-model="endForm.valid_until"
-                            :echo="false" /></label
+                            v-model="endForm.valid_until" /></label
                     ><Button
                         variant="destructive"
                         size="sm"

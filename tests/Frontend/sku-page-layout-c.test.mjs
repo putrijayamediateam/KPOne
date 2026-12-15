@@ -12,7 +12,7 @@ const page = readFileSync(
 // STK-66 (owner pick A, 15 Dec 2026): SKUs is the Stock hub's Masterlist tab.
 test('the SKUs page uses the Stock hub header and tab row, with no back link', () => {
     assert.match(page, /title="Stock"/);
-    assert.match(page, /<InventoryHubLinks current="stock" \/>/);
+    assert.doesNotMatch(page, /<InventoryHubLinks/);
     assert.match(page, /<InventoryHubTabs hub="stock" current="skus" \/>/);
     assert.doesNotMatch(page, /BackLink/);
 });

@@ -3,7 +3,7 @@ import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { History, Info, Search } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
-import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
+import BackToUpdateStock from '@/components/inventory/BackToUpdateStock.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import ScanInput from '@/components/inventory/ScanInput.vue';
 import {
@@ -551,19 +551,26 @@ const targetColumns =
         :data-mode="stock.mode"
         class="flex w-full flex-col gap-4 px-4 py-4 text-sm sm:px-6 lg:px-8 lg:py-6"
     >
+        <BackToUpdateStock />
         <PageHeader
             class="text-base"
-            title="Stock"
+            title="Stock control"
             :description="stock.branchName"
         >
-            <template #actions>
-                <InventoryHubLinks current="stock" />
-            </template>
         </PageHeader>
         <InventoryHubTabs
-            hub="stock"
+            hub="control"
             :current="stock.mode === 'count' ? 'counts' : 'writeoffs'"
         />
+        <!-- STK-66b: say who can start a count, so a person who can't is not left looking for a form. -->
+        <p
+            v-if="stock.mode === 'count' && !stock.canPropose"
+            class="rounded-2xl bg-muted px-4 py-3 text-[13.5px] text-muted-foreground"
+            data-testid="count-who"
+        >
+            Only a CA Supervisor or Store Admin can start a count. You can
+            follow the counts here.
+        </p>
 
         <!-- Page review 54 (layout C): the views as tiles, search and scanning in a blue hero; one line per row below. -->
         <section

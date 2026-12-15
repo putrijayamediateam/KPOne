@@ -277,14 +277,12 @@ function applyTime() {
                         class="grid min-w-0 flex-[1_1_150px] gap-1 text-[12px] font-medium text-muted-foreground max-sm:flex-[1_1_100%]"
                         >From<DateField
                             v-model="draft.from"
-                            :disabled="busy"
-                            :echo="false" /></label
+                            :disabled="busy" /></label
                     ><label
                         class="grid min-w-0 flex-[1_1_150px] gap-1 text-[12px] font-medium text-muted-foreground max-sm:flex-[1_1_100%]"
                         >To<DateField
                             v-model="draft.to"
-                            :disabled="busy"
-                            :echo="false" /></label
+                            :disabled="busy" /></label
                     ><Button
                         class="min-h-10 rounded-full px-[22px] font-semibold"
                         :disabled="busy"

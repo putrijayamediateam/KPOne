@@ -16,11 +16,12 @@ class InventoryMovementController extends Controller
         try {
             $service->openingBalance($request->user(), $request->validated());
         } catch (ValidationException $exception) {
-            throw $this->stayOnInventory($exception);
+            throw $exception->redirectTo(route('inventory.setup'));
         }
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Opening balance recorded.']);
 
-        return to_route('inventory.index');
+        // Menu 8 (owner, 15 Dec 2026): the starting quantity is a step on the Setup page.
+        return to_route('inventory.setup');
     }
 
     public function transfer(InventoryTransferRequest $request, InventoryMovementService $service): RedirectResponse
