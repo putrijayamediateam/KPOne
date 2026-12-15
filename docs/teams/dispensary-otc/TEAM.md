@@ -114,6 +114,8 @@ coordinator at the owner's request (2026-11-05); the designer was added by owner
 
 **1 Dec 2026 update (coordinator docs refresh).** Merged since 25 Nov: DSP-28 Returns to check history (#1279), DSP-29 and DSP-30 allergy marks and the read-only consultation header (#1285, #1290, #1289), the medicine card on the case page (#1274), the latest-handoff fix for re-sent cases (#1477); Clean Look stage 3 Dispensary pages (#1403, #1406 to #1410, #1412, #1447, #1492, #1500, #1503, #1504, #1508); the 1:1 demo port of the Pharmacy board and Dispensary settings switch (#1526) and the Pharmacy case (#1533). **Owner decisions (29 Nov):** Returns to check and Waiting for doctor's check are hidden from every menu, tile, tab and home link, for everyone; their routes, services, permissions and case-page sections stay (#1516). The Dispensary settings switch confirmation waits until after the live test.
 
+**15 Dec 2026 update (coordinator docs refresh).** Merged 11 to 15 Dec: #1672 DSP-PAY-1, dispense then pay on one page (the bill is built when dispensing completes; the Registration board's Dispensing row opens the case); #1671 LBL-1, the scan messages say "items" instead of "lines"; #1679 PKG-4b, the case page shows what each doctor-added package needs and warns, live, when less is given ("… will not apply … Its items will be billed at their own prices.").
+
 ## 6. Owner decisions already made (never ask again)
 
 1. The doctor's original order is kept unchanged; every CA change is audited (2026-10-09).
