@@ -76,8 +76,20 @@ As built in PNL-MED-1 (migration `2026_12_15_300100`):
   diagnosis code (AIA's by-diagnosis sheets keep the diagnosis on the line, so no separate diagnoses table), price
   limit per unit (sen), maximum quantity, the four PMCare quantity limits, amount limit per claim (sen), a supplement
   flag, and the other columns as read-only JSON for display.
-- Comes in PNL-MED-2: `panel_medicine_matches`, Panel code to catalogue medicine, kept across months, audited. Lines
-  that are not medicines (dressings, devices) are kept in slice 1 and marked there (owner, 15 Dec 2026).
+- As built in PNL-MED-2: `panel_medicine_matches`, one row per Panel and line key, kept across months. The key is the
+  Panel's own code, or the line's name and strength in lower case when the sheet has no code (AIA by diagnosis). A row
+  is either `medicine` (with our catalogue medicine) or `not_medicine` (dressings, devices: owner, 15 Dec 2026, "Keep,
+  mark in slice 2"); a PostgreSQL check keeps the two consistent. A match may be changed (lock_version, audited with ids
+  and the previous choice, never names) but never deleted. Saving the same choice again changes nothing, which is the
+  retry guard. Suggestions are up to three active catalogue medicines whose name holds the first word of the line's
+  generic or product name, the same strength first; a person always confirms. The Match page (from a list's page) has
+  To match, Matched and Not medicines tabs; the lookup (`/panel-medicines`, a Panel claims tab) shows, for our
+  medicines matching the words typed, each Panel's lines and limits from its list in force today, then Panel lines
+  with those words that nobody has matched yet.
+  Design (owner pick C for both, 16 Dec 2026, chosen on the real pages): the Match page has two panes (the Panel's
+  lines on the left, the open line's suggestions, search and Not a medicine on the right; the next line opens after a
+  save) with the dark progress island; the lookup is one table per medicine (Panel, Panel's line, price limit,
+  ordinary quantity, per-claim limit) under a blue summary band, with a row for each Panel with no matched line.
 
 Every save: permission and branch checks, `DB::transaction`, row locks, `lock_version`, an idempotency key on upload and
 approve, and an audit record without file contents. PostgreSQL guards keep approved lists append-only.

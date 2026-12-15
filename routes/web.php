@@ -96,6 +96,7 @@ use App\Http\Controllers\PanelClaimPackCopiesController;
 use App\Http\Controllers\PanelClaimsController;
 use App\Http\Controllers\PanelInvoicesController;
 use App\Http\Controllers\PanelMedicineListsController;
+use App\Http\Controllers\PanelMedicineMatchesController;
 use App\Http\Controllers\PanelPaymentCorrectionsController;
 use App\Http\Controllers\PanelPriceChangesController;
 use App\Http\Controllers\PanelRemittancesController;
@@ -853,6 +854,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('panel-medicine-lists/{list}/discard', [PanelMedicineListsController::class, 'discard'])->whereUuid('list')->middleware('throttle:20,1')->name('panel-medicine-lists.discard');
         Route::post('panel-medicine-lists/{list}/approve', [PanelMedicineListsController::class, 'approve'])->whereUuid('list')->middleware(['throttle:20,1', 'approvals.forget'])->name('panel-medicine-lists.approve');
         Route::post('panel-medicine-lists/{list}/reject', [PanelMedicineListsController::class, 'reject'])->whereUuid('list')->middleware(['throttle:20,1', 'approvals.forget'])->name('panel-medicine-lists.reject');
+        // PNL-MED-2: lines of a list grouped for matching; a match is saved by a Panel price proposer only.
+        Route::get('panel-medicine-lists/{list}/match', [PanelMedicineMatchesController::class, 'lines'])->whereUuid('list')->name('panel-medicine-lists.match');
+        Route::post('panel-medicine-lists/{list}/matches', [PanelMedicineMatchesController::class, 'save'])->whereUuid('list')->middleware(['permission:panel.prices.propose.organisation', 'throttle:60,1'])->name('panel-medicine-lists.matches.save');
+        Route::get('panel-medicine-lists/medicines', [PanelMedicineMatchesController::class, 'search'])->middleware(['permission:panel.prices.propose.organisation', 'throttle:60,1'])->name('panel-medicine-lists.medicines');
+    });
+
+    // PNL-MED-2: look one medicine up across every Panel's list in force.
+    Route::middleware(['permission:panel.work.view.branch', 'sensitive.no-store'])->group(function () {
+        Route::get('panel-medicines', [PanelMedicineMatchesController::class, 'lookup'])->middleware('throttle:60,1')->name('panel-medicines.lookup');
     });
 
     Route::middleware(['permission:panel.prices.propose.organisation,panel.prices.approve.organisation', 'sensitive.no-store'])->group(function () {
@@ -1107,6 +1117,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('inventory/supplier-terms', [SupplierTermsController::class, 'index'])->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.supplier-terms');
         Route::post('inventory/supplier-terms', [SupplierTermsController::class, 'store'])->middleware(['permission:inventory.suppliers.manage.organisation', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.supplier-terms.store');
         Route::put('inventory/supplier-terms/{term}', [SupplierTermsController::class, 'update'])->whereUuid('term')->middleware(['permission:inventory.suppliers.manage.organisation', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.supplier-terms.update');
+        Route::post('inventory/invoice-name-checks/{check}/{decision}', [SupplierTermsController::class, 'resolveName'])->whereUuid('check')->whereIn('decision', ['saved', 'dismissed'])->middleware(['permission:inventory.suppliers.manage.organisation', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.invoice-name-checks.resolve');
         Route::get('inventory/treatment-usage', [TreatmentUsageController::class, 'index'])->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.treatment-usage');
         Route::post('inventory/treatment-usage', [TreatmentUsageController::class, 'store'])->middleware(['permission:inventory.usage.record.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.treatment-usage.store');
         Route::post('inventory/treatment-usage/{treatmentUsage}/reverse', [TreatmentUsageController::class, 'reverse'])->whereNumber('treatmentUsage')->middleware(['permission:inventory.variances.approve.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.treatment-usage.reverse');
@@ -1134,7 +1145,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('inventory/setup', [InventoryController::class, 'setup'])
             ->middleware(['permission:inventory.view.branch', 'permission:inventory.references.manage.organisation'])->name('inventory.setup');
         // CSV downloads, first batch (owner, 15 Dec 2026): Activity and Live stock, with the page's filters.
-        Route::get('inventory/{kind}/download', [InventoryController::class, 'download'])->whereIn('kind', ['activity', 'stock'])
+        Route::get('inventory/{kind}/download', [InventoryController::class, 'download'])->whereIn('kind', ['activity', 'stock', 'stock-value', 'medicine-sales', 'stock-health', 'purchase-orders', 'count-results'])
             ->middleware(['permission:inventory.view.branch', 'sensitive.no-store', 'throttle:10,1'])->name('inventory.download');
         // Inventory rebuild, Menu 2 (owner, 15 Dec 2026): Stock movement's two tabs.
         Route::get('inventory/transfers', [InventoryController::class, 'transfers'])

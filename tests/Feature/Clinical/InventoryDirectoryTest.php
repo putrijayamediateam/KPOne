@@ -54,7 +54,9 @@ class InventoryDirectoryTest extends ClinicalTestCase
         $this->get(route('inventory.index'))->assertOk();
 
         $this->assertContains('inventory.view.branch', PermissionCatalogue::roles()['director']);
-        foreach (['inventory.opening_balance.branch', 'inventory.transfer.branch', 'inventory.transfer.organisation'] as $permission) {
+        // Setup follow-up (owner, 15 Dec 2026): the Director now records opening stock too.
+        $this->assertContains('inventory.opening_balance.branch', PermissionCatalogue::roles()['director']);
+        foreach (['inventory.transfer.branch', 'inventory.transfer.organisation'] as $permission) {
             $this->assertNotContains($permission, PermissionCatalogue::roles()['director']);
         }
     }

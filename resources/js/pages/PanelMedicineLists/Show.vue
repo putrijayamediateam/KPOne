@@ -531,6 +531,21 @@ const tone = (status: Status) =>
                     >
                 </form>
 
+                <a
+                    v-if="uploaded.length > 0"
+                    :href="`/panel-medicine-lists/${list.id}/match`"
+                    class="grid gap-0.5 rounded-2xl bg-card p-4 text-[13px] shadow-card hover:bg-muted/40 dark:ring-1 dark:ring-white/5"
+                    data-testid="match-link"
+                >
+                    <span class="text-base font-semibold"
+                        >Match lines to our medicines</span
+                    >
+                    <span class="text-muted-foreground"
+                        >Each line is matched once and kept for every month.
+                        Lines not matched give no warning.</span
+                    >
+                </a>
+
                 <section
                     class="grid gap-2 rounded-2xl bg-card p-4 text-[13px] shadow-card dark:ring-1 dark:ring-white/5"
                 >

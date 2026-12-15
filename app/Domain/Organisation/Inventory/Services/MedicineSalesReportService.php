@@ -45,7 +45,7 @@ final class MedicineSalesReportService
      * @param  array<string, mixed>  $query
      * @return array<string, mixed>
      */
-    public function report(User $actor, Branch $active, array $query): array
+    public function report(User $actor, Branch $active, array $query, int $top = self::TOP): array
     {
         abort_unless($actor->can(self::PERMISSION), 403);
         $organisationId = (int) $actor->organisation_id;
@@ -87,11 +87,16 @@ final class MedicineSalesReportService
             'scopeLabel' => $scope === 'all' ? 'All branches' : (string) $inScope->first()?->name,
             'generatedAt' => $now->format('j M Y, g:i A'),
             'summary' => $computed['summary'],
-            'rows' => array_slice($rows, 0, self::TOP),
+            'rows' => array_slice($rows, 0, $top),
             'medicineCount' => count($rows),
             'payerHistory' => $history,
             // The forecast starts with the current month, so the chart runs on from the last full month with no gap.
             'forecast' => self::forecast($history, $now->startOfMonth()->subMonthNoOverflow()),
+            // Self pay vs panel follow-up (owner, 15 Dec 2026): Panel sales per Panel company, last full month and the one before.
+            'panelCompanies' => self::panelCompanies(
+                $this->panelTotals($organisationId, array_values($inScope->all()), $history[count($history) - 1]['month']),
+                $this->panelTotals($organisationId, array_values($inScope->all()), $history[count($history) - 2]['month']),
+            ),
             'below' => ['rows' => array_slice($below, ($belowPage - 1) * self::PAGE, self::PAGE), 'page' => $belowPage, 'lastPage' => $belowPages, 'total' => count($below)],
         ];
     }
@@ -372,6 +377,56 @@ final class MedicineSalesReportService
         }
 
         return $totals;
+    }
+
+    /**
+     * Medicine sales of Panel visits in one month, per Panel company, in sen.
+     *
+     * @param  list<Branch>  $branches
+     * @return array<int, array{name: string, sen: int}> panel id => name and sales
+     */
+    private function panelTotals(int $organisationId, array $branches, string $month): array
+    {
+        if ($branches === []) {
+            return [];
+        }
+        $rows = $this->scoped($organisationId, $branches, $month)->where('v.coverage_type', 'panel')
+            ->leftJoin('panels as p', 'p.id', '=', 'v.panel_id')
+            ->groupBy('v.panel_id')->selectRaw('v.panel_id, max(coalesce(p.name, v.coverage_panel_name_snapshot)) as name, sum(l.line_total_sen) as sen')->get();
+        $totals = [];
+        foreach ($rows as $row) {
+            $totals[(int) $row->panel_id] = ['name' => (string) $row->name, 'sen' => (int) $row->sen];
+        }
+
+        return $totals;
+    }
+
+    /**
+     * One row per Panel company with sales in either month, biggest last month first: its sales, the change from the month
+     * before (null when it had none) and its share of all Panel sales last month.
+     *
+     * @param  array<int, array{name: string, sen: int}>  $last
+     * @param  array<int, array{name: string, sen: int}>  $before
+     * @return list<array{panel: string, lastSen: int, beforeSen: int, changePercent: float|null, sharePercent: int}>
+     */
+    public static function panelCompanies(array $last, array $before): array
+    {
+        $total = array_sum(array_column($last, 'sen'));
+        $rows = [];
+        foreach (array_unique([...array_keys($last), ...array_keys($before)]) as $id) {
+            $now = $last[$id]['sen'] ?? 0;
+            $was = $before[$id]['sen'] ?? 0;
+            $rows[] = [
+                'panel' => $last[$id]['name'] ?? $before[$id]['name'],
+                'lastSen' => $now,
+                'beforeSen' => $was,
+                'changePercent' => $was > 0 ? round(($now - $was) * 100 / $was, 1) : null,
+                'sharePercent' => $total > 0 ? (int) round($now * 100 / $total) : 0,
+            ];
+        }
+        usort($rows, fn (array $a, array $b): int => [$b['lastSen'], $a['panel']] <=> [$a['lastSen'], $b['panel']]);
+
+        return $rows;
     }
 
     /**

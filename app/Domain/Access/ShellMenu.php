@@ -54,8 +54,8 @@ final class ShellMenu
             // Menu 7 (owner, 15 Dec 2026): Activity, the stock movement history with who made each one.
             ['Activity', ['/inventory/activity']],
             // Menu 8 (owner, 15 Dec 2026): Setup, the owner's own menu: add a medicine to stock, opening stock, readiness.
-            ['Setup', ['/inventory/setup', '/inventory/opening-import', '/inventory/readiness']],
-            ['Catalogue', ['/medicines', '/clinical-services', '/inventory-services-settings/medicine-details', '/inventory-services-settings/suppliers']],
+            // Option B (owner, 15 Dec 2026): the Catalogue row moved into Setup.
+            ['Setup', ['/inventory/setup', '/inventory/opening-import', '/inventory/readiness', '/medicines', '/clinical-services', '/inventory-services-settings/medicine-details', '/inventory-services-settings/suppliers']],
             ['Prices', ['/pricing', '/pricing/price-check']],
         ]],
         'hr' => ['HR', 'users', [
@@ -84,6 +84,9 @@ final class ShellMenu
     ];
 
     /** Inventory hub pages that are not menu rows, so the open hub still lights on them (the pages of inventory-hubs.ts). */
+    /** PNL-MED-2: the Medicine lookup is a Panel claims tab with no menu row of its own. */
+    private const BILLING_MATCH = ['Panel claims' => ['/panel-medicines']];
+
     private const INVENTORY_MATCH = [
         // Menu 2 (15 Dec 2026): "Other branches need" and the Central store are Transfer stock pages.
         'Stock movement' => ['/inventory/branch-replenishment', '/inventory/central-store'],
@@ -92,7 +95,7 @@ final class ShellMenu
         'PO receiving' => ['/inventory/receiving-log'],
         'Stock control' => ['/inventory/writeoffs', '/inventory/stock-control', '/inventory/recalls', '/inventory/controlled-register'],
         'Sales & cost' => ['/inventory/payer-mix'],
-        'Catalogue' => ['/catalogue/packages'],
+        'Setup' => ['/catalogue/packages'],
     ];
 
     public function __construct(private ClinicManagementNavigation $management, private BranchAccessService $branches) {}
@@ -107,6 +110,11 @@ final class ShellMenu
         // The same check as the controller, so the two cannot drift (a test opens the page for both kinds of account).
         if (! $actor->hasRole(PermissionCatalogue::QUEUE_DISPLAY_ROLE)) {
             $links[] = ['title' => 'My day', 'href' => route('my-day', absolute: false)];
+        }
+        // Setup opens the first of its tabs the person may open (inventory-hubs.ts), so its stock steps come before the catalogue
+        // links of Clinic Management that share the row.
+        if ($this->branches->activeBranch($actor) !== null && $actor->can('inventory.view.branch')) {
+            $links[] = ['title' => 'Setup', 'href' => $actor->can('inventory.references.manage.organisation') ? '/inventory/setup' : ($actor->can('inventory.opening_balance.branch') ? '/inventory/opening-import' : '/inventory/readiness')];
         }
         foreach ($this->management->groupsForMenu($actor) as $group) {
             foreach ($group['links'] as $link) {
@@ -131,8 +139,6 @@ final class ShellMenu
             $links[] = ['title' => 'Stock control', 'href' => '/inventory/counts'];
             $links[] = ['title' => 'Sales & cost', 'href' => $actor->can('inventory.valuation.view.organisation') ? '/inventory/stock-value' : ($actor->can('inventory.medicine_sales.view.organisation') ? '/inventory/medicine-sales' : '/inventory/stock-health')];
             $links[] = ['title' => 'Activity', 'href' => '/inventory/activity'];
-            // Setup opens the first of its tabs the person may open (inventory-hubs.ts).
-            $links[] = ['title' => 'Setup', 'href' => $actor->can('inventory.references.manage.organisation') ? '/inventory/setup' : ($actor->can('inventory.opening_balance.branch') ? '/inventory/opening-import' : '/inventory/readiness')];
         }
 
         /** @var array<string, array<string, list<array{title: string, href: string}>>> $placed */
@@ -155,7 +161,7 @@ final class ShellMenu
                 $sections[] = [
                     'title' => $hub,
                     'href' => $placed[$key][$hub][0]['href'],
-                    'match' => $key === 'inventory' ? (self::INVENTORY_MATCH[$hub] ?? []) : [],
+                    'match' => $key === 'inventory' ? (self::INVENTORY_MATCH[$hub] ?? []) : (self::BILLING_MATCH[$hub] ?? []),
                     'links' => $placed[$key][$hub],
                 ];
             }
