@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// HR-3b "Ask for overtime" sheet. Shows worked beside rostered time and KPOne's day type; the minutes start at the most allowed.
+// HR-3b "Ask for overtime" sheet. Shows worked beside rostered time and KPJaya's day type; the minutes start at the most allowed.
 import { router, usePage } from '@inertiajs/vue3';
 import { Minus, Plus } from '@lucide/vue';
 import { computed, reactive, watch } from 'vue';

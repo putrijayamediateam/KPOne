@@ -8,9 +8,9 @@ use Laravel\Mcp\Server\Attributes\Instructions;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Version;
 
-#[Name('KPOne')]
+#[Name('KPJaya')]
 #[Version('0.1.0')]
-#[Instructions('Read-only totals from KPOne for the signed-in Director. No patient or staff personal data is ever returned. Every tool is read-only except save_answer, which only saves one answer to a question the Director asked in the KPOne panel. Figures are for the Director\'s own branches. All data is synthetic until the privacy review is done.')]
+#[Instructions('Read-only totals from KPJaya for the signed-in Director. No patient or staff personal data is ever returned. Every tool is read-only except save_answer, which only saves one answer to a question the Director asked in the KPJaya panel. Figures are for the Director\'s own branches. All data is synthetic until the privacy review is done.')]
 final class ConnectorServer extends Server
 {
     protected array $tools = [

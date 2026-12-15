@@ -56,7 +56,7 @@ final class CredentialsPageService
 
     /**
      * One line per credential of yours that is expiring or expired, for My roster and My attendance (12.2). Inside
-     * KPOne only; nothing is sent.
+     * KPJaya only; nothing is sent.
      *
      * @return list<string>
      */

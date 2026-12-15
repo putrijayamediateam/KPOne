@@ -95,8 +95,8 @@ const bandChips = computed(() => {
                         v-if="branch"
                     >
                         at {{ branch }}</template
-                    >. Someone else approves it. KPOne pays nothing; HR or
-                    Finance pays it outside KPOne.
+                    >. Someone else approves it. KPJaya pays nothing; HR or
+                    Finance pays it outside KPJaya.
                 </SheetDescription>
             </SheetHeader>
             <form

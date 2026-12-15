@@ -97,7 +97,7 @@ test('My HR details lists your own documents; settings sit under Staff files wit
     const records = template('records');
     assert.match(records, /data-test="my-documents"/);
     assert.match(records, /data-test="records-settings"/);
-    assert.match(records, /KPOne ships no number/);
+    assert.match(records, /KPJaya ships no number/);
     assert.match(records, /placeholder="Not set"/);
     // Saving a retention is confirmed, and a first or shorter one waits (Suresh, S1).
     assert.match(records, /title="Save this retention\?"/);

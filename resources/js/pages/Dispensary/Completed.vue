@@ -260,7 +260,7 @@ const tiles = computed(() => {
                         </dl>
                         <p class="text-xs text-muted-foreground">
                             Controlled medicines are never quarantined. No
-                            refund in KPOne.
+                            refund in KPJaya.
                         </p>
                     </div>
                 </details>

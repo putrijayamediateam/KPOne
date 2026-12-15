@@ -17,7 +17,7 @@ use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
- * HR-13 public job-application form (HR-PLAN 15.2), KPOne's first public intake that needs no link. Off unless
+ * HR-13 public job-application form (HR-PLAN 15.2), KPJaya's first public intake that needs no link. Off unless
  * HR_APPLICATIONS_ENABLED is true. The server is the only judge: a short-lived signed form token with a one-time nonce,
  * a honeypot field and a minimum fill time keep robots out (a robot gets the thank-you page and nothing is stored),
  * the CV must be a real PDF of at most 5 MB, and every personal value is encrypted. The original file name is never
@@ -259,7 +259,7 @@ final class JobApplicationIntake
 
     /**
      * HR-17a: the form's other answers (HR-PLAN 19.4). No IC number, date of birth, photo, salary or wage is asked. A
-     * doctor's MMC number and APC are as the candidate states them; KPOne does not check them.
+     * doctor's MMC number and APC are as the candidate states them; KPJaya does not check them.
      *
      * @param  array<string, mixed>  $input
      * @param  array<string, string>  $errors

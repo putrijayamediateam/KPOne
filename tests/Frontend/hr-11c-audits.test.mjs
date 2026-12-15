@@ -68,7 +68,7 @@ test('saves carry an idempotency key and the lock version, and the page offers t
     assert.match(src.tab, /expected_lock_version/);
     assert.match(src.page, /audits: 'Audits'/);
     assert.match(src.page, /AuditSettings/);
-    assert.match(src.settings, /KPOne ships no checklist/);
+    assert.match(src.settings, /KPJaya ships no checklist/);
 });
 
 const flat = Object.fromEntries(

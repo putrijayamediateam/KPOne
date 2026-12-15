@@ -35,9 +35,9 @@ defineEmits<{ continue: []; cancel: [] }>();
         >
         <DialogDescription class="flex flex-col gap-3 text-base">
             <span
-                >When you clock in or out, KPOne takes one photo of you with
+                >When you clock in or out, KPJaya takes one photo of you with
                 this device's camera. It is used only to check that you were the
-                one who clocked in. KPOne does not identify faces or compare
+                one who clocked in. KPJaya does not identify faces or compare
                 photos.</span
             >
             <span
