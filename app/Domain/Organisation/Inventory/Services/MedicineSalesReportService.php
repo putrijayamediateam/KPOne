@@ -158,7 +158,8 @@ final class MedicineSalesReportService
 
         $rows = $this->scoped($organisationId, $branches, $month)
             ->orderBy('l.id')
-            ->get(['l.id', 'l.line_total_sen', 'l.dispensary_item_id', 'd.medicine_catalogue_item_id', 'v.coverage_type as payer'])->all();
+            // PKG-4c: an item sold inside a package counts at its share of the package price, not RM 0.00.
+            ->get(['l.id', DB::raw('coalesce(l.package_share_sen, l.line_total_sen) as line_total_sen'), DB::raw('l.catalogue_package_id is not null as in_package'), 'l.dispensary_item_id', 'd.medicine_catalogue_item_id', 'v.coverage_type as payer'])->all();
 
         return array_values($rows);
     }
@@ -207,8 +208,9 @@ final class MedicineSalesReportService
             $id = (int) $line->medicine_catalogue_item_id;
             $c = $byItem[(int) $line->dispensary_item_id] ?? ['milliSen' => 0, 'uncosted' => 0, 'estimate' => false, 'units' => []];
             $sales = (int) $line->line_total_sen;
-            $med = $medicines[$id] ?? ['id' => $id, 'salesSen' => 0, 'costMilliSen' => 0, 'uncosted' => false, 'estimate' => false, 'units' => [], 'belowLines' => 0, 'shortfallMilliSen' => 0, 'freeLines' => 0];
+            $med = $medicines[$id] ?? ['id' => $id, 'salesSen' => 0, 'costMilliSen' => 0, 'uncosted' => false, 'estimate' => false, 'units' => [], 'belowLines' => 0, 'shortfallMilliSen' => 0, 'freeLines' => 0, 'packageLines' => 0];
             $med['salesSen'] += $sales;
+            $med['packageLines'] += (bool) ($line->in_package ?? false) ? 1 : 0;
             $med['costMilliSen'] += $c['milliSen'];
             // A line with no dispensing movement at all has no cost to show.
             $lineUncosted = $c['uncosted'] > 0 || $c['units'] === [];
@@ -240,7 +242,7 @@ final class MedicineSalesReportService
         $names = $medicines === [] ? [] : DB::table('medicine_catalogue_items')->where('organisation_id', $organisationId)
             ->whereIn('id', array_keys($medicines))->get(['id', 'display_name', 'code'])->keyBy('id')->all();
         $out = [];
-        $totals = ['salesSen' => 0, 'costMilliSen' => 0, 'completeSalesSen' => 0, 'completeCostMilliSen' => 0, 'incomplete' => 0, 'belowLines' => 0, 'freeLines' => 0, 'estimate' => false];
+        $totals = ['salesSen' => 0, 'costMilliSen' => 0, 'completeSalesSen' => 0, 'completeCostMilliSen' => 0, 'incomplete' => 0, 'belowLines' => 0, 'freeLines' => 0, 'packageLines' => 0, 'estimate' => false];
         foreach ($medicines as $id => $med) {
             $complete = ! $med['uncosted'];
             $costSen = WeightedAverageCostService::sen($med['costMilliSen']);
@@ -262,10 +264,12 @@ final class MedicineSalesReportService
                 'belowLines' => $med['belowLines'],
                 'shortfallSen' => WeightedAverageCostService::sen($med['shortfallMilliSen']),
                 'freeLines' => $med['freeLines'],
+                'packageLines' => $med['packageLines'],
             ];
             $totals['salesSen'] += $med['salesSen'];
             $totals['belowLines'] += $med['belowLines'];
             $totals['freeLines'] += $med['freeLines'];
+            $totals['packageLines'] += $med['packageLines'];
             if ($complete) {
                 $totals['completeSalesSen'] += $med['salesSen'];
                 $totals['completeCostMilliSen'] += $med['costMilliSen'];
@@ -297,6 +301,7 @@ final class MedicineSalesReportService
                 'incompleteMedicines' => $totals['incomplete'],
                 'belowLines' => $totals['belowLines'],
                 'freeLines' => $totals['freeLines'],
+                'packageLines' => $totals['packageLines'],
                 'lineCount' => count($lines),
                 'payers' => $payerRows,
             ],
@@ -370,7 +375,7 @@ final class MedicineSalesReportService
             return $totals;
         }
         $rows = $this->scoped($organisationId, $branches, $month)
-            ->groupBy('v.coverage_type')->selectRaw('v.coverage_type as payer, sum(l.line_total_sen) as sen')->get();
+            ->groupBy('v.coverage_type')->selectRaw('v.coverage_type as payer, sum(coalesce(l.package_share_sen, l.line_total_sen)) as sen')->get();
         foreach ($rows as $row) {
             $payer = in_array($row->payer, ['self_pay', 'panel'], true) ? (string) $row->payer : 'other';
             $totals[$payer] += (int) $row->sen;
@@ -392,7 +397,7 @@ final class MedicineSalesReportService
         }
         $rows = $this->scoped($organisationId, $branches, $month)->where('v.coverage_type', 'panel')
             ->leftJoin('panels as p', 'p.id', '=', 'v.panel_id')
-            ->groupBy('v.panel_id')->selectRaw('v.panel_id, max(coalesce(p.name, v.coverage_panel_name_snapshot)) as name, sum(l.line_total_sen) as sen')->get();
+            ->groupBy('v.panel_id')->selectRaw('v.panel_id, max(coalesce(p.name, v.coverage_panel_name_snapshot)) as name, sum(coalesce(l.package_share_sen, l.line_total_sen)) as sen')->get();
         $totals = [];
         foreach ($rows as $row) {
             $totals[(int) $row->panel_id] = ['name' => (string) $row->name, 'sen' => (int) $row->sen];

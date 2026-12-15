@@ -13,6 +13,7 @@ import {
 } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
+import PanelMedicineWarnings from '@/components/PanelMedicineWarnings.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -24,6 +25,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { OperationalSelect } from '@/components/ui/select';
+import { usePanelMedicineWarnings } from '@/composables/usePanelMedicineWarnings';
 import { treatmentSaveButtonVariant } from '@/lib/r1c2-presentation';
 import { INDICATION_LABEL_LIMIT, prefillTexts } from '@/lib/treatment-prefill';
 import type {
@@ -542,6 +544,26 @@ watch(
     () => {
         addedPackageItems.value = [];
     },
+);
+// PNL-MED-3 (owner, 15 Dec 2026): the plan's medicines against the visit Panel's medicine list, checked as the doctor
+// types. Warnings only, without item prices (PNL-26b). A Self-pay visit gets none.
+const rowKey = (item: {
+    public_id: string | null;
+    catalogue_public_id: string | null;
+}) => item.public_id ?? item.catalogue_public_id ?? '';
+const panelCheck = usePanelMedicineWarnings(
+    () =>
+        `/visits/${encodeURIComponent(props.visitNumber)}/encounter/treatment-plan/panel-medicine-warnings`,
+    () =>
+        form.medicines.map((row) => ({
+            key: rowKey(row),
+            medicine:
+                row.catalogue_public_id ??
+                props.plan.medicines.find((m) => m.publicId === row.public_id)
+                    ?.medicinePublicId,
+            quantity: row.quantity_ordered,
+        })),
+    () => ({ expected_branch_id: props.branchId }),
 );
 const packageWarnings = computed(() => {
     const saved = [...props.plan.medicines, ...props.plan.services]
@@ -1081,6 +1103,11 @@ defineExpose({
                                         · {{ item.strength }}</template
                                     ></span
                                 >
+                                <!-- PNL-MED-3: a chip with this row's Panel medicine warnings. -->
+                                <PanelMedicineWarnings
+                                    :warnings="panelCheck.forKey(rowKey(item))"
+                                    place="row"
+                                />
                             </span>
                         </div>
                         <div class="flex shrink-0 items-center gap-0.5">
@@ -1568,6 +1595,10 @@ defineExpose({
             >
                 {{ warning }}
             </p>
+            <PanelMedicineWarnings
+                :warnings="panelCheck.warnings.value"
+                place="summary"
+            />
             <InputError :message="formError" />
             <p
                 v-if="plan.checkout?.route === 'billing'"

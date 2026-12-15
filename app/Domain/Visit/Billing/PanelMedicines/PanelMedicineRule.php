@@ -46,4 +46,23 @@ class PanelMedicineRule extends Model
             'details' => 'array',
         ];
     }
+
+    /**
+     * The limits a person reads first, in words (the ordinary, non-chronic quantity is the one the warnings use).
+     *
+     * @return list<string>
+     */
+    public function limitsSummary(): array
+    {
+        $money = fn (?int $sen): string => 'RM '.number_format(((int) $sen) / 100, 2);
+        $qty = fn (?string $q): string => str_contains((string) $q, '.') ? rtrim(rtrim((string) $q, '0'), '.') : (string) $q;
+
+        return array_values(array_filter([
+            $this->price_limit_sen !== null ? 'Price '.$money($this->price_limit_sen) : null,
+            $this->max_quantity !== null ? 'Max qty '.$qty($this->max_quantity) : null,
+            $this->qty_ordinary_non_chronic !== null ? 'Qty '.$qty($this->qty_ordinary_non_chronic).' (ordinary, non-chronic)' : null,
+            $this->claim_limit_sen !== null ? 'Per claim '.$money($this->claim_limit_sen) : null,
+            $this->is_supplement ? 'Supplement' : null,
+        ]));
+    }
 }
