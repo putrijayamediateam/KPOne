@@ -3,6 +3,11 @@ import { computed, reactive, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
+    dispatchReasons,
+    notSentRest,
+    sentShortLabel,
+} from '@/lib/partial-dispatch';
+import {
     defaultTransferReceiptRow,
     transferReceiptDifferenceCount,
     transferReceiptPayload,
@@ -14,8 +19,13 @@ import type {
 } from '@/lib/transfer-receipt';
 import type { InventoryDocument } from '@/types/inventory-operations';
 
-const props = defineProps<{ row: InventoryDocument; busy: boolean }>();
+const props = defineProps<{
+    row: InventoryDocument;
+    busy: boolean;
+    canAskRest?: boolean;
+}>();
 const emit = defineEmits<{
+    askRest: [lines: ReturnType<typeof notSentRest>];
     submit: [
         lines: TransferReceiptLinePayload[],
         differences: number,
@@ -23,6 +33,19 @@ const emit = defineEmits<{
     ];
 }>();
 
+// STK-61: a line sent as 0 has nothing to receive; it shows as "not sent" and is never counted.
+const sentLines = computed(() =>
+    props.row.lines.filter((line) => Number(line.dispatchedQuantity ?? 0) > 0),
+);
+const notSent = computed(() =>
+    props.row.lines.filter(
+        (line) =>
+            line.dispatchedQuantity !== null &&
+            line.dispatchedQuantity !== undefined &&
+            Number(line.dispatchedQuantity) === 0,
+    ),
+);
+const rest = computed(() => notSentRest(props.row.lines));
 const rows = reactive<TransferReceiptRow[]>([]);
 // One retry key per version of this transfer, so a resend replays the same receipt instead of a new one.
 let retryKey = crypto.randomUUID();
@@ -31,7 +54,7 @@ const reset = () => {
     rows.splice(
         0,
         rows.length,
-        ...props.row.lines.map((line) =>
+        ...sentLines.value.map((line) =>
             defaultTransferReceiptRow(
                 line.publicId,
                 line.dispatchedQuantity ?? '0',
@@ -50,8 +73,10 @@ const fields = [
 const errors = computed(() => rows.map(transferReceiptRowError));
 const valid = computed(() => errors.value.every((error) => error === null));
 const differences = computed(() => transferReceiptDifferenceCount(rows));
-const skuFor = (index: number) => props.row.lines[index]?.sku ?? '';
-const batchFor = (index: number) => props.row.lines[index]?.batch ?? '';
+const skuFor = (index: number) => sentLines.value[index]?.sku ?? '';
+const batchFor = (index: number) => sentLines.value[index]?.batch ?? '';
+const shortFor = (index: number) =>
+    sentLines.value[index] ? sentShortLabel(sentLines.value[index]) : null;
 const submit = () => {
     if (valid.value && !props.busy) {
         emit(
@@ -86,6 +111,13 @@ const submit = () => {
                 <span v-if="batchFor(index)">· {{ batchFor(index) }}</span>
                 · dispatched {{ receipt.dispatched }}
             </legend>
+            <p
+                v-if="shortFor(index)"
+                class="text-xs text-muted-foreground"
+                data-testid="receipt-sent-short"
+            >
+                {{ shortFor(index) }}
+            </p>
             <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <label
                     v-for="field in fields"
@@ -110,6 +142,39 @@ const submit = () => {
                 {{ errors[index] }}
             </p>
         </fieldset>
+        <div
+            v-for="line in notSent"
+            :key="line.publicId"
+            class="flex flex-wrap items-center gap-2 rounded-[10px] border border-dashed p-3 text-xs"
+            data-testid="receipt-not-sent"
+        >
+            <span class="font-medium">{{ line.item ?? line.sku }}</span>
+            <span
+                class="inline-flex items-center rounded-full bg-muted px-2 py-0.5 font-medium"
+                >{{ Number(line.requestedQuantity ?? 0) }} not sent</span
+            >
+            <span class="text-muted-foreground"
+                >({{
+                    dispatchReasons[line.dispatchReason ?? '']?.toLowerCase()
+                }})</span
+            >
+        </div>
+        <div
+            v-if="rest.length"
+            class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+        >
+            <span>The rest is not kept open on this request.</span>
+            <Button
+                v-if="canAskRest"
+                type="button"
+                variant="outline"
+                size="sm"
+                class="min-h-11 lg:min-h-9"
+                data-testid="receipt-ask-rest"
+                @click="emit('askRest', rest)"
+                >Ask for the rest</Button
+            >
+        </div>
         <p class="text-xs" aria-live="polite">
             {{
                 differences === 0
