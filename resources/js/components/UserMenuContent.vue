@@ -9,7 +9,6 @@ import {
     DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import UserInfo from '@/components/UserInfo.vue';
-import { useApprovalCount } from '@/composables/useApprovalCount';
 import { useClockShortcut } from '@/composables/useClockShortcut';
 import { retireAuthenticationHistoryForLogout } from '@/lib/inertia-auth-history-boundary';
 import { logout } from '@/routes';
@@ -27,8 +26,7 @@ const handleLogout = () => {
 
 defineProps<Props>();
 const page = usePage();
-// DS-12: the person's own pages, built on the server from the permissions they hold, and the phone clock row.
-const { count: approvalCount } = useApprovalCount();
+// DS-12: the account menu facts from the server (the clock row; the own-page links now live in the side panel).
 const accountMenu = computed(() => page.props.workspace?.accountMenu);
 // Classic only (CO-1, 19 Nov 2026): the Clock in row is the same on every page except Me home, whose big Clock in button
 // is the one Clock in there (owner, 18 Nov 2026: one Clock in on Me home).
@@ -61,49 +59,33 @@ onMounted(() => {
         </div>
     </DropdownMenuLabel>
     <DropdownMenuSeparator />
-    <DropdownMenuGroup v-if="accountMenu?.links.length || accountMenu?.clock">
+    <!-- NAV-3 (owner, 15 Dec 2026, option A): the own pages (My day, Approvals, the HR "My" pages) are in the side panel,
+         so the menu keeps only what the panel does not have. The server list still feeds the approvals count and quick search. -->
+    <template v-if="accountMenu?.clock && clockVisible && !onMeHome">
         <DropdownMenuItem
-            v-if="accountMenu?.clock && clockVisible && !onMeHome"
-            class="cursor-pointer max-lg:min-h-11"
+            class="my-1 cursor-pointer justify-center rounded-full bg-primary py-2 font-medium text-primary-foreground focus:bg-primary/90 focus:text-primary-foreground max-lg:min-h-11"
             data-test="clock-shortcut-row"
             @select="pressClockAfterMenu"
         >
-            <Clock class="mr-2 h-4 w-4" />{{ clockLabel }}
+            <Clock class="mr-2 h-4 w-4 text-primary-foreground" />{{
+                clockLabel
+            }}
         </DropdownMenuItem>
-        <DropdownMenuItem
-            v-for="link in accountMenu?.links ?? []"
-            :key="link.title"
-            :as-child="true"
-            class="pl-10 max-lg:min-h-11"
-        >
-            <Link
-                class="flex w-full cursor-pointer items-center justify-between gap-2"
-                :href="link.href"
-                ><span>{{ link.title }}</span>
-                <span
-                    v-if="link.href === '/approvals' && approvalCount > 0"
-                    class="rounded-full bg-[#be185d] px-1.5 py-0.5 text-[11px] leading-none font-semibold text-white"
-                    >{{ approvalCount
-                    }}<span class="sr-only"> waiting</span></span
-                ></Link
-            >
-        </DropdownMenuItem>
-    </DropdownMenuGroup>
-    <DropdownMenuSeparator
-        v-if="accountMenu?.links.length || accountMenu?.clock"
-    />
-    <DropdownMenuGroup>
-        <DropdownMenuItem
-            v-if="page.props.workspace?.navigation.clinicManagement"
-            :as-child="true"
-            class="max-lg:min-h-11"
-        >
-            <Link class="block w-full cursor-pointer" href="/clinic-management">
-                <Building2 class="mr-2 h-4 w-4" />Clinic Management
-            </Link>
-        </DropdownMenuItem>
-    </DropdownMenuGroup>
-    <DropdownMenuSeparator />
+        <DropdownMenuSeparator />
+    </template>
+    <template v-if="page.props.workspace?.navigation.clinicManagement">
+        <DropdownMenuGroup>
+            <DropdownMenuItem :as-child="true" class="max-lg:min-h-11">
+                <Link
+                    class="block w-full cursor-pointer"
+                    href="/clinic-management"
+                >
+                    <Building2 class="mr-2 h-4 w-4" />Clinic Management
+                </Link>
+            </DropdownMenuItem>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+    </template>
     <DropdownMenuGroup>
         <DropdownMenuItem :as-child="true" class="max-lg:min-h-11">
             <Link class="block w-full cursor-pointer" :href="edit()" prefetch>

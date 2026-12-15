@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
+import { ChevronDown } from '@lucide/vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 
 import { inventoryHubLabel, inventoryHubTabs } from '@/lib/inventory-hubs';
@@ -14,13 +21,34 @@ import type { InventoryHub } from '@/lib/inventory-hubs';
 const props = defineProps<{
     hub: InventoryHub;
     current: string;
+    // STK-66: the chosen second-row pill when the page is one of `current`'s second-row tabs (Batch holds).
+    sub?: string;
 }>();
 
 const page = usePage();
 const permissions = computed<string[]>(
     () => (page.props.auth as { permissions?: string[] })?.permissions ?? [],
 );
-const tabs = computed(() => inventoryHubTabs(props.hub, permissions.value));
+const allTabs = computed(() => inventoryHubTabs(props.hub, permissions.value));
+// STK-66 (owner pick A, 15 Dec 2026): the main row shows the hub's main tabs, plus a More tab while it is open; the
+// other More tabs are in the More menu, and a tab's second-row tabs show only on its own pages.
+const tabs = computed(() =>
+    allTabs.value.filter(
+        (tab) => !tab.under && (!tab.more || tab.key === props.current),
+    ),
+);
+const moreTabs = computed(() =>
+    allTabs.value.filter((tab) => tab.more && tab.key !== props.current),
+);
+const subTabs = computed(() => {
+    const parent = allTabs.value.find((tab) => tab.key === props.current);
+    const children = allTabs.value.filter((tab) => tab.under === props.current);
+
+    return parent && children.length > 0
+        ? [{ ...parent, label: parent.subLabel ?? parent.label }, ...children]
+        : [];
+});
+const subCurrent = computed(() => props.sub ?? props.current);
 
 // One row that scrolls sideways when it is wider than the page; the right edge fades while more tabs are hidden there.
 // The nav keeps its own `relative`: Vue rewrites its class list when the fade changes, which drops the pill's kp-sliding anchor.
@@ -62,31 +90,77 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <nav
-        v-if="tabs.length > 1"
-        ref="nav"
-        :aria-label="inventoryHubLabel(hub)"
-        class="relative flex w-fit max-w-full min-w-0 [scrollbar-width:none] flex-nowrap gap-0.5 overflow-x-auto overflow-y-hidden rounded-full bg-muted p-[3px]"
-        :class="
-            moreRight &&
-            '[mask-image:linear-gradient(to_right,#000_calc(100%-4rem),transparent)]'
-        "
-        :data-testid="`inventory-hub-${hub}`"
+    <div
+        v-if="tabs.length + moreTabs.length > 1"
+        class="flex min-w-0 flex-col gap-2"
     >
-        <SlidingPill :remember="`inventory-${hub}`" />
-        <Link
-            v-for="tab in tabs"
-            :key="tab.key"
-            :href="tab.href"
-            prefetch
-            :aria-current="tab.key === current ? 'page' : undefined"
-            class="inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-[13.5px] font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-            :class="
-                tab.key === current
-                    ? 'bg-card text-foreground shadow-card'
-                    : 'text-muted-foreground hover:text-foreground'
-            "
-            >{{ tab.label }}</Link
+        <div class="flex min-w-0 items-center gap-2">
+            <nav
+                ref="nav"
+                :aria-label="inventoryHubLabel(hub)"
+                class="relative flex w-fit max-w-full min-w-0 [scrollbar-width:none] flex-nowrap gap-0.5 overflow-x-auto overflow-y-hidden rounded-full bg-muted p-[3px]"
+                :class="
+                    moreRight &&
+                    '[mask-image:linear-gradient(to_right,#000_calc(100%-4rem),transparent)]'
+                "
+                :data-testid="`inventory-hub-${hub}`"
+            >
+                <SlidingPill :remember="`inventory-${hub}`" />
+                <Link
+                    v-for="tab in tabs"
+                    :key="tab.key"
+                    :href="tab.href"
+                    prefetch
+                    :aria-current="tab.key === current ? 'page' : undefined"
+                    class="inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-[13.5px] font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                    :class="
+                        tab.key === current
+                            ? 'bg-card text-foreground shadow-card'
+                            : 'text-muted-foreground hover:text-foreground'
+                    "
+                    >{{ tab.label }}</Link
+                >
+            </nav>
+            <DropdownMenu v-if="moreTabs.length > 0">
+                <DropdownMenuTrigger
+                    class="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-muted px-4 text-[13.5px] font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                    data-testid="inventory-hub-more"
+                >
+                    More
+                    <ChevronDown class="size-4" aria-hidden="true" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" class="min-w-48">
+                    <DropdownMenuItem
+                        v-for="tab in moreTabs"
+                        :key="tab.key"
+                        as-child
+                    >
+                        <Link :href="tab.href" prefetch>{{ tab.label }}</Link>
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+        </div>
+        <nav
+            v-if="subTabs.length > 0"
+            :aria-label="`${tabs.find((tab) => tab.key === current)?.label ?? ''} pages`"
+            class="relative flex w-fit max-w-full min-w-0 flex-wrap gap-0.5 rounded-full bg-muted p-[3px]"
+            data-testid="inventory-hub-sub"
         >
-    </nav>
+            <SlidingPill :remember="`inventory-${hub}-${current}`" />
+            <Link
+                v-for="tab in subTabs"
+                :key="tab.key"
+                :href="tab.href"
+                prefetch
+                :aria-current="tab.key === subCurrent ? 'page' : undefined"
+                class="inline-flex min-h-11 shrink-0 items-center rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
+                :class="
+                    tab.key === subCurrent
+                        ? 'bg-card text-foreground shadow-card'
+                        : 'text-muted-foreground hover:text-foreground'
+                "
+                >{{ tab.label }}</Link
+            >
+        </nav>
+    </div>
 </template>
