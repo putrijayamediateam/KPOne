@@ -20,6 +20,7 @@ final class ChatFigures
         'sales_summary' => '/insights/sales',
         'panel_claims_outstanding' => '/reports/panel-summary',
         'panel_claims_made' => '/reports/panel-summary',
+        'panel_claims_rejected' => '/reports/panel-summary',
         'stock_alerts' => '/insights/inventory',
         'stock_balances_and_counts' => '/insights/inventory',
     ];
