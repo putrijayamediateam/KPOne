@@ -18,6 +18,7 @@ const props = defineProps<{
         requireNationality: boolean;
         requireEmail: boolean;
         requireAddress: boolean;
+        requireEmergencyContact: boolean;
         lockVersion: number;
     };
     // AUTO-1: shown only to the Director (registration.auto_assign.manage.branch).
@@ -71,6 +72,7 @@ const form = useForm({
     require_nationality: props.requirements.requireNationality,
     require_email: props.requirements.requireEmail,
     require_address: props.requirements.requireAddress,
+    require_emergency_contact: props.requirements.requireEmergencyContact,
 });
 watch(
     () => props.branchId,
@@ -85,6 +87,8 @@ const reloadLatest = () =>
             form.require_nationality = props.requirements.requireNationality;
             form.require_email = props.requirements.requireEmail;
             form.require_address = props.requirements.requireAddress;
+            form.require_emergency_contact =
+                props.requirements.requireEmergencyContact;
             form.idempotency_key = crypto.randomUUID();
             form.clearErrors();
             saved.value = false;
@@ -111,13 +115,21 @@ const choices = [
         label: 'Address',
         help: 'Requires line 1, city, state, postcode and country. Line 2 stays optional.',
     },
+    // EC-1 (owner, 14 Dec 2026): the clinic decides whether a first-time patient must give an emergency contact.
+    {
+        key: 'require_emergency_contact' as const,
+        label: 'Emergency contact',
+        help: 'Name, relation and phone, asked of new patients on Create patient. Existing patients are unchanged.',
+    },
 ];
 const requirementsDirty = computed(
     () =>
         form.require_date_of_birth !== props.requirements.requireDateOfBirth ||
         form.require_nationality !== props.requirements.requireNationality ||
         form.require_email !== props.requirements.requireEmail ||
-        form.require_address !== props.requirements.requireAddress,
+        form.require_address !== props.requirements.requireAddress ||
+        form.require_emergency_contact !==
+            props.requirements.requireEmergencyContact,
 );
 const errorFor = (key: string) => (form.errors as Record<string, string>)[key];
 const submit = () => {

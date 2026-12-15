@@ -4,6 +4,7 @@ namespace Tests\Feature\Patient;
 
 use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Patient\Models\Patient;
+use App\Domain\Patient\Models\RegistrationSetting;
 use App\Domain\Patient\Services\PatientAdministrationService;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -79,5 +80,28 @@ class PatientEmergencyContactTest extends PatientTestCase
         $audit = AuditLog::query()->where('event', 'patient.emergency_contact.updated')->sole();
         $this->assertSame(['emergency_contact_name', 'emergency_contact_relationship', 'emergency_contact_phone'], $audit->metadata['changed_fields']);
         $this->assertStringNotContainsString('Synthetic Spouse', json_encode($audit->metadata));
+    }
+
+    public function test_ec_1_when_registration_settings_make_it_optional_create_patient_may_leave_it_empty_but_never_half_filled(): void
+    {
+        $ca = $this->actor('ca');
+        (new RegistrationSetting)->forceFill(['organisation_id' => $ca->organisation_id, 'require_emergency_contact' => false, 'lock_version' => 1])->save();
+        $this->actingAs($ca)->post(route('patients.store'), $this->patientAttributes([
+            'emergency_contact_name' => 'Synthetic Half Contact', 'emergency_contact_relationship' => '', 'emergency_contact_phone' => '',
+        ]))->assertSessionHasErrors(['emergency_contact_relationship', 'emergency_contact_phone']);
+        $this->assertDatabaseCount('patients', 0);
+
+        $this->post(route('patients.store'), $this->patientAttributes([
+            'emergency_contact_name' => '', 'emergency_contact_relationship' => '', 'emergency_contact_phone' => '',
+        ]))->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertNull(Patient::query()->sole()->emergency_contact_name);
+    }
+
+    public function test_ec_1_the_setting_defaults_to_required_for_a_clinic_that_never_saved_registration_settings(): void
+    {
+        $this->assertDatabaseCount('registration_settings', 0);
+        $this->actingAs($this->actor('ca'))->post(route('patients.store'), $this->patientAttributes([
+            'emergency_contact_name' => '', 'emergency_contact_relationship' => '', 'emergency_contact_phone' => '',
+        ]))->assertSessionHasErrors('emergency_contact_name');
     }
 }

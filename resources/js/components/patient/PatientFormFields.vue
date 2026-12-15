@@ -47,7 +47,11 @@ const emergencyRelationOptions = [
     { value: 'friend', label: 'Friend' },
     { value: 'other', label: 'Other' },
 ];
-const emergencyRequired = props.newPatient || !!props.originalEmergencyName;
+// EC-1 (14 Dec 2026): a new patient needs one only while Registration settings require it; a saved one stays required.
+const emergencyRequired =
+    (props.newPatient &&
+        props.requirements?.requireEmergencyContact !== false) ||
+    !!props.originalEmergencyName;
 // Register look (owner, 4 Dec 2026): email and address fold under "More details" unless Registration settings require
 // them, something is typed there, or the server sent an error for one of them.
 const moreOpen = ref(false);
@@ -318,7 +322,13 @@ const genderOptions = [
                 class="rounded-[14px] border bg-card shadow-card"
             >
                 <div class="border-b bg-card-quiet px-5 py-4">
-                    <h2 class="text-[15px] font-semibold">Emergency contact</h2>
+                    <h2 class="text-[15px] font-semibold">
+                        Emergency contact<span
+                            v-if="!emergencyRequired"
+                            class="ml-2 rounded-full bg-muted px-2 py-0.5 align-middle text-[11px] font-medium text-muted-foreground"
+                            >Optional</span
+                        >
+                    </h2>
                     <p class="text-sm text-muted-foreground">
                         Who to call if something happens to the patient.
                     </p>

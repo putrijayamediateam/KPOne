@@ -7,7 +7,7 @@ import ts from 'typescript';
 const read = (p) =>
     readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
 
-test('SET-04 checkbox screen compiles with four configurable requirements and fixed safety rows', () => {
+test('SET-04 checkbox screen compiles with five configurable requirements and fixed safety rows', () => {
     const source = read('resources/js/pages/RegistrationSettings/Index.vue');
     assert.deepEqual(
         compileTemplate({
@@ -49,9 +49,10 @@ test('SET-04 checkbox screen compiles with four configurable requirements and fi
     assert.match(source, /form.lock_version = props.requirements.lockVersion/);
     assert.match(source, /Reload latest settings/);
     assert.match(source, /role="status"/);
+    // EC-1 (owner approved, 14 Dec 2026): Emergency contact is now a configurable requirement on this page.
     assert.doesNotMatch(
         source,
-        /Patient image|Religion|Race|Emergency contact|Clear queue|Panel member|<aside/,
+        /Patient image|Religion|Race|Clear queue|Panel member|<aside/,
     );
     assert.match(
         read('app/Domain/Access/ClinicManagementNavigation.php'),
