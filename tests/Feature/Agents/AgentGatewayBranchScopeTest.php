@@ -83,7 +83,7 @@ final class AgentGatewayBranchScopeTest extends VisitTestCase
             $run = $this->agentRun($person);
             $sources = $this->organisationPermissionSources($person);
             // The eight Insights data sources are the organisation-permission sources a branch-only person holds today.
-            $this->assertCount(8, $sources, $role);
+            $this->assertCount(9, $sources, $role);
             foreach ($sources as $code) {
                 $this->assertRefused(fn () => $this->gateway->call($run, $code, $person), "{$role} {$code} with no branch (the whole organisation)");
                 $this->assertRefused(fn () => $this->gateway->call($run, $code, $person, $this->puchong()), "{$role} {$code} for another branch");

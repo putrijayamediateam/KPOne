@@ -18,6 +18,7 @@ final class ConnectorServer extends Server
         VisitsByStateMcpTool::class,
         QueueNowMcpTool::class,
         PanelClaimsMadeMcpTool::class,
+        PanelClaimsRejectedMcpTool::class,
         ClinicDaySummaryMcpTool::class,
         MoneyDaySummaryMcpTool::class,
         SalesSummaryMcpTool::class,
@@ -29,7 +30,7 @@ final class ConnectorServer extends Server
 
     protected array $resources = [];
 
-    /** CHAT-2: the one write tool exists in the list only while "Ask through Claude" is switched on (the eleven read tools above never change). */
+    /** CHAT-2: the one write tool exists in the list only while "Ask through Claude" is switched on (the twelve read tools above never change). */
     protected function boot(): void
     {
         if (AskSwitch::enabled()) {

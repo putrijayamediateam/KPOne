@@ -22,6 +22,7 @@ final class ConnectedApps
         'sales_summary' => 'Sales over a period, compared with the period before',
         'panel_claims_outstanding' => 'Panel claims: claimed, unclaimed, overdue and unpaid per Panel',
         'panel_claims_made' => 'Panel claims created in a period',
+        'panel_claims_rejected' => 'Panel decisions: accepted, partly accepted, rejected and the amount cut, per Panel',
         'stock_alerts' => 'Stock alerts: low stock and expiry counts',
         'stock_balances_and_counts' => 'Stock balances and counts due',
         'system_health' => 'System health counts',
