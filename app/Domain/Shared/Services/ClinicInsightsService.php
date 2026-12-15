@@ -199,7 +199,8 @@ class ClinicInsightsService
         $this->applyPeriod($query, $periods, 'invoices.finalized_at', 'today', 'invoices.branch_id');
 
         return array_values($query->selectRaw('lines.display_name as name, lines.code_snapshot as code, lines.unit_snapshot as unit')
-            ->selectRaw('SUM(lines.line_total_sen) as sales_sen, SUM(lines.quantity) as units_sold, COUNT(DISTINCT invoices.patient_id) as patients')
+            // PKG-4c: an item sold inside a package counts at its share of the package price, not RM 0.00.
+            ->selectRaw('SUM(coalesce(lines.package_share_sen, lines.line_total_sen)) as sales_sen, SUM(lines.quantity) as units_sold, COUNT(DISTINCT invoices.patient_id) as patients')
             ->groupBy('lines.display_name', 'lines.code_snapshot', 'lines.unit_snapshot')
             ->orderByDesc('sales_sen')
             ->orderBy('name')
