@@ -58,6 +58,7 @@ import { boxBatchHint } from '@/lib/gs1-batch';
 import type { BoxBatchHint } from '@/lib/gs1-batch';
 import { formatInventoryReason } from '@/lib/inventory-picker';
 import { formatDate, formatStatusLabel } from '@/lib/presentation';
+import { quantityProblem } from '@/lib/quantity-check';
 import type { Gs1Read, ScannedSku } from '@/lib/scan';
 import AllergyMatchWarning from '@/pages/Dispensary/Partials/AllergyMatchWarning.vue';
 import OtcAllergyRecordForm from '@/pages/Dispensary/Partials/OtcAllergyRecordForm.vue';
@@ -462,6 +463,13 @@ const serviceResults = ref<ServiceResult[]>([]);
 const serviceSearching = ref(false);
 const chosenService = ref<ServiceResult | null>(null);
 const serviceAdd = reactive({ quantity: '1.000', instruction: '' });
+// UI-P0-3 (audit S-02): the server's rule for an added service, shown as you type.
+const serviceAddProblem = computed(() =>
+    quantityProblem(
+        serviceAdd.quantity,
+        'Enter a quantity above zero for a service you add.',
+    ),
+);
 const searchServices = async () => {
     if (serviceTerm.value.trim().length < 2) {
         serviceResults.value = [];
@@ -3247,8 +3255,33 @@ const exceptionStatusLabels: Record<string, string> = {
                                         "
                                         :class="inputClass"
                                         inputmode="decimal"
+                                        :aria-invalid="
+                                            quantityProblem(
+                                                serviceForms[line.publicId]
+                                                    .quantity,
+                                                null,
+                                            ) !== '' || undefined
+                                        "
                                         data-field="service-quantity"
-                                /></label>
+                                    /><span
+                                        v-if="
+                                            quantityProblem(
+                                                serviceForms[line.publicId]
+                                                    .quantity,
+                                                null,
+                                            )
+                                        "
+                                        class="mt-1 block text-xs font-normal text-destructive"
+                                        role="alert"
+                                        >{{
+                                            quantityProblem(
+                                                serviceForms[line.publicId]
+                                                    .quantity,
+                                                null,
+                                            )
+                                        }}</span
+                                    ></label
+                                >
                                 <label class="sm:col-span-2 lg:col-span-3"
                                     >Instruction<input
                                         v-model="
@@ -3405,8 +3438,17 @@ const exceptionStatusLabels: Record<string, string> = {
                                     v-model="serviceAdd.quantity"
                                     :class="inputClass"
                                     inputmode="decimal"
+                                    :aria-invalid="
+                                        serviceAddProblem !== '' || undefined
+                                    "
                                     data-field="add-service-quantity"
-                            /></label>
+                                /><span
+                                    v-if="serviceAddProblem"
+                                    class="mt-1 block text-xs font-normal text-destructive"
+                                    role="alert"
+                                    >{{ serviceAddProblem }}</span
+                                ></label
+                            >
                             <label class="sm:col-span-2 lg:col-span-3"
                                 >Instruction<input
                                     v-model="serviceAdd.instruction"
