@@ -1607,7 +1607,7 @@ const decisionError = computed(() =>
                             <button
                                 v-if="invoices.canPay"
                                 type="button"
-                                class="min-h-11 self-start text-[13px] text-link underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                                class="inline-flex min-h-11 items-center justify-center self-start rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
                                 data-testid="undo-paid"
                                 @click="openUndo(current)"
                             >

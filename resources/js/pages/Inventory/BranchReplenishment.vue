@@ -28,11 +28,12 @@ type Row = {
         branch: string;
         location: string;
         locationPublicId: string;
-        onHand: string;
-        reorderLevel: string;
+        // Null without the all-branches stock permission (own-branch rule, 15 Dec 2026).
+        onHand: string | null;
+        reorderLevel: string | null;
         maxLevel: string | null;
-        onOrder: string;
-        incoming: string;
+        onOrder: string | null;
+        incoming: string | null;
         need: string;
     };
     from: {
@@ -77,8 +78,8 @@ const pluralUnit = (amount: string, unit: string) => {
 
     return /(x|ch|sh)$/i.test(unit) ? `${unit}es` : `${unit}s`;
 };
-const quantity = (value: string, unit: string) => {
-    const amount = trimQuantity(value);
+const quantity = (value: string | null, unit: string) => {
+    const amount = trimQuantity(value ?? '0');
 
     return `${amount} ${pluralUnit(amount, unit)}`;
 };
@@ -429,7 +430,7 @@ const generalError = computed(
                             ·
                             <button
                                 type="button"
-                                class="font-medium text-link underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                class="ml-1 inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
                                 data-testid="replenishment-clear"
                                 @click="
                                     ticked = [];
@@ -617,87 +618,93 @@ const generalError = computed(
                             <dl
                                 class="mt-1 grid grid-cols-2 gap-x-4 gap-y-1 min-[480px]:grid-cols-3"
                             >
-                                <div>
-                                    <dt
-                                        class="text-[12.5px] text-muted-foreground"
-                                    >
-                                        On hand
-                                    </dt>
-                                    <dd class="tabular-nums">
-                                        {{
-                                            quantity(
-                                                row.to.onHand,
-                                                row.stockUnit,
-                                            )
-                                        }}
-                                    </dd>
-                                </div>
-                                <div>
-                                    <dt
-                                        class="text-[12.5px] text-muted-foreground"
-                                    >
-                                        Reorder level
-                                    </dt>
-                                    <dd class="tabular-nums">
-                                        {{
-                                            quantity(
-                                                row.to.reorderLevel,
-                                                row.stockUnit,
-                                            )
-                                        }}
-                                    </dd>
-                                </div>
-                                <div>
-                                    <dt
-                                        class="text-[12.5px] text-muted-foreground"
-                                    >
-                                        Maximum
-                                    </dt>
-                                    <dd
-                                        v-if="row.to.maxLevel !== null"
-                                        class="tabular-nums"
-                                    >
-                                        {{
-                                            quantity(
-                                                row.to.maxLevel,
-                                                row.stockUnit,
-                                            )
-                                        }}
-                                    </dd>
-                                    <dd v-else class="text-muted-foreground">
-                                        Not set
-                                    </dd>
-                                </div>
-                                <div>
-                                    <dt
-                                        class="text-[12.5px] text-muted-foreground"
-                                    >
-                                        On order
-                                    </dt>
-                                    <dd class="tabular-nums">
-                                        {{
-                                            quantity(
-                                                row.to.onOrder,
-                                                row.stockUnit,
-                                            )
-                                        }}
-                                    </dd>
-                                </div>
-                                <div>
-                                    <dt
-                                        class="text-[12.5px] text-muted-foreground"
-                                    >
-                                        Incoming
-                                    </dt>
-                                    <dd class="tabular-nums">
-                                        {{
-                                            quantity(
-                                                row.to.incoming,
-                                                row.stockUnit,
-                                            )
-                                        }}
-                                    </dd>
-                                </div>
+                                <!-- Own-branch rule (owner, 15 Dec 2026): another branch's figures only with the all-branches stock permission. -->
+                                <template v-if="row.to.onHand !== null">
+                                    <div>
+                                        <dt
+                                            class="text-[12.5px] text-muted-foreground"
+                                        >
+                                            On hand
+                                        </dt>
+                                        <dd class="tabular-nums">
+                                            {{
+                                                quantity(
+                                                    row.to.onHand,
+                                                    row.stockUnit,
+                                                )
+                                            }}
+                                        </dd>
+                                    </div>
+                                    <div>
+                                        <dt
+                                            class="text-[12.5px] text-muted-foreground"
+                                        >
+                                            Reorder level
+                                        </dt>
+                                        <dd class="tabular-nums">
+                                            {{
+                                                quantity(
+                                                    row.to.reorderLevel,
+                                                    row.stockUnit,
+                                                )
+                                            }}
+                                        </dd>
+                                    </div>
+                                    <div>
+                                        <dt
+                                            class="text-[12.5px] text-muted-foreground"
+                                        >
+                                            Maximum
+                                        </dt>
+                                        <dd
+                                            v-if="row.to.maxLevel !== null"
+                                            class="tabular-nums"
+                                        >
+                                            {{
+                                                quantity(
+                                                    row.to.maxLevel,
+                                                    row.stockUnit,
+                                                )
+                                            }}
+                                        </dd>
+                                        <dd
+                                            v-else
+                                            class="text-muted-foreground"
+                                        >
+                                            Not set
+                                        </dd>
+                                    </div>
+                                    <div>
+                                        <dt
+                                            class="text-[12.5px] text-muted-foreground"
+                                        >
+                                            On order
+                                        </dt>
+                                        <dd class="tabular-nums">
+                                            {{
+                                                quantity(
+                                                    row.to.onOrder,
+                                                    row.stockUnit,
+                                                )
+                                            }}
+                                        </dd>
+                                    </div>
+                                    <div>
+                                        <dt
+                                            class="text-[12.5px] text-muted-foreground"
+                                        >
+                                            Incoming
+                                        </dt>
+                                        <dd class="tabular-nums">
+                                            {{
+                                                quantity(
+                                                    row.to.incoming,
+                                                    row.stockUnit,
+                                                )
+                                            }}
+                                        </dd>
+                                    </div>
+                                </template>
                                 <div>
                                     <dt
                                         class="text-[12.5px] text-muted-foreground"

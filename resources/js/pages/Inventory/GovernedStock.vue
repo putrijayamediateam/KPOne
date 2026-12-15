@@ -1351,7 +1351,7 @@ const targetColumns =
                     {{ stock.cycle.total }} ·
                     <button
                         type="button"
-                        class="min-h-11 px-1 underline lg:min-h-9"
+                        class="ml-1 inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
                         @click="showAllDue = true"
                     >
                         See all

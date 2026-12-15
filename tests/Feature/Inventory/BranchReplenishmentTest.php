@@ -90,11 +90,13 @@ final class BranchReplenishmentTest extends VisitTestCase
         $ca = $this->staff('ca');
         $sent = $this->request($ca, $this->f['location'], $this->theirs, '3');
         $row = $this->page($supervisor)['rows'][0];
-        $this->assertSame(['3.000', '3.000', '12.000', '9.000'], [$row['from']['sending'], $row['to']['incoming'], $row['to']['need'], $row['suggestedQuantity']]);
+        // Another branch's incoming figure needs the all-branches stock permission (own-branch rule, 15 Dec 2026): read it as the Director.
+        $this->assertSame(['3.000', '3.000', '12.000', '9.000'], [$row['from']['sending'], $this->page($this->staff('director'))['rows'][0]['to']['incoming'], $row['to']['need'], $row['suggestedQuantity']]);
         // Approving it changes nothing here: it moves from "waiting" to STK-16's approved incoming.
         app(StockRequestService::class)->approve($supervisor, $sent, ['expected_branch_id' => $this->branch->id, 'lock_version' => $sent->lock_version]);
         $row = $this->page($supervisor)['rows'][0];
-        $this->assertSame(['3.000', '3.000', '12.000', '9.000'], [$row['from']['sending'], $row['to']['incoming'], $row['to']['need'], $row['suggestedQuantity']]);
+        // Another branch's incoming figure needs the all-branches stock permission (own-branch rule, 15 Dec 2026): read it as the Director.
+        $this->assertSame(['3.000', '3.000', '12.000', '9.000'], [$row['from']['sending'], $this->page($this->staff('director'))['rows'][0]['to']['incoming'], $row['to']['need'], $row['suggestedQuantity']]);
 
         // The other branch's own page never suggests sending from them; our branch has no shortage.
         $this->assertSame([], $this->page($this->staff('ca_supervisor', $this->other))['rows']);
@@ -306,6 +308,20 @@ final class BranchReplenishmentTest extends VisitTestCase
             $this->fail('Expected '.$class);
         } catch (\Throwable $exception) {
             $this->assertInstanceOf($class, $exception, $exception->getMessage());
+        }
+    }
+
+    public function test_other_branch_figures_follow_the_own_branch_rule(): void
+    {
+        $this->level($this->theirs, '10.000');
+        $this->level($this->f['location'], '5.000');
+        foreach (['ca_supervisor' => false, 'branch_manager' => false, 'director' => true] as $role => $sees) {
+            $row = $this->page($this->staff($role))['rows'][0] ?? null;
+            $this->assertNotNull($row, $role);
+            $this->assertNotNull($row['to']['need'], $role);
+            foreach (['onHand', 'reorderLevel', 'onOrder', 'incoming'] as $figure) {
+                $this->assertSame($sees, $row['to'][$figure] !== null, "{$role} {$figure}");
+            }
         }
     }
 }

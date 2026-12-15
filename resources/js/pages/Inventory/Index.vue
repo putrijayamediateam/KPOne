@@ -624,7 +624,7 @@ const clearFilters = () => {
                     <button
                         v-if="filtersActive"
                         type="button"
-                        class="ml-1 font-medium text-primary hover:underline"
+                        class="ml-1 inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
                         :disabled="loading"
                         @click="clearFilters"
                     >
