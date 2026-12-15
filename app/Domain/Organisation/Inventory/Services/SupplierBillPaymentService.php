@@ -81,6 +81,10 @@ final class SupplierBillPaymentService
             if (DB::table('inventory_supplier_invoice_payments')->where('supplier_invoice_id', $invoice->id)->whereNull('undone_at')->exists()) {
                 throw ValidationException::withMessages(['status' => 'This bill is already marked paid in Bukku. Reload the page.']);
             }
+            // STK-64: a held bill is released first.
+            if (DB::table('inventory_supplier_invoice_holds')->where('supplier_invoice_id', $invoice->id)->whereNull('released_at')->exists()) {
+                throw ValidationException::withMessages(['status' => 'This bill is on hold. Release the hold first.']);
+            }
             $publicId = (string) Str::uuid();
             $id = DB::table('inventory_supplier_invoice_payments')->insertGetId([
                 'public_id' => $publicId, 'organisation_id' => $actor->organisation_id, 'branch_id' => $branch->id, 'supplier_invoice_id' => $invoice->id,
