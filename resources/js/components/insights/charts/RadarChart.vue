@@ -109,7 +109,7 @@ const labels = computed(() =>
                 {{ axisLabel.name }}
             </text>
         </svg>
-        <ul class="grid min-w-0 flex-1 gap-1 text-sm">
+        <ul class="grid min-w-[9rem] flex-1 gap-1 text-sm">
             <li
                 v-for="(item, index) in series"
                 :key="item.name"

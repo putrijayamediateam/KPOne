@@ -91,6 +91,9 @@ export type ClinicalProblemList = {
 
 export type TreatmentPlanMedicine = {
     publicId: string;
+    packagePublicId: string | null;
+    packageName: string | null;
+    packageQuantity: string | null;
     code: string;
     displayName: string;
     strength: string | null;
@@ -109,6 +112,9 @@ export type TreatmentPlanMedicine = {
 
 export type TreatmentPlanService = {
     publicId: string;
+    packagePublicId: string | null;
+    packageName: string | null;
+    packageQuantity: string | null;
     code: string;
     displayName: string;
     unit: string;
@@ -281,6 +287,8 @@ export type ClinicalEncounterPage = {
     vitals: ClinicalVitals;
     /** Q-12: the triage guideline's red limits and the patient's age band; null when no guideline is in force. */
     vitalLimits: ClinicalVitalLimits | null;
+    /** PKG-3: soft package suggestions for the attending doctor (rules only); empty when none match. */
+    packageSuggestions: ClinicalPackageSuggestion[];
     diagnoses: ClinicalDiagnosis[];
     allergies: ClinicalAllergySafety | null;
     problems: ClinicalProblemList | null;
@@ -349,4 +357,43 @@ export type IrisConsultationSuggestions = {
         allergen: string | null;
     }[];
     missing: string[];
+};
+
+/** PKG-3 (owner, 14 Dec 2026): one suggested package on the Consultation page. */
+export type ClinicalPackageSuggestion = {
+    publicId: string;
+    code: string;
+    name: string;
+    doctorNote: string | null;
+    contents: string[];
+    priceSen: number;
+    savingSen: number | null;
+    reasons: string[];
+    /** PKG-4a: what Add package puts into the treatment plan (medicines in the medicine search's shape). */
+    medicines: ClinicalPackageMedicine[];
+    services: Array<{
+        publicId: string;
+        code: string;
+        displayName: string;
+        unit: string;
+        quantity: string;
+    }>;
+};
+
+/** PKG-4a: a package medicine in the medicine search's shape, with the package's own quantity and directions first. */
+export type ClinicalPackageMedicine = {
+    publicId: string;
+    code: string;
+    displayName: string;
+    strength: string | null;
+    dosageForm: string | null;
+    unit: string;
+    usualQuantity?: string | null;
+    defaultDosageAmount?: string | null;
+    defaultDosageUnit?: string | null;
+    defaultFrequency?: string | null;
+    defaultDuration?: string | null;
+    defaultInstruction?: string | null;
+    defaultPrecaution?: string | null;
+    defaultIndication?: string | null;
 };

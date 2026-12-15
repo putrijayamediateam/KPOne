@@ -29,7 +29,7 @@ class TreatmentPlanDirectoryService
             ->where('organisation_id', $actor->organisation_id)
             ->where('branch_id', $encounter->branch_id)
             ->where('clinical_encounter_id', $encounter->id)
-            ->with(['medicineOrders', 'serviceOrders'])
+            ->with(['medicineOrders.package:id,public_id,display_name', 'medicineOrders.package.items', 'serviceOrders.package:id,public_id,display_name', 'serviceOrders.package.items'])
             ->first();
 
         $checkout = ConsultationCheckout::query()->where('current_visit_guard', $encounter->visit_id)->first();
@@ -144,6 +144,11 @@ class TreatmentPlanDirectoryService
     {
         return [
             'publicId' => $order->public_id,
+            // PKG-4a: the package this order was added with (billing applies the package price in PKG-4b).
+            'packagePublicId' => $order->package?->public_id,
+            'packageName' => $order->package?->display_name,
+            // PKG-4b: the quantity the package holds, so the doctor is warned before giving less.
+            'packageQuantity' => $order->package?->items->firstWhere('medicine_catalogue_item_id', $order->medicine_catalogue_item_id)?->quantity,
             'code' => $order->medicine_code_snapshot,
             'displayName' => $order->medicine_name_snapshot,
             'strength' => $order->strength_snapshot,
@@ -166,6 +171,10 @@ class TreatmentPlanDirectoryService
     {
         return [
             'publicId' => $order->public_id,
+            // PKG-4a: the package this order was added with (billing applies the package price in PKG-4b).
+            'packagePublicId' => $order->package?->public_id,
+            'packageName' => $order->package?->display_name,
+            'packageQuantity' => $order->package?->items->firstWhere('clinical_service_catalogue_item_id', $order->clinical_service_catalogue_item_id)?->quantity,
             'code' => $order->service_code_snapshot,
             'displayName' => $order->service_name_snapshot,
             'unit' => $order->unit_snapshot,

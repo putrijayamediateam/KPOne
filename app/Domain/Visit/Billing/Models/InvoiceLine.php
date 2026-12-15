@@ -17,6 +17,8 @@ use LogicException;
  * @property int $line_total_sen
  * @property int $price_version
  * @property string|null $service_category_snapshot
+ * @property int|null $catalogue_package_id PKG-4b: the package line, or an item billed inside it.
+ * @property int|null $package_share_sen PKG-4b: an item's share of its package price, for the reports.
  */
 #[Guarded(['*'])]
 class InvoiceLine extends Model
@@ -29,7 +31,7 @@ class InvoiceLine extends Model
 
     protected function casts(): array
     {
-        return ['quantity' => 'decimal:3', 'unit_price_sen' => 'integer', 'line_total_sen' => 'integer', 'price_version' => 'integer'];
+        return ['quantity' => 'decimal:3', 'unit_price_sen' => 'integer', 'line_total_sen' => 'integer', 'price_version' => 'integer', 'catalogue_package_id' => 'integer', 'package_share_sen' => 'integer'];
     }
 
     public function getRouteKeyName(): string

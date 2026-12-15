@@ -80,6 +80,7 @@ export type VisitHistoryFinancial = {
         quantity: string;
         unitPriceSen: number;
         totalSen: number;
+        inPackage?: true;
     }>;
     payments: Array<{
         receiptNumber: string;

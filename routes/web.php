@@ -90,6 +90,7 @@ use App\Http\Controllers\MedicineSalesController;
 use App\Http\Controllers\MyDayController;
 use App\Http\Controllers\MyRoutineController;
 use App\Http\Controllers\OpeningImportController;
+use App\Http\Controllers\PackageCatalogueController;
 use App\Http\Controllers\PanelClaimAdjustmentController;
 use App\Http\Controllers\PanelClaimPackCopiesController;
 use App\Http\Controllers\PanelClaimsController;
@@ -1055,6 +1056,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('inventory/supplier-invoices', [SupplierInvoiceController::class, 'store'])->middleware(['permission:inventory.supplier_invoices.record.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.supplier-invoices.store');
         // STK-49: Finance records that a bill was paid in Bukku, and may undo a wrong tick. KPOne pays nothing.
         Route::post('inventory/supplier-invoices/{supplierInvoice}/paid', [SupplierInvoiceController::class, 'paid'])->whereUuid('supplierInvoice')->middleware(['permission:inventory.supplier_invoices.approve.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.supplier-invoices.paid');
+        Route::post('inventory/supplier-invoices/{supplierInvoice}/hold', [SupplierInvoiceController::class, 'hold'])->whereUuid('supplierInvoice')->middleware(['permission:inventory.supplier_invoices.approve.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.supplier-invoices.hold');
+        Route::post('inventory/supplier-invoice-holds/{hold}/release', [SupplierInvoiceController::class, 'releaseHold'])->whereUuid('hold')->middleware(['permission:inventory.supplier_invoices.approve.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.supplier-invoices.release-hold');
         Route::post('inventory/supplier-invoice-payments/{payment}/undo', [SupplierInvoiceController::class, 'undoPaid'])->whereUuid('payment')->middleware(['permission:inventory.supplier_invoices.approve.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.supplier-invoices.undo-paid');
         Route::post('inventory/supplier-invoices/{supplierInvoice}/{decision}', [SupplierInvoiceController::class, 'decide'])->whereUuid('supplierInvoice')->whereIn('decision', ['accepted', 'rejected'])->middleware(['permission:inventory.supplier_invoices.approve.branch', 'sensitive.no-store', 'throttle:30,1', 'approvals.forget'])->name('inventory.supplier-invoices.decide');
         Route::post('inventory/supplier-return-groups', [SupplierReturnController::class, 'storeGroup'])->middleware(['permission:inventory.supplier_returns.request.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.supplier-return-groups.store');
@@ -1377,6 +1380,21 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::patch('{clinicalService}', [ClinicalServiceCatalogueController::class, 'update'])->whereUuid('clinicalService')->middleware('throttle:30,1')->name('clinical-services.update');
             Route::post('{clinicalService}/activate', [ClinicalServiceCatalogueController::class, 'activate'])->whereUuid('clinicalService')->middleware('throttle:20,1')->name('clinical-services.activate');
             Route::post('{clinicalService}/deactivate', [ClinicalServiceCatalogueController::class, 'deactivate'])->whereUuid('clinicalService')->middleware('throttle:20,1')->name('clinical-services.deactivate');
+        });
+
+        // PKG-1 (owner, 14 Dec 2026): packages for the Director and the Administrator. PKG-2: the price publishers open the
+        // page too and publish the package price; contents and rules stay with the package managers.
+        Route::middleware('sensitive.no-store')->prefix('catalogue/packages')->group(function () {
+            Route::get('/', [PackageCatalogueController::class, 'index'])
+                ->middleware('permission:catalogue.packages.manage.organisation,prices.publish.organisation')->name('catalogue-packages.index');
+            Route::post('{package}/price', [PackageCatalogueController::class, 'publishPrice'])->whereUuid('package')
+                ->middleware(['permission:prices.publish.organisation', 'throttle:20,1'])->name('catalogue-packages.price');
+            Route::middleware('permission:catalogue.packages.manage.organisation')->group(function () {
+                Route::post('/', [PackageCatalogueController::class, 'store'])->middleware('throttle:30,1')->name('catalogue-packages.store');
+                Route::patch('{package}', [PackageCatalogueController::class, 'update'])->whereUuid('package')->middleware('throttle:30,1')->name('catalogue-packages.update');
+                Route::post('{package}/activate', [PackageCatalogueController::class, 'activate'])->whereUuid('package')->middleware('throttle:20,1')->name('catalogue-packages.activate');
+                Route::post('{package}/archive', [PackageCatalogueController::class, 'archive'])->whereUuid('package')->middleware('throttle:20,1')->name('catalogue-packages.archive');
+            });
         });
 
         Route::get('catalogue-options/{type}', [CatalogueOptionController::class, 'index'])
