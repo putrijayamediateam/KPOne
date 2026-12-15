@@ -25,6 +25,7 @@ test('the list page starts a list and offers the nine sheet templates', () => {
 
 test('one list shows what changed and only offers the steps the server allows', () => {
     const page = read('resources/js/pages/PanelMedicineLists/Show.vue');
+
     for (const flag of [
         'can.upload',
         'can.submit',
@@ -34,6 +35,7 @@ test('one list shows what changed and only offers the steps the server allows', 
     ]) {
         assert.ok(page.includes(flag), flag);
     }
+
     assert.match(page, /forceFormData: true/);
     assert.match(page, /value: 'added',\s+label: 'Added'/);
     assert.match(page, /value: 'changed',\s+label: 'Changed'/);
