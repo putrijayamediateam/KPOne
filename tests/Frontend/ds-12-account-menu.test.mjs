@@ -61,6 +61,7 @@ test('NAV-3 option C: in the open side panel the account rows slide open above t
     assert.match(account, /grid-rows-\[1fr\]/);
     assert.match(account, /:inert="!open \|\| undefined"/);
     assert.match(account, /motion-reduce:transition-none/);
+
     for (const row of [
         /data-test="clock-shortcut-row"/,
         /href="\/clinic-management"/,
