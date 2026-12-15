@@ -49,7 +49,8 @@ test('STK-33: the Inventory page links to Stock health', () => {
             ),
             'utf8',
         ),
-        /label: 'Stock health',\s+href: '\/inventory\/stock-health'/,
+        // STK-66 (owner, 11 Dec 2026): the tab is named Not moving.
+        /label: 'Not moving',\s+href: '\/inventory\/stock-health'/,
     );
 });
 
