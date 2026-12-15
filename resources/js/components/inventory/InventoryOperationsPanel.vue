@@ -17,6 +17,7 @@ import InputError from '@/components/InputError.vue';
 import InventorySearchSelect from '@/components/inventory/InventorySearchSelect.vue';
 import ReceiptPhotoPicker from '@/components/inventory/ReceiptPhotoPicker.vue';
 import ReceivingReviews from '@/components/inventory/ReceivingReviews.vue';
+import StockRequestDispatchForm from '@/components/inventory/StockRequestDispatchForm.vue';
 import TransferDifferences from '@/components/inventory/TransferDifferences.vue';
 import TransferReceiptForm from '@/components/inventory/TransferReceiptForm.vue';
 import VerifiedReceivingForm from '@/components/inventory/VerifiedReceivingForm.vue';
@@ -683,6 +684,21 @@ const openTransferRequest = (prefill: InventoryPrefill) => {
     stockRequest.destination = prefill.location.publicId;
     openStoreRequest();
 };
+// STK-61: "Ask for the rest" opens a new request from the same store, pre-filled with what was not sent.
+const askForRest = (row: DocumentRow, lines: InventoryPrefill['lines']) => {
+    if (!row.destinationPublicId) {
+        return;
+    }
+
+    openTransferRequest({
+        location: {
+            publicId: row.destinationPublicId,
+            name: row.destination ?? '',
+        },
+        lines,
+    });
+    stockRequest.source = row.sourceLocationPublicId ?? stockRequest.source;
+};
 const openPurchaseOrder = (prefill: InventoryPrefill) => {
     if (!props.operations.permissions.createPurchaseOrders) {
         return;
@@ -1211,24 +1227,16 @@ const decideStockRequest = (row: DocumentRow, action: 'approve' | 'reject') =>
             ? { reason: 'Rejected through Inventory Operations workspace.' }
             : {}),
     });
-const dispatchStockRequest = (row: DocumentRow) =>
+// STK-61: the dispatch form's own dialog confirms the changed lines; this sends what was confirmed.
+const dispatchStockRequest = (
+    row: DocumentRow,
+    lines: Record<string, unknown>[],
+) =>
     send('post', `/inventory/stock-requests/${row.publicId}/dispatch`, {
         ...version(row),
         dispatch_idempotency_key: crypto.randomUUID(),
-        lines: row.lines.map((line) => ({
-            line_public_id: line.publicId,
-            batch_public_id: dispatchBatch[line.publicId] ?? '',
-            quantity: line.requestedQuantity,
-        })),
-    });
-const confirmStockRequestDispatch = (row: DocumentRow) =>
-    requestConfirmation({
-        title: `Dispatch ${row.number}?`,
-        description:
-            'This debits source stock. Destination stock remains unavailable until receipt is confirmed.',
-        confirmLabel: 'Dispatch stock',
-        action: () => dispatchStockRequest(row),
-    });
+        lines,
+    } as RequestPayload);
 const receiveStockRequest = (
     row: DocumentRow,
     lines: TransferReceiptLinePayload[],
@@ -2565,10 +2573,13 @@ const saveReorder = () =>
                                     class="py-2 pr-2 text-right whitespace-nowrap tabular-nums @max-[420px]:flex @max-[420px]:justify-between @max-[420px]:gap-2 @max-[420px]:py-0.5 @max-[420px]:pr-0 @max-[420px]:text-left @max-[420px]:before:text-[12.5px] @max-[420px]:before:text-muted-foreground @max-[420px]:before:content-[attr(data-label)]"
                                 >
                                     {{
-                                        transferQuantity(
-                                            line.dispatchedQuantity,
-                                            line.stockUnit,
-                                        )
+                                        line.dispatchReason &&
+                                        Number(line.dispatchedQuantity) === 0
+                                            ? 'Not sent'
+                                            : transferQuantity(
+                                                  line.dispatchedQuantity,
+                                                  line.stockUnit,
+                                              )
                                     }}
                                 </td>
                                 <td
@@ -2606,6 +2617,8 @@ const saveReorder = () =>
                         v-if="canRequest(row, 'receive')"
                         :row="row"
                         :busy="busy"
+                        :can-ask-rest="operations.permissions.createRequests"
+                        @ask-rest="(lines) => askForRest(row, lines)"
                         @submit="
                             (lines, differences, retryKey) =>
                                 confirmStockRequestReceipt(
@@ -2616,20 +2629,14 @@ const saveReorder = () =>
                                 )
                         "
                     />
-                    <form
+                    <StockRequestDispatchForm
                         v-if="canRequest(row, 'dispatch')"
-                        class="space-y-2"
-                        @submit.prevent="confirmStockRequestDispatch(row)"
+                        :row="row"
+                        :batches="dispatchBatch"
+                        :busy="busy"
+                        @submit="(lines) => dispatchStockRequest(row, lines)"
                     >
-                        <div
-                            v-for="line in row.lines"
-                            :key="line.publicId"
-                            class="grid items-center gap-2 sm:grid-cols-[1fr_2fr]"
-                        >
-                            <span class="text-xs"
-                                >{{ line.sku }} ·
-                                {{ line.requestedQuantity }}</span
-                            >
+                        <template #batch="{ line }">
                             <InventorySearchSelect
                                 v-model="dispatchBatch[line.publicId]"
                                 label="Dispatch batch"
@@ -2641,11 +2648,8 @@ const saveReorder = () =>
                                 "
                                 :sku="line.skuPublicId"
                             />
-                        </div>
-                        <Button type="submit" size="sm" :disabled="busy"
-                            >Dispatch stock</Button
-                        >
-                    </form>
+                        </template>
+                    </StockRequestDispatchForm>
                 </article>
                 <aside
                     v-for="row in operations.stockRequests"
