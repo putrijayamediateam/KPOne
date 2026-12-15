@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { router, usePage } from '@inertiajs/vue3';
+import { X } from '@lucide/vue';
 import { computed, reactive, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -244,11 +245,12 @@ const decide = () => {
                             </option>
                         </select>
                     </label>
+                    <!-- UI-P0-6 (owner pick A, 16 Dec 2026): the destructive action is a quiet red button at the far end, never beside the main one in the same look. -->
                     <Button
                         v-if="refund.canReject !== false"
-                        variant="outline"
+                        variant="ghost"
                         size="sm"
-                        class="max-sm:min-h-11"
+                        class="text-destructive max-sm:min-h-11"
                         data-touch-target
                         :aria-label="`Reject refund of ${myr(refund.amountSen)}`"
                         :disabled="
@@ -264,11 +266,11 @@ const decide = () => {
                                 decision: 'rejected',
                             }
                         "
-                        >Reject</Button
+                        ><X class="size-4" />Reject</Button
                     >
                     <Button
                         size="sm"
-                        class="max-sm:min-h-11"
+                        class="ml-auto max-sm:min-h-11"
                         data-touch-target
                         :aria-label="`Approve refund of ${myr(refund.amountSen)}`"
                         :disabled="busy[refund.publicId]"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { Undo2 } from '@lucide/vue';
 import { computed, reactive, ref } from 'vue';
 import CollectCloseTabs from '@/components/billing/CollectCloseTabs.vue';
 import HelpfulInfo from '@/components/billing/HelpfulInfo.vue';
@@ -564,13 +565,15 @@ const helpTips = [
                                 Approval opens after this day ends (from
                                 midnight, branch time). You can return it now.
                             </p>
+                            <!-- UI-P0-6 (owner pick A, 16 Dec 2026): the destructive action is a quiet red button at the far end, never beside the main one in the same look. -->
                             <Button
                                 type="button"
-                                variant="outline"
-                                class="bg-card max-lg:min-h-11"
+                                variant="ghost"
+                                class="order-first mr-auto text-destructive max-lg:min-h-11"
                                 :disabled="busy[closing.publicId]"
                                 @click="returning = closing"
-                                >Return for recount…</Button
+                                ><Undo2 class="size-4" />Return for
+                                recount…</Button
                             >
                             <Button
                                 type="button"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
+import { Undo2 } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -157,12 +158,14 @@ const submit = () => {
             @click="start(false)"
             >Add Adjustment</Button
         >
+        <!-- UI-P0-6 (owner pick A, 16 Dec 2026): the destructive action is a quiet red button at the far end, never beside the main one in the same look. -->
         <Button
             v-if="controls.reverse"
             size="sm"
-            variant="outline"
+            variant="ghost"
+            class="ml-auto text-destructive"
             @click="start(true)"
-            >Reverse adjustment</Button
+            ><Undo2 class="size-4" />Reverse adjustment</Button
         >
     </div>
     <Dialog

@@ -7,6 +7,7 @@ import {
     ArrowUp,
     ChevronDown,
     LoaderCircle,
+    LockOpen,
     Plus,
     Search,
 } from '@lucide/vue';
@@ -1576,12 +1577,14 @@ defineExpose({
             </p>
             <InputError :message="Object.values(reopenForm.errors)[0]" />
             <div class="flex flex-wrap justify-end gap-2">
+                <!-- UI-P0-6 (owner pick A, 16 Dec 2026): the destructive action is a quiet red button at the far end, never beside the main one in the same look. -->
                 <Button
                     v-if="plan.checkout?.canReopen"
-                    variant="outline"
+                    variant="ghost"
+                    class="mr-auto text-destructive"
                     :disabled="reopenForm.processing"
                     @click="reopenCheckout"
-                    >Reopen consultation</Button
+                    ><LockOpen class="size-4" />Reopen consultation</Button
                 >
                 <!-- Page review 20 (owner, 8 Dec 2026): Complete consultation is one button, in the page's finish bar. -->
                 <Button
