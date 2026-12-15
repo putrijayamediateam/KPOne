@@ -19,6 +19,7 @@ test('PNL-MED-5: each medicine carries its Self-pay and Panel sales and its cost
     ]) {
         assert.ok(page.includes(field), field);
     }
+
     assert.match(
         service,
         /'unitCostSen' => \$complete && count\(\$units\) === 1/,
