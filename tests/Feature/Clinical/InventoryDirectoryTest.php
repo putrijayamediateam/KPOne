@@ -20,6 +20,7 @@ use App\Domain\Organisation\Inventory\Models\MedicineCatalogueInventorySku;
 use App\Domain\Organisation\Inventory\Models\StockMovement;
 use App\Domain\Organisation\Inventory\Services\InventoryControlService;
 use App\Domain\Organisation\Inventory\Services\InventoryMovementService;
+use App\Domain\Organisation\Inventory\Services\InventoryOperationsDirectoryService;
 use App\Domain\Organisation\Inventory\Services\InventoryReferenceAdministrationService;
 use App\Domain\Organisation\Inventory\Services\ProcurementService;
 use App\Domain\Organisation\Models\Branch;
@@ -455,6 +456,111 @@ class InventoryDirectoryTest extends ClinicalTestCase
     }
 
     /** @return array{item:InventoryItem,sku:InventorySku,location:InventoryLocation,batch:InventoryBatch,mapping:?MedicineCatalogueInventorySku} */
+    public function test_stock_movement_pages_open_for_inventory_staff_and_show_only_their_choices(): void
+    {
+        // Inventory rebuild, Menu 2 (owner, 15 Dec 2026): Update stock and Transfer stock.
+        $supervisor = $this->actor('ca_supervisor');
+        $this->selectBranch($supervisor);
+        $fixture = $this->inventoryFixture($supervisor, 'MOVE', 'Synthetic Move Medicine');
+
+        // Live stock's Move: the SKU code finds the medicine for the first request line.
+        $this->get(route('inventory.transfers', ['medicine' => 'MOVE-SKU']))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('Inventory/Transfers')
+            ->where('prefillSku.value', $fixture['sku']->public_id)
+            ->where('prefillSku.label', 'MOVE-SKU · Synthetic MOVE Item')
+            ->has('operations.stockRequests'));
+        $this->get(route('inventory.transfers', ['medicine' => 'NOT-A-SKU']))->assertOk()->assertInertia(fn (Assert $page) => $page->where('prefillSku', null));
+
+        $this->get(route('inventory.update-stock', ['q' => ' MOVE-SKU ']))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('Inventory/UpdateStock')
+            ->where('q', 'MOVE-SKU')
+            ->where('can.writeOff', true)
+            ->where('can.count', true));
+
+        // An action sent from Transfer stock returns there, refused or not; anything else returns to the Stock page.
+        $this->from(route('inventory.transfers'))->post(route('inventory.stock-requests.store'), ['from' => 'transfers'])
+            ->assertRedirect(route('inventory.transfers'));
+        $this->post(route('inventory.stock-requests.store'), [])->assertRedirect(route('inventory.index'));
+
+        // A CA records treatment-room use but adjusts nothing; the choices follow the same permissions as each page.
+        $ca = $this->actor('ca');
+        $this->selectBranch($ca);
+        $this->get(route('inventory.update-stock'))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('can.recordUsage', true)
+            ->where('can.writeOff', false));
+
+        // A role without inventory access is refused both pages.
+        $panel = $this->actor('panel_officer');
+        $this->selectBranch($panel);
+        $this->get(route('inventory.update-stock'))->assertForbidden();
+        $this->get(route('inventory.transfers'))->assertForbidden();
+    }
+
+    public function test_update_stock_step_one_shows_the_medicine_source_stock_and_waiting_count_within_the_live_stock_rule(): void
+    {
+        // Menu 2 step 1 (owner, 15 Dec 2026).
+        $supervisor = $this->actor('ca_supervisor');
+        $this->selectBranch($supervisor);
+        $fixture = $this->inventoryFixture($supervisor, 'STEP', 'Synthetic Step Medicine');
+        app(InventoryMovementService::class)->openingBalance($supervisor, $this->openingAttributes($fixture, '100.000'));
+        $other = Branch::query()->where('organisation_id', $this->organisation->id)->where('code', 'SUNGAI_BESI')->firstOrFail();
+        $otherSupervisor = $this->actor('ca_supervisor', $other);
+        $this->selectBranch($otherSupervisor, $other);
+        $otherLocation = app(InventoryReferenceAdministrationService::class)->createLocation($otherSupervisor, $other, null, [
+            'code' => 'STEP-SB', 'name' => 'Synthetic Sungai Besi Dispensary', 'type' => InventoryLocation::TYPE_DISPENSARY,
+        ]);
+        app(InventoryMovementService::class)->openingBalance($otherSupervisor, [
+            'expected_branch_id' => $other->id, 'location_public_id' => $otherLocation->public_id,
+            'sku_public_id' => $fixture['sku']->public_id, 'batch_public_id' => $fixture['batch']->public_id, 'quantity' => '40.000',
+        ]);
+        $central = InventoryLocation::query()->where('organisation_id', $this->organisation->id)->whereNull('branch_id')->where('is_active', true)->first();
+        $source = fn (InventoryLocation $location) => route('inventory.transfers.source-stock', ['location' => $location->public_id, 'sku' => $fixture['sku']->public_id]);
+
+        // Update stock: the picked medicine with its batch here, and the report form's way back to this page.
+        $this->selectBranch($supervisor);
+        $this->get(route('inventory.update-stock', ['sku' => $fixture['sku']->public_id]))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('medicine.code', 'STEP-SKU')
+            ->where('medicine.onHand', '100')
+            ->has('medicine.rows', 1)
+            ->where('medicine.rows.0.batchNumber', 'STEP-BATCH')
+            ->where('waiting', 0));
+        $this->get(route('inventory.update-stock', ['sku' => (string) Str::uuid()]))->assertOk()->assertInertia(fn (Assert $page) => $page->where('medicine', null));
+        $this->post(route('inventory.difference-reports.store'), ['return_to' => 'update-stock', 'return_query' => ['sku' => $fixture['sku']->public_id]])
+            ->assertRedirect(route('inventory.update-stock', ['sku' => $fixture['sku']->public_id]));
+
+        // Usable at the source: own branch for everyone; another branch only with the all-branches permission; the Central
+        // store with that permission or the Central store page's. Hidden, never guessed, otherwise.
+        $this->getJson($source($fixture['location']))->assertOk()->assertJson(['visible' => true, 'quantity' => '100.000', 'unit' => 'tablet']);
+        $this->getJson($source($otherLocation))->assertOk()->assertExactJson(['visible' => false, 'quantity' => null, 'unit' => null, 'place' => null]);
+        $ca = $this->actor('ca');
+        $this->selectBranch($ca);
+        $this->getJson($source($fixture['location']))->assertOk()->assertJson(['visible' => true]);
+        $this->getJson($source($otherLocation))->assertOk()->assertJson(['visible' => false]);
+        if ($central !== null) {
+            $this->getJson($source($central))->assertOk()->assertJson(['visible' => false]);
+            $this->selectBranch($supervisor);
+            $this->getJson($source($central))->assertOk()->assertJson(['visible' => true]);
+        }
+        $director = $this->actor('director');
+        $this->selectBranch($director);
+        $this->getJson($source($otherLocation))->assertOk()->assertJson(['visible' => true, 'quantity' => '40.000']);
+        $panel = $this->actor('panel_officer');
+        $this->selectBranch($panel);
+        $this->getJson($source($fixture['location']))->assertForbidden();
+
+        // The tab count: only the requests waiting for this person, at their own end.
+        $rows = [
+            ['status' => 'requested', 'atSource' => true, 'atDestination' => false],
+            ['status' => 'requested', 'atSource' => false, 'atDestination' => true],
+            ['status' => 'approved', 'atSource' => true, 'atDestination' => false],
+            ['status' => 'dispatched', 'atSource' => false, 'atDestination' => true],
+            ['status' => 'received', 'atSource' => false, 'atDestination' => true],
+        ];
+        $all = ['approveRequests' => true, 'dispatchTransfers' => true, 'receiveTransfers' => true];
+        $this->assertSame(3, InventoryOperationsDirectoryService::waitingForActor(['permissions' => $all, 'stockRequests' => $rows]));
+        $this->assertSame(1, InventoryOperationsDirectoryService::waitingForActor(['permissions' => ['receiveTransfers' => true], 'stockRequests' => $rows]));
+    }
+
     private function inventoryFixture(User $actor, string $prefix, ?string $medicineName, ?MedicineCatalogueItem $existingMedicine = null, ?Branch $branch = null): array
     {
         $branch ??= $this->branch;

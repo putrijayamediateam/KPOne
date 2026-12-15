@@ -23,6 +23,8 @@ const props = defineProps<{
     current: string;
     // STK-66: the chosen second-row pill when the page is one of `current`'s second-row tabs (Batch holds).
     sub?: string;
+    // Menu 2 (owner, 15 Dec 2026): a solid blue count on a tab, e.g. stock requests waiting for this person.
+    counts?: Record<string, number>;
 }>();
 
 const page = usePage();
@@ -118,7 +120,14 @@ onBeforeUnmount(() => {
                             ? 'bg-card text-foreground shadow-card'
                             : 'text-muted-foreground hover:text-foreground'
                     "
-                    >{{ tab.label }}</Link
+                    >{{ tab.label
+                    }}<span
+                        v-if="counts?.[tab.key]"
+                        class="ml-1.5 rounded-full bg-primary px-1.5 py-px text-[11px] font-medium text-primary-foreground tabular-nums"
+                        :data-testid="`inventory-hub-count-${tab.key}`"
+                        >{{ counts[tab.key]
+                        }}<span class="sr-only"> waiting for you</span></span
+                    ></Link
                 >
             </nav>
             <DropdownMenu v-if="moreTabs.length > 0">

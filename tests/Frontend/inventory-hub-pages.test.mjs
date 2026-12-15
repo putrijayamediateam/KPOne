@@ -26,12 +26,17 @@ const hubPages = {
         // STK-66 (owner pick A, 15 Dec 2026): Batch holds is a second-row tab of Expiry and batches.
         'BatchHolds',
     ],
+    // Menu 2 (15 Dec 2026): Update stock and Transfer stock, with Other branches and the Central store under it.
+    movement: [
+        'UpdateStock',
+        'Transfers',
+        'BranchReplenishment',
+        'CentralStore',
+    ],
     purchasing: [
         'PurchaseRequests',
         'ReorderSuggestions',
         'Rfqs',
-        'BranchReplenishment',
-        'CentralStore',
         'SupplierInvoices',
         'SupplierReturns',
         'SupplierTerms',
@@ -40,7 +45,7 @@ const hubPages = {
     safety: ['Recalls', 'ControlledRegister'],
 };
 
-test('every Stock, Purchasing and Safety tab page has its hub header and tab row', () => {
+test('every Stock, Stock movement, Purchasing and Safety tab page has its hub header and tab row', () => {
     for (const [hub, names] of Object.entries(hubPages)) {
         for (const name of names) {
             const page = read(name);

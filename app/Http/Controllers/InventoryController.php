@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Access\BranchAccessService;
+use App\Domain\Organisation\Inventory\Models\InventorySku;
 use App\Domain\Organisation\Inventory\Services\CentralStoreService;
 use App\Domain\Organisation\Inventory\Services\DifferenceReportService;
 use App\Domain\Organisation\Inventory\Services\HandCostPageService;
@@ -13,6 +14,7 @@ use App\Domain\Organisation\Inventory\Services\InventoryReferenceAdministrationS
 use App\Domain\Organisation\Inventory\Services\MedicineSalesReportService;
 use App\Domain\Organisation\Inventory\Services\ReceivingReviewService;
 use App\Domain\Organisation\Inventory\Services\StockValuationReportService;
+use App\Domain\Organisation\Inventory\Services\TransferSourceStockService;
 use App\Domain\Organisation\Models\Branch;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\User;
@@ -74,6 +76,102 @@ class InventoryController extends Controller
             // STK-47: the Central store link, for holders of the warehouse permission only.
             'canViewCentralStore' => CentralStoreService::canOpen($actor),
         ]);
+    }
+
+    /**
+     * Inventory rebuild, Menu 2 (owner, 15 Dec 2026): Transfer stock is the Stock page's Transfers section on its own
+     * page, with the same data and forms; every action still goes through InventoryOperationsController.
+     */
+    public function transfers(Request $request, InventoryOperationsDirectoryService $operations, BranchAccessService $branches): Response
+    {
+        $actor = $request->user();
+        $operationDirectory = $operations->directory($actor);
+        $activeBranch = $branches->activeBranch($actor);
+        abort_unless($activeBranch && $activeBranch->id === $operationDirectory['expectedBranchId'], 404);
+        // Live stock's Move links here with the medicine's SKU code; it is found through the same picker as the form.
+        $code = $request->validate(['medicine' => ['nullable', 'string', 'max:100']])['medicine'] ?? null;
+        $match = $code === null ? null : collect(app(InventoryPickerService::class)->choices($actor, $activeBranch, 'skus', 'operations', $code))
+            ->first(fn (array $choice): bool => strcasecmp((string) $choice['code'], $code) === 0);
+
+        return Inertia::render('Inventory/Transfers', [
+            'prefillSku' => $match === null ? null : ['value' => (string) $match['publicId'], 'label' => $match['code'].' · '.$match['name']],
+            'waiting' => InventoryOperationsDirectoryService::waitingForActor($operationDirectory),
+            'operations' => $operationDirectory,
+            'receiptMemoryContext' => $this->receiptMemoryContext($request, $actor, $activeBranch),
+            'storeDay' => app(CentralStoreService::class)->requestFormContext($actor, $activeBranch),
+            'canViewCentralStore' => CentralStoreService::canOpen($actor),
+        ]);
+    }
+
+    /**
+     * Inventory rebuild, Menu 2: Update stock asks "what happened?" and opens the page that records it. It shows only
+     * the choices this person may use; each page still checks its own permission.
+     */
+    public function updateStock(Request $request, InventoryOperationsDirectoryService $operations, BranchAccessService $branches, InventoryDirectoryService $directory): Response
+    {
+        $actor = $request->user();
+        $operationDirectory = $operations->directory($actor);
+        $activeBranch = $branches->activeBranch($actor);
+        abort_unless($activeBranch && $activeBranch->id === $operationDirectory['expectedBranchId'], 404);
+        $data = $request->validate(['q' => ['nullable', 'string', 'max:100'], 'sku' => ['nullable', 'uuid']]);
+        $q = $data['q'] ?? null;
+
+        return Inertia::render('Inventory/UpdateStock', [
+            'branchName' => $activeBranch->name,
+            'expectedBranchId' => $activeBranch->id,
+            'q' => $q === null ? '' : trim($q),
+            // Step 1 (owner, 15 Dec 2026): the picked or scanned medicine, with its batches at this branch, so Report an
+            // issue opens here; the same Live stock rows and rules (the server says which batch may be reported).
+            'medicine' => isset($data['sku']) ? $this->updateStockMedicine($actor, $data['sku'], $directory) : null,
+            'waiting' => InventoryOperationsDirectoryService::waitingForActor($operationDirectory),
+            'can' => [
+                'recordUsage' => $operationDirectory['permissions']['recordUsage'],
+                'writeOff' => $operationDirectory['permissions']['writeOff'],
+                'count' => $operationDirectory['permissions']['count'],
+                'report' => $actor->can(DifferenceReportService::PERMISSION),
+            ],
+        ]);
+    }
+
+    /** Menu 2: a usable-quantity read for the stock request form's source; JSON, read only, the service decides who sees it. */
+    public function transferSourceStock(Request $request, TransferSourceStockService $stock): JsonResponse
+    {
+        $data = $request->validate(['location' => ['required', 'uuid'], 'sku' => ['required', 'uuid']]);
+
+        return response()->json($stock->free($request->user(), $data['location'], $data['sku']));
+    }
+
+    /** @return array<string, mixed>|null */
+    private function updateStockMedicine(User $actor, string $skuPublicId, InventoryDirectoryService $directory): ?array
+    {
+        $sku = InventorySku::query()->where('organisation_id', $actor->organisation_id)->where('public_id', $skuPublicId)->first();
+        if ($sku === null) {
+            return null;
+        }
+        $code = (string) $sku->sku_code;
+        $found = $directory->directory($actor, ['tab' => 'stock', 'search' => $code, 'location' => null, 'status' => null, 'movement_type' => null,
+            'date_from' => null, 'date_to' => null, 'batch' => null, 'page' => 1]);
+        $group = [];
+        foreach (is_array($found['groups'] ?? null) ? $found['groups'] : [] as $candidate) {
+            if (is_array($candidate) && ($candidate['skuCode'] ?? null) === $code) {
+                $group = $candidate;
+            }
+        }
+        $rows = [];
+        foreach (is_array($found['data'] ?? null) ? $found['data'] : [] as $row) {
+            if (is_array($row) && ($row['skuCode'] ?? null) === $code) {
+                $rows[] = $row;
+            }
+        }
+
+        return [
+            'publicId' => $skuPublicId,
+            'code' => $code,
+            'name' => $group['medicineName'] ?? $group['itemName'] ?? $sku->item?->generic_name,
+            'unit' => (string) $sku->stock_unit,
+            'onHand' => $group['quantity'] ?? '0.000',
+            'rows' => $rows,
+        ];
     }
 
     /** @return array<string, mixed> */

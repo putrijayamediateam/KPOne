@@ -11,7 +11,8 @@ const hubs = read('resources/js/lib/inventory-hubs.ts');
 const tabs = read('resources/js/components/inventory/InventoryHubTabs.vue');
 const stock = hubs.slice(
     hubs.indexOf('stock: {'),
-    hubs.indexOf('purchasing: {'),
+    // Menu 2 (15 Dec 2026): Stock movement now follows the Stock hub.
+    hubs.indexOf('movement: {'),
 );
 
 test('the Stock row has four main tabs in order, then the More tabs', () => {

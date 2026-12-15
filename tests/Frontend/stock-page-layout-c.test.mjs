@@ -37,13 +37,18 @@ test('the Stock page: blue card with counts and the main buttons, then section p
     assert.match(hero, /@click="openSection\('receive'\)"\s*>Receive delivery/);
     assert.match(page, /variant="pill"\s+@update:model-value="chooseSection"/);
     assert.match(page, /\{ value: 'receive', label: 'Receive and order' \}/);
-    assert.match(page, /\{ value: 'transfers', label: 'Transfers' \}/);
+    // Menu 2 (15 Dec 2026): Transfers moved to Stock movement > Transfer stock.
+    assert.doesNotMatch(page, /value: 'transfers'/);
     assert.match(
         page,
         /props\.referenceData\.canManage\s+\? \[\{ value: 'setup', label: 'Setup' \}\]/,
     );
-    // My day's "#store-request" link opens the Transfers section.
+    // An old "#store-request" link to this page opens the request on Transfer stock.
     assert.match(page, /openingHash === '#store-request'/);
+    assert.match(
+        page,
+        /router\.visit\(`\/inventory\/transfers\$\{openingHash\}`/,
+    );
 });
 
 // STK-66b (owner, 15 Dec 2026): one Live stock row per medicine; the name truncates with the full item name on hover.

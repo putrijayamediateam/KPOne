@@ -23,6 +23,9 @@ test('Classic Inventory home keeps its 16 task links in order', () => {
                 '/inventory/rfqs',
                 '/inventory/central-store',
                 '/inventory/opening-import',
+                // Menu 2 (15 Dec 2026): new Stock movement pages.
+                '/inventory/update-stock',
+                '/inventory/transfers',
             ].includes(href),
     );
     assert.equal(shared.length, 16);

@@ -38,7 +38,7 @@ export type DifferenceTarget = {
 const props = defineProps<{
     target: DifferenceTarget | null;
     expectedBranchId: number;
-    returnTo: 'inventory' | 'stock-review';
+    returnTo: 'inventory' | 'stock-review' | 'update-stock';
     returnQuery?: Record<string, string | number>;
 }>();
 

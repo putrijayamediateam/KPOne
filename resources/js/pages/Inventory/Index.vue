@@ -117,10 +117,6 @@ const props = defineProps<{
     errors?: Record<string, unknown>;
 }>();
 const canReport = computed(() => props.differences?.canReport === true);
-// STK-60: the reminder's button opens the stock request form in the panel below.
-const operationsPanel = ref<InstanceType<
-    typeof InventoryOperationsPanel
-> | null>(null);
 const reportTarget = ref<DifferenceTarget | null>(null);
 let reportTrigger: HTMLElement | null = null;
 const reportReturnQuery = computed(() => {
@@ -175,19 +171,23 @@ const loading = ref(false);
 // Owner, 8 Dec 2026 (page 44, layout C): one row of section pills. Stock, Batches and expiry and Movements are the
 // server's list tabs; Receive and order, Transfers and Setup show the forms that were stacked below the list (v-show, so
 // a half-filled form keeps its values).
-type Section = 'list' | 'receive' | 'transfers' | 'setup';
+// Menu 2 (15 Dec 2026): Transfers moved to its own page, Stock movement > Transfer stock (/inventory/transfers).
+type Section = 'list' | 'receive' | 'setup';
 const listTabs = ['stock', 'movements'];
 const openingHash = typeof window === 'undefined' ? '' : window.location.hash;
-const section = ref<Section>(
+
+// An old link to a stock request on this page opens it on Transfer stock.
+if (
     openingHash === '#store-request' ||
-        openingHash.startsWith('#stock-request-')
-        ? 'transfers'
-        : 'list',
-);
+    openingHash.startsWith('#stock-request-')
+) {
+    router.visit(`/inventory/transfers${openingHash}`, { replace: true });
+}
+
+const section = ref<Section>('list');
 const sectionTabs = computed(() => [
     ...tabs,
     { value: 'receive', label: 'Receive and order' },
-    { value: 'transfers', label: 'Transfers' },
     ...(props.referenceData.canManage
         ? [{ value: 'setup', label: 'Setup' }]
         : []),
@@ -220,16 +220,8 @@ function chooseSection(value: string): void {
 // Shelf view (Menu 1, owner pick A): the same loaded batches as a card per place.
 const stockView = ref<'list' | 'shelf'>('list');
 function startMove(group: StockGroup): void {
-    section.value = 'transfers';
-    void nextTick(() =>
-        operationsPanel.value?.openStoreRequest(
-            group.skuPublicId
-                ? {
-                      value: group.skuPublicId,
-                      label: `${group.skuCode} · ${group.medicineName ?? group.itemName}`,
-                  }
-                : undefined,
-        ),
+    router.visit(
+        `/inventory/transfers?medicine=${encodeURIComponent(group.skuCode)}`,
     );
 }
 function holdLabel(row: Record<string, unknown>): string {
@@ -244,8 +236,7 @@ function holdLabel(row: Record<string, unknown>): string {
         : String(row.availabilityStatus);
 }
 function startStoreRequest(): void {
-    section.value = 'transfers';
-    void nextTick(() => operationsPanel.value?.openStoreRequest());
+    router.visit('/inventory/transfers#store-request');
 }
 const scanOpen = ref(false);
 const filtersActive = computed(() =>
@@ -803,9 +794,8 @@ const clearFilters = () => {
         </div>
 
         <InventoryOperationsPanel
-            v-show="section === 'receive' || section === 'transfers'"
-            ref="operationsPanel"
-            :section="section === 'transfers' ? 'transfers' : 'receive'"
+            v-show="section === 'receive'"
+            section="receive"
             :operations="operations"
             :receipt-memory-context="receiptMemoryContext"
             :store-day="storeDay ?? null"

@@ -3,6 +3,7 @@ import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { History, Info, Search } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
+import BackToUpdateStock from '@/components/inventory/BackToUpdateStock.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import ScanInput from '@/components/inventory/ScanInput.vue';
 import {
@@ -550,6 +551,7 @@ const targetColumns =
         :data-mode="stock.mode"
         class="flex w-full flex-col gap-4 px-4 py-4 text-sm sm:px-6 lg:px-8 lg:py-6"
     >
+        <BackToUpdateStock />
         <PageHeader
             class="text-base"
             title="Stock"

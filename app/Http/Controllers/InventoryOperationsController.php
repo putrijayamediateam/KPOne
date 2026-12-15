@@ -372,7 +372,7 @@ class InventoryOperationsController extends Controller
     {
         Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
 
-        return to_route('inventory.index');
+        return to_route($this->returnRoute());
     }
 
     /**
@@ -382,7 +382,13 @@ class InventoryOperationsController extends Controller
      */
     private function stayOnInventory(ValidationException $exception): ValidationException
     {
-        return $exception->redirectTo(route('inventory.index'));
+        return $exception->redirectTo(route($this->returnRoute()));
+    }
+
+    /** Menu 2 (15 Dec 2026): an action sent from the Transfer stock page returns there; anything else to the Stock page. */
+    private function returnRoute(): string
+    {
+        return request()->input('from') === 'transfers' ? 'inventory.transfers' : 'inventory.index';
     }
 
     public function receiptPhoto(Request $request, string $photo, ReceiptPhotoService $service): StreamedResponse

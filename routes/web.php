@@ -1108,6 +1108,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->middleware(['permission:inventory.view.branch', 'throttle:120,1'])->name('inventory.picker');
         Route::get('inventory', InventoryController::class)
             ->middleware('permission:inventory.view.branch')->name('inventory.index');
+        // Inventory rebuild, Menu 2 (owner, 15 Dec 2026): Stock movement's two tabs.
+        Route::get('inventory/transfers', [InventoryController::class, 'transfers'])
+            ->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.transfers');
+        Route::get('inventory/transfers/source-stock', [InventoryController::class, 'transferSourceStock'])
+            ->middleware(['permission:inventory.view.branch', 'throttle:120,1'])->name('inventory.transfers.source-stock');
+        Route::get('inventory/update-stock', [InventoryController::class, 'updateStock'])
+            ->middleware('permission:inventory.view.branch')->name('inventory.update-stock');
         Route::get('visits/{visit}/referrals', [ReferralController::class, 'index'])->middleware(['permission:referrals.view.own', 'sensitive.no-store'])->name('referrals.index');
         Route::get('visits/{visit}/referrals/source', [ReferralController::class, 'source'])->middleware(['permission:referrals.issue.own', 'sensitive.no-store', 'throttle:20,1'])->name('referrals.source');
         Route::post('visits/{visit}/referrals/preview', [ReferralController::class, 'preview'])->middleware(['permission:referrals.issue.own', 'sensitive.no-store', 'throttle:20,1'])->name('referrals.preview');

@@ -43,6 +43,7 @@ final class ShellMenu
         ]],
         'inventory' => ['Inventory', 'package', [
             ['Stock', ['/inventory', '/inventory/skus', '/inventory/batch-holds']],
+            ['Stock movement', ['/inventory/update-stock', '/inventory/transfers']],
             ['Purchasing', ['/inventory/purchase-requests']],
             ['Safety', ['/inventory/recalls']],
             ['Catalogue', ['/medicines', '/clinical-services', '/inventory-services-settings/medicine-details', '/inventory-services-settings/suppliers']],
@@ -75,7 +76,9 @@ final class ShellMenu
 
     /** Inventory hub pages that are not menu rows, so the open hub still lights on them (the pages of inventory-hubs.ts). */
     private const INVENTORY_MATCH = [
-        'Purchasing' => ['/inventory/purchase-requests', '/inventory/reorder-suggestions', '/inventory/rfqs', '/inventory/branch-replenishment', '/inventory/central-store', '/inventory/supplier-invoices', '/inventory/supplier-returns', '/inventory/supplier-terms', '/inventory/hand-costs'],
+        // Menu 2 (15 Dec 2026): "Other branches need" and the Central store are Transfer stock pages.
+        'Stock movement' => ['/inventory/branch-replenishment', '/inventory/central-store'],
+        'Purchasing' => ['/inventory/purchase-requests', '/inventory/reorder-suggestions', '/inventory/rfqs', '/inventory/supplier-invoices', '/inventory/supplier-returns', '/inventory/supplier-terms', '/inventory/hand-costs'],
         // STK-66b: the SKU list (Masterlist) and Batch holds are Stock tabs, so they light Stock through its own /inventory link.
         'Safety' => ['/inventory/recalls', '/inventory/controlled-register'],
         'Catalogue' => ['/inventory/opening-import', '/catalogue/packages'],
@@ -110,6 +113,8 @@ final class ShellMenu
         }
         // The Purchasing and Safety hubs open with the stock view (inventory-hubs.ts: the same check as Stock).
         if ($this->branches->activeBranch($actor) !== null && $actor->can('inventory.view.branch')) {
+            $links[] = ['title' => 'Update stock', 'href' => '/inventory/update-stock'];
+            $links[] = ['title' => 'Transfer stock', 'href' => '/inventory/transfers'];
             $links[] = ['title' => 'Purchase requests', 'href' => '/inventory/purchase-requests'];
             $links[] = ['title' => 'Recalls', 'href' => '/inventory/recalls'];
         }

@@ -11,11 +11,12 @@ const page = readFileSync(
 );
 
 // Page 50 (owner pick C, 8 Dec 2026).
-test('Central store is a tab of the Purchasing hub', () => {
-    assert.match(page, /<PageHeader title="Purchasing">/);
+// Menu 2 (15 Dec 2026): the Central store is a second-row tab of Transfer stock.
+test('Central store is a tab of Transfer stock in the Stock movement hub', () => {
+    assert.match(page, /<PageHeader title="Stock movement">/);
     assert.match(
         page,
-        /<InventoryHubTabs hub="purchasing" current="central" \/>/,
+        /<InventoryHubTabs\s+hub="movement"\s+current="transfer"\s+sub="central"\s*\/>/,
     );
     assert.doesNotMatch(page, /BackLink/);
 });

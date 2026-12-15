@@ -2,7 +2,8 @@
  * Owner, 8 Dec 2026 (inventory page review): the inventory pages form four hubs. Each tab lists the permissions its
  * route checks (any one of them opens it), so a person sees only the tabs they may open; the server still checks.
  */
-export type InventoryHub = 'stock' | 'purchasing' | 'safety' | 'catalogue';
+export type InventoryHub =
+    'stock' | 'movement' | 'purchasing' | 'safety' | 'catalogue';
 
 /**
  * STK-66 (owner pick A, 15 Dec 2026): `more` tabs sit behind the More menu; an `under` tab is a second-row pill of the
@@ -103,6 +104,43 @@ const HUBS: Record<
             },
         ],
     },
+    // Inventory rebuild, Menu 2 (owner, 15 Dec 2026): Update stock and Transfer stock; "Other branches" and the
+    // Central store moved here from Purchasing as second-row tabs of Transfer stock.
+    movement: {
+        label: 'Stock movement',
+        tabs: [
+            {
+                key: 'update',
+                label: 'Update stock',
+                href: '/inventory/update-stock',
+                anyOf: VIEW,
+            },
+            {
+                key: 'transfer',
+                label: 'Transfer stock',
+                subLabel: 'Requests and transfers',
+                href: '/inventory/transfers',
+                anyOf: VIEW,
+            },
+            {
+                key: 'replenishment',
+                label: 'Other branches',
+                href: '/inventory/branch-replenishment',
+                anyOf: VIEW,
+                under: 'transfer',
+            },
+            {
+                key: 'central',
+                label: 'Central store',
+                href: '/inventory/central-store',
+                anyOf: [
+                    'inventory.warehouse.organisation',
+                    'inventory.references.manage.organisation',
+                ],
+                under: 'transfer',
+            },
+        ],
+    },
     purchasing: {
         label: 'Purchasing',
         tabs: [
@@ -123,21 +161,6 @@ const HUBS: Record<
                 label: 'Quotes',
                 href: '/inventory/rfqs',
                 anyOf: ['inventory.purchase_orders.create.organisation'],
-            },
-            {
-                key: 'replenishment',
-                label: 'Other branches',
-                href: '/inventory/branch-replenishment',
-                anyOf: VIEW,
-            },
-            {
-                key: 'central',
-                label: 'Central store',
-                href: '/inventory/central-store',
-                anyOf: [
-                    'inventory.warehouse.organisation',
-                    'inventory.references.manage.organisation',
-                ],
             },
             {
                 key: 'bills',
@@ -228,6 +251,9 @@ const HUBS: Record<
         ],
     },
 };
+
+/** Menu 2: the tab's note that a page was opened from Update stock (BackToUpdateStock). */
+export const FROM_UPDATE_STOCK_KEY = 'kpone.inventory.from-update-stock';
 
 export const inventoryHubLabel = (hub: InventoryHub): string => HUBS[hub].label;
 

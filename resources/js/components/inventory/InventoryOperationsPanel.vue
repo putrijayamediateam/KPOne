@@ -79,6 +79,8 @@ const props = defineProps<{
     canViewCentralStore?: boolean;
     // Owner, 8 Dec 2026 (page 44): the Stock page shows these blocks under its section pills. Without it, all show.
     section?: 'receive' | 'transfers';
+    // Menu 2 (15 Dec 2026): on the Transfer stock page every action returns there (the server reads `from`).
+    returnTo?: 'transfers';
 }>();
 const shows = (part: 'receive' | 'transfers') =>
     props.section === undefined || props.section === part;
@@ -406,6 +408,44 @@ const purchaseOrderStatusLabel = (row: DocumentRow) =>
               closed: 'Closed',
               cancelled: 'Cancelled',
           }[row.status] ?? undefined);
+// Menu 2 (owner, 15 Dec 2026): how much is usable at the source, beside each request line's quantity. The server says
+// whether this person may see that place's stock (Live stock rule); a hidden or failed read shows nothing.
+type SourceStock = {
+    visible: boolean;
+    quantity: string | null;
+    unit: string | null;
+    place: string | null;
+};
+const sourceStock = reactive<Record<string, SourceStock | 'loading'>>({});
+const sourceStockKey = (sku: string) => `${stockRequest.source}|${sku}`;
+watch(
+    () =>
+        stockRequest.lines
+            .filter((line) => line.sku !== '' && stockRequest.source !== '')
+            .map((line) => sourceStockKey(String(line.sku))),
+    (keys) => {
+        for (const key of keys) {
+            if (sourceStock[key]) {
+                continue;
+            }
+
+            const [location, sku] = key.split('|');
+            sourceStock[key] = 'loading';
+            requestJson<SourceStock>(
+                `/inventory/transfers/source-stock?location=${encodeURIComponent(location)}&sku=${encodeURIComponent(sku)}`,
+            )
+                .then((result) => (sourceStock[key] = result))
+                .catch(() => delete sourceStock[key]);
+        }
+    },
+);
+const sourceStockText = (sku: string): string | null => {
+    const read = sku === '' ? undefined : sourceStock[sourceStockKey(sku)];
+
+    return read && read !== 'loading' && read.visible
+        ? `${trimQuantity(read.quantity ?? '0')} ${read.unit ?? ''} usable at ${read.place}`
+        : null;
+};
 /** "40 unit" for a quantity in the line's stock unit, without trailing zeros. */
 const lineQuantity = (value: string | null | undefined, unit?: string) =>
     `${trimQuantity(value ?? '0')}${unit ? ` ${unit}` : ''}`;
@@ -803,7 +843,11 @@ const send = (
 
     operationError.value = null;
     operationErrorContext.value = inventoryOperationErrorContext(url);
-    router[method](url, data, {
+    const payload =
+        props.returnTo && data && !(data instanceof FormData)
+            ? { ...(data as Record<string, unknown>), from: props.returnTo }
+            : data;
+    router[method](url, payload as RequestPayload, {
         preserveScroll: true,
         errorBag: 'inventoryOperations',
         onStart: () => (busy.value = true),
@@ -2488,12 +2532,27 @@ const saveReorder = () =>
                             context="operations"
                             :expected-branch-id="operations.expectedBranchId"
                         />
-                        <Input
-                            v-model="line.quantity"
-                            :aria-label="`Requested quantity ${index + 1}`"
-                            placeholder="Quantity"
-                            required
-                        />
+                        <div class="flex flex-col gap-1">
+                            <Input
+                                v-model="line.quantity"
+                                :aria-label="`Requested quantity ${index + 1}`"
+                                :aria-describedby="
+                                    sourceStockText(String(line.sku))
+                                        ? `source-stock-${line.key}`
+                                        : undefined
+                                "
+                                placeholder="Quantity"
+                                required
+                            />
+                            <p
+                                v-if="sourceStockText(String(line.sku))"
+                                :id="`source-stock-${line.key}`"
+                                class="text-[12px] text-muted-foreground"
+                                data-testid="source-stock"
+                            >
+                                {{ sourceStockText(String(line.sku)) }}
+                            </p>
+                        </div>
                         <Button
                             type="button"
                             size="sm"

@@ -6,6 +6,7 @@ use App\Domain\Access\BranchAccessService;
 use App\Domain\Access\StaffAccessService;
 use App\Domain\Organisation\BusinessDetails\BranchLetterheadAssembler;
 use App\Domain\Organisation\Inventory\Models\InventoryLocation;
+use App\Domain\Organisation\Inventory\Models\StockRequest;
 use App\Domain\Organisation\Models\Branch;
 use App\Domain\Shared\PrintedPhone;
 use App\Domain\Visit\Billing\Services\ExactMoney;
@@ -304,5 +305,33 @@ final class InventoryOperationsDirectoryService
             ->where('location.is_active', true)->where('location.type', '<>', InventoryLocation::TYPE_DISPENSARY_RETURNS)->where('sku.is_active', true)->where('item.is_active', true)
             ->where('batch.status', 'available')->whereDate('batch.expiry_date', '>', $today)->whereDate('batch.expiry_date', '<=', $until)
             ->orderBy('batch.expiry_date')->orderByRaw('sku.sku_code COLLATE "C"')->orderBy('balance.id')->limit(100)->get(['sku.sku_code as sku', 'sku.stock_unit as stockUnit', 'item.generic_name as item', 'batch.batch_number as batch', 'batch.expiry_date as expiryDate', 'balance.quantity', 'location.name as location'])->map(fn ($row): array => (array) $row)->all());
+    }
+
+    /**
+     * Inventory rebuild, Menu 2 (owner, 15 Dec 2026): the number on the Transfer stock tab, the stock requests waiting
+     * for this person among the listed ones: to approve or send at their end of the source, to receive at the
+     * destination. The same permissions and ends the services check.
+     *
+     * @param  array<string, mixed>  $directory  the result of directory()
+     */
+    public static function waitingForActor(array $directory): int
+    {
+        $can = is_array($directory['permissions'] ?? null) ? $directory['permissions'] : [];
+        $rows = is_array($directory['stockRequests'] ?? null) ? $directory['stockRequests'] : [];
+        $yes = fn (array $values, string $key): bool => ($values[$key] ?? false) === true;
+        $waiting = 0;
+        foreach ($rows as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $waiting += (int) match ($row['status'] ?? null) {
+                StockRequest::STATUS_REQUESTED => $yes($can, 'approveRequests') && $yes($row, 'atSource'),
+                StockRequest::STATUS_APPROVED => $yes($can, 'dispatchTransfers') && $yes($row, 'atSource'),
+                StockRequest::STATUS_DISPATCHED => $yes($can, 'receiveTransfers') && $yes($row, 'atDestination'),
+                default => false,
+            };
+        }
+
+        return $waiting;
     }
 }
