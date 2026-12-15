@@ -41,6 +41,12 @@ This note adds rules beside them; the owner's approval on 15 Dec 2026 authorises
    (the hub's library and comparison).
 4. **The Panel's own code** beside each medicine line on the claim page, so typing into the Panel portal is faster.
 
+   As built in PNL-MED-4: `PanelMedicineCodes` reads the code at page load. A claim line keeps our charge code, which
+   names our catalogue medicine; the PNL-MED-2 match gives the Panel line, and the Panel's list in force on the visit
+   date gives its code. When several matched lines carry different codes, all are shown, separated by " / ". A line with
+   no match, or a visit date before any approved list, shows no code. Nothing is stored on the claim, and the claim pack
+   is unchanged.
+
 ## 2. Warnings for a Panel visit (never a block)
 
 One domain service checks a Panel visit's medicines against that Panel's list in force on the visit date. Same rule as

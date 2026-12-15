@@ -139,7 +139,7 @@ final class PanelMedicineWarnings
      * @param  list<string>  $keys
      * @return list<PanelMedicineRule>
      */
-    private function rules(PanelMedicineList $list, array $keys): array
+    public function rules(PanelMedicineList $list, array $keys): array
     {
         if ($keys === []) {
             return [];

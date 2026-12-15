@@ -14,6 +14,7 @@ use App\Domain\Visit\Billing\Models\InvoiceLine;
 use App\Domain\Visit\Billing\Models\PanelClaim;
 use App\Domain\Visit\Billing\Models\PanelClaimPaymentReversal;
 use App\Domain\Visit\Billing\Models\PanelClaimSnapshot;
+use App\Domain\Visit\Billing\PanelMedicines\PanelMedicineCodes;
 use App\Domain\Visit\Models\Visit;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -684,11 +685,14 @@ final class PanelClaimDirectoryService
             $latestVersion = PanelClaimSnapshot::query()->where('panel_claim_id', $claim->id)->orderByDesc('version')->first(['invoice_total_sen', 'panel_adjustment_sen']);
             $currentInvoiceTotal = (int) ($latestVersion->invoice_total_sen ?? $claim->invoice_total_sen);
             $panelAdjustment = (int) ($latestVersion->panel_adjustment_sen ?? 0);
+            // PNL-MED-4: the Panel's own code for each medicine line, from its list in force on the visit date.
+            $panelCodes = app(PanelMedicineCodes::class)->forClaim($claim, $claim->lines);
             $lineRows = $claim->lines->map(static fn ($line): array => [
                 'number' => $line->line_number,
                 'type' => $line->line_type,
                 'name' => $line->display_name,
                 'code' => $line->code_snapshot,
+                'panelCode' => $panelCodes[(int) $line->line_number] ?? null,
                 'unit' => $line->unit_snapshot,
                 'quantity' => (string) $line->quantity,
                 'unitPriceSen' => $line->unit_price_sen,
