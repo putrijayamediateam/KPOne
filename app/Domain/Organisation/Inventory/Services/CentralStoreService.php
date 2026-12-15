@@ -316,7 +316,8 @@ final class CentralStoreService
         $rate = $this->branchUse($organisationId, $dateBranch->timezone, array_keys($skus));
         foreach ($skus as $id => $sku) {
             $used = $rate[$id] ?? 0;
-            // Weeks = usable ÷ (30-day use ÷ 30 × 7). Null when nothing was used: "No use in 30 days".
+            // Weeks = usable ÷ (use over the look-back ÷ its days × 7). Null when nothing was used: "No use in 90 days".
+            // `used30` keeps its name for the page; it is the use over LOOK_BACK_DAYS (90 days since 16 Dec 2026).
             $weeks = $used > 0 ? $sku['usable'] * ReorderSuggestionService::LOOK_BACK_DAYS / ($used * 7) : null;
             $skus[$id] = [
                 ...$sku,
