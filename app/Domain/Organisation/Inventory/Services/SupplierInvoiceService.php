@@ -68,6 +68,8 @@ final class SupplierInvoiceService
             'invoice_number' => ['required', 'string', 'max:60', 'not_regex:/[\p{Cc}\p{Cf}<>]/u'], 'invoice_date' => ['required', 'date_format:Y-m-d'],
             'stated_total' => ['nullable', 'string', 'max:20'], 'lines' => ['required', 'array', 'min:1', 'max:200'],
             'lines.*.line_public_id' => ['required', 'uuid', 'distinct'], 'lines.*.quantity' => ['required'], 'lines.*.total' => ['required', 'string', 'max:20'],
+            // STK-65b: the name printed on the invoice for this line, only when it differs from the saved one.
+            'lines.*.invoice_name' => ['sometimes', 'nullable', 'string', 'max:120', 'not_regex:/[\p{Cc}\p{Cf}<>]/u'],
         ], [], ['invoice_number' => 'invoice number', 'invoice_date' => 'invoice date', 'stated_total' => 'invoice total'])->validate();
         $number = trim((string) $data['invoice_number']);
         if ($number === '') {
@@ -79,6 +81,7 @@ final class SupplierInvoiceService
             throw ValidationException::withMessages(['invoice_date' => 'The invoice date cannot be in the future.']);
         }
         $entered = [];
+        $names = [];
         foreach ($data['lines'] as $index => $line) {
             try {
                 $quantity = StockUnitQuantity::scaled((string) $line['quantity'], true);
@@ -87,13 +90,18 @@ final class SupplierInvoiceService
                 throw ValidationException::withMessages(["lines.{$index}.quantity" => collect($e->errors())->flatten()->first() ?? 'Enter an exact quantity.']);
             }
             $entered[strtolower((string) $line['line_public_id'])] = ['quantity' => $quantity, 'total' => $this->sen((string) $line['total'], "lines.{$index}.total")];
+            $name = trim((string) preg_replace('/\s+/u', ' ', (string) ($line['invoice_name'] ?? '')));
+            if ($name !== '') {
+                $names[strtolower((string) $line['line_public_id'])] = $name;
+            }
         }
         $stated = isset($data['stated_total']) && trim((string) $data['stated_total']) !== '' ? $this->sen((string) $data['stated_total'], 'stated_total') : null;
         $key = strtolower((string) $data['idempotency_key']);
-        $hash = hash('sha256', json_encode([strtolower((string) $data['purchase_order_public_id']), $number, $data['invoice_date'], $stated, $entered], JSON_THROW_ON_ERROR));
+        // Names join the hash only when typed, so a retry from a page without them still matches.
+        $hash = hash('sha256', json_encode([strtolower((string) $data['purchase_order_public_id']), $number, $data['invoice_date'], $stated, $entered, ...($names === [] ? [] : [$names])], JSON_THROW_ON_ERROR));
 
         try {
-            return $this->recordLocked($actor, $branch, $data, $number, $entered, $stated, $key, $hash);
+            return $this->recordLocked($actor, $branch, $data, $number, $entered, $stated, $key, $hash, $names);
         } catch (UniqueConstraintViolationException) {
             // Two people recording the same supplier number (or order) at the same moment: the database keeps one.
             throw ValidationException::withMessages(['invoice_number' => 'This invoice or order was just recorded by someone else. Reload to see it.']);
@@ -103,10 +111,11 @@ final class SupplierInvoiceService
     /**
      * @param  array<string, mixed>  $data
      * @param  array<string, array{quantity: int, total: int}>  $entered
+     * @param  array<string, string>  $names
      */
-    private function recordLocked(User $actor, Branch $branch, array $data, string $number, array $entered, ?int $stated, string $key, string $hash): string
+    private function recordLocked(User $actor, Branch $branch, array $data, string $number, array $entered, ?int $stated, string $key, string $hash, array $names = []): string
     {
-        return DB::transaction(function () use ($actor, $branch, $data, $number, $entered, $stated, $key, $hash): string {
+        return DB::transaction(function () use ($actor, $branch, $data, $number, $entered, $stated, $key, $hash, $names): string {
             $actor = $this->authority->lockForBranch($actor, $branch, self::RECORD);
             $order = PurchaseOrder::query()->where('organisation_id', $actor->organisation_id)->where('public_id', strtolower((string) $data['purchase_order_public_id']))->lockForUpdate()->first();
             abort_unless($order !== null && (int) DB::table('inventory_locations')->where('id', $order->destination_location_id)->value('branch_id') === $branch->id, 404);
@@ -129,7 +138,7 @@ final class SupplierInvoiceService
             if ((clone $live)->where('purchase_order_id', $order->id)->exists()) {
                 throw ValidationException::withMessages(['purchase_order_public_id' => 'This order already has an invoice. Reject it first to record a corrected one.']);
             }
-            $lines = DB::table('inventory_purchase_order_lines')->where('purchase_order_id', $order->id)->orderBy('id')->lockForUpdate()->get(['id', 'public_id', 'ordered_quantity', 'received_quantity', 'estimated_unit_cost_sen']);
+            $lines = DB::table('inventory_purchase_order_lines')->where('purchase_order_id', $order->id)->orderBy('id')->lockForUpdate()->get(['id', 'public_id', 'inventory_sku_id', 'ordered_quantity', 'received_quantity', 'estimated_unit_cost_sen']);
             if (array_diff(array_keys($entered), $lines->pluck('public_id')->map(fn (mixed $id): string => strtolower((string) $id))->all()) !== [] || count($entered) !== $lines->count()) {
                 throw ValidationException::withMessages(['lines' => 'Enter every line of the order, using 0 for a line that is not on this invoice.']);
             }
@@ -172,9 +181,17 @@ final class SupplierInvoiceService
                 'payment_terms_days' => $terms, 'due_date' => $due,
             ]);
             DB::table('inventory_supplier_invoice_lines')->insert(array_map(fn (array $row): array => ['supplier_invoice_id' => $id, ...$row], $rows));
+            // STK-65b: each typed name with the line's SKU, as the suggested item for the supplier manager.
+            $typed = [];
+            foreach ($lines as $line) {
+                if (isset($names[strtolower((string) $line->public_id)])) {
+                    $typed[] = ['name' => $names[strtolower((string) $line->public_id)], 'sku_id' => (int) $line->inventory_sku_id];
+                }
+            }
+            $checks = app(InvoiceNameCheckService::class)->open($actor, (int) $order->supplier_id, $id, $typed);
             // Ids and codes only: no amounts, numbers or names in the audit.
             abort_if($this->audit->record('inventory.supplier_invoice.recorded', $order, ['supplier_invoice_id' => $id, 'purchase_order_id' => $order->id, 'status' => $status,
-                'lines_differ' => count(array_filter($rows, fn (array $row): bool => $row['result'] !== 'matches'))], $actor, $branch) === null, 503, 'The invoice could not be recorded, so nothing was saved.');
+                'lines_differ' => count(array_filter($rows, fn (array $row): bool => $row['result'] !== 'matches')), ...($checks > 0 ? ['names_to_check' => $checks] : [])], $actor, $branch) === null, 503, 'The invoice could not be recorded, so nothing was saved.');
 
             return $publicId;
         }, 3);

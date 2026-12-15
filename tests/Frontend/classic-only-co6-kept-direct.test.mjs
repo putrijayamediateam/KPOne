@@ -12,7 +12,11 @@ const classic = read('resources/js/pages/Inventory/StockValue.vue');
 test('STK-28: the Classic Stock value page keeps its report route, journal download, banner, tabs and page size', () => {
     // Classic no longer asks the Director to turn on the new layout.
     assert.doesNotMatch(classic, /\/spaces\/preference|Turn on the new layout/);
-    assert.match(classic, /defineProps<\{ report: Report \}>\(\)/);
+    // CSV downloads, second batch (owner, 15 Dec 2026): the page also learns whether to offer its CSV.
+    assert.match(
+        classic,
+        /defineProps<\{ report: Report; canDownload\?: boolean \}>\(\)/,
+    );
     assert.match(classic, /router\.get\(\s*'\/inventory\/stock-value'/);
     assert.equal(
         (classic.match(/\/inventory\/stock-value\/journal/g) ?? []).length,
