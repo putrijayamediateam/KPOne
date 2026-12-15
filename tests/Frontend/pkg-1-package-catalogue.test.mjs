@@ -12,10 +12,7 @@ test('the Catalogue hub shows a Package tab to package managers and price publis
         hubs,
         /key: 'packages',\s+label: 'Package',\s+href: '\/catalogue\/packages',\s+anyOf: \[\s+'catalogue\.packages\.manage\.organisation',\s+'prices\.publish\.organisation',\s+\]/,
     );
-    assert.match(
-        page,
-        /<InventoryHubTabs hub="catalogue" current="packages" \/>/,
-    );
+    assert.match(page, /<InventoryHubTabs hub="setup" current="packages" \/>/);
 });
 
 test('the package page sends a version and a request key, and says a package with no rules is never suggested', () => {

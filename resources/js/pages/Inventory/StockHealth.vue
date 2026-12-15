@@ -2,6 +2,7 @@
 import { Head, router } from '@inertiajs/vue3';
 import { Info, Search } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import CsvDownloadButton from '@/components/inventory/CsvDownloadButton.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
@@ -36,6 +37,7 @@ type Row = {
 };
 
 const props = defineProps<{
+    canDownload?: boolean;
     health: {
         branchName: string;
         periods: number[];
@@ -126,6 +128,17 @@ const plural = (count: number, one: string, many: string) =>
     <main class="flex w-full flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
         <!-- Page 45 (owner pick C, 8 Dec 2026; groups as tabs, pick B 9 Dec): a tab of the Stock hub; the blue card holds the groups and the period. -->
         <PageHeader title="Sales & cost" :description="health.branchName">
+            <template v-if="canDownload" #actions>
+                <CsvDownloadButton
+                    kind="stock-health"
+                    :query="{
+                        days: health.filters.days,
+                        q: health.filters.q,
+                        show: health.filters.show,
+                        move: health.filters.move,
+                    }"
+                />
+            </template>
         </PageHeader>
         <InventoryHubTabs hub="sales" current="health" />
 
