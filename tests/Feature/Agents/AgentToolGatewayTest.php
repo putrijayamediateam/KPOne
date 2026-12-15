@@ -39,6 +39,7 @@ class AgentToolGatewayTest extends VisitTestCase
         'connector.visits_by_state' => 'insights.view.organisation',
         'connector.queue_now' => 'insights.view.organisation',
         'connector.panel_claims_made' => 'insights.view.organisation',
+        'connector.panel_claims_rejected' => 'insights.view.organisation',
     ];
 
     private AgentToolGateway $gateway;

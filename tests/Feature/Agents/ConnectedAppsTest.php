@@ -40,7 +40,7 @@ class ConnectedAppsTest extends VisitTestCase
             ->has('apps', 1)
             ->where('apps.0.clientId', $mine)
             ->where('apps.0.lastAskedAt', null)
-            ->has('questions', 11)
+            ->has('questions', 12)
             ->etc());
     }
 

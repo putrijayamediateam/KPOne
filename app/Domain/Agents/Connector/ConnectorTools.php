@@ -10,7 +10,7 @@ final class ConnectorTools
     /** @return list<class-string<AgentTool>> data sources the connector itself adds to the registry */
     public static function classes(): array
     {
-        return [ListBranchesTool::class, Sources\VisitsByStateTool::class, Sources\QueueNowTool::class, Sources\PanelClaimsMadeTool::class];
+        return [ListBranchesTool::class, Sources\VisitsByStateTool::class, Sources\QueueNowTool::class, Sources\PanelClaimsMadeTool::class, Sources\PanelClaimsRejectedTool::class];
     }
 
     /** @return list<class-string<ConnectorQuery>> */
@@ -27,6 +27,7 @@ final class ConnectorTools
             Queries\VisitsByStateQuery::class,
             Queries\QueueNowQuery::class,
             Queries\PanelClaimsMadeQuery::class,
+            Queries\PanelClaimsRejectedQuery::class,
         ];
     }
 
