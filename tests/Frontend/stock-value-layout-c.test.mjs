@@ -12,10 +12,11 @@ const page = readFileSync(
 const flat = page.replace(/\s+/g, ' ');
 
 // Page 47 (owner pick C, 8 Dec 2026).
-test('Stock value is a tab of the Stock hub; the Related card is gone', () => {
-    assert.match(flat, /<PageHeader title="Stock"/);
-    assert.match(flat, /<InventoryHubLinks current="stock" \/>/);
-    assert.match(flat, /<InventoryHubTabs hub="stock" current="value" \/>/);
+test('Stock value is a tab of the Sales & cost hub; the Related card is gone', () => {
+    // Menu 6 (owner, 15 Dec 2026): Stock value, Medicine sales and Not moving moved to the Sales & cost hub.
+    assert.match(flat, /<PageHeader title="Sales & cost"/);
+    assert.doesNotMatch(flat, /<InventoryHubLinks/);
+    assert.match(flat, /<InventoryHubTabs hub="sales" current="value" \/>/);
     assert.doesNotMatch(page, /relatedLinks|valuation-related|>Related</);
 });
 
@@ -46,7 +47,7 @@ test('report sections use the pill tabs (solid blue counts) and the branch is a 
 });
 
 // Owner, 9 Dec 2026 (pick B): one tab row, the one the page was opened from.
-test('Stock value shows the Reports tabs when opened from Reports, otherwise the Stock tabs', () => {
+test('Stock value shows the Reports tabs when opened from Reports, otherwise the Sales & cost tabs', () => {
     const source = readFileSync(
         new URL(
             '../../resources/js/pages/Inventory/StockValue.vue',
@@ -61,7 +62,7 @@ test('Stock value shows the Reports tabs when opened from Reports, otherwise the
     );
     assert.match(
         source,
-        /<InventoryHubTabs hub="stock" current="value" \/>\s*<\/template>/,
+        /<InventoryHubTabs hub="sales" current="value" \/>\s*<\/template>/,
     );
     assert.match(source, /via: viaReports\.value \? 'reports' : undefined,/);
     assert.equal((source.match(/<ReportNav/g) ?? []).length, 1);

@@ -2,7 +2,6 @@
 import { Head, router } from '@inertiajs/vue3';
 import { ChevronDown, Info, Search } from '@lucide/vue';
 import { computed, ref } from 'vue';
-import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -51,9 +50,13 @@ const props = defineProps<{
         branchName: string;
         canSeeCost: boolean;
         canRequest: boolean;
+        // Menu 3: ticked rows may also go to a quote or purchase order (PO create) or a transfer request.
+        canOrder: boolean;
+        canTransfer: boolean;
+        keepDays: number[];
         lookBackDays: number;
         holdingDays: number;
-        filters: { q: string; need: 'order' | 'all' };
+        filters: { q: string; need: 'order' | 'all'; keep: number | null };
         rows: Row[];
         page: number;
         lastPage: number;
@@ -63,12 +66,30 @@ const props = defineProps<{
 
 const q = ref(props.suggestions.filters.q);
 const need = ref(props.suggestions.filters.need);
+// Menu 3 (owner pick C, 15 Dec 2026): "stock to keep" in days; null keeps the reorder level rule alone.
+const keep = ref<number | null>(props.suggestions.filters.keep);
 const visit = (page = 1) =>
     router.get(
         '/inventory/reorder-suggestions',
-        { q: q.value || undefined, need: need.value, page },
+        {
+            q: q.value || undefined,
+            need: need.value,
+            keep: keep.value ?? undefined,
+            page,
+        },
         { preserveScroll: true },
     );
+const keepOptions = computed(() => [
+    { value: null, label: 'Reorder level' },
+    ...props.suggestions.keepDays.map((days) => ({
+        value: days,
+        label: `${days} days`,
+    })),
+]);
+const pickKeep = (value: number | null) => {
+    keep.value = value;
+    visit();
+};
 
 // Page 48 (owner pick B): "290 tablets", not "290 tablet".
 const quantity = (value: string, unit: string) => quantityWithUnit(value, unit);
@@ -136,20 +157,53 @@ const suggestedText = (row: Row) =>
     row.suggestedPacks !== null
         ? `${row.suggestedPacks} ${row.suggestedPacks === 1 ? 'pack' : 'packs'} (${quantity(row.suggestedQuantity, row.stockUnit)})`
         : quantity(row.suggestedQuantity, row.stockUnit);
-const requestThese = () => {
-    if (!tickedRows.value.length || !oneLocation.value) {
-        return;
+// Menu 3: anyone who may send ticked rows somewhere may tick (suggestions.canRequest, canOrder or canTransfer).
+const canTick = computed(
+    () =>
+        props.suggestions.canRequest ||
+        props.suggestions.canOrder ||
+        props.suggestions.canTransfer,
+);
+// The ticked rows of one location: "sku:quantity" strings, as a list of plain values survives the query string unchanged.
+const handOverQuery = () => ({
+    location: tickedRows.value[0].locationPublicId,
+    lines: tickedRows.value.map(
+        (row) => `${row.skuPublicId}:${trimQuantity(row.suggestedQuantity)}`,
+    ),
+});
+const canHandOver = () => tickedRows.value.length > 0 && oneLocation.value;
+const handOver = (url: string) => {
+    if (canHandOver()) {
+        router.get(url, handOverQuery());
     }
-
-    router.get('/inventory/purchase-requests', {
-        location: tickedRows.value[0].locationPublicId,
-        // "sku:quantity" strings: a list of plain values survives the query string unchanged.
-        lines: tickedRows.value.map(
-            (row) =>
-                `${row.skuPublicId}:${trimQuantity(row.suggestedQuantity)}`,
-        ),
-    });
 };
+const requestThese = () => {
+    if (canHandOver()) {
+        router.get('/inventory/purchase-requests', handOverQuery());
+    }
+};
+// Each form opens filled in; nothing is saved until the person checks it and sends it there.
+const otherWays = computed(() =>
+    [
+        props.suggestions.canOrder && {
+            key: 'quote',
+            label: 'Quote',
+            url: '/inventory/rfqs',
+        },
+        props.suggestions.canOrder && {
+            key: 'order',
+            label: 'Purchase order',
+            url: '/inventory/purchase-orders',
+        },
+        props.suggestions.canTransfer && {
+            key: 'transfer',
+            label: 'Transfer request',
+            url: '/inventory/transfers',
+        },
+    ].filter((way): way is { key: string; label: string; url: string } =>
+        Boolean(way),
+    ),
+);
 </script>
 
 <template>
@@ -157,9 +211,6 @@ const requestThese = () => {
     <main class="flex w-full flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
         <!-- Page 48 (owner pick C, 8 Dec 2026): a tab of the Purchasing hub; the blue card holds the counts and Request these. -->
         <PageHeader title="Purchasing" :description="suggestions.branchName">
-            <template #actions>
-                <InventoryHubLinks current="purchasing" />
-            </template>
         </PageHeader>
         <InventoryHubTabs hub="purchasing" current="reorder" />
 
@@ -202,6 +253,29 @@ const requestThese = () => {
                         >
                     </button>
                 </div>
+                <div
+                    class="relative inline-flex max-w-full flex-nowrap items-center gap-0.5 rounded-full bg-muted p-[3px]"
+                    role="group"
+                    aria-label="Stock to keep"
+                    data-testid="reorder-keep"
+                >
+                    <SlidingPill remember="inventory-reorder-keep" />
+                    <button
+                        v-for="option in keepOptions"
+                        :key="option.label"
+                        type="button"
+                        class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full px-3 text-[12.5px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-7"
+                        :class="
+                            keep === option.value
+                                ? 'font-semibold text-foreground'
+                                : ''
+                        "
+                        :aria-pressed="keep === option.value"
+                        @click="pickKeep(option.value)"
+                    >
+                        {{ option.label }}
+                    </button>
+                </div>
                 <div class="relative min-w-[14rem] flex-1">
                     <label class="sr-only" for="reorder-search"
                         >Search medicine, SKU or location</label
@@ -242,9 +316,12 @@ const requestThese = () => {
                     {{ suggestions.lookBackDays }}-day average use × lead time,
                     rounded up to whole packs and at least the supplier's
                     minimum order. Where a maximum is set, the maximum is used
-                    instead of the reorder level. Rule-based, from the reorder
-                    levels at {{ suggestions.branchName }}; not the AI agent.
-                    Nothing is ordered from this page.
+                    instead of the reorder level. With a stock to keep of 30, 60
+                    or 90 days, the target is at least that many days of the
+                    {{ suggestions.lookBackDays }}-day average use; only items
+                    at or below their reorder level are listed. Rule-based, from
+                    the reorder levels at {{ suggestions.branchName }}; not the
+                    AI agent. Nothing is ordered from this page.
                 </p>
                 <p class="leading-relaxed" data-testid="holding-definition">
                     Days of stock = stock ÷ the average use a day over the last
@@ -296,15 +373,15 @@ const requestThese = () => {
                     >
                 </p>
                 <div
-                    v-if="suggestions.canRequest"
+                    v-if="canTick"
                     class="flex flex-wrap items-center gap-x-3 gap-y-1"
                     data-testid="reorder-request-bar"
                 >
                     <p class="text-xs text-muted-foreground">
                         <template v-if="!ticked.length"
-                            >Tick suggestions to ask for them in a purchase
-                            request; nothing goes to the supplier until it is
-                            approved.</template
+                            >Tick suggestions of one location, then choose where
+                            they go; each form opens filled in and nothing is
+                            sent until you send it.</template
                         >
                         <template v-else
                             >{{ ticked.length }} ticked<template
@@ -323,6 +400,18 @@ const requestThese = () => {
                         >
                     </p>
                     <Button
+                        v-for="way in otherWays"
+                        :key="way.key"
+                        type="button"
+                        variant="outline"
+                        class="min-h-11 w-full rounded-full px-4 sm:w-auto lg:min-h-8"
+                        :disabled="!ticked.length || !oneLocation"
+                        :data-testid="`reorder-to-${way.key}`"
+                        @click="handOver(way.url)"
+                        >{{ way.label }}</Button
+                    >
+                    <Button
+                        v-if="suggestions.canRequest"
                         type="button"
                         class="min-h-11 w-full rounded-full px-5 sm:w-auto lg:min-h-8"
                         :disabled="!ticked.length || !oneLocation"
@@ -372,7 +461,7 @@ const requestThese = () => {
                             @click="toggleRow(row.key)"
                         >
                             <label
-                                v-if="suggestions.canRequest && needsOrder(row)"
+                                v-if="canTick && needsOrder(row)"
                                 class="flex size-11 shrink-0 cursor-pointer items-center justify-center"
                                 @click.stop
                             >
@@ -385,7 +474,7 @@ const requestThese = () => {
                                 />
                             </label>
                             <span
-                                v-else-if="suggestions.canRequest"
+                                v-else-if="canTick"
                                 class="w-11 shrink-0"
                             ></span>
                             <div class="min-w-0 flex-1">
@@ -419,11 +508,7 @@ const requestThese = () => {
                             <!-- On a phone the amount and status take their own line under the name. -->
                             <div
                                 class="flex shrink-0 items-center gap-2 max-sm:order-last max-sm:w-full sm:flex-col sm:items-end sm:gap-0.5 sm:text-right"
-                                :class="
-                                    suggestions.canRequest
-                                        ? 'max-sm:pl-[52px]'
-                                        : ''
-                                "
+                                :class="canTick ? 'max-sm:pl-[52px]' : ''"
                             >
                                 <p
                                     v-if="needsOrder(row)"
@@ -494,9 +579,7 @@ const requestThese = () => {
                             <dl
                                 v-show="openRows[row.key]"
                                 class="grid gap-x-4 gap-y-2 px-3.5 pb-3.5 text-[12.5px] min-[480px]:grid-cols-2 lg:grid-cols-4"
-                                :class="
-                                    suggestions.canRequest ? 'lg:pl-14' : 'pl-1'
-                                "
+                                :class="canTick ? 'lg:pl-14' : 'pl-1'"
                             >
                                 <div>
                                     <dt class="text-muted-foreground">
@@ -684,9 +767,7 @@ const requestThese = () => {
                                 v-if="!row.supplier"
                                 v-show="openRows[row.key]"
                                 class="px-3.5 pb-3.5 text-[12.5px] text-warning"
-                                :class="
-                                    suggestions.canRequest ? 'lg:pl-14' : 'pl-1'
-                                "
+                                :class="canTick ? 'lg:pl-14' : 'pl-1'"
                             >
                                 No preferred supplier: set one in
                                 <a

@@ -206,6 +206,28 @@ final class ReorderSuggestionTest extends VisitTestCase
         $this->assertSame(['0.000', false], [$row['suggestedQuantity'], $row['coveredByOrders']]);
     }
 
+    public function test_menu3_stock_to_keep_raises_the_target_to_days_of_average_use(): void
+    {
+        $f = $this->setUpBranch();
+        $sku = $f['sku']->sku_code;
+        // At its level with 6 on order: the level rule alone needs nothing.
+        $this->setLevel($f, $f['onHand']);
+        $finance = $f['actors']->actor('finance_officer');
+        $row = fn (array $query) => collect($this->page($finance, ['need' => 'all', ...$query])['rows'])->firstWhere('skuCode', $sku);
+        $this->assertSame('0.000', $row([])['suggestedQuantity']);
+
+        // 90 days of 0.1 a day is 9 to keep: 9 − on hand − 6 on order + 1 for the lead time, in packs of 10, at least 3.
+        $need = max(0, max($f['onHand'], 9000) - $f['onHand'] - 6000 + 1000);
+        $packs = $need === 0 ? null : max(intdiv($need + 9999, 10000), 3);
+        $kept = $row(['keep' => 90]);
+        $this->assertSame([$packs, $packs === null ? '0.000' : StockUnitQuantity::format($packs * 10000)], [$kept['suggestedPacks'], $kept['suggestedQuantity']]);
+        $page = $this->page($finance, ['keep' => 60]);
+        $this->assertSame([60, [30, 60, 90], true, false], [$page['filters']['keep'], $page['keepDays'], $page['canOrder'], $page['canTransfer']]);
+
+        // Only 30, 60 or 90.
+        $this->actingAs($finance)->get(route('inventory.reorder-suggestions', ['keep' => 45]))->assertSessionHasErrors('keep');
+    }
+
     public function test_dispensed_medicine_counts_as_use(): void
     {
         $this->travelTo(now($this->branch->timezone)->setTime(10, 0));

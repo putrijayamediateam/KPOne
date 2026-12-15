@@ -125,12 +125,16 @@ test('STK-44: the disclosure explains the rules and stays closed', () => {
     assert.ok(ui.includes('rows can add up to a few sen different'));
 });
 
-test('STK-44: the page shows no patient or doctor field and offers no download', () => {
+// CSV downloads, second batch (owner, 15 Dec 2026): the page now offers its CSV, through the shared button only.
+test('STK-44: the page shows no patient or doctor field, and its one download is the shared CSV button', () => {
     const ui = page();
 
-    for (const word of ['patient', 'doctor', 'download', '.csv']) {
+    for (const word of ['patient', 'doctor']) {
         assert.ok(!ui.toLowerCase().includes(word), word);
     }
+
+    assert.match(ui, /<CsvDownloadButton\s+kind="medicine-sales"/);
+    assert.doesNotMatch(ui, /\.csv/);
 });
 
 test('STK-44: the route is permission-gated, no-store and throttled', () => {

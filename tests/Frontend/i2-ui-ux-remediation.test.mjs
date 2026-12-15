@@ -44,7 +44,9 @@ const headerLabels = (source) =>
 
 test('Inventory directory keeps readable, separate semantic Quantity and Status columns', () => {
     const inventory = read('resources/js/pages/Inventory/Index.vue');
-    const labels = headerLabels(inventory);
+    // STK-66b (owner, 15 Dec 2026): stock rows are the Live stock table; each medicine's batches keep the two columns.
+    const live = read('resources/js/components/inventory/LiveStockTable.vue');
+    const labels = headerLabels(live);
 
     assert.ok(labels.includes('Quantity'));
     assert.ok(labels.includes('Status'));
@@ -53,7 +55,8 @@ test('Inventory directory keeps readable, separate semantic Quantity and Status 
     assert.match(inventory, /\[&_thead_th\]:text-xs/);
     assert.match(inventory, /\[&_thead_th\]:font-medium/);
     assert.match(inventory, /text-right">Quantity/);
-    assert.match(inventory, /<th[^>]*scope="col"[^>]*>\s*Status\s*<\/th>/);
+    assert.match(live, /<th[^>]*scope="col"[^>]*>\s*Status\s*<\/th>/);
+    assert.match(live, /row\.quantity/);
     assert.match(inventory, /break-words/);
     assert.match(inventory, /whitespace-normal/);
     assert.match(inventory, /row\.quantity/);

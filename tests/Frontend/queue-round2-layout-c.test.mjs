@@ -68,5 +68,8 @@ test("the doctor's queue shows who is with them and Call next in one dark island
 
 test("the doctor's island sits at the right end of its row on wide screens, after the room and the sound", () => {
     assert.match(page, /xl:order-2 xl:flex-1 xl:justify-end/);
-    assert.match(page, /justify-center gap-2 xl:order-1"\s*data-testid="my-queue-tools"/);
+    assert.match(
+        page,
+        /justify-center gap-2 xl:order-1"\s*data-testid="my-queue-tools"/,
+    );
 });

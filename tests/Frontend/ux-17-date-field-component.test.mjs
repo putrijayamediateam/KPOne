@@ -74,7 +74,9 @@ test('the fields describe themselves to a screen reader', () => {
     assert.match(date, /hintId/);
     assert.match(date, /role="dialog"/);
     assert.match(date, /close-auto-focus/);
-    assert.match(date, /echo/);
+    // Owner, 15 Dec 2026: no "= 10 Nov 2026" line under the box.
+    assert.doesNotMatch(date, /echoText/);
+    assert.doesNotMatch(dateTime, /echoText/);
     assert.match(month, /monthFormatHint/);
     assert.match(calendar, /role="gridcell"\s*:aria-selected/);
     assert.match(calendar, /bg-brand-strong text-white[^']*dark:text-black/);

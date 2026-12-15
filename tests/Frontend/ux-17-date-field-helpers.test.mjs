@@ -184,10 +184,9 @@ test('errors say what is wrong and show the range', () => {
     );
 });
 
-test('the echo and the Malay words', () => {
-    assert.equal(h.formatEchoDate('2026-11-10'), '10 Nov 2026');
-    assert.equal(h.formatEchoDate('2026-05-01', 'ms'), '1 Mei 2026');
-    assert.equal(h.formatEchoTime('17:16'), '5:16 PM');
+test('the Malay words (the echo helpers were removed, owner 15 Dec 2026)', () => {
+    assert.equal(h.formatEchoDate, undefined);
+    assert.equal(h.formatEchoTime, undefined);
     assert.equal(h.DATE_FIELD_TEXT.ms.choose, 'Pilih tarikh (hh/bb/tttt)');
     assert.equal(h.DATE_FIELD_TEXT.en.weekdays[0], 'Mon');
     assert.equal(h.DATE_FIELD_TEXT.ms.weekdays[0], 'Isn');

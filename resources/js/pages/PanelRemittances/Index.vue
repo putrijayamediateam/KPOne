@@ -348,7 +348,6 @@ const record = () => {
                         v-model="form.receivedDate"
                         :max="branch.today"
                         :disabled="filters.panel === ''"
-                        :echo="false"
                     />
                 </label>
                 <label class="grid min-w-0 gap-1 text-[13px] font-medium">

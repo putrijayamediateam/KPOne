@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
 import { Info } from '@lucide/vue';
-import { computed, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
-import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import InventorySearchSelect from '@/components/inventory/InventorySearchSelect.vue';
 import { ActionLink } from '@/components/ui/action-link';
@@ -25,6 +24,7 @@ import { StatusBadge } from '@/components/ui/status';
 import { openRow } from '@/composables/useRowLink';
 import { roundStateLabel, roundStateTone } from '@/lib/rfq';
 import type { RoundState } from '@/lib/rfq';
+import type { InventoryPrefill } from '@/types/inventory-operations';
 
 // STK-48: quote rounds. Pick the items once and one or more suppliers; KPOne makes one RFQ per supplier.
 type Round = {
@@ -55,6 +55,8 @@ const props = defineProps<{
             rows: Round[];
         };
         locations: { publicId: string; name: string }[];
+        // Menu 3: Reorder suggestions' "Quote" hands over the ticked lines and their location.
+        prefill?: InventoryPrefill | null;
     };
 }>();
 
@@ -92,7 +94,13 @@ const quotesText = (round: Round) =>
     `${round.quotesIn} of ${round.suppliers} ${round.suppliers === 1 ? 'quote' : 'quotes'} in`;
 
 // Start a quote round.
-type DraftLine = { key: string; sku: string | number; quantity: string };
+type DraftLine = {
+    key: string;
+    sku: string | number;
+    quantity: string;
+    // A handed-over line keeps its label, so the picker shows the medicine before any search.
+    option?: { value: string; label: string };
+};
 type DraftSupplier = { key: string; supplier: string | number };
 const newLine = (): DraftLine => ({
     key: crypto.randomUUID(),
@@ -128,6 +136,22 @@ const openStart = () => {
     errors.value = {};
     startOpen.value = true;
 };
+onMounted(() => {
+    const prefill = props.rfqs.prefill;
+
+    if (!prefill || !props.rfqs.can.start) {
+        return;
+    }
+
+    openStart();
+    start.location = prefill.location.publicId;
+    start.lines = prefill.lines.map((line) => ({
+        key: crypto.randomUUID(),
+        sku: line.skuPublicId,
+        quantity: line.quantity,
+        option: { value: line.skuPublicId, label: line.label },
+    }));
+});
 const general = computed(
     () =>
         Object.entries(errors.value).find(
@@ -212,7 +236,6 @@ const submitStart = () => {
     <main class="flex w-full flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
         <PageHeader title="Purchasing" :description="rfqs.branchName">
             <template #actions>
-                <InventoryHubLinks current="purchasing" />
                 <Button
                     v-if="rfqs.can.start"
                     type="button"
@@ -223,7 +246,7 @@ const submitStart = () => {
                 >
             </template>
         </PageHeader>
-        <InventoryHubTabs hub="purchasing" current="rfqs" />
+        <InventoryHubTabs hub="purchasing" current="reorder" sub="rfqs" />
 
         <section
             class="rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
@@ -440,7 +463,7 @@ const submitStart = () => {
                                     :id="`rfq-sku-${index}`"
                                     v-model="line.sku"
                                     :label="`Item ${index + 1}`"
-                                    :options="[]"
+                                    :options="line.option ? [line.option] : []"
                                     kind="skus"
                                     context="operations"
                                     :expected-branch-id="rfqs.expectedBranchId"

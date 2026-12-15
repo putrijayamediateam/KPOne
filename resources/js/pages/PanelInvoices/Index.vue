@@ -208,11 +208,11 @@ const dayLabel = (value: string) =>
             </label>
             <label class="grid min-w-0 gap-1 text-[13px] font-medium">
                 Visit date from
-                <DateField v-model="form.from" :echo="false" />
+                <DateField v-model="form.from" />
             </label>
             <label class="grid min-w-0 gap-1 text-[13px] font-medium">
                 Visit date to
-                <DateField v-model="form.to" :echo="false" />
+                <DateField v-model="form.to" />
             </label>
             <div class="flex flex-wrap items-end gap-2 md:col-span-4">
                 <Button

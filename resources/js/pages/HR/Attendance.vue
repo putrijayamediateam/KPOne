@@ -1021,7 +1021,6 @@ const settingsSection = ref<SettingsSection>('attendance');
                                                 date: value,
                                             })
                                     "
-                                    :echo="false"
                                 />
                             </div>
                             <Button

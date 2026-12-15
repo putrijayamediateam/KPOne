@@ -4,7 +4,6 @@ import { Info } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import FileChooseButton from '@/components/catalogue/FileChooseButton.vue';
 import InputError from '@/components/InputError.vue';
-import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
@@ -176,17 +175,14 @@ const record = () => {
     <main
         class="flex w-full flex-col gap-4 px-4 py-4 text-sm sm:px-6 lg:px-8 lg:py-6"
     >
-        <!-- Page 52 (owner pick C, 9 Dec 2026): the Opening stock tab of the Catalogue hub. -->
+        <!-- Page 52 (owner pick C, 9 Dec 2026); Menu 8 (owner, 15 Dec 2026): the Opening stock tab of the Setup hub. -->
         <PageHeader
             class="text-base"
-            title="Catalogue"
+            title="Setup"
             :description="props.import.branchName"
         >
-            <template #actions>
-                <InventoryHubLinks current="catalogue" />
-            </template>
         </PageHeader>
-        <InventoryHubTabs hub="catalogue" current="opening" />
+        <InventoryHubTabs hub="setup" current="opening" />
 
         <section
             class="flex flex-col gap-3 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"

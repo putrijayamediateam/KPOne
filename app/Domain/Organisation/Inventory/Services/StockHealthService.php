@@ -44,7 +44,7 @@ final class StockHealthService
     /** @param  array<string,mixed>  $input
      * @return array<string,mixed>
      */
-    public function page(User $actor, array $input): array
+    public function page(User $actor, array $input, int $perPage = self::PER_PAGE): array
     {
         $actor = $actor->fresh()?->load(['roles.permissions', 'permissions']);
         abort_unless($actor && $actor->is_active && $actor->can('inventory.view.branch'), 403);
@@ -138,7 +138,7 @@ final class StockHealthService
         usort($rows, fn (array $a, array $b): int => [$b['noUse'], $b['daysOnHand'] ?? -1, $a['skuCode'], $a['location']] <=> [$a['noUse'], $a['daysOnHand'] ?? -1, $b['skuCode'], $b['location']]);
 
         $total = count($rows);
-        $lastPage = max(1, (int) ceil($total / self::PER_PAGE));
+        $lastPage = max(1, (int) ceil($total / $perPage));
         $page = min((int) ($data['page'] ?? 1), $lastPage);
 
         return [
@@ -149,10 +149,12 @@ final class StockHealthService
             'filters' => ['days' => $days, 'q' => $data['q'] ?? '', 'show' => $show, 'move' => $move],
             'movementDays' => CycleCountService::LOOK_BACK_DAYS,
             'summary' => $summary,
-            'rows' => array_slice($rows, ($page - 1) * self::PER_PAGE, self::PER_PAGE),
+            'rows' => array_slice($rows, ($page - 1) * $perPage, $perPage),
             'page' => $page,
             'lastPage' => $lastPage,
             'total' => $total,
+            // STK-66b: the Count button shows only to people who can count.
+            'canCount' => $actor->can(InventoryControlService::STOCKTAKE_PERMISSION),
         ];
     }
 

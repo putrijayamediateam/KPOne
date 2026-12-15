@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Access\BranchAccessService;
+use App\Domain\Organisation\Inventory\Models\InventorySku;
 use App\Domain\Organisation\Inventory\Services\CentralStoreService;
 use App\Domain\Organisation\Inventory\Services\DifferenceReportService;
 use App\Domain\Organisation\Inventory\Services\HandCostPageService;
@@ -10,14 +11,19 @@ use App\Domain\Organisation\Inventory\Services\InventoryDirectoryService;
 use App\Domain\Organisation\Inventory\Services\InventoryOperationsDirectoryService;
 use App\Domain\Organisation\Inventory\Services\InventoryPickerService;
 use App\Domain\Organisation\Inventory\Services\InventoryReferenceAdministrationService;
+use App\Domain\Organisation\Inventory\Services\InventoryReportExportService;
 use App\Domain\Organisation\Inventory\Services\MedicineSalesReportService;
+use App\Domain\Organisation\Inventory\Services\PurchaseRequestService;
+use App\Domain\Organisation\Inventory\Services\ReceivingLogService;
 use App\Domain\Organisation\Inventory\Services\ReceivingReviewService;
 use App\Domain\Organisation\Inventory\Services\StockValuationReportService;
+use App\Domain\Organisation\Inventory\Services\TransferSourceStockService;
 use App\Domain\Organisation\Models\Branch;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -29,7 +35,35 @@ class InventoryController extends Controller
 
     private const RECEIPT_SCOPE_PURPOSE = 'kpone.inventory.receipts.remember.v2';
 
-    public function __invoke(Request $request, InventoryDirectoryService $directory, InventoryOperationsDirectoryService $operations, BranchAccessService $branches): Response
+    /** Menu 7 (owner, 15 Dec 2026): Activity is the movements list of the Stock page, on its own menu. */
+    public function activity(Request $request, InventoryDirectoryService $directory, InventoryOperationsDirectoryService $operations, BranchAccessService $branches): Response
+    {
+        return $this->__invoke($request, $directory, $operations, $branches);
+    }
+
+    /** Menu 8 (owner, 15 Dec 2026): Setup is the Stock page showing only its setup steps, on its own menu. */
+    public function setup(Request $request, InventoryDirectoryService $directory, InventoryOperationsDirectoryService $operations, BranchAccessService $branches): Response
+    {
+        return $this->__invoke($request, $directory, $operations, $branches)->with('setupPage', true);
+    }
+
+    /** CSV downloads, first batch (owner, 15 Dec 2026): Activity or Live stock, with the page's filters. */
+    public function download(Request $request, string $kind, InventoryDirectoryService $directory, InventoryReportExportService $reports): HttpResponse
+    {
+        // CSV downloads, second batch (owner, 15 Dec 2026): the other pages' files, with each page's own filters.
+        $file = in_array($kind, InventoryReportExportService::KINDS, true)
+            ? $reports->csv($request->user(), $kind, $request->query())
+            : $directory->csv($request->user(), $kind === 'activity' ? 'activity' : 'stock', $this->directoryFilters($request, $kind === 'activity' ? 'movements' : 'batches'));
+
+        return response($file['csv'], 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="'.$file['filename'].'"',
+            'Cache-Control' => 'no-store, private',
+        ]);
+    }
+
+    /** @return array{tab:string,search:?string,location:?string,status:?string,movement_type:?string,date_from:?string,date_to:?string,batch:?string,page:int} */
+    private function directoryFilters(Request $request, ?string $tab = null): array
     {
         $data = $request->validate([
             'tab' => ['sometimes', Rule::in(['stock', 'batches', 'movements'])],
@@ -43,8 +77,8 @@ class InventoryController extends Controller
             'page' => ['sometimes', 'integer', 'min:1', 'max:10000'],
         ]);
 
-        $filters = [
-            'tab' => $data['tab'] ?? 'stock',
+        return [
+            'tab' => $tab ?? ($request->routeIs('inventory.activity') ? 'movements' : ($data['tab'] ?? 'stock')),
             'search' => isset($data['search']) ? trim($data['search']) : null,
             'location' => $data['location'] ?? null,
             'status' => $data['status'] ?? null,
@@ -54,7 +88,11 @@ class InventoryController extends Controller
             'batch' => isset($data['batch']) ? trim($data['batch']) : null,
             'page' => (int) ($data['page'] ?? 1),
         ];
+    }
 
+    public function __invoke(Request $request, InventoryDirectoryService $directory, InventoryOperationsDirectoryService $operations, BranchAccessService $branches): Response
+    {
+        $filters = $this->directoryFilters($request);
         $actor = $request->user();
         $operationDirectory = $operations->directory($actor);
         $activeBranch = $branches->activeBranch($actor);
@@ -73,7 +111,155 @@ class InventoryController extends Controller
             'storeDay' => app(CentralStoreService::class)->requestFormContext($actor, $activeBranch),
             // STK-47: the Central store link, for holders of the warehouse permission only.
             'canViewCentralStore' => CentralStoreService::canOpen($actor),
+            // CSV downloads, first batch (owner, 15 Dec 2026).
+            'canDownload' => ['activity' => $actor->can(InventoryDirectoryService::ACTIVITY_EXPORT_PERMISSION), 'stock' => $actor->can(InventoryDirectoryService::STOCK_EXPORT_PERMISSION)],
         ]);
+    }
+
+    /**
+     * Inventory rebuild, Menu 2 (owner, 15 Dec 2026): Transfer stock is the Stock page's Transfers section on its own
+     * page, with the same data and forms; every action still goes through InventoryOperationsController.
+     */
+    public function transfers(Request $request, InventoryOperationsDirectoryService $operations, BranchAccessService $branches): Response
+    {
+        $actor = $request->user();
+        $operationDirectory = $operations->directory($actor);
+        $activeBranch = $branches->activeBranch($actor);
+        abort_unless($activeBranch && $activeBranch->id === $operationDirectory['expectedBranchId'], 404);
+        // Live stock's Move links here with the medicine's SKU code; it is found through the same picker as the form.
+        $code = $request->validate(['medicine' => ['nullable', 'string', 'max:100']])['medicine'] ?? null;
+        $match = $code === null ? null : collect(app(InventoryPickerService::class)->choices($actor, $activeBranch, 'skus', 'operations', $code))
+            ->first(fn (array $choice): bool => strcasecmp((string) $choice['code'], $code) === 0);
+
+        return Inertia::render('Inventory/Transfers', [
+            'prefillSku' => $match === null ? null : ['value' => (string) $match['publicId'], 'label' => $match['code'].' · '.$match['name']],
+            // Menu 3: Reorder suggestions' "Transfer request" hands over the ticked lines and the location that needs them.
+            'prefill' => $operationDirectory['permissions']['createRequests'] ?? false ? app(PurchaseRequestService::class)->prefill($actor, $activeBranch, $request->query()) : null,
+            'waiting' => InventoryOperationsDirectoryService::waitingForActor($operationDirectory),
+            'operations' => $operationDirectory,
+            'receiptMemoryContext' => $this->receiptMemoryContext($request, $actor, $activeBranch),
+            'storeDay' => app(CentralStoreService::class)->requestFormContext($actor, $activeBranch),
+            'canViewCentralStore' => CentralStoreService::canOpen($actor),
+        ]);
+    }
+
+    /**
+     * Inventory rebuild, Menu 3 (owner pick C, 15 Dec 2026): Purchase orders under Purchasing. The Stock page's Receive
+     * and order section on its own page, with the same forms and data; every action returns here. Reorder suggestions'
+     * "Purchase order" hands over the ticked lines and the location to deliver to.
+     */
+    public function purchaseOrders(Request $request, InventoryOperationsDirectoryService $operations, BranchAccessService $branches): Response
+    {
+        $actor = $request->user();
+        $operationDirectory = $operations->directory($actor);
+        $activeBranch = $branches->activeBranch($actor);
+        abort_unless($activeBranch && $activeBranch->id === $operationDirectory['expectedBranchId'], 404);
+
+        return Inertia::render('Inventory/PurchaseOrders', [
+            'prefill' => $operationDirectory['permissions']['createPurchaseOrders'] ?? false ? app(PurchaseRequestService::class)->prefill($actor, $activeBranch, $request->query()) : null,
+            'operations' => $operationDirectory,
+            'receiptMemoryContext' => $this->receiptMemoryContext($request, $actor, $activeBranch),
+            'canDownload' => InventoryReportExportService::mayDownload($actor, 'purchase-orders'),
+        ]);
+    }
+
+    /**
+     * Inventory rebuild, Menu 4 (15 Dec 2026): PO receiving. The same receiving forms as Purchase orders, opened on the
+     * delivery tabs, with the counts strip; every action returns here.
+     */
+    public function receiving(Request $request, InventoryOperationsDirectoryService $operations, BranchAccessService $branches, ReceivingLogService $log): Response
+    {
+        $actor = $request->user();
+        $operationDirectory = $operations->directory($actor);
+        $activeBranch = $branches->activeBranch($actor);
+        abort_unless($activeBranch && $activeBranch->id === $operationDirectory['expectedBranchId'], 404);
+
+        return Inertia::render('Inventory/Receiving', [
+            'operations' => $operationDirectory,
+            'receiptMemoryContext' => $this->receiptMemoryContext($request, $actor, $activeBranch),
+            'counts' => $log->counts($actor),
+            'arrivals' => $log->arrivals($actor),
+        ]);
+    }
+
+    /** Inventory rebuild, Menu 4: the receiving log, read only. */
+    public function receivingLog(Request $request, ReceivingLogService $log): Response
+    {
+        return Inertia::render('Inventory/ReceivingLog', [
+            'log' => $log->page($request->user(), $request->query()),
+            'counts' => $log->counts($request->user()),
+        ]);
+    }
+
+    /**
+     * Inventory rebuild, Menu 2: Update stock asks "what happened?" and opens the page that records it. It shows only
+     * the choices this person may use; each page still checks its own permission.
+     */
+    public function updateStock(Request $request, InventoryOperationsDirectoryService $operations, BranchAccessService $branches, InventoryDirectoryService $directory): Response
+    {
+        $actor = $request->user();
+        $operationDirectory = $operations->directory($actor);
+        $activeBranch = $branches->activeBranch($actor);
+        abort_unless($activeBranch && $activeBranch->id === $operationDirectory['expectedBranchId'], 404);
+        $data = $request->validate(['q' => ['nullable', 'string', 'max:100'], 'sku' => ['nullable', 'uuid']]);
+        $q = $data['q'] ?? null;
+
+        return Inertia::render('Inventory/UpdateStock', [
+            'branchName' => $activeBranch->name,
+            'expectedBranchId' => $activeBranch->id,
+            'q' => $q === null ? '' : trim($q),
+            // Step 1 (owner, 15 Dec 2026): the picked or scanned medicine, with its batches at this branch, so Report an
+            // issue opens here; the same Live stock rows and rules (the server says which batch may be reported).
+            'medicine' => isset($data['sku']) ? $this->updateStockMedicine($actor, $data['sku'], $directory) : null,
+            'waiting' => InventoryOperationsDirectoryService::waitingForActor($operationDirectory),
+            'can' => [
+                'recordUsage' => $operationDirectory['permissions']['recordUsage'],
+                'writeOff' => $operationDirectory['permissions']['writeOff'],
+                'count' => $operationDirectory['permissions']['count'],
+                'report' => $actor->can(DifferenceReportService::PERMISSION),
+            ],
+        ]);
+    }
+
+    /** Menu 2: a usable-quantity read for the stock request form's source; JSON, read only, the service decides who sees it. */
+    public function transferSourceStock(Request $request, TransferSourceStockService $stock): JsonResponse
+    {
+        $data = $request->validate(['location' => ['required', 'uuid'], 'sku' => ['required', 'uuid']]);
+
+        return response()->json($stock->free($request->user(), $data['location'], $data['sku']));
+    }
+
+    /** @return array<string, mixed>|null */
+    private function updateStockMedicine(User $actor, string $skuPublicId, InventoryDirectoryService $directory): ?array
+    {
+        $sku = InventorySku::query()->where('organisation_id', $actor->organisation_id)->where('public_id', $skuPublicId)->first();
+        if ($sku === null) {
+            return null;
+        }
+        $code = (string) $sku->sku_code;
+        $found = $directory->directory($actor, ['tab' => 'stock', 'search' => $code, 'location' => null, 'status' => null, 'movement_type' => null,
+            'date_from' => null, 'date_to' => null, 'batch' => null, 'page' => 1]);
+        $group = [];
+        foreach (is_array($found['groups'] ?? null) ? $found['groups'] : [] as $candidate) {
+            if (is_array($candidate) && ($candidate['skuCode'] ?? null) === $code) {
+                $group = $candidate;
+            }
+        }
+        $rows = [];
+        foreach (is_array($found['data'] ?? null) ? $found['data'] : [] as $row) {
+            if (is_array($row) && ($row['skuCode'] ?? null) === $code) {
+                $rows[] = $row;
+            }
+        }
+
+        return [
+            'publicId' => $skuPublicId,
+            'code' => $code,
+            'name' => $group['medicineName'] ?? $group['itemName'] ?? $sku->item?->generic_name,
+            'unit' => (string) $sku->stock_unit,
+            'onHand' => $group['quantity'] ?? '0.000',
+            'rows' => $rows,
+        ];
     }
 
     /** @return array<string, mixed> */

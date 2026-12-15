@@ -177,7 +177,7 @@ final class CentralStoreService
 
         return [
             'message' => 'Store request day is '.self::DAY_NAMES[$weekday].'. Your branch hasn\'t sent one this week.',
-            'href' => '/inventory#store-request',
+            'href' => '/inventory/transfers#store-request',
         ];
     }
 
@@ -461,7 +461,7 @@ final class CentralStoreService
                 'publicId' => (string) $row->public_id, 'number' => (string) $row->request_number, 'status' => $status,
                 'requestedOn' => CarbonImmutable::parse((string) $row->requested_at)->setTimezone($zone)->format('D j M Y'),
                 'from' => (string) $row->source_name, 'to' => (string) $row->destination_name, 'lineCount' => (int) $row->line_count,
-                'href' => '/inventory#stock-request-'.$row->public_id,
+                'href' => '/inventory/transfers#stock-request-'.$row->public_id,
             ];
             if (isset($active[$branchId])) {
                 $byBranch[$branchId][] = $item;
