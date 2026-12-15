@@ -792,7 +792,11 @@ const showActionError = (errors: Record<string, string>) => {
         Object.values(errors)[0] ??
         'The Dispensary action could not be completed. Review current details and retry.';
 };
-const caseAction = (suffix: string, extra: Record<string, unknown> = {}) => {
+const caseAction = (
+    suffix: string,
+    extra: Record<string, unknown> = {},
+    onSuccess?: () => void,
+) => {
     busy.value = true;
     actionError.value = null;
     router.post(
@@ -804,6 +808,7 @@ const caseAction = (suffix: string, extra: Record<string, unknown> = {}) => {
         },
         {
             preserveScroll: true,
+            onSuccess,
             onError: showActionError,
             onFinish: () => (busy.value = false),
         },
@@ -1365,8 +1370,16 @@ const sendBackReasonLabels: Record<string, string> = {
 const completeCase = () => {
     caseAction('complete');
 };
+// UI-P0-10 (S-08): one retry key per attempt, kept if the send fails so a retry cannot send the case twice;
+// a new key only after it went through.
+let sendForCheckKey: string | null = null;
 const sendForCheck = () => {
-    caseAction('send-for-check', { retry_key: crypto.randomUUID() });
+    sendForCheckKey ??= crypto.randomUUID();
+    caseAction(
+        'send-for-check',
+        { retry_key: sendForCheckKey },
+        () => (sendForCheckKey = null),
+    );
 };
 // DSP-CARD-1: the medicine card (owner's demo, 27 Nov). Presentation only: Save line, Remove and the inputs call
 // the same endpoints with the same payloads as before.
