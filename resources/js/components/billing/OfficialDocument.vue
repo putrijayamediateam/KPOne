@@ -16,6 +16,7 @@ type Line = {
     unitPriceSen: number;
     totalSen: number;
     category: string;
+    inPackage?: true;
 };
 const props = defineProps<{
     billing: {
@@ -266,7 +267,12 @@ const quantity = (value: string) =>
                     :key="index"
                     class="border-b-[0.5pt] border-current/40 align-top"
                 >
-                    <td class="py-1.5 pr-2 break-words">{{ line.name }}</td>
+                    <td
+                        class="py-1.5 pr-2 break-words"
+                        :class="{ 'pl-4': line.inPackage }"
+                    >
+                        {{ line.name }}
+                    </td>
                     <td class="py-1.5 text-center tabular-nums">
                         {{ quantity(line.quantity) }}
                     </td>

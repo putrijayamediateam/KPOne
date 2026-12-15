@@ -20,8 +20,13 @@ defineProps<{
             class="flex items-start justify-between gap-4 px-4 py-4"
             data-testid="billing-charge-row"
         >
-            <div class="min-w-0">
-                <div class="font-semibold break-words">{{ line.name }}</div>
+            <div class="min-w-0" :class="{ 'pl-6': line.inPackage }">
+                <div
+                    class="break-words"
+                    :class="line.inPackage ? 'font-normal' : 'font-semibold'"
+                >
+                    {{ line.name }}
+                </div>
                 <div class="mt-1 text-xs text-muted-foreground">
                     {{ line.quantity }} {{ line.unit }} ×
                     {{ myr(line.unitPriceSen) }}

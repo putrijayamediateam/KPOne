@@ -11,6 +11,7 @@ use App\Domain\Clinical\Models\PatientAllergyRecord;
 use App\Domain\Clinical\Models\TreatmentPlan;
 use App\Domain\Clinical\Models\TreatmentPlanMedicineOrder;
 use App\Domain\Clinical\Models\TreatmentPlanServiceOrder;
+use App\Domain\Clinical\Packages\CataloguePackage;
 use App\Domain\Visit\Models\Visit;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -109,6 +110,7 @@ class TreatmentPlanService
 
             $medicineCatalogue = $this->medicineCatalogue($care->actor, $medicines);
             $serviceCatalogue = $this->serviceCatalogue($care->actor, $services);
+            $packages = $this->packageMarks($care->actor, $medicines, $services, $medicineCatalogue, $serviceCatalogue);
 
             $event = 'treatment_plan.updated';
             if (! $plan) {
@@ -131,8 +133,8 @@ class TreatmentPlanService
                 $plan->save();
             }
 
-            $this->replaceMedicines($care, $plan, $medicineOrders, $medicines, $medicineCatalogue, $allergyVersion);
-            $this->replaceServices($care, $plan, $serviceOrders, $services, $serviceCatalogue);
+            $this->replaceMedicines($care, $plan, $medicineOrders, $medicines, $medicineCatalogue, $allergyVersion, $packages);
+            $this->replaceServices($care, $plan, $serviceOrders, $services, $serviceCatalogue, $packages);
 
             $this->audit->record($event, $plan, [
                 'record_version' => $plan->lock_version,
@@ -140,6 +142,7 @@ class TreatmentPlanService
                     $medicineChanged ? 'medicine_orders' : null,
                     $serviceChanged ? 'service_orders' : null,
                 ])),
+                ...($packages === [] ? [] : ['packages_added' => array_keys($packages)]),
             ], $care->actor, $care->branch);
 
             return $plan->fresh();
@@ -166,6 +169,8 @@ class TreatmentPlanService
                 'administration_instruction' => $this->nullableText($row['administration_instruction'] ?? null),
                 'indication' => $this->nullableText($row['indication'] ?? null),
                 'precaution' => $this->nullableText($row['precaution'] ?? null),
+                // PKG-4a: the package a new order is added with; an existing order keeps the mark it was created with.
+                'package_public_id' => empty($row['public_id']) ? ($row['package_public_id'] ?? null) : null,
             ];
         }, $rows));
         $this->rejectDuplicateExistingIdentities($normalized, 'medicines');
@@ -187,6 +192,7 @@ class TreatmentPlanService
                 'catalogue_public_id' => $row['catalogue_public_id'] ?? null,
                 'quantity_ordered' => $this->normalizeQuantity($row['quantity_ordered'], 'services'),
                 'clinical_instruction' => $this->nullableText($row['clinical_instruction'] ?? null),
+                'package_public_id' => empty($row['public_id']) ? ($row['package_public_id'] ?? null) : null,
             ];
         }, $rows));
         $this->rejectDuplicateExistingIdentities($normalized, 'services');
@@ -356,8 +362,9 @@ class TreatmentPlanService
      * @param  Collection<int, TreatmentPlanMedicineOrder>  $existing
      * @param  list<array<string, mixed>>  $rows
      * @param  Collection<int, MedicineCatalogueItem>  $catalogue
+     * @param  array<string, int>  $packages  package public id => package id
      */
-    private function replaceMedicines(CurrentClinicalCareContext $care, TreatmentPlan $plan, Collection $existing, array $rows, Collection $catalogue, ?int $allergyVersion): void
+    private function replaceMedicines(CurrentClinicalCareContext $care, TreatmentPlan $plan, Collection $existing, array $rows, Collection $catalogue, ?int $allergyVersion, array $packages): void
     {
         $active = $existing->where('status', TreatmentPlanMedicineOrder::STATUS_ACTIVE);
         $keptIds = array_values(array_filter(array_column($rows, 'public_id')));
@@ -396,6 +403,8 @@ class TreatmentPlanService
                     'strength_snapshot' => $item->strength_text,
                     'dosage_form_snapshot' => $item->dosage_form,
                     'unit_snapshot' => $item->order_unit,
+                    // Written only for a package order, so code reading an older schema never names the column.
+                    ...($row['package_public_id'] === null ? [] : ['catalogue_package_id' => $packages[$row['package_public_id']]]),
                     'status' => TreatmentPlanMedicineOrder::STATUS_ACTIVE,
                     'recorded_by_user_id' => $care->actor->id,
                 ]);
@@ -418,8 +427,9 @@ class TreatmentPlanService
      * @param  Collection<int, TreatmentPlanServiceOrder>  $existing
      * @param  list<array<string, mixed>>  $rows
      * @param  Collection<int, ClinicalServiceCatalogueItem>  $catalogue
+     * @param  array<string, int>  $packages  package public id => package id
      */
-    private function replaceServices(CurrentClinicalCareContext $care, TreatmentPlan $plan, Collection $existing, array $rows, Collection $catalogue): void
+    private function replaceServices(CurrentClinicalCareContext $care, TreatmentPlan $plan, Collection $existing, array $rows, Collection $catalogue, array $packages): void
     {
         $active = $existing->where('status', TreatmentPlanServiceOrder::STATUS_ACTIVE);
         $keptIds = array_values(array_filter(array_column($rows, 'public_id')));
@@ -454,6 +464,8 @@ class TreatmentPlanService
                     'service_code_snapshot' => $item->code,
                     'service_name_snapshot' => $item->display_name,
                     'unit_snapshot' => $item->order_unit,
+                    // Written only for a package order, so code reading an older schema never names the column.
+                    ...($row['package_public_id'] === null ? [] : ['catalogue_package_id' => $packages[$row['package_public_id']]]),
                     'status' => TreatmentPlanServiceOrder::STATUS_ACTIVE,
                     'recorded_by_user_id' => $care->actor->id,
                 ]);
@@ -466,6 +478,41 @@ class TreatmentPlanService
             ]);
             $order->save();
         }
+    }
+
+    /**
+     * PKG-4a: every new order marked with a package must be one of that active package's own items. Billing (PKG-4b)
+     * reads the mark, so a forged or outdated mark is refused rather than stored.
+     *
+     * @param  list<array<string, mixed>>  $medicines
+     * @param  list<array<string, mixed>>  $services
+     * @param  Collection<int, MedicineCatalogueItem>  $medicineCatalogue
+     * @param  Collection<int, ClinicalServiceCatalogueItem>  $serviceCatalogue
+     * @return array<string, int> package public id => package id
+     */
+    private function packageMarks(User $actor, array $medicines, array $services, Collection $medicineCatalogue, Collection $serviceCatalogue): array
+    {
+        $ids = array_values(array_unique(array_filter([...array_column($medicines, 'package_public_id'), ...array_column($services, 'package_public_id')])));
+        if ($ids === []) {
+            return [];
+        }
+        $packages = CataloguePackage::query()->where('organisation_id', $actor->organisation_id)->where('is_active', true)
+            ->whereIn('public_id', $ids)->orderBy('id')->sharedLock()->with('items')->get()->keyBy('public_id');
+        $refuse = fn (string $root): never => throw ValidationException::withMessages([$root => 'A package in this plan has changed or is no longer active. Remove its items and add the package again.']);
+        foreach (['medicines' => [$medicines, $medicineCatalogue, 'medicine_catalogue_item_id'], 'services' => [$services, $serviceCatalogue, 'clinical_service_catalogue_item_id']] as $root => [$rows, $catalogue, $column]) {
+            foreach ($rows as $row) {
+                if ($row['package_public_id'] === null) {
+                    continue;
+                }
+                $package = $packages->get($row['package_public_id']);
+                $itemId = $catalogue->firstWhere('public_id', $row['catalogue_public_id'])?->id;
+                if ($package === null || $itemId === null || ! $package->items->contains($column, $itemId)) {
+                    $refuse($root);
+                }
+            }
+        }
+
+        return $packages->map(fn (CataloguePackage $package): int => $package->id)->all();
     }
 
     private function stale(): never
