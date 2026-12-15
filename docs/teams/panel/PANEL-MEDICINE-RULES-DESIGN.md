@@ -64,14 +64,20 @@ The warning names the Panel and the rule only. It stores nothing on the visit; t
 
 ## 3. Data (Panel team migrations)
 
-- `panel_medicine_lists`: Panel, month, source file name and checksum, status (draft, waiting, approved, replaced),
-  effective from, who uploaded, who approved, `lock_version`. An approved list is never edited; a new month replaces it.
-- `panel_medicine_rules`: one row per Panel line with the Panel code and name, unit, price limit per unit (sen),
-  quantity limits (ordinary or VIP, chronic or not, where the Panel has them), amount limit per claim (sen), a
-  supplement or not-covered flag, and the source row kept as read-only JSON for display.
-- `panel_medicine_rule_diagnoses` (AIA): the diagnoses a medicine is allowed for, with the Panel's diagnosis code and
-  maximum quantity.
-- `panel_medicine_matches`: Panel code to catalogue medicine, kept across months, audited.
+As built in PNL-MED-1 (migration `2026_12_15_300100`):
+- `panel_medicine_lists`: Panel, month, status (draft, waiting, approved, rejected, discarded), effective from, who
+  started, sent and decided it, a rejection reason (encrypted), an idempotency key and `lock_version`. One open list
+  (draft or waiting) per Panel; one approved list per Panel and start date. A later list applies from a later date
+  than the one in force; nothing is edited after approval.
+- `panel_medicine_list_sheets`: one row per uploaded sheet with its file name, checksum, line count and who uploaded it.
+  Uploading a sheet again replaces it while the list is a draft. A sheet not uploaded is not carried forward: the
+  "what changed" view shows its lines as removed and warns before sending.
+- `panel_medicine_rules`: one row per Panel line: the Panel code, name, generic name, strength, unit, diagnosis and
+  diagnosis code (AIA's by-diagnosis sheets keep the diagnosis on the line, so no separate diagnoses table), price
+  limit per unit (sen), maximum quantity, the four PMCare quantity limits, amount limit per claim (sen), a supplement
+  flag, and the other columns as read-only JSON for display.
+- Comes in PNL-MED-2: `panel_medicine_matches`, Panel code to catalogue medicine, kept across months, audited. Lines
+  that are not medicines (dressings, devices) are kept in slice 1 and marked there (owner, 15 Dec 2026).
 
 Every save: permission and branch checks, `DB::transaction`, row locks, `lock_version`, an idempotency key on upload and
 approve, and an audit record without file contents. PostgreSQL guards keep approved lists append-only.
@@ -86,7 +92,10 @@ Reuse the Panel price permissions, because a Panel's medicine list is the same k
 
 ## 5. File format
 
-KPJaya has no Excel reader today (no PhpSpreadsheet or OpenSpout). **Slice 1 reads CSV**: the Panel Officer saves each
+KPJaya has no Excel reader today (no PhpSpreadsheet or OpenSpout). **Slice 1 reads CSV** with English column headings
+(owner, 15 Dec 2026: "make it all english"): each of the nine sheet types has a downloadable template, and a file whose
+headings do not match the chosen sheet is refused with the reason. The clinic's own compiled workbooks are the first
+source; the Panels' portal formats come later. The Panel Officer saves each
 sheet of the Panel's file as CSV, as for the PNL-7 statement helper and the IMP imports, and picks the Panel and the sheet type. A later slice may add an Excel reader; that is a new dependency and needs the owner's approval.
 
 ## 6. Medicine sales (later)
