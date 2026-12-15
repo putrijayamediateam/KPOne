@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
 import {
+    ChevronUp,
     ChevronsUpDown,
     Menu,
     PanelLeftClose,
@@ -11,6 +12,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import IrisPanel from '@/components/agents/IrisPanel.vue';
 import IrisSparkle from '@/components/agents/IrisSparkle.vue';
 import QuickSearch from '@/components/shell/QuickSearch.vue';
+import ShellAccount from '@/components/shell/ShellAccount.vue';
 import ShellNav from '@/components/shell/ShellNav.vue';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -59,6 +61,8 @@ const { count: approvalCount, label: approvalLabel } = useApprovalCount();
 const irisEnabled = computed(() => page.props.iris?.enabled === true);
 const { open: irisOpen, toggleIris } = useIris();
 const quickSearchOpen = ref(false);
+const accountOpen = ref(false);
+const accountButton = ref<HTMLElement | null>(null);
 
 const path = computed(() => page.url.split('?')[0]);
 const linkActive = (href: string) => {
@@ -166,6 +170,11 @@ const toggleCollapsed = () => {
 // Read before the first paint (there is no server rendering), so a folded panel does not slide shut on every page load.
 loadCollapsed();
 watch(collapseKey, loadCollapsed);
+// The account rows close on every page visit, like a menu.
+watch(
+    () => page.url,
+    () => (accountOpen.value = false),
+);
 
 onBeforeUnmount(() =>
     document.documentElement.style.removeProperty('--shell-offset'),
@@ -350,7 +359,60 @@ const closeDrawer = () => {
                         {{ branch.name }}
                     </TooltipContent>
                 </Tooltip>
-                <DropdownMenu>
+                <!-- NAV-3 option C (owner, 15 Dec 2026): the account rows slide open inside the panel, above the name. -->
+                <template v-if="!collapsed">
+                    <ShellAccount
+                        :open="accountOpen"
+                        :anchor="accountButton"
+                        @picked="accountOpen = false"
+                    />
+                    <button
+                        ref="accountButton"
+                        aria-controls="shell-account-rows"
+                        :aria-expanded="accountOpen"
+                        data-test="shell-account-toggle"
+                        @click="accountOpen = !accountOpen"
+                        type="button"
+                        class="relative flex w-full items-center gap-2.5 rounded-[14px] p-1.5 text-left transition-colors hover:bg-foreground/[0.05] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        :class="collapsed ? 'justify-center' : ''"
+                        :aria-label="
+                            approvalCount > 0
+                                ? `Open user menu, ${approvalLabel}`
+                                : 'Open user menu'
+                        "
+                    >
+                        <span class="relative shrink-0">
+                            <Avatar class="size-8">
+                                <AvatarFallback
+                                    class="bg-muted text-xs font-semibold"
+                                >
+                                    {{ getInitials(user.name) }}
+                                </AvatarFallback>
+                            </Avatar>
+                            <span
+                                v-if="approvalCount > 0"
+                                data-test="approvals-pill"
+                                class="absolute -top-1 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-xs leading-none font-semibold text-destructive-foreground ring-2 ring-card"
+                                aria-hidden="true"
+                                >{{
+                                    approvalCount > 99 ? '99+' : approvalCount
+                                }}</span
+                            >
+                        </span>
+                        <template v-if="!collapsed">
+                            <span
+                                class="min-w-0 flex-1 truncate text-[13.5px] font-medium text-foreground"
+                                >{{ user.name }}</span
+                            >
+                            <ChevronUp
+                                class="size-4 shrink-0 text-muted-foreground transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                                :class="accountOpen ? 'rotate-0' : 'rotate-180'"
+                                aria-hidden="true"
+                            />
+                        </template>
+                    </button>
+                </template>
+                <DropdownMenu v-else>
                     <DropdownMenuTrigger as-child>
                         <button
                             type="button"

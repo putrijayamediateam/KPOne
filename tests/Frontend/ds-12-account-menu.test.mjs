@@ -50,3 +50,25 @@ test('NAV-3: Clock in is the blue pill, the side panel has no Return to workspac
         /accountMenu\?\.links\.some/,
     );
 });
+
+test('NAV-3 option C: in the open side panel the account rows slide open above the name; the folded panel keeps the menu', () => {
+    const rail = read('resources/js/components/shell/WorkspaceRail.vue');
+    const account = read('resources/js/components/shell/ShellAccount.vue');
+    assert.match(rail, /<template v-if="!collapsed">\s*<ShellAccount/);
+    assert.match(rail, /data-test="shell-account-toggle"/);
+    assert.match(rail, /:aria-expanded="accountOpen"/);
+    assert.match(rail, /<DropdownMenu v-else>/);
+    assert.match(account, /grid-rows-\[1fr\]/);
+    assert.match(account, /:inert="!open \|\| undefined"/);
+    assert.match(account, /motion-reduce:transition-none/);
+    for (const row of [
+        /data-test="clock-shortcut-row"/,
+        /href="\/clinic-management"/,
+        /:href="edit\(\)"/,
+        /href="\/settings\/security"/,
+        /data-test="logout-button"/,
+        /retireAuthenticationHistoryForLogout\(router\)/,
+    ]) {
+        assert.match(account, row);
+    }
+});
