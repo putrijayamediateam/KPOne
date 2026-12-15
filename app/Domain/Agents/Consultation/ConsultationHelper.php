@@ -14,6 +14,7 @@ use App\Domain\Clinical\Dispensary\Services\DispensaryAllergyMatcher;
 use App\Domain\Clinical\Models\EncounterVitalObservation;
 use App\Domain\Clinical\Models\MedicineCatalogueItem;
 use App\Domain\Clinical\Models\PatientAllergyRecord;
+use App\Domain\Clinical\Packages\PackageSuggestions;
 use App\Domain\Clinical\Services\CurrentClinicalCareService;
 use App\Domain\Clinical\Services\TreatmentPlanDirectoryService;
 use App\Domain\Visit\Models\Visit;
@@ -31,18 +32,23 @@ use Throwable;
  * names; Iris answers with suggested diagnoses, medicine names and missing readings. Medicines are shown only when KPOne's own
  * catalogue has them, with the catalogue's default dosing; Iris never chooses a dose. Nothing is written to clinical tables and no
  * text is kept: the audit row holds counts and the outcome only.
+ *
+ * PKG-5 (PACKAGE-DESIGN.md section 4): on a Self-pay visit the same call also lists the names of the packages that could be
+ * ordered here, and Iris may pick up to two. A pick counts only when it names a package from that list exactly; the doctor
+ * still decides with "Add package", which goes through the treatment plan.
  */
 final class ConsultationHelper
 {
     public const SYSTEM = <<<'TXT'
 You help a doctor at a Malaysian general practice clinic review the consultation note they are writing.
 Reply with one JSON object only, no other text, in exactly this shape:
-{"diagnoses": ["..."], "medicines": ["..."], "missing": ["..."]}
+{"diagnoses": ["..."], "medicines": ["..."], "missing": ["..."], "packages": ["..."]}
 Rules:
 - diagnoses: up to 3 likely diagnoses for this note, in short English clinical terms, most likely first.
 - medicines: up to 5 generic medicine names commonly used in Malaysian primary care for those diagnoses. Names only: never a dose, strength, frequency, duration or route.
 - Never suggest a medicine that matches a recorded allergy.
 - missing: only words from this list, for readings that neither the note nor the vitals give: temperature, blood_pressure, pulse, oxygen, weight, symptom_duration.
+- packages: up to 2 names copied exactly from the "Packages offered" list that fit this note. Empty when none fit or no list is given.
 - Use only what the note says. Never invent findings. If the note is too short to suggest anything, return empty lists.
 - Names, numbers and emails in the note were replaced with [name], [number] and [email]. Ignore them and never ask for them.
 TXT;
@@ -58,11 +64,17 @@ TXT;
 
     private const NAME_LINKS = ['bin', 'binti', 'bte', 'a/l', 'a/p', 's/o', 'd/o'];
 
+    /** PKG-5: at most this many package names go to Iris, and at most two come back. */
+    private const PACKAGES_SENT = 30;
+
+    public const PACKAGE_REASON = 'Suggested by Iris from the note';
+
     public function __construct(
         private CurrentClinicalCareService $currentCare,
         private ChatModel $model,
         private AuditRecorder $audit,
         private DispensaryAllergyMatcher $allergies,
+        private PackageSuggestions $packages,
     ) {}
 
     /** The button is a hint only: suggest() checks again under the consultation's row locks. */
@@ -73,7 +85,7 @@ TXT;
 
     /**
      * @param  array<string, mixed>  $attributes  expected_branch_id
-     * @return array{diagnoses: list<string>, medicines: list<array{item: array<string, mixed>, allergen: string|null}>, missing: list<string>}
+     * @return array{diagnoses: list<string>, medicines: list<array{item: array<string, mixed>, allergen: string|null}>, missing: list<string>, packages: list<array<string, mixed>>}
      *
      * @throws ChatRefused
      * @throws AuthorizationException
@@ -103,7 +115,7 @@ TXT;
 
     /**
      * @param  array<string, mixed>  $attributes
-     * @return array{diagnoses: list<string>, medicines: list<array{item: array<string, mixed>, allergen: string|null}>, missing: list<string>}
+     * @return array{diagnoses: list<string>, medicines: list<array{item: array<string, mixed>, allergen: string|null}>, missing: list<string>, packages: list<array<string, mixed>>}
      */
     private function run(User $actor, Visit $visit, array $attributes, string $note): array
     {
@@ -127,6 +139,7 @@ TXT;
                 'sex' => $context->patient->sex,
                 'vitals' => $vitals,
                 'allergies' => $allergies,
+                'packages' => array_slice($this->packages->orderable($context->encounter), 0, self::PACKAGES_SENT),
             ];
         });
         $encounterId = $facts['encounterId'];
@@ -194,18 +207,52 @@ TXT;
             array_filter($answer['missing'], fn (mixed $code): bool => is_string($code) && isset(self::MISSING[$code]) && ! in_array($code, $recorded, true)),
         )));
 
+        $packages = self::pickPackages($reply->text, $facts['packages']);
+
         $this->audit($actor, $encounterId, 'ok', [
             'diagnoses' => count($diagnoses),
             'medicines' => count($medicines),
             'medicines_not_in_catalogue' => $unmatched,
             'allergy_flagged' => count(array_filter($medicines, fn (array $row): bool => $row['allergen'] !== null)),
             'missing' => count($missing),
+            'packages' => count($packages),
             'duration_ms' => self::since($started),
             'tokens_in' => $reply->tokensIn,
             'tokens_out' => $reply->tokensOut,
         ]);
 
-        return ['diagnoses' => $diagnoses, 'medicines' => $medicines, 'missing' => $missing];
+        return ['diagnoses' => $diagnoses, 'medicines' => $medicines, 'missing' => $missing, 'packages' => $packages];
+    }
+
+    /**
+     * PKG-5: Iris's package picks, kept only when they name an offered package exactly (case and spacing aside), at most two.
+     *
+     * @param  list<array<string, mixed>>  $offered  PackageSuggestions::orderable cards
+     * @return list<array<string, mixed>>
+     */
+    public static function pickPackages(string $text, array $offered): array
+    {
+        if ($offered === [] || ! preg_match('/\{.*\}/s', $text, $match)) {
+            return [];
+        }
+        $names = json_decode($match[0], true)['packages'] ?? null;
+        if (! is_array($names)) {
+            return [];
+        }
+        $key = fn (mixed $name): string => mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', is_string($name) ? $name : '')));
+        $byName = [];
+        foreach ($offered as $card) {
+            $byName[$key($card['name'])] ??= $card;
+        }
+        $picked = [];
+        foreach ($names as $name) {
+            $card = $byName[$key($name)] ?? null;
+            if ($card !== null && ! isset($picked[$card['publicId']])) {
+                $picked[$card['publicId']] = [...$card, 'reasons' => [self::PACKAGE_REASON]];
+            }
+        }
+
+        return array_slice(array_values($picked), 0, 2);
     }
 
     /**
@@ -257,6 +304,7 @@ TXT;
         return "Patient: {$band}, {$sex}.\n"
             .'Vitals: '.($readings === [] ? 'none recorded' : implode(', ', $readings)).".\n"
             .'Recorded allergies: '.($allergens === [] ? 'none recorded' : implode(', ', $allergens)).".\n"
+            .($facts['packages'] === [] ? '' : 'Packages offered: '.implode('; ', array_map(fn (array $card): string => $card['name'], $facts['packages'])).".\n")
             ."Note:\n".$note;
     }
 

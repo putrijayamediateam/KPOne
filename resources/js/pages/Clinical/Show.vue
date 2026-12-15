@@ -631,6 +631,16 @@ const addPackageToPlan = (card: ClinicalPackageSuggestion): string | null => {
           })
         : 'Open Medicines and services first.';
 };
+// PKG-5: Iris's package picks join the rule-based ones in the same strip, each once; dismissing Iris removes them.
+const packageSuggestions = computed(() => [
+    ...props.clinical.packageSuggestions,
+    ...(irisSuggestions.value?.packages ?? []).filter(
+        (card) =>
+            !props.clinical.packageSuggestions.some(
+                (rule) => rule.publicId === card.publicId,
+            ),
+    ),
+]);
 const packagesInPlan = computed(() => [
     ...new Set(
         [
@@ -2484,7 +2494,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                             class="mt-4"
                         >
                             <PackageSuggestionsStrip
-                                :suggestions="clinical.packageSuggestions"
+                                :suggestions="packageSuggestions"
                                 :visit-number="clinical.visit.visitNumber"
                                 :in-plan="packagesInPlan"
                                 :add="addPackageToPlan"
