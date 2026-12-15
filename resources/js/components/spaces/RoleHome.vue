@@ -13,7 +13,7 @@ import { waitDuration } from '@/lib/waiting-time';
 // MYDAY-PORT (owner, 1 Dec 2026: My day must match the demo for every role): the demo's role homes (HomeDoctor, HomeMA, HomeSup,
 // ...) all share the CA home's frame: the hero, one card beside it, a wide "right now" card, the work list, then My week and For
 // you. This picks the role's cards from props My day already sends. Layout only: no figure is computed here beyond formatting,
-// and a block the demo shows with data KPOne does not have is left out.
+// and a block the demo shows with data KPJaya does not have is left out.
 export type RoleHomeKey =
     | 'doctor'
     | 'ma'
@@ -1511,7 +1511,7 @@ const hr = computed(() => {
                 key: 'desk',
                 title: 'HR desk',
                 count: rows.length,
-                note: 'Dates and renewals you set in KPOne HR',
+                note: 'Dates and renewals you set in KPJaya HR',
                 rows,
                 empty: 'Nothing coming up.',
             },

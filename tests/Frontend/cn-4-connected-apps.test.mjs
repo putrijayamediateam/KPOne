@@ -6,7 +6,7 @@ import test from 'node:test';
 const read = (path) =>
     readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 
-test('Connected apps disconnects through its own route behind a destructive confirm that says Claude may still list KPOne', () => {
+test('Connected apps disconnects through its own route behind a destructive confirm that says Claude may still list KPJaya', () => {
     const page = read('resources/js/pages/Agents/ConnectedApps.vue');
 
     assert.match(page, /router\.delete\(/);
@@ -16,13 +16,13 @@ test('Connected apps disconnects through its own route behind a destructive conf
     );
     assert.match(page, /OperationalConfirmDialog/);
     assert.match(page, /destructive\b/);
-    assert.match(page, /may still list KPOne as connected until it next asks/);
+    assert.match(page, /may still list KPJaya as connected until it next asks/);
 });
 
 test('Connected apps shows the empty state, the switched-off note, "Not asked yet" and a closed questions list', () => {
     const page = read('resources/js/pages/Agents/ConnectedApps.vue');
 
-    assert.match(page, /then allow it on the KPOne screen that\s+opens/);
+    assert.match(page, /then allow it on the KPJaya screen that\s+opens/);
     assert.match(page, /The connector is switched off on this server\./);
     assert.match(page, /Not asked yet/);
     assert.match(page, /<details class=/);
@@ -44,7 +44,7 @@ test('the Agents page links to Connected apps only when the person may connect, 
     );
     assert.match(
         read('resources/views/connector/authorize.blade.php'),
-        /agents\.connected-apps[\s\S]*Connected apps<\/a> in KPOne, or disconnect KPOne in the app/,
+        /agents\.connected-apps[\s\S]*Connected apps<\/a> in KPJaya, or disconnect KPJaya in the app/,
     );
 });
 

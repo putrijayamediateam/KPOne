@@ -16,7 +16,7 @@ use stdClass;
  *
  * Spend this month = matched or accepted bills dated in the current month (branch-local). Owed = matched or accepted
  * bills with no Paid in Bukku record, held bills included (a hold pauses payment, the money is still owed); overdue is
- * the part of that past its due date. KPOne pays nothing: these figures only read the bills already recorded.
+ * the part of that past its due date. KPJaya pays nothing: these figures only read the bills already recorded.
  */
 final class SupplierAccountService
 {

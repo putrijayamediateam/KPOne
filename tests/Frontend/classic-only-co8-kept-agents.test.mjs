@@ -33,7 +33,7 @@ test('Classic agents list toggles an agent on its own route with the lock versio
     );
     assert.match(page, /canManage/);
     assert.match(page, /data-test="agents-notice"/);
-    assert.match(page, /KPOne sends nothing to any AI service/);
+    assert.match(page, /KPJaya sends nothing to any AI service/);
 });
 
 test('Classic daily summary reloads its own route with the chosen date inside the server range and keeps its notice (ag-17)', () => {

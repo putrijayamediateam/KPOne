@@ -131,6 +131,13 @@ Once the rules are in, the Medicine sales page can show, per medicine, sales spl
 whose **cost is above a Panel's price limit** (the clinic loses money on each Panel claim). This waits until the
 inventory session's Cost and margin and Self pay vs panel work has merged, to avoid working on the same pages.
 
+As built in PNL-MED-5: each medicine on Medicine sales carries its Self-pay and Panel sales and its cost a unit (only
+when its cost is complete and every unit dispensed is one stock unit). `PanelMedicineLimits` reads each Panel's
+approved list in force at the end of the chosen month (today for the current month) through the PNL-MED-2 matches,
+taking the lowest limit when several matched lines carry one. A medicine whose cost a unit is above a Panel's limit is
+listed under "Cost above a Panel's limit", largest gap first, up to 25. The Panel's limit is compared with our cost a
+stock unit, so a Panel line priced per pack or bottle would need its unit checked. Read only; no new permission.
+
 ## 7. Slices (each its own branch and PR)
 
 | Slice | What | Risk |

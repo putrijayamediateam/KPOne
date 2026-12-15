@@ -4,7 +4,7 @@ import { computed, reactive } from 'vue';
 /**
  * HR-15g locum pay statement (owner, 18 Nov 2026). State and actions of `pages/HR/LocumPay.vue`: every request, lock
  * version and idempotency key.
- * KPOne works out the statement and records a payment made outside it; it pays nothing.
+ * KPJaya works out the statement and records a payment made outside it; it pays nothing.
  */
 export type Tab = 'mine' | 'statements' | 'rates';
 export type Option = { value: string; label: string };
