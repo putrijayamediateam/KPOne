@@ -22,6 +22,7 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -33,7 +34,26 @@ class InventoryController extends Controller
 
     private const RECEIPT_SCOPE_PURPOSE = 'kpone.inventory.receipts.remember.v2';
 
-    public function __invoke(Request $request, InventoryDirectoryService $directory, InventoryOperationsDirectoryService $operations, BranchAccessService $branches): Response
+    /** Menu 7 (owner, 15 Dec 2026): Activity is the movements list of the Stock page, on its own menu. */
+    public function activity(Request $request, InventoryDirectoryService $directory, InventoryOperationsDirectoryService $operations, BranchAccessService $branches): Response
+    {
+        return $this->__invoke($request, $directory, $operations, $branches);
+    }
+
+    /** CSV downloads, first batch (owner, 15 Dec 2026): Activity or Live stock, with the page's filters. */
+    public function download(Request $request, string $kind, InventoryDirectoryService $directory): HttpResponse
+    {
+        $file = $directory->csv($request->user(), $kind === 'activity' ? 'activity' : 'stock', $this->directoryFilters($request, $kind === 'activity' ? 'movements' : 'batches'));
+
+        return response($file['csv'], 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="'.$file['filename'].'"',
+            'Cache-Control' => 'no-store, private',
+        ]);
+    }
+
+    /** @return array{tab:string,search:?string,location:?string,status:?string,movement_type:?string,date_from:?string,date_to:?string,batch:?string,page:int} */
+    private function directoryFilters(Request $request, ?string $tab = null): array
     {
         $data = $request->validate([
             'tab' => ['sometimes', Rule::in(['stock', 'batches', 'movements'])],
@@ -47,8 +67,8 @@ class InventoryController extends Controller
             'page' => ['sometimes', 'integer', 'min:1', 'max:10000'],
         ]);
 
-        $filters = [
-            'tab' => $data['tab'] ?? 'stock',
+        return [
+            'tab' => $tab ?? ($request->routeIs('inventory.activity') ? 'movements' : ($data['tab'] ?? 'stock')),
             'search' => isset($data['search']) ? trim($data['search']) : null,
             'location' => $data['location'] ?? null,
             'status' => $data['status'] ?? null,
@@ -58,7 +78,11 @@ class InventoryController extends Controller
             'batch' => isset($data['batch']) ? trim($data['batch']) : null,
             'page' => (int) ($data['page'] ?? 1),
         ];
+    }
 
+    public function __invoke(Request $request, InventoryDirectoryService $directory, InventoryOperationsDirectoryService $operations, BranchAccessService $branches): Response
+    {
+        $filters = $this->directoryFilters($request);
         $actor = $request->user();
         $operationDirectory = $operations->directory($actor);
         $activeBranch = $branches->activeBranch($actor);
@@ -77,6 +101,8 @@ class InventoryController extends Controller
             'storeDay' => app(CentralStoreService::class)->requestFormContext($actor, $activeBranch),
             // STK-47: the Central store link, for holders of the warehouse permission only.
             'canViewCentralStore' => CentralStoreService::canOpen($actor),
+            // CSV downloads, first batch (owner, 15 Dec 2026).
+            'canDownload' => ['activity' => $actor->can(InventoryDirectoryService::ACTIVITY_EXPORT_PERMISSION), 'stock' => $actor->can(InventoryDirectoryService::STOCK_EXPORT_PERMISSION)],
         ]);
     }
 

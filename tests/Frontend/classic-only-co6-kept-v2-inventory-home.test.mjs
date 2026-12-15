@@ -36,6 +36,8 @@ test('Classic Inventory home keeps its 16 task links in order', () => {
                 '/inventory/stock-control',
                 // Menu 6 (15 Dec 2026): the new Self pay vs panel tab.
                 '/inventory/payer-mix',
+                // Menu 7 (15 Dec 2026): the Activity menu.
+                '/inventory/activity',
             ].includes(href),
     );
     assert.equal(shared.length, 16);

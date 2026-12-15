@@ -9,6 +9,7 @@ export type InventoryHub =
     | 'receiving'
     | 'control'
     | 'sales'
+    | 'activity'
     | 'catalogue';
 
 /**
@@ -266,6 +267,18 @@ const HUBS: Record<
                 key: 'health',
                 label: 'Not moving',
                 href: '/inventory/stock-health',
+                anyOf: VIEW,
+            },
+        ],
+    },
+    // Menu 7 (owner, 15 Dec 2026): Activity, every stock movement with who made it (the old Movements list).
+    activity: {
+        label: 'Activity',
+        tabs: [
+            {
+                key: 'history',
+                label: 'Stock history',
+                href: '/inventory/activity',
                 anyOf: VIEW,
             },
         ],

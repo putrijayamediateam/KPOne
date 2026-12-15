@@ -11,7 +11,7 @@ test('Sales & cost has its four tabs in order', () => {
     const hubs = read('resources/js/lib/inventory-hubs.ts');
     const sales = hubs.slice(
         hubs.indexOf('    sales: {'),
-        hubs.indexOf('    catalogue: {'),
+        hubs.indexOf('    activity: {'),
     );
     assert.deepEqual(
         [...sales.matchAll(/label: '([^']+)',\s+href/g)].map((m) => m[1]),

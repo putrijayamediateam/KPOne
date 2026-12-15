@@ -1056,6 +1056,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('inventory/supplier-returns', [SupplierReturnController::class, 'store'])->middleware(['permission:inventory.supplier_returns.request.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.supplier-returns.store');
         Route::post('inventory/supplier-returns/{supplierReturn}/{action}', [SupplierReturnController::class, 'act'])->whereNumber('supplierReturn')->whereIn('action', ['approved', 'rejected', 'cancelled', 'dispatched', 'credit_recorded'])->middleware(['sensitive.no-store', 'throttle:30,1'])->name('inventory.supplier-returns.act');
         Route::get('inventory/supplier-invoices', [SupplierInvoiceController::class, 'index'])->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.supplier-invoices');
+        Route::get('inventory/supplier-invoices/download', [SupplierInvoiceController::class, 'download'])->middleware(['permission:inventory.supplier_invoices.export.branch', 'sensitive.no-store', 'throttle:10,1'])->name('inventory.supplier-invoices.download');
         Route::post('inventory/supplier-invoices', [SupplierInvoiceController::class, 'store'])->middleware(['permission:inventory.supplier_invoices.record.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.supplier-invoices.store');
         // STK-49: Finance records that a bill was paid in Bukku, and may undo a wrong tick. KPOne pays nothing.
         Route::post('inventory/supplier-invoices/{supplierInvoice}/paid', [SupplierInvoiceController::class, 'paid'])->whereUuid('supplierInvoice')->middleware(['permission:inventory.supplier_invoices.approve.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.supplier-invoices.paid');
@@ -1111,6 +1112,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->middleware(['permission:inventory.view.branch', 'throttle:120,1'])->name('inventory.picker');
         Route::get('inventory', InventoryController::class)
             ->middleware('permission:inventory.view.branch')->name('inventory.index');
+        // Menu 7 (owner, 15 Dec 2026): Activity, the movement history on its own menu (same page, movements list).
+        Route::get('inventory/activity', [InventoryController::class, 'activity'])
+            ->middleware('permission:inventory.view.branch')->name('inventory.activity');
+        // CSV downloads, first batch (owner, 15 Dec 2026): Activity and Live stock, with the page's filters.
+        Route::get('inventory/{kind}/download', [InventoryController::class, 'download'])->whereIn('kind', ['activity', 'stock'])
+            ->middleware(['permission:inventory.view.branch', 'sensitive.no-store', 'throttle:10,1'])->name('inventory.download');
         // Inventory rebuild, Menu 2 (owner, 15 Dec 2026): Stock movement's two tabs.
         Route::get('inventory/transfers', [InventoryController::class, 'transfers'])
             ->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.transfers');

@@ -123,6 +123,8 @@ const props = defineProps<{
         can: { record: boolean; approve: boolean; view: boolean };
         canPay: boolean;
         canHold: boolean;
+        // CSV downloads, first batch (owner, 15 Dec 2026): Finance Officer and Account Assistant.
+        canDownload?: boolean;
         invoices: {
             page: number;
             lastPage: number;
@@ -718,6 +720,18 @@ const decisionError = computed(() =>
             :description="invoices.branchName"
         >
             <template #actions>
+                <Button
+                    v-if="invoices.canDownload"
+                    as-child
+                    variant="outline"
+                    class="min-h-11 w-full rounded-full sm:w-auto lg:min-h-9"
+                    ><a
+                        :href="`/inventory/supplier-invoices/download?tab=${invoices.tab}&pay=${invoices.pay}`"
+                        download
+                        data-testid="bills-download"
+                        >Download CSV</a
+                    ></Button
+                >
                 <template v-if="invoices.can.record">
                     <Button
                         v-if="!recordOpen"

@@ -56,11 +56,12 @@ test('Classic Inventory home keeps its route, query keys, tab and filter navigat
             "'inventory.controlled_register.view.branch'",
         ),
     );
+    // Menu 7 (owner, 15 Dec 2026): on Activity the same filters stay on /inventory/activity.
     assert.match(
         flat,
-        /router\.get\( '\/inventory', \{ tab: props\.inventory\.tab,/,
+        /router\.get\( onActivity\.value \? '\/inventory\/activity' : '\/inventory', \{ tab: onActivity\.value \? undefined : props\.inventory\.tab,/,
     );
-    const query = flat.slice(flat.indexOf("router.get( '/inventory',"));
+    const query = flat.slice(flat.indexOf('router.get( onActivity.value'));
     let at = 0;
 
     for (const key of [

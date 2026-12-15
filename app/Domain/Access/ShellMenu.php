@@ -51,6 +51,8 @@ final class ShellMenu
             ['Stock control', ['/inventory/counts']],
             // Menu 6 (owner, 15 Dec 2026): Sales & cost; the row opens the first of its tabs the person may open.
             ['Sales & cost', ['/inventory/stock-value', '/inventory/medicine-sales', '/inventory/stock-health']],
+            // Menu 7 (owner, 15 Dec 2026): Activity, the stock movement history with who made each one.
+            ['Activity', ['/inventory/activity']],
             ['Catalogue', ['/medicines', '/clinical-services', '/inventory-services-settings/medicine-details', '/inventory-services-settings/suppliers']],
             ['Prices', ['/pricing', '/pricing/price-check']],
         ]],
@@ -126,6 +128,7 @@ final class ShellMenu
             $links[] = ['title' => 'PO receiving', 'href' => '/inventory/receiving'];
             $links[] = ['title' => 'Stock control', 'href' => '/inventory/counts'];
             $links[] = ['title' => 'Sales & cost', 'href' => $actor->can('inventory.valuation.view.organisation') ? '/inventory/stock-value' : ($actor->can('inventory.medicine_sales.view.organisation') ? '/inventory/medicine-sales' : '/inventory/stock-health')];
+            $links[] = ['title' => 'Activity', 'href' => '/inventory/activity'];
         }
 
         /** @var array<string, array<string, list<array{title: string, href: string}>>> $placed */

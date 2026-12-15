@@ -113,6 +113,8 @@ const props = defineProps<{
     storeDay?: StoreRequestDay | null;
     // STK-47: the Central store link, for warehouse holders only.
     canViewCentralStore?: boolean;
+    // CSV downloads, first batch (owner, 15 Dec 2026).
+    canDownload?: { activity: boolean; stock: boolean };
     errors?: Record<string, unknown>;
 }>();
 const canReport = computed(() => props.differences?.canReport === true);
@@ -284,10 +286,42 @@ watch(
 );
 
 // Inventory rebuild, Menu 1: the stock list shows each medicine's batches inside its row, so Batches has no tab.
-const tabs = [
-    { value: 'stock', label: 'Stock' },
-    { value: 'movements', label: 'Movements' },
-];
+// Menu 7 (owner, 15 Dec 2026): Movements left the Stock page for its own menu, Activity (/inventory/activity).
+const tabs = [{ value: 'stock', label: 'Stock' }];
+const onActivity = computed(() => props.inventory.tab === 'movements');
+const canDownload = computed(() => props.canDownload);
+
+// The download uses the filters already applied on the page, so the file matches the list on screen.
+function downloadHref(kind: 'activity' | 'stock'): string {
+    const filters = props.inventory.filters;
+    const query = new URLSearchParams();
+
+    for (const [key, value] of [
+        ['search', filters.search],
+        ['location', filters.location],
+        ['status', filters.status],
+        ['batch', filters.batch],
+        ...(kind === 'activity'
+            ? [
+                  ['movement_type', filters.movementType],
+                  ['date_from', filters.dateFrom],
+                  ['date_to', filters.dateTo],
+              ]
+            : []),
+    ] as const) {
+        if (value) {
+            query.set(key, value);
+        }
+    }
+
+    const text = query.toString();
+
+    return `/inventory/${kind}/download${text ? `?${text}` : ''}`;
+}
+
+function startDownload(kind: 'activity' | 'stock'): void {
+    window.location.assign(downloadHref(kind));
+}
 const locationOptions = computed(() => [
     { value: '', label: 'All branch locations' },
     ...props.inventory.locations.map((item) => ({
@@ -321,9 +355,9 @@ const movementOptions = [
 
 const visit = (overrides: Record<string, string | number> = {}) => {
     router.get(
-        '/inventory',
+        onActivity.value ? '/inventory/activity' : '/inventory',
         {
-            tab: props.inventory.tab,
+            tab: onActivity.value ? undefined : props.inventory.tab,
             search: search.value || undefined,
             location: location.value || undefined,
             status:
@@ -368,14 +402,44 @@ const clearFilters = () => {
 </script>
 
 <template>
-    <Head title="Stock" />
+    <Head :title="onActivity ? 'Activity' : 'Stock'" />
     <main class="w-full space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
-        <PageHeader title="Stock" :description="inventory.branch"> </PageHeader>
-        <InventoryHubTabs hub="stock" current="list" />
+        <!-- Menu 7 (owner pick A, 15 Dec 2026): the movements table with a By column. -->
+        <template v-if="onActivity">
+            <PageHeader title="Activity" :description="inventory.branch">
+                <template v-if="canDownload?.activity" #actions>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        class="min-h-11 w-full rounded-full sm:w-auto lg:min-h-9"
+                        data-testid="activity-download"
+                        @click="startDownload('activity')"
+                        >Download CSV</Button
+                    >
+                </template>
+            </PageHeader>
+            <InventoryHubTabs hub="activity" current="history" />
+        </template>
+        <template v-else>
+            <PageHeader title="Stock" :description="inventory.branch">
+                <template v-if="canDownload?.stock" #actions>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        class="min-h-11 w-full rounded-full sm:w-auto lg:min-h-9"
+                        data-testid="stock-download"
+                        @click="startDownload('stock')"
+                        >Download CSV</Button
+                    >
+                </template>
+            </PageHeader>
+            <InventoryHubTabs hub="stock" current="list" />
+        </template>
 
         <!-- Owner, 8 Dec 2026 (page 44, layout C): one blue card holds the branch's counts, the main buttons and the
              store request reminder; the list below gets the full width. -->
         <section
+            v-if="!onActivity"
             class="grid gap-4 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
             aria-label="Stock summary"
             data-testid="stock-hero"
@@ -461,6 +525,7 @@ const clearFilters = () => {
         </div>
 
         <OperationalTabs
+            v-if="!onActivity"
             id="stock-sections"
             :model-value="sectionValue"
             :tabs="sectionTabs"
@@ -657,10 +722,8 @@ const clearFilters = () => {
                 @move="startMove"
                 @history="
                     (group) =>
-                        visit({
-                            tab: 'movements',
+                        router.get('/inventory/activity', {
                             search: group.skuCode,
-                            page: 1,
                         })
                 "
             />
@@ -668,7 +731,7 @@ const clearFilters = () => {
             <OperationalTable
                 v-else
                 label="Stock Movements"
-                :columns="5"
+                :columns="6"
                 min-width="0px"
                 :loading="loading"
                 class="max-lg:[&_table]:block max-lg:[&_tbody]:block [&_tbody_td]:px-4 [&_tbody_td]:py-3 max-lg:[&_td]:static! max-lg:[&_td]:flex max-lg:[&_td]:w-auto! max-lg:[&_td]:min-w-0! max-lg:[&_td]:basis-full max-lg:[&_td]:items-start max-lg:[&_td]:justify-between max-lg:[&_td]:gap-3 max-lg:[&_td]:px-0! max-lg:[&_td]:py-1.5! max-lg:[&_td]:text-left max-lg:[&_td]:shadow-none! max-lg:[&_td]:before:shrink-0 max-lg:[&_td]:before:text-xs max-lg:[&_td]:before:text-muted-foreground max-lg:[&_td]:before:content-[attr(data-label)] max-lg:[&_td:not([data-label])]:basis-auto! max-lg:[&_td[data-label]+td:not([data-label])]:ml-auto max-lg:[&_thead]:hidden [&_thead_th]:px-4 [&_thead_th]:py-3 [&_thead_th]:text-xs [&_thead_th]:font-medium [&_thead_th]:text-muted-foreground max-lg:[&_tr]:flex max-lg:[&_tr]:flex-wrap max-lg:[&_tr]:items-center max-lg:[&_tr]:px-4 max-lg:[&_tr]:py-2"
@@ -680,6 +743,7 @@ const clearFilters = () => {
                         <th scope="col">Batch</th>
                         <th scope="col" class="text-right">Quantity</th>
                         <th scope="col">Reference</th>
+                        <th scope="col">By</th>
                     </tr></template
                 >
                 <template #body>
@@ -750,6 +814,11 @@ const clearFilters = () => {
                         >
                             <div class="min-w-0 max-lg:text-right">
                                 {{ row.reference }}
+                            </div>
+                        </td>
+                        <td data-label="By" class="max-w-40 break-words">
+                            <div class="min-w-0 max-lg:text-right">
+                                {{ row.by }}
                             </div>
                         </td>
                     </tr>

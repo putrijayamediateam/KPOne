@@ -222,6 +222,9 @@ final class PermissionCatalogue
             'inventory.pack_conversions.verify.organisation',
             'inventory.medicine_sales.view.organisation',
             'inventory.stock.all_branches.view.organisation',
+            'inventory.activity.export.branch',
+            'inventory.stock.export.branch',
+            'inventory.supplier_invoices.export.branch',
             'inventory.differences.report.branch',
             'inventory.deliveries.record.branch',
             'inventory.stock_reviews.manage.branch',
@@ -642,6 +645,16 @@ final class PermissionCatalogue
         // CA Supervisor and Branch Manager see only their own branch (the Medical Assistant follows the CA).
         foreach (['director', 'finance_officer', 'store_admin', 'account_assistant', 'administrator'] as $holder) {
             $roles[$holder][] = 'inventory.stock.all_branches.view.organisation';
+        }
+
+        // CSV downloads, first batch (owner, 15 Dec 2026, "Yes, first batch"): Activity and Live stock for the Director,
+        // Finance Officer, Branch Manager and Store Admin; Supplier bills for the Finance Officer and Account Assistant.
+        foreach (['director', 'finance_officer', self::BRANCH_MANAGER_ROLE, 'store_admin'] as $holder) {
+            $roles[$holder][] = 'inventory.activity.export.branch';
+            $roles[$holder][] = 'inventory.stock.export.branch';
+        }
+        foreach (['finance_officer', 'account_assistant'] as $holder) {
+            $roles[$holder][] = 'inventory.supplier_invoices.export.branch';
         }
 
         // STK-19 (owner decision 2026-11-11, "agree all"): a Finance Officer approves purchase orders as well as the

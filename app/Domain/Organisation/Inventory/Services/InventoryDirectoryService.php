@@ -3,14 +3,17 @@
 namespace App\Domain\Organisation\Inventory\Services;
 
 use App\Domain\Access\BranchAccessService;
+use App\Domain\Audit\AuditRecorder;
 use App\Domain\Organisation\Inventory\Models\InventoryLocation;
 use App\Domain\Organisation\Inventory\Models\StockMovement;
 use App\Domain\Organisation\Models\Branch;
+use App\Domain\Shared\Services\ReportCsv;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 final class InventoryDirectoryService
 {
@@ -56,6 +59,10 @@ final class InventoryDirectoryService
 
     public const ALL_BRANCHES_PERMISSION = 'inventory.stock.all_branches.view.organisation';
 
+    public const ACTIVITY_EXPORT_PERMISSION = 'inventory.activity.export.branch';
+
+    public const STOCK_EXPORT_PERMISSION = 'inventory.stock.export.branch';
+
     public function __construct(private BranchAccessService $branches) {}
 
     /**
@@ -92,6 +99,59 @@ final class InventoryDirectoryService
             'summary' => $this->summary($actor, $branch),
             ...$results,
         ];
+    }
+
+    /**
+     * CSV downloads, first batch (owner, 15 Dec 2026): Activity (every movement, with who made it) or Live stock (one row
+     * per batch and place, with expiry), with the page's own filters, at the active branch only. Up to 5,000 rows; the
+     * audit row keeps the filters and the row count, never the rows.
+     *
+     * @param  'activity'|'stock'  $kind
+     * @param  array{tab:string,search:?string,location:?string,status:?string,movement_type:?string,date_from:?string,date_to:?string,batch:?string,page:int}  $filters
+     * @return array{filename:string,csv:string}
+     */
+    public function csv(User $actor, string $kind, array $filters): array
+    {
+        $permission = $kind === 'activity' ? self::ACTIVITY_EXPORT_PERMISSION : self::STOCK_EXPORT_PERMISSION;
+        abort_unless($actor->is_active && $actor->can('inventory.view.branch') && $actor->can($permission), 403);
+        $branch = $this->branches->activeBranch($actor);
+        // The same branch rule as the page: the active branch, which activeBranch() only returns when the person may use it.
+        abort_unless($branch && $branch->organisation_id === $actor->organisation_id, 404);
+
+        return DB::transaction(function () use ($actor, $kind, $filters, $branch): array {
+            $filters['page'] = 1;
+            $locationId = $this->locationId($actor, $branch, $filters['location']);
+            // One row past the limit, so ReportCsv refuses a list that is too long instead of cutting it short.
+            $rows = $kind === 'activity'
+                ? $this->movements($actor, $branch, $filters, $locationId, ReportCsv::MAX_ROWS + 1)['data']
+                : $this->batches($actor, $branch, $filters, $locationId, ReportCsv::MAX_ROWS + 1)['data'];
+            $name = fn (array $row): string => (string) ($row['medicineName'] ?? $row['itemName']);
+            // A plain signed number for spreadsheets (a leading + would be quoted by the formula guard); a move between two
+            // places in the branch keeps its size, and From or to says where.
+            $signed = fn (array $row): string => str_contains((string) $row['quantityDisplay'], ' / ') ? (string) $row['quantity'] : ltrim((string) $row['quantityDisplay'], '+');
+            $csv = $kind === 'activity'
+                ? ReportCsv::encode(
+                    ['Date and time', 'Type', 'Medicine', 'SKU', 'Batch', 'Quantity', 'Unit', 'From or to', 'Reference', 'By'],
+                    array_map(fn (array $row): array => [(string) $row['occurredAt'], (string) $row['typeLabel'], $name($row), (string) $row['skuCode'],
+                        (string) $row['batchNumber'], $signed($row), (string) $row['stockUnit'], (string) $row['direction'], (string) $row['reference'], (string) $row['by']], $rows),
+                    [['Activity'], ['Branch', $branch->name], ['Times', $branch->timezone]],
+                )
+                : ReportCsv::encode(
+                    ['Medicine', 'SKU', 'Batch', 'Place', 'Quantity', 'Unit', 'Expiry date', 'Expiry', 'Received', 'Status'],
+                    array_map(fn (array $row): array => [$name($row), (string) $row['skuCode'], (string) $row['batchNumber'], (string) $row['location'],
+                        (string) $row['quantity'], (string) $row['stockUnit'], (string) $row['expiryDate'], (string) $row['expiryStatus'],
+                        (string) ($row['receivedDate'] ?? ''), (string) $row['batchStatus']], $rows),
+                    [['Live stock'], ['Branch', $branch->name], ['As at', CarbonImmutable::now($branch->timezone)->format('j M Y, g:i A')]],
+                );
+            app(AuditRecorder::class)->record('inventory.'.$kind.'.exported', null, [
+                'row_count' => count($rows),
+                'search' => $filters['search'] !== null && $filters['search'] !== '', 'location' => $filters['location'] !== null,
+                'status' => $filters['status'], 'movement_type' => $filters['movement_type'],
+                'from' => $filters['date_from'], 'to' => $filters['date_to'], 'batch' => $filters['batch'] !== null && $filters['batch'] !== '',
+            ], $actor, $branch);
+
+            return ['filename' => ($kind === 'activity' ? 'activity' : 'live-stock').'-'.Str::slug($branch->name).'-'.CarbonImmutable::now($branch->timezone)->format('Y-m-d').'.csv', 'csv' => $csv];
+        });
     }
 
     private function locationId(User $actor, Branch $branch, ?string $publicId): ?int
@@ -303,13 +363,13 @@ final class InventoryDirectoryService
     /** @param array{tab:string,search:?string,location:?string,status:?string,movement_type:?string,date_from:?string,date_to:?string,batch:?string,page:int} $filters
      * @return array{data:list<array<string, mixed>>,total:int,currentPage:int,lastPage:int}
      */
-    private function batches(User $actor, Branch $branch, array $filters, ?int $locationId): array
+    private function batches(User $actor, Branch $branch, array $filters, ?int $locationId, int $perPage = self::PER_PAGE): array
     {
         $query = $this->balanceQuery($actor, $branch);
         $localDate = now()->setTimezone($branch->timezone)->toDateString();
         $this->applyCommonFilters($query, $filters, $locationId, $localDate);
         $this->applyBatchFilter($query, $filters['batch']);
-        $results = $query->orderBy('batch.expiry_date')->orderBy('s.sku_code')->paginate(self::PER_PAGE, page: $filters['page']);
+        $results = $query->orderBy('batch.expiry_date')->orderBy('s.sku_code')->paginate($perPage, page: $filters['page']);
         $medicineNames = $this->medicineNames($actor, $this->skuIds($results->items()));
         $data = [];
         foreach ($results->items() as $row) {
@@ -333,12 +393,14 @@ final class InventoryDirectoryService
     /** @param array{tab:string,search:?string,location:?string,status:?string,movement_type:?string,date_from:?string,date_to:?string,batch:?string,page:int} $filters
      * @return array{data:list<array<string, mixed>>,total:int,currentPage:int,lastPage:int}
      */
-    private function movements(User $actor, Branch $branch, array $filters, ?int $locationId): array
+    private function movements(User $actor, Branch $branch, array $filters, ?int $locationId, int $perPage = self::PER_PAGE): array
     {
         $query = InventoryMovementProjection::query($actor->organisation_id, $branch->id)
             ->select(['movement.id', 'movement.movement_type', 'movement.quantity', 'movement.reference_type', 'movement.occurred_at',
                 's.id as inventory_sku_id', 's.sku_code', 's.stock_unit', 'i.generic_name', 'i.brand_name', 'i.strength', 'i.dosage_form',
-                'batch.batch_number', 'source.name as source_name', 'destination.name as destination_name']);
+                'batch.batch_number', 'source.name as source_name', 'destination.name as destination_name', 'actor.name as actor_name']);
+        // Menu 7 (owner, 15 Dec 2026): who made each movement, as the prototype's Activity shows it.
+        $query->leftJoin('users as actor', fn ($join) => $join->on('actor.id', '=', 'movement.actor_user_id')->on('actor.organisation_id', '=', 'movement.organisation_id'));
         $this->applySearch($query, $filters['search']);
         if ($filters['movement_type']) {
             $query->where('movement.movement_type', $filters['movement_type']);
@@ -355,7 +417,7 @@ final class InventoryDirectoryService
         if ($locationId) {
             $query->where(fn (Builder $location) => $location->where('movement.source_location_id', $locationId)->orWhere('movement.destination_location_id', $locationId));
         }
-        $results = $query->orderByDesc('movement.occurred_at')->orderByDesc('movement.id')->paginate(self::PER_PAGE, page: $filters['page']);
+        $results = $query->orderByDesc('movement.occurred_at')->orderByDesc('movement.id')->paginate($perPage, page: $filters['page']);
         $medicineNames = $this->medicineNames($actor, $this->skuIds($results->items()));
         $data = [];
         foreach ($results->items() as $row) {
@@ -364,6 +426,7 @@ final class InventoryDirectoryService
             $quantity = $this->quantity((string) $values['quantity']);
             $data[] = [
                 'occurredAt' => CarbonImmutable::parse($values['occurred_at'])->setTimezone($branch->timezone)->format('j M Y, g:i A'),
+                'by' => $values['actor_name'] !== null ? (string) $values['actor_name'] : 'System',
                 'type' => $type, 'typeLabel' => self::MOVEMENT_LABELS[$type] ?? $this->label($type),
                 'skuCode' => (string) $values['sku_code'], 'itemName' => $this->itemName($values),
                 'medicineName' => $medicineNames[(int) $values['inventory_sku_id']] ?? null,

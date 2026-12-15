@@ -775,6 +775,73 @@ class InventoryOperationsTest extends ClinicalTestCase
         }
     }
 
+    public function test_activity_lists_the_movements_with_who_made_each_one(): void
+    {
+        // Menu 7 (owner, 15 Dec 2026): Activity is the movements list on its own menu, with who made each movement.
+        $supervisor = $this->actor('ca_supervisor');
+        $this->selectBranch($supervisor);
+        $fixture = $this->inventoryFixture($supervisor, 'ACTIVITY');
+        app(InventoryMovementService::class)->openingBalance($supervisor, $this->opening($fixture, '10.000'));
+
+        $this->get(route('inventory.activity'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->component('Inventory/Index')
+                ->where('inventory.tab', 'movements')
+                ->has('inventory.data', 1)
+                ->where('inventory.data.0.type', StockMovement::TYPE_OPENING)
+                ->where('inventory.data.0.by', $supervisor->name));
+
+        foreach (['technical_admin', 'panel_officer'] as $role) {
+            $user = $this->actor($role);
+            $this->selectBranch($user);
+            $this->get(route('inventory.activity'))->assertForbidden();
+        }
+    }
+
+    public function test_activity_and_live_stock_download_as_csv_with_the_page_filters_for_the_approved_roles(): void
+    {
+        // CSV downloads, first batch (owner, 15 Dec 2026): Director, Finance Officer, Branch Manager and Store Admin.
+        $supervisor = $this->actor('ca_supervisor');
+        $this->selectBranch($supervisor);
+        $fixture = $this->inventoryFixture($supervisor, 'CSVDL');
+        app(InventoryMovementService::class)->openingBalance($supervisor, $this->opening($fixture, '10.000'));
+        $this->get(route('inventory.download', 'activity'))->assertForbidden();
+        $this->get(route('inventory.activity'))->assertInertia(fn ($page) => $page->where('canDownload', ['activity' => false, 'stock' => false]));
+
+        $director = $this->actor('director');
+        $this->selectBranch($director);
+        $this->get(route('inventory.activity'))->assertInertia(fn ($page) => $page->where('canDownload', ['activity' => true, 'stock' => true]));
+        $activity = $this->get(route('inventory.download', 'activity'))->assertOk()->assertHeaderContains('Cache-Control', 'no-store');
+        $this->assertStringStartsWith('text/csv', (string) $activity->headers->get('Content-Type'));
+        $csv = $activity->getContent();
+        $this->assertStringContainsString('"Date and time",Type,Medicine,SKU,Batch,Quantity,Unit,"From or to",Reference,By', $csv);
+        $this->assertStringContainsString($fixture['batch']->batch_number.',10,', $csv);
+        $this->assertStringContainsString($supervisor->name, $csv);
+        $audit = DB::table('audit_logs')->where('event', 'inventory.activity.exported')->sole();
+        $this->assertSame($director->id, (int) $audit->actor_user_id);
+        $this->assertSame(1, json_decode((string) $audit->metadata, true)['row_count']);
+        $this->assertStringNotContainsString($fixture['batch']->batch_number, (string) $audit->metadata);
+
+        // The page's filters carry into the file: a search that matches nothing gives the headings only.
+        $this->assertStringNotContainsString($fixture['batch']->batch_number, $this->get(route('inventory.download', ['kind' => 'activity', 'search' => 'NO-SUCH-MEDICINE']))->assertOk()->getContent());
+
+        $stock = $this->get(route('inventory.download', 'stock'))->assertOk()->getContent();
+        $this->assertStringContainsString('Medicine,SKU,Batch,Place,Quantity,Unit,"Expiry date",Expiry,Received,Status', $stock);
+        $this->assertStringContainsString($fixture['batch']->batch_number.',"'.$fixture['location']->name.'",10,', $stock);
+        $this->assertSame(1, DB::table('audit_logs')->where('event', 'inventory.stock.exported')->count());
+
+        foreach (['finance_officer', 'branch_manager', 'store_admin'] as $role) {
+            $user = $this->actor($role);
+            $this->selectBranch($user);
+            $this->get(route('inventory.download', 'stock'))->assertOk();
+        }
+        foreach (['ca', 'account_assistant'] as $role) {
+            $user = $this->actor($role);
+            $this->selectBranch($user);
+            $this->get(route('inventory.download', 'activity'))->assertForbidden();
+        }
+    }
+
     public function test_stock_availability_and_filter_include_location_batch_and_expiry_eligibility(): void
     {
         $supervisor = $this->actor('ca_supervisor');
