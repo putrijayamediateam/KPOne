@@ -454,6 +454,15 @@ Source of truth: `app/Domain/Access/PermissionCatalogue.php`. Key ones:
 63. STK-65a supplier invoice name (owner, 14 Dec 2026, "go with 8 then 4a"; decision 60 item 4, first part). Saved on
     the price list row and shown when recording that supplier's invoice. Unknown names going to the admin to pick or
     create the item is STK-65b, not built yet. No existing assertion changed.
+64. STK-65b unknown invoice names (owner, 16 Dec 2026, "C, then commit"; decision 60 item 4, second part). The person
+    recording a supplier invoice may type the name printed on each line; a name not saved for that supplier, and not
+    already waiting, waits in `inventory_invoice_name_checks` (migration `2026_12_16_100100`). The supplier manager
+    (`inventory.suppliers.manage.organisation`, no new permission) sees a dark island on the Supplier price list that
+    opens a side panel, one name at a time, with a live preview: Save name puts it on one of that supplier's active
+    price list rows through `SupplierTermsService::update` (unique name, history, audit), Not needed closes it. A new
+    medicine is added in Setup and given a price list row first. The audit holds ids and counts, never the name.
+    `resolved_term_id` has no foreign key, so STK-13's own rollback test still drops its table alone. No existing
+    assertion changed.
 
 ## 7. Open items and known limits
 

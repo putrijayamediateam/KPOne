@@ -25,7 +25,8 @@ test('the hub tabs copy the Collect and close pills and never scroll up inside t
 // STK-66b (owner, 15 Dec 2026): the side menu links the hubs, so the header's other-hub links are gone.
 test('four hubs, and no other-hub links in the page header', () => {
     // Menu 5 (owner, 15 Dec 2026): the Safety hub became Stock control.
-    for (const hub of ['stock', 'purchasing', 'control', 'catalogue']) {
+    // Option B (owner, 15 Dec 2026): Catalogue moved into Setup.
+    for (const hub of ['stock', 'purchasing', 'control', 'setup']) {
         assert.match(hubs, new RegExp(`\\b${hub}: \\{`));
     }
 

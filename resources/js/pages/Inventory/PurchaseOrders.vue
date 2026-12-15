@@ -5,6 +5,7 @@
  * suggestions' "Purchase order" opens the new order with the ticked lines and the place to deliver to.
  */
 import { Head } from '@inertiajs/vue3';
+import CsvDownloadButton from '@/components/inventory/CsvDownloadButton.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import InventoryOperationsPanel from '@/components/inventory/InventoryOperationsPanel.vue';
 import { PageHeader } from '@/components/ui/page-header';
@@ -18,13 +19,18 @@ defineProps<{
     operations: InventoryOperations;
     receiptMemoryContext: InventoryReceiptMemoryContext;
     prefill?: InventoryPrefill | null;
+    canDownload?: boolean;
 }>();
 </script>
 
 <template>
     <Head title="Purchase orders" />
     <main class="w-full space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
-        <PageHeader title="Purchasing"> </PageHeader>
+        <PageHeader title="Purchasing">
+            <template v-if="canDownload" #actions>
+                <CsvDownloadButton kind="purchase-orders" />
+            </template>
+        </PageHeader>
         <InventoryHubTabs hub="purchasing" current="reorder" sub="orders" />
         <InventoryOperationsPanel
             section="receive"
