@@ -73,6 +73,7 @@ class ClinicManagementTest extends VisitTestCase
             '/panel-claims' => ['panel.claims.manage.branch'],
             '/panel-claims/follow-up' => ['panel.claims.manage.branch'],
             '/panel-remittances' => ['panel.remittances.record.branch'],
+            '/panel-medicine-lists' => ['panel.prices.propose.organisation', 'panel.prices.approve.organisation'],
             '/panel-payment-corrections' => ['panel.claim_payments.reverse.branch'],
             '/panel-price-changes' => ['panel.prices.propose.organisation', 'panel.prices.approve.organisation'],
             '/panel-responsibility' => ['panel.work.view.branch'],
