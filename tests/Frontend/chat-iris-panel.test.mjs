@@ -32,9 +32,10 @@ test('the panel talks only to the chat endpoints, renders only when the server t
 test('one entry point: the rail button above Settings, the small-screen bar button, ⌘J, and no other ask surface', () => {
     const source = rail();
 
+    // Side panel option C (owner, 11 Dec 2026): the Iris row sits in the panel's bottom block, right above Settings.
     assert.match(
         source,
-        /area\.key === 'settings'">\s*<div class="flex-1" \/>\s*<Tooltip v-if="irisEnabled">/,
+        /<Tooltip v-if="irisEnabled">[\s\S]*data-iris-trigger="rail"[\s\S]*<\/Tooltip>\s*<ShellNav\s+v-if="settingsAreas\.length > 0"/,
     );
     assert.match(source, /data-iris-trigger="rail"/);
     assert.match(source, /data-iris-trigger="bar"/);

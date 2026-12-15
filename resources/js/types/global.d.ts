@@ -1,3 +1,4 @@
+import type { ShellArea } from '@/lib/shellMenu';
 import type { BranchContext } from '@/types';
 import type { Auth } from '@/types/auth';
 
@@ -29,16 +30,7 @@ declare module '@inertiajs/core' {
                     clock: boolean;
                     spaces: boolean;
                 };
-                shellMenu?: Array<{
-                    key: string;
-                    title: string;
-                    icon: string;
-                    href: string;
-                    sections: Array<{
-                        title: string;
-                        links: Array<{ title: string; href: string }>;
-                    }>;
-                }>;
+                shellMenu?: ShellArea[];
                 navigation: {
                     clinicManagement: boolean;
                     businessDetails: boolean;
