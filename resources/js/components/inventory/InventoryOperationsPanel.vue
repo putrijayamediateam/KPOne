@@ -2019,7 +2019,7 @@ const saveReorder = () =>
                         </p>
                         <p class="text-[12.5px] text-muted-foreground">
                             {{
-                                'KPOne pays nothing: a matched or accepted invoice is ready to pay outside KPOne.'
+                                'KPJaya pays nothing: a matched or accepted invoice is ready to pay outside KPJaya.'
                             }}
                         </p>
                     </section>

@@ -46,7 +46,7 @@ class ClaimsController extends Controller
 
     public function pay(Request $request, ClaimService $claims, string $claim): RedirectResponse
     {
-        return $this->run($request, route('hr.claims.index', ['tab' => 'pay']), 'Payment recorded. KPOne pays nothing; this records that it was paid.',
+        return $this->run($request, route('hr.claims.index', ['tab' => 'pay']), 'Payment recorded. KPJaya pays nothing; this records that it was paid.',
             fn () => $claims->pay($request->user(), $claim, $request->only(['method', 'paid_on', 'reference', 'expected_lock_version', 'idempotency_key'])));
     }
 

@@ -66,7 +66,7 @@ for (const [name, page] of Object.entries(pages)) {
         assert.match(page, /Open the locum file/);
         assert.match(
             page,
-            /When they accept,\s+make\s+the locum file\. KPOne then asks the account\s+administrator for their sign-in\./,
+            /When they accept,\s+make\s+the locum file\. KPJaya then asks the account\s+administrator for their sign-in\./,
         );
     });
 }

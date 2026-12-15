@@ -837,8 +837,8 @@ const eventTitle = (type: string) =>
                         </div>
                     </dl>
                     <p class="text-xs text-muted-foreground print:hidden">
-                        Submit this claim through the Panel’s portal; KPOne does
-                        not connect to Panel systems. Clinical notes and
+                        Submit this claim through the Panel’s portal; KPJaya
+                        does not connect to Panel systems. Clinical notes and
                         diagnoses are not part of the claim.
                     </p>
                 </section>

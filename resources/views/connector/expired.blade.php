@@ -8,7 +8,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="referrer" content="same-origin">
-        <title>Request expired - KPOne</title>
+        <title>Request expired - KPJaya</title>
         <style>
             :root { color-scheme: light; --bg: #fff; --fg: #0a0a0a; --muted: #52525b; --card: #fff; --border: #d4d4d8; --brand: #be185d; --brand-fg: #fff; }
             html[data-appearance="dark"] { color-scheme: dark; --bg: #0a0a0a; --fg: #fafafa; --muted: #a1a1aa; --card: #18181b; --border: #3f3f46; --brand: #f472b6; --brand-fg: #0a0a0a; }
@@ -37,8 +37,8 @@
             <div class="card">
                 <h1>This request expired</h1>
                 <p>Start again from the app.</p>
-                <p>Nothing was allowed and nothing changed in KPOne.</p>
-                <a class="link" href="{{ url('/') }}">Go to KPOne</a>
+                <p>Nothing was allowed and nothing changed in KPJaya.</p>
+                <a class="link" href="{{ url('/') }}">Go to KPJaya</a>
             </div>
         </main>
     </body>

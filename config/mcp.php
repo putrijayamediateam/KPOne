@@ -1,8 +1,8 @@
 <?php
 
 /*
-| Settings for laravel/mcp, used only by the KPOne connector (docs/agents/MCP-CONNECTOR-DESIGN.md). The package default
-| accepts any redirect address for a self-registering client; KPOne accepts only the connector app's own callback
+| Settings for laravel/mcp, used only by the KPJaya connector (docs/agents/MCP-CONNECTOR-DESIGN.md). The package default
+| accepts any redirect address for a self-registering client; KPJaya accepts only the connector app's own callback
 | origins, listed here or in MCP_REDIRECT_DOMAINS (comma separated, each ending in a slash), and no custom schemes.
 | Confirm the exact addresses against the connector app's current help page when switching the connector on.
 */

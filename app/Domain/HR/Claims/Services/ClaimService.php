@@ -21,7 +21,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * HR-6 staff claims (HR-PLAN 13.3). A claim is sent by its claimant at the active branch, decided as sent by someone
  * else (a Director above the Director level, and the HR Manager and Director rule of TEAM.md decision 3), and recorded
- * as paid outside KPOne by someone who is neither the claimant nor the approver. Limits warn and never refuse. KPOne
+ * as paid outside KPJaya by someone who is neither the claimant nor the approver. Limits warn and never refuse. KPJaya
  * pays nothing and touches no clinic money. Audit holds ids, the category, the amount and codes only; the purpose,
  * notes and payment references are encrypted and never audited.
  */

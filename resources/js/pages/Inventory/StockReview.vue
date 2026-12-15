@@ -124,10 +124,10 @@ const headings: Record<Kind, string> = {
 };
 const kinds: Kind[] = ['low_stock', 'expiring', 'expired'];
 const outcomes: Record<string, string> = {
-    ordered_externally: 'Ordered outside KPOne',
+    ordered_externally: 'Ordered outside KPJaya',
     no_action_needed: 'No action needed',
     monitoring: 'Monitoring',
-    disposal_requested_external: 'Disposal asked for outside KPOne',
+    disposal_requested_external: 'Disposal asked for outside KPJaya',
 };
 // Page 46 (owner pick C, 8 Dec 2026; tabs, pick B 9 Dec): the four tabs choose which list shows; the choice travels in the URL.
 type View = Kind | 'at_risk';
@@ -159,7 +159,7 @@ const chooseView = (value: string) => {
 const aboutOpen = ref(false);
 // Page 46 (owner pick B): how the At risk values are worked out opens on request.
 const costOpen = ref(false);
-// Mid-sentence outcome: only the first letter drops, so KPOne keeps its capitals.
+// Mid-sentence outcome: only the first letter drops, so KPJaya keeps its capitals.
 const firstLower = (text: string) =>
     text.charAt(0).toLowerCase() + text.slice(1);
 const quantity = (value: string, unit: string) =>

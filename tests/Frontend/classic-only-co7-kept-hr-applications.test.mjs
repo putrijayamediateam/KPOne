@@ -43,7 +43,7 @@ test('the wording Classic shows is kept for the rules a person acts on', () => {
     for (const phrase of [
         'Applications sent from the public form, the positions shown on it, and how long applications are kept. Turning an applicant into staff stays with the account administrator.',
         'This closes the application. A closed application cannot be moved again, and the retention period starts from today.',
-        'No offer is made in KPOne. When they accept, ask the account administrator for a staff account.',
+        'No offer is made in KPJaya. When they accept, ask the account administrator for a staff account.',
         'Each open of a CV is recorded.',
         'The slot is freed, the application goes back to Scheduling and the candidate is asked for three new times.',
         'Only HR sees it. Do not note health details or anything about pay.',

@@ -9,7 +9,7 @@ return [
     'prepare_enabled' => (bool) env('AGENTS_PREPARE_ENABLED', false),
 
     /*
-     | The KPOne connector (docs/agents/MCP-CONNECTOR-DESIGN.md section 7). While false, the MCP and OAuth routes answer 404
+     | The KPJaya connector (docs/agents/MCP-CONNECTOR-DESIGN.md section 7). While false, the MCP and OAuth routes answer 404
      | and every connector token stops working. Default OFF: the person who manages the server environment turns it on with
      | AGENTS_CONNECTOR_ENABLED, never in code, and only on a server that holds fictional data until the privacy review.
      */

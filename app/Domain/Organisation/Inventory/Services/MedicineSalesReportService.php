@@ -15,7 +15,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * STK-44: the medicine sales page (owner decision 26; permission P9, Director and Finance Officer). Read only: nothing is
- * written except one audit row each time the page is opened. Figures are KPOne defaults, not accounting advice
+ * written except one audit row each time the page is opened. Figures are KPJaya defaults, not accounting advice
  * (StockValuationReportService::BANNER).
  *
  * Everything follows the invoice, so a line's sale, quantity and cost stay together:

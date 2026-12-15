@@ -11,7 +11,7 @@ export type CorrectionSheetProps = {
     kind: string;
     kinds: Option[];
     reasons: Option[];
-    /** What KPOne holds now, already worded ("Not given" when empty). */
+    /** What KPJaya holds now, already worded ("Not given" when empty). */
     recorded: string;
 };
 

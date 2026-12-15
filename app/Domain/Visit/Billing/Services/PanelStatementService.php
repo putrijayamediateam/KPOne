@@ -23,7 +23,7 @@ use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
- * PNL-7 (owner decisions 2026-11-05): a Panel's remittance statement (CSV) helps fill the PNL-3 split. KPOne reads
+ * PNL-7 (owner decisions 2026-11-05): a Panel's remittance statement (CSV) helps fill the PNL-3 split. KPJaya reads
  * the file and suggests, for each row, the open accepted claim of that Panel at this branch with the same claim
  * number, invoice number or member reference. The officer ticks suggestions and records through PNL-3; nothing is
  * recorded here. The file is kept encrypted on the private disk and deleted after 30 days; its rows are never
@@ -52,7 +52,7 @@ class PanelStatementService
 
     /**
      * Header words used to pre-select each column (lower case, matched as whole words or prefixes), strongest first.
-     * The claim column is never pre-selected: a Panel's own claim number is not KPOne's claim number.
+     * The claim column is never pre-selected: a Panel's own claim number is not KPJaya's claim number.
      */
     private const HEADER_HINTS = [
         'amount' => ['paid', 'bayaran', 'payment', 'payable', 'amount', 'amt', 'jumlah', 'rm', 'myr', 'total'],
@@ -390,7 +390,7 @@ class PanelStatementService
         $pending = [];
         $out = [];
         foreach ($rows as $i => $row) {
-            // Invoice number first, then KPOne's claim number; a member reference is only a fallback, because one
+            // Invoice number first, then KPJaya's claim number; a member reference is only a fallback, because one
             // member can have many visits, and then only for a row with no invoice or claim number and only among
             // claims that still wait for payment.
             $byInvoice = $invoices[$i] === '' ? collect() : $claims->filter(fn (PanelClaim $c): bool => strtolower($c->invoice_number) === $invoices[$i]);
@@ -468,7 +468,7 @@ class PanelStatementService
     }
 
     /**
-     * Why two different invoice numbers count as a near match, or null when they do not. KPOne numbers run in
+     * Why two different invoice numbers count as a near match, or null when they do not. KPJaya numbers run in
      * sequence, so a digit typed wrongly may be another real invoice: only differences that cannot change the
      * number count. "format": the same apart from spaces, punctuation, capitals or leading zeros; "lookalike":
      * also reading letters that look like digits (O, I, L, S, B, Z) as those digits.

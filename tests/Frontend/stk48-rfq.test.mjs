@@ -77,7 +77,7 @@ test('STK-48: Choose shows the gap and the reasons as radios only when not the c
     assert.match(lib, /stock_availability: 'Stock availability'/);
 });
 
-test('STK-48: Record quote has one block per line with a live price per stock unit and the KPOne note once', () => {
+test('STK-48: Record quote has one block per line with a live price per stock unit and the KPJaya note once', () => {
     assert.match(round, /Stock units in one pack \(\{\{/);
     assert.match(round, /unitHint\(/);
     assert.match(
@@ -87,7 +87,7 @@ test('STK-48: Record quote has one block per line with a live price per stock un
     assert.match(round, /\{\{ quote\.reference\.length \}\} \/ 60/);
     assert.match(round, />Save quote</);
     assert.equal(
-        [...round.matchAll(/KPOne does not send\s+or receive anything\./g)]
+        [...round.matchAll(/KPJaya does not send\s+or receive anything\./g)]
             .length,
         1,
     );
