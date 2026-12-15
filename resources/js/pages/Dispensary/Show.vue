@@ -3713,6 +3713,7 @@ const exceptionStatusLabels: Record<string, string> = {
                         :case-lock-version="dispensary.lockVersion"
                         :expected-branch-id="branchId()"
                         :doctor-name="dispensary.doctor"
+                        :subject="`${dispensary.patient.name} · ${visibleItems.length} ${visibleItems.length === 1 ? 'medicine' : 'medicines'}`"
                         as-supervisor
                     />
                 </section>
