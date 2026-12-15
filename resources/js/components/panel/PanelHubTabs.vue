@@ -8,7 +8,7 @@ import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
  * A tab shows only for a person who may open that page (the same permissions the routes check); each page keeps
  * its own address, forms, data and server calls.
  */
-// current: claims · follow-up · invoices · payments · reverse (claims hub); panels · prices · medicines (setup hub).
+// current: claims · follow-up · invoices · payments · reverse · lookup (claims hub); panels · prices · medicines (setup hub).
 const props = defineProps<{
     hub: 'claims' | 'setup';
     current: string;
@@ -54,6 +54,12 @@ const hubs = {
                 label: 'Reverse a payment',
                 href: '/panel-payment-corrections',
                 show: has('panel.claim_payments.reverse.branch'),
+            },
+            {
+                key: 'lookup',
+                label: 'Medicine lookup',
+                href: '/panel-medicines',
+                show: has('panel.work.view.branch'),
             },
         ],
     },
