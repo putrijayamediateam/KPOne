@@ -2,7 +2,7 @@
 import { Head, router } from '@inertiajs/vue3';
 import { Info, Search } from '@lucide/vue';
 import { computed, ref } from 'vue';
-import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
+import CsvDownloadButton from '@/components/inventory/CsvDownloadButton.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
@@ -37,6 +37,7 @@ type Row = {
 };
 
 const props = defineProps<{
+    canDownload?: boolean;
     health: {
         branchName: string;
         periods: number[];
@@ -54,6 +55,8 @@ const props = defineProps<{
         page: number;
         lastPage: number;
         total: number;
+        // STK-66b: only people who can count see the Count button.
+        canCount?: boolean;
     };
 }>();
 
@@ -124,12 +127,20 @@ const plural = (count: number, one: string, many: string) =>
     <Head title="Stock health" />
     <main class="flex w-full flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
         <!-- Page 45 (owner pick C, 8 Dec 2026; groups as tabs, pick B 9 Dec): a tab of the Stock hub; the blue card holds the groups and the period. -->
-        <PageHeader title="Stock" :description="health.branchName">
-            <template #actions>
-                <InventoryHubLinks current="stock" />
+        <PageHeader title="Sales & cost" :description="health.branchName">
+            <template v-if="canDownload" #actions>
+                <CsvDownloadButton
+                    kind="stock-health"
+                    :query="{
+                        days: health.filters.days,
+                        q: health.filters.q,
+                        show: health.filters.show,
+                        move: health.filters.move,
+                    }"
+                />
             </template>
         </PageHeader>
-        <InventoryHubTabs hub="stock" current="health" />
+        <InventoryHubTabs hub="sales" current="health" />
 
         <section
             class="grid gap-3 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-2.5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-4 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
@@ -412,6 +423,7 @@ const plural = (count: number, one: string, many: string) =>
                             data-testid="stock-health-actions"
                         >
                             <ActionLink
+                                v-if="health.canCount"
                                 :href="`/inventory/counts?q=${encodeURIComponent(row.skuCode)}`"
                                 variant="outline"
                                 class="min-h-11 rounded-full lg:min-h-8"

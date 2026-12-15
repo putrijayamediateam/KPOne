@@ -44,12 +44,6 @@ const startError = computed(() => {
     );
 });
 const startInput = ref(props.startDate.startsOn ?? '');
-// Daniel: the date in words under the field, so a browser showing mm/dd cannot mislead.
-const inputInWords = computed(() =>
-    /^\d{4}-\d{2}-\d{2}$/.test(startInput.value)
-        ? plainDate(startInput.value)
-        : '',
-);
 // Closed by default; a refusal opens it again so the error is next to the field.
 const changeOpen = ref(false);
 watch(startError, (error) => {
@@ -145,9 +139,8 @@ const saveStart = () => {
                     <DateField
                         v-model="startInput"
                         required
-                        aria-describedby="start-date-hint start-date-echo start-date-error"
+                        aria-describedby="start-date-hint start-date-error"
                         :aria-invalid="startError ? 'true' : undefined"
-                        :echo="false"
                     />
                 </label>
                 <button
@@ -158,14 +151,6 @@ const saveStart = () => {
                     Save start date
                 </button>
             </form>
-            <p
-                id="start-date-echo"
-                class="mt-1 text-xs font-medium"
-                data-testid="start-date-echo"
-                aria-live="polite"
-            >
-                {{ inputInWords ? `= ${inputInWords}` : '' }}
-            </p>
             <p id="start-date-hint" class="text-xs text-muted-foreground">
                 Today or earlier, or up to one year ahead.
             </p>

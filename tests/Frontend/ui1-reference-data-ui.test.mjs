@@ -215,9 +215,7 @@ test('Inventory Index renders the reference data panel ahead of existing operati
         referenceIndex > -1,
         'Inventory/Index.vue must render InventoryReferenceDataPanel.',
     );
-    assert.ok(operationsIndex > -1);
-    assert.ok(
-        source.indexOf(':reference-data="referenceData"') <
-            source.lastIndexOf('<InventoryOperationsPanel'),
-    );
+    // Menu 4 (owner pick C, 15 Dec 2026): the operations panel moved to PO receiving, so it is no longer on this page.
+    assert.equal(operationsIndex, -1);
+    assert.ok(source.indexOf(':reference-data="referenceData"') > -1);
 });

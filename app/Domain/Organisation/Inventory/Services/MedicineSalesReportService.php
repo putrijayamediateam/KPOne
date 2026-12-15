@@ -7,6 +7,7 @@ use App\Domain\Organisation\Inventory\Models\StockMovement;
 use App\Domain\Organisation\Models\Branch;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -44,7 +45,7 @@ final class MedicineSalesReportService
      * @param  array<string, mixed>  $query
      * @return array<string, mixed>
      */
-    public function report(User $actor, Branch $active, array $query): array
+    public function report(User $actor, Branch $active, array $query, int $top = self::TOP): array
     {
         abort_unless($actor->can(self::PERMISSION), 403);
         $organisationId = (int) $actor->organisation_id;
@@ -61,6 +62,11 @@ final class MedicineSalesReportService
             : $branches->where('id', (int) $scope)->values();
 
         $lines = $this->lines($organisationId, array_values($inScope->all()), $filters['month']);
+        // Menu 6 (owner, 15 Dec 2026): who pays, over the last six full months, and a forecast for the next three.
+        $history = [];
+        foreach (array_reverse(array_slice(array_keys($months), 1, 6)) as $month) {
+            $history[] = ['month' => $month, 'label' => $months[$month], ...$this->payerTotals($organisationId, array_values($inScope->all()), $month)];
+        }
         $computed = $this->compute($organisationId, $lines);
         $rows = $this->rank($computed['medicines'], $filters['rank']);
         $below = array_values(array_filter($computed['medicines'], fn (array $m): bool => $m['belowLines'] > 0));
@@ -81,8 +87,16 @@ final class MedicineSalesReportService
             'scopeLabel' => $scope === 'all' ? 'All branches' : (string) $inScope->first()?->name,
             'generatedAt' => $now->format('j M Y, g:i A'),
             'summary' => $computed['summary'],
-            'rows' => array_slice($rows, 0, self::TOP),
+            'rows' => array_slice($rows, 0, $top),
             'medicineCount' => count($rows),
+            'payerHistory' => $history,
+            // The forecast starts with the current month, so the chart runs on from the last full month with no gap.
+            'forecast' => self::forecast($history, $now->startOfMonth()->subMonthNoOverflow()),
+            // Self pay vs panel follow-up (owner, 15 Dec 2026): Panel sales per Panel company, last full month and the one before.
+            'panelCompanies' => self::panelCompanies(
+                $this->panelTotals($organisationId, array_values($inScope->all()), $history[count($history) - 1]['month']),
+                $this->panelTotals($organisationId, array_values($inScope->all()), $history[count($history) - 2]['month']),
+            ),
             'below' => ['rows' => array_slice($below, ($belowPage - 1) * self::PAGE, self::PAGE), 'page' => $belowPage, 'lastPage' => $belowPages, 'total' => count($below)],
         ];
     }
@@ -142,20 +156,9 @@ final class MedicineSalesReportService
             return [];
         }
 
-        $rows = DB::table('invoice_lines as l')->join('invoices as i', 'i.id', '=', 'l.invoice_id')->join('dispensary_items as d', 'd.id', '=', 'l.dispensary_item_id')
-            ->where('l.organisation_id', $organisationId)->where('i.organisation_id', $organisationId)
-            ->where('l.line_type', 'medicine')->where('i.status', 'finalized')
-            ->where(function ($q) use ($branches, $month): void {
-                foreach ($branches as $branch) {
-                    $zone = (string) ($branch->timezone ?: config('app.timezone'));
-                    $start = CarbonImmutable::parse($month.'-01 00:00:00', $zone);
-                    $q->orWhere(fn ($b) => $b->where('i.branch_id', $branch->id)
-                        ->where('i.finalized_at', '>=', $start->utc()->toDateTimeString())
-                        ->where('i.finalized_at', '<', $start->addMonthNoOverflow()->utc()->toDateTimeString()));
-                }
-            })
+        $rows = $this->scoped($organisationId, $branches, $month)
             ->orderBy('l.id')
-            ->get(['l.id', 'l.line_total_sen', 'l.dispensary_item_id', 'd.medicine_catalogue_item_id'])->all();
+            ->get(['l.id', 'l.line_total_sen', 'l.dispensary_item_id', 'd.medicine_catalogue_item_id', 'v.coverage_type as payer'])->all();
 
         return array_values($rows);
     }
@@ -198,6 +201,8 @@ final class MedicineSalesReportService
 
         /** @var array<int, array<string, mixed>> $medicines */
         $medicines = [];
+        // Menu 6 (owner, 15 Dec 2026): the same lines split by who pays for the visit. A line with no visit is "other".
+        $payers = [];
         foreach ($lines as $line) {
             $id = (int) $line->medicine_catalogue_item_id;
             $c = $byItem[(int) $line->dispensary_item_id] ?? ['milliSen' => 0, 'uncosted' => 0, 'estimate' => false, 'units' => []];
@@ -207,6 +212,17 @@ final class MedicineSalesReportService
             $med['costMilliSen'] += $c['milliSen'];
             // A line with no dispensing movement at all has no cost to show.
             $lineUncosted = $c['uncosted'] > 0 || $c['units'] === [];
+            $payer = in_array($line->payer ?? null, ['self_pay', 'panel'], true) ? (string) $line->payer : 'other';
+            $p = $payers[$payer] ?? ['payer' => $payer, 'salesSen' => 0, 'lines' => 0, 'completeSalesSen' => 0, 'costMilliSen' => 0, 'incompleteLines' => 0];
+            $p['salesSen'] += $sales;
+            $p['lines']++;
+            if ($lineUncosted) {
+                $p['incompleteLines']++;
+            } else {
+                $p['completeSalesSen'] += $sales;
+                $p['costMilliSen'] += $c['milliSen'];
+            }
+            $payers[$payer] = $p;
             $med['uncosted'] = $med['uncosted'] || $lineUncosted;
             $med['estimate'] = $med['estimate'] || $c['estimate'];
             foreach ($c['units'] as $unit => $qty) {
@@ -259,6 +275,15 @@ final class MedicineSalesReportService
             }
         }
         $profit = $totals['completeSalesSen'] - WeightedAverageCostService::sen($totals['completeCostMilliSen']);
+        $payerRows = [];
+        foreach (['self_pay', 'panel', 'other'] as $key) {
+            if (isset($payers[$key])) {
+                $p = $payers[$key];
+                $cost = WeightedAverageCostService::sen($p['costMilliSen']);
+                // Profit only over lines with a complete cost, as for the medicines above.
+                $payerRows[] = ['payer' => $key, 'salesSen' => $p['salesSen'], 'lines' => $p['lines'], 'costSen' => $cost, 'profitSen' => $p['completeSalesSen'] - $cost, 'incompleteLines' => $p['incompleteLines']];
+            }
+        }
 
         return [
             'medicines' => $out,
@@ -273,6 +298,7 @@ final class MedicineSalesReportService
                 'belowLines' => $totals['belowLines'],
                 'freeLines' => $totals['freeLines'],
                 'lineCount' => count($lines),
+                'payers' => $payerRows,
             ],
         ];
     }
@@ -308,5 +334,126 @@ final class MedicineSalesReportService
         $fraction = $milli % 1000;
 
         return number_format($whole).($fraction === 0 ? '' : rtrim('.'.str_pad((string) $fraction, 3, '0', STR_PAD_LEFT), '0'));
+    }
+
+    /**
+     * Medicine lines of invoices finalised in the month and still finalised, each branch cut in its own time zone.
+     *
+     * @param  list<Branch>  $branches
+     */
+    private function scoped(int $organisationId, array $branches, string $month): Builder
+    {
+        return DB::table('invoice_lines as l')->join('invoices as i', 'i.id', '=', 'l.invoice_id')->join('dispensary_items as d', 'd.id', '=', 'l.dispensary_item_id')->leftJoin('visits as v', 'v.id', '=', 'i.visit_id')
+            ->where('l.organisation_id', $organisationId)->where('i.organisation_id', $organisationId)
+            ->where('l.line_type', 'medicine')->where('i.status', 'finalized')
+            ->where(function ($q) use ($branches, $month): void {
+                foreach ($branches as $branch) {
+                    $zone = (string) ($branch->timezone ?: config('app.timezone'));
+                    $start = CarbonImmutable::parse($month.'-01 00:00:00', $zone);
+                    $q->orWhere(fn ($b) => $b->where('i.branch_id', $branch->id)
+                        ->where('i.finalized_at', '>=', $start->utc()->toDateTimeString())
+                        ->where('i.finalized_at', '<', $start->addMonthNoOverflow()->utc()->toDateTimeString()));
+                }
+            });
+    }
+
+    /**
+     * Medicine sales of one month by who pays for the visit (self_pay, panel, other), in sen.
+     *
+     * @param  list<Branch>  $branches
+     * @return array{self_pay: int, panel: int, other: int}
+     */
+    private function payerTotals(int $organisationId, array $branches, string $month): array
+    {
+        $totals = ['self_pay' => 0, 'panel' => 0, 'other' => 0];
+        if ($branches === []) {
+            return $totals;
+        }
+        $rows = $this->scoped($organisationId, $branches, $month)
+            ->groupBy('v.coverage_type')->selectRaw('v.coverage_type as payer, sum(l.line_total_sen) as sen')->get();
+        foreach ($rows as $row) {
+            $payer = in_array($row->payer, ['self_pay', 'panel'], true) ? (string) $row->payer : 'other';
+            $totals[$payer] += (int) $row->sen;
+        }
+
+        return $totals;
+    }
+
+    /**
+     * Medicine sales of Panel visits in one month, per Panel company, in sen.
+     *
+     * @param  list<Branch>  $branches
+     * @return array<int, array{name: string, sen: int}> panel id => name and sales
+     */
+    private function panelTotals(int $organisationId, array $branches, string $month): array
+    {
+        if ($branches === []) {
+            return [];
+        }
+        $rows = $this->scoped($organisationId, $branches, $month)->where('v.coverage_type', 'panel')
+            ->leftJoin('panels as p', 'p.id', '=', 'v.panel_id')
+            ->groupBy('v.panel_id')->selectRaw('v.panel_id, max(coalesce(p.name, v.coverage_panel_name_snapshot)) as name, sum(l.line_total_sen) as sen')->get();
+        $totals = [];
+        foreach ($rows as $row) {
+            $totals[(int) $row->panel_id] = ['name' => (string) $row->name, 'sen' => (int) $row->sen];
+        }
+
+        return $totals;
+    }
+
+    /**
+     * One row per Panel company with sales in either month, biggest last month first: its sales, the change from the month
+     * before (null when it had none) and its share of all Panel sales last month.
+     *
+     * @param  array<int, array{name: string, sen: int}>  $last
+     * @param  array<int, array{name: string, sen: int}>  $before
+     * @return list<array{panel: string, lastSen: int, beforeSen: int, changePercent: float|null, sharePercent: int}>
+     */
+    public static function panelCompanies(array $last, array $before): array
+    {
+        $total = array_sum(array_column($last, 'sen'));
+        $rows = [];
+        foreach (array_unique([...array_keys($last), ...array_keys($before)]) as $id) {
+            $now = $last[$id]['sen'] ?? 0;
+            $was = $before[$id]['sen'] ?? 0;
+            $rows[] = [
+                'panel' => $last[$id]['name'] ?? $before[$id]['name'],
+                'lastSen' => $now,
+                'beforeSen' => $was,
+                'changePercent' => $was > 0 ? round(($now - $was) * 100 / $was, 1) : null,
+                'sharePercent' => $total > 0 ? (int) round($now * 100 / $total) : 0,
+            ];
+        }
+        usort($rows, fn (array $a, array $b): int => [$b['lastSen'], $a['panel']] <=> [$a['lastSen'], $b['panel']]);
+
+        return $rows;
+    }
+
+    /**
+     * Menu 6: the forecast for the three months after the last full month, per payer. The base is the average of the last three full
+     * months; it grows by the change from the three months before, held within 15% either way and spread evenly
+     * over the three months ahead. A guide, not a promise.
+     *
+     * @param  list<array{month: string, label: string, self_pay: int, panel: int, other: int}>  $history
+     * @return array{growthPercent: array{self_pay: float, panel: float}, months: list<array{label: string, self_pay: int, panel: int}>}
+     */
+    public static function forecast(array $history, CarbonImmutable $lastFullMonth): array
+    {
+        $growth = [];
+        $base = [];
+        foreach (['self_pay', 'panel'] as $payer) {
+            $values = array_column($history, $payer);
+            $recent = array_sum(array_slice($values, -3)) / 3;
+            $before = array_sum(array_slice($values, -6, 3)) / 3;
+            $growth[$payer] = $before > 0 ? max(-0.15, min(0.15, ($recent - $before) / $before)) : 0.0;
+            $base[$payer] = $recent;
+        }
+        $months = [];
+        for ($n = 1; $n <= 3; $n++) {
+            $months[] = ['label' => $lastFullMonth->addMonthsNoOverflow($n)->format('F Y')]
+                + array_map(fn (string $payer): int => (int) round($base[$payer] * (1 + $growth[$payer] * $n / 3)), ['self_pay' => 'self_pay', 'panel' => 'panel']);
+        }
+
+        return ['growthPercent' => ['self_pay' => round($growth['self_pay'] * 100, 1), 'panel' => round($growth['panel'] * 100, 1)], 'months' => $months];
     }
 }

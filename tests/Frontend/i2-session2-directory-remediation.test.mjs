@@ -15,7 +15,7 @@ test('expiring batches expose visible location context for duplicate SKU and bat
         /:key="`\$\{row\.sku\}-\$\{row\.batch\}-\$\{row\.location\}`"/,
     );
     assert.match(panel, /Location:\s*\{\{ row\.location \}\}/);
-    assert.match(panel, /\{\{ row\.quantity \}\}[\s\S]*in\s+stock/);
+    assert.match(panel, /\{\{ lineQuantity\(row\.quantity\) \}\}\s*in\s+stock/);
     assert.match(panel, /break-words/);
     assert.match(panel, /whitespace-normal/);
 });

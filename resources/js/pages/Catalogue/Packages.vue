@@ -2,7 +2,6 @@
 import { router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
-import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -467,11 +466,10 @@ const confirmToggle = () => {
     <PageFrame width="wide">
         <PageHeader
             class="text-base"
-            title="Catalogue"
+            title="Setup"
             description="Packages: a set of services and medicines with one price, suggested to doctors."
         >
             <template #actions>
-                <InventoryHubLinks current="catalogue" />
                 <Button
                     v-if="canManage"
                     data-testid="package-new"
@@ -480,7 +478,7 @@ const confirmToggle = () => {
                 >
             </template>
         </PageHeader>
-        <InventoryHubTabs hub="catalogue" current="packages" />
+        <InventoryHubTabs hub="setup" current="packages" />
 
         <div
             class="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start"

@@ -17,38 +17,45 @@ const hubPages = {
     stock: [
         'Index',
         'StockReview',
-        'StockHealth',
-        'GovernedStock',
         'TreatmentUsage',
-        'StockValue',
-        'MedicineSales',
-        'Readiness',
         // STK-66 (owner pick A, 15 Dec 2026): Batch holds is a second-row tab of Expiry and batches.
         'BatchHolds',
+    ],
+    // Menu 2 (15 Dec 2026): Update stock and Transfer stock, with Other branches and the Central store under it.
+    movement: [
+        'UpdateStock',
+        'Transfers',
+        'BranchReplenishment',
+        'CentralStore',
     ],
     purchasing: [
         'PurchaseRequests',
         'ReorderSuggestions',
         'Rfqs',
-        'BranchReplenishment',
-        'CentralStore',
         'SupplierInvoices',
         'SupplierReturns',
         'SupplierTerms',
         'HandCosts',
     ],
-    safety: ['Recalls', 'ControlledRegister'],
+    // Menu 5 (owner, 15 Dec 2026): Stock take, Stock management, Losses and Safety.
+    // Menu 6 (owner, 15 Dec 2026): Stock value, Medicine sales and Not moving moved to the Sales & cost hub.
+    sales: ['StockValue', 'MedicineSales', 'StockHealth', 'PayerMix'],
+    // Menu 8 (owner, 15 Dec 2026): Readiness and Opening stock are Setup tabs.
+    setup: ['Readiness', 'OpeningImport'],
+    control: [
+        'GovernedStock',
+        'StockManagement',
+        'Recalls',
+        'ControlledRegister',
+    ],
 };
 
-test('every Stock, Purchasing and Safety tab page has its hub header and tab row', () => {
+test('every Stock, Stock movement, Purchasing and Stock control tab page has its hub header and tab row', () => {
     for (const [hub, names] of Object.entries(hubPages)) {
         for (const name of names) {
             const page = read(name);
-            assert.match(
-                page,
-                new RegExp(`<InventoryHubLinks current="${hub}" />`),
-                name,
-            );
+            // STK-66b (owner, 15 Dec 2026): the side menu carries the hubs; the header's hub link row is gone.
+            assert.doesNotMatch(page, /<InventoryHubLinks/, name);
             assert.match(
                 page,
                 new RegExp(`<InventoryHubTabs[\\s\\S]{0,80}hub="${hub}"`),

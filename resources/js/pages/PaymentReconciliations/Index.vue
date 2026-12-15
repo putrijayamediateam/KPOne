@@ -343,7 +343,6 @@ const recordClose = () => {
                             <DateField
                                 id="report-date"
                                 v-model="form.business_date"
-                                :echo="false"
                                 @change="pickDate"
                             />
                         </label>

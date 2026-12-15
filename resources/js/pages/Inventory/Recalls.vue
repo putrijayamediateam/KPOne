@@ -3,7 +3,6 @@ import { Head, router } from '@inertiajs/vue3';
 import { Info } from '@lucide/vue';
 import { computed, nextTick, reactive, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
-import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import InventorySearchSelect from '@/components/inventory/InventorySearchSelect.vue';
 import { ActionLink } from '@/components/ui/action-link';
@@ -386,14 +385,11 @@ const choose = (id: string) => {
     <main class="w-full space-y-4 px-4 py-4 text-sm sm:px-6 lg:px-8 lg:py-6">
         <PageHeader
             class="text-base"
-            title="Safety"
+            title="Stock control"
             :description="recalls.branchName"
         >
-            <template #actions>
-                <InventoryHubLinks current="safety" />
-            </template>
         </PageHeader>
-        <InventoryHubTabs hub="safety" current="recalls" />
+        <InventoryHubTabs hub="control" current="recalls" />
 
         <section
             class="flex flex-col gap-3 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"

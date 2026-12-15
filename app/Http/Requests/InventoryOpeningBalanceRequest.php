@@ -2,12 +2,12 @@
 
 namespace App\Http\Requests;
 
-use App\Http\Requests\Concerns\RedirectsInventoryValidationFailuresToIndex;
+use App\Http\Requests\Concerns\RedirectsInventoryValidationFailuresToSetup;
 use Illuminate\Foundation\Http\FormRequest;
 
 class InventoryOpeningBalanceRequest extends FormRequest
 {
-    use RedirectsInventoryValidationFailuresToIndex;
+    use RedirectsInventoryValidationFailuresToSetup;
 
     public function authorize(): bool
     {

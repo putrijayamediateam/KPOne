@@ -15,9 +15,10 @@ test('the Inventory page opens with its header, then the Stock hub tabs', () => 
     const page = template(read('resources/js/pages/Inventory/Index.vue'));
     const header = page.indexOf('<PageHeader');
     assert.ok(header > -1);
-    assert.ok(header < page.indexOf('<InventoryHubLinks current="stock" />'));
+    // STK-66b (owner, 15 Dec 2026): the side menu carries the hubs, so no hub link row sits between them.
+    assert.doesNotMatch(page, /<InventoryHubLinks/);
     assert.ok(
-        page.indexOf('<InventoryHubLinks current="stock" />') <
+        header <
             page.indexOf('<InventoryHubTabs hub="stock" current="list" />'),
     );
     assert.doesNotMatch(page, /Return to [Ww]orkspace/);
@@ -82,16 +83,17 @@ test('DD-75: the guarded hub tabs show only to the holders of their route permis
 
 // Page 46 (owner pick C, 8 Dec 2026): Stock review became a tab of the Stock hub, so it has the hub header instead of a
 // back link.
-test('Stock review and Stock health are Stock hub tabs with the hub links in the header', () => {
-    for (const [name, key] of [
-        ['StockReview', 'review'],
-        ['StockHealth', 'health'],
+test('Stock review and Stock health are Stock hub tabs under the Stock header', () => {
+    // Menu 6 (owner, 15 Dec 2026): Stock value, Medicine sales and Not moving moved to the Sales & cost hub.
+    for (const [name, key, hub, title] of [
+        ['StockReview', 'review', 'stock', 'Stock'],
+        ['StockHealth', 'health', 'sales', 'Sales & cost'],
     ]) {
         const page = template(read(`resources/js/pages/Inventory/${name}.vue`));
-        assert.match(page, /<PageHeader\s+title="Stock"/, name);
-        assert.match(page, /<InventoryHubLinks current="stock" \/>/, name);
+        assert.match(page, new RegExp(`<PageHeader\\s+title="${title}"`), name);
+        assert.doesNotMatch(page, /<InventoryHubLinks/, name);
         assert.ok(
-            page.includes(`<InventoryHubTabs hub="stock" current="${key}" />`),
+            page.includes(`<InventoryHubTabs hub="${hub}" current="${key}" />`),
             name,
         );
         assert.doesNotMatch(page, /BackLink/, name);
@@ -111,7 +113,7 @@ test('every governed Inventory page uses the hub header and the hub tab row', ()
         const page = template(read(`resources/js/pages/Inventory/${name}.vue`));
         assert.match(page, /<PageHeader/, name);
         assert.doesNotMatch(page, /<h1/, name);
-        assert.match(page, /<InventoryHubLinks current="\w+" \/>/, name);
+        assert.doesNotMatch(page, /<InventoryHubLinks/, name);
         assert.match(page, /<InventoryHubTabs/, name);
         assert.doesNotMatch(page, /BackLink/, name);
         assert.doesNotMatch(page, /<nav class="flex flex-wrap gap-4">/, name);

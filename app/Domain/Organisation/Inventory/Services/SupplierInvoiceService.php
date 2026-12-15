@@ -6,6 +6,7 @@ use App\Domain\Access\StaffAccessService;
 use App\Domain\Audit\AuditRecorder;
 use App\Domain\Organisation\Inventory\Models\PurchaseOrder;
 use App\Domain\Organisation\Models\Branch;
+use App\Domain\Shared\Services\ReportCsv;
 use App\Domain\Visit\Billing\Services\ExactMoney;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -42,6 +43,9 @@ final class SupplierInvoiceService
     /** STK-51 (owner, 3 Dec 2026): the Director, who no longer decides, still sees the list read only. */
     public const VIEW = 'finance.work.view.branch';
 
+    /** CSV downloads, first batch (owner, 15 Dec 2026): the Finance Officer and the Account Assistant. */
+    public const EXPORT = 'inventory.supplier_invoices.export.branch';
+
     public const ACCEPT_REASONS = ['price_agreed', 'credit_note_expected', 'rounding', 'other'];
 
     public const REJECT_REASONS = ['wrong_quantity', 'wrong_price', 'not_our_order', 'other'];
@@ -64,6 +68,8 @@ final class SupplierInvoiceService
             'invoice_number' => ['required', 'string', 'max:60', 'not_regex:/[\p{Cc}\p{Cf}<>]/u'], 'invoice_date' => ['required', 'date_format:Y-m-d'],
             'stated_total' => ['nullable', 'string', 'max:20'], 'lines' => ['required', 'array', 'min:1', 'max:200'],
             'lines.*.line_public_id' => ['required', 'uuid', 'distinct'], 'lines.*.quantity' => ['required'], 'lines.*.total' => ['required', 'string', 'max:20'],
+            // STK-65b: the name printed on the invoice for this line, only when it differs from the saved one.
+            'lines.*.invoice_name' => ['sometimes', 'nullable', 'string', 'max:120', 'not_regex:/[\p{Cc}\p{Cf}<>]/u'],
         ], [], ['invoice_number' => 'invoice number', 'invoice_date' => 'invoice date', 'stated_total' => 'invoice total'])->validate();
         $number = trim((string) $data['invoice_number']);
         if ($number === '') {
@@ -75,6 +81,7 @@ final class SupplierInvoiceService
             throw ValidationException::withMessages(['invoice_date' => 'The invoice date cannot be in the future.']);
         }
         $entered = [];
+        $names = [];
         foreach ($data['lines'] as $index => $line) {
             try {
                 $quantity = StockUnitQuantity::scaled((string) $line['quantity'], true);
@@ -83,13 +90,18 @@ final class SupplierInvoiceService
                 throw ValidationException::withMessages(["lines.{$index}.quantity" => collect($e->errors())->flatten()->first() ?? 'Enter an exact quantity.']);
             }
             $entered[strtolower((string) $line['line_public_id'])] = ['quantity' => $quantity, 'total' => $this->sen((string) $line['total'], "lines.{$index}.total")];
+            $name = trim((string) preg_replace('/\s+/u', ' ', (string) ($line['invoice_name'] ?? '')));
+            if ($name !== '') {
+                $names[strtolower((string) $line['line_public_id'])] = $name;
+            }
         }
         $stated = isset($data['stated_total']) && trim((string) $data['stated_total']) !== '' ? $this->sen((string) $data['stated_total'], 'stated_total') : null;
         $key = strtolower((string) $data['idempotency_key']);
-        $hash = hash('sha256', json_encode([strtolower((string) $data['purchase_order_public_id']), $number, $data['invoice_date'], $stated, $entered], JSON_THROW_ON_ERROR));
+        // Names join the hash only when typed, so a retry from a page without them still matches.
+        $hash = hash('sha256', json_encode([strtolower((string) $data['purchase_order_public_id']), $number, $data['invoice_date'], $stated, $entered, ...($names === [] ? [] : [$names])], JSON_THROW_ON_ERROR));
 
         try {
-            return $this->recordLocked($actor, $branch, $data, $number, $entered, $stated, $key, $hash);
+            return $this->recordLocked($actor, $branch, $data, $number, $entered, $stated, $key, $hash, $names);
         } catch (UniqueConstraintViolationException) {
             // Two people recording the same supplier number (or order) at the same moment: the database keeps one.
             throw ValidationException::withMessages(['invoice_number' => 'This invoice or order was just recorded by someone else. Reload to see it.']);
@@ -99,10 +111,11 @@ final class SupplierInvoiceService
     /**
      * @param  array<string, mixed>  $data
      * @param  array<string, array{quantity: int, total: int}>  $entered
+     * @param  array<string, string>  $names
      */
-    private function recordLocked(User $actor, Branch $branch, array $data, string $number, array $entered, ?int $stated, string $key, string $hash): string
+    private function recordLocked(User $actor, Branch $branch, array $data, string $number, array $entered, ?int $stated, string $key, string $hash, array $names = []): string
     {
-        return DB::transaction(function () use ($actor, $branch, $data, $number, $entered, $stated, $key, $hash): string {
+        return DB::transaction(function () use ($actor, $branch, $data, $number, $entered, $stated, $key, $hash, $names): string {
             $actor = $this->authority->lockForBranch($actor, $branch, self::RECORD);
             $order = PurchaseOrder::query()->where('organisation_id', $actor->organisation_id)->where('public_id', strtolower((string) $data['purchase_order_public_id']))->lockForUpdate()->first();
             abort_unless($order !== null && (int) DB::table('inventory_locations')->where('id', $order->destination_location_id)->value('branch_id') === $branch->id, 404);
@@ -125,7 +138,7 @@ final class SupplierInvoiceService
             if ((clone $live)->where('purchase_order_id', $order->id)->exists()) {
                 throw ValidationException::withMessages(['purchase_order_public_id' => 'This order already has an invoice. Reject it first to record a corrected one.']);
             }
-            $lines = DB::table('inventory_purchase_order_lines')->where('purchase_order_id', $order->id)->orderBy('id')->lockForUpdate()->get(['id', 'public_id', 'ordered_quantity', 'received_quantity', 'estimated_unit_cost_sen']);
+            $lines = DB::table('inventory_purchase_order_lines')->where('purchase_order_id', $order->id)->orderBy('id')->lockForUpdate()->get(['id', 'public_id', 'inventory_sku_id', 'ordered_quantity', 'received_quantity', 'estimated_unit_cost_sen']);
             if (array_diff(array_keys($entered), $lines->pluck('public_id')->map(fn (mixed $id): string => strtolower((string) $id))->all()) !== [] || count($entered) !== $lines->count()) {
                 throw ValidationException::withMessages(['lines' => 'Enter every line of the order, using 0 for a line that is not on this invoice.']);
             }
@@ -168,9 +181,17 @@ final class SupplierInvoiceService
                 'payment_terms_days' => $terms, 'due_date' => $due,
             ]);
             DB::table('inventory_supplier_invoice_lines')->insert(array_map(fn (array $row): array => ['supplier_invoice_id' => $id, ...$row], $rows));
+            // STK-65b: each typed name with the line's SKU, as the suggested item for the supplier manager.
+            $typed = [];
+            foreach ($lines as $line) {
+                if (isset($names[strtolower((string) $line->public_id)])) {
+                    $typed[] = ['name' => $names[strtolower((string) $line->public_id)], 'sku_id' => (int) $line->inventory_sku_id];
+                }
+            }
+            $checks = app(InvoiceNameCheckService::class)->open($actor, (int) $order->supplier_id, $id, $typed);
             // Ids and codes only: no amounts, numbers or names in the audit.
             abort_if($this->audit->record('inventory.supplier_invoice.recorded', $order, ['supplier_invoice_id' => $id, 'purchase_order_id' => $order->id, 'status' => $status,
-                'lines_differ' => count(array_filter($rows, fn (array $row): bool => $row['result'] !== 'matches'))], $actor, $branch) === null, 503, 'The invoice could not be recorded, so nothing was saved.');
+                'lines_differ' => count(array_filter($rows, fn (array $row): bool => $row['result'] !== 'matches')), ...($checks > 0 ? ['names_to_check' => $checks] : [])], $actor, $branch) === null, 503, 'The invoice could not be recorded, so nothing was saved.');
 
             return $publicId;
         }, 3);
@@ -219,7 +240,7 @@ final class SupplierInvoiceService
      * @param  array<string, mixed>  $query
      * @return array<string, mixed>
      */
-    public function page(User $actor, Branch $branch, array $query): array
+    public function page(User $actor, Branch $branch, array $query, int $perPage = self::PAGE_SIZE): array
     {
         $tab = in_array($query['tab'] ?? null, ['waiting', 'matched', 'accepted', 'rejected'], true) ? (string) $query['tab'] : 'waiting';
         // STK-49: the payment filter looks at payable bills (matched or accepted) only; "all" keeps the status tabs.
@@ -251,7 +272,7 @@ final class SupplierInvoiceService
             default => (clone $base)->where('i.status', $tab)->orderByDesc('i.recorded_at')->orderByDesc('i.id'),
         };
         $page = $list
-            ->paginate(self::PAGE_SIZE, ['i.id', 'i.public_id', 'i.invoice_number', 'i.invoice_date', 'i.lines_total_sen', 'i.status', 'i.lock_version', 'i.recorded_by_user_id', 'i.recorded_at',
+            ->paginate($perPage, ['i.id', 'i.public_id', 'i.invoice_number', 'i.invoice_date', 'i.lines_total_sen', 'i.status', 'i.lock_version', 'i.recorded_by_user_id', 'i.recorded_at',
                 'i.decided_by_user_id', 'i.decided_at', 'i.decision_reason', 'i.decision_note', 'i.payment_terms_days', 'i.due_date', 'i.purchase_order_id', 'po.order_number', 's.name as supplier'], 'page', max(1, (int) ($query['page'] ?? 1)));
         /** @var list<stdClass> $invoices */
         $invoices = $page->items();
@@ -281,6 +302,7 @@ final class SupplierInvoiceService
             'canPay' => $actor->can(SupplierBillPaymentService::PERMISSION),
             // STK-64: Hold the bill uses the same permission.
             'canHold' => $actor->can(SupplierBillHoldService::PERMISSION),
+            'canDownload' => $actor->can(self::EXPORT),
             'counts' => ['waiting' => (int) ($counts['waiting'] ?? 0), 'matched' => (int) ($counts['matched'] ?? 0), 'accepted' => (int) ($counts['accepted'] ?? 0), 'rejected' => (int) ($counts['rejected'] ?? 0)],
             'can' => $can,
             'invoices' => ['page' => $page->currentPage(), 'lastPage' => $page->lastPage(), 'total' => $page->total(), 'rows' => array_map(fn (stdClass $row): array => [
@@ -303,6 +325,43 @@ final class SupplierInvoiceService
             ], $invoices)],
             'orders' => $actor->can(self::RECORD) ? $this->invoiceableOrders($actor, $branch) : [],
         ];
+    }
+
+    /**
+     * CSV downloads, first batch (owner, 15 Dec 2026): the bills of the tab or payment filter on screen, one row per bill,
+     * for Bukku and payment follow-up. The same rows as the page (amounts only for cost viewers), up to 5,000; the audit
+     * row keeps the filter and the row count, never the bills.
+     *
+     * @param  array<string, mixed>  $query
+     * @return array{filename:string,csv:string}
+     */
+    public function csv(User $actor, Branch $branch, array $query): array
+    {
+        abort_unless($actor->is_active && $actor->can(self::EXPORT), 403);
+
+        return DB::transaction(function () use ($actor, $branch, $query): array {
+            $page = $this->page($actor, $branch, [...$query, 'page' => 1], ReportCsv::MAX_ROWS + 1);
+            $amounts = $page['showAmounts'] === true;
+            $state = ['overdue' => 'Overdue', 'due' => 'Due', 'paid' => 'Paid in Bukku', 'not_set' => 'Terms not set', 'not_payable' => ''];
+            $rows = array_values(array_map(fn (array $bill): array => [
+                (string) $bill['number'], (string) $bill['invoiceDate'], (string) $bill['supplier'], (string) $bill['orderNumber'], ucfirst((string) $bill['status']),
+                ...($amounts ? [ReportCsv::money((int) $bill['totalSen'])] : []),
+                $bill['termsDays'] === null ? '' : (string) $bill['termsDays'], (string) ($bill['dueDate'] ?? ''),
+                $state[$bill['due']['state']] ?? '', $bill['due']['days'] === null ? '' : (string) $bill['due']['days'],
+                (string) ($bill['payment']['paidOn'] ?? ''), (string) ($bill['payment']['reference'] ?? ''),
+                ucfirst(str_replace('_', ' ', (string) ($bill['hold']['reason'] ?? ''))),
+                (string) $bill['recordedBy'], (string) $bill['recordedOn'], (string) ($bill['decidedBy'] ?? ''), (string) ($bill['decidedOn'] ?? ''),
+            ], $page['invoices']['rows']));
+            $csv = ReportCsv::encode(
+                ['Bill number', 'Bill date', 'Supplier', 'PO number', 'Status', ...($amounts ? ['Total (RM)'] : []), 'Terms (days)', 'Due date',
+                    'Payment', 'Days overdue or to due', 'Paid on', 'Bukku reference', 'On hold', 'Recorded by', 'Recorded on', 'Decided by', 'Decided on'],
+                $rows,
+                [['Supplier bills'], ['Branch', $branch->name], ['List', $page['pay'] === 'all' ? ucfirst((string) $page['tab']) : ucfirst((string) $page['pay'])]],
+            );
+            $this->audit->record('inventory.supplier_invoices.exported', null, ['row_count' => count($rows), 'tab' => $page['tab'], 'pay' => $page['pay']], $actor, $branch);
+
+            return ['filename' => 'supplier-bills-'.Str::slug($branch->name).'-'.CarbonImmutable::now($branch->timezone)->format('Y-m-d').'.csv', 'csv' => $csv];
+        });
     }
 
     /**

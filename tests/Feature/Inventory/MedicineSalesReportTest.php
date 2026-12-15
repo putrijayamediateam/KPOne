@@ -18,6 +18,7 @@ use App\Domain\Visit\Billing\Models\PriceBook;
 use App\Domain\Visit\Billing\Models\PriceEntry;
 use App\Domain\Visit\Billing\Services\BillingBuilderService;
 use App\Domain\Visit\Billing\Services\InvoiceCorrectionService;
+use App\Domain\Visit\Models\Panel;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -321,6 +322,93 @@ final class MedicineSalesReportTest extends VisitTestCase
         DB::disableQueryLog();
         $this->assertStringNotContainsString('dispensary_returns', $sql);
         $this->assertStringNotContainsString('dispensary_return\'', $sql);
+    }
+
+    public function test_self_pay_vs_panel_splits_the_same_lines_by_who_pays_and_forecasts_from_three_full_months(): void
+    {
+        // Menu 6 (owner, 15 Dec 2026). Last month's self-pay sale feeds the forecast only (CLOCK rule: travel first).
+        $this->travelTo(CarbonImmutable::now($this->branch->timezone)->startOfMonth()->subDays(10));
+        $this->sold(400);
+        $this->travelBack();
+        // This month: a self-pay sale, and a sale whose visit is a Panel visit.
+        $f = $this->sold(250);
+        $panelSale = $this->sold(300);
+        $panel = Panel::factory()->create(['organisation_id' => $this->organisation->id]);
+        DB::table('visits')->where('id', $panelSale['visit']->id)->update(['coverage_type' => 'panel', 'panel_id' => $panel->id, 'coverage_panel_name_snapshot' => 'Synthetic Panel']);
+
+        foreach (['director', 'finance_officer'] as $role) {
+            $viewer = $this->actor($role);
+            $this->selectBranch($viewer, $f['visit']->branch);
+            $this->get(route('inventory.payer-mix'))->assertOk()->assertInertia(fn (Assert $page) => $page->component('Inventory/PayerMix')
+                ->where('report.summary.salesSen', 1100)
+                ->where('report.summary.payers', [
+                    ['payer' => 'self_pay', 'salesSen' => 500, 'lines' => 1, 'costSen' => 200, 'profitSen' => 300, 'incompleteLines' => 0],
+                    ['payer' => 'panel', 'salesSen' => 600, 'lines' => 1, 'costSen' => 200, 'profitSen' => 400, 'incompleteLines' => 0],
+                ])
+                ->has('report.payerHistory', 6)
+                ->where('report.payerHistory.5.self_pay', 800)
+                ->where('report.payerHistory.5.panel', 0)
+                ->where('report.payerHistory.4.self_pay', 0)
+                // 800 sen over the last three months, with nothing in the three before, so no growth: 267 sen a month.
+                ->where('report.forecast.growthPercent', ['self_pay' => 0, 'panel' => 0])
+                ->has('report.forecast.months', 3)
+                ->where('report.forecast.months.0.self_pay', 267)
+                ->where('report.forecast.months.2.panel', 0));
+        }
+        foreach (['ca_supervisor', 'store_admin', 'account_assistant'] as $role) {
+            $user = $this->actor($role);
+            $this->selectBranch($user);
+            $this->get(route('inventory.payer-mix'))->assertForbidden();
+        }
+    }
+
+    public function test_sales_by_panel_lists_each_panel_company_for_last_month_against_the_month_before(): void
+    {
+        // Owner, 15 Dec 2026. Two Panels last month; one of them also the month before (CLOCK rule: travel first).
+        $start = CarbonImmutable::now($this->branch->timezone)->startOfMonth();
+        $alpha = Panel::factory()->create(['organisation_id' => $this->organisation->id, 'name' => 'Synthetic Alpha Panel']);
+        $beta = Panel::factory()->create(['organisation_id' => $this->organisation->id, 'name' => 'Synthetic Beta Panel']);
+        $onPanel = function (Panel $panel, int $sen): array {
+            $sale = $this->sold($sen);
+            DB::table('visits')->where('id', $sale['visit']->id)->update(['coverage_type' => 'panel', 'panel_id' => $panel->id, 'coverage_panel_name_snapshot' => $panel->name]);
+
+            return $sale;
+        };
+        $this->travelTo($start->subMonthsNoOverflow(2)->addDays(5));
+        $onPanel($alpha, 200);
+        $this->travelTo($start->subDays(10));
+        $onPanel($alpha, 300);
+        $f = $onPanel($beta, 100);
+        $this->travelBack();
+
+        $viewer = $this->actor('director');
+        $this->selectBranch($viewer, $f['visit']->branch);
+        // sold() doubles the price into the line total, as in the other tests: Alpha 600 against 400, Beta 200 against none.
+        $this->get(route('inventory.payer-mix'))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('report.panelCompanies', [
+                ['panel' => 'Synthetic Alpha Panel', 'lastSen' => 600, 'beforeSen' => 400, 'changePercent' => 50, 'sharePercent' => 75],
+                ['panel' => 'Synthetic Beta Panel', 'lastSen' => 200, 'beforeSen' => 0, 'changePercent' => null, 'sharePercent' => 25],
+            ]));
+    }
+
+    public function test_sales_by_panel_keeps_a_panel_that_sold_only_the_month_before(): void
+    {
+        $rows = MedicineSalesReportService::panelCompanies([], [7 => ['name' => 'Synthetic Gamma Panel', 'sen' => 500]]);
+        $this->assertSame([['panel' => 'Synthetic Gamma Panel', 'lastSen' => 0, 'beforeSen' => 500, 'changePercent' => -100.0, 'sharePercent' => 0]], $rows);
+    }
+
+    public function test_the_forecast_follows_growth_held_within_fifteen_percent(): void
+    {
+        $month = fn (int $self, int $panel): array => ['month' => '', 'label' => '', 'self_pay' => $self, 'panel' => $panel, 'other' => 0];
+        // Self pay grew from 100 to 200 a month (held at +15%); Panel fell from 300 to 270 (-10%).
+        $history = [$month(100, 300), $month(100, 300), $month(100, 300), $month(200, 270), $month(200, 270), $month(200, 270)];
+        $forecast = MedicineSalesReportService::forecast($history, CarbonImmutable::parse('2026-12-01'));
+        $this->assertSame(['self_pay' => 15.0, 'panel' => -10.0], $forecast['growthPercent']);
+        $this->assertSame([
+            ['label' => 'January 2027', 'self_pay' => 210, 'panel' => 261],
+            ['label' => 'February 2027', 'self_pay' => 220, 'panel' => 252],
+            ['label' => 'March 2027', 'self_pay' => 230, 'panel' => 243],
+        ], $forecast['months']);
     }
 
     public function test_the_number_of_queries_does_not_grow_with_the_number_of_lines(): void

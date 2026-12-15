@@ -3,7 +3,6 @@ import { Head, router, usePage } from '@inertiajs/vue3';
 import { Info } from '@lucide/vue';
 import { computed, nextTick, reactive, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
-import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import ReceiptPhotoLinks from '@/components/inventory/ReceiptPhotoLinks.vue';
 import { Button } from '@/components/ui/button';
@@ -124,6 +123,8 @@ const props = defineProps<{
         can: { record: boolean; approve: boolean; view: boolean };
         canPay: boolean;
         canHold: boolean;
+        // CSV downloads, first batch (owner, 15 Dec 2026): Finance Officer and Account Assistant.
+        canDownload?: boolean;
         invoices: {
             page: number;
             lastPage: number;
@@ -535,6 +536,8 @@ const form = reactive({
     total: '',
     key: crypto.randomUUID(),
     lines: {} as Record<string, { quantity: string; total: string }>,
+    // STK-65b: the name printed on the invoice, per line, only when typed.
+    names: {} as Record<string, string>,
 });
 const selectedOrder = computed(() =>
     props.invoices.orders.find((order) => order.publicId === form.order),
@@ -547,6 +550,7 @@ watch(selectedOrder, (order) => {
             { quantity: '', total: '' },
         ]),
     );
+    form.names = {};
 });
 // Checked when Record invoice is pressed: messages under each field, focus on the first one (no browser bubbles).
 const clientErrors = reactive<Record<string, string>>({});
@@ -621,6 +625,10 @@ const record = () => {
                 line_public_id: line.publicId,
                 quantity: form.lines[line.publicId]?.quantity ?? '',
                 total: form.lines[line.publicId]?.total ?? '',
+                // STK-65b: sent only when typed; an unknown name goes to the supplier manager.
+                ...(form.names[line.publicId]?.trim()
+                    ? { invoice_name: form.names[line.publicId] }
+                    : {}),
             })),
         },
         {
@@ -719,7 +727,18 @@ const decisionError = computed(() =>
             :description="invoices.branchName"
         >
             <template #actions>
-                <InventoryHubLinks current="purchasing" />
+                <Button
+                    v-if="invoices.canDownload"
+                    as-child
+                    variant="outline"
+                    class="min-h-11 w-full rounded-full sm:w-auto lg:min-h-9"
+                    ><a
+                        :href="`/inventory/supplier-invoices/download?tab=${invoices.tab}&pay=${invoices.pay}`"
+                        download
+                        data-testid="bills-download"
+                        >Download CSV</a
+                    ></Button
+                >
                 <template v-if="invoices.can.record">
                     <Button
                         v-if="!recordOpen"
@@ -1197,6 +1216,38 @@ const decisionError = computed(() =>
                                         :id="`invoice-line-${index}-total-error`"
                                         :message="
                                             fieldErrors[`lines.${index}.total`]
+                                        "
+                                    />
+                                </label>
+                                <label
+                                    class="grid gap-2 text-[13px] font-medium md:col-span-3"
+                                    data-testid="invoice-line-name"
+                                    >Name on the invoice
+                                    <span
+                                        class="text-[12.5px] font-normal text-muted-foreground"
+                                        >Only if it differs from
+                                        {{
+                                            line.supplierInvoiceName ??
+                                            'the saved name'
+                                        }}. A new name goes to the supplier
+                                        manager to check.</span
+                                    >
+                                    <Input
+                                        :id="`invoice-line-${index}-name`"
+                                        v-model="form.names[line.publicId]"
+                                        maxlength="120"
+                                        class="h-11 lg:h-9"
+                                        :aria-invalid="
+                                            !!fieldErrors[
+                                                `lines.${index}.invoice_name`
+                                            ]
+                                        "
+                                    />
+                                    <InputError
+                                        :message="
+                                            fieldErrors[
+                                                `lines.${index}.invoice_name`
+                                            ]
                                         "
                                     />
                                 </label>

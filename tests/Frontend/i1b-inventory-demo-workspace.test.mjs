@@ -47,7 +47,10 @@ test('Inventory is an executable permission-backed navigation destination', () =
 });
 
 test('Inventory workspace exposes three read-only operational views and filters', () => {
-    const page = read('resources/js/pages/Inventory/Index.vue');
+    // STK-66b (owner, 15 Dec 2026): the stock and batch columns are drawn by the Live stock table the page uses.
+    const page =
+        read('resources/js/pages/Inventory/Index.vue') +
+        read('resources/js/components/inventory/LiveStockTable.vue');
 
     for (const label of [
         // Page 44 (owner pick C, 8 Dec 2026): sentence case, and the stock list says Medicine.
@@ -84,7 +87,8 @@ test('Inventory workspace exposes three read-only operational views and filters'
 test('Inventory keeps released read-only tables while delegating governed operations', () => {
     const page = read('resources/js/pages/Inventory/Index.vue');
 
-    assert.match(page, /<InventoryOperationsPanel/);
+    // Menu 4 (owner pick C, 15 Dec 2026): the governed receiving forms moved to PO receiving; the Stock page links there.
+    assert.match(page, /href="\/inventory\/receiving"/);
     assert.doesNotMatch(page, /router\.(post|put|patch|delete)/);
     assert.match(page, /Movement records\s+are read-only/);
 });
