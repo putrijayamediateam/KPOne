@@ -24,11 +24,13 @@ import DoctorCheckActions from '@/components/dispensary/DoctorCheckActions.vue';
 import PackQuantityField from '@/components/dispensary/PackQuantityField.vue';
 import SupervisorCheckNote from '@/components/dispensary/SupervisorCheckNote.vue';
 import ScanInput from '@/components/inventory/ScanInput.vue';
+import PanelMedicineWarnings from '@/components/PanelMedicineWarnings.vue';
 import ReadOnlyBanner from '@/components/ReadOnlyBanner.vue';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
 import { StatusBadge } from '@/components/ui/status';
+import { usePanelMedicineWarnings } from '@/composables/usePanelMedicineWarnings';
 import {
     displayQuantity,
     packChoiceLabel,
@@ -98,6 +100,8 @@ type Item = {
     unit: string;
     quantityOrdered: string;
     quantityDispensed: string | null;
+    /** PNL-MED-3: the catalogue medicine, for the Panel medicine check. */
+    medicinePublicId: string | null;
     // DSP-24: whole packs on a saved line ("2 bottles (120 ml)"), and the SKU's current checked conversion.
     packsDispensed?: number | null;
     packText?: string | null;
@@ -585,6 +589,23 @@ const packageNotes = computed(() =>
                 : `${pack.name}: give at least ${pack.items.map((entry) => `${entry.name} ${Number(entry.quantity)}`).join(', ')} for the package price.`,
         };
     }),
+);
+// PNL-MED-3 (owner, 15 Dec 2026): the medicines and the quantities being typed, against the visit Panel's medicine
+// list. Warnings only. Nothing is checked once the case is done, or when the CA cannot change it.
+const panelCheck = usePanelMedicineWarnings(
+    () =>
+        props.dispensary.can.update
+            ? `/dispensary/${encodeURIComponent(props.dispensary.publicId)}/panel-medicine-warnings`
+            : null,
+    () =>
+        props.dispensary.items
+            .filter((item) => item.changeState !== 'removed')
+            .map((item) => ({
+                key: item.publicId,
+                medicine: item.medicinePublicId,
+                quantity:
+                    forms[item.publicId]?.quantity ?? item.quantityOrdered,
+            })),
 );
 const visibleItems = computed(() =>
     props.dispensary.items.filter((item) => item.changeState !== 'removed'),
@@ -2162,6 +2183,10 @@ const exceptionStatusLabels: Record<string, string> = {
                 >
                     {{ note.text }}
                 </p>
+                <PanelMedicineWarnings
+                    :warnings="panelCheck.warnings.value"
+                    place="summary"
+                />
                 <section
                     class="divide-y divide-border/60 rounded-2xl bg-card shadow-card dark:ring-1 dark:ring-white/5"
                     aria-labelledby="dispensary-medicines-heading"
@@ -2208,6 +2233,10 @@ const exceptionStatusLabels: Record<string, string> = {
                                         >{{ index + 1 }} ·</span
                                     >{{ item.name }}
                                 </h3>
+                                <PanelMedicineWarnings
+                                    :warnings="panelCheck.forKey(item.publicId)"
+                                    place="row"
+                                />
                                 <p class="text-xs text-muted-foreground">
                                     {{
                                         [
