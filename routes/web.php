@@ -116,6 +116,7 @@ use App\Http\Controllers\PublicCheckInLinkController;
 use App\Http\Controllers\PublicIntakeReviewController;
 use App\Http\Controllers\PurchaseOrderPrintController;
 use App\Http\Controllers\PurchaseRequestController;
+use App\Http\Controllers\PurchasingController;
 use App\Http\Controllers\QueueController;
 use App\Http\Controllers\QueueDisplayController;
 use App\Http\Controllers\QueueDisplaySettingsController;
@@ -1113,6 +1114,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.transfers');
         Route::get('inventory/transfers/source-stock', [InventoryController::class, 'transferSourceStock'])
             ->middleware(['permission:inventory.view.branch', 'throttle:120,1'])->name('inventory.transfers.source-stock');
+        // Inventory rebuild, Menu 3 (owner pick C, 15 Dec 2026): Purchasing's Purchase orders, Suppliers and activity strip.
+        Route::get('inventory/purchase-orders', [InventoryController::class, 'purchaseOrders'])
+            ->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.purchase-orders');
+        Route::get('inventory/suppliers', [PurchasingController::class, 'suppliers'])
+            ->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.suppliers');
+        Route::get('inventory/purchasing/activity', [PurchasingController::class, 'activity'])
+            ->middleware(['permission:inventory.view.branch', 'sensitive.no-store', 'throttle:120,1'])->name('inventory.purchasing.activity');
         Route::get('inventory/update-stock', [InventoryController::class, 'updateStock'])
             ->middleware('permission:inventory.view.branch')->name('inventory.update-stock');
         Route::get('visits/{visit}/referrals', [ReferralController::class, 'index'])->middleware(['permission:referrals.view.own', 'sensitive.no-store'])->name('referrals.index');

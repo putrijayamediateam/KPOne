@@ -551,7 +551,7 @@ watch(
             :description="returns.branchName"
         >
         </PageHeader>
-        <InventoryHubTabs hub="purchasing" current="returns" />
+        <InventoryHubTabs hub="purchasing" current="suppliers" sub="returns" />
         <section
             class="rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
             aria-label="Supplier returns at a glance"

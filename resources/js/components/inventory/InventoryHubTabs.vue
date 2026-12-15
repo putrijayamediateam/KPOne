@@ -2,6 +2,7 @@
 import { Link, usePage } from '@inertiajs/vue3';
 import { ChevronDown } from '@lucide/vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import PurchasingActivityStrip from '@/components/inventory/PurchasingActivityStrip.vue';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -171,5 +172,7 @@ onBeforeUnmount(() => {
                 >{{ tab.label }}</Link
             >
         </nav>
+        <!-- Menu 3 (owner pick C, 15 Dec 2026): the purchasing activity strip, on every Purchasing page. -->
+        <PurchasingActivityStrip v-if="hub === 'purchasing'" />
     </div>
 </template>

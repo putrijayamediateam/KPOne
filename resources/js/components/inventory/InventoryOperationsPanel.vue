@@ -5,6 +5,7 @@ import {
     computed,
     nextTick,
     onBeforeUnmount,
+    onMounted,
     reactive,
     ref,
     shallowRef,
@@ -49,6 +50,7 @@ import type {
 import type {
     InventoryDocument as DocumentRow,
     InventoryOperations,
+    InventoryPrefill,
     InventoryTransferDifference,
     InventoryReceiptMemoryContext,
     InventoryReceiptRememberedState,
@@ -79,8 +81,10 @@ const props = defineProps<{
     canViewCentralStore?: boolean;
     // Owner, 8 Dec 2026 (page 44): the Stock page shows these blocks under its section pills. Without it, all show.
     section?: 'receive' | 'transfers';
-    // Menu 2 (15 Dec 2026): on the Transfer stock page every action returns there (the server reads `from`).
-    returnTo?: 'transfers';
+    // Menus 2 and 3 (15 Dec 2026): on Transfer stock or Purchase orders every action returns there (the server reads `from`).
+    returnTo?: 'transfers' | 'purchase-orders';
+    // Menu 3: lines handed over from Reorder suggestions; the page they are on decides the form they open.
+    prefill?: InventoryPrefill | null;
 }>();
 const shows = (part: 'receive' | 'transfers') =>
     props.section === undefined || props.section === part;
@@ -606,7 +610,59 @@ const openStoreRequest = (sku?: { value: string; label: string }) => {
     scrollToId('store-request');
 };
 
+// Menu 3 (15 Dec 2026): Reorder suggestions hands over ticked lines. A transfer request brings them into the location
+// that needs them; a purchase order delivers them there. The person still checks, picks the rest and sends.
+const prefillLines = (prefill: InventoryPrefill) => {
+    const known = new Set(skuOptions.value.map((option) => option.value));
+    pickedSkus.value = [
+        ...pickedSkus.value,
+        ...prefill.lines
+            .filter((line) => !known.has(line.skuPublicId))
+            .map((line) => ({ value: line.skuPublicId, label: line.label })),
+    ];
+
+    return prefill.lines.map((line) => ({
+        ...blankLine(),
+        sku: line.skuPublicId,
+        quantity: line.quantity,
+    }));
+};
+const openTransferRequest = (prefill: InventoryPrefill) => {
+    if (!props.operations.permissions.createRequests) {
+        return;
+    }
+
+    stockRequest.lines.splice(
+        0,
+        stockRequest.lines.length,
+        ...prefillLines(prefill),
+    );
+    stockRequest.destination = prefill.location.publicId;
+    openStoreRequest();
+};
+const openPurchaseOrder = (prefill: InventoryPrefill) => {
+    if (!props.operations.permissions.createPurchaseOrders) {
+        return;
+    }
+
+    purchaseOrder.lines.splice(
+        0,
+        purchaseOrder.lines.length,
+        ...prefillLines(prefill),
+    );
+    purchaseOrder.destination = prefill.location.publicId;
+    poDialogOpen.value = true;
+};
+
 defineExpose({ openStoreRequest });
+
+onMounted(() => {
+    if (props.prefill && props.returnTo === 'purchase-orders') {
+        openPurchaseOrder(props.prefill);
+    } else if (props.prefill && props.returnTo === 'transfers') {
+        openTransferRequest(props.prefill);
+    }
+});
 
 // From My day the reminder links to #store-request; an "Open" link on the Central store page picks that stock request.
 if (typeof window !== 'undefined') {

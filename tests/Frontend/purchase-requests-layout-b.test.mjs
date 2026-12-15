@@ -15,7 +15,7 @@ test('Purchase requests keeps the Purchasing hub header and tab row', () => {
     assert.doesNotMatch(page, /<InventoryHubLinks/);
     assert.match(
         page,
-        /<InventoryHubTabs hub="purchasing" current="requests" \/>/,
+        /<InventoryHubTabs hub="purchasing" current="reorder" sub="requests" \/>/,
     );
 });
 

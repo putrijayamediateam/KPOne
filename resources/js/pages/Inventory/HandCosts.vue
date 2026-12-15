@@ -308,7 +308,7 @@ watch(
         class="flex w-full flex-col gap-4 px-4 py-4 text-sm sm:px-6 lg:px-8 lg:py-6"
     >
         <PageHeader class="text-base" title="Purchasing"> </PageHeader>
-        <InventoryHubTabs hub="purchasing" current="costs" />
+        <InventoryHubTabs hub="purchasing" current="bills" sub="costs" />
 
         <section
             class="flex flex-col gap-3 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"

@@ -10,6 +10,7 @@ import InventoryOperationsPanel from '@/components/inventory/InventoryOperations
 import { PageHeader } from '@/components/ui/page-header';
 import type {
     InventoryOperations,
+    InventoryPrefill,
     InventoryReceiptMemoryContext,
     StoreRequestDay,
 } from '@/types/inventory-operations';
@@ -21,13 +22,15 @@ const props = defineProps<{
     canViewCentralStore?: boolean;
     // Live stock's Move: the medicine to put on the first request line.
     prefillSku?: { value: string; label: string } | null;
+    // Menu 3: Reorder suggestions' "Transfer request" hands over the ticked lines and the location that needs them.
+    prefill?: InventoryPrefill | null;
     // Stock requests waiting for this person (to approve, send or receive), shown on the tab.
     waiting?: number;
 }>();
 const panel = ref<InstanceType<typeof InventoryOperationsPanel>>();
 
 onMounted(() => {
-    if (props.prefillSku) {
+    if (props.prefillSku && !props.prefill) {
         panel.value?.openStoreRequest(props.prefillSku);
     }
 });
@@ -46,6 +49,7 @@ onMounted(() => {
             ref="panel"
             section="transfers"
             return-to="transfers"
+            :prefill="prefill ?? null"
             :operations="operations"
             :receipt-memory-context="receiptMemoryContext"
             :store-day="storeDay ?? null"

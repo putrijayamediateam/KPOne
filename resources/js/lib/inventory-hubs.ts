@@ -141,26 +141,39 @@ const HUBS: Record<
             },
         ],
     },
+    // Inventory rebuild, Menu 3 (owner pick C, 15 Dec 2026): three sections, each with second-row tabs. Order holds
+    // reorder, requests, quotes and purchase orders; Supplier bills holds the costs to fill in; Suppliers holds the
+    // price list and returns.
     purchasing: {
         label: 'Purchasing',
         tabs: [
+            {
+                key: 'reorder',
+                label: 'Order',
+                subLabel: 'Reorder suggestions',
+                href: '/inventory/reorder-suggestions',
+                anyOf: VIEW,
+            },
             {
                 key: 'requests',
                 label: 'Purchase requests',
                 href: '/inventory/purchase-requests',
                 anyOf: VIEW,
-            },
-            {
-                key: 'reorder',
-                label: 'Reorder suggestions',
-                href: '/inventory/reorder-suggestions',
-                anyOf: VIEW,
+                under: 'reorder',
             },
             {
                 key: 'rfqs',
                 label: 'Quotes',
                 href: '/inventory/rfqs',
                 anyOf: ['inventory.purchase_orders.create.organisation'],
+                under: 'reorder',
+            },
+            {
+                key: 'orders',
+                label: 'Purchase orders',
+                href: '/inventory/purchase-orders',
+                anyOf: VIEW,
+                under: 'reorder',
             },
             {
                 key: 'bills',
@@ -169,9 +182,16 @@ const HUBS: Record<
                 anyOf: VIEW,
             },
             {
-                key: 'returns',
-                label: 'Supplier returns',
-                href: '/inventory/supplier-returns',
+                key: 'costs',
+                label: 'Costs to fill in',
+                href: '/inventory/hand-costs',
+                anyOf: ['inventory.cost.view.organisation'],
+                under: 'bills',
+            },
+            {
+                key: 'suppliers',
+                label: 'Suppliers',
+                href: '/inventory/suppliers',
                 anyOf: VIEW,
             },
             {
@@ -179,12 +199,14 @@ const HUBS: Record<
                 label: 'Price list',
                 href: '/inventory/supplier-terms',
                 anyOf: VIEW,
+                under: 'suppliers',
             },
             {
-                key: 'costs',
-                label: 'Costs to fill in',
-                href: '/inventory/hand-costs',
-                anyOf: ['inventory.cost.view.organisation'],
+                key: 'returns',
+                label: 'Supplier returns',
+                href: '/inventory/supplier-returns',
+                anyOf: VIEW,
+                under: 'suppliers',
             },
         ],
     },

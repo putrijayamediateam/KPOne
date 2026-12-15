@@ -12,6 +12,7 @@ use App\Domain\Organisation\Inventory\Services\InventoryOperationsDirectoryServi
 use App\Domain\Organisation\Inventory\Services\InventoryPickerService;
 use App\Domain\Organisation\Inventory\Services\InventoryReferenceAdministrationService;
 use App\Domain\Organisation\Inventory\Services\MedicineSalesReportService;
+use App\Domain\Organisation\Inventory\Services\PurchaseRequestService;
 use App\Domain\Organisation\Inventory\Services\ReceivingReviewService;
 use App\Domain\Organisation\Inventory\Services\StockValuationReportService;
 use App\Domain\Organisation\Inventory\Services\TransferSourceStockService;
@@ -95,11 +96,32 @@ class InventoryController extends Controller
 
         return Inertia::render('Inventory/Transfers', [
             'prefillSku' => $match === null ? null : ['value' => (string) $match['publicId'], 'label' => $match['code'].' · '.$match['name']],
+            // Menu 3: Reorder suggestions' "Transfer request" hands over the ticked lines and the location that needs them.
+            'prefill' => $operationDirectory['permissions']['createRequests'] ?? false ? app(PurchaseRequestService::class)->prefill($actor, $activeBranch, $request->query()) : null,
             'waiting' => InventoryOperationsDirectoryService::waitingForActor($operationDirectory),
             'operations' => $operationDirectory,
             'receiptMemoryContext' => $this->receiptMemoryContext($request, $actor, $activeBranch),
             'storeDay' => app(CentralStoreService::class)->requestFormContext($actor, $activeBranch),
             'canViewCentralStore' => CentralStoreService::canOpen($actor),
+        ]);
+    }
+
+    /**
+     * Inventory rebuild, Menu 3 (owner pick C, 15 Dec 2026): Purchase orders under Purchasing. The Stock page's Receive
+     * and order section on its own page, with the same forms and data; every action returns here. Reorder suggestions'
+     * "Purchase order" hands over the ticked lines and the location to deliver to.
+     */
+    public function purchaseOrders(Request $request, InventoryOperationsDirectoryService $operations, BranchAccessService $branches): Response
+    {
+        $actor = $request->user();
+        $operationDirectory = $operations->directory($actor);
+        $activeBranch = $branches->activeBranch($actor);
+        abort_unless($activeBranch && $activeBranch->id === $operationDirectory['expectedBranchId'], 404);
+
+        return Inertia::render('Inventory/PurchaseOrders', [
+            'prefill' => $operationDirectory['permissions']['createPurchaseOrders'] ?? false ? app(PurchaseRequestService::class)->prefill($actor, $activeBranch, $request->query()) : null,
+            'operations' => $operationDirectory,
+            'receiptMemoryContext' => $this->receiptMemoryContext($request, $actor, $activeBranch),
         ]);
     }
 

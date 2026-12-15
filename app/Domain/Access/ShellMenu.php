@@ -78,7 +78,7 @@ final class ShellMenu
     private const INVENTORY_MATCH = [
         // Menu 2 (15 Dec 2026): "Other branches need" and the Central store are Transfer stock pages.
         'Stock movement' => ['/inventory/branch-replenishment', '/inventory/central-store'],
-        'Purchasing' => ['/inventory/purchase-requests', '/inventory/reorder-suggestions', '/inventory/rfqs', '/inventory/supplier-invoices', '/inventory/supplier-returns', '/inventory/supplier-terms', '/inventory/hand-costs'],
+        'Purchasing' => ['/inventory/purchase-requests', '/inventory/reorder-suggestions', '/inventory/rfqs', '/inventory/purchase-orders', '/inventory/supplier-invoices', '/inventory/suppliers', '/inventory/supplier-returns', '/inventory/supplier-terms', '/inventory/hand-costs'],
         // STK-66b: the SKU list (Masterlist) and Batch holds are Stock tabs, so they light Stock through its own /inventory link.
         'Safety' => ['/inventory/recalls', '/inventory/controlled-register'],
         'Catalogue' => ['/inventory/opening-import', '/catalogue/packages'],

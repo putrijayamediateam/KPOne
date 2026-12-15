@@ -385,10 +385,14 @@ class InventoryOperationsController extends Controller
         return $exception->redirectTo(route($this->returnRoute()));
     }
 
-    /** Menu 2 (15 Dec 2026): an action sent from the Transfer stock page returns there; anything else to the Stock page. */
+    /** Menus 2 and 3 (15 Dec 2026): an action sent from Transfer stock or Purchase orders returns there; anything else to the Stock page. */
     private function returnRoute(): string
     {
-        return request()->input('from') === 'transfers' ? 'inventory.transfers' : 'inventory.index';
+        return match (request()->input('from')) {
+            'transfers' => 'inventory.transfers',
+            'purchase-orders' => 'inventory.purchase-orders',
+            default => 'inventory.index',
+        };
     }
 
     public function receiptPhoto(Request $request, string $photo, ReceiptPhotoService $service): StreamedResponse

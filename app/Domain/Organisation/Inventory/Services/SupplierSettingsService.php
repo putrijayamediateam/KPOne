@@ -21,7 +21,7 @@ final class SupplierSettingsService
     public const PERMISSION = 'catalogue.settings.manage.organisation';
 
     /** STK-49: the fields the update route may change. */
-    public const UPDATABLE = ['payment_terms_days'];
+    public const UPDATABLE = ['payment_terms_days', 'credit_limit_sen'];
 
     public function __construct(
         private TransactionalActorAuthority $authority,
@@ -129,21 +129,34 @@ final class SupplierSettingsService
             'idempotency_key' => ['required', 'uuid'],
             'lock_version' => ['required', 'integer', 'min:1'],
             'fields' => ['required', 'array', 'min:1'],
-            'fields.payment_terms_days' => ['present', 'nullable', 'integer', 'between:0,365'],
+            'fields.payment_terms_days' => ['sometimes', 'nullable', 'integer', 'between:0,365'],
+            // Menu 3 (owner pick C, 15 Dec 2026): the credit limit in sen, up to RM 1,000,000,000; null = not set.
+            'fields.credit_limit_sen' => ['sometimes', 'nullable', 'integer', 'between:0,100000000000'],
         ], [
             'fields.payment_terms_days.integer' => 'Enter whole days from 0 to 365, or leave it blank.',
             'fields.payment_terms_days.between' => 'Enter whole days from 0 to 365, or leave it blank.',
+            'fields.credit_limit_sen.integer' => 'Enter an amount in ringgit, or leave it blank.',
+            'fields.credit_limit_sen.between' => 'Enter an amount from RM 0 to RM 1,000,000,000, or leave it blank.',
         ])->validate();
         if (! is_array($a['fields'] ?? null) || array_diff(array_keys($a['fields']), self::UPDATABLE) !== []) {
-            throw ValidationException::withMessages(['fields' => 'Only the payment terms can be changed here.']);
+            throw ValidationException::withMessages(['fields' => 'Only the payment terms and credit limit can be changed here.']);
         }
-        $terms = $data['fields']['payment_terms_days'] === null ? null : (int) $data['fields']['payment_terms_days'];
-        $hash = hash('sha256', json_encode([$routeSupplier->id, $terms, (int) $data['lock_version'], (int) $data['expected_branch_id']], JSON_THROW_ON_ERROR));
+        $changes = [];
+        foreach (self::UPDATABLE as $field) {
+            if (array_key_exists($field, $data['fields'])) {
+                $changes[$field] = $data['fields'][$field] === null ? null : (int) $data['fields'][$field];
+            }
+        }
+        $hash = hash('sha256', json_encode([$routeSupplier->id, $changes, (int) $data['lock_version'], (int) $data['expected_branch_id']], JSON_THROW_ON_ERROR));
 
-        return DB::transaction(function () use ($actor, $routeSupplier, $data, $terms, $hash): InventorySupplier {
+        return DB::transaction(function () use ($actor, $routeSupplier, $data, $changes, $hash): InventorySupplier {
             [$actor, $branchId] = $this->context($actor, $data['expected_branch_id']);
             if (! $actor->can(SupplierAdministrationService::PERMISSION)) {
                 throw new AuthorizationException('Changing payment terms needs supplier management.');
+            }
+            // A credit limit is a money figure: only someone who may also see cost sets it.
+            if (array_key_exists('credit_limit_sen', $changes) && ! $actor->can(SupplierTermsService::COST_PERMISSION)) {
+                throw new AuthorizationException('Changing a credit limit needs supplier management and cost view.');
             }
             $existing = $this->replay($actor, $branchId, $data['idempotency_key'], 'update', $hash);
             if ($existing !== null) {
@@ -154,11 +167,15 @@ final class SupplierSettingsService
             if ($supplier->lock_version !== (int) $data['lock_version']) {
                 throw ValidationException::withMessages(['supplier' => 'This supplier has changed. Reload before continuing.']);
             }
-            $current = $supplier->getAttribute('payment_terms_days');
-            if (($current === null ? null : (int) $current) !== $terms) {
-                $supplier->forceFill(['payment_terms_days' => $terms, 'lock_version' => $supplier->lock_version + 1])->save();
+            $changed = array_keys(array_filter($changes, function (?int $value, string $field) use ($supplier): bool {
+                $current = $supplier->getAttribute($field);
+
+                return ($current === null ? null : (int) $current) !== $value;
+            }, ARRAY_FILTER_USE_BOTH));
+            if ($changed !== []) {
+                $supplier->forceFill([...array_intersect_key($changes, array_flip($changed)), 'lock_version' => $supplier->lock_version + 1])->save();
                 // Field names only: never the old or new value.
-                $this->audit->record('inventory.supplier.updated', $supplier, ['changed_fields' => ['payment_terms_days'], 'lock_version' => $supplier->lock_version], $actor);
+                $this->audit->record('inventory.supplier.updated', $supplier, ['changed_fields' => $changed, 'lock_version' => $supplier->lock_version], $actor);
             }
             $this->remember($actor, $branchId, $supplier, $data['idempotency_key'], 'update', $hash);
 
