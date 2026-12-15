@@ -13,7 +13,7 @@ use Illuminate\Validation\ValidationException;
 
 class BillingBuilderService
 {
-    public function __construct(private BillingContextService $context, private BillingSourceService $sources, private PriceResolutionService $prices, private BillingNumberGenerator $numbers, private AuditRecorder $audit, private BranchDayGate $gate) {}
+    public function __construct(private BillingContextService $context, private BillingSourceService $sources, private PriceResolutionService $prices, private PackageBilling $packages, private BillingNumberGenerator $numbers, private AuditRecorder $audit, private BranchDayGate $gate) {}
 
     /** @param array<string,mixed> $a */
     public function build(User $actor, Visit $visit, array $a): Invoice
@@ -21,7 +21,7 @@ class BillingBuilderService
         return DB::transaction(function () use ($actor, $visit, $a): Invoice {
             [$actor, $visit, $branch] = $this->context->lock($actor, $visit, $a['expected_branch_id'] ?? null, 'billing.build.branch');
             $source = $this->sources->locked($visit);
-            $lines = $this->prices->price($visit, $source['lines']);
+            $lines = $this->packages->apply($visit, $this->prices->price($visit, $source['lines']));
             $hash = hash('sha256', json_encode([$source['manifest'], $lines], JSON_THROW_ON_ERROR));
             $invoice = Invoice::query()->where('current_visit_guard', $visit->id)->lockForUpdate()->first();
             if ($invoice && $invoice->status !== 'draft') {
@@ -68,7 +68,7 @@ class BillingBuilderService
             [$actor, $visit, $branch] = $this->context->lock($actor, $visit, $a['expected_branch_id'] ?? null, 'billing.finalize.branch');
             $this->gate->guard($branch, null, false, 'invoice'); // BIL-32: finalising belongs to today.
             $source = $this->sources->locked($visit);
-            $lines = $this->prices->price($visit, $source['lines']);
+            $lines = $this->packages->apply($visit, $this->prices->price($visit, $source['lines']));
             $hash = hash('sha256', json_encode([$source['manifest'], $lines], JSON_THROW_ON_ERROR));
             $invoice = Invoice::query()->whereKey($invoice->id)->where('visit_id', $visit->id)->where('organisation_id', $actor->organisation_id)->lockForUpdate()->firstOrFail();
             if ($invoice->status !== 'draft' || $invoice->lock_version !== filter_var($a['lock_version'] ?? null, FILTER_VALIDATE_INT) || $invoice->source_stale || $invoice->source_hash !== $hash || $invoice->current_visit_guard !== $visit->id) {

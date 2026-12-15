@@ -291,7 +291,14 @@ const tiles = computed(() =>
                             data-testid="invoice-line"
                         >
                             <div class="min-w-0">
-                                <div class="font-medium break-words">
+                                <div
+                                    class="break-words"
+                                    :class="
+                                        line.inPackage
+                                            ? 'pl-6 font-normal'
+                                            : 'font-medium'
+                                    "
+                                >
                                     {{ line.name }}
                                 </div>
                                 <div class="mt-1 text-xs text-muted-foreground">

@@ -215,7 +215,10 @@ const addressLines = computed(() =>
                                 :key="index"
                                 class="border-b"
                             >
-                                <td class="py-2 break-words">
+                                <td
+                                    class="py-2 break-words"
+                                    :class="{ 'pl-4': line.inPackage }"
+                                >
                                     {{ line.name }}
                                 </td>
                                 <td>{{ line.quantity }} {{ line.unit }}</td>
