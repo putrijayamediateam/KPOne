@@ -15,6 +15,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageHeader } from '@/components/ui/page-header';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { StatusBadge } from '@/components/ui/status';
@@ -248,8 +249,12 @@ const recordCount = () =>
 const returning = ref<Closing | null>(null);
 const returnReasons = reactive<Record<string, string>>({});
 const busy = reactive<Record<string, boolean>>({});
+// UI-P0-1: approving locks the day, so it is confirmed first; one key per attempt, so a retry is not a second decision.
+const approving = ref<Closing | null>(null);
+const decisionKeys = reactive<Record<string, string>>({});
 const decide = (closing: Closing, decision: 'approved' | 'returned') => {
     busy[closing.publicId] = true;
+    decisionKeys[closing.publicId] ??= crypto.randomUUID();
     router.post(
         `/cash-closings/${closing.publicId}/${decision}`,
         {
@@ -259,13 +264,15 @@ const decide = (closing: Closing, decision: 'approved' | 'returned') => {
                 decision === 'returned'
                     ? (returnReasons[closing.publicId] ?? '').trim() || null
                     : null,
-            idempotency_key: crypto.randomUUID(),
+            idempotency_key: decisionKeys[closing.publicId],
         },
         {
             preserveScroll: true,
             preserveState: true,
             onSuccess: () => {
+                delete decisionKeys[closing.publicId];
                 returning.value = null;
+                approving.value = null;
             },
             onFinish: () => {
                 busy[closing.publicId] = false;
@@ -573,8 +580,8 @@ const helpTips = [
                                     busy[closing.publicId] ||
                                     !closing.canApproveNow
                                 "
-                                @click="decide(closing, 'approved')"
-                                >Approve closing</Button
+                                @click="approving = closing"
+                                >Approve closing…</Button
                             >
                         </div>
                         <p
@@ -845,6 +852,18 @@ const helpTips = [
             </DialogContent>
         </Dialog>
 
+        <OperationalConfirmDialog
+            :open="approving !== null"
+            :title="`Approve the cash closing for ${dayLabel(day.businessDate)}?`"
+            :description="`Counted ${myr(approving?.countedCashSen ?? 0)} against ${myr(approving?.expectedCashSen ?? 0)} expected. Approving locks the day: its bills and receipts can no longer be changed or voided, only refunded.`"
+            confirm-label="Approve and lock the day"
+            processing-label="Approving…"
+            :processing="
+                approving !== null && busy[approving.publicId] === true
+            "
+            @update:open="(open) => !open && (approving = null)"
+            @confirm="approving && decide(approving, 'approved')"
+        />
         <Dialog
             :open="returning !== null"
             @update:open="(value) => !value && (returning = null)"

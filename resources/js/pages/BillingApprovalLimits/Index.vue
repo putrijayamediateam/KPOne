@@ -6,6 +6,7 @@ import MoneySetupTabs from '@/components/billing/MoneySetupTabs.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageHeader } from '@/components/ui/page-header';
 import { openRow } from '@/composables/useRowLink';
 import { myr } from '@/types/billing';
@@ -96,6 +97,12 @@ const limitEcho = (value: string | number | undefined): string => {
 const isBlank = (row: ApproverRow, capability: 'panel' | 'deferment') =>
     String(formValues[keyOf(row.id, capability)] ?? '').trim() === '';
 
+// UI-P0-1: one limit change at a time (no double save), and Clear is confirmed with the person and amount named.
+const saving = ref(false);
+const clearing = ref<{
+    row: ApproverRow;
+    capability: 'panel' | 'deferment';
+} | null>(null);
 const saveLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
     const key = keyOf(row.id, capability);
 
@@ -103,6 +110,11 @@ const saveLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
         return;
     }
 
+    if (saving.value) {
+        return;
+    }
+
+    saving.value = true;
     fieldErrors[key] = undefined;
     router.post(
         '/billing-approval-limits',
@@ -121,12 +133,19 @@ const saveLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
                     errors.capability ??
                     errors.expected_branch_id;
             },
+            onFinish: () => (saving.value = false),
         },
     );
 };
 
-const clearLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
+const clearLimit = () => {
+    if (!clearing.value || saving.value) {
+        return;
+    }
+
+    const { row, capability } = clearing.value;
     const key = keyOf(row.id, capability);
+    saving.value = true;
     fieldErrors[key] = undefined;
     router.post(
         '/billing-approval-limits/clear',
@@ -142,6 +161,10 @@ const clearLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
                     errors.user_id ??
                     errors.capability ??
                     errors.expected_branch_id;
+            },
+            onFinish: () => {
+                saving.value = false;
+                clearing.value = null;
             },
         },
     );
@@ -404,9 +427,12 @@ const clearLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
                                     variant="outline"
                                     class="max-lg:min-h-11"
                                     :disabled="
+                                        saving ||
                                         currentLimit(row, 'panel') === null
                                     "
-                                    @click="clearLimit(row, 'panel')"
+                                    @click="
+                                        clearing = { row, capability: 'panel' }
+                                    "
                                 >
                                     Clear limit
                                 </Button>
@@ -482,9 +508,15 @@ const clearLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
                                     variant="outline"
                                     class="max-lg:min-h-11"
                                     :disabled="
+                                        saving ||
                                         currentLimit(row, 'deferment') === null
                                     "
-                                    @click="clearLimit(row, 'deferment')"
+                                    @click="
+                                        clearing = {
+                                            row,
+                                            capability: 'deferment',
+                                        }
+                                    "
                                 >
                                     Clear limit
                                 </Button>
@@ -527,5 +559,16 @@ const clearLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
                 </template>
             </aside>
         </div>
+        <OperationalConfirmDialog
+            :open="clearing !== null"
+            :title="`Clear ${clearing?.row.name ?? ''}'s ${clearing?.capability === 'panel' ? 'Panel' : 'Pay later'} approval limit of ${myr(clearing ? (currentLimit(clearing.row, clearing.capability) ?? 0) : 0)}?`"
+            description="The limit is removed for this approver at this branch. You can set a new one at any time."
+            confirm-label="Clear limit"
+            processing-label="Clearing…"
+            :processing="saving"
+            destructive
+            @update:open="(open) => !open && (clearing = null)"
+            @confirm="clearLimit"
+        />
     </main>
 </template>

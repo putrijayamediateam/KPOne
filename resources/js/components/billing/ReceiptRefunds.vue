@@ -3,6 +3,7 @@ import { router, usePage } from '@inertiajs/vue3';
 import { computed, reactive, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import type { RefundsContext } from '@/types/billing';
 import { myr, toSen } from '@/types/billing';
 
@@ -61,6 +62,7 @@ const send = (
     receipt: string,
     url: string,
     data: Record<string, unknown>,
+    after?: () => void,
 ) => {
     busy[id] = true;
     lastSent.value = receipt;
@@ -76,6 +78,7 @@ const send = (
             preserveState: true,
             onSuccess: () => {
                 delete forms[id];
+                after?.();
             },
             onFinish: () => {
                 busy[id] = false;
@@ -92,16 +95,38 @@ const record = (receipt: string, afterCompletion: boolean) => {
         idempotency_key: f.key,
     });
 };
-const decide = (
-    receipt: string,
-    refund: string,
-    decision: 'approved' | 'rejected',
-) =>
-    send(refund, receipt, `${props.base}/refunds/${refund}/${decision}`, {
-        reason_code:
-            decision === 'rejected' ? rejectReason[refund] || null : null,
-        idempotency_key: crypto.randomUUID(),
-    });
+// UI-P0-1: a refund decision is final, so it is confirmed first; one key per attempt, so a retry is not a second decision.
+type Pending = {
+    receipt: string;
+    refund: string;
+    receiptNumber: string;
+    amountSen: number;
+    decision: 'approved' | 'rejected';
+};
+const pending = ref<Pending | null>(null);
+const decisionKeys = reactive<Record<string, string>>({});
+const decide = () => {
+    if (!pending.value) {
+        return;
+    }
+
+    const { receipt, refund, decision } = pending.value;
+    decisionKeys[refund] ??= crypto.randomUUID();
+    send(
+        refund,
+        receipt,
+        `${props.base}/refunds/${refund}/${decision}`,
+        {
+            reason_code:
+                decision === 'rejected' ? rejectReason[refund] || null : null,
+            idempotency_key: decisionKeys[refund],
+        },
+        () => {
+            delete decisionKeys[refund];
+            pending.value = null;
+        },
+    );
+};
 </script>
 
 <template>
@@ -231,11 +256,13 @@ const decide = (
                             !rejectReason[refund.publicId]
                         "
                         @click="
-                            decide(
-                                receipt.publicId,
-                                refund.publicId,
-                                'rejected',
-                            )
+                            pending = {
+                                receipt: receipt.publicId,
+                                refund: refund.publicId,
+                                receiptNumber: receipt.number,
+                                amountSen: refund.amountSen,
+                                decision: 'rejected',
+                            }
                         "
                         >Reject</Button
                     >
@@ -246,11 +273,13 @@ const decide = (
                         :aria-label="`Approve refund of ${myr(refund.amountSen)}`"
                         :disabled="busy[refund.publicId]"
                         @click="
-                            decide(
-                                receipt.publicId,
-                                refund.publicId,
-                                'approved',
-                            )
+                            pending = {
+                                receipt: receipt.publicId,
+                                refund: refund.publicId,
+                                receiptNumber: receipt.number,
+                                amountSen: refund.amountSen,
+                                decision: 'approved',
+                            }
                         "
                         >Approve refund</Button
                     >
@@ -344,5 +373,32 @@ const decide = (
                 >
             </form>
         </article>
+        <OperationalConfirmDialog
+            :open="pending !== null"
+            :title="
+                pending?.decision === 'approved'
+                    ? `Approve refund of ${myr(pending.amountSen)} on receipt ${pending.receiptNumber}?`
+                    : `Reject refund of ${myr(pending?.amountSen ?? 0)} on receipt ${pending?.receiptNumber ?? ''}?`
+            "
+            :description="
+                pending?.decision === 'approved'
+                    ? 'The refund is final once approved and cannot be undone.'
+                    : 'The refund is closed as rejected and cannot be approved later.'
+            "
+            :confirm-label="
+                pending?.decision === 'approved'
+                    ? 'Approve refund'
+                    : 'Reject refund'
+            "
+            :processing="pending !== null && busy[pending.refund] === true"
+            :error="
+                pending !== null && lastSent === pending.receipt
+                    ? (errorMessage ?? '')
+                    : ''
+            "
+            :destructive="pending?.decision === 'rejected'"
+            @update:open="(open) => !open && (pending = null)"
+            @confirm="decide"
+        />
     </section>
 </template>

@@ -3,6 +3,7 @@ import { router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { LoadingState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
 import { OperationalTable } from '@/components/ui/table';
@@ -254,14 +255,20 @@ const chooseColumn = (key: string, value: string) => {
         replace: true,
     });
 };
+// UI-P0-1: removing the statement is confirmed and guarded against a double click.
+const confirmingRemove = ref(false);
+const removing = ref(false);
 const removeFile = () => {
-    if (!props.statement) {
+    if (!props.statement || removing.value) {
         return;
     }
 
+    removing.value = true;
     router.delete(`/panel-remittances/statements/${props.statement.publicId}`, {
         data: { expected_branch_id: props.branchId, panel: props.panel },
         preserveScroll: true,
+        onSuccess: () => (confirmingRemove.value = false),
+        onFinish: () => (removing.value = false),
     });
 };
 const useTicked = () =>
@@ -670,14 +677,25 @@ const useTicked = () =>
                     </Button>
                     <Button
                         type="button"
-                        variant="outline"
+                        variant="ghost"
                         size="sm"
-                        class="max-sm:min-h-11"
-                        @click="removeFile"
+                        class="text-destructive max-sm:min-h-11 sm:ml-auto"
+                        :disabled="removing"
+                        @click="confirmingRemove = true"
                     >
                         Remove file
                     </Button>
                 </div>
+                <OperationalConfirmDialog
+                    v-model:open="confirmingRemove"
+                    :title="`Remove the statement uploaded ${statement?.uploadedDate ?? ''}?`"
+                    :description="`Its ${statement?.rowCount ?? 0} rows and their matches are removed from this page. Payments already recorded are not changed. To use it again, upload the file again.`"
+                    confirm-label="Remove statement"
+                    processing-label="Removing…"
+                    :processing="removing"
+                    destructive
+                    @confirm="removeFile"
+                />
             </template>
         </div>
     </section>
