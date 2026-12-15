@@ -362,6 +362,22 @@ final class MedicineSalesReportTest extends VisitTestCase
         }
     }
 
+    public function test_a_medicine_sold_in_a_package_counts_at_its_share_and_is_marked(): void
+    {
+        // PKG-4c: the line stays at RM 0.00 on the bill; the report reads its share of the package price instead.
+        $f = $this->sold(150);
+        $package = DB::table('catalogue_packages')->insertGetId(['public_id' => (string) Str::uuid(), 'organisation_id' => $f['ca']->organisation_id, 'code' => 'PKG-MS',
+            'display_name' => 'Synthetic medicine package', 'created_by_user_id' => $f['ca']->id, 'updated_by_user_id' => $f['ca']->id, 'created_at' => now(), 'updated_at' => now()]);
+        // The bill's own package line is outside this report; the deferred bill check never runs inside the test.
+        DB::table('invoice_lines')->where('line_type', 'medicine')->update(['unit_price_sen' => 0, 'line_total_sen' => 0, 'catalogue_package_id' => $package, 'package_share_sen' => 250]);
+
+        $viewer = $this->actor('director');
+        $this->selectBranch($viewer, $f['visit']->branch);
+        $report = $this->get(route('inventory.medicine-sales'))->assertOk()->viewData('page')['props']['report'];
+        $this->assertSame([250, 1, 0], [$report['rows'][0]['salesSen'], $report['rows'][0]['packageLines'], $report['rows'][0]['freeLines']]);
+        $this->assertSame(1, $report['summary']['packageLines']);
+    }
+
     public function test_sales_by_panel_lists_each_panel_company_for_last_month_against_the_month_before(): void
     {
         // Owner, 15 Dec 2026. Two Panels last month; one of them also the month before (CLOCK rule: travel first).
