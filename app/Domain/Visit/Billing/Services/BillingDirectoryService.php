@@ -15,6 +15,7 @@ use App\Domain\Visit\Billing\Models\PatientReceivable;
 use App\Domain\Visit\Billing\Models\Payment;
 use App\Domain\Visit\Billing\Models\PaymentAllocation;
 use App\Domain\Visit\Billing\Models\PaymentMethod;
+use App\Domain\Visit\Billing\PanelMedicines\PanelMedicineWarnings;
 use App\Domain\Visit\Models\Panel;
 use App\Domain\Visit\Models\Visit;
 use App\Domain\Visit\Services\VisitDirectoryService;
@@ -89,6 +90,10 @@ class BillingDirectoryService
                 'panel' => ($actor->can('coverage.propose.branch') || $actor->can('coverage.approve.branch')) ? $proposal(CoverageAllocation::class) : null,
                 // PNL-26b: the Panel's limit per visit warns only (never blocks); the invoice total is at Panel prices.
                 'panelVisitLimit' => ! $printing && $invoice && ($actor->can('coverage.propose.branch') || $actor->can('coverage.approve.branch')) ? app(PanelVisitLimit::class)->forInvoiceTotal($visit, (int) $state['total']) : null,
+                // PNL-MED-3: the draft bill's medicines against the Panel's medicine list, before Confirm bill. Warns only.
+                'panelMedicineWarnings' => ! $printing && $invoice && $invoice->status === 'draft' && ($actor->can('billing.view.branch') || $actor->can('billing.lines.view.branch'))
+                    ? app(PanelMedicineWarnings::class)->forDraftInvoice($visit, (int) $invoice->id)
+                    : [],
                 'panelShortfall' => ! $printing && $invoice && ($actor->can('coverage.propose.branch') || $actor->can('coverage.approve.branch')) ? PanelShortfall::forInvoice($invoice) : null,
                 // PCA-2: Panel share as original + confirmed adjustments, beside the amount claimed; actions only with the adjustment permissions.
                 'panelAdjustment' => ! $printing && $invoice ? PanelAdjustmentView::forInvoice($actor, $invoice, $branch, 'billing') : null,
