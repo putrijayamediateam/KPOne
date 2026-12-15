@@ -8,6 +8,7 @@ import { formatInventoryReason } from '@/lib/inventory-picker';
 import { formatDate } from '@/lib/presentation';
 import { boxLotHint } from '@/lib/receiving-gs1';
 import type { Gs1Read, ScannedSku } from '@/lib/scan';
+import { trimQuantity } from '@/lib/supplier-terms';
 import type { InventoryDocument } from '@/types/inventory-operations';
 const props = defineProps<{
     row: InventoryDocument;
@@ -15,6 +16,9 @@ const props = defineProps<{
     nonce: string;
 }>();
 const problemOpen = ref(false);
+// One look for every box here, the same as the house Input and the quick receipt beside it.
+const field =
+    'h-9 w-full min-w-0 rounded-full border border-input bg-field-fill px-3 text-sm text-foreground max-lg:h-11 dark:bg-field-fill/30';
 const lot = () => ({
     batch_number: '',
     expiry_date: '',
@@ -207,40 +211,20 @@ watch(
             </button>
         </div>
         <ul
-            class="mb-3 flex flex-col gap-1 rounded-[18px] bg-card p-3 text-[13px] text-muted-foreground"
+            class="mb-3 list-disc space-y-0.5 pl-5 text-[12.5px] text-muted-foreground"
             data-testid="receiving-rules"
         >
-            <li class="flex gap-2">
-                <span aria-hidden="true" class="text-success">✓</span
-                ><span>{{
-                    'A real future expiry and delivery reference are required.'
-                }}</span>
+            <li>
+                Count in the stock unit (tablet, capsule), not boxes. A real
+                future expiry is needed for each lot.
             </li>
-            <li class="flex gap-2">
-                <span aria-hidden="true" class="text-success">✓</span
-                ><span>{{
-                    'Enter SKU base stock units, never purchase packs; identity factor 1.000.'
-                }}</span>
+            <li>
+                A lot held back or sent back needs a different person to approve
+                it before it is posted.
             </li>
-            <li class="flex gap-2">
-                <span aria-hidden="true" class="text-success">✓</span
-                ><span>{{ 'Maximum 100 lots per receipt.' }}</span>
-            </li>
-            <li class="flex gap-2">
-                <span aria-hidden="true" class="text-success">✓</span
-                ><span>{{
-                    'Exceptions need a different approver before posting.'
-                }}</span>
-            </li>
-            <li class="flex gap-2">
-                <span aria-hidden="true" class="text-success">✓</span
-                ><span>{{
-                    'Quarantine holds the whole batch at this branch, including any earlier balance.'
-                }}</span>
-            </li>
-            <li class="flex gap-2">
-                <span aria-hidden="true" class="text-success">✓</span
-                ><span>{{ 'Nothing here releases a hold.' }}</span>
+            <li>
+                Holding back a lot holds the whole batch at this branch. Only
+                Batch holds releases it.
             </li>
         </ul>
         <ScanInput
@@ -249,13 +233,13 @@ watch(
             :accept="onOrder"
             @found="highlight"
         />
-        <form class="space-y-4" @submit.prevent="submit(false)">
-            <label class="grid gap-2 text-[13px] font-medium"
+        <form class="mt-4 space-y-4" @submit.prevent="submit(false)">
+            <label class="grid min-w-0 gap-1 text-xs font-medium"
                 >Delivery note or supplier invoice reference<input
                     v-model="form.delivery_reference"
                     maxlength="120"
                     required
-                    class="h-11 min-w-0 rounded-[10px] border border-input bg-field-fill px-3 text-foreground"
+                    :class="field"
             /></label>
             <ReceiptPhotoPicker
                 v-model="photos"
@@ -266,20 +250,36 @@ watch(
                 v-for="(line, index) in form.lines"
                 :id="`receiving-line-${line.line_public_id}`"
                 :key="line.line_public_id"
-                class="min-w-0 space-y-3 rounded-[18px] bg-card p-3.5 shadow-card ring-1 ring-foreground/[0.04]"
+                class="min-w-0 space-y-3 rounded-[18px] bg-card p-3.5 ring-1 ring-border"
                 :class="{
                     'border-2 border-primary':
                         scannedLine === line.line_public_id,
                 }"
             >
-                <legend class="max-w-full px-1 font-medium wrap-anywhere">
-                    {{ row.lines[index].sku }}
+                <!-- float-left keeps the heading inside the card instead of on its top border -->
+                <legend class="float-left mb-1 w-full min-w-0 wrap-anywhere">
+                    <span class="text-sm font-semibold">{{
+                        row.lines[index].item ?? row.lines[index].sku
+                    }}</span>
                     <span
                         v-if="scannedLine === line.line_public_id"
                         class="ml-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium whitespace-nowrap"
                         >Scanned</span
                     >
+                    <span
+                        class="block text-[12.5px] font-normal text-muted-foreground"
+                        ><template v-if="row.lines[index].item"
+                            >{{ row.lines[index].sku }} · </template
+                        >Still to come
+                        {{
+                            trimQuantity(
+                                row.lines[index].outstandingQuantity ?? '0',
+                            )
+                        }}
+                        {{ row.lines[index].stockUnit }}</span
+                    >
                 </legend>
+                <div class="clear-both" aria-hidden="true" />
                 <!-- STK-26: present for the whole time the line is the scanned one, so a change of text is announced. -->
                 <p
                     v-if="scannedLine === line.line_public_id"
@@ -294,7 +294,8 @@ watch(
                 >
                     {{ boxHint?.message ?? '' }}
                 </p>
-                <label class="flex min-h-11 items-center gap-2"
+                <label
+                    class="clear-both flex min-h-11 items-center gap-2 text-sm"
                     ><input
                         v-model="line.included"
                         type="checkbox"
@@ -302,14 +303,14 @@ watch(
                     />Include this order line</label
                 >
                 <template v-if="line.included">
-                    <label class="grid gap-2 text-[13px] font-medium"
+                    <label class="grid min-w-0 gap-1 text-xs font-medium"
                         >Physical quantity counted ({{
                             row.lines[index].stockUnit
                         }})<input
                             v-model="line.physical_quantity"
                             inputmode="decimal"
                             required
-                            class="h-11 min-w-0 rounded-[10px] border border-input bg-field-fill px-3 text-foreground"
+                            :class="field"
                     /></label>
                     <label class="flex min-h-11 items-center gap-2 text-sm"
                         ><input
@@ -321,60 +322,48 @@ watch(
                     <div
                         v-for="(entry, number) in line.lots"
                         :key="number"
-                        class="grid min-w-0 gap-2.5 rounded-[18px] bg-card-quiet p-3 sm:grid-cols-2 2xl:grid-cols-3"
+                        class="grid min-w-0 grid-cols-2 items-start gap-2.5 rounded-[18px] bg-card-quiet p-3 [&>div]:col-span-full"
                     >
-                        <p
-                            class="text-[12.5px] font-semibold text-muted-foreground sm:col-span-2 2xl:col-span-3"
+                        <div
+                            class="col-span-full flex items-center justify-between gap-2"
                         >
-                            Lot {{ number + 1 }}
-                        </p>
-                        <label class="grid gap-2 text-[13px] font-medium"
+                            <p
+                                class="text-[12.5px] font-semibold text-muted-foreground"
+                            >
+                                Lot {{ number + 1 }}
+                            </p>
+                            <button
+                                v-if="line.lots.length > 1"
+                                type="button"
+                                class="inline-flex min-h-11 items-center px-2 text-[12.5px] font-medium text-destructive hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                                @click="line.lots.splice(number, 1)"
+                            >
+                                Remove lot
+                            </button>
+                        </div>
+                        <label class="grid min-w-0 gap-1 text-xs font-medium"
                             >Batch number<input
                                 v-model="entry.batch_number"
                                 maxlength="100"
                                 required
-                                class="h-11 min-w-0 rounded-[10px] border border-input bg-field-fill px-3 text-foreground"
+                                :class="field"
                         /></label>
-                        <label class="grid gap-2 text-[13px] font-medium"
+                        <label class="grid min-w-0 gap-1 text-xs font-medium"
                             >Real expiry date<DateField
                                 v-model="entry.expiry_date"
                                 required
                         /></label>
-                        <label class="grid gap-2 text-[13px] font-medium"
+                        <label class="grid min-w-0 gap-1 text-xs font-medium"
                             >Lot quantity<input
                                 v-model="entry.quantity"
                                 inputmode="decimal"
                                 required
-                                class="h-11 min-w-0 rounded-[10px] border border-input bg-field-fill px-3 text-foreground"
+                                :class="field"
                         /></label>
-                        <div
-                            v-if="entry.outcome !== 'rejected'"
-                            class="grid min-w-0 gap-1"
-                        >
-                            <label class="grid gap-1 text-sm"
-                                >Total paid for this lot (RM, optional)<input
-                                    v-model="entry.cost_total_rm"
-                                    type="number"
-                                    inputmode="decimal"
-                                    min="0"
-                                    step="0.01"
-                                    placeholder="0.00"
-                                    :aria-label="`${row.lines[index].sku} lot ${number + 1} total paid RM`"
-                                    :aria-describedby="`${row.publicId}-${index}-${number}-lot-cost-help`"
-                                    class="h-11 min-w-0 rounded-[10px] border border-input bg-field-fill px-3 text-foreground"
-                            /></label>
-                            <p
-                                :id="`${row.publicId}-${index}-${number}-lot-cost-help`"
-                                class="text-[12.5px] text-muted-foreground"
-                            >
-                                From the supplier invoice. Leave blank to use
-                                the order's estimate.
-                            </p>
-                        </div>
-                        <label class="grid gap-2 text-[13px] font-medium"
+                        <label class="grid min-w-0 gap-1 text-xs font-medium"
                             >Outcome<select
                                 v-model="entry.outcome"
-                                class="h-11 min-w-0 rounded-[10px] border border-input bg-field-fill px-3 text-foreground"
+                                :class="field"
                                 @change="entry.reason = null"
                             >
                                 <option value="accepted">Accepted</option>
@@ -384,11 +373,11 @@ watch(
                         >
                         <label
                             v-if="entry.outcome !== 'accepted'"
-                            class="grid gap-2 text-[13px] font-medium"
+                            class="col-span-full grid min-w-0 gap-1 text-xs font-medium"
                             >Controlled reason<select
                                 v-model="entry.reason"
                                 required
-                                class="h-11 min-w-0 rounded-[10px] border border-input bg-field-fill px-3 text-foreground"
+                                :class="field"
                             >
                                 <option :value="null" disabled>
                                     Choose a reason
@@ -402,18 +391,35 @@ watch(
                                 </option>
                             </select></label
                         >
-                        <button
-                            type="button"
-                            class="inline-flex min-h-11 items-center justify-center self-end rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
-                            :disabled="line.lots.length === 1"
-                            @click="line.lots.splice(number, 1)"
+                        <div
+                            v-if="entry.outcome !== 'rejected'"
+                            class="grid min-w-0 gap-1"
                         >
-                            Remove lot
-                        </button>
+                            <label
+                                class="grid min-w-0 gap-1 text-xs font-medium"
+                                >Total paid for this lot (RM, optional)<input
+                                    v-model="entry.cost_total_rm"
+                                    type="number"
+                                    inputmode="decimal"
+                                    min="0"
+                                    step="0.01"
+                                    placeholder="0.00"
+                                    :aria-label="`${row.lines[index].sku} lot ${number + 1} total paid RM`"
+                                    :aria-describedby="`${row.publicId}-${index}-${number}-lot-cost-help`"
+                                    :class="field"
+                            /></label>
+                            <p
+                                :id="`${row.publicId}-${index}-${number}-lot-cost-help`"
+                                class="text-[12.5px] text-muted-foreground"
+                            >
+                                From the supplier invoice. Leave blank to use
+                                the order's estimate.
+                            </p>
+                        </div>
                     </div>
                     <button
                         type="button"
-                        class="inline-flex min-h-11 w-full items-center justify-center rounded-[10px] border border-dashed border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
+                        class="inline-flex min-h-11 w-full items-center justify-center rounded-full border border-dashed border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
                         :disabled="line.lots.length >= 20"
                         @click="line.lots.push(lot())"
                     >
