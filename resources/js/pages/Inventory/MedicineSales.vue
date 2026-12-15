@@ -33,6 +33,8 @@ type Row = {
     belowLines: number;
     shortfallSen: number;
     freeLines: number;
+    // PKG-4c: lines sold inside a package, counted at their share of the package price.
+    packageLines: number;
 };
 type Report = {
     banner: string;
@@ -51,6 +53,7 @@ type Report = {
         incompleteMedicines: number;
         belowLines: number;
         freeLines: number;
+        packageLines: number;
         lineCount: number;
     };
     rows: Row[];
@@ -143,6 +146,7 @@ const chosen = computed(
 const countCards = computed(() => [
     { label: 'Lines below cost', value: String(s.value.belowLines) },
     { label: 'Free lines', value: String(s.value.freeLines) },
+    { label: 'Sold in packages', value: String(s.value.packageLines) },
 ]);
 </script>
 
@@ -431,6 +435,12 @@ const countCards = computed(() => [
                                         {{ row.medicine }}
                                     </button>
                                     <span
+                                        v-if="row.packageLines > 0"
+                                        class="ml-1.5 rounded-full bg-primary/10 px-2 py-px text-[11.5px] font-medium text-primary"
+                                        data-testid="sales-package-pill"
+                                        >Package</span
+                                    >
+                                    <span
                                         v-if="row.code"
                                         class="block font-mono text-xs text-muted-foreground"
                                         >{{ unbroken(row.code) }}</span
@@ -693,6 +703,14 @@ const countCards = computed(() => [
                             {{ money(chosen.shortfallSen) }}</template
                         >
                         · Free lines: {{ count(chosen.freeLines) }}
+                    </p>
+                    <p
+                        v-if="chosen.packageLines > 0"
+                        class="rounded-xl bg-primary/10 px-3 py-2 text-[12.5px] text-primary"
+                        data-testid="sales-package-note"
+                    >
+                        {{ count(chosen.packageLines) }} sold in a package,
+                        counted at their share of the package price.
                     </p>
                 </section>
                 <section
