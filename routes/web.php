@@ -1362,6 +1362,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('dispensary/{dispensaryCase}/medicines/search', [DispensaryController::class, 'searchMedicines'])
             ->whereUuid('dispensaryCase')->middleware(['permission:dispensary.update.branch', 'throttle:60,1'])->name('dispensary.medicines.search');
         // DSP-12: find the medicine mapped to a scanned SKU for the Add a medicine picker (read only).
+        Route::post('dispensary/{dispensaryCase}/panel-medicine-warnings', [DispensaryController::class, 'panelMedicineWarnings'])
+            ->whereUuid('dispensaryCase')->middleware(['permission:dispensary.update.branch', 'throttle:120,1'])->name('dispensary.panel-medicine-warnings');
         Route::post('dispensary/{dispensaryCase}/medicines/by-sku', [DispensaryController::class, 'medicinesForSku'])
             ->whereUuid('dispensaryCase')->middleware(['permission:dispensary.update.branch', 'throttle:60,1'])->name('dispensary.medicines.by-sku');
         Route::post('dispensary/{dispensaryCase}/services', [DispensaryController::class, 'addService'])
@@ -1580,6 +1582,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('visits/{visit}/encounter/treatment-plan/catalogue/medicines/search', [TreatmentPlanCatalogueController::class, 'medicines'])
             ->middleware(['permission:treatment_plans.view.own', 'throttle:60,1'])
             ->name('encounters.treatment-plan.catalogue.medicines');
+        Route::post('visits/{visit}/encounter/treatment-plan/panel-medicine-warnings', [TreatmentPlanCatalogueController::class, 'panelMedicineWarnings'])
+            ->middleware(['permission:treatment_plans.view.own', 'throttle:120,1'])
+            ->name('encounters.treatment-plan.panel-medicine-warnings');
         Route::post('visits/{visit}/encounter/treatment-plan/catalogue/services/search', [TreatmentPlanCatalogueController::class, 'services'])
             ->middleware(['permission:treatment_plans.view.own', 'throttle:60,1'])
             ->name('encounters.treatment-plan.catalogue.services');
