@@ -138,6 +138,11 @@ Source of truth: `app/Domain/Access/PermissionCatalogue.php`. Key ones:
 | STK-48 | Requests for quotation before the purchase order (`/inventory/rfqs`): one RFQ per supplier in a quote round, A4 print without prices (KPOne sends nothing), quotes recorded as append-only versions, comparison per stock unit, choose with a reason when not the cheapest, convert the chosen quote into a draft purchase order with the quoted estimates (migration `2026_12_03_100300`). Every action uses `inventory.purchase_orders.create.organisation`; prices need `inventory.cost.view.organisation`. Ported from `feature/stk-48-rfq` onto `main` | #1649 |
 | STK-49 | Supplier payment terms (days) on the Suppliers settings page, frozen on each supplier bill with its due date; a Due line and an Unpaid / Overdue / Paid filter; Finance records "Paid in Bukku" and may undo a wrong tick with a reason (both kept). KPOne pays nothing. Migration `2026_12_03_100400`. No new permission | #1650 |
 | STK-46 | Costs to fill in (`/inventory/hand-costs`): a Finance Officer or Store Admin types the total paid for a receipt or opening with a missing or estimated cost; another Finance Officer, Store Admin or the Director accepts or rejects it; an accepted cost replays the weighted average from that entry with a "Changed on" note on Stock value and the journal CSV. Append-only evidence with guards (migrations `2026_12_03_100500`, `2026_12_03_100600`). Ported from `feature/stk-46-ui-publication` onto `main` | #1651 |
+| STK-62a | Delivery note numbers match ignoring case, spaces and punctuation, and one note may be used once per purchase order of that supplier (one note covering two orders). The typed number is kept; PostgreSQL computes the matching key and guards it. Migration `2026_12_11_100100`. No new permission. Design note `STK-62-DESIGN.md` (also plans STK-62b, delivery photos) | #1667 |
+| STK-62b | Delivery order photos are required when receiving against a purchase order: 1 to 10 JPG or PNG photos up to 5 MB, checked by content, stored privately and append-only (`inventory_receipt_photos`). Shown as "Photos (n)" on the receipt list and the supplier invoice to receivers at the branch, the Finance Officer, the Account Assistant and the Director; each view is audited. No new permission. Migration `2026_12_11_100200`. Design note `STK-62-DESIGN.md`. | this PR |
+| STK-63 | Holding limit: 90 days of stock at the 90-day pace on Stock health ("Too much on hand", replacing 180 days) and a warning chip on Reorder suggestions when an order would hold more; nothing is cut or blocked. No migration, no new permission. |
+| STK-64 | Hold the bill: the Finance Officer holds an unpaid matched or accepted supplier bill with a reason (short delivery, wrong price, damaged goods, waiting for a credit note, other with a note) while a claim with the supplier is open. A held bill is off the Unpaid and Overdue lists, shows "On hold" and cannot be marked paid until released; holds are append-only (`inventory_supplier_invoice_holds`, guarded in PostgreSQL), the note is encrypted and never audited. Migration `2026_12_14_100100`. No new permission (the Paid in Bukku permission) | #1680 |
+| STK-65a | The supplier's own invoice name on its supplier price list row (optional, up to 120 characters, plain text, trimmed with single spaces, kept in the row's history; the audit names the field, never the value). Within one supplier a name points to one active row, ignoring case and spacing (service check and PostgreSQL index). The price list shows it under the supplier and finds rows by it; the supplier invoice record form shows "On the invoice as ..." under each order line. Migration `2026_12_14_100200`. No new permission (the supplier permission) | this PR |
 
 **1 Dec 2026 update (coordinator docs refresh).** Merged since the CL2-STOCK notes: Clean Look stage 3 stock pages (the CL3-STOCK PRs from #1327 to #1488); the 1:1 demo port: stock B screens and forms (#1528, #1544), Stock health and Stock other branches need (#1537), stock safety pages (#1550), Inventory hub (#1552), Stock count sheet (#1560), Fast moving and Slow moving labels (#1567), Supplier invoices at 1366 px (#1576), Purchase orders with the owner's approval sentence (#1604), Receiving (#1605), Treatment usage (#1606), one search-as-you-type picker (#1607), SKUs (#1609), Write-off cards (#1613), New purchase order dialog (#1614), Pilot readiness (#1615), Transfers (#1618) and Stock value and cost (#1619). **Owner decisions:** the two receipt forms both stay, headed "Quick receipt" and "Split lots and exceptions" (28 Nov); purchase order approval stays with the Director and the Finance Officer (27 Nov); Fast moving and Slow moving reuse the cycle-count ABC classes over 90 days (30 Nov); the picker keeps its 25-result limit (30 Nov); the clinic's real inventory and prices may go on kpjaya.com for the Puchong test (25 Nov, written exception; patients stay fictional). The roles review of 30 Nov: the Branch Manager gets `inventory.variances.approve.branch` and the controlled register view; the CA Supervisor loses organisation-wide master data, purchase order create, warehouse and organisation transfer and supplier invoice recording; the Store Admin loses the legacy `inventory.stocktake.branch`; the Finance Officer keeps purchase order approve and create. That permissions PR is not built yet. Left out of the port: InventoryFlow, InvMyWork and HqView (demo proposals). Open owner questions from 28 Nov: should the opening import's `unit_cost` column be limited to Finance and Store Admin, and may a branch-only person see other branches' stock through the analyst?
 
@@ -420,6 +425,35 @@ Source of truth: `app/Domain/Access/PermissionCatalogue.php`. Key ones:
     `inventory.warehouse.organisation` **or** `inventory.references.manage.organisation`, so the Director and the
     Administrator reach the request-day setting (and see the page's stock quantities, never cost). No new permission.
     Owner-approved existing assertion change: `CentralStoreTest` no longer expects the Director to be refused.
+59. STK-62 answers (owner, 11 Dec 2026, coordinator session): delivery note numbers match ignoring case, spaces and
+    punctuation; one note may be used once per purchase order of that supplier at that branch (still refused twice on
+    the same order). Delivery order photos (STK-62b, built 11 Dec 2026) are **required** when receiving, JPG or PNG up to
+    5 MB, 1 to 10 per receipt, and are seen by receivers at that branch, the Finance Officer, the Account Assistant and
+    the Director; no new permission. Existing assertion change for the owner's OK at the PR:
+    `PostgresVerifiedReceivingTest` (the second order with the same note is now received, not refused).
+60. Inventory prototype review (owner, 11 Dec 2026, coordinator session; review page "Inventory prototype review"):
+    (1) receiving keeps showing the ordered quantity (no blind receive); (2) Stock, SKUs, Stock review, Stock health
+    and Batch safety holds become one Stock page with four tabs (Live stock, Masterlist, Expiry and batches, Not
+    moving), not built yet; (3) today's catalogue and SKU codes stay (no new item ID format); (4) each supplier's own
+    invoice name is saved on its supplier price list row, and an unknown name goes to the admin to pick or create the
+    item (needs a migration), not built yet; (5) the holding limit is 90 days of stock; (6) "Too much on hand" uses
+    that limit instead of 180 days; (7) Purchase Hub becomes one page with a basket (tick items, then RFQ, PO or
+    transfer request; PO approval unchanged), not built yet; (8) the admin may "Hold the bill" while a supplier claim
+    is open (off the due list, audited), not built yet.
+61. STK-63 holding limit (built 11 Dec 2026, decision 60 items 5 and 6): days of stock = usable stock ÷ average daily
+    use over the last 90 days (dispensed plus unreversed treatment-room use), whichever period Stock health shows.
+    More than 90 days is "Too much on hand". Reorder suggestions show "Holds N days (over 90)" or "No use in 90 days"
+    when stock, orders on their way and the suggestion together would pass the limit; the suggestion is not cut and
+    still uses the 30-day average. Existing assertion change for the owner's OK at the PR: `StockHealthTest`
+    (the 30-day view now counts the 810-day item as too much on hand: `slow` 0 becomes 1).
+62. STK-64 Hold the bill (owner, 14 Dec 2026, "go with 8 then 4a"; decision 60 item 8). Built with two defaults the
+    owner had not answered, to confirm at the PR: (a) who holds: the Finance Officer only, through the Paid in Bukku
+    permission `inventory.supplier_invoices.approve.branch`, so no new permission (the Store Admin would need a new
+    permission and the owner's OK); (b) a "supplier claim" is a typed reason on the hold, not a linked record, since
+    KPOne has no claim record. The Director sees the reason but not the note. No existing assertion changed.
+63. STK-65a supplier invoice name (owner, 14 Dec 2026, "go with 8 then 4a"; decision 60 item 4, first part). Saved on
+    the price list row and shown when recording that supplier's invoice. Unknown names going to the admin to pick or
+    create the item is STK-65b, not built yet. No existing assertion changed.
 
 ## 7. Open items and known limits
 

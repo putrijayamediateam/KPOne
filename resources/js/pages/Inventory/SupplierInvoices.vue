@@ -5,6 +5,7 @@ import { computed, nextTick, reactive, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
+import ReceiptPhotoLinks from '@/components/inventory/ReceiptPhotoLinks.vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
 import { Input } from '@/components/ui/input';
@@ -23,6 +24,8 @@ type OrderLine = {
     stockUnit: string;
     orderedQuantity: string;
     receivedQuantity: string;
+    // STK-65a: this supplier's own name for the item on its invoices.
+    supplierInvoiceName: string | null;
 };
 type Order = {
     publicId: string;
@@ -65,6 +68,8 @@ type Invoice = {
     decidedOn: string | null;
     decisionReason: string | null;
     decisionNote: string | null;
+    // STK-62b: delivery-order photos of the order's receipts.
+    photos?: string[];
     totalSen?: number;
     lines: InvoiceLine[];
     // STK-49: terms and due date frozen when recorded, and the "paid in Bukku" record.
@@ -85,6 +90,21 @@ type Invoice = {
         undoneBy: string;
         reason: UndoReason;
     }[];
+    // STK-64: the live hold while a claim with the supplier is open, and released holds.
+    hold: (HoldLine & { publicId: string; lockVersion: number }) | null;
+    holdHistory: (HoldLine & { releasedOn: string; releasedBy: string })[];
+};
+type HoldReason =
+    | 'short_delivery'
+    | 'wrong_price'
+    | 'damaged'
+    | 'credit_note_awaited'
+    | 'other';
+type HoldLine = {
+    reason: HoldReason;
+    note: string | null;
+    heldOn: string;
+    heldBy: string;
 };
 type Tab = 'waiting' | 'matched' | 'accepted' | 'rejected';
 type PayFilter = 'all' | 'unpaid' | 'overdue' | 'paid';
@@ -103,6 +123,7 @@ const props = defineProps<{
         counts: Record<Tab, number>;
         can: { record: boolean; approve: boolean; view: boolean };
         canPay: boolean;
+        canHold: boolean;
         invoices: {
             page: number;
             lastPage: number;
@@ -238,6 +259,10 @@ const dueWords = (
     text: string;
     tone: 'danger' | 'warning' | 'neutral' | 'success';
 } | null => {
+    if (invoice.hold) {
+        return { text: 'On hold', tone: 'warning' };
+    }
+
     switch (invoice.due.state) {
         case 'paid':
             return {
@@ -391,6 +416,114 @@ const undoError = computed(() =>
           errors.value.note ??
           errors.value.idempotency_key ??
           '')
+        : '',
+);
+
+// STK-64: Hold the bill while a claim with the supplier is open; Release puts it back on the unpaid list.
+const holdReasons: { value: HoldReason; label: string }[] = [
+    { value: 'short_delivery', label: 'Short delivery' },
+    { value: 'wrong_price', label: 'Wrong price' },
+    { value: 'damaged', label: 'Damaged goods' },
+    { value: 'credit_note_awaited', label: 'Waiting for a credit note' },
+    { value: 'other', label: 'Other' },
+];
+const holdLabel = (value: HoldReason) =>
+    holdReasons.find((r) => r.value === value)?.label ?? '';
+const holding = reactive<{
+    invoice: Invoice | null;
+    reason: HoldReason | '';
+    note: string;
+    key: string;
+}>({ invoice: null, reason: '', note: '', key: crypto.randomUUID() });
+const holdReasonError = ref('');
+const holdNoteError = ref('');
+const openHold = (invoice: Invoice) => {
+    Object.assign(holding, {
+        invoice,
+        reason: '',
+        note: '',
+        key: crypto.randomUUID(),
+    });
+    holdReasonError.value = '';
+    holdNoteError.value = '';
+};
+const submitHold = () => {
+    const invoice = holding.invoice;
+
+    if (!invoice) {
+        return;
+    }
+
+    holdReasonError.value = holding.reason ? '' : 'Pick a reason to continue.';
+    holdNoteError.value =
+        holding.reason === 'other' && holding.note.trim() === ''
+            ? 'Add a note to explain why.'
+            : '';
+
+    if (holdReasonError.value || holdNoteError.value) {
+        return;
+    }
+
+    router.post(
+        `/inventory/supplier-invoices/${invoice.publicId}/hold`,
+        {
+            expected_branch_id: props.invoices.expectedBranchId,
+            idempotency_key: holding.key,
+            reason: holding.reason,
+            note: holding.note.trim() || null,
+            tab: props.invoices.tab,
+            pay: props.invoices.pay,
+        },
+        {
+            preserveScroll: true,
+            onStart: () => (busy.value = true),
+            onFinish: () => (busy.value = false),
+            onSuccess: () => (holding.invoice = null),
+        },
+    );
+};
+const holdError = computed(() =>
+    holding.invoice
+        ? (errors.value.reason ??
+          errors.value.note ??
+          errors.value.status ??
+          errors.value.idempotency_key ??
+          '')
+        : '',
+);
+const releasing = reactive<{ invoice: Invoice | null; key: string }>({
+    invoice: null,
+    key: crypto.randomUUID(),
+});
+const openRelease = (invoice: Invoice) =>
+    Object.assign(releasing, { invoice, key: crypto.randomUUID() });
+const submitRelease = () => {
+    const hold = releasing.invoice?.hold;
+
+    if (!hold) {
+        return;
+    }
+
+    router.post(
+        `/inventory/supplier-invoice-holds/${hold.publicId}/release`,
+        {
+            expected_branch_id: props.invoices.expectedBranchId,
+            idempotency_key: releasing.key,
+            lock_version: hold.lockVersion,
+            tab: props.invoices.tab,
+            pay: props.invoices.pay,
+        },
+        {
+            preserveScroll: true,
+            onStart: () => (busy.value = true),
+            onFinish: () => (busy.value = false),
+            onSuccess: () => (releasing.invoice = null),
+        },
+    );
+};
+const releaseError = computed(() =>
+    releasing.invoice
+        ? (errors.value.lock_version ?? errors.value.idempotency_key ?? '')
         : '',
 );
 
@@ -993,6 +1126,13 @@ const decisionError = computed(() =>
                                         · {{ line.sku }}</span
                                     >
                                     <span
+                                        v-if="line.supplierInvoiceName"
+                                        class="block text-[12.5px] text-muted-foreground"
+                                        data-testid="supplier-invoice-name"
+                                        >On the invoice as
+                                        {{ line.supplierInvoiceName }}</span
+                                    >
+                                    <span
                                         class="block text-[12.5px] text-muted-foreground"
                                         >Received
                                         {{
@@ -1106,6 +1246,7 @@ const decisionError = computed(() =>
                                     {{ money(current.totalSen) }}</template
                                 >
                             </p>
+                            <ReceiptPhotoLinks :photos="current.photos" />
                         </div>
                         <div
                             v-if="!recordOpen && current.status === 'waiting'"
@@ -1422,21 +1563,67 @@ const decisionError = computed(() =>
                                 Undo paid
                             </button>
                         </template>
+                        <template v-else-if="current.hold">
+                            <p class="text-[12.5px]" data-testid="invoice-hold">
+                                On hold since {{ current.hold.heldOn }} by
+                                {{ current.hold.heldBy }}:
+                                {{ holdLabel(current.hold.reason).toLowerCase()
+                                }}<template v-if="current.hold.note">
+                                    · {{ current.hold.note }}</template
+                                >. It is off the unpaid list until released.
+                            </p>
+                            <Button
+                                v-if="invoices.canHold"
+                                type="button"
+                                variant="outline"
+                                class="min-h-11 self-start rounded-full lg:min-h-9"
+                                data-testid="release-hold"
+                                @click="openRelease(current)"
+                                >Release hold</Button
+                            >
+                        </template>
                         <template v-else>
                             <p class="text-[12.5px] text-muted-foreground">
                                 Not marked paid. Pay the supplier in Bukku, then
                                 record it here.
                             </p>
-                            <Button
-                                v-if="invoices.canPay"
-                                type="button"
-                                variant="outline"
-                                class="min-h-11 self-start rounded-full lg:min-h-9"
-                                data-testid="mark-paid"
-                                @click="openPaying(current)"
-                                >Paid in Bukku</Button
-                            >
+                            <div class="flex flex-wrap gap-2">
+                                <Button
+                                    v-if="invoices.canPay"
+                                    type="button"
+                                    variant="outline"
+                                    class="min-h-11 rounded-full lg:min-h-9"
+                                    data-testid="mark-paid"
+                                    @click="openPaying(current)"
+                                    >Paid in Bukku</Button
+                                >
+                                <Button
+                                    v-if="invoices.canHold"
+                                    type="button"
+                                    variant="outline"
+                                    class="min-h-11 rounded-full lg:min-h-9"
+                                    data-testid="hold-bill"
+                                    @click="openHold(current)"
+                                    >Hold the bill</Button
+                                >
+                            </div>
                         </template>
+                        <ul
+                            v-if="current.holdHistory.length"
+                            class="space-y-1 text-[12px] text-muted-foreground"
+                            aria-label="Hold history"
+                        >
+                            <li
+                                v-for="(entry, index) in current.holdHistory"
+                                :key="index"
+                            >
+                                Held {{ entry.heldOn }} by
+                                {{ entry.heldBy }} ({{
+                                    holdLabel(entry.reason).toLowerCase()
+                                }}), released {{ entry.releasedOn }} by
+                                {{ entry.releasedBy }}
+                            </li>
+                        </ul>
                         <ul
                             v-if="current.paymentHistory.length"
                             class="space-y-1 text-[12px] text-muted-foreground"
@@ -1680,5 +1867,79 @@ const decisionError = computed(() =>
                 </label>
             </div>
         </OperationalConfirmDialog>
+
+        <OperationalConfirmDialog
+            :open="holding.invoice !== null"
+            :title="`Hold invoice ${holding.invoice?.number ?? ''}?`"
+            description="The bill leaves the unpaid and overdue lists and cannot be marked paid until you release the hold. KPOne sends nothing to the supplier."
+            confirm-label="Hold the bill"
+            :processing="busy"
+            :error="holdError"
+            @update:open="(open) => !open && (holding.invoice = null)"
+            @confirm="submitHold"
+        >
+            <div class="space-y-3" data-testid="hold-form">
+                <fieldset class="space-y-1">
+                    <legend class="mb-1 text-sm font-medium">
+                        Reason (required)
+                    </legend>
+                    <label
+                        v-for="reason in holdReasons"
+                        :key="reason.value"
+                        class="flex min-h-11 items-center gap-2 text-sm lg:min-h-9"
+                    >
+                        <input
+                            v-model="holding.reason"
+                            type="radio"
+                            name="hold-reason"
+                            :value="reason.value"
+                            class="size-4"
+                            @change="holdReasonError = ''"
+                        />
+                        {{ reason.label }}
+                    </label>
+                    <p
+                        v-if="holdReasonError"
+                        role="alert"
+                        class="text-sm text-destructive"
+                    >
+                        {{ holdReasonError }}
+                    </p>
+                </fieldset>
+                <label
+                    class="grid gap-1.5 text-[13px] font-medium"
+                    for="hold-note"
+                    >Note{{
+                        holding.reason === 'other'
+                            ? ' (required)'
+                            : ' (optional)'
+                    }}
+                    <Input
+                        id="hold-note"
+                        v-model="holding.note"
+                        maxlength="200"
+                        class="h-11 lg:h-9"
+                        @input="holdNoteError = ''"
+                    />
+                    <span
+                        class="text-[12.5px] font-normal text-muted-foreground"
+                        >{{ holding.note.length }} / 200 · no patient
+                        details</span
+                    >
+                    <InputError :message="holdNoteError" />
+                </label>
+            </div>
+        </OperationalConfirmDialog>
+
+        <OperationalConfirmDialog
+            :open="releasing.invoice !== null"
+            :title="`Release the hold on invoice ${releasing.invoice?.number ?? ''}?`"
+            description="The bill goes back on the unpaid list with its due date. The hold stays in the history."
+            confirm-label="Release hold"
+            :processing="busy"
+            :error="releaseError"
+            @update:open="(open) => !open && (releasing.invoice = null)"
+            @confirm="submitRelease"
+        />
     </main>
 </template>

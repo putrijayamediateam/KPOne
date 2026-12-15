@@ -34,6 +34,8 @@ class PricingController extends Controller
 
         $charges = ChargeDefinition::query()
             ->where('organisation_id', $organisationId)
+            // PKG-2: package prices are published on the Package tab, where the item total is checked.
+            ->where('type', '!=', 'package')
             ->orderBy('display_name')
             ->get();
         $books = PriceBook::query()

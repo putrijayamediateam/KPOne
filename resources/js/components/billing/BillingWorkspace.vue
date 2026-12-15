@@ -293,14 +293,17 @@ const lines = computed(
                     : l.type !== 'medicine'),
         ) ?? [],
 );
+// DSP-PAY-1: `after` runs once the request succeeded and the page holds the new figures.
 const post = (
     url: string,
     extra: Record<string, string | number | boolean | null> = {},
+    after?: () => void,
 ) => {
     if (busy.value || contextCleared.value) {
         return;
     }
 
+    let succeeded = false;
     busy.value = true;
     error.value = '';
     router.post(
@@ -320,9 +323,14 @@ const post = (
             },
             onSuccess: () => {
                 clearEntry();
+                succeeded = true;
             },
             onFinish: () => {
                 busy.value = false;
+
+                if (succeeded) {
+                    after?.();
+                }
             },
         },
     );
@@ -337,13 +345,40 @@ const payment = () => {
         return;
     }
 
-    post(`${invoiceBase.value}/payments`, {
-        amount_sen: sen,
-        method: form.method,
-        reference: form.reference || null,
-        idempotency_key: paymentKey,
-    });
+    post(
+        `${invoiceBase.value}/payments`,
+        {
+            amount_sen: sen,
+            method: form.method,
+            reference: form.reference || null,
+            idempotency_key: paymentKey,
+        },
+        openCompletionWhenPaid,
+    );
 };
+// DSP-PAY-1 (owner, 14 Dec 2026): dispense, then pay on one page. Confirming the bill finalises it and opens the
+// payment straight away; once nothing is due, the Complete Visitation question opens by itself.
+const openCompletionWhenPaid = () => {
+    if (
+        !props.manage &&
+        props.billing.can.complete &&
+        props.billing.invoice?.state.due_now === 0
+    ) {
+        completionOpen.value = true;
+    }
+};
+const confirmBill = () =>
+    post(`${invoiceBase.value}/finalize`, {}, () => {
+        if (props.billing.can.payNext && dueNowText.value !== '0.00') {
+            if (props.billing.methods.length === 1) {
+                form.method = props.billing.methods[0].code;
+            }
+
+            startPayment();
+        } else {
+            openCompletionWhenPaid();
+        }
+    });
 const propose = (kind: string) => {
     const sen = toSen(form.responsibility_amount);
 
@@ -745,8 +780,12 @@ const reverse = (receipt: Receipt) =>
                                 class="h-12 w-full rounded-full text-[15px] font-semibold"
                                 :disabled="busy"
                                 data-testid="billing-hero-finalize"
-                                @click="post(`${invoiceBase}/finalize`)"
-                                >Finalize invoice</Button
+                                @click="confirmBill"
+                                >{{
+                                    billing.can.payNext && dueNowText !== '0.00'
+                                        ? `Confirm bill and take RM ${dueNowText}`
+                                        : 'Finalize invoice'
+                                }}</Button
                             >
                             <Button
                                 v-if="!manage && billing.can.complete"

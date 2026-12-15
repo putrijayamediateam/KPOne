@@ -77,7 +77,13 @@ class PostgresVerifiedReceivingTest extends TestCase
                 $input->close();
                 $worker->wait();
                 $this->assertSame(0, $worker->getExitCode(), $worker->getErrorOutput());
-                $this->assertStringContainsString('REFUSED '.$expected, $worker->getOutput());
+                if ($expected === 'delivery_reference') {
+                    // STK-62a (owner, 11 Dec 2026): one supplier note may cover two orders, so the second order waits on the note's lock and then posts.
+                    $this->assertStringContainsString('RECEIVED ', $worker->getOutput());
+                    $this->assertSame(1, DB::table('inventory_goods_receipts')->where('purchase_order_id', $order->id)->count());
+                } else {
+                    $this->assertStringContainsString('REFUSED '.$expected, $worker->getOutput());
+                }
                 $this->assertSame(1, DB::table('inventory_goods_receipts')->where('purchase_order_id', $f['order']->id)->count());
                 $this->assertSame(1, DB::table('stock_movements')->where('reference_public_id', $receipt->public_id)->count());
                 $this->assertSame(1, DB::table('audit_logs')->where('event', 'inventory.goods_receipt.posted')->where('subject_id', $receipt->id)->count());

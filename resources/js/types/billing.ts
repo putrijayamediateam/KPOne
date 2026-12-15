@@ -187,6 +187,7 @@ export type BillingPage = {
             quantity: string;
             unitPriceSen: number;
             totalSen: number;
+            inPackage?: true;
         }>;
     };
     panel: Responsibility | null;
@@ -231,6 +232,7 @@ export type BillingPage = {
         | 'build'
         | 'finalize'
         | 'pay'
+        | 'payNext'
         | 'panelPropose'
         | 'panelApprove'
         | 'deferPropose'
@@ -426,6 +428,7 @@ export type FamilyBillMember = {
             quantity: string | number;
             unitPriceSen: number;
             totalSen: number;
+            inPackage?: true;
         }[];
     };
 };

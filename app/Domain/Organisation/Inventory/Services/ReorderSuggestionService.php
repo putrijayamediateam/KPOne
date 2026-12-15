@@ -62,6 +62,8 @@ final class ReorderSuggestionService
         // STK-43: the same query and clock reading also give what was sold (dispensed) in the last 7, 14 and 30 days.
         [$used, $sold] = $this->used($organisationId, $branch->timezone, $locationIds, $skuIds);
         $terms = $this->preferredTerms($organisationId, $skuIds);
+        // STK-63: the 90-day pace for the holding-limit warning (the suggestion itself still uses the 30-day average).
+        $holdingUsed = app(StockHealthService::class)->used($organisationId, StockHealthService::holdingSince($branch->timezone), $locationIds);
 
         $rows = [];
         foreach ($low as $row) {
@@ -94,6 +96,8 @@ final class ReorderSuggestionService
                 continue;
             }
             $priceSen = $term?->pack_price_sen;
+            // STK-63: days of stock once this order and everything already on its way have arrived; none when unused.
+            $holdingDays = $suggested === 0 ? null : StockHealthService::holdingDaysOf($onHand + $ordered + $coming + $suggested, $holdingUsed[$key] ?? 0);
             $rows[] = [
                 'key' => $key,
                 'skuCode' => $row->sku_code,
@@ -123,6 +127,13 @@ final class ReorderSuggestionService
                 'suggestedQuantity' => StockUnitQuantity::format($suggested),
                 // "Covered by orders" only when something is actually on its way; otherwise the level is simply met.
                 'coveredByOrders' => $suggested === 0 && $ordered + $coming > 0,
+                // STK-63: a warning only; the suggested quantity is not cut. "unused" means no use in the last 90 days.
+                'holdingDaysAfterOrder' => $holdingDays,
+                'holding' => $suggested === 0 ? null : match (true) {
+                    $holdingDays === null => 'unused',
+                    $holdingDays > StockHealthService::HOLDING_DAYS => 'over',
+                    default => 'within',
+                },
                 // Cost never leaves the server for someone without the cost permission.
                 ...($cost ? ['estimateSen' => ($packs === null || $priceSen === null) ? null : $packs * (int) $priceSen] : []),
             ];
@@ -136,6 +147,7 @@ final class ReorderSuggestionService
             'branchName' => $branch->name,
             'canSeeCost' => $cost, 'canRequest' => $actor->can(PurchaseRequestService::CREATE),
             'lookBackDays' => self::LOOK_BACK_DAYS,
+            'holdingDays' => StockHealthService::HOLDING_DAYS,
             'filters' => ['q' => $data['q'] ?? '', 'need' => $data['need'] ?? 'order'],
             'rows' => array_slice($rows, ($page - 1) * self::PER_PAGE, self::PER_PAGE),
             'page' => $page,

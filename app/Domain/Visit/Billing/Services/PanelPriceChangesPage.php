@@ -41,7 +41,8 @@ final class PanelPriceChangesPage
                 ->get(['id', 'scope_key'])->keyBy('scope_key');
             $targets = collect([['key' => 'default', 'name' => 'Default Panel price', 'scope' => 'panel:default']])
                 ->concat($panels->map(static fn ($p): array => ['key' => (string) $p->id, 'name' => (string) $p->name, 'scope' => 'panel:'.$p->id]));
-            $charges = DB::table('charge_definitions')->where('organisation_id', $org)->where('is_active', true)
+            // PKG-2 (owner, 14 Dec 2026): packages are Self-pay only, so they never get a Panel price.
+            $charges = DB::table('charge_definitions')->where('organisation_id', $org)->where('is_active', true)->where('type', '!=', 'package')
                 ->orderBy('display_name')->get(['id', 'public_id', 'display_name', 'code', 'type']);
 
             $selection = null;

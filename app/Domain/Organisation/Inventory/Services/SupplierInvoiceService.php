@@ -12,6 +12,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -228,7 +229,7 @@ final class SupplierInvoiceService
         // Anyone who views Inventory reaches the page from its task row, but only recorders, approvers and finance viewers see invoices.
         if (! $can['view']) {
             return ['expectedBranchId' => $branch->id, 'branchName' => $branch->name, 'tab' => $tab, 'pay' => $pay, 'showAmounts' => false, 'counts' => ['waiting' => 0, 'matched' => 0, 'accepted' => 0, 'rejected' => 0],
-                'payCounts' => ['all' => 0, 'unpaid' => 0, 'overdue' => 0, 'paid' => 0], 'today' => CarbonImmutable::now($branch->timezone)->toDateString(), 'canPay' => false, 'can' => $can, 'invoices' => ['page' => 1, 'lastPage' => 1, 'total' => 0, 'rows' => []], 'orders' => []];
+                'payCounts' => ['all' => 0, 'unpaid' => 0, 'overdue' => 0, 'paid' => 0], 'today' => CarbonImmutable::now($branch->timezone)->toDateString(), 'canPay' => false, 'canHold' => false, 'can' => $can, 'invoices' => ['page' => 1, 'lastPage' => 1, 'total' => 0, 'rows' => []], 'orders' => []];
         }
         $cost = $actor->can(SupplierTermsService::COST_PERMISSION);
         $base = DB::table('inventory_supplier_invoices as i')->join('inventory_purchase_orders as po', 'po.id', '=', 'i.purchase_order_id')->join('inventory_suppliers as s', 's.id', '=', 'i.supplier_id')
@@ -237,20 +238,25 @@ final class SupplierInvoiceService
         $today = CarbonImmutable::now($branch->timezone)->toDateString();
         $paid = fn ($q) => $q->selectRaw('1')->from('inventory_supplier_invoice_payments as p')->whereColumn('p.supplier_invoice_id', 'i.id')->whereNull('p.undone_at');
         $payable = fn () => (clone $base)->whereIn('i.status', self::PAYABLE);
-        $payCounts = ['all' => $payable()->count(), 'unpaid' => $payable()->whereNotExists($paid)->count(),
-            'overdue' => $payable()->whereNotExists($paid)->where('i.due_date', '<', $today)->count(), 'paid' => $payable()->whereExists($paid)->count()];
+        // STK-64: a held bill is off the unpaid and overdue lists; it still shows under All and its status tab.
+        $held = fn ($q) => $q->selectRaw('1')->from('inventory_supplier_invoice_holds as h')->whereColumn('h.supplier_invoice_id', 'i.id')->whereNull('h.released_at');
+        $unpaid = fn () => $payable()->whereNotExists($paid)->whereNotExists($held);
+        $payCounts = ['all' => $payable()->count(), 'unpaid' => $unpaid()->count(),
+            'overdue' => $unpaid()->where('i.due_date', '<', $today)->count(), 'paid' => $payable()->whereExists($paid)->count()];
         $list = match ($pay) {
             // Overdue first, then due soonest; bills with no terms last.
-            'unpaid', 'overdue' => $payable()->whereNotExists($paid)->when($pay === 'overdue', fn ($q) => $q->where('i.due_date', '<', $today))
+            'unpaid', 'overdue' => $unpaid()->when($pay === 'overdue', fn ($q) => $q->where('i.due_date', '<', $today))
                 ->orderByRaw('i.due_date IS NULL')->orderBy('i.due_date')->orderBy('i.id'),
             'paid' => $payable()->whereExists($paid)->orderByDesc(DB::raw('(SELECT max(p.paid_on) FROM inventory_supplier_invoice_payments p WHERE p.supplier_invoice_id = i.id AND p.undone_at IS NULL)'))->orderByDesc('i.id'),
             default => (clone $base)->where('i.status', $tab)->orderByDesc('i.recorded_at')->orderByDesc('i.id'),
         };
         $page = $list
             ->paginate(self::PAGE_SIZE, ['i.id', 'i.public_id', 'i.invoice_number', 'i.invoice_date', 'i.lines_total_sen', 'i.status', 'i.lock_version', 'i.recorded_by_user_id', 'i.recorded_at',
-                'i.decided_by_user_id', 'i.decided_at', 'i.decision_reason', 'i.decision_note', 'i.payment_terms_days', 'i.due_date', 'po.order_number', 's.name as supplier'], 'page', max(1, (int) ($query['page'] ?? 1)));
+                'i.decided_by_user_id', 'i.decided_at', 'i.decision_reason', 'i.decision_note', 'i.payment_terms_days', 'i.due_date', 'i.purchase_order_id', 'po.order_number', 's.name as supplier'], 'page', max(1, (int) ($query['page'] ?? 1)));
         /** @var list<stdClass> $invoices */
         $invoices = $page->items();
+        // STK-62b: delivery-order photos of the order's receipts, for the people who may open them.
+        $photos = $actor->canAny(ReceiptPhotoService::VIEW_PERMISSIONS) ? app(ReceiptPhotoService::class)->linksForOrders(array_values(array_unique(array_map(fn (stdClass $row): int => (int) $row->purchase_order_id, $invoices)))) : [];
         $ids = array_map(fn (stdClass $row): int => (int) $row->id, $invoices);
         $lines = DB::table('inventory_supplier_invoice_lines as l')->join('inventory_purchase_order_lines as pol', 'pol.id', '=', 'l.purchase_order_line_id')
             ->join('inventory_skus as sku', 'sku.id', '=', 'pol.inventory_sku_id')->join('inventory_items as item', 'item.id', '=', 'sku.inventory_item_id')
@@ -260,7 +266,11 @@ final class SupplierInvoiceService
         $payments = DB::table('inventory_supplier_invoice_payments')->whereIn('supplier_invoice_id', $ids === [] ? [0] : $ids)->orderBy('recorded_at')->orderBy('id')
             ->get(['id', 'public_id', 'supplier_invoice_id', 'paid_on', 'reference', 'recorded_by_user_id', 'recorded_at', 'undone_by_user_id', 'undone_at', 'undo_reason', 'lock_version'])
             ->groupBy('supplier_invoice_id');
-        $payers = $payments->flatten()->flatMap(fn (stdClass $p): array => [(int) $p->recorded_by_user_id, (int) $p->undone_by_user_id])->all();
+        $holds = DB::table('inventory_supplier_invoice_holds')->whereIn('supplier_invoice_id', $ids === [] ? [0] : $ids)->orderBy('held_at')->orderBy('id')
+            ->get(['public_id', 'supplier_invoice_id', 'reason', 'note', 'held_by_user_id', 'held_at', 'released_by_user_id', 'released_at', 'lock_version'])
+            ->groupBy('supplier_invoice_id');
+        $payers = $payments->flatten()->flatMap(fn (stdClass $p): array => [(int) $p->recorded_by_user_id, (int) $p->undone_by_user_id])
+            ->merge($holds->flatten()->flatMap(fn (stdClass $h): array => [(int) $h->held_by_user_id, (int) $h->released_by_user_id]))->all();
         $people = array_values(array_unique(array_filter(array_merge(array_map(fn (stdClass $r): int => (int) $r->recorded_by_user_id, $invoices), array_map(fn (stdClass $r): int => (int) $r->decided_by_user_id, $invoices), $payers))));
         $names = $people === [] ? collect() : $this->staff->visibleUsers($actor)->whereIn('id', $people)->pluck('name', 'id');
         $local = fn (?string $value): ?string => $value === null ? null : CarbonImmutable::parse($value, 'UTC')->setTimezone($branch->timezone)->format('j M Y');
@@ -269,6 +279,8 @@ final class SupplierInvoiceService
             'expectedBranchId' => $branch->id, 'branchName' => $branch->name, 'tab' => $tab, 'pay' => $pay, 'payCounts' => $payCounts, 'today' => $today, 'showAmounts' => $cost,
             // STK-49: Paid in Bukku uses the bill decision permission (Finance Officer only after STK-51).
             'canPay' => $actor->can(SupplierBillPaymentService::PERMISSION),
+            // STK-64: Hold the bill uses the same permission.
+            'canHold' => $actor->can(SupplierBillHoldService::PERMISSION),
             'counts' => ['waiting' => (int) ($counts['waiting'] ?? 0), 'matched' => (int) ($counts['matched'] ?? 0), 'accepted' => (int) ($counts['accepted'] ?? 0), 'rejected' => (int) ($counts['rejected'] ?? 0)],
             'can' => $can,
             'invoices' => ['page' => $page->currentPage(), 'lastPage' => $page->lastPage(), 'total' => $page->total(), 'rows' => array_map(fn (stdClass $row): array => [
@@ -277,7 +289,9 @@ final class SupplierInvoiceService
                 'recordedBy' => $names->get((int) $row->recorded_by_user_id, 'Staff member'), 'recordedOn' => $local((string) $row->recorded_at), 'recordedByYou' => (int) $row->recorded_by_user_id === $actor->id,
                 'decidedBy' => $row->decided_by_user_id === null ? null : $names->get((int) $row->decided_by_user_id, 'Staff member'), 'decidedOn' => $local($row->decided_at),
                 'decisionReason' => $row->decision_reason, 'decisionNote' => $row->decision_note,
+                'photos' => $photos[(int) $row->purchase_order_id] ?? [],
                 ...$this->dueAndPayment($row, collect($payments->get($row->id, [])), $today, $names, $branch->timezone, $can['record'] || $can['approve']),
+                ...$this->holdLines(collect($holds->get($row->id, [])), $names, $branch->timezone, $can['record'] || $can['approve']),
                 ...($cost ? ['totalSen' => (int) $row->lines_total_sen] : []),
                 'lines' => collect($lines->get($row->id, []))->map(fn (stdClass $line): array => [
                     'item' => $line->item, 'sku' => $line->sku, 'stockUnit' => $line->stock_unit,
@@ -328,6 +342,28 @@ final class SupplierInvoiceService
     }
 
     /**
+     * STK-64: the live hold on a bill and released holds as history. The note goes to the people who work on bills (record
+     * or decision permission), like the Bukku reference; a read-only viewer sees the reason only.
+     *
+     * @param  Collection<int, stdClass>  $holds
+     * @param  Collection<int|string, mixed>  $names
+     * @return array<string, mixed>
+     */
+    private function holdLines(Collection $holds, Collection $names, string $timezone, bool $showNote): array
+    {
+        $on = fn (string $value): string => CarbonImmutable::parse($value, 'UTC')->setTimezone($timezone)->format('j M Y');
+        $line = fn (stdClass $h): array => ['reason' => $h->reason, 'note' => $showNote && $h->note !== null ? Crypt::decryptString((string) $h->note) : null,
+            'heldOn' => $on((string) $h->held_at), 'heldBy' => $names->get((int) $h->held_by_user_id, 'Staff member')];
+        $live = $holds->first(fn (stdClass $h): bool => $h->released_at === null);
+
+        return [
+            'hold' => $live === null ? null : [...$line($live), 'publicId' => $live->public_id, 'lockVersion' => (int) $live->lock_version],
+            'holdHistory' => $holds->filter(fn (stdClass $h): bool => $h->released_at !== null)->map(fn (stdClass $h): array => [...$line($h),
+                'releasedOn' => $on((string) $h->released_at), 'releasedBy' => $names->get((int) $h->released_by_user_id, 'Staff member')])->values()->all(),
+        ];
+    }
+
+    /**
      * Orders at the branch with received stock and no live invoice, each with its lines for the record form. No price
      * is sent: the recorder types the figures from the paper invoice.
      *
@@ -340,13 +376,18 @@ final class SupplierInvoiceService
             ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('inventory_supplier_invoices as i')->whereColumn('i.purchase_order_id', 'po.id')->where('i.status', '<>', 'rejected'))
             ->orderByDesc('po.created_at')->limit(50)->get(['po.id', 'po.public_id', 'po.order_number', 'po.status', 's.name as supplier']);
         $ids = $orders->pluck('id')->map(fn (mixed $id): int => (int) $id)->all();
+        // STK-65a: the supplier's own invoice name for the line's SKU, from its active price list row, so the recorder can
+        // read the paper invoice against the order.
         $lines = DB::table('inventory_purchase_order_lines as l')->join('inventory_skus as sku', 'sku.id', '=', 'l.inventory_sku_id')->join('inventory_items as item', 'item.id', '=', 'sku.inventory_item_id')
+            ->join('inventory_purchase_orders as lpo', 'lpo.id', '=', 'l.purchase_order_id')
+            ->leftJoin('inventory_supplier_sku_terms as t', fn ($join) => $join->on('t.inventory_supplier_id', '=', 'lpo.supplier_id')->on('t.inventory_sku_id', '=', 'l.inventory_sku_id')->where('t.is_active', true))
             ->whereIn('l.purchase_order_id', $ids === [] ? [0] : $ids)->orderBy('l.id')
-            ->get(['l.purchase_order_id', 'l.public_id', 'item.generic_name as item', 'sku.sku_code as sku', 'sku.stock_unit', 'l.ordered_quantity', 'l.received_quantity'])->groupBy('purchase_order_id');
+            ->get(['l.purchase_order_id', 'l.public_id', 'item.generic_name as item', 'sku.sku_code as sku', 'sku.stock_unit', 'l.ordered_quantity', 'l.received_quantity', 't.supplier_invoice_name'])->groupBy('purchase_order_id');
 
         return array_values($orders->map(fn (stdClass $order): array => ['publicId' => $order->public_id, 'number' => $order->order_number, 'status' => $order->status, 'supplier' => $order->supplier,
             'lines' => collect($lines->get($order->id, []))->map(fn (stdClass $line): array => ['publicId' => $line->public_id, 'item' => $line->item, 'sku' => $line->sku, 'stockUnit' => $line->stock_unit,
-                'orderedQuantity' => (string) $line->ordered_quantity, 'receivedQuantity' => (string) $line->received_quantity])->values()->all()])->all());
+                'orderedQuantity' => (string) $line->ordered_quantity, 'receivedQuantity' => (string) $line->received_quantity,
+                'supplierInvoiceName' => $line->supplier_invoice_name])->values()->all()])->all());
     }
 
     /**

@@ -212,6 +212,16 @@ type Page = {
         preparedByYou: boolean;
         supervisorCheck: DispensarySupervisorCheck | null;
     } | null;
+    // PKG-4b: the doctor's packages on a Self-pay visit and the quantity each line must reach.
+    packages?: {
+        name: string;
+        items: {
+            publicId: string;
+            kind: 'medicine' | 'service';
+            name: string;
+            quantity: string;
+        }[];
+    }[];
 };
 type Medicine = {
     publicId: string;
@@ -524,6 +534,50 @@ const serviceChangeLabel = (line: ServiceLine) =>
         unchanged: '',
     })[line.changeState];
 
+// PKG-4b (owner, 14 Dec 2026): a package is all or nothing on the bill, so giving less than it holds bills every one of
+// its items at its own price. The note is shown while the CA works, from what is typed, before anything is saved.
+const packageNotes = computed(() =>
+    (props.dispensary.packages ?? []).map((pack) => {
+        const short = pack.items.filter((entry) => {
+            const given =
+                entry.kind === 'medicine'
+                    ? (() => {
+                          const item = props.dispensary.items.find(
+                              (candidate) =>
+                                  candidate.publicId === entry.publicId,
+                          );
+
+                          return !item ||
+                              item.status === 'not_dispensed' ||
+                              item.changeState === 'removed'
+                              ? 0
+                              : Number(forms[entry.publicId]?.quantity || 0);
+                      })()
+                    : (() => {
+                          const line = props.dispensary.services.find(
+                              (candidate) =>
+                                  candidate.publicId === entry.publicId,
+                          );
+
+                          return !line || line.changeState === 'removed'
+                              ? 0
+                              : Number(
+                                    serviceForms[entry.publicId]?.quantity || 0,
+                                );
+                      })();
+
+            return given < Number(entry.quantity);
+        });
+
+        return {
+            name: pack.name,
+            broken: short.length > 0,
+            text: short.length
+                ? `${pack.name} will not apply: ${short.map((entry) => `${entry.name} is less than ${Number(entry.quantity)}`).join(', ')}. Its items will be billed at their own prices.`
+                : `${pack.name}: give at least ${pack.items.map((entry) => `${entry.name} ${Number(entry.quantity)}`).join(', ')} for the package price.`,
+        };
+    }),
+);
 const visibleItems = computed(() =>
     props.dispensary.items.filter((item) => item.changeState !== 'removed'),
 );
@@ -2021,12 +2075,12 @@ const exceptionStatusLabels: Record<string, string> = {
                     data-testid="dispensary-unsaved"
                 >
                     <span
-                        >{{ unsaved.length + unsavedServices.length }} line{{
+                        >{{ unsaved.length + unsavedServices.length }} item{{
                             unsaved.length + unsavedServices.length === 1
                                 ? ''
                                 : 's'
                         }}
-                        not saved yet. Save each line to confirm it, then
+                        not saved yet. Save each item to confirm it, then
                         complete.</span
                     >
                     <Button
@@ -2072,6 +2126,20 @@ const exceptionStatusLabels: Record<string, string> = {
                     data-testid="scan-batch-announcement"
                 >
                     {{ scanBatchAnnouncement }}
+                </p>
+                <p
+                    v-for="note in packageNotes"
+                    :key="note.name"
+                    class="rounded-md px-3 py-2 text-sm"
+                    :class="
+                        note.broken
+                            ? 'bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200'
+                            : 'bg-primary/5 text-foreground'
+                    "
+                    data-testid="package-note"
+                    role="status"
+                >
+                    {{ note.text }}
                 </p>
                 <section
                     class="divide-y divide-border/60 rounded-2xl bg-card shadow-card dark:ring-1 dark:ring-white/5"

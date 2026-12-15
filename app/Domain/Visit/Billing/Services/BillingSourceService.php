@@ -57,7 +57,8 @@ class BillingSourceService
                 $this->invalid();
             }
             if ($checkout->route === 'billing' && $delivery->disposition === 'performed' && ExactMoney::quantity($delivery->quantity_performed) > 0) {
-                $lines[] = $this->line('service', $delivery->id, 'service:'.$order->clinical_service_catalogue_item_id, $order->service_name_snapshot, $order->service_code_snapshot, $order->unit_snapshot, $delivery->quantity_performed, $delivery->source_fingerprint);
+                $lines[] = [...$this->line('service', $delivery->id, 'service:'.$order->clinical_service_catalogue_item_id, $order->service_name_snapshot, $order->service_code_snapshot, $order->unit_snapshot, $delivery->quantity_performed, $delivery->source_fingerprint),
+                    PackageBilling::PACKAGE => $order->catalogue_package_id];
             } elseif ($delivery->disposition === 'performed' ? ExactMoney::quantity($delivery->quantity_performed) <= 0 : ExactMoney::quantity($delivery->quantity_performed) !== 0) {
                 $this->invalid();
             }
@@ -94,7 +95,7 @@ class BillingSourceService
                     $this->invalid();
                 }
                 if ($quantity > 0) {
-                    $lines[] = $this->serviceLine($line);
+                    $lines[] = [...$this->serviceLine($line), PackageBilling::PACKAGE => $services->firstWhere('id', $line->treatment_plan_service_order_id)?->catalogue_package_id];
                 }
             }
             foreach ($items as $item) {
@@ -102,7 +103,8 @@ class BillingSourceService
                     $this->invalid();
                 }
                 if (ExactMoney::quantity($item->quantity_dispensed) > 0) {
-                    $lines[] = $this->line('medicine', $item->id, 'medicine:'.$item->medicine_catalogue_item_id, $item->medicine_name_snapshot, $item->medicine_code_snapshot, $item->unit_snapshot, $item->quantity_dispensed, (string) $item->lock_version);
+                    $lines[] = [...$this->line('medicine', $item->id, 'medicine:'.$item->medicine_catalogue_item_id, $item->medicine_name_snapshot, $item->medicine_code_snapshot, $item->unit_snapshot, $item->quantity_dispensed, (string) $item->lock_version),
+                        PackageBilling::PACKAGE => $medicines->firstWhere('id', $item->treatment_plan_medicine_order_id)?->catalogue_package_id];
                 }
             }
         } elseif ($checkout->route !== 'billing' || $medicines->isNotEmpty() || $queue->removal_reason !== 'sent_to_billing' || ($case && $case->status !== DispensaryCase::STATUS_RETURNED)) {
@@ -154,7 +156,7 @@ class BillingSourceService
     /** @return array<string, mixed> */
     private function line(string $type, int $id, string $chargeKey, string $name, string $code, string $unit, string $quantity, string $version): array
     {
-        return ['line_type' => $type, 'source_key' => $type.':'.$id, 'charge_key' => $chargeKey,
+        return ['line_type' => $type, 'source_key' => $type.':'.$id, 'charge_key' => $chargeKey, PackageBilling::ITEM => $chargeKey,
             'dispensary_item_id' => $type === 'medicine' ? $id : null, 'service_delivery_id' => $type === 'service' ? $id : null, 'dispensary_service_line_id' => null,
             'consultation_checkout_id' => $type === 'consultation' ? $id : null,
             'display_name' => $name, 'code_snapshot' => $code, 'unit_snapshot' => $unit, 'quantity' => $quantity,

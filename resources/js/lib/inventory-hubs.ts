@@ -4,7 +4,18 @@
  */
 export type InventoryHub = 'stock' | 'purchasing' | 'safety' | 'catalogue';
 
-export type InventoryHubTab = { key: string; label: string; href: string };
+/**
+ * STK-66 (owner pick A, 15 Dec 2026): `more` tabs sit behind the More menu; an `under` tab is a second-row pill of the
+ * tab it names (Batch holds under Expiry and batches), whose `subLabel` names it in that second row.
+ */
+export type InventoryHubTab = {
+    key: string;
+    label: string;
+    href: string;
+    more?: boolean;
+    under?: string;
+    subLabel?: string;
+};
 
 const VIEW = ['inventory.view.branch'];
 
@@ -14,22 +25,37 @@ const HUBS: Record<
 > = {
     stock: {
         label: 'Stock',
+        // STK-66 (owner, 11 Dec 2026, prototype review answer 2): four tabs, the rest behind More.
         tabs: [
             {
                 key: 'list',
-                label: 'Stock list',
+                label: 'Live stock',
                 href: '/inventory',
                 anyOf: VIEW,
             },
             {
+                key: 'skus',
+                label: 'Masterlist',
+                href: '/inventory/skus',
+                anyOf: VIEW,
+            },
+            {
                 key: 'review',
-                label: 'Stock review',
+                label: 'Expiry and batches',
+                subLabel: 'Expiry review',
                 href: '/inventory/stock-review',
                 anyOf: VIEW,
             },
             {
+                key: 'holds',
+                label: 'Batch holds',
+                href: '/inventory/batch-holds',
+                anyOf: VIEW,
+                under: 'review',
+            },
+            {
                 key: 'health',
-                label: 'Stock health',
+                label: 'Not moving',
                 href: '/inventory/stock-health',
                 anyOf: VIEW,
             },
@@ -38,36 +64,42 @@ const HUBS: Record<
                 label: 'Counts',
                 href: '/inventory/counts',
                 anyOf: VIEW,
+                more: true,
             },
             {
                 key: 'writeoffs',
                 label: 'Write-offs',
                 href: '/inventory/writeoffs',
                 anyOf: VIEW,
+                more: true,
             },
             {
                 key: 'usage',
                 label: 'Treatment usage',
                 href: '/inventory/treatment-usage',
                 anyOf: VIEW,
+                more: true,
             },
             {
                 key: 'value',
                 label: 'Stock value',
                 href: '/inventory/stock-value',
                 anyOf: ['inventory.valuation.view.organisation'],
+                more: true,
             },
             {
                 key: 'sales',
                 label: 'Medicine sales',
                 href: '/inventory/medicine-sales',
                 anyOf: ['inventory.medicine_sales.view.organisation'],
+                more: true,
             },
             {
                 key: 'readiness',
                 label: 'Readiness',
                 href: '/inventory/readiness',
                 anyOf: VIEW,
+                more: true,
             },
         ],
     },
@@ -137,12 +169,6 @@ const HUBS: Record<
         label: 'Safety',
         tabs: [
             {
-                key: 'holds',
-                label: 'Batch holds',
-                href: '/inventory/batch-holds',
-                anyOf: VIEW,
-            },
-            {
                 key: 'recalls',
                 label: 'Recalls',
                 href: '/inventory/recalls',
@@ -171,6 +197,16 @@ const HUBS: Record<
                 href: '/clinical-services',
                 anyOf: ['clinical_services.manage.organisation'],
             },
+            // PKG-1 (owner, 14 Dec 2026): packages, for the Director and the Administrator.
+            {
+                key: 'packages',
+                label: 'Package',
+                href: '/catalogue/packages',
+                anyOf: [
+                    'catalogue.packages.manage.organisation',
+                    'prices.publish.organisation',
+                ],
+            },
             {
                 key: 'options',
                 label: 'Prescribing options',
@@ -182,12 +218,6 @@ const HUBS: Record<
                 label: 'Suppliers',
                 href: '/inventory-services-settings/suppliers',
                 anyOf: ['catalogue.settings.manage.organisation'],
-            },
-            {
-                key: 'skus',
-                label: 'SKUs',
-                href: '/inventory/skus',
-                anyOf: VIEW,
             },
             {
                 key: 'opening',
@@ -208,7 +238,14 @@ export function inventoryHubTabs(
 ): InventoryHubTab[] {
     return HUBS[hub].tabs
         .filter((tab) => tab.anyOf.some((name) => permissions.includes(name)))
-        .map(({ key, label, href }) => ({ key, label, href }));
+        .map(({ key, label, href, more, under, subLabel }) => ({
+            key,
+            label,
+            href,
+            more,
+            under,
+            subLabel,
+        }));
 }
 
 /** The other hubs this person may open, each linked to its first tab they may open. */
