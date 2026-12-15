@@ -31,6 +31,9 @@ type StockRow = {
     averageMilliSen: number | null;
     valueSen: number;
     includesEstimate: boolean;
+    group: string;
+    priceSen: number | null;
+    marginPercent: number | null;
 };
 type MedicineRow = {
     medicine: string;
@@ -75,6 +78,14 @@ type Report = {
         inTransitSen: number;
         uncostedSkus: number;
         estimateSkus: number;
+        noPriceSkus: number;
+        groups: { group: string; valueSen: number }[];
+        marginHealth: {
+            high: number;
+            mid: number;
+            low: number;
+            missing: number;
+        };
     };
     stock: StockRow[];
     medicines: MedicineRow[];
@@ -119,6 +130,44 @@ const marginWord = (sen: number | null): string | null =>
     sen === null ? null : sen < 0 ? 'Loss' : sen === 0 ? 'No margin' : null;
 const unbroken = (code: string) => code.replaceAll('-', '‑');
 const s = props.report.summary;
+
+// Menu 6 (owner, 15 Dec 2026): the prototype's "Stock value by group" donut and "Margin health" bars.
+const GROUP_OPACITY = [1, 0.75, 0.55, 0.4, 0.28, 0.16];
+const groupTotal = computed(() =>
+    s.groups.reduce((sum, g) => sum + g.valueSen, 0),
+);
+const groupArcs = computed(() => {
+    let offset = 0;
+
+    return s.groups.map((g, index) => {
+        const part =
+            groupTotal.value > 0 ? (g.valueSen / groupTotal.value) * 100 : 0;
+        const arc = {
+            ...g,
+            part,
+            offset,
+            opacity: GROUP_OPACITY[index] ?? 0.16,
+        };
+        offset += part;
+
+        return arc;
+    });
+});
+const healthRows = computed(() => {
+    const h = s.marginHealth;
+    const count = h.high + h.mid + h.low + h.missing;
+
+    return [
+        { label: 'Margin 30% or more', n: h.high, bar: 'bg-success' },
+        { label: 'Margin 10% to 30%', n: h.mid, bar: 'bg-primary' },
+        { label: 'Margin below 10%', n: h.low, bar: 'bg-destructive' },
+        {
+            label: 'Cost or price not set',
+            n: h.missing,
+            bar: 'bg-muted-foreground/50',
+        },
+    ].map((r) => ({ ...r, count, width: count > 0 ? (r.n / count) * 100 : 0 }));
+});
 const periodWords = computed(
     () =>
         `${formatDate(props.report.filters.from)} to ${formatDate(props.report.filters.to)}`,
@@ -717,6 +766,116 @@ const lossHelp: Record<string, string> = {
             </ul>
         </section>
 
+        <div
+            v-if="report.stock.length"
+            class="grid gap-3 lg:grid-cols-2"
+            data-testid="valuation-glance"
+        >
+            <section
+                class="grid gap-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+                aria-labelledby="valuation-groups-title"
+                data-testid="valuation-groups"
+            >
+                <h2
+                    id="valuation-groups-title"
+                    class="text-[15px] font-semibold"
+                >
+                    Stock value by group
+                </h2>
+                <div class="flex flex-wrap items-center gap-4">
+                    <svg
+                        viewBox="0 0 42 42"
+                        class="size-32 shrink-0 -rotate-90"
+                        aria-hidden="true"
+                    >
+                        <circle
+                            cx="21"
+                            cy="21"
+                            r="15.915"
+                            fill="none"
+                            class="stroke-muted"
+                            stroke-width="6"
+                        />
+                        <circle
+                            v-for="arc in groupArcs"
+                            :key="arc.group"
+                            cx="21"
+                            cy="21"
+                            r="15.915"
+                            fill="none"
+                            class="stroke-primary"
+                            :stroke-opacity="arc.opacity"
+                            stroke-width="6"
+                            :stroke-dasharray="`${arc.part} ${100 - arc.part}`"
+                            :stroke-dashoffset="-arc.offset"
+                        />
+                    </svg>
+                    <ul class="grid min-w-0 flex-1 gap-1.5 text-[13px]">
+                        <li
+                            v-for="arc in groupArcs"
+                            :key="arc.group"
+                            class="flex items-center justify-between gap-3"
+                        >
+                            <span class="flex min-w-0 items-center gap-2">
+                                <span
+                                    class="size-2.5 shrink-0 rounded-full bg-primary"
+                                    :style="{ opacity: arc.opacity }"
+                                    aria-hidden="true"
+                                />
+                                <span class="truncate">{{ arc.group }}</span>
+                            </span>
+                            <span class="whitespace-nowrap tabular-nums"
+                                >{{ money(arc.valueSen) }} ·
+                                {{ Math.round(arc.part) }}%</span
+                            >
+                        </li>
+                    </ul>
+                </div>
+            </section>
+            <section
+                class="grid content-start gap-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+                aria-labelledby="valuation-health-title"
+                data-testid="valuation-health"
+            >
+                <h2
+                    id="valuation-health-title"
+                    class="text-[15px] font-semibold"
+                >
+                    Margin health
+                </h2>
+                <ul class="grid gap-2.5 text-[13px]">
+                    <li
+                        v-for="row in healthRows"
+                        :key="row.label"
+                        class="grid gap-1"
+                    >
+                        <span class="flex justify-between gap-3">
+                            <span>{{ row.label }}</span>
+                            <span class="tabular-nums"
+                                >{{ row.n }} of {{ row.count }}</span
+                            >
+                        </span>
+                        <span class="h-2 overflow-hidden rounded-full bg-muted">
+                            <span
+                                class="block h-full rounded-full"
+                                :class="row.bar"
+                                :style="{ width: `${row.width}%` }"
+                            />
+                        </span>
+                    </li>
+                </ul>
+                <p class="text-[12.5px] text-muted-foreground">
+                    Margin is the Self-pay patient price against the average
+                    cost.
+                    <template v-if="s.noPriceSkus"
+                        >{{ s.noPriceSkus }} with no patient price in the same
+                        unit.</template
+                    >
+                    Set costs in Costs to fill in and prices in Prices.
+                </p>
+            </section>
+        </div>
+
         <section
             class="space-y-4 rounded-2xl bg-card p-4 shadow-card md:p-5 dark:ring-1 dark:ring-white/5"
         >
@@ -834,6 +993,30 @@ const lossHelp: Record<string, string> = {
                                             with no cost recorded</span
                                         ></template
                                     >
+                                </p>
+                                <p
+                                    class="text-[13px] text-muted-foreground tabular-nums"
+                                    data-testid="valuation-row-price"
+                                >
+                                    <template v-if="row.priceSen === null"
+                                        >No patient price</template
+                                    ><template v-else
+                                        >Patient price {{ money(row.priceSen)
+                                        }}<template
+                                            v-if="row.marginPercent !== null"
+                                        >
+                                            · margin
+                                            <span
+                                                :class="
+                                                    row.marginPercent < 10
+                                                        ? 'font-medium text-destructive'
+                                                        : 'text-foreground'
+                                                "
+                                                >{{ row.marginPercent }}%</span
+                                            ></template
+                                        ></template
+                                    >
+                                    · {{ row.group }}
                                 </p>
                             </div>
                             <p

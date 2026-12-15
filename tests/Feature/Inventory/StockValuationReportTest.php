@@ -90,6 +90,12 @@ final class StockValuationReportTest extends VisitTestCase
             ->where('report.stock.0.quantity', '18')
             ->where('report.stock.0.uncostedQuantity', '10')
             ->where('report.stock.0.averageMilliSen', 100_000)
+            // Menu 6 (owner, 15 Dec 2026): the Self-pay price of 250 sen on a 100 sen cost is a 60% margin.
+            ->where('report.stock.0.priceSen', 250)
+            ->where('report.stock.0.marginPercent', 60)
+            ->where('report.summary.marginHealth', ['high' => 1, 'mid' => 0, 'low' => 0, 'missing' => 0])
+            ->where('report.summary.noPriceSkus', 0)
+            ->where('report.summary.groups.0.valueSen', 800)
             // Dispensed 2 at the average (costed stock first); sold 2 at 250 sen.
             ->where('report.summary.dispenseCostSen', 200)
             ->where('report.summary.cogsSen', 200)

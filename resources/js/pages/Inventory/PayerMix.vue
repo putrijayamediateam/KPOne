@@ -7,8 +7,9 @@ import { PageHeader } from '@/components/ui/page-header';
 
 /**
  * Inventory rebuild, Menu 6 (owner, 15 Dec 2026): the prototype's "Self pay vs panel" tab (Director and Finance
- * Officer). The medicine lines of the month split by who pays for the visit, with a plain forecast: the average
- * monthly sales of the last three full months. Every figure comes from MedicineSalesReportService.
+ * Officer). Six full months of medicine sales by who pays for the visit, a forecast for the next three (the last
+ * three months' average, grown by the change from the three before, held within 15%), and the chosen month split
+ * with cost and profit. Every figure comes from MedicineSalesReportService.
  */
 type Payer = 'self_pay' | 'panel' | 'other';
 type PayerRow = {
@@ -27,9 +28,16 @@ type Report = {
     branches: { id: string; name: string }[];
     scopeLabel: string;
     summary: { salesSen: number; payers: PayerRow[] };
+    payerHistory: {
+        month: string;
+        label: string;
+        self_pay: number;
+        panel: number;
+        other: number;
+    }[];
     forecast: {
-        basis: string[];
-        payers: { payer: Payer; monthlySen: number }[];
+        growthPercent: { self_pay: number; panel: number };
+        months: { label: string; self_pay: number; panel: number }[];
     };
     refused?: string[];
 };
@@ -76,10 +84,76 @@ const share = (sen: number) =>
     props.report.summary.salesSen > 0
         ? Math.round((sen * 100) / props.report.summary.salesSen)
         : 0;
-const forecastTotal = computed(() =>
-    props.report.forecast.payers.reduce((sum, p) => sum + p.monthlySen, 0),
+
+// Six actual months, then the three forecast months, oldest first.
+const timeline = computed(() => [
+    ...props.report.payerHistory.map((m) => ({
+        label: m.label,
+        self_pay: m.self_pay,
+        panel: m.panel,
+        forecast: false,
+    })),
+    ...props.report.forecast.months.map((m) => ({ ...m, forecast: true })),
+]);
+const peak = computed(() =>
+    Math.max(1, ...timeline.value.flatMap((m) => [m.self_pay, m.panel])),
 );
-const basisText = computed(() => props.report.forecast.basis.join(', '));
+const height = (sen: number) => `${Math.max(2, (sen / peak.value) * 100)}%`;
+const panelShare = (self: number, panel: number) =>
+    self + panel > 0 ? Math.round((panel * 100) / (self + panel)) : 0;
+const growth = (now: number, before: number): number | null =>
+    before > 0 ? Math.round(((now - before) / before) * 1000) / 10 : null;
+const signed = (value: number | null) =>
+    value === null
+        ? '—'
+        : `${value > 0 ? '+' : value < 0 ? MINUS : ''}${Math.abs(value)}%`;
+const shortMonth = (label: string) => label.slice(0, 3);
+
+const figures = computed(() => {
+    const history = props.report.payerHistory;
+    const last = history[history.length - 1] ?? { self_pay: 0, panel: 0 };
+    const before = history[history.length - 2] ?? { self_pay: 0, panel: 0 };
+    const next = props.report.forecast.months[0] ?? { self_pay: 0, panel: 0 };
+    const nextLabel = props.report.forecast.months[0]?.label ?? '';
+    const selfGrowth = growth(last.self_pay, before.self_pay);
+    const panelGrowth = growth(last.panel, before.panel);
+
+    return [
+        { label: 'Self pay, last month', value: money(last.self_pay) },
+        { label: 'Panel, last month', value: money(last.panel) },
+        {
+            label: 'Panel share of sales',
+            value: `${panelShare(last.self_pay, last.panel)}%`,
+        },
+        {
+            label: `Self pay forecast, ${shortMonth(nextLabel)}`,
+            value: money(next.self_pay),
+        },
+        {
+            label: `Panel forecast, ${shortMonth(nextLabel)}`,
+            value: money(next.panel),
+        },
+        {
+            label: 'Self pay vs the month before',
+            value: signed(selfGrowth),
+            down: (selfGrowth ?? 0) < 0,
+        },
+        {
+            label: 'Panel vs the month before',
+            value: signed(panelGrowth),
+            down: (panelGrowth ?? 0) < 0,
+        },
+        {
+            label: 'Forecast, 3 months',
+            value: money(
+                props.report.forecast.months.reduce(
+                    (sum, m) => sum + m.self_pay + m.panel,
+                    0,
+                ),
+            ),
+        },
+    ];
+});
 
 const month = ref(props.report.filters.month);
 const branch = ref(props.report.filters.branch);
@@ -166,7 +240,155 @@ const BAR: Record<Payer, string> = {
             {{ report.refused.join(' ') }} Showing the default view instead.
         </p>
 
-        <!-- Menu 6 (owner pick C, 15 Dec 2026): a split bar for the share, then one card per payer, then the forecast. -->
+        <!-- Menu 6 (owner, 15 Dec 2026): the prototype's eight figures, chart and month table, from real invoices. -->
+        <ul
+            class="grid grid-cols-2 gap-3 lg:grid-cols-4"
+            data-testid="payer-figures"
+        >
+            <li
+                v-for="figure in figures"
+                :key="figure.label"
+                class="grid gap-1 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+            >
+                <span class="text-[12.5px] text-muted-foreground">{{
+                    figure.label
+                }}</span>
+                <span
+                    class="text-lg font-semibold tabular-nums"
+                    :class="figure.down ? 'text-destructive' : ''"
+                    >{{ figure.value }}</span
+                >
+            </li>
+        </ul>
+
+        <section
+            class="grid gap-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+            aria-labelledby="payer-chart-title"
+            data-testid="payer-chart"
+        >
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 id="payer-chart-title" class="text-[15px] font-semibold">
+                    Six months and a 3-month forecast
+                </h2>
+                <ul class="flex gap-4 text-[12.5px]">
+                    <li class="flex items-center gap-1.5">
+                        <span
+                            class="size-2.5 rounded-full bg-primary"
+                            aria-hidden="true"
+                        />Self pay
+                    </li>
+                    <li class="flex items-center gap-1.5">
+                        <span
+                            class="size-2.5 rounded-full bg-foreground/70"
+                            aria-hidden="true"
+                        />Panel
+                    </li>
+                    <li class="flex items-center gap-1.5">
+                        <span
+                            class="size-2.5 rounded-full bg-primary/35"
+                            aria-hidden="true"
+                        />Forecast (lighter)
+                    </li>
+                </ul>
+            </div>
+            <div
+                class="grid h-44 grid-cols-9 items-end gap-2"
+                aria-hidden="true"
+            >
+                <div
+                    v-for="m in timeline"
+                    :key="m.label"
+                    class="flex h-full items-end justify-center gap-0.5"
+                    :title="`${m.label}: Self pay ${money(m.self_pay)}, Panel ${money(m.panel)}${m.forecast ? ' (forecast)' : ''}`"
+                >
+                    <span
+                        class="w-1/3 rounded-t-md"
+                        :class="m.forecast ? 'bg-primary/35' : 'bg-primary'"
+                        :style="{ height: height(m.self_pay) }"
+                    />
+                    <span
+                        class="w-1/3 rounded-t-md"
+                        :class="
+                            m.forecast ? 'bg-foreground/25' : 'bg-foreground/70'
+                        "
+                        :style="{ height: height(m.panel) }"
+                    />
+                </div>
+            </div>
+            <div
+                class="grid grid-cols-9 gap-2 text-center text-[11.5px] text-muted-foreground"
+            >
+                <span v-for="m in timeline" :key="m.label"
+                    >{{ shortMonth(m.label)
+                    }}<template v-if="m.forecast"
+                        ><br />Forecast</template
+                    ></span
+                >
+            </div>
+        </section>
+
+        <section
+            class="min-w-0 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+            aria-label="Self pay and Panel by month"
+            data-testid="payer-months"
+        >
+            <table class="w-full text-sm">
+                <thead>
+                    <tr class="text-left text-[12.5px] text-muted-foreground">
+                        <th class="py-2 font-medium">Month</th>
+                        <th class="py-2 text-right font-medium">Self pay</th>
+                        <th class="py-2 text-right font-medium">Panel</th>
+                        <th class="py-2 text-right font-medium">Total</th>
+                        <th class="py-2 text-right font-medium">Panel share</th>
+                        <th class="py-2 pl-3 text-left font-medium">Type</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr
+                        v-for="m in timeline"
+                        :key="m.label"
+                        class="border-t border-border tabular-nums"
+                        :class="m.forecast ? 'text-muted-foreground' : ''"
+                    >
+                        <td class="py-2">{{ m.label }}</td>
+                        <td class="py-2 text-right">{{ money(m.self_pay) }}</td>
+                        <td class="py-2 text-right">{{ money(m.panel) }}</td>
+                        <td class="py-2 text-right">
+                            {{ money(m.self_pay + m.panel) }}
+                        </td>
+                        <td class="py-2 text-right">
+                            {{ panelShare(m.self_pay, m.panel) }}%
+                        </td>
+                        <td class="py-2 pl-3">
+                            <span
+                                class="rounded-full px-2 py-0.5 text-[11.5px] font-medium"
+                                :class="
+                                    m.forecast
+                                        ? 'bg-primary/10 text-primary'
+                                        : 'bg-muted text-foreground'
+                                "
+                                >{{ m.forecast ? 'Forecast' : 'Actual' }}</span
+                            >
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <p class="mt-2 text-[12.5px] text-muted-foreground">
+                The forecast takes the last 3 months' average and grows it by
+                the change from the 3 months before (self pay
+                {{ signed(report.forecast.growthPercent.self_pay) }}, Panel
+                {{ signed(report.forecast.growthPercent.panel) }}, held within
+                15%). It is a guide, not a promise.
+            </p>
+        </section>
+
+        <h2
+            class="pt-2 text-[15px] font-semibold"
+            data-testid="payer-month-title"
+        >
+            {{ report.monthLabel }}: cost and profit
+        </h2>
+        <!-- Menu 6 (owner pick C, 15 Dec 2026): a split bar for the share, then one card per payer. -->
         <section
             class="grid gap-2 rounded-2xl bg-card p-4 shadow-card"
             aria-label="Share of medicine sales"
@@ -232,27 +454,5 @@ const BAR: Record<Payer, string> = {
                 </p>
             </li>
         </ul>
-
-        <section
-            class="grid gap-1 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
-            data-testid="payer-forecast"
-        >
-            <h2 class="text-[15px] font-semibold">Next 3 months, a month</h2>
-            <p class="text-2xl font-semibold tabular-nums">
-                {{ money(forecastTotal) }}
-            </p>
-            <p class="text-[12.5px] text-muted-foreground">
-                <template
-                    v-for="(p, index) in report.forecast.payers"
-                    :key="p.payer"
-                    >{{ index ? ' · ' : '' }}{{ NAMES[p.payer] }}
-                    {{ money(p.monthlySen) }}</template
-                >
-            </p>
-        </section>
-        <p class="text-[12.5px] text-muted-foreground">
-            The forecast is the average monthly sales of {{ basisText }}. It is
-            a guide, not a promise.
-        </p>
     </main>
 </template>

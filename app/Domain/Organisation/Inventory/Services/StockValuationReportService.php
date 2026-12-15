@@ -5,6 +5,10 @@ namespace App\Domain\Organisation\Inventory\Services;
 use App\Domain\Audit\AuditRecorder;
 use App\Domain\Organisation\Inventory\Models\StockMovement;
 use App\Domain\Organisation\Models\Branch;
+use App\Domain\Visit\Billing\Models\ChargeDefinition;
+use App\Domain\Visit\Billing\Models\PriceBook;
+use App\Domain\Visit\Billing\Models\PriceEntry;
+use App\Domain\Visit\Billing\Services\PriceResolutionService;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -41,7 +45,7 @@ final class StockValuationReportService
         'waste' => [StockMovement::TYPE_TREATMENT_WASTE],
     ];
 
-    public function __construct(private WeightedAverageCostService $cost, private AuditRecorder $audit) {}
+    public function __construct(private WeightedAverageCostService $cost, private AuditRecorder $audit, private PriceResolutionService $prices) {}
 
     /**
      * @param  array<string, mixed>  $query
@@ -77,7 +81,7 @@ final class StockValuationReportService
         $intoScope = fn (array $m): bool => $m['in_branch'] !== null && $m['in_branch'] !== $m['out_branch'] && in_array($m['in_branch'], $keys, true);
 
         $skus = $this->skus($organisationId);
-        $value = $this->stockValue($replay['positions'], $keys, $skus);
+        $value = $this->stockValue($replay['positions'], $keys, $skus, $this->pricing($organisationId, $scope === 'all' ? 0 : (int) $scope));
         $margin = $this->margin($organisationId, $keys, $start, $end, $moved, $outOfScope);
         $usage = ['milliSen' => 0, 'uncosted' => 0, 'count' => 0];
         foreach ($moved as $x) {
@@ -119,6 +123,9 @@ final class StockValuationReportService
                 'inTransitSen' => WeightedAverageCostService::sen($inTransit),
                 'uncostedSkus' => $value['uncostedSkus'],
                 'estimateSkus' => $value['estimateSkus'],
+                'noPriceSkus' => $value['noPriceSkus'],
+                'groups' => $value['groups'],
+                'marginHealth' => $value['marginHealth'],
             ],
             'stock' => $value['rows'],
             'medicines' => $margin['rows'],
@@ -170,9 +177,10 @@ final class StockValuationReportService
      * @param  list<array<string, mixed>>  $positions
      * @param  list<int>  $keys
      * @param  array<int, array{name: string, code: string, unit: string}>  $skus
-     * @return array{rows: list<array<string, mixed>>, totalMilliSen: int, uncostedSkus: int, estimateSkus: int}
+     * @param  array<int, array{group: string, priceSen: int|null}>  $pricing
+     * @return array{rows: list<array<string, mixed>>, totalMilliSen: int, uncostedSkus: int, estimateSkus: int, noPriceSkus: int, groups: list<array{group: string, valueSen: int}>, marginHealth: array{high: int, mid: int, low: int, missing: int}}
      */
-    private function stockValue(array $positions, array $keys, array $skus): array
+    private function stockValue(array $positions, array $keys, array $skus, array $pricing): array
     {
         $by = [];
         foreach ($positions as $p) {
@@ -201,11 +209,34 @@ final class StockValuationReportService
                 'quantity' => self::quantity($row['quantity']), 'uncostedQuantity' => self::quantity($row['uncosted_quantity']),
                 'averageMilliSen' => $average, 'valueSen' => WeightedAverageCostService::sen($row['value_milli_sen']),
                 'includesEstimate' => $row['includes_estimate'],
+                // Menu 6 (owner, 15 Dec 2026): the Self-pay patient price for one stock unit, and the margin on it.
+                'group' => $pricing[$sku]['group'] ?? self::NO_GROUP,
+                'priceSen' => $pricing[$sku]['priceSen'] ?? null,
+                'marginPercent' => self::marginPercent($average, $pricing[$sku]['priceSen'] ?? null),
             ];
         }
         usort($rows, fn (array $a, array $b): int => [$a['medicine'], $a['sku']] <=> [$b['medicine'], $b['sku']]);
 
+        $groups = [];
+        $health = ['high' => 0, 'mid' => 0, 'low' => 0, 'missing' => 0];
+        foreach ($rows as $r) {
+            $groups[$r['group']] = ($groups[$r['group']] ?? 0) + $r['valueSen'];
+            $m = $r['marginPercent'];
+            $health[$m === null ? 'missing' : ($m >= 30 ? 'high' : ($m >= 10 ? 'mid' : 'low'))]++;
+        }
+        arsort($groups);
+        $top = array_slice($groups, 0, 5, true);
+        $groupRows = [];
+        foreach ($top as $name => $sen) {
+            $groupRows[] = ['group' => (string) $name, 'valueSen' => $sen];
+        }
+        if (count($groups) > 5) {
+            $groupRows[] = ['group' => 'Other groups', 'valueSen' => array_sum(array_slice($groups, 5))];
+        }
+
         return [
+            'groups' => $groupRows, 'marginHealth' => $health,
+            'noPriceSkus' => count(array_filter($rows, fn (array $r): bool => $r['priceSen'] === null)),
             'rows' => $rows, 'totalMilliSen' => $total,
             'uncostedSkus' => count(array_filter($rows, fn (array $r): bool => $r['uncostedQuantity'] !== '0')),
             'estimateSkus' => count(array_filter($rows, fn (array $r): bool => $r['includesEstimate'])),
@@ -351,5 +382,55 @@ final class StockValuationReportService
         $fraction = rtrim(str_pad((string) ($milli % 1000), 3, '0', STR_PAD_LEFT), '0');
 
         return $sign.$whole.($fraction === '' ? '' : '.'.$fraction);
+    }
+
+    private const NO_GROUP = 'No group';
+
+    /**
+     * Menu 6 (owner, 15 Dec 2026): each SKU's medicine group and its Self-pay patient price for one stock unit, chosen
+     * the way billing chooses it (the branch's Self-pay book, then the organisation's; "All branches" reads the
+     * organisation's). A price sold in another unit is left out rather than converted.
+     *
+     * @return array<int, array{group: string, priceSen: int|null}>
+     */
+    private function pricing(int $organisationId, int $branchId): array
+    {
+        $map = DB::table('medicine_catalogue_inventory_skus as m')->join('medicine_catalogue_items as c', 'c.id', '=', 'm.medicine_catalogue_item_id')
+            ->join('inventory_skus as s', 's.id', '=', 'm.inventory_sku_id')
+            ->where('m.organisation_id', $organisationId)->orderBy('m.id')
+            ->get(['m.inventory_sku_id', 'm.medicine_catalogue_item_id', 'c.group_name', 'c.category', 's.stock_unit']);
+        $charges = ChargeDefinition::query()->where('organisation_id', $organisationId)->where('is_active', true)
+            ->whereIn('medicine_catalogue_item_id', $map->pluck('medicine_catalogue_item_id')->unique()->values())->orderBy('id')->get()->keyBy('medicine_catalogue_item_id');
+        $books = PriceBook::query()->where('organisation_id', $organisationId)->where('currency', 'MYR')->where('is_active', true)
+            ->where('price_tier', 'self_pay')->where(fn ($q) => $q->whereNull('branch_id')->orWhere('branch_id', $branchId))->orderBy('id')->get();
+        $entries = PriceEntry::query()->where('organisation_id', $organisationId)->whereIn('price_book_id', $books->pluck('id'))
+            ->whereIn('charge_definition_id', $charges->pluck('id'))->where('effective_at', '<=', now()->utc())->orderBy('id')->get();
+
+        $out = [];
+        foreach ($map as $row) {
+            $sku = (int) $row->inventory_sku_id;
+            if (isset($out[$sku])) {
+                continue;
+            }
+            $charge = $charges->get($row->medicine_catalogue_item_id);
+            $price = $this->prices->select($books, $entries, $charge, false, null, $branchId);
+            $group = trim((string) ($row->group_name ?: $row->category));
+            $out[$sku] = [
+                'group' => $group === '' ? self::NO_GROUP : $group,
+                'priceSen' => $price !== null && $charge !== null && $charge->unit === $row->stock_unit ? (int) $price->unit_price_sen : null,
+            ];
+        }
+
+        return $out;
+    }
+
+    /** Margin on the patient price, to one decimal; null when the cost or the price is missing or the price is zero. */
+    private static function marginPercent(?int $averageMilliSen, ?int $priceSen): ?float
+    {
+        if ($averageMilliSen === null || $priceSen === null || $priceSen <= 0) {
+            return null;
+        }
+
+        return round(($priceSen * 1000 - $averageMilliSen) / ($priceSen * 1000) * 100, 1);
     }
 }

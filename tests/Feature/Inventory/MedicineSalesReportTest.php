@@ -345,15 +345,35 @@ final class MedicineSalesReportTest extends VisitTestCase
                     ['payer' => 'self_pay', 'salesSen' => 500, 'lines' => 1, 'costSen' => 200, 'profitSen' => 300, 'incompleteLines' => 0],
                     ['payer' => 'panel', 'salesSen' => 600, 'lines' => 1, 'costSen' => 200, 'profitSen' => 400, 'incompleteLines' => 0],
                 ])
-                ->has('report.forecast.basis', 3)
-                // 800 sen last month, over three months: 266 sen a month, rounded down.
-                ->where('report.forecast.payers', [['payer' => 'self_pay', 'monthlySen' => 266], ['payer' => 'panel', 'monthlySen' => 0]]));
+                ->has('report.payerHistory', 6)
+                ->where('report.payerHistory.5.self_pay', 800)
+                ->where('report.payerHistory.5.panel', 0)
+                ->where('report.payerHistory.4.self_pay', 0)
+                // 800 sen over the last three months, with nothing in the three before, so no growth: 267 sen a month.
+                ->where('report.forecast.growthPercent', ['self_pay' => 0, 'panel' => 0])
+                ->has('report.forecast.months', 3)
+                ->where('report.forecast.months.0.self_pay', 267)
+                ->where('report.forecast.months.2.panel', 0));
         }
         foreach (['ca_supervisor', 'store_admin', 'account_assistant'] as $role) {
             $user = $this->actor($role);
             $this->selectBranch($user);
             $this->get(route('inventory.payer-mix'))->assertForbidden();
         }
+    }
+
+    public function test_the_forecast_follows_growth_held_within_fifteen_percent(): void
+    {
+        $month = fn (int $self, int $panel): array => ['month' => '', 'label' => '', 'self_pay' => $self, 'panel' => $panel, 'other' => 0];
+        // Self pay grew from 100 to 200 a month (held at +15%); Panel fell from 300 to 270 (-10%).
+        $history = [$month(100, 300), $month(100, 300), $month(100, 300), $month(200, 270), $month(200, 270), $month(200, 270)];
+        $forecast = MedicineSalesReportService::forecast($history, CarbonImmutable::parse('2026-12-01'));
+        $this->assertSame(['self_pay' => 15.0, 'panel' => -10.0], $forecast['growthPercent']);
+        $this->assertSame([
+            ['label' => 'January 2027', 'self_pay' => 210, 'panel' => 261],
+            ['label' => 'February 2027', 'self_pay' => 220, 'panel' => 252],
+            ['label' => 'March 2027', 'self_pay' => 230, 'panel' => 243],
+        ], $forecast['months']);
     }
 
     public function test_the_number_of_queries_does_not_grow_with_the_number_of_lines(): void
