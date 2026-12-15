@@ -87,8 +87,40 @@ const send = (
         },
     );
 };
+// UI-P0-8 (S-02): the typed refund amount is checked as you type with the server's own rules and words
+// (RefundService::recordAfterCompletion: a whole number of sen, at least 1, not more than is left), so an empty
+// or bad amount is never sent as null.
+const amountProblem = (receipt: {
+    publicId: string;
+    refundableSen: number;
+}) => {
+    const text = form(receipt.publicId).amount.trim();
+
+    if (text === '') {
+        return '';
+    }
+
+    const sen = toSen(text);
+
+    if (sen === null) {
+        return 'Enter an amount like 12.50.';
+    }
+
+    if (BigInt(sen) < 1n) {
+        return 'Enter the amount given back.';
+    }
+
+    return BigInt(sen) > BigInt(receipt.refundableSen)
+        ? 'This is more than is left to refund on this receipt.'
+        : '';
+};
 const record = (receipt: string, afterCompletion: boolean) => {
     const f = form(receipt);
+
+    if (afterCompletion && toSen(f.amount) === null) {
+        return;
+    }
+
     send(receipt, receipt, `${props.base}/refunds/${receipt}`, {
         payment_method_id: Number(f.method),
         reason_code: f.reason,
@@ -322,7 +354,20 @@ const decide = () => {
                         class="h-11 w-32 rounded-md border border-input bg-background px-2 text-sm tabular-nums sm:h-9"
                         :placeholder="`Up to ${myr(receipt.refundableSen)}`"
                         required
+                        :aria-invalid="amountProblem(receipt) !== ''"
+                        :aria-describedby="
+                            amountProblem(receipt)
+                                ? `refund-amount-${receipt.publicId}`
+                                : undefined
+                        "
                     />
+                    <span
+                        v-if="amountProblem(receipt)"
+                        :id="`refund-amount-${receipt.publicId}`"
+                        class="font-normal text-destructive"
+                        data-testid="refund-amount-problem"
+                        >{{ amountProblem(receipt) }}</span
+                    >
                 </label>
                 <label class="grid gap-1 text-xs font-medium">
                     Given back by
@@ -366,7 +411,11 @@ const decide = () => {
                     size="sm"
                     class="max-sm:min-h-11"
                     data-touch-target
-                    :disabled="busy[receipt.publicId]"
+                    :disabled="
+                        busy[receipt.publicId] ||
+                        (receipt.kind === 'after_completion' &&
+                            amountProblem(receipt) !== '')
+                    "
                     >{{
                         receipt.kind === 'after_completion'
                             ? 'Record refund'
