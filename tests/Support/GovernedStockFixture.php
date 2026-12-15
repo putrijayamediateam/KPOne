@@ -30,7 +30,8 @@ final class GovernedStockFixture
         return $actor;
     }
 
-    public function build(string $quantity = '10.000'): array
+    /** STK-61: pass a location to stock a second item in the same store. */
+    public function build(string $quantity = '10.000', ?InventoryLocation $at = null): array
     {
         $actor = $this->actor('ca_supervisor');
         app(BranchAccessService::class)->select($actor, $this->branch);
@@ -39,8 +40,10 @@ final class GovernedStockFixture
         $item->forceFill(['public_id' => (string) Str::uuid(), 'organisation_id' => $this->branch->organisation_id, 'code' => $code, 'generic_name' => 'Synthetic governed item', 'is_active' => true])->save();
         $sku = new InventorySku;
         $sku->forceFill(['public_id' => (string) Str::uuid(), 'organisation_id' => $this->branch->organisation_id, 'inventory_item_id' => $item->id, 'sku_code' => $code, 'pack_size' => '1.000', 'purchase_unit' => 'unit', 'stock_unit' => 'unit', 'dispensing_unit' => 'unit', 'unit_conversion' => '1.000', 'is_active' => true])->save();
-        $location = new InventoryLocation;
-        $location->forceFill(['public_id' => (string) Str::uuid(), 'organisation_id' => $this->branch->organisation_id, 'branch_id' => $this->branch->id, 'code' => $code, 'name' => 'Synthetic governed dispensary', 'type' => 'dispensary', 'is_active' => true])->save();
+        $location = $at ?? new InventoryLocation;
+        if ($at === null) {
+            $location->forceFill(['public_id' => (string) Str::uuid(), 'organisation_id' => $this->branch->organisation_id, 'branch_id' => $this->branch->id, 'code' => $code, 'name' => 'Synthetic governed dispensary', 'type' => 'dispensary', 'is_active' => true])->save();
+        }
         $batch = new InventoryBatch;
         $batch->forceFill(['public_id' => (string) Str::uuid(), 'organisation_id' => $this->branch->organisation_id, 'inventory_sku_id' => $sku->id, 'batch_number' => $code, 'expiry_date' => now()->setTimezone($this->branch->timezone)->addDays(90)->toDateString(), 'received_at' => now()->subDay(), 'status' => 'available'])->save();
         app(InventoryMovementService::class)->openingBalance($actor, ['expected_branch_id' => $this->branch->id, 'sku_public_id' => $sku->public_id, 'location_public_id' => $location->public_id, 'batch_public_id' => $batch->public_id, 'quantity' => $quantity]);
