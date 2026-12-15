@@ -360,7 +360,7 @@ const downloadJournal = async () => {
         const name =
             /filename="([^"]+)"/.exec(
                 response.headers.get('Content-Disposition') ?? '',
-            )?.[1] ?? 'kpone-stock-journal.csv';
+            )?.[1] ?? 'kpjaya-stock-journal.csv';
         const url = URL.createObjectURL(await response.blob());
         const link = document.createElement('a');
         link.href = url;

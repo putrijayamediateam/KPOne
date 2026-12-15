@@ -358,7 +358,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                         :data-history-url="row.historyUrl ?? undefined"
                         @click="openHistory($event, row)"
                     >
-                        <!-- CL3: Registration layout (demo): details toggle, No., Patient, Status, Doctor, Payment (KPOne's own column name, owner 4 Dec 2026). -->
+                        <!-- CL3: Registration layout (demo): details toggle, No., Patient, Status, Doctor, Payment (KPJaya's own column name, owner 4 Dec 2026). -->
                         <td
                             class="px-2 py-2.5 align-middle"
                             data-label="Details"

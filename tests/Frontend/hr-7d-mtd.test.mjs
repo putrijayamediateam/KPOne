@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { compileTemplate, parse } from '@vue/compiler-sfc';
 
-// HR-7d MTD (PCB) worked out by KPOne (HR-PLAN section 18; the owner's "start the HR-7d build", 2026-11-07).
+// HR-7d MTD (PCB) worked out by KPJaya (HR-PLAN section 18; the owner's "start the HR-7d build", 2026-11-07).
 const read = (path) =>
     readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const files = {
@@ -61,7 +61,7 @@ test('the Tables tab lists MTD schedules with check, reject and withdraw by some
     assert.match(template('payroll'), /askDecide\(mtdTarget\(m\), 'check'\)/);
     assert.match(template('payroll'), /askWithdraw\(mtdTarget\(m\)\)/);
     assert.match(source.payroll, /'mtd-schedules'/);
-    assert.match(template('payroll'), /KPOne\s+ships\s+no\s+tax\s+number\./);
+    assert.match(template('payroll'), /KPJaya\s+ships\s+no\s+tax\s+number\./);
 });
 
 test('the pay profile holds optional MTD details, and none keeps MTD typed each run', () => {
@@ -83,7 +83,7 @@ test('the lines panel says which MTD figure counts, next to the figure', () => {
     assert.match(template('run'), /data-test="run-mtd-note"/);
     assert.match(
         source.run,
-        /Worked out by KPOne\. Check it against LHDN's published schedule before real use\./,
+        /Worked out by KPJaya\. Check it against LHDN's published schedule before real use\./,
     );
     assert.match(source.run, /The typed figure counts for this run\./);
     // An employer-only scheme's zero employee line is not shown.

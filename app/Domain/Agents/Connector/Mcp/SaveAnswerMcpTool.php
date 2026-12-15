@@ -23,7 +23,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
  * to a person who may use it, and (by default) to a token that carries the mcp:answer scope.
  */
 #[Name('save_answer')]
-#[Description('Saves your answer to a question the Director asked in the KPOne panel ("Ask through Claude"). Give the request id from the prompt and a short plain-text answer. Only works for that Director\'s own pending request, once. It changes nothing else in KPOne. Never include patient names, identity numbers, phone numbers or emails.')]
+#[Description('Saves your answer to a question the Director asked in the KPJaya panel ("Ask through Claude"). Give the request id from the prompt and a short plain-text answer. Only works for that Director\'s own pending request, once. It changes nothing else in KPJaya. Never include patient names, identity numbers, phone numbers or emails.')]
 #[IsDestructive(false)]
 #[IsIdempotent]
 final class SaveAnswerMcpTool extends Tool
@@ -51,7 +51,7 @@ final class SaveAnswerMcpTool extends Tool
             return Response::error('Sign in again.');
         }
         if (! $this->mayAnswer($user)) {
-            return Response::error('Reconnect KPOne in Claude to allow saving answers.');
+            return Response::error('Reconnect KPJaya in Claude to allow saving answers.');
         }
 
         try {
@@ -60,7 +60,7 @@ final class SaveAnswerMcpTool extends Tool
             return Response::error($refused->getMessage());
         }
 
-        return Response::text('Saved. The Director will see your answer in the KPOne panel.');
+        return Response::text('Saved. The Director will see your answer in the KPJaya panel.');
     }
 
     private function mayAnswer(User $user): bool

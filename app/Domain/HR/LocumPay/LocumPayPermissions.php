@@ -7,7 +7,7 @@ use App\Domain\Access\PermissionCatalogue;
 /**
  * HR-15g locum pay statement (owner, 18 Nov 2026). A locum sees their own statement. The Director and the HR Manager
  * enter rates, mark shifts not worked and add corrections. The Finance Officer and the Director confirm a rate (never one
- * they entered) and record that a month was paid outside KPOne. KPOne pays nothing. None of these is people or access
+ * they entered) and record that a month was paid outside KPJaya. KPJaya pays nothing. None of these is people or access
  * authority.
  */
 final class LocumPayPermissions

@@ -191,7 +191,7 @@ class ClinicComplianceController extends Controller
             ->redirectTo(route('clinic-compliance.index', array_filter(['tab' => $tab, 'audit' => $audit])));
     }
 
-    /** Streams one scan or photo after recording the open. A PDF is always a download, never shown inside KPOne. */
+    /** Streams one scan or photo after recording the open. A PDF is always a download, never shown inside KPJaya. */
     public function openFile(Request $request, LicenceService $licences, string $file): Response
     {
         $opened = $licences->open($request->user(), $file);

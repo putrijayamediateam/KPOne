@@ -17,7 +17,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Visit\VisitTestCase;
 
 /**
- * HR-7d MTD (PCB) worked out by KPOne (HR-PLAN section 18; the owner's "start the HR-7d build", 2026-11-07). Every
+ * HR-7d MTD (PCB) worked out by KPJaya (HR-PLAN section 18; the owner's "start the HR-7d build", 2026-11-07). Every
  * expected figure is written by hand from synthetic inputs; no band, relief or limit below is LHDN's.
  */
 class PayrollMtdTest extends VisitTestCase
@@ -187,8 +187,8 @@ class PayrollMtdTest extends VisitTestCase
         $this->assertSame([['employee', 11000], ['employer', 13000]], $this->statutory($fix));
         $this->assertSame('EPF employee · on the RM 1,000.00 difference (wage now RM 6,000.00)', $this->statutoryText($fix)[0]);
         $this->assertNotContains("A scheme was not charged on this month's locked run: its lines cover the whole month's wage, not only the difference", $this->person($fix)['warnings']);
-        // KPOne does not work out MTD on one-off pay: an error until HR types it, and RM 0.00 is allowed.
-        $this->assertSame(['Type the MTD for this correction (RM 0.00 if none): KPOne does not work out MTD on one-off pay'], $this->person($fix)['errors']);
+        // KPJaya does not work out MTD on one-off pay: an error until HR types it, and RM 0.00 is allowed.
+        $this->assertSame(['Type the MTD for this correction (RM 0.00 if none): KPJaya does not work out MTD on one-off pay'], $this->person($fix)['errors']);
         $this->assertTrue($this->person($fix)['needsMtd']);
         $this->assertNull($this->mtdLine($worker, $fix));
         $this->step($this->hr, $fix, 'mtd', ['worker_id' => $worker->public_id, 'mtd' => '0.00'])->assertSessionHasNoErrors();
@@ -248,10 +248,10 @@ class PayrollMtdTest extends VisitTestCase
         $this->assertContains('Joined this year: pay from a previous employer (TP3) is not counted in MTD', $this->person($jan)['warnings']);
     }
 
-    /** HR month dry run, S2: earlier months of the year with no locked KPOne run are missing from MTD, and the run says so. */
+    /** HR month dry run, S2: earlier months of the year with no locked KPJaya run are missing from MTD, and the run says so. */
     public function test_a_run_warns_when_earlier_months_this_year_were_not_paid_through_kpone(): void
     {
-        $warning = 'Employed earlier this year in months with no locked KPOne run: that pay is not counted, so the worked-out MTD may be too low';
+        $warning = 'Employed earlier this year in months with no locked KPJaya run: that pay is not counted, so the worked-out MTD may be too low';
         $worker = $this->clinic(['mtd_category' => '1', 'mtd_children' => '0'], '2025-06-01');
         $this->travelTo(CarbonImmutable::parse('2026-02-03 09:00', $this->branch->timezone));
         $schedule = $this->enterSchedule($this->hr);
@@ -285,7 +285,7 @@ class PayrollMtdTest extends VisitTestCase
 
     public function test_a_joiner_has_no_earlier_months_to_miss(): void
     {
-        $warning = 'Employed earlier this year in months with no locked KPOne run: that pay is not counted, so the worked-out MTD may be too low';
+        $warning = 'Employed earlier this year in months with no locked KPJaya run: that pay is not counted, so the worked-out MTD may be too low';
         $worker = $this->clinic(['mtd_category' => '1', 'mtd_children' => '0'], '2026-03-01');
         $this->travelTo(CarbonImmutable::parse('2026-04-03 09:00', $this->branch->timezone));
         $schedule = $this->enterSchedule($this->hr);
