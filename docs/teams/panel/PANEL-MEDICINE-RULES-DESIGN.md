@@ -62,6 +62,15 @@ Where it shows:
 
 The warning names the Panel and the rule only. It stores nothing on the visit; the claim flow is unchanged.
 
+As built in PNL-MED-3: one service, `PanelMedicineWarnings`, checks the medicines against the Panel's approved list in
+force on the visit's registration date (branch time), through the PNL-MED-2 matches. A medicine with no matched line on
+that list reads as "not on the list". Lines tied to diagnoses (AIA) apply only when the visit has a matching diagnosis
+(code or name). The quantity limit is the smallest ordinary, non-chronic or maximum quantity; the price and per-claim
+limits compare our Panel price, the same choice billing makes. Following PNL-26b, the doctor never sees an item price,
+so on the treatment plan the price and per-claim warnings name the rule without amounts; Dispensary shows amounts to
+those who may see bill lines, and the draft bill always does. The doctor's plan and Dispensary check as quantities are
+typed (POST endpoints, nothing saved, no audit row); the draft bill carries the warnings in its page data.
+
 ## 3. Data (Panel team migrations)
 
 As built in PNL-MED-1 (migration `2026_12_15_300100`):
