@@ -2,6 +2,7 @@
 import { Head, router } from '@inertiajs/vue3';
 import { Info } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import CsvDownloadButton from '@/components/inventory/CsvDownloadButton.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
@@ -58,7 +59,7 @@ type Report = {
     refused?: string[];
 };
 
-const props = defineProps<{ report: Report }>();
+const props = defineProps<{ report: Report; canDownload?: boolean }>();
 
 const refused = computed(() => props.report.refused ?? []);
 const s = computed(() => props.report.summary);
@@ -150,7 +151,18 @@ const countCards = computed(() => [
     <main
         class="flex w-full flex-col gap-4 px-4 py-4 text-sm sm:px-6 lg:px-8 lg:py-6"
     >
-        <PageHeader class="text-base" title="Sales & cost"> </PageHeader>
+        <PageHeader class="text-base" title="Sales & cost">
+            <template v-if="canDownload" #actions>
+                <CsvDownloadButton
+                    kind="medicine-sales"
+                    :query="{
+                        month: report.filters.month,
+                        branch: report.filters.branch,
+                        rank: report.filters.rank,
+                    }"
+                />
+            </template>
+        </PageHeader>
         <InventoryHubTabs hub="sales" current="sales" />
         <section
             class="flex flex-col gap-3 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"

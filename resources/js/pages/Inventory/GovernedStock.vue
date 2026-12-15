@@ -4,6 +4,7 @@ import { History, Info, Search } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import BackToUpdateStock from '@/components/inventory/BackToUpdateStock.vue';
+import CsvDownloadButton from '@/components/inventory/CsvDownloadButton.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import ScanInput from '@/components/inventory/ScanInput.vue';
 import {
@@ -105,6 +106,7 @@ type CycleRow = {
 };
 type Page<T> = { rows: T[]; total: number; page: number; lastPage: number };
 const props = defineProps<{
+    canDownload?: boolean;
     stock: {
         branchId: number;
         branchName: string;
@@ -557,6 +559,9 @@ const targetColumns =
             title="Stock control"
             :description="stock.branchName"
         >
+            <template v-if="canDownload && stock.mode === 'count'" #actions>
+                <CsvDownloadButton kind="count-results" />
+            </template>
         </PageHeader>
         <InventoryHubTabs
             hub="control"

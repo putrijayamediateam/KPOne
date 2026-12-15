@@ -466,7 +466,7 @@ const confirmToggle = () => {
     <PageFrame width="wide">
         <PageHeader
             class="text-base"
-            title="Catalogue"
+            title="Setup"
             description="Packages: a set of services and medicines with one price, suggested to doctors."
         >
             <template #actions>
@@ -478,7 +478,7 @@ const confirmToggle = () => {
                 >
             </template>
         </PageHeader>
-        <InventoryHubTabs hub="catalogue" current="packages" />
+        <InventoryHubTabs hub="setup" current="packages" />
 
         <div
             class="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start"
