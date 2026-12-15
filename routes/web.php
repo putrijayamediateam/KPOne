@@ -95,6 +95,7 @@ use App\Http\Controllers\PanelClaimAdjustmentController;
 use App\Http\Controllers\PanelClaimPackCopiesController;
 use App\Http\Controllers\PanelClaimsController;
 use App\Http\Controllers\PanelInvoicesController;
+use App\Http\Controllers\PanelMedicineListsController;
 use App\Http\Controllers\PanelPaymentCorrectionsController;
 use App\Http\Controllers\PanelPriceChangesController;
 use App\Http\Controllers\PanelRemittancesController;
@@ -838,6 +839,20 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware(['permission:panel.claim_payments.reverse.branch', 'sensitive.no-store'])->group(function () {
         Route::get('panel-payment-corrections', [PanelPaymentCorrectionsController::class, 'index'])->name('panel-payment-corrections.index');
         Route::post('panel-payment-corrections', [PanelPaymentCorrectionsController::class, 'store'])->middleware('throttle:10,1')->name('panel-payment-corrections.store');
+    });
+
+    // PNL-MED-1: Panel medicine lists (Panel Officer prepares; Finance Officer or Director decides).
+    Route::middleware(['permission:panel.prices.propose.organisation,panel.prices.approve.organisation', 'sensitive.no-store'])->group(function () {
+        Route::get('panel-medicine-lists', [PanelMedicineListsController::class, 'index'])->name('panel-medicine-lists.index');
+        Route::post('panel-medicine-lists', [PanelMedicineListsController::class, 'store'])->middleware('throttle:20,1')->name('panel-medicine-lists.store');
+        Route::get('panel-medicine-lists/templates/{sheet}', [PanelMedicineListsController::class, 'template'])->where('sheet', '[a-z_]+')->name('panel-medicine-lists.template');
+        Route::get('panel-medicine-lists/{list}', [PanelMedicineListsController::class, 'show'])->whereUuid('list')->name('panel-medicine-lists.show');
+        Route::post('panel-medicine-lists/{list}/sheets', [PanelMedicineListsController::class, 'upload'])->whereUuid('list')->middleware('throttle:20,1')->name('panel-medicine-lists.upload');
+        Route::post('panel-medicine-lists/{list}/submit', [PanelMedicineListsController::class, 'submit'])->whereUuid('list')->middleware('throttle:20,1')->name('panel-medicine-lists.submit');
+        Route::post('panel-medicine-lists/{list}/withdraw', [PanelMedicineListsController::class, 'withdraw'])->whereUuid('list')->middleware('throttle:20,1')->name('panel-medicine-lists.withdraw');
+        Route::post('panel-medicine-lists/{list}/discard', [PanelMedicineListsController::class, 'discard'])->whereUuid('list')->middleware('throttle:20,1')->name('panel-medicine-lists.discard');
+        Route::post('panel-medicine-lists/{list}/approve', [PanelMedicineListsController::class, 'approve'])->whereUuid('list')->middleware(['throttle:20,1', 'approvals.forget'])->name('panel-medicine-lists.approve');
+        Route::post('panel-medicine-lists/{list}/reject', [PanelMedicineListsController::class, 'reject'])->whereUuid('list')->middleware(['throttle:20,1', 'approvals.forget'])->name('panel-medicine-lists.reject');
     });
 
     Route::middleware(['permission:panel.prices.propose.organisation,panel.prices.approve.organisation', 'sensitive.no-store'])->group(function () {
