@@ -49,6 +49,8 @@ final class ShellMenu
             ['PO receiving', ['/inventory/receiving', '/inventory/receiving-log']],
             // Menu 5 (owner, 15 Dec 2026): Stock control holds Stock take, Stock management, Losses and Safety.
             ['Stock control', ['/inventory/counts']],
+            // Menu 6 (owner, 15 Dec 2026): Sales & cost; the row opens the first of its tabs the person may open.
+            ['Sales & cost', ['/inventory/stock-value', '/inventory/medicine-sales', '/inventory/stock-health']],
             ['Catalogue', ['/medicines', '/clinical-services', '/inventory-services-settings/medicine-details', '/inventory-services-settings/suppliers']],
             ['Prices', ['/pricing', '/pricing/price-check']],
         ]],
@@ -85,6 +87,7 @@ final class ShellMenu
         // STK-66b: the SKU list (Masterlist) and Batch holds are Stock tabs, so they light Stock through its own /inventory link.
         'PO receiving' => ['/inventory/receiving-log'],
         'Stock control' => ['/inventory/writeoffs', '/inventory/stock-control', '/inventory/recalls', '/inventory/controlled-register'],
+        'Sales & cost' => ['/inventory/payer-mix'],
         'Catalogue' => ['/inventory/opening-import', '/catalogue/packages'],
     ];
 
@@ -122,6 +125,7 @@ final class ShellMenu
             $links[] = ['title' => 'Purchase requests', 'href' => '/inventory/purchase-requests'];
             $links[] = ['title' => 'PO receiving', 'href' => '/inventory/receiving'];
             $links[] = ['title' => 'Stock control', 'href' => '/inventory/counts'];
+            $links[] = ['title' => 'Sales & cost', 'href' => $actor->can('inventory.valuation.view.organisation') ? '/inventory/stock-value' : ($actor->can('inventory.medicine_sales.view.organisation') ? '/inventory/medicine-sales' : '/inventory/stock-health')];
         }
 
         /** @var array<string, array<string, list<array{title: string, href: string}>>> $placed */

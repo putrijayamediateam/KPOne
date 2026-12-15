@@ -3,7 +3,13 @@
  * route checks (any one of them opens it), so a person sees only the tabs they may open; the server still checks.
  */
 export type InventoryHub =
-    'stock' | 'movement' | 'purchasing' | 'receiving' | 'control' | 'catalogue';
+    | 'stock'
+    | 'movement'
+    | 'purchasing'
+    | 'receiving'
+    | 'control'
+    | 'sales'
+    | 'catalogue';
 
 /**
  * STK-66 (owner pick A, 15 Dec 2026): `more` tabs sit behind the More menu; an `under` tab is a second-row pill of the
@@ -55,30 +61,10 @@ const HUBS: Record<
                 under: 'review',
             },
             {
-                key: 'health',
-                label: 'Not moving',
-                href: '/inventory/stock-health',
-                anyOf: VIEW,
-            },
-            {
                 key: 'usage',
                 label: 'Treatment usage',
                 href: '/inventory/treatment-usage',
                 anyOf: VIEW,
-                more: true,
-            },
-            {
-                key: 'value',
-                label: 'Stock value',
-                href: '/inventory/stock-value',
-                anyOf: ['inventory.valuation.view.organisation'],
-                more: true,
-            },
-            {
-                key: 'sales',
-                label: 'Medicine sales',
-                href: '/inventory/medicine-sales',
-                anyOf: ['inventory.medicine_sales.view.organisation'],
                 more: true,
             },
             {
@@ -250,6 +236,37 @@ const HUBS: Record<
                 href: '/inventory/controlled-register',
                 anyOf: ['inventory.controlled_register.view.branch'],
                 under: 'recalls',
+            },
+        ],
+    },
+    // Inventory rebuild, Menu 6 (owner, 15 Dec 2026): Sales & cost. Stock value, Medicine sales and Not moving leave
+    // the Stock tab; Self pay vs panel is new. Costs to fill in stays under Purchasing (owner pick C, Menu 3).
+    sales: {
+        label: 'Sales & cost',
+        tabs: [
+            {
+                key: 'value',
+                label: 'Cost & margin',
+                href: '/inventory/stock-value',
+                anyOf: ['inventory.valuation.view.organisation'],
+            },
+            {
+                key: 'sales',
+                label: 'Medicine sales',
+                href: '/inventory/medicine-sales',
+                anyOf: ['inventory.medicine_sales.view.organisation'],
+            },
+            {
+                key: 'payer',
+                label: 'Self pay vs panel',
+                href: '/inventory/payer-mix',
+                anyOf: ['inventory.medicine_sales.view.organisation'],
+            },
+            {
+                key: 'health',
+                label: 'Not moving',
+                href: '/inventory/stock-health',
+                anyOf: VIEW,
             },
         ],
     },

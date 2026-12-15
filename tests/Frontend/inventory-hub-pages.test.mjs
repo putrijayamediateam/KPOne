@@ -17,10 +17,7 @@ const hubPages = {
     stock: [
         'Index',
         'StockReview',
-        'StockHealth',
         'TreatmentUsage',
-        'StockValue',
-        'MedicineSales',
         'Readiness',
         // STK-66 (owner pick A, 15 Dec 2026): Batch holds is a second-row tab of Expiry and batches.
         'BatchHolds',
@@ -42,6 +39,8 @@ const hubPages = {
         'HandCosts',
     ],
     // Menu 5 (owner, 15 Dec 2026): Stock take, Stock management, Losses and Safety.
+    // Menu 6 (owner, 15 Dec 2026): Stock value, Medicine sales and Not moving moved to the Sales & cost hub.
+    sales: ['StockValue', 'MedicineSales', 'StockHealth', 'PayerMix'],
     control: [
         'GovernedStock',
         'StockManagement',

@@ -61,6 +61,15 @@ final class MedicineSalesReportService
             : $branches->where('id', (int) $scope)->values();
 
         $lines = $this->lines($organisationId, array_values($inScope->all()), $filters['month']);
+        // Menu 6: a plain forecast, the average monthly sales of the last three full months, per payer. No cost.
+        $basis = array_slice(array_keys($months), 1, 3);
+        $forecast = [];
+        foreach ($basis as $month) {
+            foreach ($this->lines($organisationId, array_values($inScope->all()), $month) as $line) {
+                $payer = in_array($line->payer ?? null, ['self_pay', 'panel'], true) ? (string) $line->payer : 'other';
+                $forecast[$payer] = ($forecast[$payer] ?? 0) + (int) $line->line_total_sen;
+            }
+        }
         $computed = $this->compute($organisationId, $lines);
         $rows = $this->rank($computed['medicines'], $filters['rank']);
         $below = array_values(array_filter($computed['medicines'], fn (array $m): bool => $m['belowLines'] > 0));
@@ -83,6 +92,10 @@ final class MedicineSalesReportService
             'summary' => $computed['summary'],
             'rows' => array_slice($rows, 0, self::TOP),
             'medicineCount' => count($rows),
+            'forecast' => [
+                'basis' => array_map(fn (string $m): string => $months[$m], $basis),
+                'payers' => array_map(fn (string $payer): array => ['payer' => $payer, 'monthlySen' => intdiv($forecast[$payer] ?? 0, max(1, count($basis)))], isset($forecast['other']) ? ['self_pay', 'panel', 'other'] : ['self_pay', 'panel']),
+            ],
             'below' => ['rows' => array_slice($below, ($belowPage - 1) * self::PAGE, self::PAGE), 'page' => $belowPage, 'lastPage' => $belowPages, 'total' => count($below)],
         ];
     }
@@ -142,7 +155,7 @@ final class MedicineSalesReportService
             return [];
         }
 
-        $rows = DB::table('invoice_lines as l')->join('invoices as i', 'i.id', '=', 'l.invoice_id')->join('dispensary_items as d', 'd.id', '=', 'l.dispensary_item_id')
+        $rows = DB::table('invoice_lines as l')->join('invoices as i', 'i.id', '=', 'l.invoice_id')->join('dispensary_items as d', 'd.id', '=', 'l.dispensary_item_id')->leftJoin('visits as v', 'v.id', '=', 'i.visit_id')
             ->where('l.organisation_id', $organisationId)->where('i.organisation_id', $organisationId)
             ->where('l.line_type', 'medicine')->where('i.status', 'finalized')
             ->where(function ($q) use ($branches, $month): void {
@@ -155,7 +168,7 @@ final class MedicineSalesReportService
                 }
             })
             ->orderBy('l.id')
-            ->get(['l.id', 'l.line_total_sen', 'l.dispensary_item_id', 'd.medicine_catalogue_item_id'])->all();
+            ->get(['l.id', 'l.line_total_sen', 'l.dispensary_item_id', 'd.medicine_catalogue_item_id', 'v.coverage_type as payer'])->all();
 
         return array_values($rows);
     }
@@ -198,6 +211,8 @@ final class MedicineSalesReportService
 
         /** @var array<int, array<string, mixed>> $medicines */
         $medicines = [];
+        // Menu 6 (owner, 15 Dec 2026): the same lines split by who pays for the visit. A line with no visit is "other".
+        $payers = [];
         foreach ($lines as $line) {
             $id = (int) $line->medicine_catalogue_item_id;
             $c = $byItem[(int) $line->dispensary_item_id] ?? ['milliSen' => 0, 'uncosted' => 0, 'estimate' => false, 'units' => []];
@@ -207,6 +222,17 @@ final class MedicineSalesReportService
             $med['costMilliSen'] += $c['milliSen'];
             // A line with no dispensing movement at all has no cost to show.
             $lineUncosted = $c['uncosted'] > 0 || $c['units'] === [];
+            $payer = in_array($line->payer ?? null, ['self_pay', 'panel'], true) ? (string) $line->payer : 'other';
+            $p = $payers[$payer] ?? ['payer' => $payer, 'salesSen' => 0, 'lines' => 0, 'completeSalesSen' => 0, 'costMilliSen' => 0, 'incompleteLines' => 0];
+            $p['salesSen'] += $sales;
+            $p['lines']++;
+            if ($lineUncosted) {
+                $p['incompleteLines']++;
+            } else {
+                $p['completeSalesSen'] += $sales;
+                $p['costMilliSen'] += $c['milliSen'];
+            }
+            $payers[$payer] = $p;
             $med['uncosted'] = $med['uncosted'] || $lineUncosted;
             $med['estimate'] = $med['estimate'] || $c['estimate'];
             foreach ($c['units'] as $unit => $qty) {
@@ -259,6 +285,15 @@ final class MedicineSalesReportService
             }
         }
         $profit = $totals['completeSalesSen'] - WeightedAverageCostService::sen($totals['completeCostMilliSen']);
+        $payerRows = [];
+        foreach (['self_pay', 'panel', 'other'] as $key) {
+            if (isset($payers[$key])) {
+                $p = $payers[$key];
+                $cost = WeightedAverageCostService::sen($p['costMilliSen']);
+                // Profit only over lines with a complete cost, as for the medicines above.
+                $payerRows[] = ['payer' => $key, 'salesSen' => $p['salesSen'], 'lines' => $p['lines'], 'costSen' => $cost, 'profitSen' => $p['completeSalesSen'] - $cost, 'incompleteLines' => $p['incompleteLines']];
+            }
+        }
 
         return [
             'medicines' => $out,
@@ -273,6 +308,7 @@ final class MedicineSalesReportService
                 'belowLines' => $totals['belowLines'],
                 'freeLines' => $totals['freeLines'],
                 'lineCount' => count($lines),
+                'payers' => $payerRows,
             ],
         ];
     }

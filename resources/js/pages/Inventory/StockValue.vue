@@ -446,8 +446,9 @@ const lossHelp: Record<string, string> = {
             <ReportNav />
         </template>
         <template v-else>
-            <PageHeader title="Stock" :description="headerLine"> </PageHeader>
-            <InventoryHubTabs hub="stock" current="value" />
+            <PageHeader title="Sales & cost" :description="headerLine">
+            </PageHeader>
+            <InventoryHubTabs hub="sales" current="value" />
         </template>
 
         <!-- STK-46: a month restated by an accepted hand-typed cost says so (owner rule (a), from the start). -->
