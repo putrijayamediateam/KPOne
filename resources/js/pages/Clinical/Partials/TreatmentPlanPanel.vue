@@ -526,6 +526,59 @@ const search = async (kind: 'medicines' | 'services') => {
 };
 
 type PackageMark = { publicId: string; name: string } | null;
+// PKG-4b (owner, 14 Dec 2026): a package is all or nothing. Giving less than it holds, or removing one of its items,
+// bills every item at its own price, so the doctor is told before saving. Saved rows are matched by order, new rows
+// by catalogue item.
+type PackageExpectation = {
+    packageName: string;
+    id: string;
+    name: string;
+    quantity: string;
+};
+const addedPackageItems = ref<PackageExpectation[]>([]);
+watch(
+    () => props.plan,
+    () => {
+        addedPackageItems.value = [];
+    },
+);
+const packageWarnings = computed(() => {
+    const saved = [...props.plan.medicines, ...props.plan.services]
+        .filter((item) => item.packageName && item.packageQuantity)
+        .map((item) => ({
+            packageName: item.packageName as string,
+            id: item.publicId,
+            name: item.displayName,
+            quantity: item.packageQuantity as string,
+        }));
+    const rows = [...form.medicines, ...form.services];
+    const problems = new Map<string, string[]>();
+
+    for (const expected of [...saved, ...addedPackageItems.value]) {
+        const row = rows.find(
+            (candidate) =>
+                (candidate.public_id ?? candidate.catalogue_public_id) ===
+                expected.id,
+        );
+        const problem = !row
+            ? `${expected.name} is removed`
+            : Number(row.quantity_ordered || 0) < Number(expected.quantity)
+              ? `${expected.name} is less than ${Number(expected.quantity)}`
+              : null;
+
+        if (problem) {
+            problems.set(expected.packageName, [
+                ...(problems.get(expected.packageName) ?? []),
+                problem,
+            ]);
+        }
+    }
+
+    return [...problems].map(
+        ([name, list]) =>
+            `${name} will not apply: ${list.join(', ')}. Its items will be billed at their own prices.`,
+    );
+});
 const addMedicine = (item: MedicineSearch, pack: PackageMark = null) => {
     if (
         form.medicines.some((row) => row.catalogue_public_id === item.publicId)
@@ -773,6 +826,20 @@ const addPackage = (pack: {
     const mark = { publicId: pack.publicId, name: pack.name };
     pack.medicines.forEach((item) => addMedicine(item, mark));
     pack.services.forEach((item) => addService(item, mark, item.quantity));
+    addedPackageItems.value.push(
+        ...pack.medicines.map((item) => ({
+            packageName: pack.name,
+            id: item.publicId,
+            name: item.displayName,
+            quantity: item.usualQuantity ?? '',
+        })),
+        ...pack.services.map((item) => ({
+            packageName: pack.name,
+            id: item.publicId,
+            name: item.displayName,
+            quantity: item.quantity,
+        })),
+    );
 
     return null;
 };
@@ -1490,6 +1557,15 @@ defineExpose({
                         : 'items'
                 }}
                 in the plan
+            </p>
+            <p
+                v-for="warning in packageWarnings"
+                :key="warning"
+                class="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
+                data-testid="package-warning"
+                role="status"
+            >
+                {{ warning }}
             </p>
             <InputError :message="formError" />
             <p

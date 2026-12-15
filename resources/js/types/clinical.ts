@@ -93,6 +93,7 @@ export type TreatmentPlanMedicine = {
     publicId: string;
     packagePublicId: string | null;
     packageName: string | null;
+    packageQuantity: string | null;
     code: string;
     displayName: string;
     strength: string | null;
@@ -113,6 +114,7 @@ export type TreatmentPlanService = {
     publicId: string;
     packagePublicId: string | null;
     packageName: string | null;
+    packageQuantity: string | null;
     code: string;
     displayName: string;
     unit: string;
