@@ -376,13 +376,18 @@ final class SupplierInvoiceService
             ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('inventory_supplier_invoices as i')->whereColumn('i.purchase_order_id', 'po.id')->where('i.status', '<>', 'rejected'))
             ->orderByDesc('po.created_at')->limit(50)->get(['po.id', 'po.public_id', 'po.order_number', 'po.status', 's.name as supplier']);
         $ids = $orders->pluck('id')->map(fn (mixed $id): int => (int) $id)->all();
+        // STK-65a: the supplier's own invoice name for the line's SKU, from its active price list row, so the recorder can
+        // read the paper invoice against the order.
         $lines = DB::table('inventory_purchase_order_lines as l')->join('inventory_skus as sku', 'sku.id', '=', 'l.inventory_sku_id')->join('inventory_items as item', 'item.id', '=', 'sku.inventory_item_id')
+            ->join('inventory_purchase_orders as lpo', 'lpo.id', '=', 'l.purchase_order_id')
+            ->leftJoin('inventory_supplier_sku_terms as t', fn ($join) => $join->on('t.inventory_supplier_id', '=', 'lpo.supplier_id')->on('t.inventory_sku_id', '=', 'l.inventory_sku_id')->where('t.is_active', true))
             ->whereIn('l.purchase_order_id', $ids === [] ? [0] : $ids)->orderBy('l.id')
-            ->get(['l.purchase_order_id', 'l.public_id', 'item.generic_name as item', 'sku.sku_code as sku', 'sku.stock_unit', 'l.ordered_quantity', 'l.received_quantity'])->groupBy('purchase_order_id');
+            ->get(['l.purchase_order_id', 'l.public_id', 'item.generic_name as item', 'sku.sku_code as sku', 'sku.stock_unit', 'l.ordered_quantity', 'l.received_quantity', 't.supplier_invoice_name'])->groupBy('purchase_order_id');
 
         return array_values($orders->map(fn (stdClass $order): array => ['publicId' => $order->public_id, 'number' => $order->order_number, 'status' => $order->status, 'supplier' => $order->supplier,
             'lines' => collect($lines->get($order->id, []))->map(fn (stdClass $line): array => ['publicId' => $line->public_id, 'item' => $line->item, 'sku' => $line->sku, 'stockUnit' => $line->stock_unit,
-                'orderedQuantity' => (string) $line->ordered_quantity, 'receivedQuantity' => (string) $line->received_quantity])->values()->all()])->all());
+                'orderedQuantity' => (string) $line->ordered_quantity, 'receivedQuantity' => (string) $line->received_quantity,
+                'supplierInvoiceName' => $line->supplier_invoice_name])->values()->all()])->all());
     }
 
     /**
