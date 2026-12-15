@@ -39,7 +39,7 @@ final class ShellMenu
             ['Awaiting billing', ['/registration?tab=billing']],
             ['Collect and close', ['/pay-later-collections', '/cash-closings', '/payment-reconciliations']],
             ['Panel claims', ['/panel-claims', '/panel-claims/follow-up', '/panel-invoices', '/panel-remittances', '/panel-payment-corrections']],
-            ['Panel setup', ['/checkout-settings', '/panel-price-changes']],
+            ['Panel setup', ['/checkout-settings', '/panel-price-changes', '/panel-medicine-lists']],
         ]],
         'inventory' => ['Inventory', 'package', [
             ['Stock', ['/inventory', '/inventory/skus', '/inventory/batch-holds']],
