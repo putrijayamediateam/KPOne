@@ -349,7 +349,7 @@ const initials = (name: string) =>
                             class="pointer-events-none absolute top-1/2 left-4 size-[18px] -translate-y-1/2 text-muted-foreground"
                         /><input
                             v-model="form.query"
-                            class="h-12 w-full rounded-[14px] border border-transparent bg-background pr-28 pl-11 text-[15px] text-foreground transition-colors placeholder:text-muted-foreground/80 hover:border-border focus-visible:border-ring focus-visible:bg-card focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:outline-none"
+                            class="h-12 w-full rounded-[14px] border border-transparent bg-background pr-28 pl-11 text-[15px] text-foreground transition-colors placeholder:text-muted-foreground hover:border-border focus-visible:border-ring focus-visible:bg-card focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:outline-none"
                             autocomplete="off"
                             placeholder="Enter at least 3 characters"
                         /><Button
@@ -546,7 +546,7 @@ const initials = (name: string) =>
                         /></span>
                         <ChevronRight
                             aria-hidden="true"
-                            class="size-4 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5"
+                            class="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
                         />
                     </li>
                 </ul>
@@ -585,7 +585,7 @@ const initials = (name: string) =>
             >
                 <Search
                     aria-hidden="true"
-                    class="size-6 text-muted-foreground/70"
+                    class="size-6 text-muted-foreground"
                 />
                 Start with a patient number, identity document, name, or phone.
             </section>

@@ -78,7 +78,7 @@ const dayNumber = (date: string) => Number(date.slice(8, 10));
                 <span v-if="cell.date === null" aria-hidden="true" />
                 <span
                     v-else-if="cell.index === null"
-                    class="flex h-9 items-center justify-center rounded-md bg-muted/50 text-xs text-muted-foreground/70 tabular-nums"
+                    class="flex h-9 items-center justify-center rounded-md bg-muted/50 text-xs text-muted-foreground tabular-nums"
                     :title="`${cell.date} · nothing recorded`"
                     >{{ dayNumber(cell.date) }}</span
                 >
