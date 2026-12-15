@@ -139,7 +139,7 @@ class GoogleAuthController extends Controller
     private function denied(): RedirectResponse
     {
         return redirect()->route('login')->withErrors([
-            'google' => 'This Google account is not linked to an active KPOne staff account.',
+            'google' => 'This Google account is not linked to an active KPJaya staff account.',
         ]);
     }
 }

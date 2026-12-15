@@ -8,7 +8,7 @@ use Illuminate\Console\Command;
 use RuntimeException;
 
 /**
- * AG-7 Ask KPOne: runs one SELECT against the masked ai_read views and prints at most 500 rows.
+ * AG-7 Ask KPJaya: runs one SELECT against the masked ai_read views and prints at most 500 rows.
  */
 class ReadKpone extends Command
 {
@@ -16,7 +16,7 @@ class ReadKpone extends Command
         {sql : One SELECT or WITH statement against the ai_read views}
         {--json : Print the rows as JSON instead of a table}';
 
-    protected $description = 'Ask KPOne: run one read-only SELECT against the masked ai_read views (at most 500 rows).';
+    protected $description = 'Ask KPJaya: run one read-only SELECT against the masked ai_read views (at most 500 rows).';
 
     public function handle(AiReadQueryRunner $runner): int
     {

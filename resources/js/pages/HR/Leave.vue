@@ -1361,7 +1361,7 @@ const pill = (on: boolean) =>
                         </h3>
                         <p class="text-xs text-muted-foreground">
                             Add the types the clinic uses, or start from the
-                            KPOne defaults.
+                            KPJaya defaults.
                         </p>
                     </div>
                     <div class="flex flex-wrap gap-2">
@@ -1370,7 +1370,7 @@ const pill = (on: boolean) =>
                             class="min-h-11 sm:min-h-9"
                             data-test="use-defaults"
                             @click="openYear('defaults')"
-                            >Use KPOne defaults</Button
+                            >Use KPJaya defaults</Button
                         >
                         <Button
                             variant="outline"
@@ -1415,7 +1415,7 @@ const pill = (on: boolean) =>
                                     v-if="t.setByDefaults"
                                     variant="outline"
                                     class="ml-1"
-                                    >KPOne default</Badge
+                                    >KPJaya default</Badge
                                 >
                             </p>
                             <p class="text-xs text-muted-foreground">
@@ -1472,7 +1472,7 @@ const pill = (on: boolean) =>
                     class="mt-1 text-xs text-muted-foreground"
                     data-test="defaults-entitlement-label"
                 >
-                    Some figures here come from KPOne defaults:
+                    Some figures here come from KPJaya defaults:
                     {{ leave.settings.defaults.label }}
                 </p>
                 <ErrorState
@@ -1578,7 +1578,7 @@ const pill = (on: boolean) =>
                             {{ e.person }} · {{ typeName(e.leaveTypeId) }} ·
                             {{ e.days
                             }}<span v-if="e.setByDefaults">
-                                · KPOne default</span
+                                · KPJaya default</span
                             >
                         </li>
                     </ul>
@@ -1691,7 +1691,7 @@ const pill = (on: boolean) =>
                     }}
                 </h3>
                 <p class="text-xs text-muted-foreground">
-                    KPOne ships no holiday list. Add each one for this branch.
+                    KPJaya ships no holiday list. Add each one for this branch.
                 </p>
                 <InputError :message="errors.holiday" />
                 <p
@@ -1822,7 +1822,7 @@ const pill = (on: boolean) =>
                         >
                             {{
                                 entryForm.kind === 'opening'
-                                    ? 'Days left on the day the clinic starts using KPOne leave.'
+                                    ? 'Days left on the day the clinic starts using KPJaya leave.'
                                     : 'Use a minus sign to remove days, for example -1.'
                             }}
                         </p>
@@ -2872,7 +2872,7 @@ const pill = (on: boolean) =>
                     <li>
                         Annual leave by completed months for someone who leaves
                         during the year (Employment Act section 60E(1A)) and, as
-                        KPOne's default, for someone who joins during it. It
+                        KPJaya's default, for someone who joins during it. It
                         uses the dates in the staff file when you press; press
                         again after a join or a leave to update them. Sick leave
                         is not pro-rated.

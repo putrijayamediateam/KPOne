@@ -14,13 +14,13 @@ use Illuminate\Support\Facades\DB;
 /**
  * HR-7b run calculation (HR-PLAN 16.2 to 16.4). Read only: it gathers the month's approved records and works out each
  * person's lines, errors and warnings in whole sen, rounding each line once (PayrollMath). It never writes; the run
- * service stores what it returns. Managers' own pay and locums stay outside KPOne in v1.
+ * service stores what it returns. Managers' own pay and locums stay outside KPJaya in v1.
  */
 final class PayrollRunCalculator
 {
     public const ERRORS = [
         'mtd_missing' => 'MTD not entered',
-        'mtd_adjustment' => 'Type the MTD for this correction (RM 0.00 if none): KPOne does not work out MTD on one-off pay',
+        'mtd_adjustment' => 'Type the MTD for this correction (RM 0.00 if none): KPJaya does not work out MTD on one-off pay',
         'no_mtd_schedule' => 'No checked MTD schedule for this year',
         'no_mtd_band' => 'No MTD band for this chargeable income',
         'mtd_one_off' => 'One-off pay on this run counts for MTD: type the MTD for this person',
@@ -52,7 +52,7 @@ final class PayrollRunCalculator
         'mtd_typed' => 'MTD typed for this run instead of the worked-out figure',
         'mtd_tp3' => 'Joined this year: pay from a previous employer (TP3) is not counted in MTD',
         'mtd_not_worked' => 'MTD could not be worked out for this run; the typed figure is used',
-        'mtd_earlier_months' => 'Employed earlier this year in months with no locked KPOne run: that pay is not counted, so the worked-out MTD may be too low',
+        'mtd_earlier_months' => 'Employed earlier this year in months with no locked KPJaya run: that pay is not counted, so the worked-out MTD may be too low',
     ];
 
     public const SCHEME_LABELS = ['epf' => 'EPF', 'socso' => 'SOCSO', 'eis' => 'EIS', 'hrd' => 'HRD Corp levy'];
@@ -303,7 +303,7 @@ final class PayrollRunCalculator
             }
 
             if ($profile->mtd) {
-                // HR-7d: worked out by KPOne when the profile has MTD details (HR-PLAN 18.4). Anything the method cannot see
+                // HR-7d: worked out by KPJaya when the profile has MTD details (HR-PLAN 18.4). Anything the method cannot see
                 // stops the worked figure and asks for a typed one; a typed MTD always counts (Suresh, S1, S2, M1).
                 $worked = null;
                 $typed = array_key_exists((int) $workerId, $mtd);
@@ -332,7 +332,7 @@ final class PayrollRunCalculator
                         if ($worked === null) {
                             $stop = 'no_mtd_band';
                         } elseif (! $typed && $this->earlierMonthsMissing($periods->get($workerId, collect()), $paidMonths[(int) $workerId] ?? [], $start)) {
-                            // HR month dry run, S2: the method only sees pay from locked KPOne runs, so say so when earlier months are missing
+                            // HR month dry run, S2: the method only sees pay from locked KPJaya runs, so say so when earlier months are missing
                             // and the worked-out figure is the one used (a typed MTD replaces it; Suresh m2).
                             $warnings[] = 'mtd_earlier_months';
                         }
@@ -692,7 +692,7 @@ final class PayrollRunCalculator
 
     /**
      * Year to date from each person's lines in this year's locked runs before this run's month (HR-PLAN 18.4): the pay
-     * that counts for MTD (Y), the EPF employee part (K) and the MTD already deducted (X). KPOne's own runs only.
+     * that counts for MTD (Y), the EPF employee part (K) and the MTD already deducted (X). KPJaya's own runs only.
      *
      * @param  Collection<string, \stdClass>  $types
      * @param  list<int>  $workerIds
@@ -728,7 +728,7 @@ final class PayrollRunCalculator
 
     /**
      * Workers in a run (regular or adjustment) of an earlier month this year that is not locked yet: their year to date
-     * would be missing that month, so KPOne does not work their MTD out (Suresh, S2 and re-check minor 2).
+     * would be missing that month, so KPJaya does not work their MTD out (Suresh, S2 and re-check minor 2).
      *
      * @return list<int>
      */
@@ -781,7 +781,7 @@ final class PayrollRunCalculator
     }
 
     /**
-     * S2: for each person, the months (1 to 12) of this year before the run's month that have a locked KPOne run with
+     * S2: for each person, the months (1 to 12) of this year before the run's month that have a locked KPJaya run with
      * that person in it, regular or adjustment.
      *
      * @param  list<int>  $workerIds
@@ -806,7 +806,7 @@ final class PayrollRunCalculator
     }
 
     /**
-     * S2: true when an employment period covers some month of this year before the run's month that has no locked KPOne
+     * S2: true when an employment period covers some month of this year before the run's month that has no locked KPJaya
      * run for the person, so pay from that month is missing from the year to date.
      *
      * @param  Collection<int, \stdClass>  $periods

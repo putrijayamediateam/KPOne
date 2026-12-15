@@ -15,7 +15,7 @@ import { request } from '@/routes/password';
 defineOptions({
     layout: {
         title: 'Sign in',
-        description: 'Use your KPOne staff account.',
+        description: 'Use your KPJaya staff account.',
     },
 });
 
@@ -145,6 +145,6 @@ const googleError = computed(
         </p>
     </div>
     <p class="text-center text-[12.5px] leading-5 text-muted-foreground">
-        KPOne access is limited to authorised Klinik Putrijaya staff.
+        KPJaya access is limited to authorised Klinik Putrijaya staff.
     </p>
 </template>
