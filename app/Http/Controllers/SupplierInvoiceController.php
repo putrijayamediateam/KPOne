@@ -9,6 +9,7 @@ use App\Domain\Organisation\Inventory\Services\SupplierInvoiceService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -22,6 +23,20 @@ final class SupplierInvoiceController extends Controller
         abort_unless($branch !== null && $branch->organisation_id === $request->user()->organisation_id, 404);
 
         return Inertia::render('Inventory/SupplierInvoices', ['invoices' => $service->page($request->user(), $branch, $request->query())]);
+    }
+
+    /** CSV downloads, first batch (owner, 15 Dec 2026): the bills of the list on screen. */
+    public function download(Request $request, SupplierInvoiceService $service, BranchAccessService $branches): HttpResponse
+    {
+        $branch = $branches->activeBranch($request->user());
+        abort_unless($branch !== null && $branch->organisation_id === $request->user()->organisation_id, 404);
+        $file = $service->csv($request->user(), $branch, $request->only(['tab', 'pay']));
+
+        return response($file['csv'], 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="'.$file['filename'].'"',
+            'Cache-Control' => 'no-store, private',
+        ]);
     }
 
     public function store(Request $request, SupplierInvoiceService $service): RedirectResponse

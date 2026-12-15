@@ -396,7 +396,6 @@ const helpTips = [
                             id="cash-date"
                             v-model="selectedDate.value"
                             :max="day.today"
-                            :echo="false"
                         />
                     </label>
                     <Button type="submit" variant="outline">Open</Button>

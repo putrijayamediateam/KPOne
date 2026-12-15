@@ -246,6 +246,32 @@ final class SupplierBillPaymentTest extends VisitTestCase
         $this->assertTrue($props['canPay']);
     }
 
+    public function test_supplier_bills_download_as_csv_for_finance_and_the_account_assistant_only(): void
+    {
+        // CSV downloads, first batch (owner, 15 Dec 2026): the bills of the list on screen, for Bukku and follow-up.
+        $f = $this->received(10);
+        $paid = $this->record($f, $this->today()->subDays(1)->toDateString());
+        $this->pay($this->staff('finance_officer'), $paid);
+        $number = (string) $this->row($paid)->invoice_number;
+
+        $finance = $this->staff('finance_officer');
+        $this->assertTrue($this->props($finance)['canDownload']);
+        $csv = $this->actingAs($this->as($finance))->get(route('inventory.supplier-invoices.download', ['pay' => 'paid']))->assertOk()
+            ->assertHeaderContains('Cache-Control', 'no-store')->getContent();
+        $this->assertStringContainsString('"Bill number","Bill date",Supplier,"PO number",Status,"Total (RM)","Terms (days)","Due date",Payment', $csv);
+        $this->assertStringContainsString($number, $csv);
+        $this->assertStringContainsString('2.50,10,', $csv);
+        $this->assertStringContainsString('"Paid in Bukku"', $csv);
+        $this->assertStringContainsString('BUKKU-PV-001', $csv);
+        $audit = DB::table('audit_logs')->where('event', 'inventory.supplier_invoices.exported')->sole();
+        $this->assertSame(['row_count' => 1, 'tab' => 'waiting', 'pay' => 'paid'], json_decode((string) $audit->metadata, true));
+
+        $this->actingAs($this->staff('account_assistant'))->get(route('inventory.supplier-invoices.download', ['pay' => 'paid']))->assertOk();
+        $director = $this->staff('director');
+        $this->assertFalse($this->props($director)['canDownload']);
+        $this->actingAs($director)->get(route('inventory.supplier-invoices.download'))->assertForbidden();
+    }
+
     public function test_postgresql_keeps_terms_frozen_and_payment_records_append_only(): void
     {
         if (DB::getDriverName() !== 'pgsql') {

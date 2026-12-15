@@ -7,7 +7,6 @@ import {
     DATE_FIELD_TEXT,
     dateProblem,
     formatDisplayDate,
-    formatEchoDate,
     maskDateInput,
     normaliseIso,
     parseDisplayDate,
@@ -22,7 +21,6 @@ import { cn } from '@/lib/utils';
 // text is a complete, real date inside min and max. id, name, required, disabled and aria-*
 // go to the text box so labels and error links keep working; class goes to the wrapper.
 // The events carry the new yyyy-mm-dd string, not a DOM Event: read the argument, not $event.target.
-// echo shows "= 10 Nov 2026" under the box (off in tight table filters).
 defineOptions({ inheritAttrs: false });
 
 const props = withDefaults(
@@ -33,7 +31,6 @@ const props = withDefaults(
         locale?: DateFieldLocale;
         placeholder?: string;
         calendarLabel?: string;
-        echo?: boolean;
         /** 'patient' gives the larger rounded look of the public QR form. */
         look?: 'staff' | 'patient';
     }>(),
@@ -44,7 +41,6 @@ const props = withDefaults(
         locale: 'en',
         placeholder: undefined,
         calendarLabel: undefined,
-        echo: true,
         look: 'staff',
     },
 );
@@ -76,7 +72,7 @@ const disabled = computed(
 watch(
     () => props.modelValue,
     (value) => {
-        // A value that came from outside (a reset, a saved record) replaces the text; the echo of
+        // A value that came from outside (a reset, a saved record) replaces the text; the result of
         // our own typing is already what the box shows.
         if ((value ?? '') !== (parseDisplayDate(text.value) ?? '')) {
             text.value = formatDisplayDate(value);
@@ -161,7 +157,6 @@ const inputAttrs = computed(() => {
             : (rest['aria-invalid'] as boolean | 'true' | 'false' | undefined),
     };
 });
-const echoText = computed(() => (props.echo ? formatEchoDate(parseDisplayDate(text.value), props.locale) : ''));
 const onCloseFocus = (event: Event): void => {
     event.preventDefault();
     input.value?.focus();
@@ -228,13 +223,6 @@ const calendarValue = computed(() => normaliseIso(parseDisplayDate(text.value)) 
         </PopoverRoot>
         </div>
         <span :id="hintId" class="sr-only">{{ words.formatHint }}</span>
-        <p
-            v-if="echoText && !problem"
-            class="mt-1 text-sm text-muted-foreground tabular-nums"
-            aria-hidden="true"
-        >
-            = {{ echoText }}
-        </p>
         <p
             v-if="problem"
             :id="errorId"

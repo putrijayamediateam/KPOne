@@ -3,7 +3,6 @@ import { Head, router } from '@inertiajs/vue3';
 import { ChevronRight, Info } from '@lucide/vue';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
-import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import InventorySearchSelect from '@/components/inventory/InventorySearchSelect.vue';
 import { Button } from '@/components/ui/button';
@@ -461,7 +460,6 @@ const lineWord = (n: number) => (n === 1 ? '1 line' : `${n} lines`);
             :description="requests.branchName"
         >
             <template #actions>
-                <InventoryHubLinks current="purchasing" />
                 <template v-if="requests.can.request">
                     <Button
                         type="button"
@@ -473,7 +471,7 @@ const lineWord = (n: number) => (n === 1 ? '1 line' : `${n} lines`);
                 </template>
             </template>
         </PageHeader>
-        <InventoryHubTabs hub="purchasing" current="requests" />
+        <InventoryHubTabs hub="purchasing" current="reorder" sub="requests" />
 
         <section
             class="rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"

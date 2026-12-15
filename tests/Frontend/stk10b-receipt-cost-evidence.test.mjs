@@ -25,7 +25,8 @@ test('both receiving forms ask for the total paid, optional, with one help line 
     assert.match(lots, /Total paid for this lot \(RM, optional\)/);
     assert.match(
         lots,
-        /v-if="entry\.outcome !== 'rejected'"\s+class="grid min-w-0 gap-1"\s*>\s*<label class="grid gap-1 text-sm"\s+>Total paid/,
+        // Owner, 15 Dec 2026: every label in the split lots form has one size.
+        /v-if="entry\.outcome !== 'rejected'"\s+class="grid min-w-0 gap-1"\s*>\s*<label\s+class="grid min-w-0 gap-1 text-xs font-medium"\s+>Total paid/,
     );
     assert.match(
         lots,

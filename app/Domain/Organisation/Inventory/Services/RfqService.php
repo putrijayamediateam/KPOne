@@ -508,6 +508,8 @@ final class RfqService
         return [
             'expectedBranchId' => $branch->id, 'branchName' => $branch->name, 'tab' => $tab,
             'can' => ['start' => $actor->can(self::CREATE), 'seePrices' => $actor->can(self::COST)],
+            // Menu 3 (owner pick C, 15 Dec 2026): Reorder suggestions' "Quote" hands over the ticked lines and their location.
+            'prefill' => $actor->can(self::CREATE) ? app(PurchaseRequestService::class)->prefill($actor, $branch, $query) : null,
             'counts' => ['open' => (int) ($counts['open'] ?? 0), 'converted' => (int) ($counts['converted'] ?? 0), 'cancelled' => (int) ($counts['cancelled'] ?? 0)],
             'rounds' => ['page' => $page->currentPage(), 'lastPage' => $page->lastPage(), 'total' => $page->total(), 'rows' => array_map(function (stdClass $r) use ($lines, $rfqs, $names, $local): array {
                 $items = collect($lines->get($r->id, []))->pluck('generic_name')->values()->all();
