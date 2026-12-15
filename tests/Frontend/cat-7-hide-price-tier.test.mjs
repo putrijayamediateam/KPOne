@@ -16,7 +16,8 @@ const suppliers = read(
     'resources/js/pages/InventoryServicesSettings/Suppliers.vue',
 );
 const hubs = read('resources/js/lib/inventory-hubs.ts');
-const catalogue = hubs.slice(hubs.indexOf('catalogue: {'));
+// Option B (owner, 15 Dec 2026): the Catalogue hub's tabs moved into Setup.
+const catalogue = hubs.slice(hubs.indexOf('setup: {'));
 
 test('Prescribing Options and Suppliers are Catalogue hub tabs with no Price tier item', () => {
     for (const [source, key] of [
@@ -25,7 +26,7 @@ test('Prescribing Options and Suppliers are Catalogue hub tabs with no Price tie
     ]) {
         assert.match(
             source,
-            new RegExp(`<InventoryHubTabs hub="catalogue" current="${key}" />`),
+            new RegExp(`<InventoryHubTabs hub="setup" current="${key}" />`),
         );
         assert.doesNotMatch(source, /<InventoryHubLinks/);
         assert.doesNotMatch(source, /Price tier/);

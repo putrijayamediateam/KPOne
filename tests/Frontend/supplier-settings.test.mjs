@@ -26,10 +26,7 @@ test('Suppliers preserves the visible Yezza settings layout and multi-contact se
     assert.match(page, /role="switch"|<Switch\b/);
     // Page review C (owner, 9 Dec 2026): a Catalogue hub tab (the hub tab row marks the current page), a list of rows on
     // the left instead of the NAME, PIC, PHONE, STATUS and ACTION table, and no Clinic Management breadcrumb.
-    assert.match(
-        page,
-        /<InventoryHubTabs hub="catalogue" current="suppliers" \/>/,
-    );
+    assert.match(page, /<InventoryHubTabs hub="setup" current="suppliers" \/>/);
     assert.match(page, /v-for="\(contact, index\) in form\.contacts"/);
     assert.match(page, /country: 'MY'/);
     assert.match(page, /More actions are not available yet/);

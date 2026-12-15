@@ -1134,7 +1134,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('inventory/setup', [InventoryController::class, 'setup'])
             ->middleware(['permission:inventory.view.branch', 'permission:inventory.references.manage.organisation'])->name('inventory.setup');
         // CSV downloads, first batch (owner, 15 Dec 2026): Activity and Live stock, with the page's filters.
-        Route::get('inventory/{kind}/download', [InventoryController::class, 'download'])->whereIn('kind', ['activity', 'stock'])
+        Route::get('inventory/{kind}/download', [InventoryController::class, 'download'])->whereIn('kind', ['activity', 'stock', 'stock-value', 'medicine-sales', 'stock-health', 'purchase-orders', 'count-results'])
             ->middleware(['permission:inventory.view.branch', 'sensitive.no-store', 'throttle:10,1'])->name('inventory.download');
         // Inventory rebuild, Menu 2 (owner, 15 Dec 2026): Stock movement's two tabs.
         Route::get('inventory/transfers', [InventoryController::class, 'transfers'])
