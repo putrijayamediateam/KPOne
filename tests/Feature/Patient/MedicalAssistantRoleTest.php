@@ -82,6 +82,8 @@ class MedicalAssistantRoleTest extends VisitTestCase
         'hr.roster.view.own',
         'hr.sops.acknowledge.own',
         'insights.view.organisation',
+        // Menu 4 (owner, 15 Dec 2026): the delivery-arrived note, held through the CA's permissions.
+        'inventory.deliveries.record.branch',
         'inventory.differences.report.branch',
         'inventory.purchase_requests.create.branch',
         'inventory.stock_requests.create.branch',

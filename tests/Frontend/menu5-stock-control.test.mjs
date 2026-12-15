@@ -16,6 +16,7 @@ test('Stock management is two panes with no layout switch and no form', () => {
         page,
         /<InventoryHubTabs hub="control" current="management" \/>/,
     );
+
     for (const id of [
         'stock-accuracy',
         'stock-losses',
@@ -23,5 +24,6 @@ test('Stock management is two panes with no layout switch and no form', () => {
     ]) {
         assert.ok(page.includes(`data-testid="${id}"`), id);
     }
+
     assert.doesNotMatch(page, /stock-management-look|<form|router\.(post|put)/);
 });

@@ -22,6 +22,7 @@ test('Sales & cost has its four tabs in order', () => {
 test('Self pay vs panel is layout C with no preview switch', () => {
     const page = read('resources/js/pages/Inventory/PayerMix.vue');
     assert.match(page, /<InventoryHubTabs hub="sales" current="payer" \/>/);
+
     for (const id of [
         'payer-figures',
         'payer-chart',
@@ -31,12 +32,14 @@ test('Self pay vs panel is layout C with no preview switch', () => {
     ]) {
         assert.match(page, new RegExp(`data-testid="${id}"`), id);
     }
+
     assert.doesNotMatch(page, /payer-mix-look|payer-table|look ===/);
 });
 
 // Menu 6 (owner, 15 Dec 2026): Cost & margin gains the prototype's group donut, margin health and a price per medicine.
 test('Cost & margin shows value by group, margin health and each medicine price', () => {
     const page = read('resources/js/pages/Inventory/StockValue.vue');
+
     for (const id of [
         'valuation-groups',
         'valuation-health',
@@ -44,6 +47,7 @@ test('Cost & margin shows value by group, margin health and each medicine price'
     ]) {
         assert.match(page, new RegExp(`data-testid="${id}"`), id);
     }
+
     for (const label of [
         'Margin 30% or more',
         'Margin 10% to 30%',
