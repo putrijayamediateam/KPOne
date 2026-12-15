@@ -206,13 +206,7 @@ final class PanelMedicineListsPage
      */
     private function present(string $sheet, PanelMedicineRule $rule, array $fields): array
     {
-        $limits = array_values(array_filter([
-            $rule->price_limit_sen !== null ? 'Price '.$this->value($rule, 'price_limit_sen') : null,
-            $rule->max_quantity !== null ? 'Max qty '.$this->value($rule, 'max_quantity') : null,
-            $rule->qty_ordinary_non_chronic !== null ? 'Qty '.$this->value($rule, 'qty_ordinary_non_chronic').' (ordinary, non-chronic)' : null,
-            $rule->claim_limit_sen !== null ? 'Per claim '.$this->value($rule, 'claim_limit_sen') : null,
-            $rule->is_supplement ? 'Supplement' : null,
-        ]));
+        $limits = $rule->limitsSummary();
 
         return [
             'key' => $sheet.'|'.$rule->row_key,
