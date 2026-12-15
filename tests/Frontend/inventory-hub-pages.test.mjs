@@ -23,6 +23,8 @@ const hubPages = {
         'StockValue',
         'MedicineSales',
         'Readiness',
+        // STK-66 (owner pick A, 15 Dec 2026): Batch holds is a second-row tab of Expiry and batches.
+        'BatchHolds',
     ],
     purchasing: [
         'PurchaseRequests',
@@ -35,7 +37,7 @@ const hubPages = {
         'SupplierTerms',
         'HandCosts',
     ],
-    safety: ['BatchHolds', 'Recalls', 'ControlledRegister'],
+    safety: ['Recalls', 'ControlledRegister'],
 };
 
 test('every Stock, Purchasing and Safety tab page has its hub header and tab row', () => {
