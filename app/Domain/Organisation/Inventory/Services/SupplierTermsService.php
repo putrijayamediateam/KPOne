@@ -10,6 +10,7 @@ use App\Domain\Organisation\Inventory\Models\InventorySupplier;
 use App\Domain\Organisation\Inventory\Models\InventorySupplierSkuTerm;
 use App\Domain\Organisation\Models\Organisation;
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -40,7 +41,7 @@ final class SupplierTermsService
         ]);
         $hash = $this->hash($actor, 'create', $data);
 
-        return DB::transaction(function () use ($actor, $data, $hash, $cost): InventorySupplierSkuTerm {
+        return $this->nameRace(fn (): InventorySupplierSkuTerm => DB::transaction(function () use ($actor, $data, $hash, $cost): InventorySupplierSkuTerm {
             [$actor, $branchId] = $this->context($actor, $data['expected_branch_id']);
             $cost = $this->confirmCost($actor, $cost);
             if ($replayed = $this->replay($actor, $branchId, $data['idempotency_key'], 'create', $hash)) {
@@ -60,6 +61,7 @@ final class SupplierTermsService
                 ->where('inventory_supplier_id', $supplier->id)->where('inventory_sku_id', $sku->id)->lockForUpdate()->exists()) {
                 throw ValidationException::withMessages(['sku_public_id' => 'This supplier already has a price list row for this SKU. Edit that row instead.']);
             }
+            $this->assertInvoiceNameFree($actor, $supplier->id, $this->invoiceName($data, null), null);
             if ($data['is_preferred']) {
                 $this->clearPreferred($actor, $sku->id, null);
             }
@@ -71,10 +73,10 @@ final class SupplierTermsService
             ])->save();
             $this->revision($actor, $term, 'created');
             $this->remember($actor, $branchId, $term, $data['idempotency_key'], 'create', $hash);
-            $this->audit->record('inventory.supplier_terms.created', $term, $this->auditFields($term, ['pack_description', 'pack_quantity', 'pack_price', 'lead_time_days', 'minimum_order_packs', 'is_preferred']), $actor);
+            $this->audit->record('inventory.supplier_terms.created', $term, $this->auditFields($term, ['pack_description', 'pack_quantity', 'pack_price', 'lead_time_days', 'minimum_order_packs', 'is_preferred', ...($term->supplier_invoice_name === null ? [] : ['supplier_invoice_name'])]), $actor);
 
             return $term;
-        }, 3);
+        }, 3));
     }
 
     /** @param array<string, mixed> $input */
@@ -87,7 +89,7 @@ final class SupplierTermsService
         ]);
         $hash = $this->hash($actor, 'update:'.$publicId, $data);
 
-        return DB::transaction(function () use ($actor, $publicId, $data, $hash, $cost): InventorySupplierSkuTerm {
+        return $this->nameRace(fn (): InventorySupplierSkuTerm => DB::transaction(function () use ($actor, $publicId, $data, $hash, $cost): InventorySupplierSkuTerm {
             [$actor, $branchId] = $this->context($actor, $data['expected_branch_id']);
             $cost = $this->confirmCost($actor, $cost);
             if ($replayed = $this->replay($actor, $branchId, $data['idempotency_key'], 'update', $hash)) {
@@ -105,8 +107,11 @@ final class SupplierTermsService
             if ($active && ! $term->is_active) {
                 $this->assertActiveReferences($term);
             }
-            $before = $term->only(['pack_description', 'pack_quantity', 'pack_price_sen', 'lead_time_days', 'minimum_order_packs', 'is_preferred', 'is_active']);
+            $before = $term->only(['pack_description', 'pack_quantity', 'pack_price_sen', 'lead_time_days', 'minimum_order_packs', 'is_preferred', 'supplier_invoice_name', 'is_active']);
             $after = [...$this->terms($data, $term, $cost), 'is_active' => $active];
+            if ($active) {
+                $this->assertInvoiceNameFree($actor, $term->inventory_supplier_id, $after['supplier_invoice_name'], $term->id);
+            }
             $changed = array_keys(array_filter($after, fn ($value, $key) => (string) $value !== (string) $before[$key], ARRAY_FILTER_USE_BOTH));
             if ($changed === []) {
                 // Nothing to save: no new version, history row or audit entry.
@@ -122,7 +127,7 @@ final class SupplierTermsService
             $this->audit->record('inventory.supplier_terms.'.$action, $term, $this->auditFields($term, array_map(fn (string $field) => $field === 'pack_price_sen' ? 'pack_price' : $field, $changed)), $actor);
 
             return $term;
-        }, 3);
+        }, 3));
     }
 
     /**
@@ -153,10 +158,10 @@ final class SupplierTermsService
             ->when(($data['status'] ?? 'active') === 'active', fn ($query) => $query->where('t.is_active', true))
             ->when(($data['status'] ?? null) === 'inactive', fn ($query) => $query->where('t.is_active', false))
             ->when($needle, fn ($query) => $query->where(fn ($match) => $match->where('s.sku_code', 'ilike', $needle)
-                ->orWhere('i.generic_name', 'ilike', $needle)->orWhere('sup.name', 'ilike', $needle)))
+                ->orWhere('i.generic_name', 'ilike', $needle)->orWhere('sup.name', 'ilike', $needle)->orWhere('t.supplier_invoice_name', 'ilike', $needle)))
             ->orderBy('s.sku_code')->orderByDesc('t.is_preferred')->orderBy('sup.name')->orderBy('t.id')
             ->paginate(25, ['t.public_id', 't.pack_description', 't.pack_quantity', 't.pack_price_sen', 't.lead_time_days', 't.minimum_order_packs',
-                't.is_preferred', 't.is_active', 't.lock_version', 'sup.name as supplier_name', 'sup.public_id as supplier_public_id',
+                't.is_preferred', 't.is_active', 't.lock_version', 't.supplier_invoice_name', 'sup.name as supplier_name', 'sup.public_id as supplier_public_id',
                 's.sku_code', 's.public_id as sku_public_id', 's.stock_unit', 'i.generic_name as item_name'], 'page', (int) ($data['page'] ?? 1));
 
         /** @var list<\stdClass> $items */
@@ -176,6 +181,8 @@ final class SupplierTermsService
                 ...($cost ? ['packPriceSen' => $row->pack_price_sen === null ? null : (int) $row->pack_price_sen] : []),
                 'leadTimeDays' => (int) $row->lead_time_days, 'minimumOrderPacks' => $row->minimum_order_packs === null ? null : (int) $row->minimum_order_packs,
                 'preferred' => (bool) $row->is_preferred, 'active' => (bool) $row->is_active, 'lockVersion' => (int) $row->lock_version,
+                // STK-65a: the name this supplier prints for the item on its invoices.
+                'supplierInvoiceName' => $row->supplier_invoice_name,
             ], $items),
             'page' => $rows->currentPage(), 'lastPage' => $rows->lastPage(), 'total' => $rows->total(),
         ];
@@ -202,11 +209,15 @@ final class SupplierTermsService
             'lead_time_days' => ['required', 'integer', 'min:0', 'max:365'],
             'minimum_order_packs' => ['nullable', 'integer', 'min:1', 'max:1000000'],
             'is_preferred' => ['required', 'boolean'],
+            // STK-65a: optional; leaving the key out keeps the saved name.
+            'supplier_invoice_name' => ['sometimes', 'nullable', 'string', 'max:120', 'not_regex:/[\p{Cc}\p{Cf}<>]/u'],
             'organisation_id' => ['prohibited'], 'inventory_supplier_id' => ['prohibited'], 'inventory_sku_id' => ['prohibited'],
             ...$extra,
         ], [
             'pack_price_sen.prohibited' => 'Only a Director or Finance Officer may set a supplier price.',
             'pack_description.regex' => 'Describe the pack, for example "Box of 100".',
+            'supplier_invoice_name.max' => 'The invoice name may be at most 120 characters.',
+            'supplier_invoice_name.not_regex' => 'Use plain text for the invoice name.',
         ])->validate();
         try {
             StockUnitQuantity::scaled($data['pack_quantity']);
@@ -235,7 +246,56 @@ final class SupplierTermsService
             'lead_time_days' => (int) $data['lead_time_days'],
             'minimum_order_packs' => isset($data['minimum_order_packs']) ? (int) $data['minimum_order_packs'] : null,
             'is_preferred' => (bool) $data['is_preferred'],
+            'supplier_invoice_name' => $this->invoiceName($data, $existing),
         ];
+    }
+
+    /**
+     * STK-65a: the supplier's own invoice name, trimmed with repeated spaces made single; blank means none. Left out of
+     * the request, the saved name stays.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function invoiceName(array $data, ?InventorySupplierSkuTerm $existing): ?string
+    {
+        if (! array_key_exists('supplier_invoice_name', $data)) {
+            return $existing?->supplier_invoice_name;
+        }
+        $name = trim((string) preg_replace('/\s+/u', ' ', (string) $data['supplier_invoice_name']));
+
+        return $name === '' ? null : $name;
+    }
+
+    /**
+     * Two people saving the same invoice name at once: the database index refuses the second, shown as a field error.
+     *
+     * @param  callable(): InventorySupplierSkuTerm  $save
+     */
+    private function nameRace(callable $save): InventorySupplierSkuTerm
+    {
+        try {
+            return $save();
+        } catch (UniqueConstraintViolationException $e) {
+            if (! str_contains($e->getMessage(), 'supplier_sku_terms_invoice_name_unique')) {
+                throw $e;
+            }
+            throw ValidationException::withMessages(['supplier_invoice_name' => 'This supplier already uses that invoice name. Reload and try again.']);
+        }
+    }
+
+    /** One supplier's invoice name points to one active row (the database index guards it too). */
+    private function assertInvoiceNameFree(User $actor, int $supplierId, ?string $name, ?int $exceptId): void
+    {
+        if ($name === null) {
+            return;
+        }
+        $taken = DB::table('inventory_supplier_sku_terms as t')->join('inventory_skus as s', 's.id', '=', 't.inventory_sku_id')
+            ->where('t.organisation_id', $actor->organisation_id)->where('t.inventory_supplier_id', $supplierId)->where('t.is_active', true)
+            ->when($exceptId, fn ($query) => $query->where('t.id', '<>', $exceptId))
+            ->whereRaw("upper(regexp_replace(t.supplier_invoice_name, '\s+', ' ', 'g')) = upper(?)", [$name])->value('s.sku_code');
+        if ($taken !== null) {
+            throw ValidationException::withMessages(['supplier_invoice_name' => "This supplier already uses that invoice name for {$taken}."]);
+        }
     }
 
     private function clearPreferred(User $actor, int $skuId, ?int $exceptId): void
@@ -255,7 +315,7 @@ final class SupplierTermsService
         DB::table('inventory_supplier_sku_term_revisions')->insert([
             'organisation_id' => $term->organisation_id, 'inventory_supplier_sku_term_id' => $term->id,
             'revision' => $term->lock_version, 'actor_user_id' => $actor->id, 'action' => $action,
-            ...$term->only(['pack_description', 'pack_quantity', 'pack_price_sen', 'lead_time_days', 'minimum_order_packs', 'is_preferred', 'is_active']),
+            ...$term->only(['pack_description', 'pack_quantity', 'pack_price_sen', 'lead_time_days', 'minimum_order_packs', 'is_preferred', 'supplier_invoice_name', 'is_active']),
             'created_at' => now()->utc(),
         ]);
     }
