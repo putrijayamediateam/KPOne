@@ -87,7 +87,7 @@ test('STK-48: Record quote has one block per line with a live price per stock un
     assert.match(round, /\{\{ quote\.reference\.length \}\} \/ 60/);
     assert.match(round, />Save quote</);
     assert.equal(
-        [...round.matchAll(/KPJaya does not send\s+or receive anything\./g)]
+        [...round.matchAll(/KPJaya does not\s+send\s+or receive anything\./g)]
             .length,
         1,
     );
