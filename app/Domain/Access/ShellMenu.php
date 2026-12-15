@@ -74,6 +74,9 @@ final class ShellMenu
     ];
 
     /** Inventory hub pages that are not menu rows, so the open hub still lights on them (the pages of inventory-hubs.ts). */
+    /** PNL-MED-2: the Medicine lookup is a Panel claims tab with no menu row of its own. */
+    private const BILLING_MATCH = ['Panel claims' => ['/panel-medicines']];
+
     private const INVENTORY_MATCH = [
         'Purchasing' => ['/inventory/purchase-requests', '/inventory/reorder-suggestions', '/inventory/rfqs', '/inventory/branch-replenishment', '/inventory/central-store', '/inventory/supplier-invoices', '/inventory/supplier-returns', '/inventory/supplier-terms', '/inventory/hand-costs'],
         'Safety' => ['/inventory/batch-holds', '/inventory/recalls', '/inventory/controlled-register'],
@@ -134,7 +137,7 @@ final class ShellMenu
                 $sections[] = [
                     'title' => $hub,
                     'href' => $placed[$key][$hub][0]['href'],
-                    'match' => $key === 'inventory' ? (self::INVENTORY_MATCH[$hub] ?? []) : [],
+                    'match' => $key === 'inventory' ? (self::INVENTORY_MATCH[$hub] ?? []) : (self::BILLING_MATCH[$hub] ?? []),
                     'links' => $placed[$key][$hub],
                 ];
             }
