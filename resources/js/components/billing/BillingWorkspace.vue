@@ -20,6 +20,7 @@ import OutstandingBills from '@/components/billing/OutstandingBills.vue';
 import PanelAdjustmentPanel from '@/components/billing/PanelAdjustmentPanel.vue';
 import ReceiptCorrections from '@/components/billing/ReceiptCorrections.vue';
 import ReceiptRefunds from '@/components/billing/ReceiptRefunds.vue';
+import PanelMedicineWarnings from '@/components/PanelMedicineWarnings.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
@@ -775,6 +776,11 @@ const reverse = (receipt: Receipt) =>
                                     >
                                 </div>
                             </section>
+                            <!-- PNL-MED-3: the draft bill's medicines against the Panel's list, before Confirm bill. Warns only. -->
+                            <PanelMedicineWarnings
+                                :warnings="billing.panelMedicineWarnings ?? []"
+                                place="summary"
+                            />
                             <Button
                                 v-if="billing.can.finalize"
                                 class="h-12 w-full rounded-full text-[15px] font-semibold"

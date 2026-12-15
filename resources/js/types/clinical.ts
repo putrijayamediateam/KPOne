@@ -91,6 +91,8 @@ export type ClinicalProblemList = {
 
 export type TreatmentPlanMedicine = {
     publicId: string;
+    /** PNL-MED-3: the catalogue medicine, for the Panel medicine check. */
+    medicinePublicId: string | null;
     packagePublicId: string | null;
     packageName: string | null;
     packageQuantity: string | null;

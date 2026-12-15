@@ -298,7 +298,7 @@ class ClinicInsightsReportService
             }
 
             return $query
-                ->selectRaw('lines.line_type, lines.display_name as name, SUM(lines.line_total_sen) as sales_sen, SUM(lines.quantity) as units_sold, COUNT(DISTINCT invoices.patient_id) as patients')
+                ->selectRaw('lines.line_type, lines.display_name as name, SUM(coalesce(lines.package_share_sen, lines.line_total_sen)) as sales_sen, SUM(lines.quantity) as units_sold, COUNT(DISTINCT invoices.patient_id) as patients')
                 ->groupBy('lines.line_type', 'lines.display_name')
                 ->orderByDesc('sales_sen')
                 ->limit(101)
@@ -919,7 +919,7 @@ class ClinicInsightsReportService
                 'inventoryValueAvailable' => false,
                 'costOfInventorySoldAvailable' => false,
             ],
-            'medicineSales' => $medicines->selectRaw('lines.display_name as name, SUM(lines.line_total_sen) as sales_sen, SUM(lines.quantity) as units_sold')
+            'medicineSales' => $medicines->selectRaw('lines.display_name as name, SUM(coalesce(lines.package_share_sen, lines.line_total_sen)) as sales_sen, SUM(lines.quantity) as units_sold')
                 ->groupBy('lines.display_name')
                 ->orderByDesc('sales_sen')
                 ->limit(100)
