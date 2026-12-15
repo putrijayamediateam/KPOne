@@ -9,6 +9,7 @@ use App\Domain\Clinical\Packages\CataloguePackage;
 use App\Domain\Clinical\Packages\PackageCatalogueService;
 use App\Domain\Clinical\Services\CompleteConsultationService;
 use App\Domain\Clinical\Services\ReopenConsultationCheckoutService;
+use App\Domain\Shared\Services\ClinicInsightsReportService;
 use App\Domain\Visit\Billing\Models\ChargeDefinition;
 use App\Domain\Visit\Billing\Models\Invoice;
 use App\Domain\Visit\Billing\Models\InvoiceLine;
@@ -76,6 +77,19 @@ class PackageBillLineTest extends BillingTestCase
     {
         [$unpriced] = $this->bill(performedB: '1', priced: false);
         $this->assertSame(4000 + 2 * 1000 + 3000, $unpriced->total_sen);
+    }
+
+    public function test_sales_rankings_count_package_items_at_their_share_so_they_add_up_to_the_bill(): void
+    {
+        // PKG-4c: before, the items counted at RM 0.00 and the rankings fell RM 25.00 short of the bill.
+        [$invoice] = $this->bill(performedB: '1');
+        $director = $this->actor('director');
+        $this->selectBranch($director);
+        $today = now()->setTimezone($this->branch->timezone)->toDateString();
+        $report = app(ClinicInsightsReportService::class)->report($director, 'sales', 'all', $today, $today, null)['report'];
+
+        $this->assertSame($invoice->total_sen, array_sum(array_column($report['services'], 'salesSen')));
+        DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
     }
 
     /** @return array{Invoice, ClinicalServiceCatalogueItem, ClinicalServiceCatalogueItem, CataloguePackage} */
