@@ -32,6 +32,7 @@ const stateLabels: Record<string, string> = {
     awaiting_approval: 'Waiting for approval',
     closed_zero: 'No difference found',
     posted: 'Approved',
+    returned: 'Returned',
     stale: 'Needs a new report',
 };
 </script>
