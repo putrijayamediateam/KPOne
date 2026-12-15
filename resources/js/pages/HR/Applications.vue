@@ -145,7 +145,7 @@ const heroTiles = computed(() => [
 // fixed at the bottom.
 const APP_BAND =
     'rounded-[20px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] px-4 py-3.5 text-white dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]';
-const APP_CHIP = 'rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]';
+const APP_CHIP = 'rounded-full bg-white/[0.18] px-2 py-px text-xs';
 const APP_GROUP = 'flex flex-col gap-3 rounded-[18px] bg-muted/50 px-4 py-3';
 const APP_FOOT =
     'sticky bottom-0 z-10 mt-auto flex gap-2 border-t bg-background px-4 py-3';

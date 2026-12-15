@@ -590,11 +590,11 @@ const anyOpen = () =>
                                 </p>
                                 <p class="mt-1 flex flex-wrap gap-1.5">
                                     <span
-                                        class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                        class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                         >{{ statementStatus }}</span
                                     >
                                     <span
-                                        class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                        class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                         >Shifts × rate on each day, plus
                                         corrections</span
                                     >
@@ -606,7 +606,7 @@ const anyOpen = () =>
                                     :key="t.label"
                                     class="min-w-20 rounded-[14px] bg-white/[0.18] px-3 py-1.5"
                                 >
-                                    <dt class="text-[11px] text-white/85">
+                                    <dt class="text-xs text-white/85">
                                         {{ t.label }}
                                     </dt>
                                     <dd class="text-lg font-bold tabular-nums">

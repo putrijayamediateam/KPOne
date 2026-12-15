@@ -1619,7 +1619,7 @@ const settingsSection = ref<SettingsSection>('groups');
                             <span
                                 v-for="c in groupChips"
                                 :key="c"
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                 >{{ c }}</span
                             >
                         </p>
@@ -1734,7 +1734,7 @@ const settingsSection = ref<SettingsSection>('groups');
                             <span
                                 v-for="c in typeChips"
                                 :key="c"
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                 >{{ c }}</span
                             >
                         </p>

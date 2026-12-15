@@ -316,7 +316,7 @@ const BAR: Record<Payer, string> = {
                 </div>
             </div>
             <div
-                class="grid grid-cols-9 gap-2 text-center text-[11.5px] text-muted-foreground"
+                class="grid grid-cols-9 gap-2 text-center text-xs text-muted-foreground"
             >
                 <span v-for="m in timeline" :key="m.label"
                     >{{ shortMonth(m.label)
@@ -361,7 +361,7 @@ const BAR: Record<Payer, string> = {
                         </td>
                         <td class="py-2 pl-3">
                             <span
-                                class="rounded-full px-2 py-0.5 text-[11.5px] font-medium"
+                                class="rounded-full px-2 py-0.5 text-xs font-medium"
                                 :class="
                                     m.forecast
                                         ? 'bg-primary/10 text-primary'

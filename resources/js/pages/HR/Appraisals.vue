@@ -586,12 +586,12 @@ const hero = computed(() => {
                         </p>
                         <p class="mt-1 flex flex-wrap gap-1.5">
                             <span
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px] tabular-nums"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs tabular-nums"
                                 >{{ cycleForm.workers.length }} of
                                 {{ appraisals.workers.length }} staff</span
                             >
                             <span
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                 >Name, dates and criteria never change</span
                             >
                         </p>

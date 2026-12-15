@@ -1214,7 +1214,7 @@ watch(
                                     {{ candidate.fullName }}
                                     <span
                                         v-if="candidate.exactIdentifier"
-                                        class="ml-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary"
+                                        class="ml-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary"
                                         >Same IC</span
                                     >
                                 </p>

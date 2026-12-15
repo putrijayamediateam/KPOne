@@ -965,7 +965,7 @@ onBeforeUnmount(() => {
                             <div class="min-w-0 text-[13px]">
                                 <h2
                                     id="queue-up-next"
-                                    class="text-[11.5px] text-white/55"
+                                    class="text-xs text-white/55"
                                 >
                                     Up next
                                 </h2>
@@ -979,7 +979,7 @@ onBeforeUnmount(() => {
                                     >
                                     <span
                                         v-if="upNext.triage?.zone"
-                                        class="inline-flex items-center gap-1 rounded-full bg-white/10 px-1.5 text-[11.5px]"
+                                        class="inline-flex items-center gap-1 rounded-full bg-white/10 px-1.5 text-xs"
                                         ><span
                                             aria-hidden="true"
                                             class="size-1.5 rounded-full"
@@ -1000,12 +1000,12 @@ onBeforeUnmount(() => {
                                     >
                                     <span
                                         v-if="upNext.priority === 'urgent'"
-                                        class="rounded-full bg-red-500/25 px-1.5 text-[11.5px] text-red-200"
+                                        class="rounded-full bg-red-500/25 px-1.5 text-xs text-red-200"
                                         >Urgent</span
                                     >
                                     <span
                                         v-if="upNext.carryOver"
-                                        class="text-[11.5px] text-white/60"
+                                        class="text-xs text-white/60"
                                         >Carried over from
                                         {{
                                             formatDate(upNext.operationalDate)

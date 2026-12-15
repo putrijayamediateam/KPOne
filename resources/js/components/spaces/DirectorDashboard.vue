@@ -1180,13 +1180,13 @@ const shownCards = computed(() =>
 .dov-axis {
     display: flex;
     justify-content: space-between;
-    font-size: 11px;
+    font-size: 12px;
     opacity: 0.8;
 }
 .dov-legend {
     display: flex;
     gap: 14px;
-    font-size: 11.5px;
+    font-size: 12px;
     opacity: 0.85;
     flex-wrap: wrap;
 }

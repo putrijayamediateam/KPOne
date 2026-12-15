@@ -982,7 +982,7 @@ const countTotal = (counts: Record<string, number>) =>
                                 <span
                                     v-for="(point, pointIndex) in chartPoints"
                                     :key="`patients-${pointIndex}`"
-                                    class="max-w-16 min-w-0 flex-1 truncate text-center text-[11px] text-muted-foreground"
+                                    class="max-w-16 min-w-0 flex-1 truncate text-center text-xs text-muted-foreground"
                                     :class="
                                         pointIndex %
                                         labelStep(chartPoints.length)

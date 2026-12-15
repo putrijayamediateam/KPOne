@@ -511,7 +511,7 @@ const fieldClass =
                                     Branch {{ index + 1
                                     }}<span
                                         v-if="assignment.is_primary"
-                                        class="ml-2 rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground"
+                                        class="ml-2 rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground"
                                         >Primary</span
                                     >
                                 </div>

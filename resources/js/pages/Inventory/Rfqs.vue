@@ -325,7 +325,7 @@ const submitStart = () => {
             aria-label="Quote rounds"
         >
             <li
-                class="hidden py-2 text-[11.5px] font-medium text-muted-foreground lg:grid"
+                class="hidden py-2 text-xs font-medium text-muted-foreground lg:grid"
                 :class="rowGrid"
                 aria-hidden="true"
             >

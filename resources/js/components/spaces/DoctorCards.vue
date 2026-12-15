@@ -230,7 +230,7 @@ const waitTone = (m: number) =>
 .dcards-chip {
     display: inline-flex;
     align-items: center;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
     border-radius: 980px;
     padding: 2px 9px;

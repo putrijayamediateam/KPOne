@@ -819,7 +819,7 @@ watch(
                                     class="flex flex-wrap items-baseline gap-x-1.5 text-[13px] font-medium"
                                     >{{ step.label }}
                                     <span
-                                        class="text-[11px] font-semibold"
+                                        class="text-xs font-semibold"
                                         :class="
                                             step.status === 'Done'
                                                 ? 'text-success'
