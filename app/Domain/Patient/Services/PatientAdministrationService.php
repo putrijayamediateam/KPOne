@@ -35,7 +35,8 @@ class PatientAdministrationService
 
     /**
      * @param  array<string, mixed>  $attributes
-     * @param  bool  $requireEmergencyContact  the staff Create patient screen requires one (page review, 4 Dec 2026)
+     * @param  bool  $requireEmergencyContact  the staff Create patient screen asks for one (page review, 4 Dec 2026); since EC-1
+     *                                         (14 Dec 2026) it is required only while Registration settings say so
      */
     public function create(User $actor, array $attributes, bool $requireEmergencyContact = false): Patient
     {
@@ -59,7 +60,9 @@ class PatientAdministrationService
                 }
             }
 
-            return $this->createUsingPolicy($actor, $attributes, app(RegistrationSettingsService::class)->policy($actor->organisation_id), requireEmergencyContact: $requireEmergencyContact);
+            $policy = app(RegistrationSettingsService::class)->policy($actor->organisation_id);
+
+            return $this->createUsingPolicy($actor, $attributes, $policy, requireEmergencyContact: $requireEmergencyContact && $policy['requireEmergencyContact']);
         });
     }
 
@@ -78,7 +81,7 @@ class PatientAdministrationService
     }
 
     /** @param array<string,mixed> $attributes
-     * @param  array{requireDateOfBirth:bool,requireNationality:bool,requireEmail:bool,requireAddress:bool,lockVersion:int}  $policy
+     * @param  array{requireDateOfBirth:bool,requireNationality:bool,requireEmail:bool,requireAddress:bool,requireEmergencyContact:bool,lockVersion:int}  $policy
      */
     private function createUsingPolicy(User $actor, array $attributes, array $policy, bool $staff = true, bool $requireEmergencyContact = false): Patient
     {

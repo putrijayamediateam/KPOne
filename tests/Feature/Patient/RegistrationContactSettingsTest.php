@@ -262,4 +262,16 @@ class RegistrationContactSettingsTest extends VisitTestCase
         $this->assertNull($intake->refresh()->encrypted_payload);
         $this->assertNotNull($intake->payload_purged_at);
     }
+
+    public function test_ec_1_saving_the_emergency_contact_switch_is_audited_and_turns_the_requirement_off(): void
+    {
+        $actor = $this->actor('administrator');
+        $this->selectBranch($actor);
+        $this->assertTrue(app(RegistrationSettingsService::class)->policy($actor->organisation_id)['requireEmergencyContact']);
+        $this->post('/registration-settings', $this->command(['require_emergency_contact' => false]))->assertSessionHasNoErrors();
+        $this->assertFalse(RegistrationSetting::query()->sole()->require_emergency_contact);
+        $this->assertSame(['changed_fields' => ['require_emergency_contact'], 'record_version' => 1], AuditLog::query()->where('event', 'registration_settings.updated')->sole()->metadata);
+        $this->assertFalse(app(RegistrationSettingsService::class)->policy($actor->organisation_id)['requireEmergencyContact']);
+        $this->get('/registration-settings')->assertInertia(fn ($page) => $page->where('requirements.requireEmergencyContact', false));
+    }
 }
