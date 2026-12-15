@@ -12,7 +12,7 @@ use Inertia\Response;
 /** STK-13: the supplier price list and lead time per SKU. Business rules live in SupplierTermsService. */
 final class SupplierTermsController extends Controller
 {
-    private const FIELDS = ['expected_branch_id', 'idempotency_key', 'pack_description', 'pack_quantity', 'pack_price_sen', 'lead_time_days', 'minimum_order_packs', 'is_preferred'];
+    private const FIELDS = ['expected_branch_id', 'idempotency_key', 'pack_description', 'pack_quantity', 'pack_price_sen', 'lead_time_days', 'minimum_order_packs', 'is_preferred', 'supplier_invoice_name'];
 
     public function index(Request $request, SupplierTermsService $service): Response
     {

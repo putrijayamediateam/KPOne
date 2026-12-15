@@ -20,6 +20,7 @@ use LogicException;
  * @property int $lead_time_days
  * @property int|null $minimum_order_packs
  * @property bool $is_preferred
+ * @property string|null $supplier_invoice_name
  * @property bool $is_active
  * @property int $lock_version
  */

@@ -290,14 +290,14 @@ const errorFor = (field: string) =>
     >
         <PageHeader
             class="text-base"
-            title="Catalogue"
+            title="Stock"
             :description="skus.branchName"
         >
             <template #actions>
-                <InventoryHubLinks current="catalogue" />
+                <InventoryHubLinks current="stock" />
             </template>
         </PageHeader>
-        <InventoryHubTabs hub="catalogue" current="skus" />
+        <InventoryHubTabs hub="stock" current="skus" />
 
         <section
             class="flex flex-col gap-3 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"

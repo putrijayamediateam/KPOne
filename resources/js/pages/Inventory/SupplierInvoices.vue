@@ -24,6 +24,8 @@ type OrderLine = {
     stockUnit: string;
     orderedQuantity: string;
     receivedQuantity: string;
+    // STK-65a: this supplier's own name for the item on its invoices.
+    supplierInvoiceName: string | null;
 };
 type Order = {
     publicId: string;
@@ -1122,6 +1124,13 @@ const decisionError = computed(() =>
                                     }}</span>
                                     <span class="text-muted-foreground">
                                         · {{ line.sku }}</span
+                                    >
+                                    <span
+                                        v-if="line.supplierInvoiceName"
+                                        class="block text-[12.5px] text-muted-foreground"
+                                        data-testid="supplier-invoice-name"
+                                        >On the invoice as
+                                        {{ line.supplierInvoiceName }}</span
                                     >
                                     <span
                                         class="block text-[12.5px] text-muted-foreground"

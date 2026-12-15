@@ -31,6 +31,8 @@ type Row = {
     packPriceSen?: number | null;
     leadTimeDays: number;
     minimumOrderPacks: number | null;
+    // STK-65a: the name this supplier prints for the item on its invoices.
+    supplierInvoiceName: string | null;
     preferred: boolean;
     active: boolean;
     lockVersion: number;
@@ -69,6 +71,7 @@ const blank = () => ({
     pack_price_rm: '',
     lead_time_days: '',
     minimum_order_packs: '',
+    supplier_invoice_name: '',
     is_preferred: false,
 });
 const create = useForm(blank());
@@ -179,6 +182,7 @@ const startEdit = (row: Row) => {
         lead_time_days: String(row.leadTimeDays),
         minimum_order_packs:
             row.minimumOrderPacks === null ? '' : String(row.minimumOrderPacks),
+        supplier_invoice_name: row.supplierInvoiceName ?? '',
         is_preferred: row.preferred,
         is_active: row.active,
         lock_version: row.lockVersion,
@@ -383,6 +387,12 @@ const submitEdit = (row: Row) => {
                     </div>
                     <p class="min-w-0 text-[13px] break-words">
                         {{ row.supplier }}
+                        <span
+                            v-if="row.supplierInvoiceName"
+                            class="block text-xs text-muted-foreground"
+                            data-testid="terms-row-invoice-name"
+                            >Invoice: {{ row.supplierInvoiceName }}</span
+                        >
                     </p>
                     <p class="min-w-0 text-[13px] break-words">
                         {{
@@ -555,6 +565,26 @@ const submitEdit = (row: Row) => {
                             inputmode="numeric"
                         />
                         <InputError :message="f.errors.minimum_order_packs" />
+                    </label>
+                    <label
+                        class="grid min-w-0 gap-1 text-[12.5px] font-semibold"
+                        >Name on this supplier's invoice (optional)
+                        <Input
+                            v-model="f.supplier_invoice_name"
+                            maxlength="120"
+                            placeholder="As the supplier prints it"
+                            data-testid="terms-invoice-name"
+                        />
+                        <span
+                            class="text-[12px] font-normal text-muted-foreground"
+                            >Shown when recording this supplier's invoice.</span
+                        >
+                        <InputError
+                            :message="
+                                (f.errors as Record<string, string>)
+                                    .supplier_invoice_name
+                            "
+                        />
                     </label>
                     <label class="flex min-h-11 items-center gap-2 text-sm"
                         ><input
