@@ -71,9 +71,7 @@ test('a start date moved later is announced on the month page (owner decision 20
 
 test('the error and the allowed range are tied to the date field for screen readers (Siti)', () => {
     assert.ok(
-        page.includes(
-            'aria-describedby="start-date-hint start-date-echo start-date-error"',
-        ),
+        page.includes('aria-describedby="start-date-hint start-date-error"'),
     );
     assert.ok(page.includes('id="start-date-error"'));
     assert.ok(page.includes('Today or earlier, or up to one year ahead.'));
@@ -88,5 +86,6 @@ test('the change form is closed by default, reopens on an error, and read-only v
     assert.ok(!page.includes('can change this date'));
     assert.ok(page.includes('border-warning/25 bg-warning/10'));
     assert.ok(!page.includes('amber-'));
-    assert.ok(page.includes('= ${inputInWords}'));
+    // Owner, 15 Dec 2026: no "= date" line under date boxes anywhere.
+    assert.ok(!page.includes('start-date-echo'));
 });

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Domain\Access\BranchAccessService;
 use App\Domain\Organisation\Inventory\Services\CycleCountService;
 use App\Domain\Organisation\Inventory\Services\GovernedStockService;
+use App\Domain\Organisation\Inventory\Services\StockControlSummaryService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -24,6 +25,12 @@ final class GovernedStockController extends Controller
     }
 
     /** STK-23: open STK-5 count cases for every batch of a SKU at a location. */
+    /** Menu 5 (owner, 15 Dec 2026): the Stock management tab, read only. */
+    public function management(Request $request, StockControlSummaryService $summary): Response
+    {
+        return Inertia::render('Inventory/StockManagement', ['summary' => $summary->page($request->user())]);
+    }
+
     public function startCycleCount(Request $request, CycleCountService $cycle): RedirectResponse
     {
         try {

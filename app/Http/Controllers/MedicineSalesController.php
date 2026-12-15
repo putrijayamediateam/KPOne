@@ -23,6 +23,7 @@ final class MedicineSalesController extends Controller
             $report = [...$service->report($request->user(), $branch, []), 'refused' => array_values(array_map(fn (array $messages): string => (string) $messages[0], $e->errors()))];
         }
 
-        return Inertia::render('Inventory/MedicineSales', ['report' => $report]);
+        // Menu 6 (owner, 15 Dec 2026): Self pay vs panel is the same report, shown by who pays.
+        return Inertia::render($request->routeIs('inventory.payer-mix') ? 'Inventory/PayerMix' : 'Inventory/MedicineSales', ['report' => $report]);
     }
 }

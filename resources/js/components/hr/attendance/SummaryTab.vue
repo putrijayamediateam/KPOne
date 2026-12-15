@@ -109,7 +109,6 @@ const branchPills = computed(
                                         date: value,
                                     })
                             "
-                            :echo="false"
                         />
                         <Button
                             variant="ghost"

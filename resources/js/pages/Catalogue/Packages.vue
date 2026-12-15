@@ -2,7 +2,6 @@
 import { router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
-import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -471,7 +470,6 @@ const confirmToggle = () => {
             description="Packages: a set of services and medicines with one price, suggested to doctors."
         >
             <template #actions>
-                <InventoryHubLinks current="catalogue" />
                 <Button
                     v-if="canManage"
                     data-testid="package-new"

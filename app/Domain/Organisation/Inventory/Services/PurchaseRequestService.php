@@ -281,12 +281,13 @@ final class PurchaseRequestService
 
     /**
      * Lines handed over from Reorder suggestions ("Request these"): a location at this branch and active SKUs with a
-     * quantity. Anything that does not match is left out; the requester still checks and sends the form.
+     * quantity. Anything that does not match is left out; the requester still checks and sends the form. Menu 3 (owner
+     * pick C, 15 Dec 2026): the quote, purchase order and transfer request forms take the same hand-over, so it is public.
      *
      * @param  array<string, mixed>  $query
      * @return array<string, mixed>|null
      */
-    private function prefill(User $actor, Branch $branch, array $query): ?array
+    public function prefill(User $actor, Branch $branch, array $query): ?array
     {
         $location = is_string($query['location'] ?? null) ? strtolower((string) $query['location']) : null;
         $items = is_array($query['lines'] ?? null) ? array_slice((array) $query['lines'], 0, self::MAX_LINES) : [];

@@ -215,7 +215,7 @@ final class CentralStoreTest extends VisitTestCase
         $this->assertSame([$first->public_id, $third->public_id], array_column($groups[$this->branch->name]['rows'], 'publicId'));
         $this->assertSame(['requested', 'approved'], array_column($groups[$this->branch->name]['rows'], 'status'));
         $this->assertSame([$second->public_id], array_column($groups[$this->other->name]['rows'], 'publicId'));
-        $this->assertSame('/inventory#stock-request-'.$first->public_id, $groups[$this->branch->name]['rows'][0]['href']);
+        $this->assertSame('/inventory/transfers#stock-request-'.$first->public_id, $groups[$this->branch->name]['rows'][0]['href']);
     }
 
     public function test_sent_this_week_follows_the_branch_local_week_and_counts_rejected_requests(): void
@@ -256,7 +256,7 @@ final class CentralStoreTest extends VisitTestCase
         $message = "Store request day is Thursday. Your branch hasn't sent one this week.";
 
         // Wednesday (the day before): store requesters see it, on Inventory and on My day; someone who cannot request does not.
-        $this->assertSame(['message' => $message, 'href' => '/inventory#store-request'], $centralStore->reminderFor($ca));
+        $this->assertSame(['message' => $message, 'href' => '/inventory/transfers#store-request'], $centralStore->reminderFor($ca));
         $this->actingAs($ca)->get(route('my-day'))->assertOk()->assertInertia(fn ($page) => $page->where('storeReminder.message', $message));
         $this->actingAs($ca)->get(route('inventory.index'))->assertOk()->assertInertia(fn ($page) => $page->where('storeDay.reminder.message', $message)
             ->where('storeDay.isRequestDay', false)->where('storeDay.dayName', 'Thursday')->where('storeDay.storeLocationPublicIds', [$this->store->public_id]));

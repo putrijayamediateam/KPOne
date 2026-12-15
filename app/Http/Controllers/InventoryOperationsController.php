@@ -6,6 +6,7 @@ use App\Domain\Organisation\Inventory\Models\InventoryStocktake;
 use App\Domain\Organisation\Inventory\Models\InventorySupplier;
 use App\Domain\Organisation\Inventory\Models\PurchaseOrder;
 use App\Domain\Organisation\Inventory\Models\StockRequest;
+use App\Domain\Organisation\Inventory\Services\DeliveryArrivalService;
 use App\Domain\Organisation\Inventory\Services\InventoryControlService;
 use App\Domain\Organisation\Inventory\Services\ProcurementService;
 use App\Domain\Organisation\Inventory\Services\ReceiptCorrectionService;
@@ -138,6 +139,18 @@ class InventoryOperationsController extends Controller
         }
 
         return $this->success('The rest of the order is closed. Nothing more will be received on it.');
+    }
+
+    /** Menu 4 (owner pick C, 15 Dec 2026): staff note that a delivery arrived; it never moves stock. */
+    public function recordDeliveryArrival(Request $request, PurchaseOrder $purchaseOrder, DeliveryArrivalService $service): RedirectResponse
+    {
+        try {
+            $service->record($request->user(), $purchaseOrder, $request->only(['expected_branch_id', 'lock_version', 'idempotency_key', 'boxes', 'note']));
+        } catch (ValidationException $exception) {
+            throw $this->stayOnInventory($exception);
+        }
+
+        return $this->success('Delivery noted. The receiver will see it on PO receiving.');
     }
 
     public function receivePurchaseOrder(Request $request, PurchaseOrder $purchaseOrder, ProcurementService $service): RedirectResponse
@@ -372,7 +385,7 @@ class InventoryOperationsController extends Controller
     {
         Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
 
-        return to_route('inventory.index');
+        return to_route($this->returnRoute());
     }
 
     /**
@@ -382,7 +395,18 @@ class InventoryOperationsController extends Controller
      */
     private function stayOnInventory(ValidationException $exception): ValidationException
     {
-        return $exception->redirectTo(route('inventory.index'));
+        return $exception->redirectTo(route($this->returnRoute()));
+    }
+
+    /** Menus 2 to 4 (15 Dec 2026): an action sent from Transfer stock, Purchase orders or PO receiving returns there; anything else to the Stock page. */
+    private function returnRoute(): string
+    {
+        return match (request()->input('from')) {
+            'transfers' => 'inventory.transfers',
+            'purchase-orders' => 'inventory.purchase-orders',
+            'receiving' => 'inventory.receiving',
+            default => 'inventory.index',
+        };
     }
 
     public function receiptPhoto(Request $request, string $photo, ReceiptPhotoService $service): StreamedResponse

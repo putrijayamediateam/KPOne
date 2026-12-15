@@ -3,7 +3,6 @@ import { Head, router } from '@inertiajs/vue3';
 import { ChevronDown, Info, Search } from '@lucide/vue';
 import { computed, reactive, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
-import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -276,13 +275,17 @@ const generalError = computed(
         class="flex w-full min-w-0 flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
         data-testid="replenishment-layout"
     >
-        <!-- Page 49 (owner pick C, 8 Dec 2026): the Other branches tab of the Purchasing hub. -->
-        <PageHeader title="Purchasing" :description="suggestions.branchName">
-            <template #actions>
-                <InventoryHubLinks current="purchasing" />
-            </template>
+        <!-- Page 49 (owner pick C, 8 Dec 2026); Menu 2 (15 Dec 2026): a second-row tab of Transfer stock. -->
+        <PageHeader
+            title="Stock movement"
+            :description="suggestions.branchName"
+        >
         </PageHeader>
-        <InventoryHubTabs hub="purchasing" current="replenishment" />
+        <InventoryHubTabs
+            hub="movement"
+            current="transfer"
+            sub="replenishment"
+        />
 
         <!-- Page 49 (owner pick B, 9 Dec 2026): one slim blue card holds the branch pills, search, method, the counts
              line and Request these; one line a medicine below, the whole row opens its details. -->

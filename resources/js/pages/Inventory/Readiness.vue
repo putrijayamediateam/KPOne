@@ -2,7 +2,6 @@
 import { Head, router, usePage } from '@inertiajs/vue3';
 import { Info, Search } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
-import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
@@ -235,17 +234,15 @@ watch(
     <main
         class="flex w-full flex-col gap-4 px-4 py-4 text-sm sm:px-6 lg:px-8 lg:py-6"
     >
-        <!-- Page 51 (owner pick C, 9 Dec 2026): a tab of the Stock hub; the blue card's tiles choose the list. -->
+        <!-- Page 51 (owner pick C, 9 Dec 2026): the blue card's tiles choose the list. Menu 8 (owner, 15 Dec 2026): a tab of
+             the Setup hub. -->
         <PageHeader
             class="text-base"
-            title="Stock"
+            title="Setup"
             :description="readiness.branchName"
         >
-            <template #actions>
-                <InventoryHubLinks current="stock" />
-            </template>
         </PageHeader>
-        <InventoryHubTabs hub="stock" current="readiness" />
+        <InventoryHubTabs hub="setup" current="readiness" />
 
         <!-- Page 51 (owner pick B, 9 Dec 2026): one slim blue card with the overall answer, Import opening stock, the
              pill tabs that choose the list, the search and About; one line a row below. -->

@@ -26,6 +26,9 @@ final class ReorderSuggestionService
 
     public const PER_PAGE = 25;
 
+    /** Menu 3 (owner pick C, 15 Dec 2026): "stock to keep" choices in days, on top of the reorder level rule. */
+    public const KEEP_DAYS = [30, 60, 90];
+
     /** Orders that are still expected to arrive. */
     private const OPEN_ORDER_STATUSES = ['approved', 'partially_received'];
 
@@ -42,9 +45,11 @@ final class ReorderSuggestionService
         $data = Validator::make($input, [
             'q' => ['nullable', 'string', 'max:100'],
             'need' => ['nullable', 'in:all,order'],
+            'keep' => ['nullable', 'integer', 'in:'.implode(',', self::KEEP_DAYS)],
             'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'],
         ])->validate();
         $cost = $actor->can(SupplierTermsService::COST_PERMISSION);
+        $keep = isset($data['keep']) ? (int) $data['keep'] : null;
         $organisationId = (int) $actor->organisation_id;
 
         $needle = filled($data['q'] ?? null) ? '%'.addcslashes((string) $data['q'], '%_\\').'%' : null;
@@ -79,7 +84,12 @@ final class ReorderSuggestionService
             $lead = $term === null ? 0 : (int) $term->lead_time_days;
             // Average daily use × lead time, rounded up to the next thousandth.
             $cover = intdiv($usedMilli * $lead + self::LOOK_BACK_DAYS - 1, self::LOOK_BACK_DAYS);
-            $need = max(0, ($max ?? $level) - $onHand - $ordered - $coming + $cover);
+            // Menu 3: with "stock to keep", the target is at least that many days of the 30-day average use.
+            $target = $max ?? $level;
+            if ($keep !== null) {
+                $target = max($target, intdiv($usedMilli * $keep + self::LOOK_BACK_DAYS - 1, self::LOOK_BACK_DAYS));
+            }
+            $need = max(0, $target - $onHand - $ordered - $coming + $cover);
 
             $packs = null;
             $suggested = 0;
@@ -146,9 +156,13 @@ final class ReorderSuggestionService
         return [
             'branchName' => $branch->name,
             'canSeeCost' => $cost, 'canRequest' => $actor->can(PurchaseRequestService::CREATE),
+            // Menu 3: ticked rows may also go to a quote round or a purchase order (both need PO create) or a transfer request.
+            'canOrder' => $actor->can(ProcurementService::CREATE_PERMISSION),
+            'canTransfer' => $actor->can(StockRequestService::CREATE_PERMISSION),
+            'keepDays' => self::KEEP_DAYS,
             'lookBackDays' => self::LOOK_BACK_DAYS,
             'holdingDays' => StockHealthService::HOLDING_DAYS,
-            'filters' => ['q' => $data['q'] ?? '', 'need' => $data['need'] ?? 'order'],
+            'filters' => ['q' => $data['q'] ?? '', 'need' => $data['need'] ?? 'order', 'keep' => $keep],
             'rows' => array_slice($rows, ($page - 1) * self::PER_PAGE, self::PER_PAGE),
             'page' => $page,
             'lastPage' => $lastPage,

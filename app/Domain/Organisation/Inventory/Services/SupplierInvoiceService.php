@@ -6,6 +6,7 @@ use App\Domain\Access\StaffAccessService;
 use App\Domain\Audit\AuditRecorder;
 use App\Domain\Organisation\Inventory\Models\PurchaseOrder;
 use App\Domain\Organisation\Models\Branch;
+use App\Domain\Shared\Services\ReportCsv;
 use App\Domain\Visit\Billing\Services\ExactMoney;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -41,6 +42,9 @@ final class SupplierInvoiceService
 
     /** STK-51 (owner, 3 Dec 2026): the Director, who no longer decides, still sees the list read only. */
     public const VIEW = 'finance.work.view.branch';
+
+    /** CSV downloads, first batch (owner, 15 Dec 2026): the Finance Officer and the Account Assistant. */
+    public const EXPORT = 'inventory.supplier_invoices.export.branch';
 
     public const ACCEPT_REASONS = ['price_agreed', 'credit_note_expected', 'rounding', 'other'];
 
@@ -219,7 +223,7 @@ final class SupplierInvoiceService
      * @param  array<string, mixed>  $query
      * @return array<string, mixed>
      */
-    public function page(User $actor, Branch $branch, array $query): array
+    public function page(User $actor, Branch $branch, array $query, int $perPage = self::PAGE_SIZE): array
     {
         $tab = in_array($query['tab'] ?? null, ['waiting', 'matched', 'accepted', 'rejected'], true) ? (string) $query['tab'] : 'waiting';
         // STK-49: the payment filter looks at payable bills (matched or accepted) only; "all" keeps the status tabs.
@@ -251,7 +255,7 @@ final class SupplierInvoiceService
             default => (clone $base)->where('i.status', $tab)->orderByDesc('i.recorded_at')->orderByDesc('i.id'),
         };
         $page = $list
-            ->paginate(self::PAGE_SIZE, ['i.id', 'i.public_id', 'i.invoice_number', 'i.invoice_date', 'i.lines_total_sen', 'i.status', 'i.lock_version', 'i.recorded_by_user_id', 'i.recorded_at',
+            ->paginate($perPage, ['i.id', 'i.public_id', 'i.invoice_number', 'i.invoice_date', 'i.lines_total_sen', 'i.status', 'i.lock_version', 'i.recorded_by_user_id', 'i.recorded_at',
                 'i.decided_by_user_id', 'i.decided_at', 'i.decision_reason', 'i.decision_note', 'i.payment_terms_days', 'i.due_date', 'i.purchase_order_id', 'po.order_number', 's.name as supplier'], 'page', max(1, (int) ($query['page'] ?? 1)));
         /** @var list<stdClass> $invoices */
         $invoices = $page->items();
@@ -281,6 +285,7 @@ final class SupplierInvoiceService
             'canPay' => $actor->can(SupplierBillPaymentService::PERMISSION),
             // STK-64: Hold the bill uses the same permission.
             'canHold' => $actor->can(SupplierBillHoldService::PERMISSION),
+            'canDownload' => $actor->can(self::EXPORT),
             'counts' => ['waiting' => (int) ($counts['waiting'] ?? 0), 'matched' => (int) ($counts['matched'] ?? 0), 'accepted' => (int) ($counts['accepted'] ?? 0), 'rejected' => (int) ($counts['rejected'] ?? 0)],
             'can' => $can,
             'invoices' => ['page' => $page->currentPage(), 'lastPage' => $page->lastPage(), 'total' => $page->total(), 'rows' => array_map(fn (stdClass $row): array => [
@@ -303,6 +308,43 @@ final class SupplierInvoiceService
             ], $invoices)],
             'orders' => $actor->can(self::RECORD) ? $this->invoiceableOrders($actor, $branch) : [],
         ];
+    }
+
+    /**
+     * CSV downloads, first batch (owner, 15 Dec 2026): the bills of the tab or payment filter on screen, one row per bill,
+     * for Bukku and payment follow-up. The same rows as the page (amounts only for cost viewers), up to 5,000; the audit
+     * row keeps the filter and the row count, never the bills.
+     *
+     * @param  array<string, mixed>  $query
+     * @return array{filename:string,csv:string}
+     */
+    public function csv(User $actor, Branch $branch, array $query): array
+    {
+        abort_unless($actor->is_active && $actor->can(self::EXPORT), 403);
+
+        return DB::transaction(function () use ($actor, $branch, $query): array {
+            $page = $this->page($actor, $branch, [...$query, 'page' => 1], ReportCsv::MAX_ROWS + 1);
+            $amounts = $page['showAmounts'] === true;
+            $state = ['overdue' => 'Overdue', 'due' => 'Due', 'paid' => 'Paid in Bukku', 'not_set' => 'Terms not set', 'not_payable' => ''];
+            $rows = array_values(array_map(fn (array $bill): array => [
+                (string) $bill['number'], (string) $bill['invoiceDate'], (string) $bill['supplier'], (string) $bill['orderNumber'], ucfirst((string) $bill['status']),
+                ...($amounts ? [ReportCsv::money((int) $bill['totalSen'])] : []),
+                $bill['termsDays'] === null ? '' : (string) $bill['termsDays'], (string) ($bill['dueDate'] ?? ''),
+                $state[$bill['due']['state']] ?? '', $bill['due']['days'] === null ? '' : (string) $bill['due']['days'],
+                (string) ($bill['payment']['paidOn'] ?? ''), (string) ($bill['payment']['reference'] ?? ''),
+                ucfirst(str_replace('_', ' ', (string) ($bill['hold']['reason'] ?? ''))),
+                (string) $bill['recordedBy'], (string) $bill['recordedOn'], (string) ($bill['decidedBy'] ?? ''), (string) ($bill['decidedOn'] ?? ''),
+            ], $page['invoices']['rows']));
+            $csv = ReportCsv::encode(
+                ['Bill number', 'Bill date', 'Supplier', 'PO number', 'Status', ...($amounts ? ['Total (RM)'] : []), 'Terms (days)', 'Due date',
+                    'Payment', 'Days overdue or to due', 'Paid on', 'Bukku reference', 'On hold', 'Recorded by', 'Recorded on', 'Decided by', 'Decided on'],
+                $rows,
+                [['Supplier bills'], ['Branch', $branch->name], ['List', $page['pay'] === 'all' ? ucfirst((string) $page['tab']) : ucfirst((string) $page['pay'])]],
+            );
+            $this->audit->record('inventory.supplier_invoices.exported', null, ['row_count' => count($rows), 'tab' => $page['tab'], 'pay' => $page['pay']], $actor, $branch);
+
+            return ['filename' => 'supplier-bills-'.Str::slug($branch->name).'-'.CarbonImmutable::now($branch->timezone)->format('Y-m-d').'.csv', 'csv' => $csv];
+        });
     }
 
     /**
