@@ -45,6 +45,8 @@ final class ShellMenu
             ['Stock', ['/inventory', '/inventory/skus', '/inventory/batch-holds']],
             ['Stock movement', ['/inventory/update-stock', '/inventory/transfers']],
             ['Purchasing', ['/inventory/purchase-requests']],
+            // Inventory rebuild, Menu 4 (owner pick C, 15 Dec 2026): PO receiving, with its log.
+            ['PO receiving', ['/inventory/receiving', '/inventory/receiving-log']],
             ['Safety', ['/inventory/recalls']],
             ['Catalogue', ['/medicines', '/clinical-services', '/inventory-services-settings/medicine-details', '/inventory-services-settings/suppliers']],
             ['Prices', ['/pricing', '/pricing/price-check']],
@@ -80,6 +82,7 @@ final class ShellMenu
         'Stock movement' => ['/inventory/branch-replenishment', '/inventory/central-store'],
         'Purchasing' => ['/inventory/purchase-requests', '/inventory/reorder-suggestions', '/inventory/rfqs', '/inventory/purchase-orders', '/inventory/supplier-invoices', '/inventory/suppliers', '/inventory/supplier-returns', '/inventory/supplier-terms', '/inventory/hand-costs'],
         // STK-66b: the SKU list (Masterlist) and Batch holds are Stock tabs, so they light Stock through its own /inventory link.
+        'PO receiving' => ['/inventory/receiving-log'],
         'Safety' => ['/inventory/recalls', '/inventory/controlled-register'],
         'Catalogue' => ['/inventory/opening-import', '/catalogue/packages'],
     ];
@@ -116,6 +119,7 @@ final class ShellMenu
             $links[] = ['title' => 'Update stock', 'href' => '/inventory/update-stock'];
             $links[] = ['title' => 'Transfer stock', 'href' => '/inventory/transfers'];
             $links[] = ['title' => 'Purchase requests', 'href' => '/inventory/purchase-requests'];
+            $links[] = ['title' => 'PO receiving', 'href' => '/inventory/receiving'];
             $links[] = ['title' => 'Recalls', 'href' => '/inventory/recalls'];
         }
 

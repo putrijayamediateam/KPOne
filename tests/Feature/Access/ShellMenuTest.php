@@ -88,7 +88,7 @@ class ShellMenuTest extends VisitTestCase
     public function test_every_menu_page_sits_in_a_named_hub_and_a_hub_opens_its_first_page(): void
     {
         $roles = ['director', 'resident_doctor', 'ca', 'ca_supervisor', 'medical_assistant', 'panel_officer', 'finance_officer', 'business_development', 'marketing', 'hr_manager', 'technical_admin', 'administrator', 'branch_manager', 'account_assistant', 'store_admin', 'locum', 'queue_display'];
-        $named = ['My day', 'Approvals', 'Registration board', 'Check-in requests', 'Patients', 'Consultation queue', 'Dispensary board', 'Dispensary settings', 'Waiting-room display', 'Display settings', 'Billing desk', 'Awaiting billing', 'Collect and close', 'Panel claims', 'Panel setup', 'Stock', 'Stock movement', 'Purchasing', 'Safety', 'Catalogue', 'Prices', 'Dashboard', 'Time', 'Pay', 'People', 'Notices', 'Conduct', 'Insights', 'Management overview', 'Sales targets', 'Branch reports', 'AI agents', 'Clinic settings', 'Staff and access', 'Money setup', 'Compliance', 'Check-in QR links', 'Website drafts'];
+        $named = ['My day', 'Approvals', 'Registration board', 'Check-in requests', 'Patients', 'Consultation queue', 'Dispensary board', 'Dispensary settings', 'Waiting-room display', 'Display settings', 'Billing desk', 'Awaiting billing', 'Collect and close', 'Panel claims', 'Panel setup', 'Stock', 'Stock movement', 'Purchasing', 'PO receiving', 'Safety', 'Catalogue', 'Prices', 'Dashboard', 'Time', 'Pay', 'People', 'Notices', 'Conduct', 'Insights', 'Management overview', 'Sales targets', 'Branch reports', 'AI agents', 'Clinic settings', 'Staff and access', 'Money setup', 'Compliance', 'Check-in QR links', 'Website drafts'];
         foreach ($roles as $role) {
             $actor = $this->actor($role);
             $this->selectBranch($actor);
@@ -112,7 +112,10 @@ class ShellMenuTest extends VisitTestCase
         // page was the SKU list, reaches it from the Stock hub tabs and has no Catalogue row.
         // Menu 2 (15 Dec 2026): Stock movement (Update stock, Transfer stock) sits between Stock and Purchasing, and
         // "Other branches" and the Central store light it, not Purchasing.
-        $this->assertSame(['Stock', 'Stock movement', 'Purchasing', 'Safety'], array_column($inventory['sections'], 'title'));
+        // Menu 4 (owner pick C, 15 Dec 2026): PO receiving sits between Purchasing and Safety.
+        $this->assertSame(['Stock', 'Stock movement', 'Purchasing', 'PO receiving', 'Safety'], array_column($inventory['sections'], 'title'));
+        $this->assertSame(['/inventory/receiving'], array_column($inventory['sections'][3]['links'], 'href'));
+        $this->assertSame(['/inventory/receiving-log'], $inventory['sections'][3]['match']);
         $this->assertSame(['/inventory'], array_column($inventory['sections'][0]['links'], 'href'));
         $this->assertSame(['/inventory/update-stock', '/inventory/transfers'], array_column($inventory['sections'][1]['links'], 'href'));
         $this->assertContains('/inventory/central-store', $inventory['sections'][1]['match']);

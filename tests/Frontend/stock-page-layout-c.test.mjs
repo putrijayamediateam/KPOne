@@ -34,9 +34,13 @@ test('four hubs, and no other-hub links in the page header', () => {
 test('the Stock page: blue card with counts and the main buttons, then section pills', () => {
     const hero = page.slice(page.indexOf('data-testid="stock-hero"'));
     assert.match(page, /bg-\[linear-gradient\(160deg,rgba\(0,122,255,0\.16\)/);
-    assert.match(hero, /@click="openSection\('receive'\)"\s*>Receive delivery/);
+    // Menu 4 (owner pick C, 15 Dec 2026): receiving moved to its own page, PO receiving.
+    assert.match(
+        hero,
+        /href="\/inventory\/receiving"[\s\S]*?>Receive delivery/,
+    );
     assert.match(page, /variant="pill"\s+@update:model-value="chooseSection"/);
-    assert.match(page, /\{ value: 'receive', label: 'Receive and order' \}/);
+    assert.doesNotMatch(page, /value: 'receive'/);
     // Menu 2 (15 Dec 2026): Transfers moved to Stock movement > Transfer stock.
     assert.doesNotMatch(page, /value: 'transfers'/);
     assert.match(

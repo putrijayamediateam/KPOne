@@ -1117,6 +1117,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         // Inventory rebuild, Menu 3 (owner pick C, 15 Dec 2026): Purchasing's Purchase orders, Suppliers and activity strip.
         Route::get('inventory/purchase-orders', [InventoryController::class, 'purchaseOrders'])
             ->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.purchase-orders');
+        // Inventory rebuild, Menu 4 (15 Dec 2026): PO receiving and its log, read only here; posting keeps its own routes.
+        Route::get('inventory/receiving', [InventoryController::class, 'receiving'])
+            ->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.receiving');
+        Route::get('inventory/receiving-log', [InventoryController::class, 'receivingLog'])
+            ->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.receiving-log');
         Route::get('inventory/suppliers', [PurchasingController::class, 'suppliers'])
             ->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.suppliers');
         Route::get('inventory/purchasing/activity', [PurchasingController::class, 'activity'])
@@ -1351,6 +1356,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('inventory/purchase-orders/{purchaseOrder}/cancel', [InventoryOperationsController::class, 'cancelPurchaseOrder'])->middleware(['permission:inventory.purchase_orders.create.organisation,inventory.purchase_orders.approve.organisation', 'throttle:20,1'])->name('inventory.purchase-orders.cancel');
         Route::post('inventory/purchase-orders/{purchaseOrder}/close', [InventoryOperationsController::class, 'closePurchaseOrder'])->middleware(['permission:inventory.purchase_orders.approve.organisation', 'throttle:20,1'])->name('inventory.purchase-orders.close');
         Route::post('inventory/purchase-orders/{purchaseOrder}/short-close', [InventoryOperationsController::class, 'shortClosePurchaseOrder'])->middleware(['permission:inventory.purchase_orders.approve.organisation', 'throttle:20,1'])->name('inventory.purchase-orders.short-close');
+        Route::post('inventory/purchase-orders/{purchaseOrder}/arrivals', [InventoryOperationsController::class, 'recordDeliveryArrival'])->whereUuid('purchaseOrder')->middleware(['permission:inventory.deliveries.record.branch', 'throttle:30,1'])->name('inventory.purchase-orders.arrivals.store');
         Route::post('inventory/purchase-orders/{purchaseOrder}/receipts', [InventoryOperationsController::class, 'receivePurchaseOrder'])->middleware(['permission:inventory.receiving.branch', 'throttle:30,1'])->name('inventory.purchase-orders.receipts.store');
         Route::get('inventory/receipt-photos/{photo}', [InventoryOperationsController::class, 'receiptPhoto'])->whereUuid('photo')->middleware(['same-origin.open', 'sensitive.no-store', 'throttle:60,1'])->name('inventory.receipt-photos.show');
         Route::post('inventory/purchase-orders/{purchaseOrder}/receiving-reviews', [InventoryOperationsController::class, 'requestReceivingReview'])->middleware(['permission:inventory.receiving.branch', 'throttle:30,1'])->name('inventory.receiving.reviews.store');

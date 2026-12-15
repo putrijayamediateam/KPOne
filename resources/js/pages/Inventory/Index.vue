@@ -3,7 +3,6 @@ import { Head, router } from '@inertiajs/vue3';
 import { Info, Search } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
-import InventoryOperationsPanel from '@/components/inventory/InventoryOperationsPanel.vue';
 import InventoryReferenceDataPanel from '@/components/inventory/InventoryReferenceDataPanel.vue';
 import InventorySearchSelect from '@/components/inventory/InventorySearchSelect.vue';
 import LiveStockTable from '@/components/inventory/LiveStockTable.vue';
@@ -172,7 +171,8 @@ const loading = ref(false);
 // server's list tabs; Receive and order, Transfers and Setup show the forms that were stacked below the list (v-show, so
 // a half-filled form keeps its values).
 // Menu 2 (15 Dec 2026): Transfers moved to its own page, Stock movement > Transfer stock (/inventory/transfers).
-type Section = 'list' | 'receive' | 'setup';
+// Menu 4 (15 Dec 2026): Receive and order moved to its own page, PO receiving (/inventory/receiving).
+type Section = 'list' | 'setup';
 const listTabs = ['stock', 'movements'];
 const openingHash = typeof window === 'undefined' ? '' : window.location.hash;
 
@@ -187,7 +187,6 @@ if (
 const section = ref<Section>('list');
 const sectionTabs = computed(() => [
     ...tabs,
-    { value: 'receive', label: 'Receive and order' },
     ...(props.referenceData.canManage
         ? [{ value: 'setup', label: 'Setup' }]
         : []),
@@ -195,14 +194,6 @@ const sectionTabs = computed(() => [
 const sectionValue = computed(() =>
     section.value === 'list' ? props.inventory.tab : section.value,
 );
-function openSection(value: Section): void {
-    section.value = value;
-    void nextTick(() =>
-        document
-            .getElementById('stock-sections')
-            ?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-    );
-}
 function chooseSection(value: string): void {
     if (listTabs.includes(value)) {
         section.value = 'list';
@@ -417,11 +408,10 @@ const clearFilters = () => {
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-2 lg:justify-end">
-                <Button
-                    type="button"
+                <ActionLink
+                    href="/inventory/receiving"
                     class="min-h-11 rounded-full px-5 lg:min-h-10"
-                    @click="openSection('receive')"
-                    >Receive delivery</Button
+                    >Receive delivery</ActionLink
                 >
                 <Button
                     type="button"
@@ -552,7 +542,6 @@ const clearFilters = () => {
                                 id="movement-date-from"
                                 v-model="dateFrom"
                                 :max="dateTo || undefined"
-                                :echo="false"
                                 @update:model-value="applyFilters"
                             />
                         </div>
@@ -566,7 +555,6 @@ const clearFilters = () => {
                                 id="movement-date-to"
                                 v-model="dateTo"
                                 :min="dateFrom || undefined"
-                                :echo="false"
                                 @update:model-value="applyFilters"
                             />
                         </div>
@@ -792,14 +780,5 @@ const clearFilters = () => {
         <div v-show="section === 'setup'">
             <InventoryReferenceDataPanel :reference-data="referenceData" />
         </div>
-
-        <InventoryOperationsPanel
-            v-show="section === 'receive'"
-            section="receive"
-            :operations="operations"
-            :receipt-memory-context="receiptMemoryContext"
-            :store-day="storeDay ?? null"
-            :can-view-central-store="canViewCentralStore === true"
-        />
     </main>
 </template>

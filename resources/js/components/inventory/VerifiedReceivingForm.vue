@@ -14,6 +14,7 @@ const props = defineProps<{
     branchId: number;
     nonce: string;
 }>();
+const problemOpen = ref(false);
 const lot = () => ({
     batch_number: '',
     expiry_date: '',
@@ -169,10 +170,42 @@ watch(
 );
 </script>
 <template>
-    <details class="min-w-0 rounded-[22px] bg-card-quiet p-[18px]">
-        <summary class="min-h-11 cursor-pointer py-3 font-medium">
-            Split lots and exceptions
-        </summary>
+    <!-- Owner, 15 Dec 2026: the second form waits behind a button, so the quick receipt is the one form seen. -->
+    <button
+        v-if="!problemOpen"
+        type="button"
+        class="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2"
+        data-testid="delivery-problem-open"
+        @click="problemOpen = true"
+    >
+        Problem with this delivery?
+    </button>
+    <section
+        v-show="problemOpen"
+        class="min-w-0 rounded-[22px] bg-card-quiet p-[18px]"
+        :aria-labelledby="`split-lots-${row.publicId}`"
+    >
+        <div class="mb-3 flex items-start justify-between gap-3">
+            <div>
+                <h4
+                    :id="`split-lots-${row.publicId}`"
+                    class="text-[15px] font-semibold"
+                >
+                    Split lots and exceptions
+                </h4>
+                <p class="text-[12.5px] text-muted-foreground">
+                    For more than one batch of a medicine, or items damaged,
+                    held back or sent back.
+                </p>
+            </div>
+            <button
+                type="button"
+                class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2"
+                @click="problemOpen = false"
+            >
+                Close
+            </button>
+        </div>
         <ul
             class="mb-3 flex flex-col gap-1 rounded-[18px] bg-card p-3 text-[13px] text-muted-foreground"
             data-testid="receiving-rules"
@@ -415,5 +448,5 @@ watch(
                 </button>
             </div>
         </form>
-    </details>
+    </section>
 </template>

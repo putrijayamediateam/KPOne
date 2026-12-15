@@ -13,6 +13,7 @@ use App\Domain\Organisation\Inventory\Services\InventoryPickerService;
 use App\Domain\Organisation\Inventory\Services\InventoryReferenceAdministrationService;
 use App\Domain\Organisation\Inventory\Services\MedicineSalesReportService;
 use App\Domain\Organisation\Inventory\Services\PurchaseRequestService;
+use App\Domain\Organisation\Inventory\Services\ReceivingLogService;
 use App\Domain\Organisation\Inventory\Services\ReceivingReviewService;
 use App\Domain\Organisation\Inventory\Services\StockValuationReportService;
 use App\Domain\Organisation\Inventory\Services\TransferSourceStockService;
@@ -122,6 +123,34 @@ class InventoryController extends Controller
             'prefill' => $operationDirectory['permissions']['createPurchaseOrders'] ?? false ? app(PurchaseRequestService::class)->prefill($actor, $activeBranch, $request->query()) : null,
             'operations' => $operationDirectory,
             'receiptMemoryContext' => $this->receiptMemoryContext($request, $actor, $activeBranch),
+        ]);
+    }
+
+    /**
+     * Inventory rebuild, Menu 4 (15 Dec 2026): PO receiving. The same receiving forms as Purchase orders, opened on the
+     * delivery tabs, with the counts strip; every action returns here.
+     */
+    public function receiving(Request $request, InventoryOperationsDirectoryService $operations, BranchAccessService $branches, ReceivingLogService $log): Response
+    {
+        $actor = $request->user();
+        $operationDirectory = $operations->directory($actor);
+        $activeBranch = $branches->activeBranch($actor);
+        abort_unless($activeBranch && $activeBranch->id === $operationDirectory['expectedBranchId'], 404);
+
+        return Inertia::render('Inventory/Receiving', [
+            'operations' => $operationDirectory,
+            'receiptMemoryContext' => $this->receiptMemoryContext($request, $actor, $activeBranch),
+            'counts' => $log->counts($actor),
+            'arrivals' => $log->arrivals($actor),
+        ]);
+    }
+
+    /** Inventory rebuild, Menu 4: the receiving log, read only. */
+    public function receivingLog(Request $request, ReceivingLogService $log): Response
+    {
+        return Inertia::render('Inventory/ReceivingLog', [
+            'log' => $log->page($request->user(), $request->query()),
+            'counts' => $log->counts($request->user()),
         ]);
     }
 

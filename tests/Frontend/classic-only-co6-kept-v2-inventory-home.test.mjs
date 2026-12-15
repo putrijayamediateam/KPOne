@@ -29,6 +29,9 @@ test('Classic Inventory home keeps its 16 task links in order', () => {
                 // Menu 3 (15 Dec 2026): new Purchasing pages.
                 '/inventory/purchase-orders',
                 '/inventory/suppliers',
+                // Menu 4 (15 Dec 2026): PO receiving pages.
+                '/inventory/receiving',
+                '/inventory/receiving-log',
             ].includes(href),
     );
     assert.equal(shared.length, 16);

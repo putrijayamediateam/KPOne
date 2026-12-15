@@ -223,6 +223,7 @@ final class PermissionCatalogue
             'inventory.medicine_sales.view.organisation',
             'inventory.stock.all_branches.view.organisation',
             'inventory.differences.report.branch',
+            'inventory.deliveries.record.branch',
             'inventory.stock_reviews.manage.branch',
             'inventory.view.branch',
             'inventory.opening_balance.branch',
@@ -699,6 +700,12 @@ final class PermissionCatalogue
         // joins a governed count; it never moves stock. The Medical Assistant gets it through the CA rule below.
         foreach (['ca', 'ca_supervisor', 'store_admin', 'branch_manager'] as $holder) {
             $roles[$holder][] = 'inventory.differences.report.branch';
+        }
+
+        // Inventory rebuild, Menu 4 (owner pick C, 15 Dec 2026): staff note that a delivery has arrived (boxes and a note)
+        // so the receiver knows; it never moves stock. The Medical Assistant gets it through the CA rule below.
+        foreach (['ca', 'ca_supervisor', 'store_admin'] as $holder) {
+            $roles[$holder][] = 'inventory.deliveries.record.branch';
         }
 
         // DSP-23 (owner answers 21 Nov 2026: P3, 12 = A, 13 = B): the attending doctor checks the prepared medicine; a

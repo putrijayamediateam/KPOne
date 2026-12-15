@@ -3,7 +3,7 @@
  * route checks (any one of them opens it), so a person sees only the tabs they may open; the server still checks.
  */
 export type InventoryHub =
-    'stock' | 'movement' | 'purchasing' | 'safety' | 'catalogue';
+    'stock' | 'movement' | 'purchasing' | 'receiving' | 'safety' | 'catalogue';
 
 /**
  * STK-66 (owner pick A, 15 Dec 2026): `more` tabs sit behind the More menu; an `under` tab is a second-row pill of the
@@ -207,6 +207,24 @@ const HUBS: Record<
                 href: '/inventory/supplier-returns',
                 anyOf: VIEW,
                 under: 'suppliers',
+            },
+        ],
+    },
+    // Inventory rebuild, Menu 4 (owner pick C, 15 Dec 2026): PO receiving, with its log.
+    receiving: {
+        label: 'PO receiving',
+        tabs: [
+            {
+                key: 'deliveries',
+                label: 'Deliveries',
+                href: '/inventory/receiving',
+                anyOf: VIEW,
+            },
+            {
+                key: 'log',
+                label: 'Receiving log',
+                href: '/inventory/receiving-log',
+                anyOf: VIEW,
             },
         ],
     },
