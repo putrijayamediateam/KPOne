@@ -3,7 +3,7 @@
  * route checks (any one of them opens it), so a person sees only the tabs they may open; the server still checks.
  */
 export type InventoryHub =
-    'stock' | 'movement' | 'purchasing' | 'receiving' | 'safety' | 'catalogue';
+    'stock' | 'movement' | 'purchasing' | 'receiving' | 'control' | 'catalogue';
 
 /**
  * STK-66 (owner pick A, 15 Dec 2026): `more` tabs sit behind the More menu; an `under` tab is a second-row pill of the
@@ -59,20 +59,6 @@ const HUBS: Record<
                 label: 'Not moving',
                 href: '/inventory/stock-health',
                 anyOf: VIEW,
-            },
-            {
-                key: 'counts',
-                label: 'Counts',
-                href: '/inventory/counts',
-                anyOf: VIEW,
-                more: true,
-            },
-            {
-                key: 'writeoffs',
-                label: 'Write-offs',
-                href: '/inventory/writeoffs',
-                anyOf: VIEW,
-                more: true,
             },
             {
                 key: 'usage',
@@ -228,12 +214,33 @@ const HUBS: Record<
             },
         ],
     },
-    safety: {
-        label: 'Safety',
+    // Inventory rebuild, Menu 5 (owner, 15 Dec 2026): Stock take, Stock management, Losses and Safety. Counts and
+    // Write-offs leave the Stock tab's More menu; Recalls and the Controlled register are the Safety tab.
+    control: {
+        label: 'Stock control',
         tabs: [
             {
+                key: 'counts',
+                label: 'Stock take',
+                href: '/inventory/counts',
+                anyOf: VIEW,
+            },
+            {
+                key: 'management',
+                label: 'Stock management',
+                href: '/inventory/stock-control',
+                anyOf: ['inventory.variances.approve.branch'],
+            },
+            {
+                key: 'writeoffs',
+                label: 'Losses',
+                href: '/inventory/writeoffs',
+                anyOf: VIEW,
+            },
+            {
                 key: 'recalls',
-                label: 'Recalls',
+                label: 'Safety',
+                subLabel: 'Recalls',
                 href: '/inventory/recalls',
                 anyOf: VIEW,
             },
@@ -242,6 +249,7 @@ const HUBS: Record<
                 label: 'Controlled register',
                 href: '/inventory/controlled-register',
                 anyOf: ['inventory.controlled_register.view.branch'],
+                under: 'recalls',
             },
         ],
     },

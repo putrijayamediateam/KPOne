@@ -47,7 +47,8 @@ final class ShellMenu
             ['Purchasing', ['/inventory/purchase-requests']],
             // Inventory rebuild, Menu 4 (owner pick C, 15 Dec 2026): PO receiving, with its log.
             ['PO receiving', ['/inventory/receiving', '/inventory/receiving-log']],
-            ['Safety', ['/inventory/recalls']],
+            // Menu 5 (owner, 15 Dec 2026): Stock control holds Stock take, Stock management, Losses and Safety.
+            ['Stock control', ['/inventory/counts']],
             ['Catalogue', ['/medicines', '/clinical-services', '/inventory-services-settings/medicine-details', '/inventory-services-settings/suppliers']],
             ['Prices', ['/pricing', '/pricing/price-check']],
         ]],
@@ -83,7 +84,7 @@ final class ShellMenu
         'Purchasing' => ['/inventory/purchase-requests', '/inventory/reorder-suggestions', '/inventory/rfqs', '/inventory/purchase-orders', '/inventory/supplier-invoices', '/inventory/suppliers', '/inventory/supplier-returns', '/inventory/supplier-terms', '/inventory/hand-costs'],
         // STK-66b: the SKU list (Masterlist) and Batch holds are Stock tabs, so they light Stock through its own /inventory link.
         'PO receiving' => ['/inventory/receiving-log'],
-        'Safety' => ['/inventory/recalls', '/inventory/controlled-register'],
+        'Stock control' => ['/inventory/writeoffs', '/inventory/stock-control', '/inventory/recalls', '/inventory/controlled-register'],
         'Catalogue' => ['/inventory/opening-import', '/catalogue/packages'],
     ];
 
@@ -114,13 +115,13 @@ final class ShellMenu
         if ($actor->can('visits.view.branch') && $actor->can('billing.view.branch')) {
             $links[] = ['title' => 'Awaiting billing', 'href' => route('registration.index', ['tab' => 'billing'], absolute: false)];
         }
-        // The Purchasing and Safety hubs open with the stock view (inventory-hubs.ts: the same check as Stock).
+        // The Purchasing and Stock control hubs open with the stock view (inventory-hubs.ts: the same check as Stock).
         if ($this->branches->activeBranch($actor) !== null && $actor->can('inventory.view.branch')) {
             $links[] = ['title' => 'Update stock', 'href' => '/inventory/update-stock'];
             $links[] = ['title' => 'Transfer stock', 'href' => '/inventory/transfers'];
             $links[] = ['title' => 'Purchase requests', 'href' => '/inventory/purchase-requests'];
             $links[] = ['title' => 'PO receiving', 'href' => '/inventory/receiving'];
-            $links[] = ['title' => 'Recalls', 'href' => '/inventory/recalls'];
+            $links[] = ['title' => 'Stock control', 'href' => '/inventory/counts'];
         }
 
         /** @var array<string, array<string, list<array{title: string, href: string}>>> $placed */

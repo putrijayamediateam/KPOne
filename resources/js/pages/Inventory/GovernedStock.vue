@@ -554,12 +554,12 @@ const targetColumns =
         <BackToUpdateStock />
         <PageHeader
             class="text-base"
-            title="Stock"
+            title="Stock control"
             :description="stock.branchName"
         >
         </PageHeader>
         <InventoryHubTabs
-            hub="stock"
+            hub="control"
             :current="stock.mode === 'count' ? 'counts' : 'writeoffs'"
         />
         <!-- STK-66b: say who can start a count, so a person who can't is not left looking for a form. -->

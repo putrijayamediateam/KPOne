@@ -18,7 +18,6 @@ const hubPages = {
         'Index',
         'StockReview',
         'StockHealth',
-        'GovernedStock',
         'TreatmentUsage',
         'StockValue',
         'MedicineSales',
@@ -42,10 +41,16 @@ const hubPages = {
         'SupplierTerms',
         'HandCosts',
     ],
-    safety: ['Recalls', 'ControlledRegister'],
+    // Menu 5 (owner, 15 Dec 2026): Stock take, Stock management, Losses and Safety.
+    control: [
+        'GovernedStock',
+        'StockManagement',
+        'Recalls',
+        'ControlledRegister',
+    ],
 };
 
-test('every Stock, Stock movement, Purchasing and Safety tab page has its hub header and tab row', () => {
+test('every Stock, Stock movement, Purchasing and Stock control tab page has its hub header and tab row', () => {
     for (const [hub, names] of Object.entries(hubPages)) {
         for (const name of names) {
             const page = read(name);
