@@ -1115,6 +1115,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         // Menu 7 (owner, 15 Dec 2026): Activity, the movement history on its own menu (same page, movements list).
         Route::get('inventory/activity', [InventoryController::class, 'activity'])
             ->middleware('permission:inventory.view.branch')->name('inventory.activity');
+        // Menu 8 (owner, 15 Dec 2026): Setup, the steps to add a medicine to stock (the Stock page with only its setup steps).
+        Route::get('inventory/setup', [InventoryController::class, 'setup'])
+            ->middleware(['permission:inventory.view.branch', 'permission:inventory.references.manage.organisation'])->name('inventory.setup');
         // CSV downloads, first batch (owner, 15 Dec 2026): Activity and Live stock, with the page's filters.
         Route::get('inventory/{kind}/download', [InventoryController::class, 'download'])->whereIn('kind', ['activity', 'stock'])
             ->middleware(['permission:inventory.view.branch', 'sensitive.no-store', 'throttle:10,1'])->name('inventory.download');

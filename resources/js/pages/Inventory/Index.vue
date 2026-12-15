@@ -113,6 +113,8 @@ const props = defineProps<{
     storeDay?: StoreRequestDay | null;
     // STK-47: the Central store link, for warehouse holders only.
     canViewCentralStore?: boolean;
+    // Menu 8 (owner, 15 Dec 2026): /inventory/setup shows only the setup steps.
+    setupPage?: boolean;
     // CSV downloads, first batch (owner, 15 Dec 2026).
     canDownload?: { activity: boolean; stock: boolean };
     errors?: Record<string, unknown>;
@@ -169,13 +171,10 @@ const dateFrom = ref(props.inventory.filters.dateFrom);
 const dateTo = ref(props.inventory.filters.dateTo);
 const batch = ref(props.inventory.filters.batch);
 const loading = ref(false);
-// Owner, 8 Dec 2026 (page 44, layout C): one row of section pills. Stock, Batches and expiry and Movements are the
-// server's list tabs; Receive and order, Transfers and Setup show the forms that were stacked below the list (v-show, so
-// a half-filled form keeps its values).
-// Menu 2 (15 Dec 2026): Transfers moved to its own page, Stock movement > Transfer stock (/inventory/transfers).
-// Menu 4 (15 Dec 2026): Receive and order moved to its own page, PO receiving (/inventory/receiving).
-type Section = 'list' | 'setup';
-const listTabs = ['stock', 'movements'];
+// Owner, 8 Dec 2026 (page 44, layout C) had one row of section pills here (Stock, Batches and expiry, Movements and the
+// forms stacked below the list). Each moved to its own page: Transfers to
+// Stock movement (Menu 2), Receive and order to PO receiving (Menu 4), Movements to Activity (Menu 7) and Setup to the
+// Setup menu (Menu 8, /inventory/setup), which shows only the setup steps of this page.
 const openingHash = typeof window === 'undefined' ? '' : window.location.hash;
 
 // An old link to a stock request on this page opens it on Transfer stock.
@@ -186,29 +185,8 @@ if (
     router.visit(`/inventory/transfers${openingHash}`, { replace: true });
 }
 
-const section = ref<Section>('list');
-const sectionTabs = computed(() => [
-    ...tabs,
-    ...(props.referenceData.canManage
-        ? [{ value: 'setup', label: 'Setup' }]
-        : []),
-]);
-const sectionValue = computed(() =>
-    section.value === 'list' ? props.inventory.tab : section.value,
-);
-function chooseSection(value: string): void {
-    if (listTabs.includes(value)) {
-        section.value = 'list';
-
-        if (value !== props.inventory.tab) {
-            changeTab(value);
-        }
-
-        return;
-    }
-
-    section.value = value as Section;
-}
+const onSetup = computed(() => props.setupPage === true);
+const section = computed(() => (onSetup.value ? 'setup' : 'list'));
 // Live stock's Move opens the stock request form (Transfers), the way staff move stock between places today.
 // Shelf view (Menu 1, owner pick A): the same loaded batches as a card per place.
 const stockView = ref<'list' | 'shelf'>('list');
@@ -287,7 +265,6 @@ watch(
 
 // Inventory rebuild, Menu 1: the stock list shows each medicine's batches inside its row, so Batches has no tab.
 // Menu 7 (owner, 15 Dec 2026): Movements left the Stock page for its own menu, Activity (/inventory/activity).
-const tabs = [{ value: 'stock', label: 'Stock' }];
 const onActivity = computed(() => props.inventory.tab === 'movements');
 const canDownload = computed(() => props.canDownload);
 
@@ -387,7 +364,6 @@ const visit = (overrides: Record<string, string | number> = {}) => {
         },
     );
 };
-const changeTab = (tab: string) => visit({ tab, page: 1 });
 const applyFilters = () => visit({ page: 1 });
 const clearFilters = () => {
     search.value = '';
@@ -402,7 +378,7 @@ const clearFilters = () => {
 </script>
 
 <template>
-    <Head :title="onActivity ? 'Activity' : 'Stock'" />
+    <Head :title="onActivity ? 'Activity' : onSetup ? 'Setup' : 'Stock'" />
     <main class="w-full space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
         <!-- Menu 7 (owner pick A, 15 Dec 2026): the movements table with a By column. -->
         <template v-if="onActivity">
@@ -419,6 +395,12 @@ const clearFilters = () => {
                 </template>
             </PageHeader>
             <InventoryHubTabs hub="activity" current="history" />
+        </template>
+        <!-- Menu 8 (owner, 15 Dec 2026): Setup, the steps to add a medicine to stock, on its own menu. -->
+        <template v-else-if="onSetup">
+            <PageHeader title="Setup" :description="inventory.branch">
+            </PageHeader>
+            <InventoryHubTabs hub="setup" current="add" />
         </template>
         <template v-else>
             <PageHeader title="Stock" :description="inventory.branch">
@@ -439,7 +421,7 @@ const clearFilters = () => {
         <!-- Owner, 8 Dec 2026 (page 44, layout C): one blue card holds the branch's counts, the main buttons and the
              store request reminder; the list below gets the full width. -->
         <section
-            v-if="!onActivity"
+            v-if="!onActivity && !onSetup"
             class="grid gap-4 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
             aria-label="Stock summary"
             data-testid="stock-hero"
@@ -523,16 +505,6 @@ const clearFilters = () => {
                 @found="scanned"
             />
         </div>
-
-        <OperationalTabs
-            v-if="!onActivity"
-            id="stock-sections"
-            :model-value="sectionValue"
-            :tabs="sectionTabs"
-            label="Stock sections"
-            variant="pill"
-            @update:model-value="chooseSection"
-        />
 
         <div v-show="section === 'list'" class="space-y-4">
             <form

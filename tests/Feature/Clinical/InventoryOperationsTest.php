@@ -775,6 +775,26 @@ class InventoryOperationsTest extends ClinicalTestCase
         }
     }
 
+    public function test_setup_shows_the_setup_steps_only_to_reference_managers(): void
+    {
+        // Menu 8 (owner, 15 Dec 2026): Setup is the Stock page showing only its setup steps, on its own menu.
+        $director = $this->actor('director');
+        $this->selectBranch($director);
+        $this->get(route('inventory.setup'))->assertOk()
+            ->assertInertia(fn ($page) => $page->component('Inventory/Index')->where('setupPage', true)->where('referenceData.canManage', true));
+        $this->get(route('inventory.index'))->assertOk()->assertInertia(fn ($page) => $page->missing('setupPage'));
+
+        // The CA Supervisor also manages stock references, so they open it too; a CA and a Technical Admin do not.
+        $supervisor = $this->actor('ca_supervisor');
+        $this->selectBranch($supervisor);
+        $this->get(route('inventory.setup'))->assertOk();
+        foreach (['ca', 'technical_admin'] as $role) {
+            $user = $this->actor($role);
+            $this->selectBranch($user);
+            $this->get(route('inventory.setup'))->assertForbidden();
+        }
+    }
+
     public function test_activity_lists_the_movements_with_who_made_each_one(): void
     {
         // Menu 7 (owner, 15 Dec 2026): Activity is the movements list on its own menu, with who made each movement.

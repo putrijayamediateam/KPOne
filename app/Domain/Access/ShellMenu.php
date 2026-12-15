@@ -53,6 +53,8 @@ final class ShellMenu
             ['Sales & cost', ['/inventory/stock-value', '/inventory/medicine-sales', '/inventory/stock-health']],
             // Menu 7 (owner, 15 Dec 2026): Activity, the stock movement history with who made each one.
             ['Activity', ['/inventory/activity']],
+            // Menu 8 (owner, 15 Dec 2026): Setup, the owner's own menu: add a medicine to stock, opening stock, readiness.
+            ['Setup', ['/inventory/setup', '/inventory/opening-import', '/inventory/readiness']],
             ['Catalogue', ['/medicines', '/clinical-services', '/inventory-services-settings/medicine-details', '/inventory-services-settings/suppliers']],
             ['Prices', ['/pricing', '/pricing/price-check']],
         ]],
@@ -90,7 +92,7 @@ final class ShellMenu
         'PO receiving' => ['/inventory/receiving-log'],
         'Stock control' => ['/inventory/writeoffs', '/inventory/stock-control', '/inventory/recalls', '/inventory/controlled-register'],
         'Sales & cost' => ['/inventory/payer-mix'],
-        'Catalogue' => ['/inventory/opening-import', '/catalogue/packages'],
+        'Catalogue' => ['/catalogue/packages'],
     ];
 
     public function __construct(private ClinicManagementNavigation $management, private BranchAccessService $branches) {}
@@ -129,6 +131,8 @@ final class ShellMenu
             $links[] = ['title' => 'Stock control', 'href' => '/inventory/counts'];
             $links[] = ['title' => 'Sales & cost', 'href' => $actor->can('inventory.valuation.view.organisation') ? '/inventory/stock-value' : ($actor->can('inventory.medicine_sales.view.organisation') ? '/inventory/medicine-sales' : '/inventory/stock-health')];
             $links[] = ['title' => 'Activity', 'href' => '/inventory/activity'];
+            // Setup opens the first of its tabs the person may open (inventory-hubs.ts).
+            $links[] = ['title' => 'Setup', 'href' => $actor->can('inventory.references.manage.organisation') ? '/inventory/setup' : ($actor->can('inventory.opening_balance.branch') ? '/inventory/opening-import' : '/inventory/readiness')];
         }
 
         /** @var array<string, array<string, list<array{title: string, href: string}>>> $placed */

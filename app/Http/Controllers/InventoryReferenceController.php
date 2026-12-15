@@ -32,7 +32,7 @@ class InventoryReferenceController extends Controller
         }
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Inventory Item created.')]);
 
-        return to_route('inventory.index');
+        return to_route('inventory.setup');
     }
 
     public function storeSku(InventoryReferenceSkuStoreRequest $request, InventoryReferenceAdministrationService $service): RedirectResponse
@@ -50,7 +50,7 @@ class InventoryReferenceController extends Controller
         }
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Inventory SKU created.')]);
 
-        return to_route('inventory.index');
+        return to_route('inventory.setup');
     }
 
     public function storeLocation(InventoryReferenceLocationStoreRequest $request, InventoryReferenceAdministrationService $service): RedirectResponse
@@ -67,7 +67,7 @@ class InventoryReferenceController extends Controller
         }
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Inventory Location created.')]);
 
-        return to_route('inventory.index');
+        return to_route('inventory.setup');
     }
 
     public function storeBatch(InventoryReferenceBatchStoreRequest $request, InventoryReferenceAdministrationService $service): RedirectResponse
@@ -89,7 +89,7 @@ class InventoryReferenceController extends Controller
         }
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Inventory Batch created.')]);
 
-        return to_route('inventory.index');
+        return to_route('inventory.setup');
     }
 
     public function skuBatches(Request $request, string $sku): JsonResponse
@@ -140,7 +140,7 @@ class InventoryReferenceController extends Controller
         }
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Medicine linked to the Inventory SKU.')]);
 
-        return to_route('inventory.index');
+        return to_route('inventory.setup');
     }
 
     /**
@@ -153,6 +153,6 @@ class InventoryReferenceController extends Controller
      */
     private function stayOnInventory(ValidationException $exception): ValidationException
     {
-        return $exception->redirectTo(route('inventory.index'));
+        return $exception->redirectTo(route('inventory.setup'));
     }
 }

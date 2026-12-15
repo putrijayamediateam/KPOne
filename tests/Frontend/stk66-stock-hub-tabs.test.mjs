@@ -26,10 +26,10 @@ test('the Stock row has four main tabs in order, then the More tabs', () => {
         'Batch holds',
         // Menu 6 (owner, 15 Dec 2026): Not moving, Stock value and Medicine sales moved to Sales & cost.
         // Menu 5 (owner, 15 Dec 2026): Counts and Write-offs moved to Stock control.
+        // Menu 8 (owner, 15 Dec 2026): Readiness moved to Setup.
         'Treatment usage',
-        'Readiness',
     ]);
-    assert.equal([...stock.matchAll(/more: true/g)].length, 2);
+    assert.equal([...stock.matchAll(/more: true/g)].length, 1);
     assert.match(
         stock,
         /key: 'holds',[\s\S]{0,120}href: '\/inventory\/batch-holds',\s+anyOf: VIEW,\s+under: 'review'/,

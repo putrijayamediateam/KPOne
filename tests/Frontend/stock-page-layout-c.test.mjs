@@ -32,7 +32,7 @@ test('four hubs, and no other-hub links in the page header', () => {
     assert.doesNotMatch(hubs, /otherInventoryHubs/);
 });
 
-test('the Stock page: blue card with counts and the main buttons, then section pills', () => {
+test('the Stock page: blue card with counts and the main buttons; Setup is its own page', () => {
     const hero = page.slice(page.indexOf('data-testid="stock-hero"'));
     assert.match(page, /bg-\[linear-gradient\(160deg,rgba\(0,122,255,0\.16\)/);
     // Menu 4 (owner pick C, 15 Dec 2026): receiving moved to its own page, PO receiving.
@@ -40,13 +40,15 @@ test('the Stock page: blue card with counts and the main buttons, then section p
         hero,
         /href="\/inventory\/receiving"[\s\S]*?>Receive delivery/,
     );
-    assert.match(page, /variant="pill"\s+@update:model-value="chooseSection"/);
+    // Menu 8 (owner, 15 Dec 2026): the last section pill, Setup, moved to the Setup menu, so the pill row is gone.
+    assert.doesNotMatch(page, /chooseSection/);
+    assert.match(page, /<InventoryHubTabs hub="setup" current="add" \/>/);
     assert.doesNotMatch(page, /value: 'receive'/);
     // Menu 2 (15 Dec 2026): Transfers moved to Stock movement > Transfer stock.
     assert.doesNotMatch(page, /value: 'transfers'/);
     assert.match(
         page,
-        /props\.referenceData\.canManage\s+\? \[\{ value: 'setup', label: 'Setup' \}\]/,
+        /const section = computed\(\(\) => \(onSetup\.value \? 'setup' : 'list'\)\);/,
     );
     // An old "#store-request" link to this page opens the request on Transfer stock.
     assert.match(page, /openingHash === '#store-request'/);

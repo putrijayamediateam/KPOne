@@ -38,6 +38,8 @@ test('Classic Inventory home keeps its 16 task links in order', () => {
                 '/inventory/payer-mix',
                 // Menu 7 (15 Dec 2026): the Activity menu.
                 '/inventory/activity',
+                // Menu 8 (15 Dec 2026): the Setup menu.
+                '/inventory/setup',
             ].includes(href),
     );
     assert.equal(shared.length, 16);

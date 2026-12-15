@@ -40,6 +40,12 @@ class InventoryController extends Controller
         return $this->__invoke($request, $directory, $operations, $branches);
     }
 
+    /** Menu 8 (owner, 15 Dec 2026): Setup is the Stock page showing only its setup steps, on its own menu. */
+    public function setup(Request $request, InventoryDirectoryService $directory, InventoryOperationsDirectoryService $operations, BranchAccessService $branches): Response
+    {
+        return $this->__invoke($request, $directory, $operations, $branches)->with('setupPage', true);
+    }
+
     /** CSV downloads, first batch (owner, 15 Dec 2026): Activity or Live stock, with the page's filters. */
     public function download(Request $request, string $kind, InventoryDirectoryService $directory): HttpResponse
     {

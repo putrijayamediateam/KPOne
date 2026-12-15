@@ -83,11 +83,8 @@ test('Classic Inventory home keeps its route, query keys, tab and filter navigat
     }
 
     assert.ok(flat.includes('preserveState: true, replace: true,'));
-    assert.ok(
-        home.includes(
-            'const changeTab = (tab: string) => visit({ tab, page: 1 });',
-        ),
-    );
+    // Menu 8 (owner, 15 Dec 2026): the section pills are gone, so the page no longer changes tab itself.
+    assert.doesNotMatch(home, /changeTab/);
     assert.ok(home.includes('const applyFilters = () => visit({ page: 1 });'));
     // STK-66b (owner, 15 Dec 2026): one stock table, so the hold label rule lives in one function the table calls.
     assert.equal((home.match(/formatInventoryHoldLabel\(/g) ?? []).length, 1);

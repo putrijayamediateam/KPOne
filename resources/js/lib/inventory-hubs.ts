@@ -10,6 +10,7 @@ export type InventoryHub =
     | 'control'
     | 'sales'
     | 'activity'
+    | 'setup'
     | 'catalogue';
 
 /**
@@ -65,13 +66,6 @@ const HUBS: Record<
                 key: 'usage',
                 label: 'Treatment usage',
                 href: '/inventory/treatment-usage',
-                anyOf: VIEW,
-                more: true,
-            },
-            {
-                key: 'readiness',
-                label: 'Readiness',
-                href: '/inventory/readiness',
                 anyOf: VIEW,
                 more: true,
             },
@@ -283,6 +277,31 @@ const HUBS: Record<
             },
         ],
     },
+    // Menu 8 (owner, 15 Dec 2026): Setup, the owner's own menu: adding a medicine to stock (the Stock page's former Setup
+    // pill), the opening stock import (from Catalogue) and Pilot readiness (from Stock's More).
+    setup: {
+        label: 'Setup',
+        tabs: [
+            {
+                key: 'add',
+                label: 'Add medicine to stock',
+                href: '/inventory/setup',
+                anyOf: ['inventory.references.manage.organisation'],
+            },
+            {
+                key: 'opening',
+                label: 'Opening stock',
+                href: '/inventory/opening-import',
+                anyOf: ['inventory.opening_balance.branch'],
+            },
+            {
+                key: 'readiness',
+                label: 'Readiness',
+                href: '/inventory/readiness',
+                anyOf: VIEW,
+            },
+        ],
+    },
     catalogue: {
         label: 'Catalogue',
         tabs: [
@@ -319,12 +338,6 @@ const HUBS: Record<
                 label: 'Suppliers',
                 href: '/inventory-services-settings/suppliers',
                 anyOf: ['catalogue.settings.manage.organisation'],
-            },
-            {
-                key: 'opening',
-                label: 'Opening stock',
-                href: '/inventory/opening-import',
-                anyOf: ['inventory.opening_balance.branch'],
             },
         ],
     },
