@@ -329,7 +329,7 @@ const errors = (f: { errors: object }) =>
                         {{
                             deciding?.decision === 'add'
                                 ? 'The order gets a new line and the stock can be used.'
-                                : 'The stock leaves the branch. Nothing is paid in KPOne.'
+                                : 'The stock leaves the branch. Nothing is paid in KPJaya.'
                         }}</DialogDescription
                     >
                 </DialogHeader>
