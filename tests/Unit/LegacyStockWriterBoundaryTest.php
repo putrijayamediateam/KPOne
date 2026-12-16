@@ -38,7 +38,7 @@ class LegacyStockWriterBoundaryTest extends TestCase
 
     public function test_kept_posting_helpers_and_reorder_never_call_the_closed_helpers(): void
     {
-        foreach (['openingBalance', 'transfer', 'debitForDispense', 'recordPurchaseReceipt', 'recordTransferDispatch', 'recordTransferReceipt', 'recordReceiptCorrection', 'recordGovernedChange', 'recordSupplierReturn', 'recordTreatmentUsage', 'recordDispensaryReturn', 'creditOperation', 'debitOperation', 'movement'] as $method) {
+        foreach (['openingBalance', 'transfer', 'debitForDispense', 'recordPurchaseReceipt', 'recordTransferDispatch', 'recordTransferReceipt', 'recordReceiptCorrection', 'recordGovernedChange', 'recordSupplierReturn', 'recordTreatmentUsage', 'recordDispensaryReturn', 'recordUnorderedItem', 'creditOperation', 'debitOperation', 'movement'] as $method) {
             $this->assertDoesNotMatchRegularExpression('/LegacyStockPath|->(?:recordAdjustment|recordStocktakeVariance)\s*\(/', $this->body(InventoryMovementService::class, $method), $method);
         }
         $this->assertDoesNotMatchRegularExpression('/LegacyStockPath|->(?:adjust|postStocktake)\s*\(/', $this->body(InventoryControlService::class, 'setReorderLevel'));
@@ -59,6 +59,8 @@ class LegacyStockWriterBoundaryTest extends TestCase
             'recordTreatmentUsage' => ['app/Domain/Organisation/Inventory/Services/TreatmentUsageService.php'],
             // STK-11: called only by the Dispensary return check (DSP-7; owner-approved 2026-11-05).
             'recordDispensaryReturn' => ['app/Domain/Clinical/Dispensary/Services/DispensaryReturnService.php'],
+            // STK-73: an item not on the order, held then added or returned (owner, 16 Dec 2026).
+            'recordUnorderedItem' => ['app/Domain/Organisation/Inventory/Services/UnorderedItemService.php'],
             'recordAdjustment' => [],
             'recordStocktakeVariance' => [],
         ];
@@ -106,8 +108,8 @@ class LegacyStockWriterBoundaryTest extends TestCase
     {
         $expected = [
             'movement' => ['creditOperation', 'debitForDispense', 'debitOperation', 'openingBalance', 'recordPurchaseReceipt', 'transfer'],
-            'creditOperation' => ['recordDispensaryReturn', 'recordGovernedChange', 'recordTransferReceipt', 'recordTreatmentUsage'],
-            'debitOperation' => ['recordGovernedChange', 'recordReceiptCorrection', 'recordSupplierReturn', 'recordTransferDispatch', 'recordTreatmentUsage'],
+            'creditOperation' => ['recordDispensaryReturn', 'recordGovernedChange', 'recordTransferReceipt', 'recordTreatmentUsage', 'recordUnorderedItem'],
+            'debitOperation' => ['recordGovernedChange', 'recordReceiptCorrection', 'recordSupplierReturn', 'recordTransferDispatch', 'recordTreatmentUsage', 'recordUnorderedItem'],
         ];
         foreach ($expected as $callee => $callers) {
             $actual = [];
