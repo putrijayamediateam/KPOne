@@ -4,6 +4,7 @@ import { ArrowRight } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
+import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
 
@@ -41,6 +42,17 @@ const steps = computed(() => [
     { key: 'billing', label: 'Billing', sub: '' },
 ]);
 
+// UI-P0-1: turning the doctor's check off removes a safety step, so that direction is confirmed first.
+const confirmingOff = ref(false);
+const pressSwitch = () => {
+    if (on.value) {
+        confirmingOff.value = true;
+
+        return;
+    }
+
+    toggle();
+};
 const toggle = () => {
     busy.value = true;
     errors.value = {};
@@ -55,6 +67,7 @@ const toggle = () => {
         {
             preserveScroll: true,
             onError: (failed) => (errors.value = failed),
+            onSuccess: () => (confirmingOff.value = false),
             onFinish: () => (busy.value = false),
         },
     );
@@ -95,7 +108,7 @@ const toggle = () => {
                         :disabled="busy"
                         class="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60 lg:h-[26px]"
                         data-testid="doctor-check-switch"
-                        @click="toggle"
+                        @click="pressSwitch"
                     >
                         <span
                             class="flex h-[26px] w-11 items-center rounded-full p-0.5 transition-colors"
@@ -191,5 +204,15 @@ const toggle = () => {
         >
             Turning it off doesn't release cases already waiting for the doctor.
         </p>
+        <OperationalConfirmDialog
+            v-model:open="confirmingOff"
+            :title="`Turn off the doctor's check at ${branch.name}?`"
+            description="Prepared medicine then goes straight to billing without a doctor verifying it, and stock comes out when the CA prepares it. You can turn it on again later."
+            confirm-label="Turn off the check"
+            processing-label="Turning off…"
+            :processing="busy"
+            destructive
+            @confirm="toggle"
+        />
     </PageFrame>
 </template>

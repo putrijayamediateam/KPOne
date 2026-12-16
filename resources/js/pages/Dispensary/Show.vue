@@ -2722,11 +2722,16 @@ const exceptionStatusLabels: Record<string, string> = {
                                 >
                                 <Button
                                     size="sm"
-                                    variant="outline"
+                                    variant="ghost"
+                                    class="text-destructive"
                                     :disabled="busy"
                                     data-action="remove-line"
                                     @click="removeItem(item)"
-                                    ><Trash2 class="size-4" />Remove</Button
+                                    ><Trash2 class="size-4" />Remove<span
+                                        class="sr-only"
+                                    >
+                                        {{ item.name }}</span
+                                    ></Button
                                 >
                             </template>
                             <Button
@@ -3301,13 +3306,19 @@ const exceptionStatusLabels: Record<string, string> = {
                                         @click="saveService(line)"
                                         >Confirm and save</Button
                                     >
+                                    <!-- UI-P0-1: Remove is quiet and red, at the far end, so it is never mistaken for Confirm and save. -->
                                     <Button
                                         size="sm"
-                                        variant="outline"
+                                        variant="ghost"
+                                        class="ml-auto text-destructive"
                                         :disabled="busy"
                                         data-action="remove-service"
                                         @click="removeService(line)"
-                                        ><Trash2 class="size-4" />Remove</Button
+                                        ><Trash2 class="size-4" />Remove<span
+                                            class="sr-only"
+                                        >
+                                            {{ line.name }}</span
+                                        ></Button
                                     >
                                 </div>
                             </div>

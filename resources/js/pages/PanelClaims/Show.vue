@@ -12,6 +12,7 @@ import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
 import { Input } from '@/components/ui/input';
+import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { StatusBadge } from '@/components/ui/status';
 import { OperationalTable } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
@@ -212,23 +213,43 @@ const recordQuery = () =>
         external_reference: queryReference.value || null,
         note: queryNote.value,
     });
+// UI-P0-1: the Panel's decision is recorded once, so the form opens a confirm that repeats it before saving.
+const decisionLabels = {
+    accepted: 'Accepted',
+    partially_accepted: 'Partially accepted',
+    rejected: 'Rejected',
+} as const;
+const confirmingDecision = ref(false);
 const recordDecision = () => {
-    const acceptedSen = toSen(acceptedAmount.value);
-
-    if (acceptedSen === null) {
+    if (toSen(acceptedAmount.value) === null) {
         error.value =
             'Enter the Panel-accepted amount in MYR with at most two decimals.';
 
         return;
     }
 
-    post('post', `/panel-claims/${props.claim.publicId}/decision`, {
-        ...context(),
-        decision: decision.value,
-        accepted_amount_sen: acceptedSen,
-        external_reference: decisionReference.value || null,
-        note: decisionNote.value,
-    });
+    error.value = '';
+    confirmingDecision.value = true;
+};
+const saveDecision = () => {
+    const acceptedSen = toSen(acceptedAmount.value);
+
+    if (acceptedSen === null) {
+        return;
+    }
+
+    post(
+        'post',
+        `/panel-claims/${props.claim.publicId}/decision`,
+        {
+            ...context(),
+            decision: decision.value,
+            accepted_amount_sen: acceptedSen,
+            external_reference: decisionReference.value || null,
+            note: decisionNote.value,
+        },
+        () => (confirmingDecision.value = false),
+    );
 };
 const recordPayment = () => {
     const value = toSen(remittanceAmount.value);
@@ -1140,6 +1161,21 @@ const eventTitle = (type: string) =>
                         <Button type="submit" :disabled="busy">
                             Save Panel decision
                         </Button>
+                        <OperationalConfirmDialog
+                            v-model:open="confirmingDecision"
+                            :title="`Record ${decisionLabels[decision]} for claim ${claim.invoiceNumber}?`"
+                            :description="
+                                decision === 'rejected'
+                                    ? `${claim.panelName} rejected the claim for ${claim.patientName}. The Panel pays nothing and the claim is closed as rejected.`
+                                    : `${claim.panelName} accepted ${myr(Number(toSen(acceptedAmount) ?? 0))} of ${myr(claim.claimAmountSen)} for ${claim.patientName}.`
+                            "
+                            :confirm-label="`Record ${decisionLabels[decision].toLowerCase()}`"
+                            processing-label="Saving…"
+                            :processing="busy"
+                            :error="error"
+                            :destructive="decision === 'rejected'"
+                            @confirm="saveDecision"
+                        />
                     </form>
 
                     <form

@@ -133,16 +133,16 @@ const sendBack = () =>
     <div class="flex flex-col gap-2" data-testid="doctor-check-actions">
         <div class="flex flex-col gap-2 sm:flex-row">
             <Button
-                variant="outline"
                 class="min-h-11 max-sm:w-full lg:min-h-9"
                 :disabled="busy"
                 data-testid="doctor-check-verify-open"
                 @click="verifyOpen = true"
                 ><CheckCircle2 class="size-4" />Verify</Button
             >
+            <!-- UI-P0-6 (owner pick A, 16 Dec 2026): the destructive action is a quiet red button at the far end, never beside the main one in the same look. -->
             <Button
-                variant="outline"
-                class="min-h-11 max-sm:w-full lg:min-h-9"
+                variant="ghost"
+                class="min-h-11 text-destructive max-sm:w-full sm:ml-auto lg:min-h-9"
                 :disabled="busy"
                 data-testid="doctor-check-send-back-open"
                 @click="sendBackOpen = true"
