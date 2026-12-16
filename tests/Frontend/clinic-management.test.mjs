@@ -58,7 +58,8 @@ test('Hub compiles with semantic keyboard links, card headings, responsive colum
     assert.match(source, /<Link\s+:href="link.href"/);
     assert.match(source, /focus-visible:outline-2/);
     assert.match(source, /:aria-labelledby=/);
-    assert.match(source, /md:grid-cols-2 xl:grid-cols-3/);
+    // Page review (owner, 16 Dec 2026, pick F): pages are tidy rows in two columns.
+    assert.match(source, /grid gap-x-8 md:grid-cols-2/);
     assert.doesNotMatch(
         source,
         /router\.(post|put|patch|delete)|useForm|<aside|aria-disabled/,
@@ -105,11 +106,13 @@ test('Unoccupied grid cells use the card surface with soft page cards and no pla
     assert.match(grid[1], /\bbg-card\b/);
     assert.doesNotMatch(grid[1], /\bbg-border\b|\bbg-muted\b/);
     assert.match(template, /v-for="\(group, index\) in groups"/);
-    // Page review (owner, 10 Dec 2026, pick C): page cards are soft tiles with no outline.
-    assert.match(
-        template,
-        /bg-muted\/50 px-3\.5 py-3 transition-colors hover:bg-muted/,
-    );
+    // Page review (owner, 16 Dec 2026, pick F): each page is one tidy row with a hairline under it, no outline.
+    assert.match(template, /min-w-0 border-b border-border\/60/);
+    assert.match(template, /transition-colors hover:bg-muted\/60/);
     assert.doesNotMatch(template, /ring-1 ring-border/);
-    assert.doesNotMatch(template, /placeholder|empty-cell|aria-disabled/);
+    // Owner, 16 Dec 2026: the search box's hint text is allowed; placeholder cells and links are not.
+    assert.doesNotMatch(
+        template.replace(/\s(?:placeholder="[^"]*"|placeholder:\S+)/g, ''),
+        /placeholder|empty-cell|aria-disabled/,
+    );
 });

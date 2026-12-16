@@ -507,8 +507,12 @@ final class ProcurementService
         return $values;
     }
 
-    /** @param array{batch_number:?string,expiry_date:?string} $input */
-    private function resolveBatch(User $actor, Branch $branch, InventorySku $sku, array $input): InventoryBatch
+    /**
+     * Shared with STK-73 (an item not on the order); the caller holds the SKU lock.
+     *
+     * @param  array{batch_number:?string,expiry_date:?string}  $input
+     */
+    public function resolveBatch(User $actor, Branch $branch, InventorySku $sku, array $input): InventoryBatch
     {
         if ($sku->batch_tracking_required && ! filled($input['batch_number'])) {
             throw ValidationException::withMessages(['lines' => 'A batch number is required for this SKU.']);
