@@ -122,18 +122,18 @@ final class CentralStoreTest extends VisitTestCase
         $this->balance($this->store, $this->batch(now($this->branch->timezone)->addYear()->toDateString(), 'quarantined'), '3.000');
         $returns = $this->location($this->branch, 'Synthetic returns', InventoryLocation::TYPE_DISPENSARY_RETURNS);
         $this->balance($returns, $this->f['batch'], '9.000');
-        // 120 used at the branches in the last 30 days = 28 a week; 500 more 40 days ago does not count.
+        // 120 used at the branches in the last 90 days = 9.33 a week; 500 more 100 days ago does not count.
         $theirs = $this->location($this->other, 'Synthetic other treatment store');
         $this->balance($theirs, $this->f['batch'], '2000.000');
         $this->used($this->other, $theirs, '80.000', 3);
         $this->used($this->other, $theirs, '40.000', 10);
-        $this->used($this->other, $theirs, '500.000', 40);
+        $this->used($this->other, $theirs, '500.000', 100);
 
         $store = $this->page($this->staff('ca_supervisor'));
         $this->assertSame(['Synthetic Cheras central store', 'Synthetic second store'], array_column($store['stores'], 'name'));
         $row = $store['storeStock']['rows'][0];
-        // Usable 70 + 10 = 80 (expired and quarantined apart: 7); returns stock never counts. 80 ÷ 28 = 2.857 → 2.8 weeks.
-        $this->assertSame(['80.000', '7.000', '120.000', '2.8', 'neutral'], [$row['usable'], $row['notUsable'], $row['used30'], $row['coverWeeks'], $row['coverTone']]);
+        // Usable 70 + 10 = 80 (expired and quarantined apart: 7); returns stock never counts. 80 × 90 ÷ (120 × 7) = 8.57 → 8.5 weeks.
+        $this->assertSame(['80.000', '7.000', '120.000', '8.5', 'neutral'], [$row['usable'], $row['notUsable'], $row['used30'], $row['coverWeeks'], $row['coverTone']]);
         $this->assertSame(now($this->branch->timezone)->addDays(40)->toDateString(), $row['nearestExpiry']);
         $this->assertSame([['name' => 'Synthetic Cheras central store', 'usable' => '70.000'], ['name' => 'Synthetic second store', 'usable' => '10.000']], $row['locations']);
         // Branch stock leaves the returns location out.
@@ -144,9 +144,9 @@ final class CentralStoreTest extends VisitTestCase
         $json = json_encode($store, JSON_THROW_ON_ERROR);
         $this->assertDoesNotMatchRegularExpression('/"[a-zA-Z]*(cost|Cost|value|Value|price|Price|Sen|Rm)[a-zA-Z]*"\s*:/', $json);
 
-        // Faster use (520 in 30 days = 121 a week): less than 1 week is destructive, 1 to 2 weeks warning.
-        $this->used($this->other, $theirs, '400.000', 1);
-        $this->assertSame(['0.6', 'danger'], [$this->page($this->staff('ca_supervisor'))['storeStock']['rows'][0]['coverWeeks'], $this->page($this->staff('ca_supervisor'))['storeStock']['rows'][0]['coverTone']]);
+        // Faster use (1,120 in 90 days = 87 a week): less than 1 week is destructive, 1 to 2 weeks warning.
+        $this->used($this->other, $theirs, '1000.000', 1);
+        $this->assertSame(['0.9', 'danger'], [$this->page($this->staff('ca_supervisor'))['storeStock']['rows'][0]['coverWeeks'], $this->page($this->staff('ca_supervisor'))['storeStock']['rows'][0]['coverTone']]);
         // The page writes nothing.
         $this->assertSame(0, DB::table('inventory_store_settings')->count());
     }
@@ -154,7 +154,7 @@ final class CentralStoreTest extends VisitTestCase
     public function test_zero_use_shows_no_cover_and_a_recalled_batch_is_not_usable(): void
     {
         $row = $this->page($this->staff('ca_supervisor'))['storeStock']['rows'][0];
-        // No dispensing or treatment use: the page says "No use in 30 days" (null cover, neutral tone).
+        // No dispensing or treatment use: the page says "No use in 90 days" (null cover, neutral tone).
         $this->assertNull($row['coverWeeks']);
         $this->assertSame(['0.000', 'neutral', '70.000'], [$row['used30'], $row['coverTone'], $row['usable']]);
 

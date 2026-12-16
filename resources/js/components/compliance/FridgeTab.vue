@@ -762,7 +762,7 @@ const sendMistake = () => {
                         </p>
                         <p v-if="actionLabel" class="mt-1 flex">
                             <span
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                 >{{ actionLabel }}</span
                             >
                         </p>

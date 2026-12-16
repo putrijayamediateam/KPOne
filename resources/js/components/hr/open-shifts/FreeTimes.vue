@@ -481,11 +481,11 @@ const usePill = (on: boolean) =>
                         </p>
                         <p class="mt-1 flex flex-wrap gap-1.5">
                             <span
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                 >HR may use all or part of it</span
                             >
                             <span
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                 >Up to {{ freeTimes.maxDaysAhead }} days
                                 ahead</span
                             >
@@ -548,7 +548,7 @@ const usePill = (on: boolean) =>
                                     v-for="d in offerDays"
                                     :key="d.value"
                                     type="button"
-                                    class="flex min-h-12 flex-col items-center justify-center rounded-[12px] text-[11px] transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                    class="flex min-h-12 flex-col items-center justify-center rounded-[12px] text-xs transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                     :class="
                                         offer.date === d.value
                                             ? 'bg-primary/15 text-primary'
@@ -752,7 +752,7 @@ const usePill = (on: boolean) =>
                             />
                         </div>
                         <p
-                            class="flex justify-between text-[10.5px] text-white/80"
+                            class="flex justify-between text-xs text-white/80"
                             aria-hidden="true"
                         >
                             <span>{{ using.item?.startLabel }}</span
@@ -760,11 +760,11 @@ const usePill = (on: boolean) =>
                         </p>
                         <p class="mt-1 flex flex-wrap gap-1.5">
                             <span
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                 >Joins the next draft roster week</span
                             >
                             <span
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                 >Must sit inside the free time</span
                             >
                         </p>

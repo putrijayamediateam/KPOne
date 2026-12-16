@@ -64,9 +64,10 @@ final class ReorderSoldColumnsTest extends VisitTestCase
         $row = collect($this->page($finance)['rows'])->firstWhere('skuCode', $f['sku']->sku_code);
         // 7 d: 1 + 1; 14 d: + 1 + 3; 30 d: + 2 + 1 (the dispense 30 days ago at 23:00 is outside).
         $this->assertSame(['2.000', '6.000', '9.000'], [$row['sold7'], $row['sold14'], $row['sold30']]);
-        // The suggestion still uses the same 30-day window: 9 ÷ 30 = 0.300 a day, and sold never exceeds that usage.
-        $this->assertSame('0.300', $row['averageDailyUse']);
-        $this->assertLessThanOrEqual(StockUnitQuantity::scaled($row['averageDailyUse'], true) * 30, StockUnitQuantity::scaled($row['sold30'], true));
+        // The suggestion uses the 90-day average (owner, 16 Dec 2026), which also counts the dispense 30 days ago:
+        // 10 ÷ 90 = 0.1111 a day, rounded up to 0.112, and sold never exceeds that usage.
+        $this->assertSame('0.112', $row['averageDailyUse']);
+        $this->assertLessThanOrEqual(StockUnitQuantity::scaled($row['averageDailyUse'], true) * 90, StockUnitQuantity::scaled($row['sold30'], true));
     }
 
     public function test_a_location_with_no_dispensing_shows_nothing_sold_and_treatment_use_is_not_a_sale(): void
@@ -83,6 +84,7 @@ final class ReorderSoldColumnsTest extends VisitTestCase
 
         $row = collect($this->page($finance)['rows'])->firstWhere('skuCode', $f['sku']->sku_code);
         $this->assertSame([null, null, null], [$row['sold7'], $row['sold14'], $row['sold30']]);
-        $this->assertSame('0.100', $row['averageDailyUse']);
+        // 3 ÷ 90 days = 0.0333, rounded up to 0.034.
+        $this->assertSame('0.034', $row['averageDailyUse']);
     }
 }

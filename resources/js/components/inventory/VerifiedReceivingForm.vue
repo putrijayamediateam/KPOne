@@ -335,7 +335,7 @@ watch(
                             <button
                                 v-if="line.lots.length > 1"
                                 type="button"
-                                class="inline-flex min-h-11 items-center px-2 text-[12.5px] font-medium text-destructive hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                                class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap text-destructive hover:bg-destructive/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
                                 @click="line.lots.splice(number, 1)"
                             >
                                 Remove lot
