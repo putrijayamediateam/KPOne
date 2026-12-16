@@ -124,7 +124,7 @@ const { errors, form, branch, branchOptions, blockedBy, put } =
                     id="location-check-radius-help"
                     class="text-xs text-muted-foreground"
                 >
-                    From 25 to 2,000 m. KPOne suggests
+                    From 25 to 2,000 m. KPJaya suggests
                     {{ card.suggestedRadius }} m; indoor readings can be rough.
                 </p>
                 <InputError :message="errors.radius_metres" />

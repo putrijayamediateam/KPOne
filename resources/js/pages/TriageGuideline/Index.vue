@@ -12,7 +12,7 @@ import { StatusBadge } from '@/components/ui/status';
 import { openRow } from '@/composables/useRowLink';
 
 // TRI-1b: the triage guideline settings (Director, HR Manager). One person enters a version from the signed paper
-// copy; someone else checks it and approves it. KPOne ships no clinical list. Wording and limits only.
+// copy; someone else checks it and approves it. KPJaya ships no clinical list. Wording and limits only.
 defineOptions({
     layout: {
         breadcrumbs: [

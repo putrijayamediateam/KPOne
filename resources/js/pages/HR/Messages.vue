@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// HR-14 /hr/messages: which channels KPOne may use to tell you about your own leave, roster, payslip and claims
+// HR-14 /hr/messages: which channels KPJaya may use to tell you about your own leave, roster, payslip and claims
 // (everyone), each channel's switch, price and monthly cap, and the messages sent (Director, HR Manager). HR-PLAN 15.3.
 import { Head } from '@inertiajs/vue3';
 import { ChevronDown } from '@lucide/vue';
@@ -155,9 +155,9 @@ const HERO_TILE =
         </div>
         <div class="-mt-2 flex flex-col gap-1">
             <p class="text-[13px] text-muted-foreground">
-                Choose how KPOne tells you about your own leave, roster, payslip
-                and claims. Messages never carry an amount, a reason or anything
-                about patients.
+                Choose how KPJaya tells you about your own leave, roster,
+                payslip and claims. Messages never carry an amount, a reason or
+                anything about patients.
             </p>
             <SyntheticNote />
         </div>
@@ -182,7 +182,7 @@ const HERO_TILE =
                     v-if="messages.tab === 'my'"
                     class="text-[13px] text-white/85"
                 >
-                    You always see these in KPOne. Choose a channel to also get
+                    You always see these in KPJaya. Choose a channel to also get
                     them there. Nothing is on unless you turn it on.
                 </p>
                 <p v-else-if="hero.sub" class="text-[13px] text-white/85">
@@ -472,7 +472,7 @@ const HERO_TILE =
                 <p class="px-4 pb-4 text-muted-foreground">
                     A channel sends only when it is connected, switched on here and under its
                     monthly cap. The price is the clinic's own figure, used to show this
-                    month's cost; KPOne ships no number.
+                    month's cost; KPJaya ships no number.
                 </p>
             </details>
         </section>
@@ -581,7 +581,7 @@ const HERO_TILE =
             </summary>
             <div class="flex flex-col gap-2 px-4 pb-4">
                 <p class="text-muted-foreground">
-                    KPOne sends only these messages. Nobody types message text,
+                    KPJaya sends only these messages. Nobody types message text,
                     so a message never carries a patient, an amount, a leave
                     type or reason, or an identity or bank value.
                 </p>

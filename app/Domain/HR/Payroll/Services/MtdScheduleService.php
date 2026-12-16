@@ -12,7 +12,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * HR-7d yearly MTD schedule (HR-PLAN 18.2). The clinic enters the year's bands, reliefs, EPF relief limit, smallest MTD
- * and rounding; KPOne ships no tax number. Someone other than the entrant checks it, with the same decider rule as the
+ * and rounding; KPJaya ships no tax number. Someone other than the entrant checks it, with the same decider rule as the
  * statutory tables (a Director, or the HR Manager when a Director entered it); a later checked schedule for the same
  * year replaces the earlier one. Every write locks the actor, re-checks the permission under lock, runs in one
  * transaction with lock_version and an idempotency key, and is audited with ids, codes and counts only, never figures.

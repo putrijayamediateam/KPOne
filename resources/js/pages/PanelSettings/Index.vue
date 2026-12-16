@@ -322,7 +322,7 @@ const tabs: { key: 'all' | 'active' | 'archived'; label: string }[] = [
                 <p class="text-sm text-muted-foreground">
                     A pre-filled message for a single claim. Panel Officers copy
                     it from the claim page and send it to the Panel themselves;
-                    nothing is sent from KPOne. Plain text only.
+                    nothing is sent from KPJaya. Plain text only.
                 </p>
                 <form class="mt-3 grid gap-3" @submit.prevent="saveMessage">
                     <Textarea

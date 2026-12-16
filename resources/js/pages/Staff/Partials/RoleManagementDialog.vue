@@ -47,7 +47,8 @@ const submit = () =>
                 ><DialogTitle>Manage staff roles</DialogTitle
                 ><DialogDescription
                     >Roles change effective application authority. At least one
-                    approved KPOne role must remain assigned.</DialogDescription
+                    approved KPJaya role must remain
+                    assigned.</DialogDescription
                 ></DialogHeader
             >
             <form class="space-y-5" @submit.prevent="submit">

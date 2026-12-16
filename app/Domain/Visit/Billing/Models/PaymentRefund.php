@@ -36,7 +36,7 @@ class PaymentRefund extends Model
 
     public const REASONS = ['overpaid' => 'Overpaid', 'service_not_given' => 'Service not given', 'invoice_corrected' => 'Invoice corrected', 'other' => 'Other'];
 
-    /** BIL-10: reasons for a refund after completion (overpayment cannot happen, KPOne never takes more than is due). */
+    /** BIL-10: reasons for a refund after completion (overpayment cannot happen, KPJaya never takes more than is due). */
     public const AFTER_COMPLETION_REASONS = ['medicine_returned' => 'Medicine returned', 'service_not_given' => 'Service not given', 'invoice_corrected' => 'Invoice corrected', 'goodwill' => 'Goodwill', 'other' => 'Other'];
 
     public const KIND_REVERSAL = 'reversal';

@@ -83,11 +83,11 @@ test('confirming a rate and removing a correction ask first; a reason is needed 
     }
 });
 
-test('Record payment is said plainly: KPOne records, never pays, and the month locks', () => {
+test('Record payment is said plainly: KPJaya records, never pays, and the month locks', () => {
     for (const page of Object.values(pages)) {
         assert.match(
             page,
-            /Record this only after the clinic has paid the locum outside KPOne\. The month is then locked and cannot be undone\./,
+            /Record this only after the clinic has paid the locum outside KPJaya\. The month is then locked and cannot be undone\./,
         );
         assert.match(page, /:disabled="!locumPay\.statement\.canMarkPaid"/);
         assert.match(page, /Pick the date paid to continue\./);

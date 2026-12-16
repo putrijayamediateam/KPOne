@@ -82,7 +82,7 @@ class MessagesTest extends VisitTestCase
                 $this->addToAssertionCount(1);
             }
         }
-        $this->assertSame("Your claim SC-000042 was recorded as paid in KPOne.\n\n".MessageTemplates::FOOTER,
+        $this->assertSame("Your claim SC-000042 was recorded as paid in KPJaya.\n\n".MessageTemplates::FOOTER,
             MessageTemplates::render('claim_decided', ['claim' => 'SC-000042', 'decision' => 'recorded as paid'])['body']);
     }
 
@@ -157,14 +157,14 @@ class MessagesTest extends VisitTestCase
 
         Mail::assertSent(StaffMessageMail::class, 2);
         Mail::assertSent(StaffMessageMail::class, fn (StaffMessageMail $m): bool => $m->hasTo($ca->email)
-            && str_contains($m->bodyText, "Your claim {$caClaim->number} was approved in KPOne.") && ! str_contains($m->bodyText, '12.50'));
+            && str_contains($m->bodyText, "Your claim {$caClaim->number} was approved in KPJaya.") && ! str_contains($m->bodyText, '12.50'));
         Mail::assertSent(StaffMessageMail::class, fn (StaffMessageMail $m): bool => str_contains($m->bodyText, 'was recorded as paid'));
         Mail::assertNotSent(StaffMessageMail::class, fn (StaffMessageMail $m): bool => $m->hasTo($panel->email));
 
         $rows = DB::table('hr_message_deliveries')->orderBy('id')->get();
         $this->assertSame([['sent', 'claim_decided', $ca->id], ['sent', 'claim_decided', $ca->id]], $rows->map(fn (object $r): array => [$r->status, $r->template, (int) $r->user_id])->all());
         $this->assertSame(['claim_id' => (int) $caClaim->id], json_decode((string) $rows[0]->subject_ids, true));
-        $this->assertStringNotContainsString('KPOne', json_encode($rows, JSON_THROW_ON_ERROR));
+        $this->assertStringNotContainsString('KPJaya', json_encode($rows, JSON_THROW_ON_ERROR));
 
         // The Sent tab lists them; nothing in it is the text.
         $this->selectBranch($hr);

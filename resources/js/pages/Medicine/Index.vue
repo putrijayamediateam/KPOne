@@ -1765,7 +1765,7 @@ const toggleDescription = computed(() => {
                         medicine belongs to, one per line (for example
                         Penicillins, NSAIDs). The Dispensary allergy warning
                         checks a patient's recorded allergies against these as
-                        well as the medicine's names. KPOne does not decide the
+                        well as the medicine's names. KPJaya does not decide the
                         groups; check them against a reliable reference. Use
                         drug-class names, not dosage forms or broad words such
                         as Tablets.
