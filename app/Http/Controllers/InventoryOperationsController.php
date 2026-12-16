@@ -14,6 +14,7 @@ use App\Domain\Organisation\Inventory\Services\ReceiptPhotoService;
 use App\Domain\Organisation\Inventory\Services\ReceivingReviewService;
 use App\Domain\Organisation\Inventory\Services\StockRequestService;
 use App\Domain\Organisation\Inventory\Services\SupplierAdministrationService;
+use App\Domain\Organisation\Inventory\Services\UnorderedItemService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -151,6 +152,30 @@ class InventoryOperationsController extends Controller
         }
 
         return $this->success('Delivery noted. The receiver will see it on PO receiving.');
+    }
+
+    /** STK-73: the receiver records an item the supplier delivered that is not on the order; it goes in under a hold. */
+    public function recordUnorderedItem(Request $request, PurchaseOrder $purchaseOrder, UnorderedItemService $service): RedirectResponse
+    {
+        try {
+            $service->record($request->user(), $purchaseOrder, $request->only(['expected_branch_id', 'lock_version', 'idempotency_key', 'sku_public_id', 'quantity', 'batch_number', 'expiry_date', 'delivery_reference']));
+        } catch (ValidationException $exception) {
+            throw $this->stayOnInventory($exception);
+        }
+
+        return $this->success('Item recorded and on hold. A Finance Officer or Director decides what happens to it.');
+    }
+
+    /** STK-73: a Finance Officer or Director, never the receiver, adds the item to the order or returns it to the supplier. */
+    public function decideUnorderedItem(Request $request, string $unorderedItem, UnorderedItemService $service): RedirectResponse
+    {
+        try {
+            $service->decide($request->user(), $unorderedItem, $request->only(['expected_branch_id', 'lock_version', 'idempotency_key', 'decision', 'reason', 'credit_note_reference']));
+        } catch (ValidationException $exception) {
+            throw $this->stayOnInventory($exception);
+        }
+
+        return $this->success($request->input('decision') === 'add' ? 'Added to the order. The stock can be used now.' : 'Returned to the supplier. The stock is out.');
     }
 
     public function receivePurchaseOrder(Request $request, PurchaseOrder $purchaseOrder, ProcurementService $service): RedirectResponse

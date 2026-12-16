@@ -12,6 +12,8 @@ import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import InventoryOperationsPanel from '@/components/inventory/InventoryOperationsPanel.vue';
 import ReceivingCounts from '@/components/inventory/ReceivingCounts.vue';
 import type { ReceivingCountsData } from '@/components/inventory/ReceivingCounts.vue';
+import UnorderedItems from '@/components/inventory/UnorderedItems.vue';
+import type { UnorderedItemsData } from '@/components/inventory/UnorderedItems.vue';
 import { PageHeader } from '@/components/ui/page-header';
 import type {
     InventoryOperations,
@@ -23,6 +25,7 @@ const props = defineProps<{
     receiptMemoryContext: InventoryReceiptMemoryContext;
     counts: ReceivingCountsData;
     arrivals: ArrivalsData;
+    unorderedItems: UnorderedItemsData;
 }>();
 
 const withArrived = computed(() => ({
@@ -38,6 +41,7 @@ const withArrived = computed(() => ({
         <InventoryHubTabs hub="receiving" current="deliveries" />
         <ReceivingCounts :counts="withArrived" />
         <DeliveryArrivals :arrivals="arrivals" />
+        <UnorderedItems :data="unorderedItems" />
         <InventoryOperationsPanel
             section="receive"
             return-to="receiving"

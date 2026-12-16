@@ -229,6 +229,19 @@ class InventoryMovementService
         return $this->debitOperation($actor, $location, $sku, $batch, $quantity, StockMovement::TYPE_SUPPLIER_RETURN, 'inventory_supplier_return', $returnPublicId);
     }
 
+    /**
+     * STK-73: an item the supplier delivered that is not on the order comes in under a hold (adjustment_in) and, when it
+     * goes back to the supplier, leaves again (adjustment_out). The caller holds the item, SKU and batch locks.
+     */
+    public function recordUnorderedItem(User $actor, InventoryLocation $location, InventorySku $sku, InventoryBatch $batch, string $quantity, bool $in, string $itemPublicId): StockMovement
+    {
+        abort_unless(DB::transactionLevel() > 0, 500);
+
+        return $in
+            ? $this->creditOperation($actor, $location, $sku, $batch, $quantity, StockMovement::TYPE_ADJUSTMENT_IN, 'inventory_unordered_item', $itemPublicId)
+            : $this->debitOperation($actor, $location, $sku, $batch, $quantity, StockMovement::TYPE_ADJUSTMENT_OUT, 'inventory_unordered_item', $itemPublicId);
+    }
+
     /** New governed caller holds SKU, batch and balance locks inside its approval transaction. */
     public function recordGovernedChange(User $actor, InventoryLocation $location, InventorySku $sku, InventoryBatch $batch, string $quantity, string $type, string $casePublicId): StockMovement
     {
