@@ -19,7 +19,7 @@ final class AgentPermissions
 
     public const DAILY_SUMMARY_VIEW = 'ai_daily_summary.view.branch';
 
-    /** CN-1: the Director's own KPOne connector (docs/agents/MCP-CONNECTOR-DESIGN.md section 5). Read-only totals. */
+    /** CN-1: the Director's own KPJaya connector (docs/agents/MCP-CONNECTOR-DESIGN.md section 5). Read-only totals. */
     public const CONNECTOR_USE = 'ai_connector.use.organisation';
 
     /** CHAT-1: the AI chatbox for the Director (docs/agents/AI-CHATBOX-DESIGN.md section 7). Read-only questions through the connector's tools. */

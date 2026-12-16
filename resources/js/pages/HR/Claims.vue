@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // HR-6 /hr/claims: My claims (everyone), Approvals and Settings (Director, HR Manager), Pay (Finance Officer, Director)
 // and Monthly (both). HR-PLAN 13.2 and 13.6, with Daniel's early look folded in. Staff claims are not Panel Claims,
-// and KPOne pays nothing.
+// and KPJaya pays nothing.
 import { Head } from '@inertiajs/vue3';
 import { ChevronDown } from '@lucide/vue';
 import { computed, ref } from 'vue';
@@ -319,7 +319,7 @@ const categoryChips = computed(() => {
                     approves it, and HR or Finance records that it was paid.
                     <span
                         class="ml-1 inline-flex rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground/80"
-                        >KPOne pays nothing.</span
+                        >KPJaya pays nothing.</span
                     >
                 </p>
                 <p
@@ -402,7 +402,9 @@ const categoryChips = computed(() => {
                         >
                             My claims
                         </h2>
-                        <span class="text-xs text-[#8a8a93]">Newest first</span>
+                        <span class="text-xs text-muted-foreground"
+                            >Newest first</span
+                        >
                     </div>
                     <EmptyState
                         v-if="!claims.setUp"
@@ -445,7 +447,7 @@ const categoryChips = computed(() => {
                                             : 'font-medium'
                                     "
                                     >{{ row.category }}</span
-                                ><span class="text-xs text-[#8a8a93]"
+                                ><span class="text-xs text-muted-foreground"
                                     >{{ row.spentOn }} ·
                                     {{
                                         receiptWords(row.receipts.length)
@@ -483,7 +485,7 @@ const categoryChips = computed(() => {
                         >
                             Waiting for approval
                         </h2>
-                        <span class="text-xs text-[#8a8a93]"
+                        <span class="text-xs text-muted-foreground"
                             >Oldest first · no partial approval</span
                         >
                     </div>
@@ -533,7 +535,8 @@ const categoryChips = computed(() => {
                                                     : 'font-medium'
                                             "
                                             >{{ row.person }}</span
-                                        ><span class="text-xs text-[#8a8a93]"
+                                        ><span
+                                            class="text-xs text-muted-foreground"
                                             >{{ row.category }} ·
                                             {{ row.spentOn }} ·
                                             {{
@@ -570,11 +573,11 @@ const categoryChips = computed(() => {
                         <h2 id="pay-title" class="text-[17px] font-semibold">
                             Approved claims
                         </h2>
-                        <span class="text-xs text-[#8a8a93]"
-                            >KPOne pays nothing. Record a claim as paid once it
-                            was paid outside KPOne.</span
+                        <span class="text-xs text-muted-foreground"
+                            >KPJaya pays nothing. Record a claim as paid once it
+                            was paid outside KPJaya.</span
                         >
-                        <span class="text-xs text-[#8a8a93]"
+                        <span class="text-xs text-muted-foreground"
                             >Not linked to daily cash closing.</span
                         >
                     </div>
@@ -614,7 +617,7 @@ const categoryChips = computed(() => {
                                             : 'font-medium'
                                     "
                                     >{{ row.person }}</span
-                                ><span class="text-xs text-[#8a8a93]"
+                                ><span class="text-xs text-muted-foreground"
                                     >{{ row.category }} · {{ row.branch }}</span
                                 ><span class="mt-1 block lg:hidden"
                                     ><StatusBadge
@@ -663,10 +666,10 @@ const categoryChips = computed(() => {
                             Approved and paid claims ·
                             {{ claims.monthly.monthLabel }}
                         </h2>
-                        <span class="text-xs text-[#8a8a93]"
+                        <span class="text-xs text-muted-foreground"
                             >By the date paid by staff.</span
                         >
-                        <span class="text-xs text-[#8a8a93]"
+                        <span class="text-xs text-muted-foreground"
                             >On screen only: there is no download.</span
                         >
                     </div>
@@ -806,7 +809,7 @@ const categoryChips = computed(() => {
                     <EmptyState
                         v-if="!claims.settings.categories.length"
                         title="No categories yet."
-                        description="KPOne ships none. Add the categories staff may claim; each can need a receipt and have limits that warn."
+                        description="KPJaya ships none. Add the categories staff may claim; each can need a receipt and have limits that warn."
                     />
                     <div
                         v-if="unusedSuggestions.length"
@@ -840,7 +843,9 @@ const categoryChips = computed(() => {
                                         tone="neutral"
                                     />
                                 </p>
-                                <p class="text-xs text-[#8a8a93] tabular-nums">
+                                <p
+                                    class="text-xs text-muted-foreground tabular-nums"
+                                >
                                     {{
                                         c.needsReceipt
                                             ? 'Needs a receipt'
@@ -1185,7 +1190,7 @@ const categoryChips = computed(() => {
                         Approval and dates
                     </h3>
                     <p class="text-sm text-muted-foreground">
-                        KPOne ships no number. Nothing counts until you save.
+                        KPJaya ships no number. Nothing counts until you save.
                         Each save is a new version.
                     </p>
                     <div class="grid gap-1.5">
@@ -1387,7 +1392,7 @@ const categoryChips = computed(() => {
             title="Record payment"
             :description="
                 payment.row
-                    ? `${payment.row.person} · ${payment.row.number} · ${payment.row.amount}. KPOne pays nothing; this records that it was paid outside KPOne.`
+                    ? `${payment.row.person} · ${payment.row.number} · ${payment.row.amount}. KPJaya pays nothing; this records that it was paid outside KPJaya.`
                     : ''
             "
             confirm-label="Record payment"
@@ -1517,7 +1522,7 @@ const categoryChips = computed(() => {
                             <span class="truncate text-[13px] font-semibold">{{
                                 categoryForm.name || 'New category'
                             }}</span>
-                            <span class="text-[11.5px] text-white/85">{{
+                            <span class="text-xs text-white/85">{{
                                 categoryLimitLine
                             }}</span>
                         </div>
@@ -1525,7 +1530,7 @@ const categoryChips = computed(() => {
                             <span
                                 v-for="c in categoryChips"
                                 :key="c"
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                 >{{ c }}</span
                             >
                         </p>

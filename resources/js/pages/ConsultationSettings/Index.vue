@@ -382,7 +382,7 @@ const presetEmptyDescription = computed(() =>
                                 >
                                     {{ tab }}
                                     <span
-                                        class="min-w-5 rounded-full bg-primary px-1.5 text-center text-[11px] font-semibold text-primary-foreground tabular-nums"
+                                        class="min-w-5 rounded-full bg-primary px-1.5 text-center text-xs font-semibold text-primary-foreground tabular-nums"
                                         >{{ count }}</span
                                     >
                                 </button>

@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * HR-12 export for an outside HR product (HR-PLAN 15.1; the owner's "start the HR-12 build" and answers, 2026-11-07).
- * There is no named product or API yet, so KPOne gives a generic CSV, one way: the staff list, approved leave and
+ * There is no named product or API yet, so KPJaya gives a generic CSV, one way: the staff list, approved leave and
  * approved overtime. Never an identity number, bank detail, document, salary or reason. The Director or the HR Manager
  * downloads it; each download is audited (kind, month and row count) before its bytes are returned, and no file is
  * stored. Cells are formula-safe and the 5,000-row cap refuses rather than cuts (ReportCsv).
@@ -65,7 +65,7 @@ final class OutsideHrExportService
             $this->support->audit->record('hr.outside_export.downloaded', null, ['kind' => $kind, 'month' => $month?->format('Y-m'), 'rows' => count($rows)],
                 $actor, null, $actor->organisation_id);
 
-            return ['name' => 'kpone-hr-'.$kind.($month === null ? '-'.$today->format('Y-m-d') : '-'.$month->format('Y-m')).'.csv', 'csv' => $csv];
+            return ['name' => 'kpjaya-hr-'.$kind.($month === null ? '-'.$today->format('Y-m-d') : '-'.$month->format('Y-m')).'.csv', 'csv' => $csv];
         });
     }
 
@@ -98,7 +98,7 @@ final class OutsideHrExportService
                 $w->user_id === null ? '' : ($branches[(int) $w->user_id] ?? ''), $status];
         })->sortBy(fn (array $r): string => mb_strtolower($r[1]))->values()->all();
 
-        return [['KPOne ID', 'Name', 'Kind', 'Position', 'Employment type', 'Starts on', 'Probation ends on', 'Confirmed on', 'Ends on', 'Primary branch', 'Status'],
+        return [['KPJaya ID', 'Name', 'Kind', 'Position', 'Employment type', 'Starts on', 'Probation ends on', 'Confirmed on', 'Ends on', 'Primary branch', 'Status'],
             array_values($rows)];
     }
 
@@ -123,7 +123,7 @@ final class OutsideHrExportService
         $rows = array_values($rows);
 
         // Days are the whole request's, so a request crossing months appears in each month's file (Suresh, M1).
-        return [['KPOne ID', 'Name', 'Leave', 'From', 'To', 'Days in request', 'Paid'], $rows];
+        return [['KPJaya ID', 'Name', 'Leave', 'From', 'To', 'Days in request', 'Paid'], $rows];
     }
 
     /** @return array{0: list<string>, 1: list<list<string>>} approved overtime in the month, minutes only, never pay */
@@ -137,7 +137,7 @@ final class OutsideHrExportService
                 self::DAY_TYPES[$o->day_type] ?? (string) $o->day_type, (string) (int) $o->minutes_approved])->values()->all();
         $rows = array_values($rows);
 
-        return [['KPOne ID', 'Name', 'Date', 'Day type', 'Approved minutes'], $rows];
+        return [['KPJaya ID', 'Name', 'Date', 'Day type', 'Approved minutes'], $rows];
     }
 
     /**

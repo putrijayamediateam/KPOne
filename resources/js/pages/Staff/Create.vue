@@ -414,7 +414,7 @@ const fieldClass =
                                 ><span
                                     class="mt-1 block text-[12.5px] text-muted-foreground"
                                     >Their first Google sign-in must use this
-                                    work email. KPOne keeps no Google
+                                    work email. KPJaya keeps no Google
                                     token.</span
                                 ></label
                             ><label
@@ -433,7 +433,7 @@ const fieldClass =
                                     >Set a first password</span
                                 ><span
                                     class="mt-1 block text-[12.5px] text-muted-foreground"
-                                    >Typed once here. KPOne saves only a
+                                    >Typed once here. KPJaya saves only a
                                     scrambled copy and never shows it
                                     again.</span
                                 ></label
@@ -511,7 +511,7 @@ const fieldClass =
                                     Branch {{ index + 1
                                     }}<span
                                         v-if="assignment.is_primary"
-                                        class="ml-2 rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground"
+                                        class="ml-2 rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground"
                                         >Primary</span
                                     >
                                 </div>

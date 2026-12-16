@@ -3,6 +3,7 @@ import { router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { LoadingState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
 import { OperationalTable } from '@/components/ui/table';
@@ -114,7 +115,7 @@ const nearParts = (row: StatementRow) =>
     row.nearReason === 'lookalike'
         ? lookalikeParts(row.statementInvoice ?? '')
         : [{ text: row.statementInvoice ?? '', mark: false }];
-// Daniel's note: say only the letters this row has, e.g. "The statement has the letter O where KPOne has 0."
+// Daniel's note: say only the letters this row has, e.g. "The statement has the letter O where KPJaya has 0."
 const nearReasonText = (row: StatementRow) => {
     if (row.nearReason !== 'lookalike') {
         return FORMAT_REASON;
@@ -132,12 +133,12 @@ const nearReasonText = (row: StatementRow) => {
             ? items.join('')
             : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 
-    return `The statement has the letter${letters.length === 1 ? '' : 's'} ${list(letters)} where KPOne has ${list(letters.map((letter) => LOOKALIKE_DIGITS[letter]))}.`;
+    return `The statement has the letter${letters.length === 1 ? '' : 's'} ${list(letters)} where KPJaya has ${list(letters.map((letter) => LOOKALIKE_DIGITS[letter]))}.`;
 };
 const tickLabel = (row: StatementRow) =>
     `Use row ${row.line}${row.claim ? `, claim ${row.claim.claimNo}` : ''}${
         row.result === 'near_match' && row.claim
-            ? `, near match: statement ${row.statementInvoice ?? row.reference}, KPOne ${row.claim.invoiceNumber}`
+            ? `, near match: statement ${row.statementInvoice ?? row.reference}, KPJaya ${row.claim.invoiceNumber}`
             : ''
     }`;
 
@@ -254,14 +255,20 @@ const chooseColumn = (key: string, value: string) => {
         replace: true,
     });
 };
+// UI-P0-1: removing the statement is confirmed and guarded against a double click.
+const confirmingRemove = ref(false);
+const removing = ref(false);
 const removeFile = () => {
-    if (!props.statement) {
+    if (!props.statement || removing.value) {
         return;
     }
 
+    removing.value = true;
     router.delete(`/panel-remittances/statements/${props.statement.publicId}`, {
         data: { expected_branch_id: props.branchId, panel: props.panel },
         preserveScroll: true,
+        onSuccess: () => (confirmingRemove.value = false),
+        onFinish: () => (removing.value = false),
     });
 };
 const useTicked = () =>
@@ -294,7 +301,7 @@ const useTicked = () =>
         </button>
         <div v-show="open" id="statement-body" class="space-y-3">
             <p class="text-xs text-muted-foreground">
-                Upload the Panel's CSV statement. KPOne suggests matching
+                Upload the Panel's CSV statement. KPJaya suggests matching
                 claims; nothing is recorded until you press Record payment.
             </p>
             <p class="text-xs text-muted-foreground">
@@ -491,7 +498,7 @@ const useTicked = () =>
                                         >
                                     </p>
                                     <p>
-                                        KPOne:
+                                        KPJaya:
                                         <span
                                             class="font-mono text-foreground slashed-zero"
                                             >{{ row.claim.invoiceNumber }}</span
@@ -592,7 +599,7 @@ const useTicked = () =>
                                         <span
                                             class="block font-mono text-xs text-muted-foreground slashed-zero"
                                             data-testid="statement-near-table"
-                                            >KPOne:
+                                            >KPJaya:
                                             {{ row.claim.invoiceNumber }}</span
                                         >
                                         <span
@@ -670,14 +677,25 @@ const useTicked = () =>
                     </Button>
                     <Button
                         type="button"
-                        variant="outline"
+                        variant="ghost"
                         size="sm"
-                        class="max-sm:min-h-11"
-                        @click="removeFile"
+                        class="text-destructive max-sm:min-h-11 sm:ml-auto"
+                        :disabled="removing"
+                        @click="confirmingRemove = true"
                     >
                         Remove file
                     </Button>
                 </div>
+                <OperationalConfirmDialog
+                    v-model:open="confirmingRemove"
+                    :title="`Remove the statement uploaded ${statement?.uploadedDate ?? ''}?`"
+                    :description="`Its ${statement?.rowCount ?? 0} rows and their matches are removed from this page. Payments already recorded are not changed. To use it again, upload the file again.`"
+                    confirm-label="Remove statement"
+                    processing-label="Removing…"
+                    :processing="removing"
+                    destructive
+                    @confirm="removeFile"
+                />
             </template>
         </div>
     </section>

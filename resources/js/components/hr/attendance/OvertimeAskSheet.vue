@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// HR-3b "Ask for overtime" sheet. Shows worked beside rostered time and KPOne's day type; the minutes start at the most allowed.
+// HR-3b "Ask for overtime" sheet. Shows worked beside rostered time and KPJaya's day type; the minutes start at the most allowed.
 import { router, usePage } from '@inertiajs/vue3';
 import { Minus, Plus } from '@lucide/vue';
 import { computed, reactive, watch } from 'vue';
@@ -173,13 +173,13 @@ const send = () => {
                         data-test="overtime-compare"
                     >
                         <div class="rounded-[16px] bg-white/[0.18] px-3 py-2">
-                            <dt class="text-[11px] text-white/80">Worked</dt>
+                            <dt class="text-xs text-white/80">Worked</dt>
                             <dd class="truncate text-lg font-bold tabular-nums">
                                 {{ choice.worked }}
                             </dd>
                         </div>
                         <div class="rounded-[16px] bg-white/[0.18] px-3 py-2">
-                            <dt class="text-[11px] text-white/80">Rostered</dt>
+                            <dt class="text-xs text-white/80">Rostered</dt>
                             <dd
                                 class="truncate font-bold tabular-nums"
                                 :class="
@@ -192,11 +192,11 @@ const send = () => {
                     </dl>
                     <p class="flex flex-wrap gap-1.5">
                         <span
-                            class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                            class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                             >Someone else approves</span
                         >
                         <span
-                            class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                            class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                             >Minutes only: pay is worked out later</span
                         >
                     </p>
@@ -240,7 +240,7 @@ const send = () => {
                                     aria-describedby="overtime-minutes-help"
                                 />
                                 <span
-                                    class="min-h-4 text-[11.5px] text-muted-foreground"
+                                    class="min-h-4 text-xs text-muted-foreground"
                                     aria-hidden="true"
                                     >{{ minutesWord }}</span
                                 >

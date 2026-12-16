@@ -459,7 +459,7 @@ watch(
 onBeforeUnmount(() => clearTimeout(noteVitalsTimer));
 const noteVitals = computed(() => parseVitalsFromNote(noteForVitals.value));
 const filledReadings = ref<NoteReading[]>([]);
-// Only readings whose boxes still hold what KPOne put there: once the doctor edits a box it drops off this line.
+// Only readings whose boxes still hold what KPJaya put there: once the doctor edits a box it drops off this line.
 const stillAutoFilled = computed(() =>
     filledReadings.value.filter((reading) =>
         Object.entries(reading.values).every(
@@ -479,7 +479,7 @@ const filledChecks = computed(() =>
         )
         .map((reading) => reading.label),
 );
-// What KPOne itself put in each box. A box still holding that value counts as empty, so "temp 38" then "38.1" updates it;
+// What KPJaya itself put in each box. A box still holding that value counts as empty, so "temp 38" then "38.1" updates it;
 // a box the doctor changed is theirs and is never touched.
 const autoValues: Partial<Record<keyof typeof form.vitals, string>> = {};
 // Field and value pairs already applied once, so Undo (or clearing a box) is not undone by the next typing pause.
@@ -524,7 +524,7 @@ const autoFillVitalsFromNote = () => {
         return;
     }
 
-    // Everything KPOne has put in the boxes and the doctor has not changed (so a later update never drops an earlier fill).
+    // Everything KPJaya has put in the boxes and the doctor has not changed (so a later update never drops an earlier fill).
     const autoRead = noteVitals.value.readings.filter((reading) =>
         Object.entries(reading.values).every(
             ([field, value]) =>
@@ -631,6 +631,16 @@ const addPackageToPlan = (card: ClinicalPackageSuggestion): string | null => {
           })
         : 'Open Medicines and services first.';
 };
+// PKG-5: Iris's package picks join the rule-based ones in the same strip, each once; dismissing Iris removes them.
+const packageSuggestions = computed(() => [
+    ...props.clinical.packageSuggestions,
+    ...(irisSuggestions.value?.packages ?? []).filter(
+        (card) =>
+            !props.clinical.packageSuggestions.some(
+                (rule) => rule.publicId === card.publicId,
+            ),
+    ),
+]);
 const packagesInPlan = computed(() => [
     ...new Set(
         [
@@ -1295,7 +1305,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                 </div>
             </div>
             <p
-                class="text-[11.5px] text-muted-foreground"
+                class="text-xs text-muted-foreground"
                 data-testid="consultation-meta-line"
             >
                 {{ clinical.visit.visitNumber }} ·
@@ -1564,7 +1574,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                             </div>
                         </div>
                         <p
-                            class="text-[11.5px] text-muted-foreground"
+                            class="text-xs text-muted-foreground"
                             data-testid="vitals-save-hint"
                         >
                             Vitals save with the clinical record.
@@ -1935,7 +1945,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                     @click="step.go()"
                                 >
                                     <span
-                                        class="grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-semibold"
+                                        class="grid size-5 shrink-0 place-items-center rounded-full text-xs font-semibold"
                                         :class="
                                             step.done
                                                 ? 'bg-success text-white'
@@ -2260,11 +2270,11 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                                         ', ',
                                                     )
                                                 }}. Enter them in the vitals
-                                                boxes in the units KPOne takes.
+                                                boxes in the units KPJaya takes.
                                             </p>
                                         </div>
                                         <p
-                                            class="px-4 pb-2 text-right text-[11px] text-muted-foreground tabular-nums"
+                                            class="px-4 pb-2 text-right text-xs text-muted-foreground tabular-nums"
                                         >
                                             {{
                                                 form.clinical_note.length.toLocaleString()
@@ -2484,7 +2494,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                             class="mt-4"
                         >
                             <PackageSuggestionsStrip
-                                :suggestions="clinical.packageSuggestions"
+                                :suggestions="packageSuggestions"
                                 :visit-number="clinical.visit.visitNumber"
                                 :in-plan="packagesInPlan"
                                 :add="addPackageToPlan"
@@ -3022,7 +3032,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
     font-size: 12.5px;
 }
 .consultation-workspace :deep(.text-xs) {
-    font-size: 11.5px;
+    font-size: 12px;
 }
 .consultation-workspace :deep(h2),
 .consultation-workspace :deep(h3) {

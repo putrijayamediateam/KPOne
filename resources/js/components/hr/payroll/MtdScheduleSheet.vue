@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // HR-7d yearly MTD schedule (HR-PLAN 18.2): the year, rounding, the smallest MTD deducted, the yearly reliefs and the
 // EPF relief limit, and chargeable-income bands with a rate and the tax on M for categories 1 and 3 and for category 2.
-// Someone else checks it before KPOne uses it. KPOne ships no tax number: every field starts empty.
+// Someone else checks it before KPJaya uses it. KPJaya ships no tax number: every field starts empty.
 import { Plus, X } from '@lucide/vue';
 import { computed } from 'vue';
 import InputError from '@/components/InputError.vue';
@@ -26,7 +26,7 @@ const emit = defineEmits<{ 'update:open': [value: boolean] }>();
 const { errors, failure, form, addBand, removeBand, send, rowError } =
     useMtdScheduleSheet(props, () => emit('update:open', false));
 
-// MTD schedule band (owner picked B, 9 Dec): repeats what is typed; KPOne ships no tax number.
+// MTD schedule band (owner picked B, 9 Dec): repeats what is typed; KPJaya ships no tax number.
 const bandCells = [
     { key: 'from', id: 'from', label: 'From, M (RM)' },
     { key: 'to', id: 'to', label: 'To (RM)' },
@@ -71,7 +71,7 @@ const pill = (on: boolean) =>
                 <SheetTitle>Enter an MTD schedule</SheetTitle>
                 <SheetDescription class="sr-only">
                     Copy the year's schedule and reliefs from LHDN's published
-                    schedule. Someone else checks it before KPOne works out MTD
+                    schedule. Someone else checks it before KPJaya works out MTD
                     with it, and a checked schedule never changes; a correction
                     is a new schedule.
                 </SheetDescription>
@@ -93,7 +93,7 @@ const pill = (on: boolean) =>
                         <span
                             v-for="c in mtdChips"
                             :key="c"
-                            class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                            class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                             >{{ c }}</span
                         >
                     </p>

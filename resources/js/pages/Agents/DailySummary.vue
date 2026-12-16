@@ -15,6 +15,7 @@ import { PageFrame } from '@/components/ui/page-frame';
 import { EmptyState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
 import { formatDate, formatDateTime } from '@/lib/presentation';
+import { myr } from '@/types/billing';
 
 type Stamp = { slot: '0700' | '1400'; builtAt: string | null };
 type ClinicFigures = {
@@ -200,11 +201,8 @@ const shownRuns = computed(() =>
         : runs.value.slice(-RUNS_SHOWN),
 );
 
-const ringgit = (sen: number) =>
-    `RM ${(sen / 100).toLocaleString('en-MY', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-    })}`;
+// UI-P1-2: the shared formatter, so negatives read "−RM" as everywhere else.
+const ringgit = myr;
 const slotLabel = (slot: Stamp['slot']) =>
     slot === '0700' ? '07:00 run' : '14:00 update';
 const builtLine = (stamp: Stamp) =>
@@ -453,8 +451,8 @@ const RIZAL_SHOWN = 5;
                 >
                     AI agents read the clinic's totals and write this page; they
                     change nothing and send no messages. You see only the parts
-                    your role can already see elsewhere in KPOne. Built at 07:00
-                    and updated at 14:00.
+                    your role can already see elsewhere in KPJaya. Built at
+                    07:00 and updated at 14:00.
                 </p>
 
                 <section

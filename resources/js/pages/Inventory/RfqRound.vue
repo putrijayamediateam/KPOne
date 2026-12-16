@@ -1033,8 +1033,8 @@ const canCancelRfq = (r: Rfq) =>
                 <SheetHeader class="px-4 pt-5 pr-12 pb-3">
                     <SheetTitle>Quote from {{ quoting?.supplier }}</SheetTitle>
                     <SheetDescription
-                        >This records the supplier's answer. KPOne does not send
-                        or receive anything.</SheetDescription
+                        >This records the supplier's answer. KPJaya does not
+                        send or receive anything.</SheetDescription
                     >
                 </SheetHeader>
                 <form
@@ -1077,7 +1077,7 @@ const canCancelRfq = (r: Rfq) =>
                             <span
                                 v-for="c in quotePreview.chips"
                                 :key="c"
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                 >{{ c }}</span
                             >
                         </p>

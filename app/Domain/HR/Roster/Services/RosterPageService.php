@@ -620,7 +620,7 @@ final class RosterPageService
         $work = $canRules ? ComplianceRulesService::workHours($branch->organisation_id) : null;
 
         return [
-            // HR-5b rules (Director and HR Manager, hr.credentials.manage.organisation). KPOne ships no number.
+            // HR-5b rules (Director and HR Manager, hr.credentials.manage.organisation). KPJaya ships no number.
             'compliance' => ! $canRules ? null : [
                 'suggested' => ComplianceRulesService::SUGGESTED,
                 'coverage' => ['version' => $coverage['version'] ?? 0, 'hours' => $coverage['hours'] ?? [], 'minDoctors' => $coverage['minDoctors'] ?? null],

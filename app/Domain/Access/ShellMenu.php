@@ -44,7 +44,8 @@ final class ShellMenu
         'inventory' => ['Inventory', 'package', [
             ['Stock', ['/inventory', '/inventory/skus', '/inventory/batch-holds']],
             ['Stock movement', ['/inventory/update-stock', '/inventory/transfers']],
-            ['Purchasing', ['/inventory/purchase-requests']],
+            // Owner, 16 Dec 2026: the row opens Reorder suggestions, the hub's first tab (the basket page).
+            ['Purchasing', ['/inventory/reorder-suggestions', '/inventory/purchase-requests']],
             // Inventory rebuild, Menu 4 (owner pick C, 15 Dec 2026): PO receiving, with its log.
             ['PO receiving', ['/inventory/receiving', '/inventory/receiving-log']],
             // Menu 5 (owner, 15 Dec 2026): Stock control holds Stock take, Stock management, Losses and Safety.
@@ -84,6 +85,9 @@ final class ShellMenu
     ];
 
     /** Inventory hub pages that are not menu rows, so the open hub still lights on them (the pages of inventory-hubs.ts). */
+    /** PNL-MED-2: the Medicine lookup is a Panel claims tab with no menu row of its own. */
+    private const BILLING_MATCH = ['Panel claims' => ['/panel-medicines']];
+
     private const INVENTORY_MATCH = [
         // Menu 2 (15 Dec 2026): "Other branches need" and the Central store are Transfer stock pages.
         'Stock movement' => ['/inventory/branch-replenishment', '/inventory/central-store'],
@@ -131,7 +135,7 @@ final class ShellMenu
         if ($this->branches->activeBranch($actor) !== null && $actor->can('inventory.view.branch')) {
             $links[] = ['title' => 'Update stock', 'href' => '/inventory/update-stock'];
             $links[] = ['title' => 'Transfer stock', 'href' => '/inventory/transfers'];
-            $links[] = ['title' => 'Purchase requests', 'href' => '/inventory/purchase-requests'];
+            $links[] = ['title' => 'Reorder suggestions', 'href' => '/inventory/reorder-suggestions'];
             $links[] = ['title' => 'PO receiving', 'href' => '/inventory/receiving'];
             $links[] = ['title' => 'Stock control', 'href' => '/inventory/counts'];
             $links[] = ['title' => 'Sales & cost', 'href' => $actor->can('inventory.valuation.view.organisation') ? '/inventory/stock-value' : ($actor->can('inventory.medicine_sales.view.organisation') ? '/inventory/medicine-sales' : '/inventory/stock-health')];
@@ -158,7 +162,7 @@ final class ShellMenu
                 $sections[] = [
                     'title' => $hub,
                     'href' => $placed[$key][$hub][0]['href'],
-                    'match' => $key === 'inventory' ? (self::INVENTORY_MATCH[$hub] ?? []) : [],
+                    'match' => $key === 'inventory' ? (self::INVENTORY_MATCH[$hub] ?? []) : (self::BILLING_MATCH[$hub] ?? []),
                     'links' => $placed[$key][$hub],
                 ];
             }

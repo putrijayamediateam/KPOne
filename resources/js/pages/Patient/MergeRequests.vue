@@ -160,7 +160,7 @@ const identifierText = (summary: Summary) =>
     summary.identifier
         ? `${identifierLabels[summary.identifier.type] ?? summary.identifier.type} ${summary.identifier.maskedValue}`
         : 'Not recorded';
-// The endpoint sends the last visit as the database prints it ("2026-12-04 03:26:55"), in UTC as KPOne stores it.
+// The endpoint sends the last visit as the database prints it ("2026-12-04 03:26:55"), in UTC as KPJaya stores it.
 const databaseTime = (value: string | null) => {
     if (!value) {
         return null;
@@ -257,7 +257,7 @@ const statusLabel: Record<MergeRequestRow['status'], string> = {
     withdrawn: 'Withdrawn',
 };
 
-// A KPOne dialog instead of the browser's own confirm box, naming both records.
+// A KPJaya dialog instead of the browser's own confirm box, naming both records.
 const pending = ref<{
     request: MergeRequestRow;
     action: 'approve' | 'reject' | 'withdraw';
@@ -558,7 +558,7 @@ onBeforeUnmount(() => {
                                     :href="
                                         patientHref(request.keptPatientNumber)
                                     "
-                                    class="font-mono text-[12px] whitespace-nowrap text-primary hover:underline max-sm:text-[11px]"
+                                    class="font-mono text-[12px] whitespace-nowrap text-primary hover:underline max-sm:text-xs"
                                     >{{ request.keptPatientNumber }} →</Link
                                 >
                             </span>
@@ -575,7 +575,7 @@ onBeforeUnmount(() => {
                                     :href="
                                         patientHref(request.mergedPatientNumber)
                                     "
-                                    class="font-mono text-[12px] whitespace-nowrap text-primary hover:underline max-sm:text-[11px]"
+                                    class="font-mono text-[12px] whitespace-nowrap text-primary hover:underline max-sm:text-xs"
                                     >{{ request.mergedPatientNumber }} →</Link
                                 >
                             </span>
@@ -622,7 +622,7 @@ onBeforeUnmount(() => {
                             >
                                 <span
                                     v-if="row.same !== null"
-                                    class="inline-flex rounded-full px-2 py-0.5 text-[11.5px] font-semibold"
+                                    class="inline-flex rounded-full px-2 py-0.5 text-xs font-semibold"
                                     :class="
                                         row.same
                                             ? 'bg-success-wash text-success'

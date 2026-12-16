@@ -9,11 +9,12 @@ import type {
 } from '@/components/spaces/HomeCardView.vue';
 import type { NextBlock, NextThing } from '@/components/spaces/NextThings.vue';
 import { waitDuration } from '@/lib/waiting-time';
+import { myr } from '@/types/billing';
 
 // MYDAY-PORT (owner, 1 Dec 2026: My day must match the demo for every role): the demo's role homes (HomeDoctor, HomeMA, HomeSup,
 // ...) all share the CA home's frame: the hero, one card beside it, a wide "right now" card, the work list, then My week and For
 // you. This picks the role's cards from props My day already sends. Layout only: no figure is computed here beyond formatting,
-// and a block the demo shows with data KPOne does not have is left out.
+// and a block the demo shows with data KPJaya does not have is left out.
 export type RoleHomeKey =
     | 'doctor'
     | 'ma'
@@ -178,8 +179,8 @@ const c = computed(() => props.ctx);
 const place = computed(() => props.branchName ?? '');
 const plural = (n: number, one: string, many = `${one}s`) =>
     `${n} ${n === 1 ? one : many}`;
-const ringgit = (sen: number) =>
-    `RM ${(sen / 100).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+// UI-P1-2: the shared formatter, so negatives read "−RM" as everywhere else.
+const ringgit = myr;
 const waitChip = (m: number) =>
     m >= 60 ? 'is-red' : m >= 30 ? 'is-amber' : '';
 const linkTo = (title: string) =>
@@ -1511,7 +1512,7 @@ const hr = computed(() => {
                 key: 'desk',
                 title: 'HR desk',
                 count: rows.length,
-                note: 'Dates and renewals you set in KPOne HR',
+                note: 'Dates and renewals you set in KPJaya HR',
                 rows,
                 empty: 'Nothing coming up.',
             },

@@ -12,6 +12,7 @@ import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
 import { Input } from '@/components/ui/input';
+import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { StatusBadge } from '@/components/ui/status';
 import { OperationalTable } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
@@ -45,6 +46,8 @@ type ClaimData = {
         type: string;
         name: string;
         code: string;
+        /** PNL-MED-4: the Panel's own code for a medicine line, or null. */
+        panelCode: string | null;
         unit: string;
         quantity: string;
         unitPriceSen: number;
@@ -210,23 +213,43 @@ const recordQuery = () =>
         external_reference: queryReference.value || null,
         note: queryNote.value,
     });
+// UI-P0-1: the Panel's decision is recorded once, so the form opens a confirm that repeats it before saving.
+const decisionLabels = {
+    accepted: 'Accepted',
+    partially_accepted: 'Partially accepted',
+    rejected: 'Rejected',
+} as const;
+const confirmingDecision = ref(false);
 const recordDecision = () => {
-    const acceptedSen = toSen(acceptedAmount.value);
-
-    if (acceptedSen === null) {
+    if (toSen(acceptedAmount.value) === null) {
         error.value =
             'Enter the Panel-accepted amount in MYR with at most two decimals.';
 
         return;
     }
 
-    post('post', `/panel-claims/${props.claim.publicId}/decision`, {
-        ...context(),
-        decision: decision.value,
-        accepted_amount_sen: acceptedSen,
-        external_reference: decisionReference.value || null,
-        note: decisionNote.value,
-    });
+    error.value = '';
+    confirmingDecision.value = true;
+};
+const saveDecision = () => {
+    const acceptedSen = toSen(acceptedAmount.value);
+
+    if (acceptedSen === null) {
+        return;
+    }
+
+    post(
+        'post',
+        `/panel-claims/${props.claim.publicId}/decision`,
+        {
+            ...context(),
+            decision: decision.value,
+            accepted_amount_sen: acceptedSen,
+            external_reference: decisionReference.value || null,
+            note: decisionNote.value,
+        },
+        () => (confirmingDecision.value = false),
+    );
 };
 const recordPayment = () => {
     const value = toSen(remittanceAmount.value);
@@ -268,6 +291,25 @@ const packUrl = computed(
         `/panel-claims/pack?claims[]=${encodeURIComponent(props.claim.publicId)}&from=${encodeURIComponent(props.claim.publicId)}`,
 );
 const editing = ref(false);
+// PNL-MED-4 (design C, picked 16 Dec 2026): the Panel's own code beside each medicine line, copied with one click
+// for typing into the Panel portal.
+const copiedCode = ref<number | null>(null);
+const copyPanelCode = async (line: {
+    number: number;
+    panelCode: string | null;
+}) => {
+    if (line.panelCode === null) {
+        return;
+    }
+
+    try {
+        await navigator.clipboard.writeText(line.panelCode);
+        copiedCode.value = line.number;
+        setTimeout(() => (copiedCode.value = null), 1500);
+    } catch {
+        error.value = 'The code could not be copied.';
+    }
+};
 const copied = ref(false);
 const noteOpen = ref(false);
 const noteText = ref('');
@@ -652,7 +694,27 @@ const eventTitle = (type: string) =>
                         </template>
                         <template #body>
                             <tr v-for="line in claim.lines" :key="line.number">
-                                <td class="font-medium">{{ line.name }}</td>
+                                <td class="font-medium">
+                                    {{ line.name }}
+                                    <button
+                                        v-if="line.panelCode"
+                                        type="button"
+                                        class="ml-2 inline-flex items-center gap-1.5 rounded-full bg-[#1c1c1e] px-2.5 py-0.5 align-middle font-mono text-xs font-semibold text-white hover:bg-[#2c2c2e] dark:bg-white/10 print:bg-transparent print:text-inherit"
+                                        :title="`Copy ${line.panelCode}`"
+                                        data-testid="panel-code-chip"
+                                        @click="copyPanelCode(line)"
+                                    >
+                                        {{ line.panelCode }}
+                                        <span
+                                            class="font-sans font-normal text-[#64b5ff] print:hidden"
+                                            >{{
+                                                copiedCode === line.number
+                                                    ? 'Copied'
+                                                    : 'Copy'
+                                            }}</span
+                                        >
+                                    </button>
+                                </td>
                                 <td
                                     class="text-right whitespace-nowrap tabular-nums"
                                 >
@@ -796,8 +858,8 @@ const eventTitle = (type: string) =>
                         </div>
                     </dl>
                     <p class="text-xs text-muted-foreground print:hidden">
-                        Submit this claim through the Panel’s portal; KPOne does
-                        not connect to Panel systems. Clinical notes and
+                        Submit this claim through the Panel’s portal; KPJaya
+                        does not connect to Panel systems. Clinical notes and
                         diagnoses are not part of the claim.
                     </p>
                 </section>
@@ -1099,6 +1161,21 @@ const eventTitle = (type: string) =>
                         <Button type="submit" :disabled="busy">
                             Save Panel decision
                         </Button>
+                        <OperationalConfirmDialog
+                            v-model:open="confirmingDecision"
+                            :title="`Record ${decisionLabels[decision]} for claim ${claim.invoiceNumber}?`"
+                            :description="
+                                decision === 'rejected'
+                                    ? `${claim.panelName} rejected the claim for ${claim.patientName}. The Panel pays nothing and the claim is closed as rejected.`
+                                    : `${claim.panelName} accepted ${myr(Number(toSen(acceptedAmount) ?? 0))} of ${myr(claim.claimAmountSen)} for ${claim.patientName}.`
+                            "
+                            :confirm-label="`Record ${decisionLabels[decision].toLowerCase()}`"
+                            processing-label="Saving…"
+                            :processing="busy"
+                            :error="error"
+                            :destructive="decision === 'rejected'"
+                            @confirm="saveDecision"
+                        />
                     </form>
 
                     <form

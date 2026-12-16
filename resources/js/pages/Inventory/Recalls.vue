@@ -423,7 +423,7 @@ const choose = (id: string) => {
                             class="flex items-center gap-1.5 font-semibold whitespace-nowrap"
                             >{{ tile.label
                             }}<span
-                                class="rounded-full bg-primary px-1.5 text-[11px] leading-[18px] font-semibold text-primary-foreground tabular-nums"
+                                class="rounded-full bg-primary px-1.5 text-xs leading-[18px] font-semibold text-primary-foreground tabular-nums"
                                 >{{ tile.count }}</span
                             ></span
                         >

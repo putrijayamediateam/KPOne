@@ -164,7 +164,7 @@ const saveLimit = () => {
                         {{ option.label }}
                         <span
                             v-if="suppliers.filters.show === option.value"
-                            class="rounded-full bg-primary px-1.5 text-[11px] leading-[18px] font-semibold text-primary-foreground tabular-nums"
+                            class="rounded-full bg-primary px-1.5 text-xs leading-[18px] font-semibold text-primary-foreground tabular-nums"
                             >{{ suppliers.total }}</span
                         >
                     </button>
@@ -196,7 +196,7 @@ const saveLimit = () => {
                     >Spend is matched or accepted bills dated in
                     {{ suppliers.month }}. Owed is those bills not yet marked
                     paid in Bukku, held bills included, across every branch.
-                    KPOne pays nothing.</template
+                    KPJaya pays nothing.</template
                 >
                 <template v-else
                     >Credit limits, spend and amounts owed are shown only to

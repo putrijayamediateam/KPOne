@@ -187,7 +187,7 @@ const tabs: { key: 'all' | 'active' | 'archived'; label: string }[] = [
                 >
                     <span
                         aria-hidden="true"
-                        class="flex size-8 shrink-0 items-center justify-center rounded-full bg-info-wash text-[11px] font-semibold text-info"
+                        class="flex size-8 shrink-0 items-center justify-center rounded-full bg-info-wash text-xs font-semibold text-info"
                         >{{ panel.code.slice(0, 3).toUpperCase() }}</span
                     >
                     <div class="min-w-0 flex-[1_1_220px]">
@@ -322,7 +322,7 @@ const tabs: { key: 'all' | 'active' | 'archived'; label: string }[] = [
                 <p class="text-sm text-muted-foreground">
                     A pre-filled message for a single claim. Panel Officers copy
                     it from the claim page and send it to the Panel themselves;
-                    nothing is sent from KPOne. Plain text only.
+                    nothing is sent from KPJaya. Plain text only.
                 </p>
                 <form class="mt-3 grid gap-3" @submit.prevent="saveMessage">
                     <Textarea

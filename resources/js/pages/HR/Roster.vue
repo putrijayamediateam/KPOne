@@ -641,7 +641,7 @@ const HERO_CHIP: Record<string, string> = {
             aria-labelledby="my-shifts"
             class="flex flex-col gap-3"
         >
-            <!-- HR-5a: your expiring or expired credentials, in words; inside KPOne only. -->
+            <!-- HR-5a: your expiring or expired credentials, in words; inside KPJaya only. -->
             <ul
                 v-if="credentialReminders?.length"
                 class="flex flex-col gap-1 text-sm"
@@ -991,7 +991,7 @@ const HERO_CHIP: Record<string, string> = {
                                 The grid below gives each day's total.
                             </p>
                             <div
-                                class="mt-1 flex gap-2 text-[11px] text-white/85"
+                                class="mt-1 flex gap-2 text-xs text-white/85"
                                 aria-hidden="true"
                             >
                                 <span
@@ -1046,7 +1046,7 @@ const HERO_CHIP: Record<string, string> = {
                                     >
                                         <span class="flex items-start gap-2">
                                             <span
-                                                class="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 text-[11px] font-bold text-primary"
+                                                class="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-bold text-primary"
                                                 aria-hidden="true"
                                                 >{{ initials(row.name) }}</span
                                             >
@@ -1702,7 +1702,7 @@ const HERO_CHIP: Record<string, string> = {
                             <span class="text-xl font-bold tabular-nums">{{
                                 shiftPreview.tile.day
                             }}</span>
-                            <span class="text-[11px]">{{
+                            <span class="text-xs">{{
                                 shiftPreview.tile.weekday
                             }}</span>
                         </div>
@@ -1717,7 +1717,7 @@ const HERO_CHIP: Record<string, string> = {
                                 <span
                                     v-for="c in shiftPreview.chips"
                                     :key="c"
-                                    class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                    class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                     >{{ c }}</span
                                 >
                             </p>
@@ -1831,7 +1831,7 @@ const HERO_CHIP: Record<string, string> = {
                                     v-for="d in planner?.days ?? []"
                                     :key="d.date"
                                     type="button"
-                                    class="relative flex min-h-12 flex-col items-center justify-center rounded-[12px] text-[11px] leading-tight transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                    class="relative flex min-h-12 flex-col items-center justify-center rounded-[12px] text-xs leading-tight transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                     :class="
                                         shiftForm.date === d.date
                                             ? 'bg-primary text-primary-foreground'

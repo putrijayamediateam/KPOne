@@ -147,14 +147,14 @@ const fileHelpAbout =
 const fileHelpTips = [
     'A bank change waits until a second person confirms it.',
     'Opening a document is recorded.',
-    'Nothing here changes the KPOne account.',
+    'Nothing here changes the KPJaya account.',
 ];
 
 // Side panels, option A (owner, 9 Dec 2026): the Open shifts style, a blue band repeating what is typed, soft groups
 // and Cancel with the main button fixed at the bottom.
 const SF_BAND =
     'rounded-[20px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] px-4 py-3.5 text-white dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]';
-const SF_CHIP = 'rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]';
+const SF_CHIP = 'rounded-full bg-white/[0.18] px-2 py-px text-xs';
 const SF_GROUP = 'flex flex-col gap-3 rounded-[18px] bg-muted/50 px-4 py-3';
 const SF_FOOT =
     'sticky bottom-0 z-10 mt-auto flex gap-2 border-t bg-background px-4 py-3';
@@ -189,7 +189,7 @@ const periodChips = computed(() =>
             ? `Probation ends ${dateLabel(period.probationEndsOn)}`
             : '',
         period.endsOn ? `Ends ${dateLabel(period.endsOn)}` : '',
-        'Ending it changes nothing on the KPOne account',
+        'Ending it changes nothing on the KPJaya account',
     ].filter(Boolean),
 );
 const positionChips = computed(() =>
@@ -419,9 +419,9 @@ const personalAddress = [
                                         file.signIn?.state === 'linked'
                                             ? file.signIn.role ===
                                               'locum_doctor'
-                                                ? 'Locum doctor with a KPOne sign-in'
-                                                : 'Locum with a KPOne sign-in'
-                                            : 'Locum, no KPOne sign-in'
+                                                ? 'Locum doctor with a KPJaya sign-in'
+                                                : 'Locum with a KPJaya sign-in'
+                                            : 'Locum, no KPJaya sign-in'
                                     "
                                     tone="neutral"
                                 />
@@ -494,13 +494,14 @@ const personalAddress = [
                         class="flex flex-col gap-3 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                         data-test="locum-sign-in"
                     >
-                        <h2 class="text-base font-semibold">KPOne sign-in</h2>
+                        <h2 class="text-base font-semibold">KPJaya sign-in</h2>
                         <template v-if="file.signIn.state === 'none'">
                             <p class="text-sm text-muted-foreground">
-                                A locum has no KPOne sign-in unless HR asks for
+                                A locum has no KPJaya sign-in unless HR asks for
                                 one. A locum sees only their own shifts, open
                                 shifts and their own pay statement. A locum
-                                doctor also works as a resident doctor in KPOne.
+                                doctor also works as a resident doctor in
+                                KPJaya.
                             </p>
                             <form
                                 v-if="file.canManage"
@@ -711,7 +712,7 @@ const personalAddress = [
                         </li>
                     </ul>
                     <p class="text-xs text-muted-foreground">
-                        Ending a period changes nothing on the KPOne account.
+                        Ending a period changes nothing on the KPJaya account.
                         Ask the account administrator to deactivate it.
                     </p>
 
@@ -1491,7 +1492,7 @@ const personalAddress = [
                                     : 'Add employment period'
                             }}</SheetTitle>
                             <SheetDescription class="sr-only"
-                                >Ending a period changes nothing on the KPOne
+                                >Ending a period changes nothing on the KPJaya
                                 account.</SheetDescription
                             >
                         </SheetHeader>

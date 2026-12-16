@@ -192,6 +192,8 @@ export type BillingPage = {
     };
     panel: Responsibility | null;
     panelShortfall: PanelShortfall | null;
+    /** PNL-MED-3: the draft bill's medicines against the Panel's medicine list; warnings only. */
+    panelMedicineWarnings?: { key: string; rule: string; text: string }[];
     /** PNL-26b: the Panel's limit per visit; a warning only. */
     panelVisitLimit?: {
         limitSen: number;

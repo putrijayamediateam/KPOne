@@ -430,7 +430,7 @@ const hero = computed(() => {
                 >
             </div>
             <p class="text-sm text-muted-foreground">
-                KPOne ships no criteria. Each save is a new version; a cycle
+                KPJaya ships no criteria. Each save is a new version; a cycle
                 keeps the version it was opened with.
             </p>
             <template v-if="!criteriaForm.editing">
@@ -586,12 +586,12 @@ const hero = computed(() => {
                         </p>
                         <p class="mt-1 flex flex-wrap gap-1.5">
                             <span
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px] tabular-nums"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs tabular-nums"
                                 >{{ cycleForm.workers.length }} of
                                 {{ appraisals.workers.length }} staff</span
                             >
                             <span
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                 >Name, dates and criteria never change</span
                             >
                         </p>
@@ -703,7 +703,7 @@ const hero = computed(() => {
                         <p class="text-xs text-foreground/75">
                             Tap a name to add or remove it. Staff with an open
                             staff file and an active account. Locums are not
-                            appraised in KPOne.
+                            appraised in KPJaya.
                         </p>
                         <InputError :message="errors.worker_ids" />
                     </section>

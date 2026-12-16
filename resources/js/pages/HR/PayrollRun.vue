@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // HR-7b one payroll run (HR-PLAN 16.4, 16.5 and 16.9, with Daniel's early look). Draft: prepare again, MTD, manual
 // lines and Send. Sent: someone other than the preparer approves or returns it. Approved: the approver locks it. Errors
-// stop sending; warnings never do. KPOne pays nothing and files nothing.
+// stop sending; warnings never do. KPJaya pays nothing and files nothing.
 import { Head, Link } from '@inertiajs/vue3';
 import { ChevronDown, Plus, X } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
@@ -196,7 +196,7 @@ const HERO_TILE =
                 />
                 <span
                     class="inline-flex rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground/80"
-                    >KPOne makes no payment and files nothing.</span
+                    >KPJaya makes no payment and files nothing.</span
                 >
             </template>
         </PageHeader>
@@ -280,7 +280,7 @@ const HERO_TILE =
                             :class="step.done ? 'bg-white/70' : 'bg-white/25'"
                         ></span>
                         <span
-                            class="flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold"
+                            class="flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
                             :class="
                                 step.done
                                     ? 'bg-white text-[#0062cc]'
@@ -1179,7 +1179,7 @@ const HERO_TILE =
                                 :key="t[0]"
                                 class="min-w-0 rounded-[12px] bg-white/[0.14] px-2 py-1.5 sm:px-2.5"
                             >
-                                <dt class="text-[11.5px] text-white/85">
+                                <dt class="text-xs text-white/85">
                                     {{ t[0] }}
                                 </dt>
                                 <dd
@@ -1333,7 +1333,7 @@ const HERO_TILE =
                             </div>
                             <!-- prettier-ignore -->
                             <p id="run-mtd-help" class="text-xs text-muted-foreground">
-                                KPOne works out MTD when the pay profile has MTD
+                                KPJaya works out MTD when the pay profile has MTD
                                 details and the year's MTD schedule is checked. A
                                 figure saved here replaces it for this run; leave it
                                 empty to use the worked-out figure.

@@ -222,7 +222,7 @@ const bandTitle = computed(() => {
                         >
                             <span
                                 aria-hidden="true"
-                                class="flex size-7 flex-none items-center justify-center self-start rounded-[9px] text-[10.5px] font-bold"
+                                class="flex size-7 flex-none items-center justify-center self-start rounded-[9px] text-xs font-bold"
                                 :class="
                                     r.needsClinicalReview ? TONE.bad : TONE.mute
                                 "
@@ -377,7 +377,7 @@ const bandTitle = computed(() => {
                                     'You cannot change it once sent',
                                 ]"
                                 :key="c"
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                 >{{ c }}</span
                             >
                         </p>
@@ -421,7 +421,7 @@ const bandTitle = computed(() => {
                             data-test="incident-patient-warning"
                         >
                             Patient-care reports are flagged for clinical
-                            review, which happens outside KPOne. HR reads this
+                            review, which happens outside KPJaya. HR reads this
                             report: do not write the patient's name, IC number
                             or clinical details. Give the visit number only.
                         </p>

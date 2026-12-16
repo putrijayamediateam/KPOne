@@ -497,7 +497,7 @@ const pill = (on: boolean) =>
                         >
                         <span
                             v-if="r.warnings.length > 0"
-                            class="flex-none rounded-full bg-warning-wash px-[9px] py-0.5 text-[11.5px] font-semibold whitespace-nowrap text-warning"
+                            class="flex-none rounded-full bg-warning-wash px-[9px] py-0.5 text-xs font-semibold whitespace-nowrap text-warning"
                             >Check</span
                         >
                     </button>
@@ -526,7 +526,7 @@ const pill = (on: boolean) =>
                     >
                     <span class="flex flex-wrap items-center gap-2"
                         ><span
-                            class="flex-none rounded-full px-[9px] py-0.5 text-[11.5px] font-semibold whitespace-nowrap"
+                            class="flex-none rounded-full px-[9px] py-0.5 text-xs font-semibold whitespace-nowrap"
                             :class="
                                 r.status === 'approved'
                                     ? 'bg-success-wash text-success'
@@ -553,7 +553,7 @@ const pill = (on: boolean) =>
                     >
                         Approved leave
                     </h2>
-                    <span class="text-[12.5px] text-[#8a8a93]"
+                    <span class="text-[12.5px] text-muted-foreground"
                         >last 30 days and ahead</span
                     >
                 </div>
@@ -648,7 +648,7 @@ const pill = (on: boolean) =>
                     <div
                         class="flex-1 rounded-[14px] bg-[#f8f8fa] px-3 py-2.5 dark:bg-muted/60"
                     >
-                        <div class="text-[11.5px] text-muted-foreground">
+                        <div class="text-xs text-muted-foreground">
                             Balance now
                         </div>
                         <div class="text-[20px] font-semibold tabular-nums">
@@ -658,7 +658,7 @@ const pill = (on: boolean) =>
                     <div
                         class="flex-1 rounded-[14px] bg-primary/[0.08] px-3 py-2.5 dark:bg-primary/20"
                     >
-                        <div class="text-[11.5px] text-muted-foreground">
+                        <div class="text-xs text-muted-foreground">
                             Left after this
                         </div>
                         <div
@@ -727,7 +727,7 @@ const pill = (on: boolean) =>
                         {{ w }}
                     </li>
                 </ul>
-                <div class="text-xs text-[#8a8a93]">
+                <div class="text-xs text-muted-foreground">
                     Nobody decides their own leave. An HR Manager's leave goes
                     to the Director.
                 </div>
@@ -1213,7 +1213,7 @@ const pill = (on: boolean) =>
                             >
                                 <span
                                     v-if="row.cells[day.date]"
-                                    class="mx-px flex h-6 items-center justify-center rounded-md text-[11px] font-semibold"
+                                    class="mx-px flex h-6 items-center justify-center rounded-md text-xs font-semibold"
                                     :class="LEAVE_CELL[row.cells[day.date]]"
                                     :title="
                                         cellName(
@@ -1361,7 +1361,7 @@ const pill = (on: boolean) =>
                         </h3>
                         <p class="text-xs text-muted-foreground">
                             Add the types the clinic uses, or start from the
-                            KPOne defaults.
+                            KPJaya defaults.
                         </p>
                     </div>
                     <div class="flex flex-wrap gap-2">
@@ -1370,7 +1370,7 @@ const pill = (on: boolean) =>
                             class="min-h-11 sm:min-h-9"
                             data-test="use-defaults"
                             @click="openYear('defaults')"
-                            >Use KPOne defaults</Button
+                            >Use KPJaya defaults</Button
                         >
                         <Button
                             variant="outline"
@@ -1415,7 +1415,7 @@ const pill = (on: boolean) =>
                                     v-if="t.setByDefaults"
                                     variant="outline"
                                     class="ml-1"
-                                    >KPOne default</Badge
+                                    >KPJaya default</Badge
                                 >
                             </p>
                             <p class="text-xs text-muted-foreground">
@@ -1472,7 +1472,7 @@ const pill = (on: boolean) =>
                     class="mt-1 text-xs text-muted-foreground"
                     data-test="defaults-entitlement-label"
                 >
-                    Some figures here come from KPOne defaults:
+                    Some figures here come from KPJaya defaults:
                     {{ leave.settings.defaults.label }}
                 </p>
                 <ErrorState
@@ -1578,7 +1578,7 @@ const pill = (on: boolean) =>
                             {{ e.person }} · {{ typeName(e.leaveTypeId) }} ·
                             {{ e.days
                             }}<span v-if="e.setByDefaults">
-                                · KPOne default</span
+                                · KPJaya default</span
                             >
                         </li>
                     </ul>
@@ -1691,7 +1691,7 @@ const pill = (on: boolean) =>
                     }}
                 </h3>
                 <p class="text-xs text-muted-foreground">
-                    KPOne ships no holiday list. Add each one for this branch.
+                    KPJaya ships no holiday list. Add each one for this branch.
                 </p>
                 <InputError :message="errors.holiday" />
                 <p
@@ -1822,7 +1822,7 @@ const pill = (on: boolean) =>
                         >
                             {{
                                 entryForm.kind === 'opening'
-                                    ? 'Days left on the day the clinic starts using KPOne leave.'
+                                    ? 'Days left on the day the clinic starts using KPJaya leave.'
                                     : 'Use a minus sign to remove days, for example -1.'
                             }}
                         </p>
@@ -1963,7 +1963,7 @@ const pill = (on: boolean) =>
                                 class="text-lg font-bold whitespace-nowrap tabular-nums"
                                 >{{ applyTile.day }}</span
                             >
-                            <span class="text-[11px] whitespace-nowrap">{{
+                            <span class="text-xs whitespace-nowrap">{{
                                 applyTile.sub
                             }}</span>
                         </div>
@@ -1989,7 +1989,7 @@ const pill = (on: boolean) =>
                             </p>
                             <p class="mt-1 flex flex-wrap gap-1.5">
                                 <span
-                                    class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                    class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                     >Someone else approves your request</span
                                 >
                             </p>
@@ -2046,10 +2046,9 @@ const pill = (on: boolean) =>
                                     "
                                     >{{ t.name }}</span
                                 >
-                                <span
-                                    class="text-[11.5px] text-muted-foreground"
-                                    >{{ typeLeft(t) }}</span
-                                >
+                                <span class="text-xs text-muted-foreground">{{
+                                    typeLeft(t)
+                                }}</span>
                             </button>
                         </div>
                         <InputError :message="applyForm.errors.leave_type_id" />
@@ -2354,7 +2353,7 @@ const pill = (on: boolean) =>
                             class="mt-1 flex flex-wrap gap-1.5"
                         >
                             <span
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                 >Files are kept for
                                 {{ evidenceRow.evidence.retentionDays }} days
                                 after the leave</span
@@ -2417,7 +2416,7 @@ const pill = (on: boolean) =>
                                 <p class="truncate text-[13px] font-medium">
                                     {{ f.label }} · {{ f.size }}
                                 </p>
-                                <p class="text-[11.5px] text-muted-foreground">
+                                <p class="text-xs text-muted-foreground">
                                     Added by {{ f.addedBy }} on {{ f.addedOn
                                     }}<template v-if="f.onBehalf">
                                         (paper copy scanned by HR)</template
@@ -2558,7 +2557,7 @@ const pill = (on: boolean) =>
                                 <span
                                     v-for="c in typeChips"
                                     :key="c"
-                                    class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                    class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                     >{{ c }}</span
                                 >
                             </p>
@@ -2872,7 +2871,7 @@ const pill = (on: boolean) =>
                     <li>
                         Annual leave by completed months for someone who leaves
                         during the year (Employment Act section 60E(1A)) and, as
-                        KPOne's default, for someone who joins during it. It
+                        KPJaya's default, for someone who joins during it. It
                         uses the dates in the staff file when you press; press
                         again after a join or a leave to update them. Sick leave
                         is not pro-rated.

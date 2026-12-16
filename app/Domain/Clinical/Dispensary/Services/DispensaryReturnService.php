@@ -32,7 +32,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * DSP-7 medicine returns (owner decisions 2026-11-05, TEAM.md decision 20). Step 1: a CA or CA Supervisor at the
  * case's branch records what a patient brought back on one line of a completed case. Nothing moves in stock; the
- * return waits for a check by a different person (step 2). Money stays outside KPOne in v1.
+ * return waits for a check by a different person (step 2). Money stays outside KPJaya in v1.
  *
  * Step 2 (owner decision 21): in v1 only a CA Supervisor who did not record the return checks it, on the case page,
  * once: Dispose (no stock change), Quarantine (credits a patient returns location through STK-11) or Refuse (a fixed

@@ -15,7 +15,7 @@ import { request } from '@/routes/password';
 defineOptions({
     layout: {
         title: 'Sign in',
-        description: 'Use your KPOne staff account.',
+        description: 'Use your KPJaya staff account.',
     },
 });
 
@@ -129,7 +129,7 @@ const googleError = computed(
         class="flex h-11 w-full cursor-pointer items-center justify-center gap-3 rounded-full bg-muted text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >
         <span
-            class="grid size-5 place-items-center rounded-full bg-[conic-gradient(from_-45deg,#4285f4_0_25%,#34a853_0_50%,#fbbc05_0_75%,#ea4335_0)] text-[9px] font-bold text-white"
+            class="grid size-5 place-items-center rounded-full bg-[conic-gradient(from_-45deg,#4285f4_0_25%,#34a853_0_50%,#fbbc05_0_75%,#ea4335_0)] text-xs font-bold text-white"
             >G</span
         >
         Continue with Google
@@ -145,6 +145,6 @@ const googleError = computed(
         </p>
     </div>
     <p class="text-center text-[12.5px] leading-5 text-muted-foreground">
-        KPOne access is limited to authorised Klinik Putrijaya staff.
+        KPJaya access is limited to authorised Klinik Putrijaya staff.
     </p>
 </template>

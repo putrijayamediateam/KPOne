@@ -5,6 +5,7 @@ import { computed, nextTick, reactive, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import ReceiptPhotoLinks from '@/components/inventory/ReceiptPhotoLinks.vue';
+import SupplierClaims from '@/components/inventory/SupplierClaims.vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
 import { Input } from '@/components/ui/input';
@@ -14,6 +15,8 @@ import { CompactPagination } from '@/components/ui/pagination';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
+import type { Claim } from '@/lib/supplier-claims';
+import { claimStatusLabel } from '@/lib/supplier-claims';
 import { trimQuantity } from '@/lib/supplier-terms';
 
 type OrderLine = {
@@ -23,6 +26,8 @@ type OrderLine = {
     stockUnit: string;
     orderedQuantity: string;
     receivedQuantity: string;
+    // STK-72: the quantity on the delivery orders; null when a receipt did not record it.
+    deliveryNoteQuantity: string | null;
     // STK-65a: this supplier's own name for the item on its invoices.
     supplierInvoiceName: string | null;
 };
@@ -34,6 +39,7 @@ type Order = {
     lines: OrderLine[];
 };
 type InvoiceLine = {
+    lineId: number;
     item: string;
     sku: string;
     stockUnit: string;
@@ -47,6 +53,7 @@ type InvoiceLine = {
     orderedQuantity: string;
     receivedQuantity: string;
     invoicedQuantity: string;
+    deliveryNoteQuantity: string | null;
     invoicedSen?: number;
     expectedSen?: number | null;
     priceBasis?: 'receipt' | 'estimate' | 'none';
@@ -92,6 +99,8 @@ type Invoice = {
     // STK-64: the live hold while a claim with the supplier is open, and released holds.
     hold: (HoldLine & { publicId: string; lockVersion: number }) | null;
     holdHistory: (HoldLine & { releasedOn: string; releasedBy: string })[];
+    // STK-74: supplier claims on this bill, newest first.
+    claims: Claim[];
 };
 type HoldReason =
     | 'short_delivery'
@@ -123,6 +132,10 @@ const props = defineProps<{
         can: { record: boolean; approve: boolean; view: boolean };
         canPay: boolean;
         canHold: boolean;
+        // STK-74: Finance opens and follows claims; the filter shows bills with a claim not closed.
+        canClaim: boolean;
+        claimsOnly: boolean;
+        claimCount: number;
         // CSV downloads, first batch (owner, 15 Dec 2026): Finance Officer and Account Assistant.
         canDownload?: boolean;
         invoices: {
@@ -238,10 +251,20 @@ const pick = (invoice: Invoice) => {
 const lineGrid =
     'grid grid-cols-[minmax(0,1.25fr)_minmax(0,0.9fr)_minmax(0,1.05fr)_minmax(0,1.6fr)] gap-x-3';
 
-const visit = (tab: Tab, pageNumber = 1, pay: PayFilter = 'all') =>
+const visit = (
+    tab: Tab,
+    pageNumber = 1,
+    pay: PayFilter = 'all',
+    claims = false,
+) =>
     router.get(
         '/inventory/supplier-invoices',
-        { tab, page: pageNumber, pay: pay === 'all' ? undefined : pay },
+        {
+            tab,
+            page: pageNumber,
+            pay: pay === 'all' ? undefined : pay,
+            claims: claims ? '1' : undefined,
+        },
         { preserveScroll: true, preserveState: true },
     );
 
@@ -252,6 +275,8 @@ const payFilters: { value: PayFilter; label: string }[] = [
     { value: 'overdue', label: 'Overdue' },
     { value: 'paid', label: 'Paid' },
 ];
+const liveClaim = (invoice: Invoice) =>
+    invoice.claims.find((claim) => claim.status !== 'closed') ?? null;
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 /** The Due line in words, with its tone: never colour alone, and no money. */
 const dueWords = (
@@ -856,6 +881,17 @@ const decisionError = computed(() =>
                         Overdue = unpaid and past the due date.
                     </p>
                 </div>
+                <!-- STK-74: bills with a supplier claim not yet closed. -->
+                <Button
+                    type="button"
+                    variant="outline"
+                    class="mt-2 min-h-11 rounded-full lg:min-h-9"
+                    :class="invoices.claimsOnly ? 'bg-card font-semibold' : ''"
+                    :aria-pressed="invoices.claimsOnly"
+                    data-testid="claims-filter"
+                    @click="visit(invoices.tab, 1, 'all', !invoices.claimsOnly)"
+                    >Open claims {{ invoices.claimCount }}</Button
+                >
             </div>
             <p
                 v-if="invoices.can.view && !invoices.showAmounts"
@@ -883,12 +919,12 @@ const decisionError = computed(() =>
                 >
                     <p>
                         Record the supplier's invoice against its purchase
-                        order. KPOne compares each line with what was ordered,
+                        order. KPJaya compares each line with what was ordered,
                         what was received and what it cost (three-way match).
                         Any difference waits for a Finance Officer who did not
-                        record it. <strong>KPOne pays nothing:</strong> a
+                        record it. <strong>KPJaya pays nothing:</strong> a
                         matched or accepted invoice is ready to pay outside
-                        KPOne.
+                        KPJaya.
                     </p>
                     <p>
                         Supplier invoices are recorded by an Account Assistant
@@ -984,6 +1020,16 @@ const decisionError = computed(() =>
                                 :tone="dueWords(invoice)?.tone"
                                 dot
                             />
+                            <StatusBadge
+                                v-if="liveClaim(invoice)"
+                                status="claim"
+                                :label="
+                                    claimStatusLabel[liveClaim(invoice)!.status]
+                                "
+                                tone="warning"
+                                dot
+                                data-testid="claim-chip"
+                            />
                         </span>
                     </span>
                 </button>
@@ -992,7 +1038,15 @@ const decisionError = computed(() =>
                     :current-page="invoices.invoices.page"
                     :last-page="invoices.invoices.lastPage"
                     :total="invoices.invoices.total"
-                    @change="(n) => visit(invoices.tab, n, invoices.pay)"
+                    @change="
+                        (n) =>
+                            visit(
+                                invoices.tab,
+                                n,
+                                invoices.pay,
+                                invoices.claimsOnly,
+                            )
+                    "
                 />
             </aside>
 
@@ -1166,7 +1220,20 @@ const decisionError = computed(() =>
                                                 line.orderedQuantity,
                                                 line.stockUnit,
                                             )
-                                        }}</span
+                                        }}<template
+                                            v-if="
+                                                line.deliveryNoteQuantity !==
+                                                null
+                                            "
+                                        >
+                                            · On the DO
+                                            {{
+                                                quantity(
+                                                    line.deliveryNoteQuantity,
+                                                    line.stockUnit,
+                                                )
+                                            }}</template
+                                        ></span
                                     >
                                 </p>
                                 <label
@@ -1315,9 +1382,9 @@ const decisionError = computed(() =>
                                 <template v-if="!current.recordedByYou">
                                     <p class="text-[12.5px]">
                                         A difference is waiting. Accept it
-                                        (ready to pay outside KPOne) or send the
-                                        invoice back to the supplier. Stock does
-                                        not change either way.
+                                        (ready to pay outside KPJaya) or send
+                                        the invoice back to the supplier. Stock
+                                        does not change either way.
                                     </p>
                                     <div class="flex flex-wrap gap-2">
                                         <Button
@@ -1402,6 +1469,13 @@ const decisionError = computed(() =>
                             </p>
                             <p class="text-[13px] tabular-nums">
                                 Ordered {{ trimQuantity(line.orderedQuantity) }}
+                                <template
+                                    v-if="line.deliveryNoteQuantity !== null"
+                                    >· On the DO
+                                    {{
+                                        trimQuantity(line.deliveryNoteQuantity)
+                                    }}
+                                </template>
                                 · Received
                                 {{ trimQuantity(line.receivedQuantity) }} ·
                                 Invoiced
@@ -1485,6 +1559,20 @@ const decisionError = computed(() =>
                                         >
                                         {{
                                             trimQuantity(line.orderedQuantity)
+                                        }}</span
+                                    >
+                                    <span
+                                        class="block"
+                                        data-testid="line-delivery-note"
+                                        ><span class="text-muted-foreground"
+                                            >On the DO</span
+                                        >
+                                        {{
+                                            line.deliveryNoteQuantity === null
+                                                ? 'Not recorded'
+                                                : trimQuantity(
+                                                      line.deliveryNoteQuantity,
+                                                  )
                                         }}</span
                                     >
                                     <span class="block"
@@ -1588,7 +1676,7 @@ const decisionError = computed(() =>
                             ></template
                         >
                     </p>
-                    <!-- STK-49: paid in Bukku. KPOne pays nothing; Finance records that it was paid there. -->
+                    <!-- STK-49: paid in Bukku. KPJaya pays nothing; Finance records that it was paid there. -->
                     <div
                         v-if="current.due.state !== 'not_payable'"
                         class="mt-2 flex flex-col gap-2 rounded-xl bg-muted/50 p-3"
@@ -1607,7 +1695,7 @@ const decisionError = computed(() =>
                             <button
                                 v-if="invoices.canPay"
                                 type="button"
-                                class="min-h-11 self-start text-[13px] text-link underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                                class="inline-flex min-h-11 items-center justify-center self-start rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
                                 data-testid="undo-paid"
                                 @click="openUndo(current)"
                             >
@@ -1691,6 +1779,25 @@ const decisionError = computed(() =>
                             </li>
                         </ul>
                     </div>
+                    <SupplierClaims
+                        :bill="current"
+                        :holdable="
+                            invoices.canHold &&
+                            !current.hold &&
+                            ['due', 'overdue', 'not_set'].includes(
+                                current.due.state,
+                            )
+                        "
+                        :can-claim="invoices.canClaim"
+                        :show-amounts="invoices.showAmounts"
+                        :expected-branch-id="invoices.expectedBranchId"
+                        :today="invoices.today"
+                        :back="{
+                            tab: invoices.tab,
+                            pay: invoices.pay,
+                            claims: invoices.claimsOnly ? '1' : undefined,
+                        }"
+                    />
                 </template>
                 <p v-else class="text-muted-foreground">
                     No invoice is selected.
@@ -1703,7 +1810,7 @@ const decisionError = computed(() =>
             :title="`${decision.kind === 'accepted' ? 'Accept' : 'Reject'} invoice ${decision.invoice?.number ?? ''}?`"
             :description="
                 decision.kind === 'accepted'
-                    ? 'The difference is accepted and the invoice is ready to pay outside KPOne. Stock does not change. This cannot be undone.'
+                    ? 'The difference is accepted and the invoice is ready to pay outside KPJaya. Stock does not change. This cannot be undone.'
                     : 'The invoice goes back to the supplier. A corrected copy can be recorded under the same number. Stock does not change.'
             "
             :confirm-label="
@@ -1807,7 +1914,7 @@ const decisionError = computed(() =>
         <OperationalConfirmDialog
             :open="paying.invoice !== null"
             :title="`Record invoice ${paying.invoice?.number ?? ''} as paid?`"
-            description="This only records that you paid it in Bukku. KPOne does not pay or send anything."
+            description="This only records that you paid it in Bukku. KPJaya does not pay or send anything."
             confirm-label="Record as paid"
             :processing="busy"
             :error="payingError"
@@ -1922,7 +2029,7 @@ const decisionError = computed(() =>
         <OperationalConfirmDialog
             :open="holding.invoice !== null"
             :title="`Hold invoice ${holding.invoice?.number ?? ''}?`"
-            description="The bill leaves the unpaid and overdue lists and cannot be marked paid until you release the hold. KPOne sends nothing to the supplier."
+            description="The bill leaves the unpaid and overdue lists and cannot be marked paid until you release the hold. KPJaya sends nothing to the supplier."
             confirm-label="Hold the bill"
             :processing="busy"
             :error="holdError"

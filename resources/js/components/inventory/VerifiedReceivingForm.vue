@@ -41,6 +41,8 @@ const form = useForm({
         included: true,
         line_public_id: line.publicId,
         physical_quantity: '',
+        // STK-72: the quantity printed on the delivery order; blank when the paper has none.
+        delivery_note_quantity: '',
         short_delivery: false,
         lots: [lot()],
     })),
@@ -98,6 +100,9 @@ const submit = (review: boolean) => {
 
                 return {
                     ...line,
+                    delivery_note_quantity:
+                        String(line.delivery_note_quantity ?? '').trim() ||
+                        null,
                     lots: line.lots.map(({ cost_total_rm, ...lot }) => ({
                         ...lot,
                         // A rejected lot never enters stock, so it carries no cost.
@@ -304,6 +309,14 @@ watch(
                 >
                 <template v-if="line.included">
                     <label class="grid min-w-0 gap-1 text-xs font-medium"
+                        >On the delivery order ({{
+                            row.lines[index].stockUnit
+                        }}, optional)<input
+                            v-model="line.delivery_note_quantity"
+                            inputmode="decimal"
+                            :class="field"
+                    /></label>
+                    <label class="grid min-w-0 gap-1 text-xs font-medium"
                         >Physical quantity counted ({{
                             row.lines[index].stockUnit
                         }})<input
@@ -335,7 +348,7 @@ watch(
                             <button
                                 v-if="line.lots.length > 1"
                                 type="button"
-                                class="inline-flex min-h-11 items-center px-2 text-[12.5px] font-medium text-destructive hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                                class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap text-destructive hover:bg-destructive/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
                                 @click="line.lots.splice(number, 1)"
                             >
                                 Remove lot

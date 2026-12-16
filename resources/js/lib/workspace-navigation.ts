@@ -146,7 +146,7 @@ const destinations: Record<
         key: 'paymentReconciliations',
         label: 'Card Terminal Reconciliation',
         description:
-            'Compare the terminal closing summary with recorded KPOne payments.',
+            'Compare the terminal closing summary with recorded KPJaya payments.',
         href: '/payment-reconciliations',
         icon: 'file',
     },

@@ -461,7 +461,7 @@ const areaClass =
                                                 'bm',
                                             ] as const"
                                             :key="lang"
-                                            class="rounded-full px-2 py-0.5 text-[11.5px] font-medium"
+                                            class="rounded-full px-2 py-0.5 text-xs font-medium"
                                             :class="
                                                 item.languages?.[lang].complete
                                                     ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
@@ -570,7 +570,7 @@ const areaClass =
                             not include patient data, personal testimonials
                             naming patients or medical claims such as guaranteed
                             cures. Price text is manual and is not verified or
-                            filled by KPOne.
+                            filled by KPJaya.
                         </p>
                     </details>
                 </aside>
@@ -622,7 +622,7 @@ const areaClass =
                                         testimonials naming patients or medical
                                         claims such as guaranteed cures. Price
                                         text is manual and is not verified or
-                                        filled by KPOne.
+                                        filled by KPJaya.
                                     </p>
                                 </details>
                             </div>
@@ -828,7 +828,7 @@ const areaClass =
                                             ).value
                                         "
                                     /><span
-                                        class="mt-1 block text-right text-[11.5px] text-muted-foreground"
+                                        class="mt-1 block text-right text-xs text-muted-foreground"
                                         >{{
                                             String(form.content[key] ?? '')
                                                 .length
@@ -1176,7 +1176,7 @@ const areaClass =
                                             ).value
                                         "
                                     /><span
-                                        class="mt-1 block text-right text-[11.5px] text-muted-foreground"
+                                        class="mt-1 block text-right text-xs text-muted-foreground"
                                         >{{
                                             String(form.content[key] ?? '')
                                                 .length

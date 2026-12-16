@@ -644,14 +644,14 @@ watch(
                         delivery. A Finance Officer or Director who did not
                         request it approves or rejects it. Stock leaves this
                         branch only when the approved return is dispatched, and
-                        a credit note is recorded as a reference only: KPOne
+                        a credit note is recorded as a reference only: KPJaya
                         moves no money and restocks nothing automatically.
                     </p>
                     <p>
                         After dispatch, a Finance Officer or Director records
                         the supplier's credit-note reference and, if wanted, its
                         RM amount. It is a reference only: no payment or refund
-                        happens in KPOne.
+                        happens in KPJaya.
                     </p>
                 </div>
             </div>
@@ -819,7 +819,7 @@ watch(
                                     class="flex flex-wrap items-baseline gap-x-1.5 text-[13px] font-medium"
                                     >{{ step.label }}
                                     <span
-                                        class="text-[11px] font-semibold"
+                                        class="text-xs font-semibold"
                                         :class="
                                             step.status === 'Done'
                                                 ? 'text-success'

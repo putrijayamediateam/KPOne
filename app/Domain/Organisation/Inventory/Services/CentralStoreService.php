@@ -147,8 +147,8 @@ final class CentralStoreService
     }
 
     /**
-     * The in-KPOne reminder: on the request day and the day before, for someone who may send a stock request to the store
-     * from their active branch, while that branch has not sent this week's store request. Nothing is sent outside KPOne.
+     * The in-KPJaya reminder: on the request day and the day before, for someone who may send a stock request to the store
+     * from their active branch, while that branch has not sent this week's store request. Nothing is sent outside KPJaya.
      *
      * @return array{message: string, href: string}|null
      */
@@ -316,7 +316,8 @@ final class CentralStoreService
         $rate = $this->branchUse($organisationId, $dateBranch->timezone, array_keys($skus));
         foreach ($skus as $id => $sku) {
             $used = $rate[$id] ?? 0;
-            // Weeks = usable ÷ (30-day use ÷ 30 × 7). Null when nothing was used: "No use in 30 days".
+            // Weeks = usable ÷ (use over the look-back ÷ its days × 7). Null when nothing was used: "No use in 90 days".
+            // `used30` keeps its name for the page; it is the use over LOOK_BACK_DAYS (90 days since 16 Dec 2026).
             $weeks = $used > 0 ? $sku['usable'] * ReorderSuggestionService::LOOK_BACK_DAYS / ($used * 7) : null;
             $skus[$id] = [
                 ...$sku,

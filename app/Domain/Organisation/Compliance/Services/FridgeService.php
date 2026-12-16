@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * HR-11b vaccine fridge log (docs/teams/hr/HR-11-DESIGN.md section 6). The clinic enters its own fridges and allowed
- * range; KPOne ships none. A reading is append-only, in whole tenths of a degree, with the server's time, and keeps the
+ * range; KPJaya ships none. A reading is append-only, in whole tenths of a degree, with the server's time, and keeps the
  * range that applied when it was taken. An out-of-range reading shows as an alert until a review (what was done) is
  * recorded; the reviewer may be the person who took the reading. A wrong reading is marked entered in error, never
  * changed. A record of what a person typed, not a certification. Audit holds ids and codes only: never a temperature

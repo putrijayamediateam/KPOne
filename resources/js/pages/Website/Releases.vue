@@ -323,7 +323,7 @@ onUnmounted(remove);
                                     <p class="mt-2 max-w-prose">
                                         A structured preview only. Approval
                                         covers these exact frozen contents, not
-                                        future edits. KPOne does not verify
+                                        future edits. KPJaya does not verify
                                         medical wording, consent, rights or
                                         display-approval references.
                                     </p>
@@ -453,7 +453,7 @@ onUnmounted(remove);
                                     group.name
                                 }}</span>
                                 <span
-                                    class="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11.5px] text-muted-foreground"
+                                    class="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground"
                                     >{{ typeName(group.type) }}</span
                                 >
                             </summary>
@@ -604,7 +604,7 @@ onUnmounted(remove);
                                 rows="3"
                                 :class="fieldClass"
                             /><span
-                                class="mt-1 block text-right text-[11.5px] text-muted-foreground tabular-nums"
+                                class="mt-1 block text-right text-xs text-muted-foreground tabular-nums"
                                 >{{ form.reason.length }}/300</span
                             ></label
                         ><Button

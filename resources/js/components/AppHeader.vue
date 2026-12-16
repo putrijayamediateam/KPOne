@@ -268,7 +268,7 @@ const rightNavItems: NavItem[] = [
                                 <span
                                     v-if="approvalCount > 0"
                                     data-test="approvals-pill"
-                                    class="absolute -top-1.5 -right-2.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#be185d] px-1 text-[11px] leading-none font-semibold text-white ring-2 ring-background"
+                                    class="absolute -top-1.5 -right-2.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#be185d] px-1 text-xs leading-none font-semibold text-white ring-2 ring-background"
                                     aria-hidden="true"
                                     >{{
                                         approvalCount > 99

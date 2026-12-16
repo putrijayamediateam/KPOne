@@ -47,7 +47,7 @@ const place = computed(() =>
                 Your settings
             </h2>
             <p class="text-[13px] text-muted-foreground">
-                Your own sign-in details and how KPOne looks for you.
+                Your own sign-in details and how KPJaya looks for you.
             </p>
         </header>
 

@@ -108,7 +108,7 @@ const pill = (on: boolean) =>
                         <span
                             v-for="c in profileChips"
                             :key="c"
-                            class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                            class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                             >{{ c }}</span
                         >
                     </p>
@@ -308,7 +308,7 @@ const pill = (on: boolean) =>
                                     :invalid="!!errors.mtd_category"
                                 />
                                 <p class="text-xs text-muted-foreground">
-                                    With a category, KPOne works MTD out on
+                                    With a category, KPJaya works MTD out on
                                     monthly runs once the year's MTD schedule is
                                     checked.
                                 </p>

@@ -16,6 +16,7 @@ import {
     sameQuantity,
     usablePackConversion,
 } from '@/lib/dispensary-packs';
+import { quantityProblem } from '@/lib/quantity-check';
 
 defineOptions({ inheritAttrs: false });
 
@@ -37,6 +38,15 @@ const usable = computed(() =>
 );
 const inPacks = computed(() => usable.value !== null && mode.value === 'packs');
 const parsed = computed(() => parsePacks(packs.value));
+// UI-P0-3 (audit S-02): the same rule the server applies to a dispensed quantity.
+const baseError = computed(() =>
+    inPacks.value
+        ? ''
+        : quantityProblem(
+              quantity.value,
+              'Enter a quantity above zero, or remove the medicine from the list.',
+          ),
+);
 const packsError = computed(() =>
     inPacks.value && packs.value.trim() !== '' && parsed.value === null
         ? `Whole ${packChoiceLabel(usable.value!.packUnit).toLowerCase()} only, 1 to ${MAX_PACKS}.`
@@ -125,7 +135,18 @@ const typePacks = (text: string) => {
                 v-model="quantity"
                 :class="inputClass"
                 inputmode="decimal"
+                :aria-invalid="baseError !== '' || undefined"
+                :aria-describedby="baseError ? `base-error-${id}` : undefined"
         /></label>
+        <p
+            v-if="baseError"
+            :id="`base-error-${id}`"
+            class="text-destructive"
+            role="alert"
+            data-testid="quantity-error"
+        >
+            {{ baseError }}
+        </p>
         <p
             v-if="usable"
             :id="`pack-line-${id}`"

@@ -41,6 +41,12 @@ This note adds rules beside them; the owner's approval on 15 Dec 2026 authorises
    (the hub's library and comparison).
 4. **The Panel's own code** beside each medicine line on the claim page, so typing into the Panel portal is faster.
 
+   As built in PNL-MED-4: `PanelMedicineCodes` reads the code at page load. A claim line keeps our charge code, which
+   names our catalogue medicine; the PNL-MED-2 match gives the Panel line, and the Panel's list in force on the visit
+   date gives its code. When several matched lines carry different codes, all are shown, separated by " / ". A line with
+   no match, or a visit date before any approved list, shows no code. Nothing is stored on the claim, and the claim pack
+   is unchanged.
+
 ## 2. Warnings for a Panel visit (never a block)
 
 One domain service checks a Panel visit's medicines against that Panel's list in force on the visit date. Same rule as
@@ -62,6 +68,15 @@ Where it shows:
 
 The warning names the Panel and the rule only. It stores nothing on the visit; the claim flow is unchanged.
 
+As built in PNL-MED-3: one service, `PanelMedicineWarnings`, checks the medicines against the Panel's approved list in
+force on the visit's registration date (branch time), through the PNL-MED-2 matches. A medicine with no matched line on
+that list reads as "not on the list". Lines tied to diagnoses (AIA) apply only when the visit has a matching diagnosis
+(code or name). The quantity limit is the smallest ordinary, non-chronic or maximum quantity; the price and per-claim
+limits compare our Panel price, the same choice billing makes. Following PNL-26b, the doctor never sees an item price,
+so on the treatment plan the price and per-claim warnings name the rule without amounts; Dispensary shows amounts to
+those who may see bill lines, and the draft bill always does. The doctor's plan and Dispensary check as quantities are
+typed (POST endpoints, nothing saved, no audit row); the draft bill carries the warnings in its page data.
+
 ## 3. Data (Panel team migrations)
 
 As built in PNL-MED-1 (migration `2026_12_15_300100`):
@@ -76,8 +91,20 @@ As built in PNL-MED-1 (migration `2026_12_15_300100`):
   diagnosis code (AIA's by-diagnosis sheets keep the diagnosis on the line, so no separate diagnoses table), price
   limit per unit (sen), maximum quantity, the four PMCare quantity limits, amount limit per claim (sen), a supplement
   flag, and the other columns as read-only JSON for display.
-- Comes in PNL-MED-2: `panel_medicine_matches`, Panel code to catalogue medicine, kept across months, audited. Lines
-  that are not medicines (dressings, devices) are kept in slice 1 and marked there (owner, 15 Dec 2026).
+- As built in PNL-MED-2: `panel_medicine_matches`, one row per Panel and line key, kept across months. The key is the
+  Panel's own code, or the line's name and strength in lower case when the sheet has no code (AIA by diagnosis). A row
+  is either `medicine` (with our catalogue medicine) or `not_medicine` (dressings, devices: owner, 15 Dec 2026, "Keep,
+  mark in slice 2"); a PostgreSQL check keeps the two consistent. A match may be changed (lock_version, audited with ids
+  and the previous choice, never names) but never deleted. Saving the same choice again changes nothing, which is the
+  retry guard. Suggestions are up to three active catalogue medicines whose name holds the first word of the line's
+  generic or product name, the same strength first; a person always confirms. The Match page (from a list's page) has
+  To match, Matched and Not medicines tabs; the lookup (`/panel-medicines`, a Panel claims tab) shows, for our
+  medicines matching the words typed, each Panel's lines and limits from its list in force today, then Panel lines
+  with those words that nobody has matched yet.
+  Design (owner pick C for both, 16 Dec 2026, chosen on the real pages): the Match page has two panes (the Panel's
+  lines on the left, the open line's suggestions, search and Not a medicine on the right; the next line opens after a
+  save) with the dark progress island; the lookup is one table per medicine (Panel, Panel's line, price limit,
+  ordinary quantity, per-claim limit) under a blue summary band, with a row for each Panel with no matched line.
 
 Every save: permission and branch checks, `DB::transaction`, row locks, `lock_version`, an idempotency key on upload and
 approve, and an audit record without file contents. PostgreSQL guards keep approved lists append-only.
@@ -103,6 +130,13 @@ sheet of the Panel's file as CSV, as for the PNL-7 statement helper and the IMP 
 Once the rules are in, the Medicine sales page can show, per medicine, sales split Self-pay and Panel, and flag medicines
 whose **cost is above a Panel's price limit** (the clinic loses money on each Panel claim). This waits until the
 inventory session's Cost and margin and Self pay vs panel work has merged, to avoid working on the same pages.
+
+As built in PNL-MED-5: each medicine on Medicine sales carries its Self-pay and Panel sales and its cost a unit (only
+when its cost is complete and every unit dispensed is one stock unit). `PanelMedicineLimits` reads each Panel's
+approved list in force at the end of the chosen month (today for the current month) through the PNL-MED-2 matches,
+taking the lowest limit when several matched lines carry one. A medicine whose cost a unit is above a Panel's limit is
+listed under "Cost above a Panel's limit", largest gap first, up to 25. The Panel's limit is compared with our cost a
+stock unit, so a Panel line priced per pack or bottle would need its unit checked. Read only; no new permission.
 
 ## 7. Slices (each its own branch and PR)
 

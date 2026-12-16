@@ -60,7 +60,7 @@ const draft = ref(clone(props.filters));
 const applied = ref(clone(props.filters));
 const data = ref<Result | null>(null);
 // DD-23: right-align columns that hold only numbers, so money and counts line up, and show
-// dates in the usual KPOne form. Computed once per result, not per render.
+// dates in the usual KPJaya form. Computed once per result, not per render.
 const numeric = computed(() =>
     data.value ? numericColumns(data.value.rows, data.value.columns) : [],
 );
@@ -270,7 +270,7 @@ const GROUPS: Record<string, Group[]> = {
         {
             head: 'Patient',
             kind: 'id',
-            cols: [['Patient name (current)'], ['KPOne patient number']],
+            cols: [['Patient name (current)'], ['KPJaya patient number']],
         },
         {
             head: 'Visit / Invoice',
@@ -457,7 +457,7 @@ const groupTotal = (name: string): string => {
 
     return at < 0 ? '' : (totalCells.value?.[at] ?? '');
 };
-// Static wording from what KPOne already documents for these reports (no server change).
+// Static wording from what KPJaya already documents for these reports (no server change).
 const PRIVACY_RULES = [
     'No identity-document number is shown.',
     'Each page and each download is recorded before rows show.',
@@ -941,13 +941,13 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                                     <th
                                         colspan="4"
                                         scope="colgroup"
-                                        class="border-b px-2 pb-1 text-center text-[11.5px] font-semibold whitespace-nowrap text-muted-foreground"
+                                        class="border-b px-2 pb-1 text-center text-xs font-semibold whitespace-nowrap text-muted-foreground"
                                     >
                                         {{ activeMode.title }} by age (RM)
                                     </th>
                                 </tr>
                                 <tr
-                                    class="text-[11.5px] font-semibold tracking-[0.03em] text-muted-foreground"
+                                    class="text-xs font-semibold tracking-[0.03em] text-muted-foreground"
                                 >
                                     <th
                                         scope="col"
@@ -1441,7 +1441,7 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                         ></div>
                     </div>
                 </div>
-                <span class="text-[11.5px] text-muted-foreground"
+                <span class="text-xs text-muted-foreground"
                     >Darker means older. Each group also says its days in
                     words.</span
                 >

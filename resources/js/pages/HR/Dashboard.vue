@@ -50,7 +50,7 @@ const TINT = [
     'bg-[#fde7ef] dark:bg-brand/20 text-brand',
 ];
 const chip =
-    'flex-none whitespace-nowrap rounded-full px-[9px] py-0.5 text-[11.5px] font-semibold';
+    'flex-none whitespace-nowrap rounded-full px-[9px] py-0.5 text-xs font-semibold';
 const card =
     'rounded-[24px] bg-card p-[18px] shadow-card dark:ring-1 dark:ring-white/5';
 // Chips on the blue card: readable on its gradient in light and dark.
@@ -347,13 +347,13 @@ const attention = computed(() => {
                                 <span
                                     v-for="(p, i) in clockedPeople.slice(0, 5)"
                                     :key="`${p.name}-${i}`"
-                                    class="-ml-2 flex size-8 items-center justify-center rounded-full border-2 border-[#0a6fe0] bg-white text-[11.5px] font-semibold text-[#0062cc] dark:border-[#073a78]"
+                                    class="-ml-2 flex size-8 items-center justify-center rounded-full border-2 border-[#0a6fe0] bg-white text-xs font-semibold text-[#0062cc] dark:border-[#073a78]"
                                     :title="p.name"
                                     >{{ initials(p.name) }}</span
                                 >
                                 <span
                                     v-if="clockedPeople.length > 5"
-                                    class="-ml-2 flex size-8 items-center justify-center rounded-full border-2 border-[#0a6fe0] bg-white/25 text-[11.5px] font-semibold dark:border-[#073a78]"
+                                    class="-ml-2 flex size-8 items-center justify-center rounded-full border-2 border-[#0a6fe0] bg-white/25 text-xs font-semibold dark:border-[#073a78]"
                                     >+{{ clockedPeople.length - 5 }}</span
                                 >
                             </div>
@@ -857,7 +857,7 @@ const attention = computed(() => {
                             Staff cost · {{ monthLabel }}
                         </h2>
                         <span
-                            class="rounded-full bg-warning-wash px-[9px] py-0.5 text-[11.5px] font-semibold text-warning"
+                            class="rounded-full bg-warning-wash px-[9px] py-0.5 text-xs font-semibold text-warning"
                             data-test="staff-cost-estimate"
                             >Estimate</span
                         >
@@ -903,7 +903,7 @@ const attention = computed(() => {
                             class="flex min-h-9 items-center justify-between gap-3 border-b border-border/60 text-[13px]"
                         >
                             <span class="text-muted-foreground"
-                                >People paid through KPOne</span
+                                >People paid through KPJaya</span
                             ><span class="text-right font-medium">{{
                                 dashboard.staffCost.people
                             }}</span>
@@ -987,7 +987,7 @@ const attention = computed(() => {
                     <span class="text-xs text-muted-foreground"
                         >One clinic-wide figure. Not split by person or branch.
                         The Director's and HR Manager's own pay and locums are
-                        paid outside KPOne, so they are not in it.</span
+                        paid outside KPJaya, so they are not in it.</span
                     >
                 </section>
 
@@ -1095,7 +1095,7 @@ const attention = computed(() => {
                             class="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 px-1 py-1.5"
                         >
                             <span
-                                class="flex size-8 flex-none items-center justify-center rounded-full text-[11.5px] font-semibold"
+                                class="flex size-8 flex-none items-center justify-center rounded-full text-xs font-semibold"
                                 :class="TINT[n.tint % 5]"
                                 >{{ n.initials }}</span
                             >

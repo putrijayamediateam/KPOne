@@ -65,8 +65,10 @@ final class ReceivingPayload
             if ($sum !== $physical) {
                 $this->refuse('Accepted, quarantined and rejected lot quantities must equal the physical quantity entered.');
             }
-            Validator::make($line, ['short_delivery' => ['sometimes', 'boolean']])->validate();
-            $lines[] = ['line_public_id' => $line['line_public_id'], 'physical_quantity' => StockUnitQuantity::format($physical), 'short_delivery' => (bool) ($line['short_delivery'] ?? false), 'lots' => $lots];
+            Validator::make($line, ['short_delivery' => ['sometimes', 'boolean'], 'delivery_note_quantity' => ['nullable', 'regex:/^\d{1,12}(?:\.\d{1,3})?$/']])->validate();
+            $lines[] = ['line_public_id' => $line['line_public_id'], 'physical_quantity' => StockUnitQuantity::format($physical), 'short_delivery' => (bool) ($line['short_delivery'] ?? false), 'lots' => $lots,
+                // STK-72: the quantity on the delivery order, added only when given so earlier receipts keep their hash.
+                ...(isset($line['delivery_note_quantity']) && $line['delivery_note_quantity'] !== '' ? ['delivery_note_quantity' => StockUnitQuantity::format(StockUnitQuantity::scaled((string) $line['delivery_note_quantity'], true))] : [])];
         }
         $reference = Validator::make($input, ['delivery_reference' => ['required', 'string', 'max:120', 'regex:/^[^\p{C}\p{Zl}\p{Zp}<>]+$/u']])->validate()['delivery_reference'];
         $reference = trim($reference);

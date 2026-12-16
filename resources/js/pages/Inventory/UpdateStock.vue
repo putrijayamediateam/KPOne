@@ -160,7 +160,14 @@ function go(): void {
     const text = props.medicine?.code ?? props.q.trim();
     const query = new URLSearchParams({ from: 'update-stock' });
 
-    if (text !== '') {
+    // Treatment usage reads `q` as a filter on past entries; its record view searches stock with `stock_q`.
+    if (choice.href === '/inventory/treatment-usage') {
+        query.set('view', 'stock');
+
+        if (text !== '') {
+            query.set('stock_q', text);
+        }
+    } else if (text !== '') {
         query.set('q', text);
     }
 

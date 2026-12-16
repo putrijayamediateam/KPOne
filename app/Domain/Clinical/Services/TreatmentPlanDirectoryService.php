@@ -11,6 +11,7 @@ use App\Domain\Clinical\Models\PatientAllergyProfile;
 use App\Domain\Clinical\Models\TreatmentPlan;
 use App\Domain\Clinical\Models\TreatmentPlanMedicineOrder;
 use App\Domain\Clinical\Models\TreatmentPlanServiceOrder;
+use App\Domain\Visit\Billing\PanelMedicines\PanelMedicineWarnings;
 use App\Domain\Visit\Models\Visit;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -86,6 +87,23 @@ class TreatmentPlanDirectoryService
     }
 
     /**
+     * PNL-MED-3: the plan's medicines on screen (saved or not) against the visit Panel's medicine list. Warns only;
+     * without item prices for the doctor (PNL-26b). Same access as the medicine search.
+     *
+     * @param  array<string, mixed>  $attributes  validated by CheckPanelMedicinesRequest
+     * @return list<array{key: string, rule: string, text: string}>
+     */
+    public function panelMedicineWarnings(User $actor, Visit $visit, array $attributes): array
+    {
+        return DB::transaction(function () use ($actor, $visit, $attributes): array {
+            $branch = $this->currentCare->activeBranch($actor, $visit, $attributes);
+            $this->currentCare->lock($actor, $visit, $branch, 'treatment_plans.view.own', allowHeld: true);
+
+            return app(PanelMedicineWarnings::class)->check($visit, PanelMedicineWarnings::linesFrom((int) $actor->organisation_id, (array) ($attributes['lines'] ?? [])), false);
+        });
+    }
+
+    /**
      * One catalogue medicine as a search row; the Iris consultation helper returns the same shape, so "Add" prefills alike.
      *
      * @return array<string, mixed>
@@ -144,6 +162,8 @@ class TreatmentPlanDirectoryService
     {
         return [
             'publicId' => $order->public_id,
+            // PNL-MED-3: the catalogue medicine, so the Panel medicine check covers saved rows too.
+            'medicinePublicId' => $order->catalogueItem?->public_id,
             // PKG-4a: the package this order was added with (billing applies the package price in PKG-4b).
             'packagePublicId' => $order->package?->public_id,
             'packageName' => $order->package?->display_name,

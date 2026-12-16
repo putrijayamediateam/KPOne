@@ -68,7 +68,7 @@ useResizeObserver([desktopNav, desktopLinks], () => {
                 </SheetTrigger>
                 <SheetContent side="left" class="w-72 p-5">
                     <SheetHeader>
-                        <SheetTitle>KPOne navigation</SheetTitle>
+                        <SheetTitle>KPJaya navigation</SheetTitle>
                     </SheetHeader>
                     <nav
                         class="mt-5 grid gap-1"
@@ -98,7 +98,7 @@ useResizeObserver([desktopNav, desktopLinks], () => {
             <Link
                 href="/dashboard"
                 class="flex shrink-0 cursor-pointer items-center gap-2 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                aria-label="Open KPOne Main Menu"
+                aria-label="Open KPJaya Main Menu"
             >
                 <img
                     src="/kp-mark.png"
@@ -107,7 +107,7 @@ useResizeObserver([desktopNav, desktopLinks], () => {
                 />
                 <span
                     class="hidden text-sm font-semibold tracking-tight text-brand-strong sm:block"
-                    >KPOne</span
+                    >KPJaya</span
                 >
             </Link>
 
@@ -171,7 +171,7 @@ useResizeObserver([desktopNav, desktopLinks], () => {
                             <span
                                 v-if="approvalCount > 0"
                                 data-test="approvals-pill"
-                                class="absolute -top-1.5 -right-2.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#be185d] px-1 text-[11px] leading-none font-semibold text-white ring-2 ring-background"
+                                class="absolute -top-1.5 -right-2.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#be185d] px-1 text-xs leading-none font-semibold text-white ring-2 ring-background"
                                 aria-hidden="true"
                                 >{{
                                     approvalCount > 99 ? '99+' : approvalCount

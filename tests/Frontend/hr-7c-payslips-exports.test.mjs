@@ -58,7 +58,7 @@ test('the payslip shows net pay in bold, the bank masked, employer parts as info
     assert.match(template('payslip'), /Employer contributions \(information\)/);
     assert.match(
         template('payslip'),
-        /Generated\s+by\s+KPOne\.\s+Statutory\s+figures\s+come\s+from\s+the\s+tables\s+the\s+clinic\s+entered\s+and\s+checked\s+in\s+KPOne\.\s+Check\s+them\s+against\s+current\s+law\s+\(official\s+KWSP\/EPF,\s+PERKESO\/SOCSO,\s+HRD\s+Corp\s+and\s+LHDN\s+schedules\)\s+before\s+real\s+use\.\s+Synthetic\s+data\s+only\./,
+        /Generated\s+by\s+KPJaya\.\s+Statutory\s+figures\s+come\s+from\s+the\s+tables\s+the\s+clinic\s+entered\s+and\s+checked\s+in\s+KPJaya\.\s+Check\s+them\s+against\s+current\s+law\s+\(official\s+KWSP\/EPF,\s+PERKESO\/SOCSO,\s+HRD\s+Corp\s+and\s+LHDN\s+schedules\)\s+before\s+real\s+use\.\s+Synthetic\s+data\s+only\./,
     );
     assert.match(source.payslip, /import \{ myr \} from '@\/types\/billing';/);
     assert.doesNotMatch(source.payslip, /toFixed\(|\/ 100\b|parseFloat\(/);
@@ -102,7 +102,7 @@ test('exports download through a recorded POST, never a stored file, and the ban
     assert.match(template('exports'), /pay\s+them\s+outside\s+the\s+file/);
     assert.match(template('exports'), /keep\s+their\s+leading\s+zeros/);
     assert.match(template('exports'), /Statutory summary for the portals/);
-    assert.match(template('exports'), /KPOne files nothing\./);
+    assert.match(template('exports'), /KPJaya files nothing\./);
     assert.match(template('payroll'), /<ExportsTab/);
     assert.match(source.payroll, /exports: 'Exports'/);
 });

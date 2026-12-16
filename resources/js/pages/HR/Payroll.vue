@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // HR-7a /hr/payroll: Pay profiles, Tables and Settings for payroll preparers and approvers (HR-PLAN 14.2 and 14.6, with
-// Daniel's early look folded in). Nothing is calculated yet: payroll runs come with HR-7b. KPOne ships no statutory
+// Daniel's early look folded in). Nothing is calculated yet: payroll runs come with HR-7b. KPJaya ships no statutory
 // number, makes no payment and files nothing.
 import { Head } from '@inertiajs/vue3';
 import { ChevronDown } from '@lucide/vue';
@@ -232,7 +232,7 @@ const settingsSection = ref<SettingsSection>('groups');
                     settings. A second person checks each one before it counts.
                     <span
                         class="ml-1 inline-flex rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground"
-                        >KPOne makes no payment and files nothing.</span
+                        >KPJaya makes no payment and files nothing.</span
                     >
                 </p>
                 <AccountantNote />
@@ -281,7 +281,7 @@ const settingsSection = ref<SettingsSection>('groups');
                         >
                             A second person confirms each profile before it
                             counts. In this first version, the Director's and
-                            the HR Manager's own pay is kept outside KPOne.
+                            the HR Manager's own pay is kept outside KPJaya.
                         </p>
                     </div>
                     <div class="relative flex flex-wrap gap-2.5">
@@ -393,7 +393,7 @@ const settingsSection = ref<SettingsSection>('groups');
                                     class="text-muted-foreground"
                                     data-test="pay-outside"
                                 >
-                                    Pay kept outside KPOne in this version.
+                                    Pay kept outside KPJaya in this version.
                                 </p>
                                 <div
                                     v-else-if="person.current"
@@ -658,7 +658,7 @@ const settingsSection = ref<SettingsSection>('groups');
                         </h2>
                         <p class="text-sm text-muted-foreground">
                             EPF, SOCSO, EIS and the HRD Corp levy, entered by
-                            the clinic from the official tables. KPOne ships no
+                            the clinic from the official tables. KPJaya ships no
                             statutory number.
                         </p>
                     </div>
@@ -885,9 +885,9 @@ const settingsSection = ref<SettingsSection>('groups');
                         <p class="max-w-prose text-sm text-muted-foreground">
                             The year's chargeable income bands and reliefs,
                             entered by the clinic from LHDN's published
-                            schedule. Once checked, KPOne works out MTD on
+                            schedule. Once checked, KPJaya works out MTD on
                             monthly runs for staff whose pay profile has MTD
-                            details. KPOne ships no tax number.
+                            details. KPJaya ships no tax number.
                         </p>
                     </div>
                     <Button
@@ -1416,7 +1416,7 @@ const settingsSection = ref<SettingsSection>('groups');
                         </h3>
                         <p class="text-sm text-muted-foreground">
                             How a day's and an hour's rate come from a monthly
-                            salary, for overtime and unpaid leave. KPOne ships
+                            salary, for overtime and unpaid leave. KPJaya ships
                             no divisor; the clinic enters them.
                         </p>
                     </div>
@@ -1527,7 +1527,7 @@ const settingsSection = ref<SettingsSection>('groups');
                         : decision.target.kind === 'table'
                           ? `${decision.target.label}. Compare every band with the official table. A checked table never changes.`
                           : decision.target.kind === 'mtd'
-                            ? `${decision.target.label}. Compare every band and relief with LHDN's published schedule. KPOne works out MTD with it for that year, and it never changes.`
+                            ? `${decision.target.label}. Compare every band and relief with LHDN's published schedule. KPJaya works out MTD with it for that year, and it never changes.`
                             : `${decision.target.label}. It counts from that date and never changes; a later change is a new profile.`
                     : ''
             "
@@ -1619,7 +1619,7 @@ const settingsSection = ref<SettingsSection>('groups');
                             <span
                                 v-for="c in groupChips"
                                 :key="c"
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                 >{{ c }}</span
                             >
                         </p>
@@ -1734,7 +1734,7 @@ const settingsSection = ref<SettingsSection>('groups');
                             <span
                                 v-for="c in typeChips"
                                 :key="c"
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                 >{{ c }}</span
                             >
                         </p>

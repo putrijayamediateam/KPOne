@@ -104,7 +104,7 @@ const labels = computed(() =>
                 :y="axisLabel.y"
                 :text-anchor="axisLabel.anchor"
                 dominant-baseline="middle"
-                class="fill-muted-foreground text-[11px]"
+                class="fill-muted-foreground text-xs"
             >
                 {{ axisLabel.name }}
             </text>

@@ -512,7 +512,7 @@ const inputClass =
                                             class="flex justify-between gap-2"
                                             >{{ fieldLabel[key]
                                             }}<span
-                                                class="text-[11.5px] text-muted-foreground tabular-nums"
+                                                class="text-xs text-muted-foreground tabular-nums"
                                                 >{{
                                                     (form.content[key] ?? '')
                                                         .length
@@ -572,7 +572,7 @@ const inputClass =
                                             ><span
                                                 class="flex justify-between gap-2"
                                                 >Label<span
-                                                    class="text-[11.5px] text-muted-foreground tabular-nums"
+                                                    class="text-xs text-muted-foreground tabular-nums"
                                                     >{{
                                                         block.label.length
                                                     }}/60</span
@@ -585,7 +585,7 @@ const inputClass =
                                             ><span
                                                 class="flex justify-between gap-2"
                                                 >Text<span
-                                                    class="text-[11.5px] text-muted-foreground tabular-nums"
+                                                    class="text-xs text-muted-foreground tabular-nums"
                                                     >{{
                                                         block.text.length
                                                     }}/300</span

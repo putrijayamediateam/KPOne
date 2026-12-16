@@ -13,7 +13,12 @@ test('the strip sits above the treatment plan in the Medicines and services tab'
     const at = show.indexOf('<PackageSuggestionsStrip');
     assert.ok(at > show.indexOf('aria-label="Medicines and services"'));
     assert.ok(at < show.indexOf('<TreatmentPlanPanel'));
-    assert.match(show, /:suggestions="clinical\.packageSuggestions"/);
+    // PKG-5: the rule-based cards come first; Iris's picks are added after them.
+    assert.match(show, /:suggestions="packageSuggestions"/);
+    assert.match(
+        show,
+        /const packageSuggestions = computed\(\(\) => \[\s*\.\.\.props\.clinical\.packageSuggestions,/,
+    );
 });
 
 test('the strip shows nothing when no package matches, and Not now only hides a card in this browser', () => {

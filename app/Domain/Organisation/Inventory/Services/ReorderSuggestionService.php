@@ -19,9 +19,10 @@ use Illuminate\Support\Facades\Validator;
  */
 final class ReorderSuggestionService
 {
-    public const LOOK_BACK_DAYS = 30;
+    /** Owner, 16 Dec 2026: every inventory page uses the same 90-day average use as the 90-day holding limit (STK-63). */
+    public const LOOK_BACK_DAYS = 90;
 
-    /** STK-43: the "sold" windows, in branch-local days ending today; the longest equals the look-back. */
+    /** STK-43: the "sold" windows, in branch-local days ending today; all inside the look-back. */
     public const SOLD_WINDOWS = [7, 14, 30];
 
     public const PER_PAGE = 25;

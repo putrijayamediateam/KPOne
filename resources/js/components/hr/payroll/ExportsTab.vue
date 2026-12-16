@@ -2,7 +2,7 @@
 // HR-7c Exports tab (HR-PLAN 17.3 and 17.7). One card per locked run with the bank file, the accountant summary and the
 // statutory summary for the portals. Each download is recorded first and never stored. PDPA 14 (owner, 2026-11-11):
 // the Director and the HR Manager download, and every file is an AES-256 zip under a password typed here, which is sent
-// once with the request and never kept in KPOne or in this page after the download.
+// once with the request and never kept in KPJaya or in this page after the download.
 // The dialog opens from code, so focus goes back by hand to the button that opened it (Daniel). The clicked button
 // itself, as Safari does not focus a button on a mouse click (Suresh).
 // Never closed while the file is being made: the request would carry on without its dialog.
@@ -45,7 +45,7 @@ const {
             <h3 id="exports-title" class="text-base font-semibold">Exports</h3>
             <p class="text-sm text-muted-foreground">
                 From locked runs only. Each download is recorded and no file is
-                kept in KPOne. KPOne makes no payment and files nothing.
+                kept in KPJaya. KPJaya makes no payment and files nothing.
             </p>
             <p class="text-sm text-muted-foreground">
                 Open the bank file in a spreadsheet as text, so account numbers
@@ -136,7 +136,7 @@ const {
                 </summary>
                 <p class="mt-2 text-sm text-muted-foreground">
                     Totals to type into the KWSP, PERKESO and LHDN portals by
-                    hand. KPOne files nothing.
+                    hand. KPJaya files nothing.
                 </p>
                 <div class="mt-2 overflow-x-auto">
                     <table class="w-full min-w-[28rem] text-sm">
@@ -216,7 +216,7 @@ const {
                                 : 'Accountant summary'
                         }}
                         for {{ asking?.run.group }} · {{ asking?.run.month }}.
-                        KPOne never keeps this password, so note it somewhere
+                        KPJaya never keeps this password, so note it somewhere
                         safe: without it the file cannot be opened.
                     </DialogDescription>
                 </DialogHeader>

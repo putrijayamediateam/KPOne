@@ -955,7 +955,7 @@ const cardClass =
                     A sketch from the fields, including changes not saved yet.
                 </p>
                 <div
-                    class="mt-3 rounded-lg bg-white p-3 text-[11px] leading-snug text-neutral-800 shadow-[0_1px_3px_rgba(0,0,0,0.12)] ring-1 ring-black/5"
+                    class="mt-3 rounded-lg bg-white p-3 text-xs leading-snug text-neutral-800 shadow-[0_1px_3px_rgba(0,0,0,0.12)] ring-1 ring-black/5"
                     aria-hidden="true"
                 >
                     <div class="flex items-start gap-2.5">

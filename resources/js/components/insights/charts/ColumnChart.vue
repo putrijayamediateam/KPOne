@@ -66,7 +66,7 @@ const barClass = (index: number) =>
         <span
             v-for="(bar, index) in bars"
             :key="`${bar.label}-label-${index}`"
-            class="max-w-16 min-w-0 flex-1 truncate text-center text-[11px] text-muted-foreground"
+            class="max-w-16 min-w-0 flex-1 truncate text-center text-xs text-muted-foreground"
             :class="index % step ? 'invisible' : ''"
             >{{ bar.label }}</span
         >

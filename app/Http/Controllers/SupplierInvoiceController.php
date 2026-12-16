@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Domain\Access\BranchAccessService;
 use App\Domain\Organisation\Inventory\Services\SupplierBillHoldService;
 use App\Domain\Organisation\Inventory\Services\SupplierBillPaymentService;
+use App\Domain\Organisation\Inventory\Services\SupplierClaimService;
 use App\Domain\Organisation\Inventory\Services\SupplierInvoiceService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\RedirectResponse;
@@ -14,7 +15,7 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
-/** STK-22: supplier invoices matched against what was ordered and received. KPOne pays nothing. */
+/** STK-22: supplier invoices matched against what was ordered and received. KPJaya pays nothing. */
 final class SupplierInvoiceController extends Controller
 {
     public function index(Request $request, SupplierInvoiceService $service, BranchAccessService $branches): Response
@@ -122,12 +123,39 @@ final class SupplierInvoiceController extends Controller
         return redirect()->to($this->back($request));
     }
 
+    /** STK-74: open a supplier claim from the bill, optionally holding the bill in the same step. KPOne sends nothing. */
+    public function openClaim(Request $request, string $supplierInvoice, SupplierClaimService $service): RedirectResponse
+    {
+        try {
+            $service->open($request->user(), $supplierInvoice, $request->only(['expected_branch_id', 'idempotency_key', 'reason', 'note', 'claimed', 'lines', 'hold']));
+        } catch (ValidationException $e) {
+            throw $e->redirectTo($this->back($request));
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Claim opened. Send it to the supplier outside KPJaya.']);
+
+        return redirect()->to($this->back($request));
+    }
+
+    public function claimStep(Request $request, string $claim, string $step, SupplierClaimService $service): RedirectResponse
+    {
+        try {
+            $service->step($request->user(), $claim, $step, $request->only(['expected_branch_id', 'idempotency_key', 'lock_version', 'sent_on', 'credit_note_reference', 'credit_note_amount', 'closed_reason']));
+        } catch (ValidationException $e) {
+            throw $e->redirectTo($this->back($request));
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => ['sent' => 'Claim marked as sent.', 'credit_note' => 'Credit note recorded.', 'close' => 'Claim closed.'][$step] ?? 'Claim updated.']);
+
+        return redirect()->to($this->back($request));
+    }
+
     /** Back to the list the person was on: only a known tab and payment filter, never a supplied URL. */
     private function back(Request $request): string
     {
         $tab = in_array($request->input('tab'), ['waiting', 'matched', 'accepted', 'rejected'], true) ? (string) $request->input('tab') : null;
         $pay = in_array($request->input('pay'), SupplierInvoiceService::PAY_FILTERS, true) ? (string) $request->input('pay') : null;
 
-        return route('inventory.supplier-invoices', array_filter(['tab' => $tab, 'pay' => $pay === 'all' ? null : $pay]));
+        return route('inventory.supplier-invoices', array_filter(['tab' => $tab, 'pay' => $pay === 'all' ? null : $pay, 'claims' => $request->input('claims') === '1' ? '1' : null]));
     }
 }

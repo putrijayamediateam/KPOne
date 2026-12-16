@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatusBadge } from '@/components/ui/status';
 import { formatDate } from '@/lib/presentation';
+import { myr } from '@/types/billing';
 
 type PaymentMethod = {
     id: number;
@@ -117,8 +118,8 @@ const hasDifference = computed(
         Number(form.terminal_sales_count) !==
             selectedTotals.value.postedCount || estimatedDifference.value !== 0,
 );
-const formatMoney = (sen: number) =>
-    `RM ${(sen / 100).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+// UI-P1-2: the shared formatter, so negatives read "−RM" as everywhere else.
+const formatMoney = myr;
 const formatDifference = (sen: number) =>
     `${sen > 0 ? '+' : sen < 0 ? '−' : ''}${formatMoney(Math.abs(sen))}`;
 // CL3 (demo TerminalCheck): the day list, the strip and the per-method table, from what the page already holds.
@@ -398,7 +399,7 @@ const recordClose = () => {
                         v-if="methodRows.length"
                         class="mt-2 border-t border-border/60 pt-2 text-[12.5px] text-muted-foreground tabular-nums"
                     >
-                        KPOne receipts {{ formatMoney(dayPostedSen) }} ·
+                        KPJaya receipts {{ formatMoney(dayPostedSen) }} ·
                         Terminal {{ formatMoney(dayTerminalSen) }}
                     </p>
                 </section>
@@ -491,7 +492,7 @@ const recordClose = () => {
                                         }}
                                     </dd>
                                     <dt class="text-muted-foreground">
-                                        KPOne posted receipts
+                                        KPJaya posted receipts
                                     </dt>
                                     <dd class="tabular-nums">
                                         {{ close.kponePaymentCount }} ·
@@ -502,7 +503,7 @@ const recordClose = () => {
                                         }}
                                     </dd>
                                     <dt class="text-muted-foreground">
-                                        Difference (terminal − KPOne)
+                                        Difference (terminal − KPJaya)
                                     </dt>
                                     <dd class="font-medium tabular-nums">
                                         {{ close.paymentCountVariance }}
@@ -577,7 +578,7 @@ const recordClose = () => {
                     <div class="grid content-start gap-3 px-4 pb-4 text-sm">
                         <p class="text-muted-foreground">
                             Record a terminal closing summary and compare
-                            approved sales with KPOne receipts, per payment
+                            approved sales with KPJaya receipts, per payment
                             method. This page compares only: it never creates,
                             changes or refunds a payment and does not confirm
                             the bank settlement. The business day uses
@@ -591,8 +592,9 @@ const recordClose = () => {
                                 approved sales count and gross sales total here.
                             </li>
                             <li>
-                                KPOne compares those values with posted receipts
-                                for the same branch, date, and payment method.
+                                KPJaya compares those values with posted
+                                receipts for the same branch, date, and payment
+                                method.
                             </li>
                             <li>
                                 A mismatch requires an explanation. The close is
@@ -606,7 +608,7 @@ const recordClose = () => {
                             </li>
                             <li>
                                 Continue recording each real customer payment
-                                against its invoice in KPOne. Never enter the
+                                against its invoice in KPJaya. Never enter the
                                 terminal's summary as a payment.
                             </li>
                         </ul>
@@ -617,7 +619,7 @@ const recordClose = () => {
                             <p class="mt-1 text-muted-foreground">
                                 This does not connect to or refund the terminal,
                                 confirm bank settlement, calculate acquirer
-                                fees, or create KPOne receipts. Verify
+                                fees, or create KPJaya receipts. Verify
                                 refund/void handling and net settlement in the
                                 terminal or acquirer report.
                             </p>
@@ -659,7 +661,7 @@ const recordClose = () => {
                                 }}
                             </dd>
                             <dt class="text-[12.5px] text-muted-foreground">
-                                KPOne ·
+                                KPJaya ·
                                 {{ chosen.close.kponePaymentCount }}
                             </dt>
                         </div>
@@ -741,7 +743,8 @@ const recordClose = () => {
                         class="text-xs text-muted-foreground"
                         data-testid="terminal-receipts-changed"
                     >
-                        KPOne now shows {{ formatMoney(chosen.postedSen) }} from
+                        KPJaya now shows
+                        {{ formatMoney(chosen.postedSen) }} from
                         {{ transactions(chosen.postedCount) }}. Record a
                         correction to compare again.
                     </p>
@@ -931,7 +934,8 @@ const recordClose = () => {
                         <p class="text-xs text-muted-foreground sm:col-span-2">
                             Refunds and voids are saved as terminal-reported
                             information. They are not subtracted from approved
-                            sales and do not trigger a KPOne refund or reversal.
+                            sales and do not trigger a KPJaya refund or
+                            reversal.
                         </p>
                     </div>
 
@@ -957,7 +961,7 @@ const recordClose = () => {
 
                     <div class="rounded-xl bg-card/70 p-3 text-sm">
                         <h3 class="font-medium">
-                            KPOne receipts recorded for this method and day
+                            KPJaya receipts recorded for this method and day
                         </h3>
                         <dl class="mt-2 grid grid-cols-2 gap-x-4 gap-y-1">
                             <dt class="text-muted-foreground">

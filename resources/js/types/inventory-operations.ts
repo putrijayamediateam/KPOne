@@ -26,6 +26,9 @@ export type InventoryDocumentLine = {
     notDeliveredQuantity?: string | null;
     requestedQuantity?: string;
     dispatchedQuantity?: string | null;
+    /** STK-61: why a line was sent short or not at all, and the note for "other". */
+    dispatchReason?: string | null;
+    dispatchNote?: string | null;
     physicalQuantity?: string | null;
     varianceQuantity?: string | null;
     expectedQuantity?: string;
@@ -64,6 +67,8 @@ export type InventoryDocument = {
     supplierPublicId?: string;
     supplier?: string;
     source?: string;
+    /** STK-61: the request's source store, so "Ask for the rest" can pre-fill it. */
+    sourceLocationPublicId?: string;
     destinationPublicId?: string;
     destination?: string;
     location?: string;
@@ -121,6 +126,8 @@ export type InventoryReceiptLineIntent = {
     batch_number: string | null;
     expiry_date: string | null;
     cost_total_sen?: number;
+    // STK-72: the quantity on the supplier's delivery order, when the receiver enters it.
+    delivery_note_quantity?: string;
 };
 
 /** STK-60: the store's weekly request day, for the off-day warning and the reminder. It never blocks a request. */
@@ -164,6 +171,7 @@ type InventoryReceiptDraft = {
     expiryDate: string;
     quantity: string;
     costTotalSen?: number;
+    deliveryNoteQuantity?: string;
 };
 
 export type InventoryReceiptPayloadValidation =
@@ -252,6 +260,7 @@ export const validateInventoryReceiptPayload = (
         expiry_date: string | null;
         cost_total_rm?: string;
         cost_total_sen?: number | null;
+        delivery_note_quantity?: string;
     }>,
 ): InventoryReceiptPayloadValidation => {
     const payload: InventoryReceiptLineIntent[] = [];
@@ -276,6 +285,21 @@ export const validateInventoryReceiptPayload = (
             batch_number: line.batch_number?.trim() || null,
             expiry_date: line.expiry_date?.trim() || null,
         };
+
+        if ((line.delivery_note_quantity ?? '').trim() !== '') {
+            const onNote = normalizeInventoryReceiptQuantity(
+                (line.delivery_note_quantity ?? '').trim(),
+            );
+
+            if (onNote === null) {
+                return {
+                    valid: false,
+                    error: 'The quantity on the delivery order must be a positive decimal with up to 3 decimal places, or left blank.',
+                };
+            }
+
+            normalizedLine.delivery_note_quantity = onNote;
+        }
 
         if (line.cost_total_sen !== undefined) {
             if (
@@ -462,7 +486,9 @@ export const restoreInventoryReceiptRememberedState = (
                 (line.cost_total_sen === undefined ||
                     line.cost_total_sen === null ||
                     (typeof line.cost_total_sen === 'number' &&
-                        Number.isSafeInteger(line.cost_total_sen))),
+                        Number.isSafeInteger(line.cost_total_sen))) &&
+                (line.delivery_note_quantity === undefined ||
+                    typeof line.delivery_note_quantity === 'string'),
         );
 
         if (!validPayloadShape) {
@@ -490,6 +516,9 @@ export const restoreInventoryReceiptRememberedState = (
                 ...(typeof record.cost_total_sen === 'number' ||
                 record.cost_total_sen === null
                     ? { cost_total_sen: record.cost_total_sen }
+                    : {}),
+                ...(typeof record.delivery_note_quantity === 'string'
+                    ? { delivery_note_quantity: record.delivery_note_quantity }
                     : {}),
             };
         });
@@ -584,6 +613,7 @@ export const prepareInventoryReceiptSubmission = (
         expiry_date: string | null;
         cost_total_rm?: string;
         cost_total_sen?: number | null;
+        delivery_note_quantity?: string;
     }>,
     createKey: () => string,
 ): InventoryReceiptSubmissionPreparation => {
@@ -646,6 +676,12 @@ export const inventoryReceiptDrafts = (
                         quantity: line.quantity,
                         ...(line.cost_total_sen !== undefined
                             ? { costTotalSen: line.cost_total_sen }
+                            : {}),
+                        ...(line.delivery_note_quantity !== undefined
+                            ? {
+                                  deliveryNoteQuantity:
+                                      line.delivery_note_quantity,
+                              }
                             : {}),
                     },
                 ]),

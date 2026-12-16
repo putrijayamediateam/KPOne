@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // HR-8 /hr/memos: memos to read (everyone) and the memo list with who has not read yet (Director, HR Manager).
-// In KPOne only: nothing is sent by email, push, SMS or WhatsApp.
+// In KPJaya only: nothing is sent by email, push, SMS or WhatsApp.
 import { Head } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import FileChooseButton from '@/components/catalogue/FileChooseButton.vue';
@@ -130,7 +130,7 @@ const toggleIn = (list: string[], value: string) => {
 };
 
 const chip =
-    'flex-none whitespace-nowrap rounded-full px-[9px] py-0.5 text-[11.5px] font-semibold';
+    'flex-none whitespace-nowrap rounded-full px-[9px] py-0.5 text-xs font-semibold';
 const TONE = {
     ok: 'bg-success-wash text-success',
     info: 'bg-info-wash text-info',
@@ -878,13 +878,13 @@ const tick =
                         >
                             <span
                                 v-if="form.openUntil"
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                 >Open until
                                 {{ formatDate(form.openUntil) }}</span
                             >
                             <span
                                 v-if="form.replaces"
-                                class="max-w-full truncate rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                class="max-w-full truncate rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                 >Replaces
                                 {{
                                     replaceOptions.find(
@@ -894,7 +894,7 @@ const tick =
                             >
                             <span
                                 v-if="form.file"
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                 >PDF attached</span
                             >
                         </p>

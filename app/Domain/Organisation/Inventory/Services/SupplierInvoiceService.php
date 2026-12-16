@@ -27,7 +27,7 @@ use stdClass;
  * (quantity, exact) and with the cost recorded at receipt, or the order's estimate when no actual cost was recorded
  * (price, to the sen; zero tolerance in v1). Every line matching makes the invoice Matched; anything else waits for a
  * Finance Officer who did not record it to accept or reject it (STK-51: Finance only; the Director sees the list read
- * only). KPOne pays nothing.
+ * only). KPJaya pays nothing.
  */
 final class SupplierInvoiceService
 {
@@ -35,7 +35,7 @@ final class SupplierInvoiceService
 
     public const APPROVE = 'inventory.supplier_invoices.approve.branch';
 
-    /** STK-49: bills that can be paid outside KPOne, and the payment filter on the page. */
+    /** STK-49: bills that can be paid outside KPJaya, and the payment filter on the page. */
     public const PAYABLE = ['matched', 'accepted'];
 
     public const PAY_FILTERS = ['all', 'unpaid', 'overdue', 'paid'];
@@ -250,7 +250,7 @@ final class SupplierInvoiceService
         // Anyone who views Inventory reaches the page from its task row, but only recorders, approvers and finance viewers see invoices.
         if (! $can['view']) {
             return ['expectedBranchId' => $branch->id, 'branchName' => $branch->name, 'tab' => $tab, 'pay' => $pay, 'showAmounts' => false, 'counts' => ['waiting' => 0, 'matched' => 0, 'accepted' => 0, 'rejected' => 0],
-                'payCounts' => ['all' => 0, 'unpaid' => 0, 'overdue' => 0, 'paid' => 0], 'today' => CarbonImmutable::now($branch->timezone)->toDateString(), 'canPay' => false, 'canHold' => false, 'can' => $can, 'invoices' => ['page' => 1, 'lastPage' => 1, 'total' => 0, 'rows' => []], 'orders' => []];
+                'payCounts' => ['all' => 0, 'unpaid' => 0, 'overdue' => 0, 'paid' => 0], 'today' => CarbonImmutable::now($branch->timezone)->toDateString(), 'canPay' => false, 'canHold' => false, 'canClaim' => false, 'claimsOnly' => false, 'claimCount' => 0, 'can' => $can, 'invoices' => ['page' => 1, 'lastPage' => 1, 'total' => 0, 'rows' => []], 'orders' => []];
         }
         $cost = $actor->can(SupplierTermsService::COST_PERMISSION);
         $base = DB::table('inventory_supplier_invoices as i')->join('inventory_purchase_orders as po', 'po.id', '=', 'i.purchase_order_id')->join('inventory_suppliers as s', 's.id', '=', 'i.supplier_id')
@@ -264,7 +264,10 @@ final class SupplierInvoiceService
         $unpaid = fn () => $payable()->whereNotExists($paid)->whereNotExists($held);
         $payCounts = ['all' => $payable()->count(), 'unpaid' => $unpaid()->count(),
             'overdue' => $unpaid()->where('i.due_date', '<', $today)->count(), 'paid' => $payable()->whereExists($paid)->count()];
-        $list = match ($pay) {
+        // STK-74: bills with a claim not yet closed, newest claim first.
+        $liveClaim = fn ($q) => $q->selectRaw('1')->from('inventory_supplier_claims as sc')->whereColumn('sc.supplier_invoice_id', 'i.id')->where('sc.status', '<>', 'closed');
+        $claimsOnly = ($query['claims'] ?? null) === '1';
+        $list = $claimsOnly ? (clone $base)->whereExists($liveClaim)->orderByDesc('i.recorded_at')->orderByDesc('i.id') : match ($pay) {
             // Overdue first, then due soonest; bills with no terms last.
             'unpaid', 'overdue' => $unpaid()->when($pay === 'overdue', fn ($q) => $q->where('i.due_date', '<', $today))
                 ->orderByRaw('i.due_date IS NULL')->orderBy('i.due_date')->orderBy('i.id'),
@@ -282,8 +285,9 @@ final class SupplierInvoiceService
         $lines = DB::table('inventory_supplier_invoice_lines as l')->join('inventory_purchase_order_lines as pol', 'pol.id', '=', 'l.purchase_order_line_id')
             ->join('inventory_skus as sku', 'sku.id', '=', 'pol.inventory_sku_id')->join('inventory_items as item', 'item.id', '=', 'sku.inventory_item_id')
             ->whereIn('l.supplier_invoice_id', $ids === [] ? [0] : $ids)->orderBy('l.id')
-            ->get(['l.supplier_invoice_id', 'item.generic_name as item', 'sku.sku_code as sku', 'sku.stock_unit', 'l.ordered_quantity', 'l.received_quantity', 'l.invoiced_quantity', 'l.invoiced_total_sen', 'l.expected_total_sen', 'l.price_basis', 'l.result'])
+            ->get(['l.id', 'l.supplier_invoice_id', 'l.purchase_order_line_id', 'item.generic_name as item', 'sku.sku_code as sku', 'sku.stock_unit', 'l.ordered_quantity', 'l.received_quantity', 'l.invoiced_quantity', 'l.invoiced_total_sen', 'l.expected_total_sen', 'l.price_basis', 'l.result'])
             ->groupBy('supplier_invoice_id');
+        $onDeliveryNote = $this->deliveryNoteQuantities($lines->flatten()->map(fn (stdClass $line): int => (int) $line->purchase_order_line_id)->all());
         $payments = DB::table('inventory_supplier_invoice_payments')->whereIn('supplier_invoice_id', $ids === [] ? [0] : $ids)->orderBy('recorded_at')->orderBy('id')
             ->get(['id', 'public_id', 'supplier_invoice_id', 'paid_on', 'reference', 'recorded_by_user_id', 'recorded_at', 'undone_by_user_id', 'undone_at', 'undo_reason', 'lock_version'])
             ->groupBy('supplier_invoice_id');
@@ -291,10 +295,12 @@ final class SupplierInvoiceService
             ->get(['public_id', 'supplier_invoice_id', 'reason', 'note', 'held_by_user_id', 'held_at', 'released_by_user_id', 'released_at', 'lock_version'])
             ->groupBy('supplier_invoice_id');
         $payers = $payments->flatten()->flatMap(fn (stdClass $p): array => [(int) $p->recorded_by_user_id, (int) $p->undone_by_user_id])
-            ->merge($holds->flatten()->flatMap(fn (stdClass $h): array => [(int) $h->held_by_user_id, (int) $h->released_by_user_id]))->all();
+            ->merge($holds->flatten()->flatMap(fn (stdClass $h): array => [(int) $h->held_by_user_id, (int) $h->released_by_user_id]))
+            ->merge(app(SupplierClaimService::class)->people($ids))->all();
         $people = array_values(array_unique(array_filter(array_merge(array_map(fn (stdClass $r): int => (int) $r->recorded_by_user_id, $invoices), array_map(fn (stdClass $r): int => (int) $r->decided_by_user_id, $invoices), $payers))));
         $names = $people === [] ? collect() : $this->staff->visibleUsers($actor)->whereIn('id', $people)->pluck('name', 'id');
         $local = fn (?string $value): ?string => $value === null ? null : CarbonImmutable::parse($value, 'UTC')->setTimezone($branch->timezone)->format('j M Y');
+        $claims = app(SupplierClaimService::class)->forInvoices($ids, $cost, $can['record'] || $can['approve'], $names, $branch->timezone);
 
         return [
             'expectedBranchId' => $branch->id, 'branchName' => $branch->name, 'tab' => $tab, 'pay' => $pay, 'payCounts' => $payCounts, 'today' => $today, 'showAmounts' => $cost,
@@ -303,6 +309,8 @@ final class SupplierInvoiceService
             // STK-64: Hold the bill uses the same permission.
             'canHold' => $actor->can(SupplierBillHoldService::PERMISSION),
             'canDownload' => $actor->can(self::EXPORT),
+            // STK-74: supplier claims use the same permission; others who see bills see claims read only.
+            'canClaim' => $actor->can(SupplierClaimService::PERMISSION), 'claimsOnly' => $claimsOnly, 'claimCount' => (clone $base)->whereExists($liveClaim)->count(),
             'counts' => ['waiting' => (int) ($counts['waiting'] ?? 0), 'matched' => (int) ($counts['matched'] ?? 0), 'accepted' => (int) ($counts['accepted'] ?? 0), 'rejected' => (int) ($counts['rejected'] ?? 0)],
             'can' => $can,
             'invoices' => ['page' => $page->currentPage(), 'lastPage' => $page->lastPage(), 'total' => $page->total(), 'rows' => array_map(fn (stdClass $row): array => [
@@ -314,12 +322,14 @@ final class SupplierInvoiceService
                 'photos' => $photos[(int) $row->purchase_order_id] ?? [],
                 ...$this->dueAndPayment($row, collect($payments->get($row->id, [])), $today, $names, $branch->timezone, $can['record'] || $can['approve']),
                 ...$this->holdLines(collect($holds->get($row->id, [])), $names, $branch->timezone, $can['record'] || $can['approve']),
+                'claims' => $claims[(int) $row->id] ?? [],
                 ...($cost ? ['totalSen' => (int) $row->lines_total_sen] : []),
                 'lines' => collect($lines->get($row->id, []))->map(fn (stdClass $line): array => [
-                    'item' => $line->item, 'sku' => $line->sku, 'stockUnit' => $line->stock_unit,
+                    'lineId' => (int) $line->id, 'item' => $line->item, 'sku' => $line->sku, 'stockUnit' => $line->stock_unit,
                     // Whether the price matched says something about cost, so others see the quantity check only.
                     'quantityMatches' => (string) $line->invoiced_quantity === (string) $line->received_quantity,
                     'orderedQuantity' => (string) $line->ordered_quantity, 'receivedQuantity' => (string) $line->received_quantity, 'invoicedQuantity' => (string) $line->invoiced_quantity,
+                    'deliveryNoteQuantity' => $onDeliveryNote[(int) $line->purchase_order_line_id] ?? null,
                     ...($cost ? ['result' => $line->result, 'invoicedSen' => (int) $line->invoiced_total_sen, 'expectedSen' => $line->expected_total_sen === null ? null : (int) $line->expected_total_sen, 'priceBasis' => $line->price_basis] : []),
                 ])->values()->all(),
             ], $invoices)],
@@ -441,12 +451,30 @@ final class SupplierInvoiceService
             ->join('inventory_purchase_orders as lpo', 'lpo.id', '=', 'l.purchase_order_id')
             ->leftJoin('inventory_supplier_sku_terms as t', fn ($join) => $join->on('t.inventory_supplier_id', '=', 'lpo.supplier_id')->on('t.inventory_sku_id', '=', 'l.inventory_sku_id')->where('t.is_active', true))
             ->whereIn('l.purchase_order_id', $ids === [] ? [0] : $ids)->orderBy('l.id')
-            ->get(['l.purchase_order_id', 'l.public_id', 'item.generic_name as item', 'sku.sku_code as sku', 'sku.stock_unit', 'l.ordered_quantity', 'l.received_quantity', 't.supplier_invoice_name'])->groupBy('purchase_order_id');
+            ->get(['l.id', 'l.purchase_order_id', 'l.public_id', 'item.generic_name as item', 'sku.sku_code as sku', 'sku.stock_unit', 'l.ordered_quantity', 'l.received_quantity', 't.supplier_invoice_name'])->groupBy('purchase_order_id');
+        $onDeliveryNote = $this->deliveryNoteQuantities($lines->flatten()->map(fn (stdClass $line): int => (int) $line->id)->all());
 
         return array_values($orders->map(fn (stdClass $order): array => ['publicId' => $order->public_id, 'number' => $order->order_number, 'status' => $order->status, 'supplier' => $order->supplier,
             'lines' => collect($lines->get($order->id, []))->map(fn (stdClass $line): array => ['publicId' => $line->public_id, 'item' => $line->item, 'sku' => $line->sku, 'stockUnit' => $line->stock_unit,
                 'orderedQuantity' => (string) $line->ordered_quantity, 'receivedQuantity' => (string) $line->received_quantity,
+                'deliveryNoteQuantity' => $onDeliveryNote[(int) $line->id] ?? null,
                 'supplierInvoiceName' => $line->supplier_invoice_name])->values()->all()])->all());
+    }
+
+    /**
+     * STK-72: the quantity on the supplier's delivery orders for each order line, over receipts not reversed. A line
+     * appears only when every such receipt recorded it, so a partly recorded total is never shown as the delivery order's.
+     *
+     * @param  array<int, int>  $lineIds
+     * @return array<int, string>
+     */
+    private function deliveryNoteQuantities(array $lineIds): array
+    {
+        return DB::table('inventory_receipt_line_evidence as e')->whereIn('e.purchase_order_line_id', $lineIds === [] ? [0] : $lineIds)
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('inventory_receipt_corrections as c')->whereColumn('c.goods_receipt_id', 'e.goods_receipt_id'))
+            ->groupBy('e.purchase_order_line_id')->havingRaw('count(*) = count(e.delivery_note_quantity)')
+            ->selectRaw('e.purchase_order_line_id, sum(e.delivery_note_quantity) as quantity')->get()
+            ->mapWithKeys(fn (stdClass $row): array => [(int) $row->purchase_order_line_id => StockUnitQuantity::format(StockUnitQuantity::scaled((string) $row->quantity, true))])->all();
     }
 
     /**

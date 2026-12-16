@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { router, usePage } from '@inertiajs/vue3';
+import { X } from '@lucide/vue';
 import { computed, reactive, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import type { RefundsContext } from '@/types/billing';
 import { myr, toSen } from '@/types/billing';
 
@@ -61,6 +63,7 @@ const send = (
     receipt: string,
     url: string,
     data: Record<string, unknown>,
+    after?: () => void,
 ) => {
     busy[id] = true;
     lastSent.value = receipt;
@@ -76,6 +79,7 @@ const send = (
             preserveState: true,
             onSuccess: () => {
                 delete forms[id];
+                after?.();
             },
             onFinish: () => {
                 busy[id] = false;
@@ -83,8 +87,40 @@ const send = (
         },
     );
 };
+// UI-P0-8 (S-02): the typed refund amount is checked as you type with the server's own rules and words
+// (RefundService::recordAfterCompletion: a whole number of sen, at least 1, not more than is left), so an empty
+// or bad amount is never sent as null.
+const amountProblem = (receipt: {
+    publicId: string;
+    refundableSen: number;
+}) => {
+    const text = form(receipt.publicId).amount.trim();
+
+    if (text === '') {
+        return '';
+    }
+
+    const sen = toSen(text);
+
+    if (sen === null) {
+        return 'Enter an amount like 12.50.';
+    }
+
+    if (BigInt(sen) < 1n) {
+        return 'Enter the amount given back.';
+    }
+
+    return BigInt(sen) > BigInt(receipt.refundableSen)
+        ? 'This is more than is left to refund on this receipt.'
+        : '';
+};
 const record = (receipt: string, afterCompletion: boolean) => {
     const f = form(receipt);
+
+    if (afterCompletion && toSen(f.amount) === null) {
+        return;
+    }
+
     send(receipt, receipt, `${props.base}/refunds/${receipt}`, {
         payment_method_id: Number(f.method),
         reason_code: f.reason,
@@ -92,16 +128,38 @@ const record = (receipt: string, afterCompletion: boolean) => {
         idempotency_key: f.key,
     });
 };
-const decide = (
-    receipt: string,
-    refund: string,
-    decision: 'approved' | 'rejected',
-) =>
-    send(refund, receipt, `${props.base}/refunds/${refund}/${decision}`, {
-        reason_code:
-            decision === 'rejected' ? rejectReason[refund] || null : null,
-        idempotency_key: crypto.randomUUID(),
-    });
+// UI-P0-1: a refund decision is final, so it is confirmed first; one key per attempt, so a retry is not a second decision.
+type Pending = {
+    receipt: string;
+    refund: string;
+    receiptNumber: string;
+    amountSen: number;
+    decision: 'approved' | 'rejected';
+};
+const pending = ref<Pending | null>(null);
+const decisionKeys = reactive<Record<string, string>>({});
+const decide = () => {
+    if (!pending.value) {
+        return;
+    }
+
+    const { receipt, refund, decision } = pending.value;
+    decisionKeys[refund] ??= crypto.randomUUID();
+    send(
+        refund,
+        receipt,
+        `${props.base}/refunds/${refund}/${decision}`,
+        {
+            reason_code:
+                decision === 'rejected' ? rejectReason[refund] || null : null,
+            idempotency_key: decisionKeys[refund],
+        },
+        () => {
+            delete decisionKeys[refund];
+            pending.value = null;
+        },
+    );
+};
 </script>
 
 <template>
@@ -219,11 +277,12 @@ const decide = (
                             </option>
                         </select>
                     </label>
+                    <!-- UI-P0-6 (owner pick A, 16 Dec 2026): the destructive action is a quiet red button at the far end, never beside the main one in the same look. -->
                     <Button
                         v-if="refund.canReject !== false"
-                        variant="outline"
+                        variant="ghost"
                         size="sm"
-                        class="max-sm:min-h-11"
+                        class="text-destructive max-sm:min-h-11"
                         data-touch-target
                         :aria-label="`Reject refund of ${myr(refund.amountSen)}`"
                         :disabled="
@@ -231,26 +290,30 @@ const decide = (
                             !rejectReason[refund.publicId]
                         "
                         @click="
-                            decide(
-                                receipt.publicId,
-                                refund.publicId,
-                                'rejected',
-                            )
+                            pending = {
+                                receipt: receipt.publicId,
+                                refund: refund.publicId,
+                                receiptNumber: receipt.number,
+                                amountSen: refund.amountSen,
+                                decision: 'rejected',
+                            }
                         "
-                        >Reject</Button
+                        ><X class="size-4" />Reject</Button
                     >
                     <Button
                         size="sm"
-                        class="max-sm:min-h-11"
+                        class="ml-auto max-sm:min-h-11"
                         data-touch-target
                         :aria-label="`Approve refund of ${myr(refund.amountSen)}`"
                         :disabled="busy[refund.publicId]"
                         @click="
-                            decide(
-                                receipt.publicId,
-                                refund.publicId,
-                                'approved',
-                            )
+                            pending = {
+                                receipt: receipt.publicId,
+                                refund: refund.publicId,
+                                receiptNumber: receipt.number,
+                                amountSen: refund.amountSen,
+                                decision: 'approved',
+                            }
                         "
                         >Approve refund</Button
                     >
@@ -291,7 +354,20 @@ const decide = (
                         class="h-11 w-32 rounded-md border border-input bg-background px-2 text-sm tabular-nums sm:h-9"
                         :placeholder="`Up to ${myr(receipt.refundableSen)}`"
                         required
+                        :aria-invalid="amountProblem(receipt) !== ''"
+                        :aria-describedby="
+                            amountProblem(receipt)
+                                ? `refund-amount-${receipt.publicId}`
+                                : undefined
+                        "
                     />
+                    <span
+                        v-if="amountProblem(receipt)"
+                        :id="`refund-amount-${receipt.publicId}`"
+                        class="font-normal text-destructive"
+                        data-testid="refund-amount-problem"
+                        >{{ amountProblem(receipt) }}</span
+                    >
                 </label>
                 <label class="grid gap-1 text-xs font-medium">
                     Given back by
@@ -335,7 +411,11 @@ const decide = (
                     size="sm"
                     class="max-sm:min-h-11"
                     data-touch-target
-                    :disabled="busy[receipt.publicId]"
+                    :disabled="
+                        busy[receipt.publicId] ||
+                        (receipt.kind === 'after_completion' &&
+                            amountProblem(receipt) !== '')
+                    "
                     >{{
                         receipt.kind === 'after_completion'
                             ? 'Record refund'
@@ -344,5 +424,32 @@ const decide = (
                 >
             </form>
         </article>
+        <OperationalConfirmDialog
+            :open="pending !== null"
+            :title="
+                pending?.decision === 'approved'
+                    ? `Approve refund of ${myr(pending.amountSen)} on receipt ${pending.receiptNumber}?`
+                    : `Reject refund of ${myr(pending?.amountSen ?? 0)} on receipt ${pending?.receiptNumber ?? ''}?`
+            "
+            :description="
+                pending?.decision === 'approved'
+                    ? 'The refund is final once approved and cannot be undone.'
+                    : 'The refund is closed as rejected and cannot be approved later.'
+            "
+            :confirm-label="
+                pending?.decision === 'approved'
+                    ? 'Approve refund'
+                    : 'Reject refund'
+            "
+            :processing="pending !== null && busy[pending.refund] === true"
+            :error="
+                pending !== null && lastSent === pending.receipt
+                    ? (errorMessage ?? '')
+                    : ''
+            "
+            :destructive="pending?.decision === 'rejected'"
+            @update:open="(open) => !open && (pending = null)"
+            @confirm="decide"
+        />
     </section>
 </template>

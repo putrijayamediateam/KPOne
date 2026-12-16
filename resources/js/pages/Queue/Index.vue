@@ -164,6 +164,9 @@ const myQueueMetrics = computed(() =>
             count: tab.count ?? 0,
         })),
 );
+const waitingNow = computed(
+    () => tabs.value.find((tab) => tab.value === 'waiting')?.count ?? 0,
+);
 const helpfulInfoProps = computed(() => ({
     tabLabel:
         tabs.value.find((tab) => tab.value === activeTab.value)?.label ?? '',
@@ -875,10 +878,10 @@ onBeforeUnmount(() => {
             <!-- Owner, 9 Dec 2026: every island is dark and sits at the right end of the first row under the title. -->
             <div class="flex flex-col items-center gap-3 xl:flex-row">
                 <div
-                    class="flex w-full min-w-0 justify-center xl:order-2 xl:flex-1 xl:justify-end"
+                    class="flex w-full justify-center xl:order-2 xl:flex-1 xl:justify-end"
                 >
                     <div
-                        class="flex w-full flex-col gap-2.5 rounded-[26px] bg-[#1c1c1e] px-4 py-2.5 text-[#f5f5f7] shadow-[0_8px_24px_rgba(0,0,0,0.18)] ring-1 ring-white/10 transition-[max-width,padding] duration-500 ease-[cubic-bezier(0.3,1.3,0.5,1)] motion-reduce:transition-none sm:min-h-11 sm:flex-row sm:flex-wrap sm:items-center sm:py-1 sm:pr-1 dark:bg-[#2c2c2e]"
+                        class="flex w-full flex-col gap-2.5 rounded-[26px] bg-[#1c1c1e] px-4 py-2.5 text-[#f5f5f7] shadow-[0_8px_24px_rgba(0,0,0,0.18)] ring-1 ring-white/10 transition-[max-width,padding] duration-500 ease-[cubic-bezier(0.3,1.3,0.5,1)] motion-reduce:transition-none sm:min-h-11 sm:flex-row sm:flex-wrap sm:items-center sm:py-1 sm:pr-1 xl:min-w-[720px] dark:bg-[#2c2c2e]"
                         :class="
                             withYouNow.length
                                 ? 'max-w-[820px] sm:py-2'
@@ -965,7 +968,7 @@ onBeforeUnmount(() => {
                             <div class="min-w-0 text-[13px]">
                                 <h2
                                     id="queue-up-next"
-                                    class="text-[11.5px] text-white/55"
+                                    class="text-xs text-white/55"
                                 >
                                     Up next
                                 </h2>
@@ -979,7 +982,7 @@ onBeforeUnmount(() => {
                                     >
                                     <span
                                         v-if="upNext.triage?.zone"
-                                        class="inline-flex items-center gap-1 rounded-full bg-white/10 px-1.5 text-[11.5px]"
+                                        class="inline-flex items-center gap-1 rounded-full bg-white/10 px-1.5 text-xs"
                                         ><span
                                             aria-hidden="true"
                                             class="size-1.5 rounded-full"
@@ -1000,12 +1003,12 @@ onBeforeUnmount(() => {
                                     >
                                     <span
                                         v-if="upNext.priority === 'urgent'"
-                                        class="rounded-full bg-red-500/25 px-1.5 text-[11.5px] text-red-200"
+                                        class="rounded-full bg-red-500/25 px-1.5 text-xs text-red-200"
                                         >Urgent</span
                                     >
                                     <span
                                         v-if="upNext.carryOver"
-                                        class="text-[11.5px] text-white/60"
+                                        class="text-xs text-white/60"
                                         >Carried over from
                                         {{
                                             formatDate(upNext.operationalDate)
@@ -1019,10 +1022,24 @@ onBeforeUnmount(() => {
                                 >
                                     Nobody waiting
                                 </p>
+                                <p
+                                    v-else-if="
+                                        withYouNow.length && waitingNow > 0
+                                    "
+                                    class="text-white/70"
+                                    data-testid="queue-up-next-waiting"
+                                >
+                                    {{ waitingNow }} waiting
+                                </p>
                             </div>
                             <div
                                 v-if="live.callNext"
                                 class="[&_[data-testid=call-next-reason]]:text-white/60"
+                                :class="
+                                    withYouNow.length
+                                        ? '[&_[data-testid=call-next-reason]]:sr-only'
+                                        : ''
+                                "
                             >
                                 <CallNextControl
                                     v-if="activeTab !== 'held'"
@@ -1051,7 +1068,7 @@ onBeforeUnmount(() => {
                     </div>
                 </div>
                 <div
-                    class="flex shrink-0 flex-wrap items-center justify-center gap-2 xl:order-1"
+                    class="flex min-w-0 flex-wrap items-center justify-center gap-2 xl:order-1"
                     data-testid="my-queue-tools"
                 >
                     <div
@@ -1091,14 +1108,14 @@ onBeforeUnmount(() => {
                         </span>
                         <span
                             v-if="roomChoice.rooms.length === 0"
-                            class="text-xs text-muted-foreground"
+                            class="max-w-72 text-xs text-muted-foreground"
                             >No consultation rooms are set up for this branch
                             yet. Ask a supervisor to add them in Waiting-room
                             Display.</span
                         >
                         <span
                             v-else-if="roomChoice.currentRoomId === null"
-                            class="text-xs text-warning-strong"
+                            class="max-w-72 text-xs text-warning-strong"
                             >Choose your room before calling. Call In stays
                             blocked until you do, so the TV can tell patients
                             where to go.</span
@@ -1480,14 +1497,14 @@ onBeforeUnmount(() => {
                         />
                         <span
                             v-if="roomChoice.rooms.length === 0"
-                            class="text-xs text-muted-foreground"
+                            class="max-w-72 text-xs text-muted-foreground"
                             >No consultation rooms are set up for this branch
                             yet. Ask a supervisor to add them in Waiting-room
                             Display.</span
                         >
                         <span
                             v-else-if="roomChoice.currentRoomId === null"
-                            class="text-xs"
+                            class="max-w-72 text-xs"
                             >Choose your room before calling. Call In stays
                             blocked until you do, so the TV can tell patients
                             where to go.</span
@@ -1643,14 +1660,15 @@ onBeforeUnmount(() => {
                 >
                     <div
                         v-if="live.scope === 'branch' || live.callNext"
-                        class="flex flex-col gap-3 rounded-2xl bg-card p-5 shadow-card max-xl:order-first dark:ring-1 dark:ring-white/5"
+                        class="flex flex-col gap-3 rounded-2xl bg-card p-5 shadow-card max-xl:order-first dark:ring-1 dark:ring-white/5 [&_[data-testid=call-next-button]]:w-full [&_[data-testid=call-next]]:flex-col [&_[data-testid=call-next]]:items-stretch"
                     >
+                        <!-- Owner, 16 Dec 2026 ("call next is really bad"): in the narrow column the reason sits above a full-width button. -->
                         <h2 class="text-base font-semibold">Call next</h2>
                         <div
                             v-if="live.scope === 'branch'"
                             role="group"
                             aria-label="Doctor"
-                            class="relative inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full bg-muted p-1"
+                            class="relative flex flex-col gap-0.5 rounded-[22px] bg-muted p-1"
                             data-testid="call-next-doctors"
                         >
                             <SlidingPill />
@@ -1658,7 +1676,7 @@ onBeforeUnmount(() => {
                                 v-for="option in doctorOptions"
                                 :key="option.value"
                                 type="button"
-                                class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
+                                class="inline-flex min-h-11 w-full cursor-pointer items-center justify-start gap-1.5 truncate rounded-full px-3.5 text-left text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
                                 :class="
                                     draftFilters.doctor_id === option.value
                                         ? 'font-semibold text-foreground'

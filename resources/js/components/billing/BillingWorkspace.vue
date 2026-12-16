@@ -20,6 +20,7 @@ import OutstandingBills from '@/components/billing/OutstandingBills.vue';
 import PanelAdjustmentPanel from '@/components/billing/PanelAdjustmentPanel.vue';
 import ReceiptCorrections from '@/components/billing/ReceiptCorrections.vue';
 import ReceiptRefunds from '@/components/billing/ReceiptRefunds.vue';
+import PanelMedicineWarnings from '@/components/PanelMedicineWarnings.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
@@ -37,6 +38,7 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { OperationalSelect } from '@/components/ui/select';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { StatusBadge } from '@/components/ui/status';
@@ -67,6 +69,7 @@ const invoiceTabs = [
 ];
 const page = usePage();
 const busy = ref(false);
+const voidOpen = ref(false);
 // BIL-25 (Siti): a reversed receipt is a settled correction, so it stays grey.
 // 'reversed' has no tone in presentation.ts today; this keeps it grey if one is added.
 const receiptTone = (status: string) =>
@@ -775,6 +778,11 @@ const reverse = (receipt: Receipt) =>
                                     >
                                 </div>
                             </section>
+                            <!-- PNL-MED-3: the draft bill's medicines against the Panel's list, before Confirm bill. Warns only. -->
+                            <PanelMedicineWarnings
+                                :warnings="billing.panelMedicineWarnings ?? []"
+                                place="summary"
+                            />
                             <Button
                                 v-if="billing.can.finalize"
                                 class="h-12 w-full rounded-full text-[15px] font-semibold"
@@ -1800,17 +1808,36 @@ const reverse = (receipt: Receipt) =>
                         />No real refund: recording error only</label
                     ><Button
                         v-if="billing.can.void"
-                        variant="destructive"
+                        variant="outline"
                         size="sm"
+                        class="text-destructive"
                         :disabled="busy || !form.reason"
                         @click="
-                            post(`${invoiceBase}/void`, {
-                                reason: form.reason,
-                            })
+                            error = '';
+                            voidOpen = true;
                         "
                         >Void for reissue</Button
                     >
                 </details>
+                <!-- UI-P0-1: voiding cannot be undone, so it is confirmed with the invoice and its total named. -->
+                <OperationalConfirmDialog
+                    v-if="!manage && billing.can.void"
+                    v-model:open="voidOpen"
+                    :title="`Void invoice ${billing.invoice?.number ?? ''} for ${myr(billing.invoice?.state.total ?? 0)}?`"
+                    description="The invoice is cancelled for good and cannot be brought back. A new invoice is issued in its place."
+                    confirm-label="Void invoice"
+                    processing-label="Voiding…"
+                    :processing="busy"
+                    :error="error"
+                    destructive
+                    @confirm="
+                        post(
+                            `${invoiceBase}/void`,
+                            { reason: form.reason },
+                            () => (voidOpen = false),
+                        )
+                    "
+                />
                 <BillingCompletionDialog
                     v-if="!manage && billing.invoice"
                     v-model:open="completionOpen"

@@ -372,7 +372,7 @@ const settingsSection = ref<SettingsSection>('attendance');
             class="flex flex-col gap-4"
         >
             <h2 id="my-attendance-title" class="sr-only">My attendance</h2>
-            <!-- HR-5a: your expiring or expired credentials, in words; inside KPOne only. -->
+            <!-- HR-5a: your expiring or expired credentials, in words; inside KPJaya only. -->
             <ul
                 v-if="credentialReminders?.length"
                 class="flex flex-col gap-1 text-sm"
@@ -838,8 +838,8 @@ const settingsSection = ref<SettingsSection>('attendance');
                         class="text-[13px] text-muted-foreground"
                         data-test="privacy-line"
                     >
-                        KPOne records the time and a photo of you at each press.
-                        HR can see it. Kept for 7 years.
+                        KPJaya records the time and a photo of you at each
+                        press. HR can see it. Kept for 7 years.
                     </p>
                     <p
                         v-if="attendance.my.location"
@@ -863,8 +863,8 @@ const settingsSection = ref<SettingsSection>('attendance');
                         class="text-[13px] text-muted-foreground"
                         data-test="break-line"
                     >
-                        Stay clocked in for your break; KPOne takes the rostered
-                        break off.
+                        Stay clocked in for your break; KPJaya takes the
+                        rostered break off.
                     </p>
                     <p
                         v-if="
@@ -1791,9 +1791,7 @@ const settingsSection = ref<SettingsSection>('attendance');
                             <div
                                 class="rounded-[16px] bg-white/[0.18] px-3 py-2"
                             >
-                                <p class="text-[11px] text-white/80">
-                                    Recorded
-                                </p>
+                                <p class="text-xs text-white/80">Recorded</p>
                                 <p
                                     class="truncate text-lg font-bold tabular-nums"
                                 >
@@ -1802,7 +1800,7 @@ const settingsSection = ref<SettingsSection>('attendance');
                             </div>
                             <ArrowRight class="size-4 text-white/80" />
                             <div class="rounded-[16px] bg-white px-3 py-2">
-                                <p class="text-[11px] text-[#0062cc]">New</p>
+                                <p class="text-xs text-[#0062cc]">New</p>
                                 <p
                                     class="truncate text-lg font-bold text-[#0062cc] tabular-nums"
                                 >
@@ -1818,11 +1816,11 @@ const settingsSection = ref<SettingsSection>('attendance');
                         </p>
                         <p class="flex flex-wrap gap-1.5">
                             <span
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                 >Someone else approves</span
                             >
                             <span
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                 >Your original presses stay on record</span
                             >
                         </p>

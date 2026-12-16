@@ -26,13 +26,13 @@ final class LocationCheckService
     public const MAX_ACCURACY_METRES = 1000;
 
     /** Draft wording for the owner's PDPA review with the Data Protection Officer; the Director may change it. */
-    public const DRAFT_CONSENT_EN = 'When you press Clock in or Clock out at this branch, KPOne asks your phone or computer for your location once. '
+    public const DRAFT_CONSENT_EN = 'When you press Clock in or Clock out at this branch, KPJaya asks your phone or computer for your location once. '
         .'It checks whether you are inside the branch area and keeps only the result: inside, outside or not available, with how accurate the reading was. '
         .'Your location itself is not kept, and nothing is tracked before or after the press. '
         .'If you say no, or your device cannot find you, your clock-in is still recorded. '
         .'HR uses the result only to ask you about a time, never to decide on its own.';
 
-    public const DRAFT_CONSENT_BM = 'Apabila anda menekan Clock in atau Clock out di cawangan ini, KPOne meminta lokasi telefon atau komputer anda sekali sahaja. '
+    public const DRAFT_CONSENT_BM = 'Apabila anda menekan Clock in atau Clock out di cawangan ini, KPJaya meminta lokasi telefon atau komputer anda sekali sahaja. '
         .'Ia menyemak sama ada anda berada di dalam kawasan cawangan dan hanya menyimpan keputusannya: di dalam, di luar atau tidak tersedia, bersama tahap ketepatan bacaan. '
         .'Lokasi anda sendiri tidak disimpan, dan tiada penjejakan sebelum atau selepas tekanan itu. '
         .'Jika anda menolak, atau peranti anda tidak dapat mengesan lokasi, clock-in anda tetap direkodkan. '
