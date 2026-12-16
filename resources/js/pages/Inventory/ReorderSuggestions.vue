@@ -392,7 +392,7 @@ const otherWays = computed(() =>
                             ·
                             <button
                                 type="button"
-                                class="font-medium text-link underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                class="ml-1 inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
                                 @click="ticked = []"
                             >
                                 Clear ticks

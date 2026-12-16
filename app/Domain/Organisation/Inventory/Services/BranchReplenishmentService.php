@@ -39,6 +39,7 @@ final class BranchReplenishmentService
             'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'],
         ])->validate();
         $organisationId = (int) $actor->organisation_id;
+        $allBranches = $actor->can(InventoryDirectoryService::ALL_BRANCHES_PERMISSION);
         $needle = filled($data['q'] ?? null) ? mb_strtolower((string) $data['q']) : null;
 
         // Low-stock rows at every other active branch, with each branch's own eligibility (holds are per branch).
@@ -106,10 +107,14 @@ final class BranchReplenishmentService
                 'skuCode' => $row->sku_code,
                 'itemName' => $row->item,
                 'stockUnit' => $row->stock_unit,
+                // Own-branch rule (owner, 15 Dec 2026): CA, CA Supervisor and Branch Manager see only what the other branch
+                // needs, never its stock figures; those come only with the all-branches stock permission, as on Live stock.
                 'to' => ['branch' => $other->name, 'location' => $row->location, 'locationPublicId' => $row->location_public_id,
-                    'onHand' => StockUnitQuantity::format($onHand), 'reorderLevel' => StockUnitQuantity::format($level),
-                    'maxLevel' => $max === null ? null : StockUnitQuantity::format($max),
-                    'onOrder' => StockUnitQuantity::format($onOrder[$key] ?? 0), 'incoming' => StockUnitQuantity::format(($incoming[$key] ?? 0) + ($requested[$key] ?? 0)),
+                    ...($allBranches ? [
+                        'onHand' => StockUnitQuantity::format($onHand), 'reorderLevel' => StockUnitQuantity::format($level),
+                        'maxLevel' => $max === null ? null : StockUnitQuantity::format($max),
+                        'onOrder' => StockUnitQuantity::format($onOrder[$key] ?? 0), 'incoming' => StockUnitQuantity::format(($incoming[$key] ?? 0) + ($requested[$key] ?? 0)),
+                    ] : ['onHand' => null, 'reorderLevel' => null, 'maxLevel' => null, 'onOrder' => null, 'incoming' => null]),
                     'need' => StockUnitQuantity::format($need)],
                 'from' => ['location' => $from['name'], 'locationPublicId' => $from['publicId'], 'usable' => StockUnitQuantity::format($from['usable']),
                     'target' => StockUnitQuantity::format($from['target']), 'sending' => StockUnitQuantity::format($from['sending']),

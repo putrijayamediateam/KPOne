@@ -300,7 +300,7 @@ const columns = 6;
                                                 v-if="can.recordUsage"
                                                 as-child
                                                 ><a
-                                                    :href="`/inventory/treatment-usage?q=${q(group)}`"
+                                                    :href="`/inventory/treatment-usage?view=stock&stock_q=${q(group)}`"
                                                     >Treatment room use</a
                                                 ></DropdownMenuItem
                                             >
