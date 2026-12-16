@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3';
+import { Undo2 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -555,15 +556,16 @@ const signed = (dir: string, value: number) =>
                     @click="decide('confirm')"
                     >Confirm adjustment</Button
                 >
+                <!-- UI-P0-6 (owner pick A, 16 Dec 2026): the destructive action is a quiet red button at the far end, never beside the main one in the same look. -->
                 <Button
-                    class="max-lg:min-h-11"
+                    class="ml-auto text-destructive max-lg:min-h-11"
                     data-touch-target
                     v-if="adjustment.waiting.canWithdraw"
-                    variant="outline"
+                    variant="ghost"
                     :disabled="busy"
                     data-testid="panel-adjustment-withdraw"
                     @click="decide('withdraw')"
-                    >Withdraw request</Button
+                    ><Undo2 class="size-4" />Withdraw request</Button
                 >
             </div>
         </div>

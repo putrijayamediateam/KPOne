@@ -27,6 +27,7 @@ import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { StatusBadge } from '@/components/ui/status';
 import { OperationalTabs } from '@/components/ui/tabs';
 import { useClearErrorsOnEdit } from '@/composables/useClearErrorsOnEdit';
+import { dashNric, identityAttrs } from '@/lib/identity-input';
 import { identifierIssuer } from '@/lib/patient-registration';
 import { formatDate } from '@/lib/presentation';
 import type { PatientDetail, PatientIdentifier } from '@/types';
@@ -636,7 +637,18 @@ const formatTime = (value: string) =>
                             }}</span>
                             <input
                                 v-model="identifierForm.value"
+                                v-bind="
+                                    identityAttrs(
+                                        identifierForm.identifier_type,
+                                    )
+                                "
                                 autocomplete="off"
+                                @blur="
+                                    identifierForm.identifier_type === 'nric' &&
+                                    (identifierForm.value = dashNric(
+                                        identifierForm.value,
+                                    ))
+                                "
                                 :aria-invalid="!!identifierError()"
                                 aria-describedby="identifier-error"
                                 class="h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm"

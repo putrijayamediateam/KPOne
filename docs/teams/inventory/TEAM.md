@@ -476,6 +476,30 @@ Source of truth: `app/Domain/Access/PermissionCatalogue.php`. Key ones:
     receipt line; "6 of 10" received in full is not a shortage. The rest is not kept open: the receipt offers "Ask
     for the rest", a new request pre-filled with the shortfall. The audit holds reason codes and counts, never the
     note. No existing assertion changed: no test pinned the old "must match the approved request" rule.
+66. STK-72 delivery order quantity (owner, 16 Dec 2026, after the inventory audit: build the DO column of the prototype's
+    matching table). Each received line may carry the quantity printed on the delivery order ("On the delivery order",
+    optional, on both receiving forms), stored on `inventory_receipt_line_evidence.delivery_note_quantity` (migration
+    `2026_12_16_100400`, nullable, not negative). It is added to the receiving payload only when given, so earlier
+    receipts and reviews keep their hash. Supplier bills show "On the DO" beside ordered, received and invoiced, summed
+    over receipts not reversed, and only when every such receipt recorded it ("Not recorded" otherwise). It changes no
+    stock, match result or approval. No new permission.
+68. STK-74 Supplier claims (owner, 16 Dec 2026, "Finance, open to settled"). The Finance Officer opens a claim from a
+    supplier bill (not a rejected one) through the bill decision permission `inventory.supplier_invoices.approve.branch`,
+    so no new permission: a fixed reason (short delivery, damaged, wrong item, over-charged, other with a 200-character
+    encrypted note), the bill lines it concerns with a quantity and/or amount each (never more than billed or received,
+    or than the line's amount), and the amount claimed in sen (not more than the bill). Status: Open, Sent (the date
+    only; KPJaya sends nothing), Credit note received (the supplier's number and amount), Closed; Open or Sent may close
+    with a fixed reason (supplier refused, settled another way, opened by mistake). One claim not closed per bill; a new
+    claim may follow a closed one. **Hold link:** the open form offers "Hold the bill too", ticked when the bill can be
+    held (Finance, matched or accepted, unpaid, not already held); it calls the STK-64 hold service in the same
+    transaction with a key derived from the claim's key and the claim reason mapped to a hold reason, so a retry holds
+    nothing twice. Otherwise the bill's hold state shows as before. Closing a claim does not release the hold: Finance
+    releases it with the existing button. Others who see supplier bills see claims read only; amounts only with
+    `inventory.cost.view.organisation`; the note and credit note number only to bill recorders and deciders (like the
+    hold note and Bukku reference). A claim chip on the bill row and an "Open claims" filter on Supplier bills. Tables
+    `inventory_supplier_claims` and `inventory_supplier_claim_lines` (migration `2026_12_16_100600`) with PostgreSQL
+    checks keeping each status and its fields consistent. The audit holds ids, codes and amounts, never the note or the
+    credit note number. No existing assertion changed.
 
 ## 7. Open items and known limits
 

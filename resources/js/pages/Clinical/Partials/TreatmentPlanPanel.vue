@@ -7,6 +7,7 @@ import {
     ArrowUp,
     ChevronDown,
     LoaderCircle,
+    LockOpen,
     Plus,
     Search,
 } from '@lucide/vue';
@@ -25,6 +26,7 @@ import {
 } from '@/components/ui/dialog';
 import { OperationalSelect } from '@/components/ui/select';
 import { usePanelMedicineWarnings } from '@/composables/usePanelMedicineWarnings';
+import { quantityProblem } from '@/lib/quantity-check';
 import { treatmentSaveButtonVariant } from '@/lib/r1c2-presentation';
 import { INDICATION_LABEL_LIMIT, prefillTexts } from '@/lib/treatment-prefill';
 import type {
@@ -263,6 +265,38 @@ const normalizeAmount = (
 
     return value.trim();
 };
+// UI-P0-8 (S-02): checks shown beside the box as the doctor types. Quantities mirror SaveTreatmentPlanRequest
+// (numeric, up to 3 decimals, at least 0.001); a structured dose or duration amount must be a number above 0.
+const ZERO_QUANTITY = 'Enter more than 0.';
+const orderedQuantityProblem = (value: unknown) =>
+    quantityProblem(
+        value === null || value === undefined ? '' : String(value),
+        ZERO_QUANTITY,
+    );
+const composerAmountProblem = (composer: AmountUnitComposer) => {
+    if (composer.mode !== 'structured') {
+        return '';
+    }
+
+    const amount = normalizeAmount(composer.amount);
+
+    if (amount === null) {
+        return 'Enter a number, or use Custom text.';
+    }
+
+    return amount !== '' && !(Number(amount) > 0) ? 'Enter more than 0.' : '';
+};
+const planProblem = () =>
+    [
+        ...form.medicines.flatMap((row) => [
+            orderedQuantityProblem(row.quantity_ordered),
+            composerAmountProblem(row.dosage_composer),
+            composerAmountProblem(row.duration_composer),
+        ]),
+        ...form.services.map((row) =>
+            orderedQuantityProblem(row.quantity_ordered),
+        ),
+    ].some((problem) => problem !== '');
 const composeAmountUnit = (composer: AmountUnitComposer, plural = false) => {
     if (composer.mode === 'custom') {
         return composer.custom.trim();
@@ -750,6 +784,14 @@ const addService = (
 const save = (onSuccess?: () => void, onError?: (message: string) => void) => {
     form.clearErrors();
 
+    if (planProblem()) {
+        const message = 'Fix the boxes marked in red first.';
+        form.setError('medicines', message);
+        onError?.(message);
+
+        return;
+    }
+
     for (const row of form.medicines) {
         for (const composer of [row.dosage_composer, row.duration_composer]) {
             if (
@@ -1201,8 +1243,27 @@ defineExpose({
                                     type="number"
                                     min="0.001"
                                     step="0.001"
+                                    :aria-invalid="
+                                        orderedQuantityProblem(
+                                            item.quantity_ordered,
+                                        ) !== ''
+                                    "
                                     class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 text-sm outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
                             /></label>
+                            <span
+                                v-if="
+                                    orderedQuantityProblem(
+                                        item.quantity_ordered,
+                                    )
+                                "
+                                class="mt-1 block text-xs text-destructive"
+                                data-testid="plan-quantity-problem"
+                                >{{
+                                    orderedQuantityProblem(
+                                        item.quantity_ordered,
+                                    )
+                                }}</span
+                            >
                             <fieldset class="text-xs">
                                 <legend>Dosage</legend>
                                 <div
@@ -1247,6 +1308,20 @@ defineExpose({
                                         >Units</Button
                                     >
                                 </div>
+                                <span
+                                    v-if="
+                                        composerAmountProblem(
+                                            item.dosage_composer,
+                                        )
+                                    "
+                                    class="mt-1 block text-xs text-destructive"
+                                    data-testid="plan-amount-problem"
+                                    >{{
+                                        composerAmountProblem(
+                                            item.dosage_composer,
+                                        )
+                                    }}</span
+                                >
                             </fieldset>
                             <div class="text-xs">
                                 <label :for="`medicine-frequency-${index}`"
@@ -1319,6 +1394,20 @@ defineExpose({
                                         >Units</Button
                                     >
                                 </div>
+                                <span
+                                    v-if="
+                                        composerAmountProblem(
+                                            item.duration_composer,
+                                        )
+                                    "
+                                    class="mt-1 block text-xs text-destructive"
+                                    data-testid="plan-amount-problem"
+                                    >{{
+                                        composerAmountProblem(
+                                            item.duration_composer,
+                                        )
+                                    }}</span
+                                >
                             </fieldset>
                         </div>
                         <div class="grid gap-2 sm:grid-cols-2">
@@ -1554,8 +1643,21 @@ defineExpose({
                                 type="number"
                                 min="0.001"
                                 step="0.001"
+                                :aria-invalid="
+                                    orderedQuantityProblem(
+                                        item.quantity_ordered,
+                                    ) !== ''
+                                "
                                 class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 text-sm outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
                         /></label>
+                        <span
+                            v-if="orderedQuantityProblem(item.quantity_ordered)"
+                            class="mt-1 block text-xs text-destructive"
+                            data-testid="plan-quantity-problem"
+                            >{{
+                                orderedQuantityProblem(item.quantity_ordered)
+                            }}</span
+                        >
                         <label class="text-xs"
                             >Clinical instruction<input
                                 v-model="item.clinical_instruction"
@@ -1607,12 +1709,14 @@ defineExpose({
             </p>
             <InputError :message="Object.values(reopenForm.errors)[0]" />
             <div class="flex flex-wrap justify-end gap-2">
+                <!-- UI-P0-6 (owner pick A, 16 Dec 2026): the destructive action is a quiet red button at the far end, never beside the main one in the same look. -->
                 <Button
                     v-if="plan.checkout?.canReopen"
-                    variant="outline"
+                    variant="ghost"
+                    class="mr-auto text-destructive"
                     :disabled="reopenForm.processing"
                     @click="reopenCheckout"
-                    >Reopen consultation</Button
+                    ><LockOpen class="size-4" />Reopen consultation</Button
                 >
                 <!-- Page review 20 (owner, 8 Dec 2026): Complete consultation is one button, in the page's finish bar. -->
                 <Button

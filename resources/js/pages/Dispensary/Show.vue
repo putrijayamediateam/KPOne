@@ -60,6 +60,7 @@ import { boxBatchHint } from '@/lib/gs1-batch';
 import type { BoxBatchHint } from '@/lib/gs1-batch';
 import { formatInventoryReason } from '@/lib/inventory-picker';
 import { formatDate, formatStatusLabel } from '@/lib/presentation';
+import { quantityProblem } from '@/lib/quantity-check';
 import type { Gs1Read, ScannedSku } from '@/lib/scan';
 import AllergyMatchWarning from '@/pages/Dispensary/Partials/AllergyMatchWarning.vue';
 import OtcAllergyRecordForm from '@/pages/Dispensary/Partials/OtcAllergyRecordForm.vue';
@@ -466,6 +467,13 @@ const serviceResults = ref<ServiceResult[]>([]);
 const serviceSearching = ref(false);
 const chosenService = ref<ServiceResult | null>(null);
 const serviceAdd = reactive({ quantity: '1.000', instruction: '' });
+// UI-P0-3 (audit S-02): the server's rule for an added service, shown as you type.
+const serviceAddProblem = computed(() =>
+    quantityProblem(
+        serviceAdd.quantity,
+        'Enter a quantity above zero for a service you add.',
+    ),
+);
 const searchServices = async () => {
     if (serviceTerm.value.trim().length < 2) {
         serviceResults.value = [];
@@ -805,7 +813,11 @@ const showActionError = (errors: Record<string, string>) => {
         Object.values(errors)[0] ??
         'The Dispensary action could not be completed. Review current details and retry.';
 };
-const caseAction = (suffix: string, extra: Record<string, unknown> = {}) => {
+const caseAction = (
+    suffix: string,
+    extra: Record<string, unknown> = {},
+    onSuccess?: () => void,
+) => {
     busy.value = true;
     actionError.value = null;
     router.post(
@@ -817,6 +829,7 @@ const caseAction = (suffix: string, extra: Record<string, unknown> = {}) => {
         },
         {
             preserveScroll: true,
+            onSuccess,
             onError: showActionError,
             onFinish: () => (busy.value = false),
         },
@@ -1378,8 +1391,16 @@ const sendBackReasonLabels: Record<string, string> = {
 const completeCase = () => {
     caseAction('complete');
 };
+// UI-P0-10 (S-08): one retry key per attempt, kept if the send fails so a retry cannot send the case twice;
+// a new key only after it went through.
+let sendForCheckKey: string | null = null;
 const sendForCheck = () => {
-    caseAction('send-for-check', { retry_key: crypto.randomUUID() });
+    sendForCheckKey ??= crypto.randomUUID();
+    caseAction(
+        'send-for-check',
+        { retry_key: sendForCheckKey },
+        () => (sendForCheckKey = null),
+    );
 };
 // DSP-CARD-1: the medicine card (owner's demo, 27 Nov). Presentation only: Save line, Remove and the inputs call
 // the same endpoints with the same payloads as before.
@@ -2722,11 +2743,16 @@ const exceptionStatusLabels: Record<string, string> = {
                                 >
                                 <Button
                                     size="sm"
-                                    variant="outline"
+                                    variant="ghost"
+                                    class="text-destructive"
                                     :disabled="busy"
                                     data-action="remove-line"
                                     @click="removeItem(item)"
-                                    ><Trash2 class="size-4" />Remove</Button
+                                    ><Trash2 class="size-4" />Remove<span
+                                        class="sr-only"
+                                    >
+                                        {{ item.name }}</span
+                                    ></Button
                                 >
                             </template>
                             <Button
@@ -3271,8 +3297,33 @@ const exceptionStatusLabels: Record<string, string> = {
                                         "
                                         :class="inputClass"
                                         inputmode="decimal"
+                                        :aria-invalid="
+                                            quantityProblem(
+                                                serviceForms[line.publicId]
+                                                    .quantity,
+                                                null,
+                                            ) !== '' || undefined
+                                        "
                                         data-field="service-quantity"
-                                /></label>
+                                    /><span
+                                        v-if="
+                                            quantityProblem(
+                                                serviceForms[line.publicId]
+                                                    .quantity,
+                                                null,
+                                            )
+                                        "
+                                        class="mt-1 block text-xs font-normal text-destructive"
+                                        role="alert"
+                                        >{{
+                                            quantityProblem(
+                                                serviceForms[line.publicId]
+                                                    .quantity,
+                                                null,
+                                            )
+                                        }}</span
+                                    ></label
+                                >
                                 <label class="sm:col-span-2 lg:col-span-3"
                                     >Instruction<input
                                         v-model="
@@ -3301,13 +3352,19 @@ const exceptionStatusLabels: Record<string, string> = {
                                         @click="saveService(line)"
                                         >Confirm and save</Button
                                     >
+                                    <!-- UI-P0-1: Remove is quiet and red, at the far end, so it is never mistaken for Confirm and save. -->
                                     <Button
                                         size="sm"
-                                        variant="outline"
+                                        variant="ghost"
+                                        class="ml-auto text-destructive"
                                         :disabled="busy"
                                         data-action="remove-service"
                                         @click="removeService(line)"
-                                        ><Trash2 class="size-4" />Remove</Button
+                                        ><Trash2 class="size-4" />Remove<span
+                                            class="sr-only"
+                                        >
+                                            {{ line.name }}</span
+                                        ></Button
                                     >
                                 </div>
                             </div>
@@ -3423,8 +3480,17 @@ const exceptionStatusLabels: Record<string, string> = {
                                     v-model="serviceAdd.quantity"
                                     :class="inputClass"
                                     inputmode="decimal"
+                                    :aria-invalid="
+                                        serviceAddProblem !== '' || undefined
+                                    "
                                     data-field="add-service-quantity"
-                            /></label>
+                                /><span
+                                    v-if="serviceAddProblem"
+                                    class="mt-1 block text-xs font-normal text-destructive"
+                                    role="alert"
+                                    >{{ serviceAddProblem }}</span
+                                ></label
+                            >
                             <label class="sm:col-span-2 lg:col-span-3"
                                 >Instruction<input
                                     v-model="serviceAdd.instruction"
@@ -3731,6 +3797,7 @@ const exceptionStatusLabels: Record<string, string> = {
                         :case-lock-version="dispensary.lockVersion"
                         :expected-branch-id="branchId()"
                         :doctor-name="dispensary.doctor"
+                        :subject="`${dispensary.patient.name} · ${visibleItems.length} ${visibleItems.length === 1 ? 'medicine' : 'medicines'}`"
                         as-supervisor
                     />
                 </section>

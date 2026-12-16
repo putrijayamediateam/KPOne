@@ -151,7 +151,7 @@ const firstLower = (text: string) =>
 // Cover in words with its tone: less than 1 week destructive, 1 to 2 weeks warning, never colour alone.
 const coverWords = (row: StoreRow): string => {
     if (row.coverWeeks === null) {
-        return 'No use in 30 days';
+        return `No use in ${props.store.lookBackDays} days`;
     }
 
     if (row.coverTone === 'danger') {

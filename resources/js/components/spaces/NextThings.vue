@@ -4,6 +4,7 @@ import { ChevronRight } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { StatusBadge } from '@/components/ui/status';
 import { requestJson } from '@/lib/json-client';
+import { myr } from '@/types/billing';
 
 // Clean Look role homes: the "Needs you" card (spec section 7). One list of the next things for this person, a live strip of counts and
 // the doctor's own sales line, all read from GET /my-day/next, which reuses each board's own permission and branch checks. The first
@@ -99,8 +100,8 @@ const showNext = computed(
 const more = computed(
     () => block.value.thingsTotal - block.value.things.length,
 );
-const ringgit = (sen: number) =>
-    `RM ${(sen / 100).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+// UI-P1-2: the shared formatter, so negatives read "−RM" as everywhere else.
+const ringgit = myr;
 
 const read = async () => {
     if (document.visibilityState === 'hidden') {

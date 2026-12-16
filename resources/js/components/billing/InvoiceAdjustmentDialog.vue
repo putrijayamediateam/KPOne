@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
+import { Undo2 } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -29,6 +30,14 @@ const form = reactive({
 });
 const controls = computed(() => props.billing.invoice?.adjustmentControls);
 const base = computed(() => props.billing.invoice?.adjustment.subtotalSen ?? 0);
+// UI-P0-7 (S-06): the reverse sheet names the amount it undoes.
+const reverseTitle = computed(() => {
+    const sen = props.billing.invoice?.adjustment.adjustmentSen ?? 0;
+
+    return sen === 0
+        ? 'Reverse adjustment'
+        : `Reverse the ${myr(Math.abs(sen))} adjustment?`;
+});
 const magnitude = computed(() => {
     const input = toSen(form.value);
 
@@ -157,12 +166,14 @@ const submit = () => {
             @click="start(false)"
             >Add Adjustment</Button
         >
+        <!-- UI-P0-6 (owner pick A, 16 Dec 2026): the destructive action is a quiet red button at the far end, never beside the main one in the same look. -->
         <Button
             v-if="controls.reverse"
             size="sm"
-            variant="outline"
+            variant="ghost"
+            class="ml-auto text-destructive"
             @click="start(true)"
-            >Reverse adjustment</Button
+            ><Undo2 class="size-4" />Reverse adjustment</Button
         >
     </div>
     <Dialog
@@ -177,7 +188,7 @@ const submit = () => {
         >
             <DialogHeader class="shrink-0">
                 <DialogTitle>{{
-                    reverse ? 'Reverse adjustment' : 'Add Adjustment'
+                    reverse ? reverseTitle : 'Add Adjustment'
                 }}</DialogTitle>
                 <DialogDescription>{{
                     reverse
