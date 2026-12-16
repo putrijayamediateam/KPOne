@@ -62,7 +62,7 @@ const dayNumber = (date: string) => Number(date.slice(8, 10));
 <template>
     <div class="min-w-0" data-testid="insight-calendar">
         <div
-            class="grid grid-cols-7 gap-1 text-center text-[11px] text-muted-foreground"
+            class="grid grid-cols-7 gap-1 text-center text-xs text-muted-foreground"
             aria-hidden="true"
         >
             <span v-for="(day, index) in weekdayLabels" :key="index">{{
@@ -78,7 +78,7 @@ const dayNumber = (date: string) => Number(date.slice(8, 10));
                 <span v-if="cell.date === null" aria-hidden="true" />
                 <span
                     v-else-if="cell.index === null"
-                    class="flex h-9 items-center justify-center rounded-md bg-muted/50 text-[11px] text-muted-foreground/70 tabular-nums"
+                    class="flex h-9 items-center justify-center rounded-md bg-muted/50 text-xs text-muted-foreground/70 tabular-nums"
                     :title="`${cell.date} · nothing recorded`"
                     >{{ dayNumber(cell.date) }}</span
                 >
@@ -91,7 +91,7 @@ const dayNumber = (date: string) => Number(date.slice(8, 10));
                     "
                     :title="`${cell.date} · ${days[cell.index].detail}`"
                     :aria-label="`${cell.date}: ${days[cell.index].detail}`"
-                    class="flex h-9 items-center justify-center rounded-md text-[11px] font-medium tabular-nums transition focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    class="flex h-9 items-center justify-center rounded-md text-xs font-medium tabular-nums transition focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     :class="[
                         levelClass[level(days[cell.index].value)],
                         selected === cell.index
@@ -109,7 +109,7 @@ const dayNumber = (date: string) => Number(date.slice(8, 10));
             </template>
         </div>
         <div
-            class="mt-2 flex items-center justify-end gap-1 text-[11px] text-muted-foreground"
+            class="mt-2 flex items-center justify-end gap-1 text-xs text-muted-foreground"
             aria-hidden="true"
         >
             Less

@@ -443,7 +443,7 @@ const iconClass =
                             ><span class="flex justify-between gap-2"
                                 >{{ label(key)
                                 }}<span
-                                    class="text-[11.5px] text-muted-foreground tabular-nums"
+                                    class="text-xs text-muted-foreground tabular-nums"
                                     >{{ (form.content[key] ?? '').length }}/{{
                                         limit
                                     }}</span
@@ -553,7 +553,7 @@ const iconClass =
                                 <label class="block text-sm"
                                     ><span class="flex justify-between gap-2"
                                         >Title<span
-                                            class="text-[11.5px] text-muted-foreground tabular-nums"
+                                            class="text-xs text-muted-foreground tabular-nums"
                                             >{{ card.title.length }}/{{
                                                 limits[1]
                                             }}</span
@@ -566,7 +566,7 @@ const iconClass =
                                 <label class="block text-sm"
                                     ><span class="flex justify-between gap-2"
                                         >Description<span
-                                            class="text-[11.5px] text-muted-foreground tabular-nums"
+                                            class="text-xs text-muted-foreground tabular-nums"
                                             >{{ card.description.length }}/{{
                                                 limits[2]
                                             }}</span

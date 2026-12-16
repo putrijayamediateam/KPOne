@@ -678,7 +678,7 @@ const eventTitle = (type: string) =>
                                     <button
                                         v-if="line.panelCode"
                                         type="button"
-                                        class="ml-2 inline-flex items-center gap-1.5 rounded-full bg-[#1c1c1e] px-2.5 py-0.5 align-middle font-mono text-[11px] font-semibold text-white hover:bg-[#2c2c2e] dark:bg-white/10 print:bg-transparent print:text-inherit"
+                                        class="ml-2 inline-flex items-center gap-1.5 rounded-full bg-[#1c1c1e] px-2.5 py-0.5 align-middle font-mono text-xs font-semibold text-white hover:bg-[#2c2c2e] dark:bg-white/10 print:bg-transparent print:text-inherit"
                                         :title="`Copy ${line.panelCode}`"
                                         data-testid="panel-code-chip"
                                         @click="copyPanelCode(line)"

@@ -322,7 +322,7 @@ const generalError = computed(
                     >
                         {{ name ?? 'All branches' }}
                         <span
-                            class="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground tabular-nums"
+                            class="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground tabular-nums"
                             >{{ branchCount(name) }}</span
                         >
                     </button>

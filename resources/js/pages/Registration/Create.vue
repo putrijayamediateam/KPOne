@@ -1146,7 +1146,7 @@ const footerSummary = computed(() =>
                                     >
                                     <span
                                         :class="visitStatus(visit).tone"
-                                        class="rounded-full px-1.5 text-[11px] font-semibold"
+                                        class="rounded-full px-1.5 text-xs font-semibold"
                                         >{{ visitStatus(visit).label }}</span
                                     >
                                 </div>

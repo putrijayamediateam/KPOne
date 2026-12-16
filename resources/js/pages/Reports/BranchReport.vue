@@ -941,13 +941,13 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                                     <th
                                         colspan="4"
                                         scope="colgroup"
-                                        class="border-b px-2 pb-1 text-center text-[11.5px] font-semibold whitespace-nowrap text-muted-foreground"
+                                        class="border-b px-2 pb-1 text-center text-xs font-semibold whitespace-nowrap text-muted-foreground"
                                     >
                                         {{ activeMode.title }} by age (RM)
                                     </th>
                                 </tr>
                                 <tr
-                                    class="text-[11.5px] font-semibold tracking-[0.03em] text-muted-foreground"
+                                    class="text-xs font-semibold tracking-[0.03em] text-muted-foreground"
                                 >
                                     <th
                                         scope="col"
@@ -1441,7 +1441,7 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                         ></div>
                     </div>
                 </div>
-                <span class="text-[11.5px] text-muted-foreground"
+                <span class="text-xs text-muted-foreground"
                     >Darker means older. Each group also says its days in
                     words.</span
                 >

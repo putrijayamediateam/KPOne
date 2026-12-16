@@ -248,7 +248,7 @@ const otherWays = computed(() =>
                         {{ option.label }}
                         <span
                             v-if="suggestions.filters.need === option.value"
-                            class="rounded-full bg-primary px-1.5 text-[11px] leading-[18px] font-semibold text-primary-foreground tabular-nums"
+                            class="rounded-full bg-primary px-1.5 text-xs leading-[18px] font-semibold text-primary-foreground tabular-nums"
                             >{{ suggestions.total }}</span
                         >
                     </button>

@@ -118,7 +118,7 @@ const pillBadge =
 const blueCard =
     'rounded-[26px] bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.30),rgba(0,98,204,0.10))]';
 const chip =
-    'flex-none whitespace-nowrap rounded-full px-[9px] py-0.5 text-[11.5px] font-semibold';
+    'flex-none whitespace-nowrap rounded-full px-[9px] py-0.5 text-xs font-semibold';
 const TONE = {
     ok: 'bg-success-wash text-success',
     warn: 'bg-warning-wash text-warning',
@@ -594,7 +594,7 @@ const tplLangHasError = (l: 'en' | 'bm') =>
                         </p>
                         <p class="mt-1 flex flex-wrap gap-1.5">
                             <span
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                 >{{
                                     issue.language === 'bm'
                                         ? 'Bahasa Melayu'
@@ -603,12 +603,12 @@ const tplLangHasError = (l: 'en' | 'bm') =>
                             >
                             <span
                                 v-if="issue.replaces"
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                 >Replaces {{ issue.replacesReference }}</span
                             >
                             <span
                                 v-if="chosenTemplate?.hasDetails"
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                 >Takes a paragraph</span
                             >
                         </p>
@@ -1031,12 +1031,12 @@ const tplLangHasError = (l: 'en' | 'bm') =>
                         </p>
                         <p v-if="tpl.type" class="mt-1 flex flex-wrap gap-1.5">
                             <span
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                 >{{ props.letters.types[tpl.type] }}</span
                             >
                             <span
                                 v-if="detailsAllowed"
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                 >Takes a paragraph</span
                             >
                         </p>

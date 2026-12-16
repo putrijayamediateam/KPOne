@@ -398,7 +398,7 @@ const fieldClass =
                     <div v-if="form.reason && form.reason_consent">
                         Reason: {{ form.reason }}
                     </div>
-                    <div class="mt-auto text-[11px] text-neutral-500">
+                    <div class="mt-auto text-xs text-neutral-500">
                         The printed MC uses the approved template. Open "View /
                         print copy" after it is issued.
                     </div>

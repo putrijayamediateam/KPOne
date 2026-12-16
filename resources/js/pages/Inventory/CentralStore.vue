@@ -596,11 +596,11 @@ const saveDay = () =>
                         </p>
                         <p class="mt-1 flex flex-wrap gap-1.5">
                             <span
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                 >Requests on other days show a warning</span
                             >
                             <span
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                 >Never blocks</span
                             >
                         </p>
