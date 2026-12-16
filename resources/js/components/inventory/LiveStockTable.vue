@@ -115,10 +115,10 @@ const legend = (['out', 'low', 'soon', 'ok', 'over', 'none'] as const).map(
 );
 const at = (group: StockGroup, key: string) =>
     group.byPlace?.[key] ?? { quantity: '0', state: 'out' as PlaceState };
-// Days of stock: on hand over the last 30 days' average daily use; none when nothing was used.
+// Days of stock: on hand over the last 90 days' average daily use; none when nothing was used.
 const daysText = (left?: number | null) =>
     left === null || left === undefined
-        ? 'No use in 30 days'
+        ? 'No use in 90 days'
         : left === 1
           ? '1 day'
           : `${left.toLocaleString('en-MY')} days`;

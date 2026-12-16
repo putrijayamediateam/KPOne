@@ -88,9 +88,9 @@ final class ReorderSuggestionTest extends VisitTestCase
         $rows = array_values(array_filter($this->page($finance)['rows'], fn (array $row) => $row['skuCode'] === $sku));
         $this->assertCount(1, $rows);
         $row = $rows[0];
-        // Need = (on hand + 20) − on hand − 6 on order − 0 incoming + ceil(3 used × 10 days ÷ 30) = 15: 2 packs of 10,
-        // raised to the supplier's minimum of 3 packs.
-        $this->assertSame(['6.000', '0.000', '0.100', 3, '30.000', false, 1500], [$row['onOrder'], $row['incoming'], $row['averageDailyUse'], $row['suggestedPacks'], $row['suggestedQuantity'], $row['coveredByOrders'], $row['estimateSen']]);
+        // Need = (on hand + 20) − on hand − 6 on order − 0 incoming + ceil(3 used × 10 days ÷ 90) = 14.334: 2 packs of 10,
+        // raised to the supplier's minimum of 3 packs. Average use is 3 ÷ 90 = 0.034 a day (90-day average, owner 16 Dec 2026).
+        $this->assertSame(['6.000', '0.000', '0.034', 3, '30.000', false, 1500], [$row['onOrder'], $row['incoming'], $row['averageDailyUse'], $row['suggestedPacks'], $row['suggestedQuantity'], $row['coveredByOrders'], $row['estimateSen']]);
         $this->assertSame(10, $row['supplier']['leadTimeDays']);
 
         // Someone without the cost permission never receives the estimate.
@@ -101,8 +101,8 @@ final class ReorderSuggestionTest extends VisitTestCase
         $this->assertNotNull(collect($this->page($finance, ['q' => $sku])['rows'])->firstWhere('skuCode', $sku));
         $this->assertSame([], $this->page($finance, ['q' => 'NO-SUCH-SKU'])['rows']);
 
-        // Use older than 30 days no longer counts.
-        $this->travel(31)->days();
+        // Use older than 90 days no longer counts.
+        $this->travel(91)->days();
         $later = collect($this->page($finance)['rows'])->firstWhere('skuCode', $sku);
         $this->assertSame('0.000', $later['averageDailyUse']);
 
@@ -216,8 +216,8 @@ final class ReorderSuggestionTest extends VisitTestCase
         $row = fn (array $query) => collect($this->page($finance, ['need' => 'all', ...$query])['rows'])->firstWhere('skuCode', $sku);
         $this->assertSame('0.000', $row([])['suggestedQuantity']);
 
-        // 90 days of 0.1 a day is 9 to keep: 9 − on hand − 6 on order + 1 for the lead time, in packs of 10, at least 3.
-        $need = max(0, max($f['onHand'], 9000) - $f['onHand'] - 6000 + 1000);
+        // 90 days of 3 used in 90 days is 3 to keep: 3 − on hand − 6 on order + 0.334 for the lead time, in packs of 10, at least 3.
+        $need = max(0, max($f['onHand'], 3000) - $f['onHand'] - 6000 + 334);
         $packs = $need === 0 ? null : max(intdiv($need + 9999, 10000), 3);
         $kept = $row(['keep' => 90]);
         $this->assertSame([$packs, $packs === null ? '0.000' : StockUnitQuantity::format($packs * 10000)], [$kept['suggestedPacks'], $kept['suggestedQuantity']]);
@@ -242,8 +242,8 @@ final class ReorderSuggestionTest extends VisitTestCase
         $finance = (new SupplierReturnFixture($f['visit']->branch))->actor('finance_officer');
         $this->setLevel(['location' => $f['location'], 'sku' => $f['sku'], 'finance' => $finance], 5000);
         $row = collect($this->page($finance, ['need' => 'all'])['rows'])->firstWhere('skuCode', $f['sku']->sku_code);
-        // 6 dispensed over 30 days is 0.2 a day; 10 opening − 6 leaves 4 on hand, so 1 whole unit to reach 5.
-        $this->assertSame(['4.000', '0.200', '1.000'], [$row['onHand'], $row['averageDailyUse'], $row['suggestedQuantity']]);
+        // 6 dispensed over 90 days is 0.067 a day; 10 opening − 6 leaves 4 on hand, so 1 whole unit to reach 5.
+        $this->assertSame(['4.000', '0.067', '1.000'], [$row['onHand'], $row['averageDailyUse'], $row['suggestedQuantity']]);
     }
 
     public function test_with_a_maximum_the_suggestion_fills_up_to_it(): void

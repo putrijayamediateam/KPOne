@@ -372,10 +372,10 @@ class InventoryDirectoryTest extends ClinicalTestCase
 
         $movementCount = DB::table('stock_movements')->count();
         $this->selectBranch($supervisor);
-        // Menu 1 (15 Dec 2026): days of stock = 990 on hand over 10 used in 30 days (one third a day) = 2,970 days.
+        // Menu 1 (15 Dec 2026): days of stock = 990 on hand over 10 used in 90 days (owner, 16 Dec 2026: the 90-day average) = 8,910 days.
         $this->get(route('inventory.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('inventory.data.0.quantity', '990')
-            ->where('inventory.groups.0.byPlace.b'.$this->branch->id.'.daysLeft', 2970));
+            ->where('inventory.groups.0.byPlace.b'.$this->branch->id.'.daysLeft', 8910));
         $this->get(route('inventory.index', ['tab' => 'movements', 'movement_type' => 'dispense']))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->has('inventory.data', 1)
             ->where('inventory.data.0.typeLabel', 'Dispense')
