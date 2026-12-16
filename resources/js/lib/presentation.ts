@@ -86,22 +86,43 @@ const toneByStatus: Record<string, StatusTone> = {
     not_dispensed: 'danger',
     rejected: 'danger',
     void: 'danger',
+    // UI-P0-4 (audit B-01): Panel claims arrive as the server's labels ("Partially paid", "Accepted, unpaid").
+    paid: 'success',
+    accepted: 'success',
+    accepted_unpaid: 'success',
+    partially_paid: 'warning',
+    partially_accepted: 'warning',
+    partially_accepted_unpaid: 'warning',
+    panel_query: 'warning',
 };
 
-export const formatStatusLabel = (status: string): string => {
-    const normalized = status.trim().toLocaleLowerCase().replaceAll('-', '_');
+// UI-P0-4 (audit B-01): "Partially paid", "partially-paid" and "partially_paid" are the same status.
+const statusKey = (status: string): string =>
+    status
+        .trim()
+        .toLocaleLowerCase()
+        .replace(/[^\p{L}\p{N}]+/gu, '_')
+        .replace(/^_+|_+$/g, '');
 
-    return (
-        statusLabels[normalized] ??
-        normalized
-            .replaceAll('_', ' ')
-            .replace(/\b\p{L}/gu, (character) => character.toLocaleUpperCase())
-    );
+export const formatStatusLabel = (status: string): string => {
+    const normalized = statusKey(status);
+
+    if (statusLabels[normalized]) {
+        return statusLabels[normalized];
+    }
+
+    // A status that is already words (a server label such as "Panel query") keeps its own wording.
+    if (/\s/.test(status.trim())) {
+        return status.trim();
+    }
+
+    return normalized
+        .replaceAll('_', ' ')
+        .replace(/\b\p{L}/gu, (character) => character.toLocaleUpperCase());
 };
 
 export const statusTone = (status: string): StatusTone =>
-    toneByStatus[status.trim().toLocaleLowerCase().replaceAll('-', '_')] ??
-    'neutral';
+    toneByStatus[statusKey(status)] ?? 'neutral';
 
 /** Token classes for a status tone (the same values StatusBadge uses). */
 export const statusToneClasses: Record<StatusTone, string> = {
