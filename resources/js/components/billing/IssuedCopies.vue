@@ -42,6 +42,8 @@ const error = computed(() => {
         : undefined;
 });
 const confirming = ref<IssuedCopy | null>(null);
+// UI-P0-10 (S-08): one key per copy and attempt, kept for a retry, so a slow network cannot print a copy twice.
+const reprintKeys: Record<string, string> = {};
 
 const reprint = (copy: IssuedCopy) => {
     busy.value = copy.publicId;
@@ -50,13 +52,15 @@ const reprint = (copy: IssuedCopy) => {
         `${props.base}/issued/${copy.publicId}/reprint`,
         {
             expected_branch_id: page.props.branchContext?.active?.id ?? 0,
-            idempotency_key: crypto.randomUUID(),
+            idempotency_key: (reprintKeys[copy.publicId] ??=
+                crypto.randomUUID()),
             return_to: props.returnTo ?? 'billing',
         },
         {
             preserveScroll: true,
             onSuccess: () => {
                 sent.value = false;
+                delete reprintKeys[copy.publicId];
             },
             onFinish: () => {
                 busy.value = null;

@@ -98,7 +98,8 @@ test('DSP-23: the CA page sends to the doctor, shows the waiting banner and the 
     assert.match(show, /'Send to doctor for check'/);
     assert.match(
         show,
-        /caseAction\('send-for-check', \{ retry_key: crypto\.randomUUID\(\) \}\)/,
+        // UI-P0-10 (owner standing OK, 16 Dec 2026): the same retry_key field, now kept for a retry until it succeeds.
+        /caseAction\(\s*'send-for-check',\s*\{ retry_key: sendForCheckKey \}/,
     );
     assert.match(
         show,
