@@ -211,7 +211,7 @@ const fromConsultation =
                                 >
                                 <span
                                     v-else
-                                    class="font-normal text-muted-foreground/40"
+                                    class="font-normal text-muted-foreground"
                                     >—</span
                                 >
                             </dd>

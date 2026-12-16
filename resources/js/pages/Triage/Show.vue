@@ -671,7 +671,7 @@ const submit = () => {
                                 <span
                                     v-if="index > 0"
                                     aria-hidden="true"
-                                    class="text-[26px] font-light text-muted-foreground/60"
+                                    class="text-[26px] font-light text-muted-foreground"
                                     >/</span
                                 >
                                 <label :for="`triage-${key}`" class="sr-only"
@@ -702,7 +702,7 @@ const submit = () => {
                                                 : 'Dia'
                                             : '—'
                                     "
-                                    class="h-11 w-full min-w-0 bg-transparent p-0 text-[30px] leading-none font-semibold tracking-tight tabular-nums outline-none placeholder:font-normal placeholder:text-muted-foreground/35"
+                                    class="h-11 w-full min-w-0 bg-transparent p-0 text-[30px] leading-none font-semibold tracking-tight tabular-nums outline-none placeholder:font-normal placeholder:text-muted-foreground"
                                     :class="[
                                         tile.parts.length > 1
                                             ? 'max-w-[4.5ch] placeholder:text-[18px]'
