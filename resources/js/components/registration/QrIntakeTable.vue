@@ -327,7 +327,7 @@ onBeforeUnmount(() => {
                                 }}</span>
                                 <span
                                     v-if="justIn(item)"
-                                    class="shrink-0 rounded-full bg-brand/10 px-1.5 text-[11px] font-medium text-brand-strong"
+                                    class="shrink-0 rounded-full bg-brand/10 px-1.5 text-xs font-medium text-brand-strong"
                                     >Just in</span
                                 >
                             </p>
@@ -522,7 +522,7 @@ onBeforeUnmount(() => {
                                 {{ who(item) }}
                                 <span
                                     v-if="justIn(item)"
-                                    class="ml-1 rounded-full bg-brand/10 px-1.5 text-[11px] font-medium text-brand-strong"
+                                    class="ml-1 rounded-full bg-brand/10 px-1.5 text-xs font-medium text-brand-strong"
                                     >Just in</span
                                 >
                             </p>

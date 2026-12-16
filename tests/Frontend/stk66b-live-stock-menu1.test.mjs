@@ -37,7 +37,7 @@ test('Move opens the stock request with the medicine on the first empty line', (
 
 test('days of stock read the server value and never compute use in the browser', () => {
     assert.match(live, /daysLeft\?: number \| null/);
-    assert.match(live, /'No use in 30 days'/);
+    assert.match(live, /'No use in 90 days'/);
     assert.doesNotMatch(live, /movements|dispensed/);
 });
 

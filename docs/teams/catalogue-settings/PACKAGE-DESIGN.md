@@ -65,7 +65,7 @@ recorded in BASELINE in the PR that approves this note.
 | PKG-2 | Package price: publish per branch like other prices | Price workflow confirmation |
 | PKG-3 | Suggestions on the Consultation page (rules only) | The strip design |
 | PKG-4 | Add package to the treatment plan; one package line on the bill; all-or-nothing rule | Money and billing check |
-| PKG-5 | Iris reads the notes (only when Iris is on) | Later |
+| PKG-5 | Iris reads the notes (only when Iris is on) | Built 16 Dec 2026 (owner's overnight go-ahead): the same Iris call as the consultation helper lists the names of the packages orderable at this Self-pay visit (at most 30); Iris may pick two; a pick counts only when it names one exactly, and joins the package strip with the reason "Suggested by Iris from the note". No new permission, migration or stored text; the audit adds a package count. |
 
 ## 6. Settled by the owner (14 Dec 2026)
 

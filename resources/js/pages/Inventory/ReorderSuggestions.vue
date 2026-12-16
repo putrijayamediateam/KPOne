@@ -248,7 +248,7 @@ const otherWays = computed(() =>
                         {{ option.label }}
                         <span
                             v-if="suggestions.filters.need === option.value"
-                            class="rounded-full bg-primary px-1.5 text-[11px] leading-[18px] font-semibold text-primary-foreground tabular-nums"
+                            class="rounded-full bg-primary px-1.5 text-xs leading-[18px] font-semibold text-primary-foreground tabular-nums"
                             >{{ suggestions.total }}</span
                         >
                     </button>
@@ -392,7 +392,7 @@ const otherWays = computed(() =>
                             ·
                             <button
                                 type="button"
-                                class="font-medium text-link underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                class="ml-1 inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
                                 @click="ticked = []"
                             >
                                 Clear ticks

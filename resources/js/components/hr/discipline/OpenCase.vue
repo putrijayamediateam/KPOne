@@ -32,7 +32,7 @@ const chip =
                 ]"
                 >{{ report.status === 'open' ? 'Open' : 'Closed' }}</span
             >
-            <span class="text-xs text-[#86868b] sm:ml-auto"
+            <span class="text-xs text-muted-foreground sm:ml-auto"
                 >Opened {{ report.openedOn }} by {{ report.openedBy }}</span
             >
         </div>
@@ -40,7 +40,7 @@ const chip =
         <div
             class="flex flex-col gap-1 rounded-[14px] bg-[#f8f8fa] px-4 py-3.5 dark:bg-muted/60"
         >
-            <span class="text-xs text-[#86868b]"
+            <span class="text-xs text-muted-foreground"
                 >Allegation · date it happened {{ report.incidentOn }}</span
             >
             <p class="break-words whitespace-pre-wrap">
@@ -57,7 +57,7 @@ const chip =
             >
                 {{ report.outcome.note }}
             </p>
-            <p class="text-xs text-[#86868b]">
+            <p class="text-xs text-muted-foreground">
                 By {{ report.outcome.by }} on {{ report.outcome.on }}.
             </p>
         </section>
@@ -90,7 +90,7 @@ const chip =
                             v-if="e.body"
                             class="block text-[12.5px] break-words whitespace-pre-wrap text-muted-foreground"
                             >{{ e.body }}</span
-                        ><span class="text-xs text-[#86868b]"
+                        ><span class="text-xs text-muted-foreground"
                             >{{ e.by }}, {{ e.on }}</span
                         ></span
                     >

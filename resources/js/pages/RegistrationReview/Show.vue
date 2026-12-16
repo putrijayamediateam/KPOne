@@ -19,6 +19,7 @@ import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import VisitReasonPicker from '@/components/visit/VisitReasonPicker.vue';
 import type { VisitReasonOption } from '@/components/visit/VisitReasonPicker.vue';
 import type { GuardianInput } from '@/lib/guardian-contact';
+import { dashNric, identityAttrs } from '@/lib/identity-input';
 import { requestJson } from '@/lib/json-client';
 import {
     formatDate,
@@ -795,7 +796,16 @@ watch(
                                 </option></select
                             ><input
                                 v-model="correction.identifier_value"
+                                v-bind="
+                                    identityAttrs(correction.identifier_type)
+                                "
                                 aria-label="Identifier value"
+                                @blur="
+                                    correction.identifier_type === 'nric' &&
+                                    (correction.identifier_value = dashNric(
+                                        correction.identifier_value,
+                                    ))
+                                "
                                 class="h-9 min-w-0 rounded-[10px] border border-input bg-field-fill px-3 max-lg:h-11"
                             />
                         </div>
@@ -1214,7 +1224,7 @@ watch(
                                     {{ candidate.fullName }}
                                     <span
                                         v-if="candidate.exactIdentifier"
-                                        class="ml-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary"
+                                        class="ml-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary"
                                         >Same IC</span
                                     >
                                 </p>

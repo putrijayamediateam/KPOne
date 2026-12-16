@@ -14,7 +14,9 @@ import PatientFormFields from '@/components/patient/PatientFormFields.vue';
 import { Button } from '@/components/ui/button';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { useClearErrorsOnEdit } from '@/composables/useClearErrorsOnEdit';
+import { useLeaveGuard } from '@/composables/useLeaveGuard';
 import { knownMinor } from '@/lib/guardian-contact';
+import { dashNric, identityAttrs } from '@/lib/identity-input';
 import {
     phoneError,
     identityError,
@@ -150,6 +152,7 @@ const form = useForm<
     duplicate_override: false,
     then_register: thenRegister,
 });
+useLeaveGuard(form);
 useClearErrorsOnEdit(form);
 // Opened from Register visit's search: fill in what was typed there (an IC, a phone number or a name).
 const typed = thenRegister
@@ -504,7 +507,18 @@ const submit = () => {
                                         "
                                         autocomplete="off"
                                         class="h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm"
-                                        placeholder="Identifier value"
+                                        v-bind="
+                                            identityAttrs(
+                                                identifier.identifier_type,
+                                            )
+                                        "
+                                        @blur="
+                                            identifier.identifier_type ===
+                                                'nric' &&
+                                            (identifier.value = dashNric(
+                                                identifier.value,
+                                            ))
+                                        "
                                     />
                                     <!-- Page review (owner, 4 Dec 2026): each message sits under its own box. -->
                                     <InputError

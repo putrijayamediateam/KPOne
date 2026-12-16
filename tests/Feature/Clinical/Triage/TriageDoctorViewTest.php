@@ -66,7 +66,8 @@ class TriageDoctorViewTest extends TriageTestCase
         $audit = AuditLog::query()->where('event', 'triage.viewed')->sole();
         $this->assertSame($doctor->id, $audit->actor_user_id);
         $this->assertSame(['ids' => ['visit' => $visit->id, 'patient' => $visit->patient_id]], $audit->metadata);
-        $this->assertStringNotContainsString('130', json_encode($audit->metadata, JSON_THROW_ON_ERROR));
+        // The reading's name, not its value: a visit or patient id may be 130 too (TRI-FLAKE-1).
+        $this->assertStringNotContainsString('pulse', json_encode($audit->metadata, JSON_THROW_ON_ERROR));
     }
 
     public function test_reasons_show_as_words_and_unknown_signs_and_missing_guidelines_are_named(): void

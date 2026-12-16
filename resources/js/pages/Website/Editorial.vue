@@ -450,7 +450,7 @@ const areaClass =
                                                 'bm',
                                             ] as const"
                                             :key="lang"
-                                            class="rounded-full px-2 py-0.5 text-[11.5px] font-medium"
+                                            class="rounded-full px-2 py-0.5 text-xs font-medium"
                                             :class="
                                                 item.languages?.[lang].complete
                                                     ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
@@ -807,7 +807,7 @@ const areaClass =
                                             ).value
                                         "
                                     /><span
-                                        class="mt-1 block text-right text-[11.5px] text-muted-foreground"
+                                        class="mt-1 block text-right text-xs text-muted-foreground"
                                         >{{
                                             String(form.content[key] ?? '')
                                                 .length

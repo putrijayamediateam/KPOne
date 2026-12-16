@@ -9,6 +9,7 @@ import { DateField } from '@/components/ui/date-field';
 import { Input } from '@/components/ui/input';
 import { OperationalSelect } from '@/components/ui/select';
 import { openRow } from '@/composables/useRowLink';
+import { myr } from '@/types/billing';
 
 type Row = {
     invoiceNumber: string;
@@ -72,8 +73,6 @@ const props = defineProps<{
 }>();
 
 const form = reactive({ ...props.filters });
-const myr = (sen: number) =>
-    `RM ${(sen / 100).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const adjustment = (sen: number) =>
     sen === 0 ? myr(0) : `${sen > 0 ? '+' : '−'}${myr(Math.abs(sen))}`;

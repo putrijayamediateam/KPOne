@@ -161,7 +161,7 @@ const openPdf = (versionId: string) => () =>
     window.location.assign(openUrl(versionId));
 
 const chip =
-    'flex-none whitespace-nowrap rounded-full px-[9px] py-0.5 text-[11.5px] font-semibold';
+    'flex-none whitespace-nowrap rounded-full px-[9px] py-0.5 text-xs font-semibold';
 const TONE = {
     ok: 'bg-success-wash text-success',
     todo: 'bg-[rgba(0,122,255,0.12)] text-primary dark:bg-[rgba(10,132,255,0.22)]',
@@ -499,7 +499,7 @@ const helpfulTips = [
                                                 }"
                                             ></span></span
                                         ><span
-                                            class="text-[11.5px] whitespace-nowrap text-muted-foreground tabular-nums"
+                                            class="text-xs whitespace-nowrap text-muted-foreground tabular-nums"
                                             >{{ m.acknowledged }}/{{
                                                 m.audience
                                             }}</span

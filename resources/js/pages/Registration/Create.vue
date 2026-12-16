@@ -27,6 +27,7 @@ import { OperationalSelect } from '@/components/ui/select';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import VisitReasonPicker from '@/components/visit/VisitReasonPicker.vue';
 import type { VisitReasonOption } from '@/components/visit/VisitReasonPicker.vue';
+import { useLeaveGuard } from '@/composables/useLeaveGuard';
 import { focusInvalidField } from '@/lib/patient-registration';
 import type PatientProfilePage from '@/pages/Patient/Show.vue';
 import type RegistrationBoardPage from '@/pages/Registration/Index.vue';
@@ -256,6 +257,7 @@ const form = useForm<RegistrationForm>({
     not_ready: false,
 });
 watch(() => form.patient_number, loadRecommended);
+useLeaveGuard(form);
 const dialog = ref<HTMLElement | null>(null);
 // Dialog behaviour: Escape closes to Registration; Tab stays inside the dialog.
 const dialogKeydown = (event: KeyboardEvent) => {
@@ -1146,7 +1148,7 @@ const footerSummary = computed(() =>
                                     >
                                     <span
                                         :class="visitStatus(visit).tone"
-                                        class="rounded-full px-1.5 text-[11px] font-semibold"
+                                        class="rounded-full px-1.5 text-xs font-semibold"
                                         >{{ visitStatus(visit).label }}</span
                                     >
                                 </div>

@@ -340,7 +340,7 @@ watch(
                         >{{ option.label
                         }}<span
                             v-if="state === option.value"
-                            class="rounded-full bg-primary px-1.5 text-[11px] leading-[18px] font-semibold text-primary-foreground tabular-nums"
+                            class="rounded-full bg-primary px-1.5 text-xs leading-[18px] font-semibold text-primary-foreground tabular-nums"
                             data-testid="hand-cost-total"
                             >{{ costs.total }}</span
                         ></span
@@ -781,21 +781,21 @@ watch(
                     <p class="mt-1 flex flex-wrap gap-1.5">
                         <span
                             v-if="perUnit !== null"
-                            class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px] tabular-nums"
+                            class="rounded-full bg-white/[0.18] px-2 py-px text-xs tabular-nums"
                             >RM {{ perUnit }} per {{ selected.unit }}</span
                         >
                         <span
                             v-if="parsedSen === 0"
-                            class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                            class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                             >Free (entered by hand)</span
                         >
                         <span
                             v-if="selected.acceptedId"
-                            class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                            class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                             >Replaces the accepted cost</span
                         >
                         <span
-                            class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                            class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                             >Goes to a second person</span
                         >
                     </p>

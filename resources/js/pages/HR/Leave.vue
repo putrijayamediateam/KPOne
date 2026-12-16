@@ -497,7 +497,7 @@ const pill = (on: boolean) =>
                         >
                         <span
                             v-if="r.warnings.length > 0"
-                            class="flex-none rounded-full bg-warning-wash px-[9px] py-0.5 text-[11.5px] font-semibold whitespace-nowrap text-warning"
+                            class="flex-none rounded-full bg-warning-wash px-[9px] py-0.5 text-xs font-semibold whitespace-nowrap text-warning"
                             >Check</span
                         >
                     </button>
@@ -526,7 +526,7 @@ const pill = (on: boolean) =>
                     >
                     <span class="flex flex-wrap items-center gap-2"
                         ><span
-                            class="flex-none rounded-full px-[9px] py-0.5 text-[11.5px] font-semibold whitespace-nowrap"
+                            class="flex-none rounded-full px-[9px] py-0.5 text-xs font-semibold whitespace-nowrap"
                             :class="
                                 r.status === 'approved'
                                     ? 'bg-success-wash text-success'
@@ -553,7 +553,7 @@ const pill = (on: boolean) =>
                     >
                         Approved leave
                     </h2>
-                    <span class="text-[12.5px] text-[#8a8a93]"
+                    <span class="text-[12.5px] text-muted-foreground"
                         >last 30 days and ahead</span
                     >
                 </div>
@@ -648,7 +648,7 @@ const pill = (on: boolean) =>
                     <div
                         class="flex-1 rounded-[14px] bg-[#f8f8fa] px-3 py-2.5 dark:bg-muted/60"
                     >
-                        <div class="text-[11.5px] text-muted-foreground">
+                        <div class="text-xs text-muted-foreground">
                             Balance now
                         </div>
                         <div class="text-[20px] font-semibold tabular-nums">
@@ -658,7 +658,7 @@ const pill = (on: boolean) =>
                     <div
                         class="flex-1 rounded-[14px] bg-primary/[0.08] px-3 py-2.5 dark:bg-primary/20"
                     >
-                        <div class="text-[11.5px] text-muted-foreground">
+                        <div class="text-xs text-muted-foreground">
                             Left after this
                         </div>
                         <div
@@ -727,7 +727,7 @@ const pill = (on: boolean) =>
                         {{ w }}
                     </li>
                 </ul>
-                <div class="text-xs text-[#8a8a93]">
+                <div class="text-xs text-muted-foreground">
                     Nobody decides their own leave. An HR Manager's leave goes
                     to the Director.
                 </div>
@@ -1213,7 +1213,7 @@ const pill = (on: boolean) =>
                             >
                                 <span
                                     v-if="row.cells[day.date]"
-                                    class="mx-px flex h-6 items-center justify-center rounded-md text-[11px] font-semibold"
+                                    class="mx-px flex h-6 items-center justify-center rounded-md text-xs font-semibold"
                                     :class="LEAVE_CELL[row.cells[day.date]]"
                                     :title="
                                         cellName(
@@ -1963,7 +1963,7 @@ const pill = (on: boolean) =>
                                 class="text-lg font-bold whitespace-nowrap tabular-nums"
                                 >{{ applyTile.day }}</span
                             >
-                            <span class="text-[11px] whitespace-nowrap">{{
+                            <span class="text-xs whitespace-nowrap">{{
                                 applyTile.sub
                             }}</span>
                         </div>
@@ -1989,7 +1989,7 @@ const pill = (on: boolean) =>
                             </p>
                             <p class="mt-1 flex flex-wrap gap-1.5">
                                 <span
-                                    class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                    class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                     >Someone else approves your request</span
                                 >
                             </p>
@@ -2046,10 +2046,9 @@ const pill = (on: boolean) =>
                                     "
                                     >{{ t.name }}</span
                                 >
-                                <span
-                                    class="text-[11.5px] text-muted-foreground"
-                                    >{{ typeLeft(t) }}</span
-                                >
+                                <span class="text-xs text-muted-foreground">{{
+                                    typeLeft(t)
+                                }}</span>
                             </button>
                         </div>
                         <InputError :message="applyForm.errors.leave_type_id" />
@@ -2354,7 +2353,7 @@ const pill = (on: boolean) =>
                             class="mt-1 flex flex-wrap gap-1.5"
                         >
                             <span
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                 >Files are kept for
                                 {{ evidenceRow.evidence.retentionDays }} days
                                 after the leave</span
@@ -2417,7 +2416,7 @@ const pill = (on: boolean) =>
                                 <p class="truncate text-[13px] font-medium">
                                     {{ f.label }} · {{ f.size }}
                                 </p>
-                                <p class="text-[11.5px] text-muted-foreground">
+                                <p class="text-xs text-muted-foreground">
                                     Added by {{ f.addedBy }} on {{ f.addedOn
                                     }}<template v-if="f.onBehalf">
                                         (paper copy scanned by HR)</template
@@ -2558,7 +2557,7 @@ const pill = (on: boolean) =>
                                 <span
                                     v-for="c in typeChips"
                                     :key="c"
-                                    class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                    class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                     >{{ c }}</span
                                 >
                             </p>
