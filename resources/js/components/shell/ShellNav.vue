@@ -164,7 +164,7 @@ const onRow = (event: MouseEvent, area: ShellArea) => {
                             approvalCount > 0 &&
                             !isOpen(area)
                         "
-                        class="flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[11px] leading-none font-semibold text-destructive-foreground"
+                        class="flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-xs leading-none font-semibold text-destructive-foreground"
                         aria-hidden="true"
                         >{{ approvalCount > 99 ? '99+' : approvalCount }}</span
                     >
@@ -225,7 +225,7 @@ const onRow = (event: MouseEvent, area: ShellArea) => {
                                             hub.href === '/approvals' &&
                                             approvalCount > 0
                                         "
-                                        class="flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[11px] leading-none font-semibold text-destructive-foreground"
+                                        class="flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-xs leading-none font-semibold text-destructive-foreground"
                                         aria-hidden="true"
                                         >{{
                                             approvalCount > 99

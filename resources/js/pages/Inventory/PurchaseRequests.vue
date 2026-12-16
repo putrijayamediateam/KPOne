@@ -553,7 +553,7 @@ const lineWord = (n: number) => (n === 1 ? '1 line' : `${n} lines`);
             aria-label="Purchase requests"
         >
             <li
-                class="hidden px-1.5 py-2 text-[11.5px] font-medium text-muted-foreground lg:grid"
+                class="hidden px-1.5 py-2 text-xs font-medium text-muted-foreground lg:grid"
                 :class="rowGrid"
                 aria-hidden="true"
             >

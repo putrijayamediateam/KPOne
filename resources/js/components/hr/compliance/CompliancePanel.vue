@@ -115,7 +115,7 @@ const groups: { kind: string; title: string }[] = [
                                 'Other branches count once approved',
                             ]"
                             :key="c"
-                            class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                            class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                             >{{ c }}</span
                         >
                     </p>
@@ -144,7 +144,7 @@ const groups: { kind: string; title: string }[] = [
                         <h3 class="flex items-center gap-2 font-semibold">
                             {{ g.title }}
                             <span
-                                class="rounded-full bg-primary px-2 text-[11px] font-semibold text-primary-foreground tabular-nums"
+                                class="rounded-full bg-primary px-2 text-xs font-semibold text-primary-foreground tabular-nums"
                                 >{{ groupCount(g.kind) }}</span
                             >
                         </h3>

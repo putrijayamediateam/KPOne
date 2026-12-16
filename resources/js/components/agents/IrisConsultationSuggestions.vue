@@ -54,7 +54,8 @@ defineEmits<{
             v-if="
                 !suggestions.diagnoses.length &&
                 !suggestions.medicines.length &&
-                !suggestions.missing.length
+                !suggestions.missing.length &&
+                !suggestions.packages?.length
             "
             class="text-sm text-muted-foreground"
         >
@@ -138,6 +139,18 @@ defineEmits<{
                 dosage and directions before you save the plan.
             </p>
         </div>
+
+        <p
+            v-if="suggestions.packages?.length"
+            class="text-sm"
+            data-testid="iris-packages-note"
+        >
+            {{
+                suggestions.packages.length === 1
+                    ? `Iris suggests a package: ${suggestions.packages[0].name}. It is with the package suggestions above the treatment plan.`
+                    : `Iris suggests ${suggestions.packages.length} packages. They are with the package suggestions above the treatment plan.`
+            }}
+        </p>
 
         <div v-if="suggestions.missing.length" class="space-y-1.5">
             <h3 class="text-sm font-medium">Missing from the note</h3>

@@ -222,7 +222,7 @@ onBeforeUnmount(() => {
                     </p>
                     <p
                         v-if="!canViewBranch"
-                        class="mt-2 text-[11px] text-muted-foreground"
+                        class="mt-2 text-xs text-muted-foreground"
                     >
                         Your assigned consultation queue only.
                     </p>

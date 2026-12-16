@@ -303,7 +303,7 @@ const labelError = (index: number) =>
                         ]"
                         ><span class="normal-case">{{ label }}</span
                         ><span
-                            class="rounded-full bg-primary px-1.5 text-[11px] leading-[18px] font-semibold text-primary-foreground tabular-nums"
+                            class="rounded-full bg-primary px-1.5 text-xs leading-[18px] font-semibold text-primary-foreground tabular-nums"
                             :data-testid="`tab-count-${type}`"
                             >{{ counts[type]?.active ?? 0 }}</span
                         ></Link

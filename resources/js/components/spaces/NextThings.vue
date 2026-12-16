@@ -179,7 +179,7 @@ onBeforeUnmount(() => {
                                 ><!-- The triage zone, dot plus word (never colour alone), for the doctor's own waiting patients. -->
                                 <span
                                     v-if="t.triage?.triaged"
-                                    class="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-0.5 text-[11px] font-medium"
+                                    class="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-0.5 text-xs font-medium"
                                     data-test="waiting-zone"
                                     ><span
                                         v-if="t.triage.zone"
@@ -190,7 +190,7 @@ onBeforeUnmount(() => {
                                 >
                                 <span
                                     v-else-if="t.triage"
-                                    class="inline-flex rounded-md border border-dashed border-border px-2 py-0.5 text-[11px] text-muted-foreground"
+                                    class="inline-flex rounded-md border border-dashed border-border px-2 py-0.5 text-xs text-muted-foreground"
                                     data-test="waiting-no-triage"
                                     >No triage yet</span
                                 >

@@ -175,11 +175,11 @@ const vitalTiles = (d: Details) => [
                         >
                             <span
                                 v-if="details.triage.zone"
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                 >{{ zoneLabel(details.triage.zone) }}</span
                             >
                             <span
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                 >Triage {{ details.triage.recordedAt }}</span
                             >
                         </p>

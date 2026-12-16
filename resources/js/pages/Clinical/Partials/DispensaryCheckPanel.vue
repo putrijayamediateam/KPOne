@@ -172,6 +172,7 @@ const directions = (line: {
                 :send-back-url="check.sendBackUrl"
                 :case-lock-version="check.caseLockVersion"
                 :expected-branch-id="check.expectedBranchId"
+                :subject="`${check.lines.length} ${check.lines.length === 1 ? 'medicine' : 'medicines'} to verify`"
             />
         </div>
     </section>

@@ -325,7 +325,7 @@ const errorFor = (field: string) =>
                         >{{ option.label
                         }}<span
                             v-if="status === option.value"
-                            class="rounded-full bg-primary px-1.5 text-[11px] leading-[18px] font-semibold text-primary-foreground tabular-nums"
+                            class="rounded-full bg-primary px-1.5 text-xs leading-[18px] font-semibold text-primary-foreground tabular-nums"
                             data-testid="sku-total"
                             >{{ skus.total }}</span
                         ></span

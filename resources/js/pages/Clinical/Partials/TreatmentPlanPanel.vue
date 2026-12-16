@@ -7,6 +7,7 @@ import {
     ArrowUp,
     ChevronDown,
     LoaderCircle,
+    LockOpen,
     Plus,
     Search,
 } from '@lucide/vue';
@@ -1082,7 +1083,7 @@ defineExpose({
                         >
                             <span
                                 aria-hidden="true"
-                                class="grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 text-[11px] font-bold text-primary"
+                                class="grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-bold text-primary"
                                 >Rx</span
                             >
                             <span class="min-w-0">
@@ -1091,7 +1092,7 @@ defineExpose({
                                 }}</span>
                                 <span
                                     v-if="item.package_name"
-                                    class="ml-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary"
+                                    class="ml-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary"
                                     data-testid="order-package-badge"
                                     >{{ item.package_name }}</span
                                 >
@@ -1484,7 +1485,7 @@ defineExpose({
                                 {{ item.display_name }}
                                 <span
                                     v-if="item.package_name"
-                                    class="ml-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary"
+                                    class="ml-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary"
                                     data-testid="order-package-badge"
                                     >{{ item.package_name }}</span
                                 >
@@ -1607,12 +1608,14 @@ defineExpose({
             </p>
             <InputError :message="Object.values(reopenForm.errors)[0]" />
             <div class="flex flex-wrap justify-end gap-2">
+                <!-- UI-P0-6 (owner pick A, 16 Dec 2026): the destructive action is a quiet red button at the far end, never beside the main one in the same look. -->
                 <Button
                     v-if="plan.checkout?.canReopen"
-                    variant="outline"
+                    variant="ghost"
+                    class="mr-auto text-destructive"
                     :disabled="reopenForm.processing"
                     @click="reopenCheckout"
-                    >Reopen consultation</Button
+                    ><LockOpen class="size-4" />Reopen consultation</Button
                 >
                 <!-- Page review 20 (owner, 8 Dec 2026): Complete consultation is one button, in the page's finish bar. -->
                 <Button

@@ -82,6 +82,9 @@ const secondaryAction = () => {
 const confirmButtonRef = useTemplateRef<InstanceType<typeof Button>>(
     'confirmButton',
 );
+const cancelButtonRef = useTemplateRef<InstanceType<typeof Button>>(
+    'cancelButton',
+);
 const firstField =
     'input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), select:not([disabled]), [role="combobox"]:not([disabled])';
 const onOpenAutoFocus = (event: Event) => {
@@ -94,6 +97,13 @@ const onOpenAutoFocus = (event: Event) => {
         const field = content?.querySelector<HTMLElement>(firstField);
 
         (field ?? content)?.focus();
+
+        return;
+    }
+
+    // UI-P0-1: in a destructive dialog Enter must not destroy anything, so Cancel takes focus.
+    if (props.destructive) {
+        (cancelButtonRef.value?.$el as HTMLElement | undefined)?.focus();
 
         return;
     }
@@ -156,6 +166,7 @@ const onOpenAutoFocus = (event: Event) => {
 
             <DialogFooter class="gap-2 sm:flex-wrap sm:gap-2">
                 <Button
+                    ref="cancelButton"
                     type="button"
                     variant="outline"
                     :disabled="processing"

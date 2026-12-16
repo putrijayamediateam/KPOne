@@ -280,7 +280,7 @@ const HERO_TILE =
                             :class="step.done ? 'bg-white/70' : 'bg-white/25'"
                         ></span>
                         <span
-                            class="flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold"
+                            class="flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
                             :class="
                                 step.done
                                     ? 'bg-white text-[#0062cc]'
@@ -1179,7 +1179,7 @@ const HERO_TILE =
                                 :key="t[0]"
                                 class="min-w-0 rounded-[12px] bg-white/[0.14] px-2 py-1.5 sm:px-2.5"
                             >
-                                <dt class="text-[11.5px] text-white/85">
+                                <dt class="text-xs text-white/85">
                                     {{ t[0] }}
                                 </dt>
                                 <dd

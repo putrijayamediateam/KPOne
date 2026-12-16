@@ -34,13 +34,13 @@ const format = (value: number, money: boolean, unit: string) =>
         </p>
         <div class="mt-4 grid grid-cols-2 gap-3">
             <div class="rounded-lg bg-muted/60 p-3">
-                <p class="text-[11px] text-muted-foreground">Today</p>
+                <p class="text-xs text-muted-foreground">Today</p>
                 <p class="mt-1 text-base font-semibold">
                     {{ format(current, money ?? false, unit) }}
                 </p>
             </div>
             <div class="rounded-lg bg-muted/60 p-3">
-                <p class="text-[11px] text-muted-foreground">Yesterday</p>
+                <p class="text-xs text-muted-foreground">Yesterday</p>
                 <p class="mt-1 text-base font-semibold">
                     {{ format(previous, money ?? false, unit) }}
                 </p>

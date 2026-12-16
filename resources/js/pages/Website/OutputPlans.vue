@@ -188,7 +188,7 @@ const inputClass =
 const areaClass =
     'mt-1 w-full min-w-0 rounded-2xl border border-input bg-field-fill px-4 py-2.5 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
 const counterClass =
-    'mt-1 block text-right text-[11.5px] text-muted-foreground tabular-nums';
+    'mt-1 block text-right text-xs text-muted-foreground tabular-nums';
 </script>
 <template>
     <Head title="Website output plans"
@@ -502,7 +502,7 @@ const counterClass =
                                             )
                                         "
                                     /><span
-                                        class="mt-1 flex justify-between gap-2 text-[11.5px]"
+                                        class="mt-1 flex justify-between gap-2 text-xs"
                                         ><span
                                             :class="
                                                 errorOf(
@@ -583,7 +583,7 @@ const counterClass =
                                 }}</span
                                 ><span
                                     v-if="!page.availablePages.includes(key)"
-                                    class="text-[11.5px] text-muted-foreground"
+                                    class="text-xs text-muted-foreground"
                                     >· no content yet</span
                                 ></label
                             >
@@ -908,7 +908,7 @@ const counterClass =
                                     <td class="p-2 align-top wrap-anywhere">
                                         <span>{{ row.name }}</span>
                                         <small
-                                            class="mt-1 block text-[11.5px] text-muted-foreground"
+                                            class="mt-1 block text-xs text-muted-foreground"
                                             >{{ row.key }}</small
                                         >
                                     </td>

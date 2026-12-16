@@ -16,7 +16,7 @@ const props = defineProps<{
     <template v-if="props.warnings.length > 0">
         <span
             v-if="props.place === 'row'"
-            class="ml-1 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900 dark:bg-amber-950/50 dark:text-amber-200"
+            class="ml-1 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900 dark:bg-amber-950/50 dark:text-amber-200"
             :title="props.warnings.map((w) => w.text).join('\n')"
             data-testid="panel-medicine-row-chip"
         >

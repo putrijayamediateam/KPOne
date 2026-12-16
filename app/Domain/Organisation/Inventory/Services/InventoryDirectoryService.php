@@ -278,7 +278,7 @@ final class InventoryDirectoryService
      * On-hand quantity per SKU code and place, with a risk state from the place's reorder and maximum levels (owner,
      * 15 Dec 2026, option B in colour): out, low (at or below reorder), soon (up to 1.5 times reorder), over (above the
      * maximum), ok, or none when no reorder level is set. Returned stock (never usable) is left out. `daysLeft` (Menu 1,
-     * 15 Dec 2026) is on hand over the place's average daily use, the same 30-day rate as Reorder suggestions; null with
+     * 15 Dec 2026) is on hand over the place's average daily use, the same 90-day rate as Reorder suggestions; null with
      * no use in that window.
      *
      * @param  list<int>  $skuIds

@@ -151,7 +151,7 @@ const firstLower = (text: string) =>
 // Cover in words with its tone: less than 1 week destructive, 1 to 2 weeks warning, never colour alone.
 const coverWords = (row: StoreRow): string => {
     if (row.coverWeeks === null) {
-        return 'No use in 30 days';
+        return `No use in ${props.store.lookBackDays} days`;
     }
 
     if (row.coverTone === 'danger') {
@@ -596,11 +596,11 @@ const saveDay = () =>
                         </p>
                         <p class="mt-1 flex flex-wrap gap-1.5">
                             <span
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                 >Requests on other days show a warning</span
                             >
                             <span
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                 >Never blocks</span
                             >
                         </p>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { router, usePage } from '@inertiajs/vue3';
+import { Eraser } from '@lucide/vue';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import BillToRecipient from '@/components/billing/BillToRecipient.vue';
 import { Button } from '@/components/ui/button';
@@ -490,22 +491,24 @@ onBeforeUnmount(() => {
                     earlier addressing remains in history.
                 </p>
                 <DialogFooter class="flex-wrap gap-2">
+                    <!-- UI-P0-6 (owner pick A, 16 Dec 2026): the destructive action is a quiet red button at the far end, never beside the main one in the same look. -->
+                    <Button
+                        v-if="
+                            loaded && canManage && current && mode === 'change'
+                        "
+                        type="button"
+                        variant="ghost"
+                        class="text-destructive sm:mr-auto"
+                        :disabled="busy || loading"
+                        @click="prepareClear"
+                        ><Eraser class="size-4" />Clear Bill to</Button
+                    >
                     <Button
                         type="button"
                         variant="outline"
                         :disabled="busy || loading"
                         @click="load()"
                         >Refresh</Button
-                    >
-                    <Button
-                        v-if="
-                            loaded && canManage && current && mode === 'change'
-                        "
-                        type="button"
-                        variant="outline"
-                        :disabled="busy || loading"
-                        @click="prepareClear"
-                        >Clear Bill to</Button
                     >
                     <Button
                         type="button"

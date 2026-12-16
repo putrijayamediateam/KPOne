@@ -176,7 +176,7 @@ const badge =
                                     @click="pick(entry)"
                                 >
                                     <span
-                                        class="flex size-8 flex-none items-center justify-center rounded-full bg-muted text-[11.5px] font-semibold"
+                                        class="flex size-8 flex-none items-center justify-center rounded-full bg-muted text-xs font-semibold"
                                         aria-hidden="true"
                                         >{{
                                             initials(entry.source.label)
