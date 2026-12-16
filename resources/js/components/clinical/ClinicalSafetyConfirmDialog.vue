@@ -29,6 +29,10 @@ const emit = defineEmits<{
 const processing = ref(false);
 const error = ref('');
 
+// UI-P0-7 (S-06): a destructive or resolving confirm names the record in its title, not only in the box below.
+const named = (withLabel: (label: string) => string, without: string) =>
+    props.recordLabel ? withLabel(props.recordLabel) : without;
+
 const configuration = computed(() => {
     switch (props.kind) {
         case 'declare-no-known':
@@ -43,7 +47,10 @@ const configuration = computed(() => {
             } as const;
         case 'allergy-entered-in-error':
             return {
-                title: 'Mark this allergy as entered in error?',
+                title: named(
+                    (label) => `Mark the ${label} allergy as entered in error?`,
+                    'Mark this allergy as entered in error?',
+                ),
                 description:
                     'This record will no longer be treated as an active allergy. Use this only when the record itself was erroneous, not when an allergy was cured.',
                 confirmLabel: 'Mark as entered in error',
@@ -53,7 +60,10 @@ const configuration = computed(() => {
             } as const;
         case 'problem-resolve':
             return {
-                title: 'Resolve this problem?',
+                title: named(
+                    (label) => `Resolve ${label}?`,
+                    'Resolve this problem?',
+                ),
                 description:
                     'Confirm that this problem should be marked as resolved.',
                 confirmLabel: 'Mark as resolved',
@@ -63,7 +73,10 @@ const configuration = computed(() => {
             } as const;
         case 'problem-entered-in-error':
             return {
-                title: 'Mark this problem as entered in error?',
+                title: named(
+                    (label) => `Mark ${label} as entered in error?`,
+                    'Mark this problem as entered in error?',
+                ),
                 description:
                     'This record will no longer be treated as an active clinical problem. Use this only when the record itself was erroneous.',
                 confirmLabel: 'Mark as entered in error',
