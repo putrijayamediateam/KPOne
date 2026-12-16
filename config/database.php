@@ -102,7 +102,7 @@ return [
             'timezone' => env('DB_TIMEZONE', 'UTC'),
         ],
 
-        // AG-7 Ask KPOne (agents contract section 13): the separate kpone_ai_reader login, which can SELECT only from
+        // AG-7 Ask KPJaya (agents contract section 13): the separate kpone_ai_reader login, which can SELECT only from
         // the masked ai_read views. kpone:read refuses to run when this login is not configured.
         'ai_reader' => [
             'driver' => 'pgsql',
@@ -116,7 +116,7 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'ai_read',
             'sslmode' => env('DB_SSLMODE', 'require'),
-            // Same pin as pgsql, so Ask KPOne reads times in UTC like the app (Suresh, m1).
+            // Same pin as pgsql, so Ask KPJaya reads times in UTC like the app (Suresh, m1).
             'timezone' => env('DB_TIMEZONE', 'UTC'),
         ],
 
@@ -150,7 +150,7 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Ask KPOne read connection
+    | Ask KPJaya read connection
     |--------------------------------------------------------------------------
     |
     | The connection kpone:read and kpone:read-schema use. It is fixed in code, not read from the environment.

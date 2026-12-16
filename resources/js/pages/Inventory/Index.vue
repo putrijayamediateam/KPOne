@@ -474,7 +474,7 @@ const clearFilters = () => {
                     >Count stock</ActionLink
                 >
             </div>
-            <!-- STK-60: the store request day reminder, inside KPOne only. It goes away once the branch has sent. -->
+            <!-- STK-60: the store request day reminder, inside KPJaya only. It goes away once the branch has sent. -->
             <div
                 v-if="storeDay?.reminder"
                 role="status"

@@ -523,7 +523,7 @@ onUnmounted(stop);
                             data or private staff contact details.
                             {{
                                 doctor
-                                    ? 'Manual entries only. Registration text and consent references are entered by a human and are not verified or filled by KPOne.'
+                                    ? 'Manual entries only. Registration text and consent references are entered by a human and are not verified or filled by KPJaya.'
                                     : 'Content only. No applicant records or application form.'
                             }}
                         </p>
@@ -574,7 +574,7 @@ onUnmounted(stop);
                                         contact details.
                                         {{
                                             doctor
-                                                ? 'Manual entries only. Registration text and consent references are entered by a human and are not verified or filled by KPOne. A profile consent reference is required for completeness; showing registration text needs its approval reference.'
+                                                ? 'Manual entries only. Registration text and consent references are entered by a human and are not verified or filled by KPJaya. A profile consent reference is required for completeness; showing registration text needs its approval reference.'
                                                 : 'Content only. No applicant records or application form. Give exactly one HTTPS application link or public HR email.'
                                         }}
                                     </p>
@@ -1035,7 +1035,7 @@ onUnmounted(stop);
                         </h2>
                         <p class="text-[12.5px] text-muted-foreground">
                             Nothing is public yet. This saved draft is visible
-                            only inside KPOne.
+                            only inside KPJaya.
                         </p>
                         <template v-if="doctor">
                             <div class="flex min-w-0 items-center gap-3">

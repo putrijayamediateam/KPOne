@@ -12,7 +12,7 @@ use Illuminate\Validation\ValidationException;
  * HR-14 writes (HR-PLAN 15.3): a staff member's own channel choices, and a channel's settings (Director, HR Manager).
  * Nothing is on by default. Choosing a channel needs it connected; turning a channel off always works. A channel can
  * be switched on only once it is connected and has a monthly cap; its price per message is the clinic's own figure,
- * shown only (KPOne ships no number). Every write: a fresh permission check under lock, DB::transaction, row locks,
+ * shown only (KPJaya ships no number). Every write: a fresh permission check under lock, DB::transaction, row locks,
  * lock_version or an expected version, an idempotency key and audit with ids and codes only.
  */
 final class MessageSettingsService

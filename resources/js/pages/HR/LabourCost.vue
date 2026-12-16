@@ -147,7 +147,7 @@ const muted = (value: string | null | undefined) =>
                     last day; locum pay counts at the branch of each paid shift.
                     An estimate until the pay rules are
                     checked against current law. The Director's and HR
-                    Manager's own pay is kept outside KPOne.
+                    Manager's own pay is kept outside KPJaya.
                 </p>
                 <SyntheticNote />
             </div>

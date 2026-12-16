@@ -18,7 +18,7 @@ use stdClass;
 
 /**
  * STK-49 (owner decision 23; design note STK-49-DESIGN.md revision 2): Finance records that a matched or accepted
- * supplier bill was paid in Bukku, and may undo a wrong tick with a reason. KPOne pays nothing and sends nothing to
+ * supplier bill was paid in Bukku, and may undo a wrong tick with a reason. KPJaya pays nothing and sends nothing to
  * Bukku. The permission is the bill decision permission, which after STK-51 only the Finance Officer holds; no second
  * person is needed (owner, 25 Nov 2026). Every record is kept: an undone tick stays as history.
  */

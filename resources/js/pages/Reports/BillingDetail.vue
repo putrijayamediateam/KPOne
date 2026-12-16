@@ -94,7 +94,7 @@ const dirty = computed(
             (times.value.from !== draft.value.time_from ||
                 times.value.to !== draft.value.time_to)),
 );
-// Static wording from what KPOne already documents for this report (no server change).
+// Static wording from what KPJaya already documents for this report (no server change).
 const PRIVACY_RULES = [
     'No identity-document number is shown.',
     'Each page and each download is recorded before rows show.',

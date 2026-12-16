@@ -372,7 +372,7 @@ const settingsSection = ref<SettingsSection>('attendance');
             class="flex flex-col gap-4"
         >
             <h2 id="my-attendance-title" class="sr-only">My attendance</h2>
-            <!-- HR-5a: your expiring or expired credentials, in words; inside KPOne only. -->
+            <!-- HR-5a: your expiring or expired credentials, in words; inside KPJaya only. -->
             <ul
                 v-if="credentialReminders?.length"
                 class="flex flex-col gap-1 text-sm"
@@ -838,8 +838,8 @@ const settingsSection = ref<SettingsSection>('attendance');
                         class="text-[13px] text-muted-foreground"
                         data-test="privacy-line"
                     >
-                        KPOne records the time and a photo of you at each press.
-                        HR can see it. Kept for 7 years.
+                        KPJaya records the time and a photo of you at each
+                        press. HR can see it. Kept for 7 years.
                     </p>
                     <p
                         v-if="attendance.my.location"
@@ -863,8 +863,8 @@ const settingsSection = ref<SettingsSection>('attendance');
                         class="text-[13px] text-muted-foreground"
                         data-test="break-line"
                     >
-                        Stay clocked in for your break; KPOne takes the rostered
-                        break off.
+                        Stay clocked in for your break; KPJaya takes the
+                        rostered break off.
                     </p>
                     <p
                         v-if="

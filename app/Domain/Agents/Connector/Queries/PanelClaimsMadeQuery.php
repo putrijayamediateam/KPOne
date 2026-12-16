@@ -6,7 +6,7 @@ use App\Domain\Agents\Connector\ConnectorQuery;
 use App\Domain\Agents\Connector\ConnectorReads;
 use App\Domain\Organisation\Models\Branch;
 
-/** `panel_claims_made`: Panel claims created in KPOne in a period, by status and Panel. */
+/** `panel_claims_made`: Panel claims created in KPJaya in a period, by status and Panel. */
 final class PanelClaimsMadeQuery implements ConnectorQuery
 {
     use ShapesAnswers;
@@ -28,7 +28,7 @@ final class PanelClaimsMadeQuery implements ConnectorQuery
 
     public function definitions(): string
     {
-        return 'Original Panel claims created in KPOne on the branch-local dates (default today): how many, the amount claimed in sen, and per status and Panel (first 25 Panels). A supplementary claim is not counted again.';
+        return 'Original Panel claims created in KPJaya on the branch-local dates (default today): how many, the amount claimed in sen, and per status and Panel (first 25 Panels). A supplementary claim is not counted again.';
     }
 
     public function organisationWide(): bool

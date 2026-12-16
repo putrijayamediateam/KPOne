@@ -11,7 +11,7 @@ import {
 import { markGoingBack, previousPage } from '@/lib/back-trail';
 
 // The one back button for the whole app (owner, 29 Nov 2026).
-// Owner, 7 Dec 2026: it returns to the KPOne page this tab came from; design C is a round brand-blue arrow on the page's title
+// Owner, 7 Dec 2026: it returns to the KPJaya page this tab came from; design C is a round brand-blue arrow on the page's title
 // line, and the place it goes ("Back to Registration") shows on hover and is its accessible name. The page's own href and label
 // are the fallback when there is no previous page (a new tab, a bookmark or a refresh).
 // `plain` renders a normal link (a full page load) for the few places that must leave the single-page app; it keeps its own href.

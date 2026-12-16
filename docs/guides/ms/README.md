@@ -2,7 +2,7 @@ Draf untuk semakan klinik. Bukan dokumen rasmi.
 
 # Panduan ringkas hari rintis
 
-Panduan ini menerangkan langkah yang disokong oleh skrin KPOne semasa. Nama halaman dan butang dikekalkan dalam bahasa Inggeris supaya mudah dicari. Gunakan akaun sendiri dan pastikan cawangan yang dipilih betul.
+Panduan ini menerangkan langkah yang disokong oleh skrin KPJaya semasa. Nama halaman dan butang dikekalkan dalam bahasa Inggeris supaya mudah dicari. Gunakan akaun sendiri dan pastikan cawangan yang dipilih betul.
 
 1. [Pembantu Klinik](./ca.md)
 2. [Doktor Residen](./doktor.md)

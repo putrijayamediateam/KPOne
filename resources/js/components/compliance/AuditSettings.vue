@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// HR-11c the clinic's own monthly checklist (KPOne ships no item) and the audit settings (Director, Administrator).
+// HR-11c the clinic's own monthly checklist (KPJaya ships no item) and the audit settings (Director, Administrator).
 // Items sit inside their section, so a section is typed once; the order on screen is the order of the audit.
 import { router, usePage } from '@inertiajs/vue3';
 import { computed, reactive, ref } from 'vue';
@@ -182,7 +182,7 @@ const saveSettings = () => {
             <div>
                 <h2 class="text-sm font-semibold">Monthly audit checklist</h2>
                 <p class="text-sm text-muted-foreground">
-                    KPOne ships no checklist. Type your clinic's own sections
+                    KPJaya ships no checklist. Type your clinic's own sections
                     and items; they appear in this order. Each save is a new
                     version; audits already started keep the version they began
                     with.

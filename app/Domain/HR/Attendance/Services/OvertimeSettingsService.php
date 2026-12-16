@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * HR-3b clinic-entered overtime settings. KPOne ships no rule: the form suggests the clinic HR proposal's values and
+ * HR-3b clinic-entered overtime settings. KPJaya ships no rule: the form suggests the clinic HR proposal's values and
  * ticks no role, and nothing counts until a manager saves a version. A version applies from its date (today or later),
  * so a change never rewrites a decision already made; each approval stores the version and multiplier it used.
  */

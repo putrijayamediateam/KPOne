@@ -291,7 +291,7 @@ final class LeavePageService
                     'setByDefaults' => in_array($key, $byDefaults, true)];
             })->values()->all(),
             'grantPreview' => $this->settings->grantPreview($actor, $year),
-            // HR-DEFAULTS: what "Use KPOne defaults" would add for the year shown, and the label every default carries.
+            // HR-DEFAULTS: what "Use KPJaya defaults" would add for the year shown, and the label every default carries.
             'defaults' => [...app(LeaveDefaultsService::class)->preview($actor, $year), 'label' => LeaveDefaultsService::LABEL],
             'people' => $people->map(fn (User $u): array => ['id' => $u->id, 'label' => trim($u->name.' · '.$this->roleLabel($u), ' ·')])->values()->all(),
             'workingDays' => $branches->map(fn (Branch $b): array => ['branchId' => $b->id, 'branch' => $b->name,
