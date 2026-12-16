@@ -36,7 +36,7 @@ test('each file downloads through a recorded POST and is never stored', () => {
     assert.match(template('card'), /Download staff list/);
     assert.match(template('card'), /Download approved leave/);
     assert.match(template('card'), /Download approved overtime/);
-    assert.match(template('card'), /no\s+file is kept in KPOne/);
+    assert.match(template('card'), /no\s+file is kept in KPJaya/);
     assert.match(
         template('card'),
         /never holds identity numbers, bank\s+details or documents/,

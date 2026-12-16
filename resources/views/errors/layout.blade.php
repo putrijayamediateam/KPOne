@@ -1,5 +1,5 @@
 @php
-    // UI-P1-4 (audit E-01): one KPOne error page for 403, 404, 419, 500 and 503. Plain Blade, not Inertia, because
+    // UI-P1-4 (audit E-01): one KPJaya error page for 403, 404, 419, 500 and 503. Plain Blade, not Inertia, because
     // permission middleware and missing routes fail before the Inertia app and its shared data exist.
     $appearance = request()->cookie('appearance', 'system');
     $appearance = in_array($appearance, ['light', 'dark', 'system'], true) ? $appearance : 'system';
@@ -9,7 +9,7 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>@yield('title') — KPOne</title>
+        <title>@yield('title') — KPJaya</title>
         <style>
             html {
                 color-scheme: light;

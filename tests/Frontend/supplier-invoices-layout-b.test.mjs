@@ -24,7 +24,7 @@ test('a blue card holds the four status tiles, the payment filter and the folded
     assert.match(hero, /data-testid="pay-filter"/);
     assert.match(hero, /:aria-expanded="aboutOpen"/);
     assert.match(hero, /v-show="aboutOpen"/);
-    assert.match(hero, /KPOne pays nothing/);
+    assert.match(hero, /KPJaya pays nothing/);
     assert.match(hero, /data-testid="amounts-hidden-note"/);
 });
 

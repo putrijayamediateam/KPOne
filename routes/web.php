@@ -429,7 +429,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('readings/{reading}/review', 'reviewReading')->whereUuid('reading')->middleware(['permission:compliance.fridge.review.branch', 'throttle:60,1'])->name('clinic-compliance.readings.review');
     });
 
-    // HR-6 staff claims (B.E.R.N.I.S.S for the owner, 2026-11-06). Not Panel Claims; KPOne pays nothing.
+    // HR-6 staff claims (B.E.R.N.I.S.S for the owner, 2026-11-06). Not Panel Claims; KPJaya pays nothing.
     Route::prefix('hr/claims')->controller(HrClaimsController::class)->middleware('sensitive.no-store')->group(function (): void {
         Route::get('/', 'index')->middleware('permission:hr.claims.submit.own,hr.claims.approve.organisation,hr.claims.pay.organisation,hr.claims.manage.organisation')->name('hr.claims.index');
         Route::get('receipts/{receipt}', 'openReceipt')->whereUuid('receipt')
@@ -538,7 +538,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         });
     });
 
-    // HR-8 announcements and memos (owner, via B.E.R.N.I.S.S, 2026-11-10). In KPOne only; nothing is sent.
+    // HR-8 announcements and memos (owner, via B.E.R.N.I.S.S, 2026-11-10). In KPJaya only; nothing is sent.
     Route::prefix('hr/memos')->controller(HrMemosController::class)->middleware('sensitive.no-store')->group(function (): void {
         Route::get('/', 'index')->middleware('permission:hr.memos.read.own,hr.memos.publish.organisation')->name('hr.memos.index');
         Route::post('{memo}/open', 'open')->whereUuid('memo')
@@ -612,7 +612,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         });
     });
 
-    // HR-15g locum pay statement (owner, 18 Nov 2026): KPOne works out the statement and records a payment made outside it.
+    // HR-15g locum pay statement (owner, 18 Nov 2026): KPJaya works out the statement and records a payment made outside it.
     Route::prefix('hr/locum-pay')->controller(HrLocumPayController::class)->middleware('sensitive.no-store')->group(function (): void {
         Route::get('/', 'index')->middleware('permission:hr.locum_pay.view.own,hr.locum_pay.manage.organisation,hr.locum_pay.finance.organisation')->name('hr.locum-pay.index');
         Route::middleware(['permission:hr.locum_pay.manage.organisation', 'throttle:30,1'])->group(function (): void {
@@ -1059,7 +1059,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('inventory/difference-reports', [DifferenceReportController::class, 'store'])->middleware(['permission:inventory.differences.report.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.difference-reports.store');
         Route::post('inventory/counts/cycle', [GovernedStockController::class, 'startCycleCount'])->middleware(['permission:inventory.stocktake.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.governed-counts.cycle');
         Route::post('inventory/governed/{kind}', [GovernedStockController::class, 'store'])->whereIn('kind', ['count', 'writeoff', 'reversal'])->middleware(['sensitive.no-store', 'throttle:30,1'])->name('inventory.governed.store');
-        Route::post('inventory/governed/{governedCase}/{action}', [GovernedStockController::class, 'act'])->whereNumber('governedCase')->whereIn('action', ['counted', 'recounted', 'approved'])->middleware(['sensitive.no-store', 'throttle:30,1'])->name('inventory.governed.act');
+        Route::post('inventory/governed/{governedCase}/{action}', [GovernedStockController::class, 'act'])->whereNumber('governedCase')->whereIn('action', ['counted', 'recounted', 'approved', 'returned'])->middleware(['sensitive.no-store', 'throttle:30,1'])->name('inventory.governed.act');
         Route::get('inventory/controlled-register', [ControlledRegisterController::class, 'index'])->middleware(['permission:inventory.controlled_register.view.branch', 'sensitive.no-store'])->name('inventory.controlled-register');
         Route::get('inventory/controlled-register/{sku}', [ControlledRegisterController::class, 'show'])->whereUuid('sku')->middleware(['permission:inventory.controlled_register.view.branch', 'sensitive.no-store'])->name('inventory.controlled-register.show');
         Route::get('inventory/controlled-register/{sku}/print', [ControlledRegisterController::class, 'print'])->whereUuid('sku')->middleware(['permission:inventory.controlled_register.view.branch', 'sensitive.no-store'])->name('inventory.controlled-register.print');
@@ -1083,7 +1083,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('inventory/supplier-invoices', [SupplierInvoiceController::class, 'index'])->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.supplier-invoices');
         Route::get('inventory/supplier-invoices/download', [SupplierInvoiceController::class, 'download'])->middleware(['permission:inventory.supplier_invoices.export.branch', 'sensitive.no-store', 'throttle:10,1'])->name('inventory.supplier-invoices.download');
         Route::post('inventory/supplier-invoices', [SupplierInvoiceController::class, 'store'])->middleware(['permission:inventory.supplier_invoices.record.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.supplier-invoices.store');
-        // STK-49: Finance records that a bill was paid in Bukku, and may undo a wrong tick. KPOne pays nothing.
+        // STK-49: Finance records that a bill was paid in Bukku, and may undo a wrong tick. KPJaya pays nothing.
         Route::post('inventory/supplier-invoices/{supplierInvoice}/paid', [SupplierInvoiceController::class, 'paid'])->whereUuid('supplierInvoice')->middleware(['permission:inventory.supplier_invoices.approve.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.supplier-invoices.paid');
         Route::post('inventory/supplier-invoices/{supplierInvoice}/hold', [SupplierInvoiceController::class, 'hold'])->whereUuid('supplierInvoice')->middleware(['permission:inventory.supplier_invoices.approve.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.supplier-invoices.hold');
         Route::post('inventory/supplier-invoice-holds/{hold}/release', [SupplierInvoiceController::class, 'releaseHold'])->whereUuid('hold')->middleware(['permission:inventory.supplier_invoices.approve.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.supplier-invoices.release-hold');

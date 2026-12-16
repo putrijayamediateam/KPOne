@@ -196,7 +196,7 @@ const saveLimit = () => {
                     >Spend is matched or accepted bills dated in
                     {{ suppliers.month }}. Owed is those bills not yet marked
                     paid in Bukku, held bills included, across every branch.
-                    KPOne pays nothing.</template
+                    KPJaya pays nothing.</template
                 >
                 <template v-else
                     >Credit limits, spend and amounts owed are shown only to

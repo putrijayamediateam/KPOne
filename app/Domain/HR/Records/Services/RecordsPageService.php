@@ -90,7 +90,7 @@ final class RecordsPageService
             'worker' => [...$this->header($worker, $periods, $today), 'lockVersion' => $worker->lock_version],
             // Stage 3: the staff list beside the file (same people as the Staff files tab; names, role and status only).
             'staffList' => $this->staffList($worker, $today),
-            // HR-15a: a locum file's KPOne sign-in (none, asked for, or linked).
+            // HR-15a: a locum file's KPJaya sign-in (none, asked for, or linked).
             'signIn' => $worker->kind === 'locum' ? LocumSignIns::stateFor($worker, JobApplicationService::zone((int) $worker->organisation_id)) : null,
             'attention' => $this->attention($periods, $waiting !== null, $corrections->isNotEmpty(), $today),
             'periods' => $periods->map(fn (EmploymentPeriod $p): array => [

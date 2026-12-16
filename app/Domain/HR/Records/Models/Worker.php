@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
- * HR-4a: one staff file. A staff worker belongs to an account; a locum has no KPOne sign-in (decision 8).
+ * HR-4a: one staff file. A staff worker belongs to an account; a locum has no KPJaya sign-in (decision 8).
  *
  * @property int $id
  * @property string $public_id

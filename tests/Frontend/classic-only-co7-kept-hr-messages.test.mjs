@@ -32,12 +32,12 @@ test('Classic Messages renders its own markup and no V2 part', () => {
 
 test('Classic Messages keeps its opt-in and delivery wording', () => {
     for (const phrase of [
-        'Choose how KPOne tells you about your own leave, roster, payslip and claims. Messages never carry an amount, a reason or anything about patients.',
-        'You always see these in KPOne. Choose a channel to also get them there. Nothing is on unless you turn it on.',
+        'Choose how KPJaya tells you about your own leave, roster, payslip and claims. Messages never carry an amount, a reason or anything about patients.',
+        'You always see these in KPJaya. Choose a channel to also get them there. Nothing is on unless you turn it on.',
         'HR has not switched this channel on yet, so nothing is sent for now.',
         'One row per message. The text itself is never kept.',
         'A channel sends only when it is connected, switched on here and under its monthly cap.',
-        "The price is the clinic's own figure, used to show this month's cost; KPOne ships no number.",
+        "The price is the clinic's own figure, used to show this month's cost; KPJaya ships no number.",
         'Settings open when this channel is connected.',
     ]) {
         const text = phrase.replace(/\s+/g, ' ');

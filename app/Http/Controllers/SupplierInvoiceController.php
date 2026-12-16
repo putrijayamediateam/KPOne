@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
-/** STK-22: supplier invoices matched against what was ordered and received. KPOne pays nothing. */
+/** STK-22: supplier invoices matched against what was ordered and received. KPJaya pays nothing. */
 final class SupplierInvoiceController extends Controller
 {
     public function index(Request $request, SupplierInvoiceService $service, BranchAccessService $branches): Response

@@ -9,7 +9,7 @@ use App\Models\User;
 final class AskSwitch
 {
     /**
-     * Which Ask KPOne paths the overview page may offer this person: the API chatbox and "Ask through Claude", each only while its own
+     * Which Ask KPJaya paths the overview page may offer this person: the API chatbox and "Ask through Claude", each only while its own
      * switch is on and the person holds the use permission. (The chat switch is read from its setting here, so pages outside the agent
      * platform never name the chat classes.)
      *

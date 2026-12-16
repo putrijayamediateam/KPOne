@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * "Ask through Claude" (docs/agents/CHAT-2-ASK-THROUGH-CLAUDE-DESIGN.md). The Director types a question in KPOne; KPOne keeps a
+ * "Ask through Claude" (docs/agents/CHAT-2-ASK-THROUGH-CLAUDE-DESIGN.md). The Director types a question in KPJaya; KPJaya keeps a
  * pending request and gives the Director a prompt to send to their own Claude; Claude answers with the connector tools and
  * calls `save_answer`, which is the only write the connector has: the answer text of one pending request of the caller.
  * Never touches clinical, patient, money, stock, staff or settings data. Audit rows hold ids, lengths and outcomes, never text.
@@ -30,7 +30,7 @@ final class AskRequestService
 
     private const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 
-    private const NOT_VALID = 'That request id is not valid, has expired or was already answered. Ask again from the KPOne panel.';
+    private const NOT_VALID = 'That request id is not valid, has expired or was already answered. Ask again from the KPJaya panel.';
 
     public function __construct(private AuditRecorder $audit, private AgentRunRecorder $recorder) {}
 
@@ -245,7 +245,7 @@ final class AskRequestService
             'createdAt' => $row->created_at->toIso8601String(),
             'expiresAt' => $row->expires_at->toIso8601String(),
             'answeredAt' => $row->answered_at?->toIso8601String(),
-            'label' => $row->status === 'answered' ? 'Answered by Claude. KPOne did not check this answer.' : null,
+            'label' => $row->status === 'answered' ? 'Answered by Claude. KPJaya did not check this answer.' : null,
         ];
         if ($row->status === 'pending' && $row->question !== null) {
             $out += AskPrompt::links(AskPrompt::build($row->request_code, $row->question));

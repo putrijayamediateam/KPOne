@@ -199,7 +199,7 @@ test('the consultation page auto-fills empty boxes after a typing pause, announc
     assert.match(show, /Filled from your note:/);
 });
 
-test('a unit KPOne does not take is never read or converted, only reported as not read (Daniel)', () => {
+test('a unit KPJaya does not take is never read or converted, only reported as not read (Daniel)', () => {
     for (const [note, reported] of [
         ['temp 98.6 F', 'temperature in °F'],
         ['Temperature: 101°F', 'temperature in °F'],
@@ -301,14 +301,14 @@ test('the page labels unsaved vitals, announces politely, never moves focus, ord
         order,
     );
     assert.ok(order.every((index) => index > 0));
-    // a box KPOne filled may be updated by a later note change until the doctor edits it or presses Undo
+    // a box KPJaya filled may be updated by a later note change until the doctor edits it or presses Undo
     assert.match(
         show,
         /boxes\[field\] === value[\s\S]{0,40}boxes\[field\] = ''/,
     );
     assert.match(
         show,
-        /Everything KPOne has put in the boxes and the doctor has not changed/,
+        /Everything KPJaya has put in the boxes and the doctor has not changed/,
     );
 });
 

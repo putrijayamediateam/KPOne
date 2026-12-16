@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // HR-15g /hr/locum-pay (owner, 18 Nov 2026): a locum's month statement from approved shifts and confirmed rates. HR
 // enters rates, marks shifts not worked and adds corrections; Finance confirms rates (never one they entered) and
-// records that the clinic paid. KPOne pays nothing.
+// records that the clinic paid. KPJaya pays nothing.
 import { Head } from '@inertiajs/vue3';
 import { ChevronDown, ChevronLeft, ChevronRight } from '@lucide/vue';
 import { computed } from 'vue';
@@ -179,8 +179,8 @@ const anyOpen = () =>
                 <p class="text-[13px] text-muted-foreground">
                     {{
                         locumPay.tab === 'mine'
-                            ? 'What your approved shifts add up to so far. The clinic pays you outside KPOne.'
-                            : 'Monthly statements from approved shifts and confirmed rates. Payment is made outside KPOne and recorded here.'
+                            ? 'What your approved shifts add up to so far. The clinic pays you outside KPJaya.'
+                            : 'Monthly statements from approved shifts and confirmed rates. Payment is made outside KPJaya and recorded here.'
                     }}
                 </p>
                 <SyntheticNote />
@@ -918,7 +918,7 @@ const anyOpen = () =>
         <OperationalConfirmDialog
             :open="paid.open"
             :title="`Record ${locumPay.statement?.totalLabel ?? ''} as paid?`"
-            description="Record this only after the clinic has paid the locum outside KPOne. The month is then locked and cannot be undone."
+            description="Record this only after the clinic has paid the locum outside KPJaya. The month is then locked and cannot be undone."
             confirm-label="Record as paid"
             processing-label="Recording…"
             :processing="busy.id === 'paid'"
