@@ -18,6 +18,7 @@ use App\Domain\Organisation\Inventory\Services\ReceivingLogService;
 use App\Domain\Organisation\Inventory\Services\ReceivingReviewService;
 use App\Domain\Organisation\Inventory\Services\StockValuationReportService;
 use App\Domain\Organisation\Inventory\Services\TransferSourceStockService;
+use App\Domain\Organisation\Inventory\Services\UnorderedItemService;
 use App\Domain\Organisation\Models\Branch;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\User;
@@ -179,6 +180,7 @@ class InventoryController extends Controller
             'receiptMemoryContext' => $this->receiptMemoryContext($request, $actor, $activeBranch),
             'counts' => $log->counts($actor),
             'arrivals' => $log->arrivals($actor),
+            'unorderedItems' => app(UnorderedItemService::class)->page($actor),
         ]);
     }
 

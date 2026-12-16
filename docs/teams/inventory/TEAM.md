@@ -476,6 +476,24 @@ Source of truth: `app/Domain/Access/PermissionCatalogue.php`. Key ones:
     receipt line; "6 of 10" received in full is not a shortage. The rest is not kept open: the receipt offers "Ask
     for the rest", a new request pre-filled with the shortfall. The audit holds reason codes and counts, never the
     note. No existing assertion changed: no test pinned the old "must match the approved request" rule.
+67. STK-73 Item not on this list (owner, 16 Dec 2026, "Hold for review"). On PO receiving, an order row has an "Item
+    not on this list" button: the receiver (`inventory.receiving.branch`) picks the SKU with the search-as-you-type
+    picker and records quantity, batch, expiry and the delivery order number. The SKU must not already be on the order.
+    The stock goes into the order's destination as `adjustment_in` (reference `inventory_unordered_item`, not
+    `purchase_receipt`, so it never shows on Costs to fill in, whose hand-cost guard needs a goods receipt) and the
+    batch is held exactly as a quarantined receiving lot (`other_safety`; a batch already held keeps its own hold). A
+    Finance Officer or Director (`inventory.supplier_returns.approve.branch`, the supplier return approvers), never the
+    recorder (service, inbox and a PostgreSQL check), decides once: **Add to the order** (needed, agreed with the
+    supplier) adds a purchase order line with ordered = received = the quantity and the estimated cost from the
+    supplier's active price row (null if none), or grows that line for a second extra of the same SKU; the order
+    status is recomputed and its `lock_version` bumped; the item's own hold is released. **Return to the supplier**
+    (not needed, wrong item, damaged, expiry too short; credit note number optional) posts `adjustment_out` and releases
+    the hold. The STK-7 supplier return path was not used: it needs a goods receipt lot and its PostgreSQL trigger ties
+    every `supplier_return` movement to one. No delivery photo (ReceiptPhotoService is tied to a goods receipt). Table
+    `inventory_unordered_items` (migration `2026_12_16_100500`, decided once, never deleted); an "Items not on the
+    order to decide" Approvals source. No new permission. Known limits: a Store Admin can receive but holds no batch
+    hold permission, so recording refuses for them, as a quarantined receiving lot already does; the stock-in is
+    uncosted (no `purchase_receipt`), so weighted average cost and the journal summary count it as an adjustment.
 
 ## 7. Open items and known limits
 
