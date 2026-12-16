@@ -19,7 +19,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * HR-15a locum sign-ins (HR-PLAN 21.3). A locum file has no KPOne sign-in by default. HR asks for one, giving the email
+ * HR-15a locum sign-ins (HR-PLAN 21.3). A locum file has no KPJaya sign-in by default. HR asks for one, giving the email
  * the locum will sign in with; the request shows on the Staff page to whoever passes the staff-creation check
  * (StaffProvisioningService's own check). That person creates the account the usual way with the `locum` role, then
  * links it to the file here, which closes the request. HR creates no account and changes no role or branch, and
@@ -143,7 +143,7 @@ final class LocumSignIns
     {
         $row = DB::table('hr_locum_sign_ins')->where('worker_id', $worker->id)->whereIn('status', ['open', 'done'])->orderByDesc('id')->first();
         if ($row === null) {
-            return ['state' => 'none', 'label' => 'No KPOne sign-in', 'requestId' => null, 'email' => null, 'accountName' => null, 'at' => null, 'lockVersion' => null,
+            return ['state' => 'none', 'label' => 'No KPJaya sign-in', 'requestId' => null, 'email' => null, 'accountName' => null, 'at' => null, 'lockVersion' => null,
                 'role' => null, 'roleLabel' => null];
         }
         $role = (string) $row->role_requested;
@@ -156,7 +156,7 @@ final class LocumSignIns
         }
         $account = User::query()->whereKey($row->linked_user_id)->first(['name', 'is_active']);
 
-        return ['state' => 'linked', 'label' => $account?->is_active ? 'Signs in to KPOne' : 'Sign-in turned off', 'requestId' => null,
+        return ['state' => 'linked', 'label' => $account?->is_active ? 'Signs in to KPJaya' : 'Sign-in turned off', 'requestId' => null,
             'email' => null, 'accountName' => $account?->name, 'at' => $at, 'lockVersion' => null, 'role' => $role, 'roleLabel' => $roleLabel];
     }
 

@@ -29,7 +29,7 @@ use Throwable;
 /**
  * Iris slice 2, the consultation helper (docs/agents/AI-CONSULTATION-DESIGN.md, owner approval 8 Dec 2026). The attending
  * doctor's draft note is masked (names, identity numbers, phones, emails) and sent with the age band, sex, vitals and allergen
- * names; Iris answers with suggested diagnoses, medicine names and missing readings. Medicines are shown only when KPOne's own
+ * names; Iris answers with suggested diagnoses, medicine names and missing readings. Medicines are shown only when KPJaya's own
  * catalogue has them, with the catalogue's default dosing; Iris never chooses a dose. Nothing is written to clinical tables and no
  * text is kept: the audit row holds counts and the outcome only.
  *
@@ -256,7 +256,7 @@ TXT;
     }
 
     /**
-     * Masks before anything leaves KPOne: emails, then identity and phone numbers, then every word of the given names.
+     * Masks before anything leaves KPJaya: emails, then identity and phone numbers, then every word of the given names.
      *
      * @param  list<string|null>  $names
      * @param  list<string|null>  $literals  record numbers replaced as they are

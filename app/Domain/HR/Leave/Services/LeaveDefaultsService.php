@@ -12,22 +12,22 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * HR-DEFAULTS (owner's draft defaults, 2026-11-15, approved by B.E.R.N.I.S.S for the owner): with no clinic leave
- * policy yet, "Use KPOne defaults" sets the Employment Act 1955 minimums as a starting point. It only adds: a type
+ * policy yet, "Use KPJaya defaults" sets the Employment Act 1955 minimums as a starting point. It only adds: a type
  * whose code already exists is left exactly as it is, and an entitlement row HR already entered for the year is never
- * replaced. Everything it writes carries a mark, so the screen says it was set by KPOne defaults and is not advice.
+ * replaced. Everything it writes carries a mark, so the screen says it was set by KPJaya defaults and is not advice.
  *
  * Annual, sick and hospitalisation leave count against a yearly balance by length of service at 1 January of the
  * year. Hospitalisation is 60 days a year including sick leave, so its balance is 60 less the sick figure in force
  * (HR's own, or the default). Service runs back through employment periods that join up. Annual leave goes by completed
- * months for a leaver (s.60E(1A)) and, as KPOne's default (common practice), for a joiner; sick leave is not pro-rated.
- * A later press re-plans the person rows KPOne itself wrote, so pressing again after a join or a leave updates them.
+ * months for a leaver (s.60E(1A)) and, as KPJaya's default (common practice), for a joiner; sick leave is not pro-rated.
+ * A later press re-plans the person rows KPJaya itself wrote, so pressing again after a join or a leave updates them.
  * Maternity
  * (98 days a confinement) and paternity (7 days a birth) are not yearly figures, so they are paid types without a
  * balance and the approver checks the days. Nothing is granted here; "Give this year's entitlement" still does that.
  */
 final class LeaveDefaultsService
 {
-    public const LABEL = "Set by KPOne defaults at the owner's instruction; not professional advice. Check against current law before real use.";
+    public const LABEL = "Set by KPJaya defaults at the owner's instruction; not professional advice. Check against current law before real use.";
 
     /** Days by service tier: under 2 years, 2 to under 5 years, 5 years or more. */
     public const TIERS = [
@@ -50,7 +50,7 @@ final class LeaveDefaultsService
     public function __construct(private LeaveSupport $support, private LeaveSettingsService $settings) {}
 
     /**
-     * What "Use KPOne defaults" would add for a year, and who to check by hand.
+     * What "Use KPJaya defaults" would add for a year, and who to check by hand.
      *
      * @return array{year:int, typesToAdd:list<string>, typesKept:list<string>, rows:int, base:int, middle:int, long:int, noRecord:int, crossing:int, prorated:int}
      */
@@ -175,7 +175,7 @@ final class LeaveDefaultsService
 
                 return $values === [] ? null : max($values);
             };
-            // A person row KPOne's defaults wrote earlier is not an HR figure: a later press re-plans it (after a join, a
+            // A person row KPJaya's defaults wrote earlier is not an HR figure: a later press re-plans it (after a join, a
             // leave or a new service tier) and appends a new row only when the figure changed. Without one, a row is
             // written only when it differs from what the roles already give.
             $write = function (string $code, ?string $k, int $value, int $fromRolesValue) use (&$rows, $typeIds, $id, $has, $current): void {
@@ -256,7 +256,7 @@ final class LeaveDefaultsService
             }
             $ends = $date($periods[$j]->ends_on);
             $start = $date((string) $periods[$i]->starts_on);
-            // Completed months of service in the year: s.60E(1A) for a leaver, KPOne's default for a joiner.
+            // Completed months of service in the year: s.60E(1A) for a leaver, KPJaya's default for a joiner.
             $from = $start->greaterThan($jan) ? $start : $jan;
             $to = ($ends === null || $ends->greaterThan($dec) ? $dec : $ends)->addDay();
             $months = min(12, max(0, (int) $from->diffInMonths($to)));
@@ -274,7 +274,7 @@ final class LeaveDefaultsService
 
     /**
      * Annual leave in proportion to the completed months of service in the year (Employment Act 1955 s.60E(1A) for a
-     * leaver; KPOne's default for a joiner); a fraction of a day under one half is dropped, one half or more is a day.
+     * leaver; KPJaya's default for a joiner); a fraction of a day under one half is dropped, one half or more is a day.
      */
     public static function prorate(int $days, int $months): int
     {

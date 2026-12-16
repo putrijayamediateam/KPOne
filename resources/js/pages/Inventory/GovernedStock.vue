@@ -98,8 +98,8 @@ type DifferenceReportLine = {
     note?: string | null;
 };
 const observedLabels: Record<string, string> = {
-    fewer: 'Fewer than KPOne shows',
-    more: 'More than KPOne shows',
+    fewer: 'Fewer than KPJaya shows',
+    more: 'More than KPJaya shows',
     damaged_or_expired: 'Some are damaged or expired',
     unsure: 'Not sure; please count it',
 };
@@ -1614,7 +1614,7 @@ const targetColumns =
                                 class="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3"
                         /></label>
                         <p class="text-sm">
-                            This records the reference only. KPOne does not
+                            This records the reference only. KPJaya does not
                             prove physical disposal.
                         </p></template
                     >

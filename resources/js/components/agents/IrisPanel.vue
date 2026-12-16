@@ -709,7 +709,7 @@ const archive = async (id: number) => {
                                 to know?
                             </p>
                             <p class="text-sm text-foreground/75">
-                                Iris answers from KPOne's reports, within what
+                                Iris answers from KPJaya's reports, within what
                                 you are allowed to see.
                             </p>
                         </div>
@@ -757,7 +757,7 @@ const archive = async (id: number) => {
                         class="flex items-center gap-2 text-xs text-foreground/75"
                         role="status"
                     >
-                        <Spinner /> Iris is reading KPOne's reports...
+                        <Spinner /> Iris is reading KPJaya's reports...
                     </p>
 
                     <ErrorState

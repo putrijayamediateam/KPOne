@@ -51,7 +51,7 @@ test('buttons are named, 44 px, and the shutter is 84 px on phones and 72 px fro
 test('the camera refused says what to do, and there is no clock-in without a photo', () => {
     assert.match(
         composable,
-        /KPOne needs your camera to clock in\. Allow the camera, or ask HR to add your time as a correction\./,
+        /KPJaya needs your camera to clock in\. Allow the camera, or ask HR to add your time as a correction\./,
     );
     assert.match(dialog, /CAMERA_REFUSED/);
     assert.match(composable, /body\.append\('photo', photo, 'photo\.jpg'\)/);
@@ -147,7 +147,7 @@ test('the notice says why, that faces are not compared, what Not now does, and t
         text,
         /It is used only to check that you were the one who clocked in\./,
     );
-    assert.match(text, /KPOne does not identify faces or compare photos\./);
+    assert.match(text, /KPJaya does not identify faces or compare photos\./);
     assert.match(
         text,
         /If you choose Not now, nothing is recorded and you are not clocked in or out\. Only a live photo counts\. If you can't use the camera, ask HR to add your time as a correction\./,

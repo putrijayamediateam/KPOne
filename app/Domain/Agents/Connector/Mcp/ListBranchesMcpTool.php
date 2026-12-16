@@ -14,7 +14,7 @@ use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list_branches')]
-#[Description('Lists the KPOne clinic branches you work at (code and label). Read-only.')]
+#[Description('Lists the KPJaya clinic branches you work at (code and label). Read-only.')]
 #[IsReadOnly]
 final class ListBranchesMcpTool extends Tool
 {
