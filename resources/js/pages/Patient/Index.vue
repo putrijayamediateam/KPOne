@@ -442,13 +442,6 @@ const initials = (name: string) =>
                     ><StatusBadge
                         :status="patient.status"
                         :label="todayStatusLabels[patient.status]"
-                        :tone="
-                            patient.status === 'waiting'
-                                ? 'accent'
-                                : patient.status === 'serving'
-                                  ? 'warning'
-                                  : 'neutral'
-                        "
                 /></Link>
             </section>
             <section
