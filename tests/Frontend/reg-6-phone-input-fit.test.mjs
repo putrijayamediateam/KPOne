@@ -48,6 +48,7 @@ test('each identifier box on Patient create is a shrinkable one-column grid on p
     );
     assert.match(
         create,
-        /autocomplete="off"\s+class="h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm"\s+placeholder="Identifier value"/,
+        // UI-P1-6 (owner standing OK, 16 Dec 2026): the IC box's hint comes from identityAttrs (an example IC or "Passport number").
+        /autocomplete="off"\s+class="h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm"\s+v-bind="\s*identityAttrs\(/,
     );
 });
