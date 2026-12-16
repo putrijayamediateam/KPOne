@@ -117,7 +117,7 @@ class TransactionReportService extends BranchReportService
         if ($page !== null) {
             $selected->offset(($page - 1) * self::PAGE_SIZE)->limit(self::PAGE_SIZE);
         }
-        $columns = ['Row', 'Local receipt date/time', 'KPOne patient number', 'Patient name (current)', 'Visit number(s)', 'Invoice number(s)', 'Payment method (receipt snapshot)', 'Classification (current)', 'Original receipt (MYR)', 'Reversed (MYR)', 'Net received (MYR)', 'Status', 'Refunded after completion (MYR)'];
+        $columns = ['Row', 'Local receipt date/time', 'KPJaya patient number', 'Patient name (current)', 'Visit number(s)', 'Invoice number(s)', 'Payment method (receipt snapshot)', 'Classification (current)', 'Original receipt (MYR)', 'Reversed (MYR)', 'Net received (MYR)', 'Status', 'Refunded after completion (MYR)'];
         if ($download) {
             array_splice($columns, 6, 0, ['Payment method code']);
         }

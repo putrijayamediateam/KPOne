@@ -536,6 +536,8 @@ const form = reactive({
     total: '',
     key: crypto.randomUUID(),
     lines: {} as Record<string, { quantity: string; total: string }>,
+    // STK-65b: the name printed on the invoice, per line, only when typed.
+    names: {} as Record<string, string>,
 });
 const selectedOrder = computed(() =>
     props.invoices.orders.find((order) => order.publicId === form.order),
@@ -548,6 +550,7 @@ watch(selectedOrder, (order) => {
             { quantity: '', total: '' },
         ]),
     );
+    form.names = {};
 });
 // Checked when Record invoice is pressed: messages under each field, focus on the first one (no browser bubbles).
 const clientErrors = reactive<Record<string, string>>({});
@@ -622,6 +625,10 @@ const record = () => {
                 line_public_id: line.publicId,
                 quantity: form.lines[line.publicId]?.quantity ?? '',
                 total: form.lines[line.publicId]?.total ?? '',
+                // STK-65b: sent only when typed; an unknown name goes to the supplier manager.
+                ...(form.names[line.publicId]?.trim()
+                    ? { invoice_name: form.names[line.publicId] }
+                    : {}),
             })),
         },
         {
@@ -876,12 +883,12 @@ const decisionError = computed(() =>
                 >
                     <p>
                         Record the supplier's invoice against its purchase
-                        order. KPOne compares each line with what was ordered,
+                        order. KPJaya compares each line with what was ordered,
                         what was received and what it cost (three-way match).
                         Any difference waits for a Finance Officer who did not
-                        record it. <strong>KPOne pays nothing:</strong> a
+                        record it. <strong>KPJaya pays nothing:</strong> a
                         matched or accepted invoice is ready to pay outside
-                        KPOne.
+                        KPJaya.
                     </p>
                     <p>
                         Supplier invoices are recorded by an Account Assistant
@@ -1212,6 +1219,38 @@ const decisionError = computed(() =>
                                         "
                                     />
                                 </label>
+                                <label
+                                    class="grid gap-2 text-[13px] font-medium md:col-span-3"
+                                    data-testid="invoice-line-name"
+                                    >Name on the invoice
+                                    <span
+                                        class="text-[12.5px] font-normal text-muted-foreground"
+                                        >Only if it differs from
+                                        {{
+                                            line.supplierInvoiceName ??
+                                            'the saved name'
+                                        }}. A new name goes to the supplier
+                                        manager to check.</span
+                                    >
+                                    <Input
+                                        :id="`invoice-line-${index}-name`"
+                                        v-model="form.names[line.publicId]"
+                                        maxlength="120"
+                                        class="h-11 lg:h-9"
+                                        :aria-invalid="
+                                            !!fieldErrors[
+                                                `lines.${index}.invoice_name`
+                                            ]
+                                        "
+                                    />
+                                    <InputError
+                                        :message="
+                                            fieldErrors[
+                                                `lines.${index}.invoice_name`
+                                            ]
+                                        "
+                                    />
+                                </label>
                             </div>
                             <InputError :message="fieldErrors.lines" />
                         </fieldset>
@@ -1276,9 +1315,9 @@ const decisionError = computed(() =>
                                 <template v-if="!current.recordedByYou">
                                     <p class="text-[12.5px]">
                                         A difference is waiting. Accept it
-                                        (ready to pay outside KPOne) or send the
-                                        invoice back to the supplier. Stock does
-                                        not change either way.
+                                        (ready to pay outside KPJaya) or send
+                                        the invoice back to the supplier. Stock
+                                        does not change either way.
                                     </p>
                                     <div class="flex flex-wrap gap-2">
                                         <Button
@@ -1549,7 +1588,7 @@ const decisionError = computed(() =>
                             ></template
                         >
                     </p>
-                    <!-- STK-49: paid in Bukku. KPOne pays nothing; Finance records that it was paid there. -->
+                    <!-- STK-49: paid in Bukku. KPJaya pays nothing; Finance records that it was paid there. -->
                     <div
                         v-if="current.due.state !== 'not_payable'"
                         class="mt-2 flex flex-col gap-2 rounded-xl bg-muted/50 p-3"
@@ -1664,7 +1703,7 @@ const decisionError = computed(() =>
             :title="`${decision.kind === 'accepted' ? 'Accept' : 'Reject'} invoice ${decision.invoice?.number ?? ''}?`"
             :description="
                 decision.kind === 'accepted'
-                    ? 'The difference is accepted and the invoice is ready to pay outside KPOne. Stock does not change. This cannot be undone.'
+                    ? 'The difference is accepted and the invoice is ready to pay outside KPJaya. Stock does not change. This cannot be undone.'
                     : 'The invoice goes back to the supplier. A corrected copy can be recorded under the same number. Stock does not change.'
             "
             :confirm-label="
@@ -1768,7 +1807,7 @@ const decisionError = computed(() =>
         <OperationalConfirmDialog
             :open="paying.invoice !== null"
             :title="`Record invoice ${paying.invoice?.number ?? ''} as paid?`"
-            description="This only records that you paid it in Bukku. KPOne does not pay or send anything."
+            description="This only records that you paid it in Bukku. KPJaya does not pay or send anything."
             confirm-label="Record as paid"
             :processing="busy"
             :error="payingError"
@@ -1883,7 +1922,7 @@ const decisionError = computed(() =>
         <OperationalConfirmDialog
             :open="holding.invoice !== null"
             :title="`Hold invoice ${holding.invoice?.number ?? ''}?`"
-            description="The bill leaves the unpaid and overdue lists and cannot be marked paid until you release the hold. KPOne sends nothing to the supplier."
+            description="The bill leaves the unpaid and overdue lists and cannot be marked paid until you release the hold. KPJaya sends nothing to the supplier."
             confirm-label="Hold the bill"
             :processing="busy"
             :error="holdError"

@@ -111,7 +111,7 @@ final class AiReadQueryRunner
     private function fetch(ConnectionInterface $db, string $sql): array
     {
         if (! $db instanceof Connection) {
-            throw new RuntimeException('Ask KPOne needs a PDO database connection.');
+            throw new RuntimeException('Ask KPJaya needs a PDO database connection.');
         }
         $statement = $db->getPdo()->query($sql);
         if ($statement === false) {
@@ -194,7 +194,7 @@ final class AiReadQueryRunner
         $name = (string) config('database.ai_read.connection');
         $config = config('database.connections.'.$name);
         if (! is_array($config) || ($config['driver'] ?? null) !== 'pgsql') {
-            throw new RuntimeException('Ask KPOne needs the PostgreSQL ai_reader connection.');
+            throw new RuntimeException('Ask KPJaya needs the PostgreSQL ai_reader connection.');
         }
 
         // The dedicated login is required; this path never falls back to the application's own database login.

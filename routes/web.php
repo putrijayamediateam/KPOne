@@ -96,6 +96,7 @@ use App\Http\Controllers\PanelClaimPackCopiesController;
 use App\Http\Controllers\PanelClaimsController;
 use App\Http\Controllers\PanelInvoicesController;
 use App\Http\Controllers\PanelMedicineListsController;
+use App\Http\Controllers\PanelMedicineMatchesController;
 use App\Http\Controllers\PanelPaymentCorrectionsController;
 use App\Http\Controllers\PanelPriceChangesController;
 use App\Http\Controllers\PanelRemittancesController;
@@ -428,7 +429,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('readings/{reading}/review', 'reviewReading')->whereUuid('reading')->middleware(['permission:compliance.fridge.review.branch', 'throttle:60,1'])->name('clinic-compliance.readings.review');
     });
 
-    // HR-6 staff claims (B.E.R.N.I.S.S for the owner, 2026-11-06). Not Panel Claims; KPOne pays nothing.
+    // HR-6 staff claims (B.E.R.N.I.S.S for the owner, 2026-11-06). Not Panel Claims; KPJaya pays nothing.
     Route::prefix('hr/claims')->controller(HrClaimsController::class)->middleware('sensitive.no-store')->group(function (): void {
         Route::get('/', 'index')->middleware('permission:hr.claims.submit.own,hr.claims.approve.organisation,hr.claims.pay.organisation,hr.claims.manage.organisation')->name('hr.claims.index');
         Route::get('receipts/{receipt}', 'openReceipt')->whereUuid('receipt')
@@ -537,7 +538,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         });
     });
 
-    // HR-8 announcements and memos (owner, via B.E.R.N.I.S.S, 2026-11-10). In KPOne only; nothing is sent.
+    // HR-8 announcements and memos (owner, via B.E.R.N.I.S.S, 2026-11-10). In KPJaya only; nothing is sent.
     Route::prefix('hr/memos')->controller(HrMemosController::class)->middleware('sensitive.no-store')->group(function (): void {
         Route::get('/', 'index')->middleware('permission:hr.memos.read.own,hr.memos.publish.organisation')->name('hr.memos.index');
         Route::post('{memo}/open', 'open')->whereUuid('memo')
@@ -611,7 +612,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         });
     });
 
-    // HR-15g locum pay statement (owner, 18 Nov 2026): KPOne works out the statement and records a payment made outside it.
+    // HR-15g locum pay statement (owner, 18 Nov 2026): KPJaya works out the statement and records a payment made outside it.
     Route::prefix('hr/locum-pay')->controller(HrLocumPayController::class)->middleware('sensitive.no-store')->group(function (): void {
         Route::get('/', 'index')->middleware('permission:hr.locum_pay.view.own,hr.locum_pay.manage.organisation,hr.locum_pay.finance.organisation')->name('hr.locum-pay.index');
         Route::middleware(['permission:hr.locum_pay.manage.organisation', 'throttle:30,1'])->group(function (): void {
@@ -853,6 +854,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('panel-medicine-lists/{list}/discard', [PanelMedicineListsController::class, 'discard'])->whereUuid('list')->middleware('throttle:20,1')->name('panel-medicine-lists.discard');
         Route::post('panel-medicine-lists/{list}/approve', [PanelMedicineListsController::class, 'approve'])->whereUuid('list')->middleware(['throttle:20,1', 'approvals.forget'])->name('panel-medicine-lists.approve');
         Route::post('panel-medicine-lists/{list}/reject', [PanelMedicineListsController::class, 'reject'])->whereUuid('list')->middleware(['throttle:20,1', 'approvals.forget'])->name('panel-medicine-lists.reject');
+        // PNL-MED-2: lines of a list grouped for matching; a match is saved by a Panel price proposer only.
+        Route::get('panel-medicine-lists/{list}/match', [PanelMedicineMatchesController::class, 'lines'])->whereUuid('list')->name('panel-medicine-lists.match');
+        Route::post('panel-medicine-lists/{list}/matches', [PanelMedicineMatchesController::class, 'save'])->whereUuid('list')->middleware(['permission:panel.prices.propose.organisation', 'throttle:60,1'])->name('panel-medicine-lists.matches.save');
+        Route::get('panel-medicine-lists/medicines', [PanelMedicineMatchesController::class, 'search'])->middleware(['permission:panel.prices.propose.organisation', 'throttle:60,1'])->name('panel-medicine-lists.medicines');
+    });
+
+    // PNL-MED-2: look one medicine up across every Panel's list in force.
+    Route::middleware(['permission:panel.work.view.branch', 'sensitive.no-store'])->group(function () {
+        Route::get('panel-medicines', [PanelMedicineMatchesController::class, 'lookup'])->middleware('throttle:60,1')->name('panel-medicines.lookup');
     });
 
     Route::middleware(['permission:panel.prices.propose.organisation,panel.prices.approve.organisation', 'sensitive.no-store'])->group(function () {
@@ -1049,7 +1059,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('inventory/difference-reports', [DifferenceReportController::class, 'store'])->middleware(['permission:inventory.differences.report.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.difference-reports.store');
         Route::post('inventory/counts/cycle', [GovernedStockController::class, 'startCycleCount'])->middleware(['permission:inventory.stocktake.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.governed-counts.cycle');
         Route::post('inventory/governed/{kind}', [GovernedStockController::class, 'store'])->whereIn('kind', ['count', 'writeoff', 'reversal'])->middleware(['sensitive.no-store', 'throttle:30,1'])->name('inventory.governed.store');
-        Route::post('inventory/governed/{governedCase}/{action}', [GovernedStockController::class, 'act'])->whereNumber('governedCase')->whereIn('action', ['counted', 'recounted', 'approved'])->middleware(['sensitive.no-store', 'throttle:30,1'])->name('inventory.governed.act');
+        Route::post('inventory/governed/{governedCase}/{action}', [GovernedStockController::class, 'act'])->whereNumber('governedCase')->whereIn('action', ['counted', 'recounted', 'approved', 'returned'])->middleware(['sensitive.no-store', 'throttle:30,1'])->name('inventory.governed.act');
         Route::get('inventory/controlled-register', [ControlledRegisterController::class, 'index'])->middleware(['permission:inventory.controlled_register.view.branch', 'sensitive.no-store'])->name('inventory.controlled-register');
         Route::get('inventory/controlled-register/{sku}', [ControlledRegisterController::class, 'show'])->whereUuid('sku')->middleware(['permission:inventory.controlled_register.view.branch', 'sensitive.no-store'])->name('inventory.controlled-register.show');
         Route::get('inventory/controlled-register/{sku}/print', [ControlledRegisterController::class, 'print'])->whereUuid('sku')->middleware(['permission:inventory.controlled_register.view.branch', 'sensitive.no-store'])->name('inventory.controlled-register.print');
@@ -1073,7 +1083,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('inventory/supplier-invoices', [SupplierInvoiceController::class, 'index'])->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.supplier-invoices');
         Route::get('inventory/supplier-invoices/download', [SupplierInvoiceController::class, 'download'])->middleware(['permission:inventory.supplier_invoices.export.branch', 'sensitive.no-store', 'throttle:10,1'])->name('inventory.supplier-invoices.download');
         Route::post('inventory/supplier-invoices', [SupplierInvoiceController::class, 'store'])->middleware(['permission:inventory.supplier_invoices.record.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.supplier-invoices.store');
-        // STK-49: Finance records that a bill was paid in Bukku, and may undo a wrong tick. KPOne pays nothing.
+        // STK-49: Finance records that a bill was paid in Bukku, and may undo a wrong tick. KPJaya pays nothing.
         Route::post('inventory/supplier-invoices/{supplierInvoice}/paid', [SupplierInvoiceController::class, 'paid'])->whereUuid('supplierInvoice')->middleware(['permission:inventory.supplier_invoices.approve.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.supplier-invoices.paid');
         Route::post('inventory/supplier-invoices/{supplierInvoice}/hold', [SupplierInvoiceController::class, 'hold'])->whereUuid('supplierInvoice')->middleware(['permission:inventory.supplier_invoices.approve.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.supplier-invoices.hold');
         Route::post('inventory/supplier-invoice-holds/{hold}/release', [SupplierInvoiceController::class, 'releaseHold'])->whereUuid('hold')->middleware(['permission:inventory.supplier_invoices.approve.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.supplier-invoices.release-hold');
@@ -1107,6 +1117,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('inventory/supplier-terms', [SupplierTermsController::class, 'index'])->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.supplier-terms');
         Route::post('inventory/supplier-terms', [SupplierTermsController::class, 'store'])->middleware(['permission:inventory.suppliers.manage.organisation', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.supplier-terms.store');
         Route::put('inventory/supplier-terms/{term}', [SupplierTermsController::class, 'update'])->whereUuid('term')->middleware(['permission:inventory.suppliers.manage.organisation', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.supplier-terms.update');
+        Route::post('inventory/invoice-name-checks/{check}/{decision}', [SupplierTermsController::class, 'resolveName'])->whereUuid('check')->whereIn('decision', ['saved', 'dismissed'])->middleware(['permission:inventory.suppliers.manage.organisation', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.invoice-name-checks.resolve');
         Route::get('inventory/treatment-usage', [TreatmentUsageController::class, 'index'])->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.treatment-usage');
         Route::post('inventory/treatment-usage', [TreatmentUsageController::class, 'store'])->middleware(['permission:inventory.usage.record.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.treatment-usage.store');
         Route::post('inventory/treatment-usage/{treatmentUsage}/reverse', [TreatmentUsageController::class, 'reverse'])->whereNumber('treatmentUsage')->middleware(['permission:inventory.variances.approve.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.treatment-usage.reverse');
@@ -1134,7 +1145,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('inventory/setup', [InventoryController::class, 'setup'])
             ->middleware(['permission:inventory.view.branch', 'permission:inventory.references.manage.organisation'])->name('inventory.setup');
         // CSV downloads, first batch (owner, 15 Dec 2026): Activity and Live stock, with the page's filters.
-        Route::get('inventory/{kind}/download', [InventoryController::class, 'download'])->whereIn('kind', ['activity', 'stock'])
+        Route::get('inventory/{kind}/download', [InventoryController::class, 'download'])->whereIn('kind', ['activity', 'stock', 'stock-value', 'medicine-sales', 'stock-health', 'purchase-orders', 'count-results'])
             ->middleware(['permission:inventory.view.branch', 'sensitive.no-store', 'throttle:10,1'])->name('inventory.download');
         // Inventory rebuild, Menu 2 (owner, 15 Dec 2026): Stock movement's two tabs.
         Route::get('inventory/transfers', [InventoryController::class, 'transfers'])
@@ -1351,6 +1362,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('dispensary/{dispensaryCase}/medicines/search', [DispensaryController::class, 'searchMedicines'])
             ->whereUuid('dispensaryCase')->middleware(['permission:dispensary.update.branch', 'throttle:60,1'])->name('dispensary.medicines.search');
         // DSP-12: find the medicine mapped to a scanned SKU for the Add a medicine picker (read only).
+        Route::post('dispensary/{dispensaryCase}/panel-medicine-warnings', [DispensaryController::class, 'panelMedicineWarnings'])
+            ->whereUuid('dispensaryCase')->middleware(['permission:dispensary.update.branch', 'throttle:120,1'])->name('dispensary.panel-medicine-warnings');
         Route::post('dispensary/{dispensaryCase}/medicines/by-sku', [DispensaryController::class, 'medicinesForSku'])
             ->whereUuid('dispensaryCase')->middleware(['permission:dispensary.update.branch', 'throttle:60,1'])->name('dispensary.medicines.by-sku');
         Route::post('dispensary/{dispensaryCase}/services', [DispensaryController::class, 'addService'])
@@ -1569,6 +1582,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('visits/{visit}/encounter/treatment-plan/catalogue/medicines/search', [TreatmentPlanCatalogueController::class, 'medicines'])
             ->middleware(['permission:treatment_plans.view.own', 'throttle:60,1'])
             ->name('encounters.treatment-plan.catalogue.medicines');
+        Route::post('visits/{visit}/encounter/treatment-plan/panel-medicine-warnings', [TreatmentPlanCatalogueController::class, 'panelMedicineWarnings'])
+            ->middleware(['permission:treatment_plans.view.own', 'throttle:120,1'])
+            ->name('encounters.treatment-plan.panel-medicine-warnings');
         Route::post('visits/{visit}/encounter/treatment-plan/catalogue/services/search', [TreatmentPlanCatalogueController::class, 'services'])
             ->middleware(['permission:treatment_plans.view.own', 'throttle:60,1'])
             ->name('encounters.treatment-plan.catalogue.services');

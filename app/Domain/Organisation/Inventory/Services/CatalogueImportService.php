@@ -206,14 +206,14 @@ class CatalogueImportService
         }
         $org = $actor->organisation_id;
         foreach ($this->existing(MedicineCatalogueItem::query()->where('organisation_id', $org), 'code', array_keys($seen['code'])) as $code) {
-            $errors[] = "catalogue line {$seen['code'][$code]}: medicine code ".Str::upper($code).' already exists in KPOne.';
+            $errors[] = "catalogue line {$seen['code'][$code]}: medicine code ".Str::upper($code).' already exists in KPJaya.';
         }
         // The medicine setup would silently reuse an inventory item with the same code (possibly another product).
         foreach ($this->existing(InventoryItem::query()->where('organisation_id', $org), 'code', array_keys($seen['code'])) as $code) {
-            $errors[] = "catalogue line {$seen['code'][$code]}: an inventory item with code ".Str::upper($code).' already exists in KPOne.';
+            $errors[] = "catalogue line {$seen['code'][$code]}: an inventory item with code ".Str::upper($code).' already exists in KPJaya.';
         }
         foreach ($this->existing(InventorySku::query()->where('organisation_id', $org), 'sku_code', array_keys($seen['sku_code'])) as $code) {
-            $errors[] = "catalogue line {$seen['sku_code'][$code]}: SKU code ".Str::upper($code).' already exists in KPOne.';
+            $errors[] = "catalogue line {$seen['sku_code'][$code]}: SKU code ".Str::upper($code).' already exists in KPJaya.';
         }
         foreach ($this->existing(InventorySku::query()->where('organisation_id', $org), 'barcode', array_keys($seen['barcode'])) as $code) {
             $errors[] = "catalogue line {$seen['barcode'][$code]}: barcode {$code} already belongs to another SKU.";

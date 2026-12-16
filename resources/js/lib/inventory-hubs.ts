@@ -10,8 +10,7 @@ export type InventoryHub =
     | 'control'
     | 'sales'
     | 'activity'
-    | 'setup'
-    | 'catalogue';
+    | 'setup';
 
 /**
  * STK-66 (owner pick A, 15 Dec 2026): `more` tabs sit behind the More menu; an `under` tab is a second-row pill of the
@@ -278,7 +277,7 @@ const HUBS: Record<
         ],
     },
     // Menu 8 (owner, 15 Dec 2026): Setup, the owner's own menu: adding a medicine to stock (the Stock page's former Setup
-    // pill), the opening stock import (from Catalogue) and Pilot readiness (from Stock's More).
+    // pill), the opening stock import (from Catalogue) and Pilot readiness (from Stock's More), then the catalogue.
     setup: {
         label: 'Setup',
         tabs: [
@@ -300,11 +299,7 @@ const HUBS: Record<
                 href: '/inventory/readiness',
                 anyOf: VIEW,
             },
-        ],
-    },
-    catalogue: {
-        label: 'Catalogue',
-        tabs: [
+            // Option B (owner, 15 Dec 2026): the Catalogue hub's tabs moved into Setup.
             {
                 key: 'medicine',
                 label: 'Medicine',

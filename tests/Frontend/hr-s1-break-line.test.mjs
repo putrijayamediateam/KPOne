@@ -11,7 +11,7 @@ test('Classic attendance tells staff to stay clocked in for their break', () => 
     for (const page of ['resources/js/pages/HR/Attendance.vue']) {
         assert.match(
             read(page),
-            /v-if="attendance\.my\.todayHasBreak"[\s\S]{0,160}data-test="break-line"[^>]*>\s*Stay\s+clocked\s+in\s+for\s+your\s+break;\s+KPOne\s+takes\s+the\s+rostered\s+break\s+off\./,
+            /v-if="attendance\.my\.todayHasBreak"[\s\S]{0,160}data-test="break-line"[^>]*>\s*Stay\s+clocked\s+in\s+for\s+your\s+break;\s+KPJaya\s+takes\s+the\s+rostered\s+break\s+off\./,
             page,
         );
     }

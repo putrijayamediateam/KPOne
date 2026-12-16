@@ -5,6 +5,7 @@ namespace App\Domain\Organisation\Inventory\Services;
 use App\Domain\Audit\AuditRecorder;
 use App\Domain\Organisation\Inventory\Models\StockMovement;
 use App\Domain\Organisation\Models\Branch;
+use App\Domain\Visit\Billing\PanelMedicines\PanelMedicineLimits;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
@@ -15,7 +16,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * STK-44: the medicine sales page (owner decision 26; permission P9, Director and Finance Officer). Read only: nothing is
- * written except one audit row each time the page is opened. Figures are KPOne defaults, not accounting advice
+ * written except one audit row each time the page is opened. Figures are KPJaya defaults, not accounting advice
  * (StockValuationReportService::BANNER).
  *
  * Everything follows the invoice, so a line's sale, quantity and cost stay together:
@@ -45,7 +46,7 @@ final class MedicineSalesReportService
      * @param  array<string, mixed>  $query
      * @return array<string, mixed>
      */
-    public function report(User $actor, Branch $active, array $query): array
+    public function report(User $actor, Branch $active, array $query, int $top = self::TOP): array
     {
         abort_unless($actor->can(self::PERMISSION), 403);
         $organisationId = (int) $actor->organisation_id;
@@ -72,6 +73,20 @@ final class MedicineSalesReportService
         $below = array_values(array_filter($computed['medicines'], fn (array $m): bool => $m['belowLines'] > 0));
         usort($below, fn (array $a, array $b): int => [$b['shortfallSen'], $a['medicine'], $a['id']] <=> [$a['shortfallSen'], $b['medicine'], $b['id']]);
         $belowPages = max(1, (int) ceil(count($below) / self::PAGE));
+        // PNL-MED-5: medicines whose cost a unit is above a Panel's price limit, on each Panel's list in force at the end of
+        // the month (today for the current month). The clinic loses money on each such Panel claim.
+        $monthEnd = min(CarbonImmutable::parse($filters['month'].'-01', $zone)->endOfMonth()->toDateString(), $now->toDateString());
+        $limits = app(PanelMedicineLimits::class)->onDate($organisationId, array_values(array_filter(array_column($computed['medicines'], 'id'))), $monthEnd);
+        $aboveLimit = [];
+        foreach ($computed['medicines'] as $m) {
+            foreach ($limits[$m['id']] ?? [] as $limit) {
+                if ($m['unitCostSen'] !== null && $m['unitCostSen'] > $limit['limitSen']) {
+                    $aboveLimit[] = ['id' => $m['id'], 'medicine' => $m['medicine'], 'code' => $m['code'], 'unit' => $m['units'][0]['unit'] ?? '',
+                        'panel' => $limit['panel'], 'unitCostSen' => $m['unitCostSen'], 'limitSen' => $limit['limitSen'], 'panelSen' => $m['panelSen']];
+                }
+            }
+        }
+        usort($aboveLimit, fn (array $a, array $b): int => [$b['unitCostSen'] - $b['limitSen'], $a['medicine'], $a['panel']] <=> [$a['unitCostSen'] - $a['limitSen'], $b['medicine'], $b['panel']]);
         $belowPage = min($filters['belowPage'], $belowPages);
 
         abort_if($this->audit->record('inventory.medicine_sales.viewed', null, [
@@ -87,11 +102,18 @@ final class MedicineSalesReportService
             'scopeLabel' => $scope === 'all' ? 'All branches' : (string) $inScope->first()?->name,
             'generatedAt' => $now->format('j M Y, g:i A'),
             'summary' => $computed['summary'],
-            'rows' => array_slice($rows, 0, self::TOP),
+            'rows' => array_slice($rows, 0, $top),
             'medicineCount' => count($rows),
             'payerHistory' => $history,
             // The forecast starts with the current month, so the chart runs on from the last full month with no gap.
             'forecast' => self::forecast($history, $now->startOfMonth()->subMonthNoOverflow()),
+            // Self pay vs panel follow-up (owner, 15 Dec 2026): Panel sales per Panel company, last full month and the one before.
+            'panelCompanies' => self::panelCompanies(
+                $this->panelTotals($organisationId, array_values($inScope->all()), $history[count($history) - 1]['month']),
+                $this->panelTotals($organisationId, array_values($inScope->all()), $history[count($history) - 2]['month']),
+            ),
+            'aboveLimit' => array_slice($aboveLimit, 0, self::PAGE),
+            'aboveLimitTotal' => count($aboveLimit),
             'below' => ['rows' => array_slice($below, ($belowPage - 1) * self::PAGE, self::PAGE), 'page' => $belowPage, 'lastPage' => $belowPages, 'total' => count($below)],
         ];
     }
@@ -153,7 +175,8 @@ final class MedicineSalesReportService
 
         $rows = $this->scoped($organisationId, $branches, $month)
             ->orderBy('l.id')
-            ->get(['l.id', 'l.line_total_sen', 'l.dispensary_item_id', 'd.medicine_catalogue_item_id', 'v.coverage_type as payer'])->all();
+            // PKG-4c: an item sold inside a package counts at its share of the package price, not RM 0.00.
+            ->get(['l.id', DB::raw('coalesce(l.package_share_sen, l.line_total_sen) as line_total_sen'), DB::raw('l.catalogue_package_id is not null as in_package'), 'l.dispensary_item_id', 'd.medicine_catalogue_item_id', 'v.coverage_type as payer'])->all();
 
         return array_values($rows);
     }
@@ -202,8 +225,9 @@ final class MedicineSalesReportService
             $id = (int) $line->medicine_catalogue_item_id;
             $c = $byItem[(int) $line->dispensary_item_id] ?? ['milliSen' => 0, 'uncosted' => 0, 'estimate' => false, 'units' => []];
             $sales = (int) $line->line_total_sen;
-            $med = $medicines[$id] ?? ['id' => $id, 'salesSen' => 0, 'costMilliSen' => 0, 'uncosted' => false, 'estimate' => false, 'units' => [], 'belowLines' => 0, 'shortfallMilliSen' => 0, 'freeLines' => 0];
+            $med = $medicines[$id] ?? ['id' => $id, 'salesSen' => 0, 'costMilliSen' => 0, 'uncosted' => false, 'estimate' => false, 'units' => [], 'belowLines' => 0, 'shortfallMilliSen' => 0, 'freeLines' => 0, 'packageLines' => 0, 'selfPaySen' => 0, 'panelSen' => 0];
             $med['salesSen'] += $sales;
+            $med['packageLines'] += (bool) ($line->in_package ?? false) ? 1 : 0;
             $med['costMilliSen'] += $c['milliSen'];
             // A line with no dispensing movement at all has no cost to show.
             $lineUncosted = $c['uncosted'] > 0 || $c['units'] === [];
@@ -218,6 +242,10 @@ final class MedicineSalesReportService
                 $p['costMilliSen'] += $c['milliSen'];
             }
             $payers[$payer] = $p;
+            // PNL-MED-5: each medicine's own split by who pays.
+            if ($payer !== 'other') {
+                $med[$payer === 'self_pay' ? 'selfPaySen' : 'panelSen'] += $sales;
+            }
             $med['uncosted'] = $med['uncosted'] || $lineUncosted;
             $med['estimate'] = $med['estimate'] || $c['estimate'];
             foreach ($c['units'] as $unit => $qty) {
@@ -235,7 +263,7 @@ final class MedicineSalesReportService
         $names = $medicines === [] ? [] : DB::table('medicine_catalogue_items')->where('organisation_id', $organisationId)
             ->whereIn('id', array_keys($medicines))->get(['id', 'display_name', 'code'])->keyBy('id')->all();
         $out = [];
-        $totals = ['salesSen' => 0, 'costMilliSen' => 0, 'completeSalesSen' => 0, 'completeCostMilliSen' => 0, 'incomplete' => 0, 'belowLines' => 0, 'freeLines' => 0, 'estimate' => false];
+        $totals = ['salesSen' => 0, 'costMilliSen' => 0, 'completeSalesSen' => 0, 'completeCostMilliSen' => 0, 'incomplete' => 0, 'belowLines' => 0, 'freeLines' => 0, 'packageLines' => 0, 'estimate' => false];
         foreach ($medicines as $id => $med) {
             $complete = ! $med['uncosted'];
             $costSen = WeightedAverageCostService::sen($med['costMilliSen']);
@@ -257,10 +285,16 @@ final class MedicineSalesReportService
                 'belowLines' => $med['belowLines'],
                 'shortfallSen' => WeightedAverageCostService::sen($med['shortfallMilliSen']),
                 'freeLines' => $med['freeLines'],
+                'selfPaySen' => $med['selfPaySen'],
+                'panelSen' => $med['panelSen'],
+                // PNL-MED-5: our cost a unit, only when the cost is complete and every unit dispensed is the same stock unit.
+                'unitCostSen' => $complete && count($units) === 1 && array_sum($units) > 0 ? (int) round($med['costMilliSen'] / array_sum($units)) : null,
+                'packageLines' => $med['packageLines'],
             ];
             $totals['salesSen'] += $med['salesSen'];
             $totals['belowLines'] += $med['belowLines'];
             $totals['freeLines'] += $med['freeLines'];
+            $totals['packageLines'] += $med['packageLines'];
             if ($complete) {
                 $totals['completeSalesSen'] += $med['salesSen'];
                 $totals['completeCostMilliSen'] += $med['costMilliSen'];
@@ -292,6 +326,7 @@ final class MedicineSalesReportService
                 'incompleteMedicines' => $totals['incomplete'],
                 'belowLines' => $totals['belowLines'],
                 'freeLines' => $totals['freeLines'],
+                'packageLines' => $totals['packageLines'],
                 'lineCount' => count($lines),
                 'payers' => $payerRows,
             ],
@@ -365,13 +400,63 @@ final class MedicineSalesReportService
             return $totals;
         }
         $rows = $this->scoped($organisationId, $branches, $month)
-            ->groupBy('v.coverage_type')->selectRaw('v.coverage_type as payer, sum(l.line_total_sen) as sen')->get();
+            ->groupBy('v.coverage_type')->selectRaw('v.coverage_type as payer, sum(coalesce(l.package_share_sen, l.line_total_sen)) as sen')->get();
         foreach ($rows as $row) {
             $payer = in_array($row->payer, ['self_pay', 'panel'], true) ? (string) $row->payer : 'other';
             $totals[$payer] += (int) $row->sen;
         }
 
         return $totals;
+    }
+
+    /**
+     * Medicine sales of Panel visits in one month, per Panel company, in sen.
+     *
+     * @param  list<Branch>  $branches
+     * @return array<int, array{name: string, sen: int}> panel id => name and sales
+     */
+    private function panelTotals(int $organisationId, array $branches, string $month): array
+    {
+        if ($branches === []) {
+            return [];
+        }
+        $rows = $this->scoped($organisationId, $branches, $month)->where('v.coverage_type', 'panel')
+            ->leftJoin('panels as p', 'p.id', '=', 'v.panel_id')
+            ->groupBy('v.panel_id')->selectRaw('v.panel_id, max(coalesce(p.name, v.coverage_panel_name_snapshot)) as name, sum(coalesce(l.package_share_sen, l.line_total_sen)) as sen')->get();
+        $totals = [];
+        foreach ($rows as $row) {
+            $totals[(int) $row->panel_id] = ['name' => (string) $row->name, 'sen' => (int) $row->sen];
+        }
+
+        return $totals;
+    }
+
+    /**
+     * One row per Panel company with sales in either month, biggest last month first: its sales, the change from the month
+     * before (null when it had none) and its share of all Panel sales last month.
+     *
+     * @param  array<int, array{name: string, sen: int}>  $last
+     * @param  array<int, array{name: string, sen: int}>  $before
+     * @return list<array{panel: string, lastSen: int, beforeSen: int, changePercent: float|null, sharePercent: int}>
+     */
+    public static function panelCompanies(array $last, array $before): array
+    {
+        $total = array_sum(array_column($last, 'sen'));
+        $rows = [];
+        foreach (array_unique([...array_keys($last), ...array_keys($before)]) as $id) {
+            $now = $last[$id]['sen'] ?? 0;
+            $was = $before[$id]['sen'] ?? 0;
+            $rows[] = [
+                'panel' => $last[$id]['name'] ?? $before[$id]['name'],
+                'lastSen' => $now,
+                'beforeSen' => $was,
+                'changePercent' => $was > 0 ? round(($now - $was) * 100 / $was, 1) : null,
+                'sharePercent' => $total > 0 ? (int) round($now * 100 / $total) : 0,
+            ];
+        }
+        usort($rows, fn (array $a, array $b): int => [$b['lastSen'], $a['panel']] <=> [$a['lastSen'], $b['panel']]);
+
+        return $rows;
     }
 
     /**

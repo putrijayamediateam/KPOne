@@ -557,14 +557,14 @@ const toggleDescription = computed(() => {
     <PageFrame width="wide">
         <PageHeader
             class="text-base"
-            title="Catalogue"
+            title="Setup"
             description="Create and manage the organisation Medicine catalogue."
         >
             <template #actions>
                 <CatalogueAddMenu current="medicine" @add="openCreate" />
             </template>
         </PageHeader>
-        <InventoryHubTabs hub="catalogue" current="medicine" />
+        <InventoryHubTabs hub="setup" current="medicine" />
 
         <section
             class="flex flex-wrap gap-2 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-3 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
@@ -1765,7 +1765,7 @@ const toggleDescription = computed(() => {
                         medicine belongs to, one per line (for example
                         Penicillins, NSAIDs). The Dispensary allergy warning
                         checks a patient's recorded allergies against these as
-                        well as the medicine's names. KPOne does not decide the
+                        well as the medicine's names. KPJaya does not decide the
                         groups; check them against a reliable reference. Use
                         drug-class names, not dosage forms or broad words such
                         as Tablets.

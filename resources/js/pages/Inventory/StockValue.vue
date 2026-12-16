@@ -2,6 +2,7 @@
 import { Head, router, usePage } from '@inertiajs/vue3';
 import { ChevronDown, Info, TriangleAlert } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
+import CsvDownloadButton from '@/components/inventory/CsvDownloadButton.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import ReportNav from '@/components/reports/ReportNav.vue';
 import { Button } from '@/components/ui/button';
@@ -93,7 +94,7 @@ type Report = {
     refused?: string[];
 };
 
-const props = defineProps<{ report: Report }>();
+const props = defineProps<{ report: Report; canDownload?: boolean }>();
 
 const PAGE_SIZE = 25;
 
@@ -359,7 +360,7 @@ const downloadJournal = async () => {
         const name =
             /filename="([^"]+)"/.exec(
                 response.headers.get('Content-Disposition') ?? '',
-            )?.[1] ?? 'kpone-stock-journal.csv';
+            )?.[1] ?? 'kpjaya-stock-journal.csv';
         const url = URL.createObjectURL(await response.blob());
         const link = document.createElement('a');
         link.href = url;
@@ -496,6 +497,16 @@ const lossHelp: Record<string, string> = {
         </template>
         <template v-else>
             <PageHeader title="Sales & cost" :description="headerLine">
+                <template v-if="canDownload" #actions>
+                    <CsvDownloadButton
+                        kind="stock-value"
+                        :query="{
+                            branch: report.filters.branch,
+                            from: report.filters.from,
+                            to: report.filters.to,
+                        }"
+                    />
+                </template>
             </PageHeader>
             <InventoryHubTabs hub="sales" current="value" />
         </template>

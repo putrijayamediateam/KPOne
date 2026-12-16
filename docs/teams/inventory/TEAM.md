@@ -454,6 +454,28 @@ Source of truth: `app/Domain/Access/PermissionCatalogue.php`. Key ones:
 63. STK-65a supplier invoice name (owner, 14 Dec 2026, "go with 8 then 4a"; decision 60 item 4, first part). Saved on
     the price list row and shown when recording that supplier's invoice. Unknown names going to the admin to pick or
     create the item is STK-65b, not built yet. No existing assertion changed.
+64. STK-65b unknown invoice names (owner, 16 Dec 2026, "C, then commit"; decision 60 item 4, second part). The person
+    recording a supplier invoice may type the name printed on each line; a name not saved for that supplier, and not
+    already waiting, waits in `inventory_invoice_name_checks` (migration `2026_12_16_100100`). The supplier manager
+    (`inventory.suppliers.manage.organisation`, no new permission) sees a dark island on the Supplier price list that
+    opens a side panel, one name at a time, with a live preview: Save name puts it on one of that supplier's active
+    price list rows through `SupplierTermsService::update` (unique name, history, audit), Not needed closes it. A new
+    medicine is added in Setup and given a price list row first. The audit holds ids and counts, never the name.
+    `resolved_term_id` has no foreign key, so STK-13's own rollback test still drops its table alone. No existing
+    assertion changed.
+65. STK-61 Return and partial dispatch (owner tick box, 25 Nov 2026; design note `STK-61-DESIGN.md` rev 2, Daniel's
+    conditions; built 16 Dec 2026 under the owner's overnight go-ahead). **Return:** an independent approver (not the
+    proposer, reporter, counter or recounter) may return a write-off, count or reversal case waiting for approval, with
+    a fixed reason (wrong quantity, wrong batch or location, wrong reason, not needed, other with a 200-character
+    encrypted note). Nothing moves in stock; the case shows "Returned" and the proposer starts a new one. A returned
+    reversal frees its original, so `reverses_case_id` is no longer unique: the case trigger refuses a second live
+    reversal under the original's row lock (migration `2026_12_16_100200`). **Partial dispatch:** each stock request
+    line goes in full, in part or not at all (0), never more; less needs a reason (not enough stock, batch expires
+    too soon, keeping stock for this branch, other with a note), checked in the service and the line constraint
+    (migration `2026_12_16_100300`). An all-not-sent dispatch is refused. A not-sent line moves nothing and gets no
+    receipt line; "6 of 10" received in full is not a shortage. The rest is not kept open: the receipt offers "Ask
+    for the rest", a new request pre-filled with the shortfall. The audit holds reason codes and counts, never the
+    note. No existing assertion changed: no test pinned the old "must match the approved request" rule.
 
 ## 7. Open items and known limits
 
@@ -477,7 +499,7 @@ only when B.E.R.N.I.S.S calls its turn):**
 | STK-48 (RFQ before the PO) | `feature/stk-48-rfq` | `caf642d0c` | **Superseded 3 Dec 2026:** ported to `main` as `feature/stk-48-rfq-v2` (decision 54); do not merge this branch. Was: Built incl. Mei Ling's fixes (edit form keeps estimates for cost-view holders, two-process races). **To do:** Mei Ling's re-check of `a4852e0e8..caf642d0c` (cut off by the usage limit); shots; owner link answer; TEAM.md decision. |
 | STK-49 (payment terms, bill due dates, Paid in Bukku) | `feature/stk-49-supplier-bill-due-dates` | `92408ed5a` | **Superseded 3 Dec 2026:** built on `main` as `feature/stk-49-supplier-bill-due-dates-v2` (decision 55); the design note is now on main. Was: Design note final (rev 2 + Daniel); **not built**. Merge after STK-51. |
 | STK-46 (cost typed by hand, second-person check) | `feature/stk-46-hand-typed-cost` | `b62d84357` | **Superseded 3 Dec 2026:** ported to `main` as `feature/stk-46-hand-typed-cost-v2` from `feature/stk-46-ui-publication` (decision 56); do not merge the old `feature/stk-46-*` branches. Was: Design note final (rev 2 + Daniel); **not built** (the build was cut off before any commit). |
-| STK-61 (Return on a waiting write-off; Change quantity / Not sent at dispatch) | `feature/stk-61-writeoff-return-dispatch-quantity` | `55eca2fd8` | Design note final (rev 2, Daniel's conditions and three settled points); **not built**. Send the exact changed-assertion lines for the dispatch rule to B.E.R.N.I.S.S when built. |
+| STK-61 (Return on a waiting write-off; Change quantity / Not sent at dispatch) | `feature/stk-61-writeoff-return-dispatch-quantity-v2` | see PR | **Built 16 Dec 2026** (decision 65). No existing assertion changed. |
 
 Design notes for all six live on their branches as `docs/teams/inventory/STK-<n>-DESIGN.md` (STK-47-60 and STK-61
 as named). Backup branches pushed on 27 Nov: `backup/feature-stk-52-pack-conversion-local`,

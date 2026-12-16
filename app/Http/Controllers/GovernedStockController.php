@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Domain\Access\BranchAccessService;
 use App\Domain\Organisation\Inventory\Services\CycleCountService;
 use App\Domain\Organisation\Inventory\Services\GovernedStockService;
+use App\Domain\Organisation\Inventory\Services\InventoryReportExportService;
 use App\Domain\Organisation\Inventory\Services\StockControlSummaryService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,7 +22,7 @@ final class GovernedStockController extends Controller
         abort_unless($branch !== null, 403);
 
         // STK-23: counts due by ABC class, after page() has checked the viewer and the branch.
-        return Inertia::render('Inventory/GovernedStock', ['stock' => [...$stock, 'cycle' => $cycle->due($request->user(), $branch, max(1, $request->integer('cycle_page', 1)))]]);
+        return Inertia::render('Inventory/GovernedStock', ['stock' => [...$stock, 'cycle' => $cycle->due($request->user(), $branch, max(1, $request->integer('cycle_page', 1)))], 'canDownload' => InventoryReportExportService::mayDownload($request->user(), 'count-results')]);
     }
 
     /** STK-23: open STK-5 count cases for every batch of a SKU at a location. */

@@ -288,6 +288,8 @@ final class PermissionCatalogue
                 'business_details.manage.organisation',
                 'inventory.references.manage.organisation',
                 'inventory.view.branch',
+                // Setup (owner, 15 Dec 2026): the Director also records opening stock; the recorder never signs off their own.
+                'inventory.opening_balance.branch',
                 'inventory.suppliers.manage.organisation',
                 'inventory.purchase_orders.approve.organisation',
                 'access.view.organisation',

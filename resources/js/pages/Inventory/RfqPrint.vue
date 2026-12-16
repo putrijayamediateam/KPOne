@@ -10,7 +10,7 @@ import { trimQuantity } from '@/lib/supplier-terms';
 import type { PrintLetterhead } from '@/types/letterhead';
 
 // STK-48: an A4 request for quotation for the supplier: items and quantities only, never a price, note or cost.
-// White in both themes. KPOne sends nothing; staff print it or save it as PDF and send it themselves.
+// White in both themes. KPJaya sends nothing; staff print it or save it as PDF and send it themselves.
 type Line = {
     number: number;
     skuCode: string;
@@ -150,7 +150,7 @@ const print = () => window.print();
                 </div>
             </dl>
             <p class="text-[12.5px] text-muted-foreground">
-                Use A4 paper. KPOne does not send this: print it or save it as
+                Use A4 paper. KPJaya does not send this: print it or save it as
                 PDF and send it to the supplier yourself, then mark it as sent.
             </p>
         </section>

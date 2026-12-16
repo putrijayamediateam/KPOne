@@ -24,8 +24,8 @@ use Illuminate\Support\Str;
  * listed; then everything is written in one transaction through the existing services (SupplierSettingsService,
  * SupplierTermsService, UnifiedCatalogueSetupService) as one named actor, so every permission check, lock, version,
  * idempotency key and audit row is the usual one. A dry run does the whole write and rolls it back. A supplier name or
- * service code already in KPOne is refused, so running the same file twice changes nothing. Supplier price list rows
- * name SKUs already in KPOne: run the catalogue import first.
+ * service code already in KPJaya is refused, so running the same file twice changes nothing. Supplier price list rows
+ * name SKUs already in KPJaya: run the catalogue import first.
  */
 final class SupplierServiceImportService
 {
@@ -168,7 +168,7 @@ final class SupplierServiceImportService
             ->whereIn(DB::raw('UPPER(code)'), array_keys($seen))->pluck('code');
         foreach ($existing as $code) {
             $upper = Str::upper((string) $code);
-            $errors[] = "services line {$seen[$upper]}: service code {$upper} already exists in KPOne.";
+            $errors[] = "services line {$seen[$upper]}: service code {$upper} already exists in KPJaya.";
         }
 
         return [$rows, $this->csv->limit($errors)];
@@ -230,7 +230,7 @@ final class SupplierServiceImportService
             }
             $sku = $skus[$skuCode] ?? null;
             if ($sku === null) {
-                $errors[] = "{$where}: SKU {$skuCode} is not an active SKU in KPOne. Run the catalogue import first.";
+                $errors[] = "{$where}: SKU {$skuCode} is not an active SKU in KPJaya. Run the catalogue import first.";
             }
             if (isset($pairs[$key.'|'.$skuCode])) {
                 $errors[] = "{$where}: {$r['supplier_name']} and SKU {$skuCode} are also on line {$pairs[$key.'|'.$skuCode]}.";
@@ -268,7 +268,7 @@ final class SupplierServiceImportService
             ->whereIn(DB::raw("LOWER(REGEXP_REPLACE(name, '\\s+', ' ', 'g'))"), $names)->pluck('name');
         foreach ($existing as $name) {
             $key = Str::lower((string) preg_replace('/\s+/u', ' ', (string) $name));
-            $errors[] = "suppliers line {$firstLine[$key]}: supplier {$name} already exists in KPOne.";
+            $errors[] = "suppliers line {$firstLine[$key]}: supplier {$name} already exists in KPJaya.";
         }
 
         return [array_values($suppliers), $this->csv->limit($errors)];

@@ -76,7 +76,7 @@ export const PERSONAL_DATA_MESSAGE =
 export const RETRY_MESSAGE = "Couldn't answer. Nothing was changed. Try again.";
 export const REMOVED_MESSAGE = 'Removed after 90 days.';
 export const AI_LINE = 'AI answer. Check the figures on the report page.';
-export const IRIS_INTRO = "Iris is an AI. Answers come from KPOne's reports.";
+export const IRIS_INTRO = "Iris is an AI. Answers come from KPJaya's reports.";
 export const UNAVAILABLE_MESSAGE =
     'Iris is not available right now. Nothing was changed.';
 export const METADATA_TEXT = 'Text not shown (metadata only).';

@@ -45,6 +45,8 @@ type ClaimData = {
         type: string;
         name: string;
         code: string;
+        /** PNL-MED-4: the Panel's own code for a medicine line, or null. */
+        panelCode: string | null;
         unit: string;
         quantity: string;
         unitPriceSen: number;
@@ -268,6 +270,25 @@ const packUrl = computed(
         `/panel-claims/pack?claims[]=${encodeURIComponent(props.claim.publicId)}&from=${encodeURIComponent(props.claim.publicId)}`,
 );
 const editing = ref(false);
+// PNL-MED-4 (design C, picked 16 Dec 2026): the Panel's own code beside each medicine line, copied with one click
+// for typing into the Panel portal.
+const copiedCode = ref<number | null>(null);
+const copyPanelCode = async (line: {
+    number: number;
+    panelCode: string | null;
+}) => {
+    if (line.panelCode === null) {
+        return;
+    }
+
+    try {
+        await navigator.clipboard.writeText(line.panelCode);
+        copiedCode.value = line.number;
+        setTimeout(() => (copiedCode.value = null), 1500);
+    } catch {
+        error.value = 'The code could not be copied.';
+    }
+};
 const copied = ref(false);
 const noteOpen = ref(false);
 const noteText = ref('');
@@ -652,7 +673,27 @@ const eventTitle = (type: string) =>
                         </template>
                         <template #body>
                             <tr v-for="line in claim.lines" :key="line.number">
-                                <td class="font-medium">{{ line.name }}</td>
+                                <td class="font-medium">
+                                    {{ line.name }}
+                                    <button
+                                        v-if="line.panelCode"
+                                        type="button"
+                                        class="ml-2 inline-flex items-center gap-1.5 rounded-full bg-[#1c1c1e] px-2.5 py-0.5 align-middle font-mono text-[11px] font-semibold text-white hover:bg-[#2c2c2e] dark:bg-white/10 print:bg-transparent print:text-inherit"
+                                        :title="`Copy ${line.panelCode}`"
+                                        data-testid="panel-code-chip"
+                                        @click="copyPanelCode(line)"
+                                    >
+                                        {{ line.panelCode }}
+                                        <span
+                                            class="font-sans font-normal text-[#64b5ff] print:hidden"
+                                            >{{
+                                                copiedCode === line.number
+                                                    ? 'Copied'
+                                                    : 'Copy'
+                                            }}</span
+                                        >
+                                    </button>
+                                </td>
                                 <td
                                     class="text-right whitespace-nowrap tabular-nums"
                                 >
@@ -796,8 +837,8 @@ const eventTitle = (type: string) =>
                         </div>
                     </dl>
                     <p class="text-xs text-muted-foreground print:hidden">
-                        Submit this claim through the Panel’s portal; KPOne does
-                        not connect to Panel systems. Clinical notes and
+                        Submit this claim through the Panel’s portal; KPJaya
+                        does not connect to Panel systems. Clinical notes and
                         diagnoses are not part of the claim.
                     </p>
                 </section>

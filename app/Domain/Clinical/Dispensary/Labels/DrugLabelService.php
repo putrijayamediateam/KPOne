@@ -94,7 +94,7 @@ final class DrugLabelService
 
     /**
      * DSP-6: the fresh check before the browser print dialog (owner decision: a press of "Print current labels"
-     * counts as a print, because KPOne cannot see the printer). Under the same locks as the preview it refuses a
+     * counts as a print, because KPJaya cannot see the printer). Under the same locks as the preview it refuses a
      * stale or blocked label, then appends one numbered print row per label (append-only, no label content) and a
      * structural audit with counts only. Returns the preview URLs of labels in this print that are reprints.
      *

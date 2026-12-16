@@ -23,6 +23,7 @@ use App\Http\Requests\AcknowledgeDispensaryPartialRequest;
 use App\Http\Requests\AddDispensaryItemRequest;
 use App\Http\Requests\AddDispensaryServiceLineRequest;
 use App\Http\Requests\AddOtcAllergyRequest;
+use App\Http\Requests\CheckPanelMedicinesRequest;
 use App\Http\Requests\ConfirmOtcAllergyRequest;
 use App\Http\Requests\DispensaryCaseActionRequest;
 use App\Http\Requests\EditDispensaryItemRequest;
@@ -245,6 +246,12 @@ class DispensaryController extends Controller
     public function searchMedicines(SearchDispensaryMedicinesRequest $request, DispensaryCase $dispensaryCase, DispensaryDirectoryService $directory): JsonResponse
     {
         return response()->json(['data' => $directory->searchMedicines($request->user(), $dispensaryCase, $request->validated('query'))]);
+    }
+
+    /** PNL-MED-3: warnings only; nothing is saved. */
+    public function panelMedicineWarnings(CheckPanelMedicinesRequest $request, DispensaryCase $dispensaryCase, DispensaryDirectoryService $directory): JsonResponse
+    {
+        return response()->json(['data' => $directory->panelMedicineWarnings($request->user(), $dispensaryCase, (array) $request->validated('lines'))]);
     }
 
     /** DSP-12: the medicine mapped to a scanned SKU, shaped like a search result; nothing is added. */

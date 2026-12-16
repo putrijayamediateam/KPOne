@@ -4,7 +4,10 @@ import { History, Info, Search } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import BackToUpdateStock from '@/components/inventory/BackToUpdateStock.vue';
+import CaseReturnLine from '@/components/inventory/CaseReturnLine.vue';
+import CsvDownloadButton from '@/components/inventory/CsvDownloadButton.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
+import ReturnCaseDialog from '@/components/inventory/ReturnCaseDialog.vue';
 import ScanInput from '@/components/inventory/ScanInput.vue';
 import {
     Dialog,
@@ -67,6 +70,15 @@ type Case = {
     canCount: boolean;
     canApprove: boolean;
     canReverse: boolean;
+    /** STK-61: the same people as Approve may send it back. */
+    canReturn?: boolean;
+    decideHint?: string | null;
+    returned?: {
+        reason: string;
+        by: string | null;
+        at: string;
+        note?: string;
+    } | null;
     /** STK-45: difference reports on this case. The rough count and note arrive only for the approver. */
     reports?: DifferenceReportLine[];
     /** Left out while a count or recount waits (STK-23 blind counts). */
@@ -86,8 +98,8 @@ type DifferenceReportLine = {
     note?: string | null;
 };
 const observedLabels: Record<string, string> = {
-    fewer: 'Fewer than KPOne shows',
-    more: 'More than KPOne shows',
+    fewer: 'Fewer than KPJaya shows',
+    more: 'More than KPJaya shows',
     damaged_or_expired: 'Some are damaged or expired',
     unsure: 'Not sure; please count it',
 };
@@ -105,6 +117,7 @@ type CycleRow = {
 };
 type Page<T> = { rows: T[]; total: number; page: number; lastPage: number };
 const props = defineProps<{
+    canDownload?: boolean;
     stock: {
         branchId: number;
         branchName: string;
@@ -134,11 +147,13 @@ const states: Record<string, string> = {
         'Independent CA Supervisor, Finance Officer or Director approval required',
     closed_zero: 'Closed: zero variance, no stock movement',
     posted: 'Posted: immutable movement recorded',
+    returned: 'Returned: nothing moved in stock',
 };
 // Write-off filters (layout only): the same state values the select offered, as three pill tabs.
 const writeoffTabs = [
     { label: 'Waiting', value: 'awaiting_approval' },
     { label: 'Approved', value: 'posted' },
+    { label: 'Returned', value: 'returned' },
     { label: 'All', value: '' },
 ];
 const caseChip = (
@@ -150,11 +165,14 @@ const caseChip = (
           ? { label: 'Waiting for approval', tone: 'warning' }
           : row.state === 'posted'
             ? { label: 'Posted', tone: 'success' }
-            : { label: states[row.state] ?? row.state, tone: 'neutral' };
+            : row.state === 'returned'
+              ? { label: 'Returned', tone: 'neutral' }
+              : { label: states[row.state] ?? row.state, tone: 'neutral' };
 const q = ref(props.stock.q);
 const state = ref(props.stock.state);
 const open = ref(false);
 const history = ref<Case | null>(null);
+const returning = ref<Case | null>(null);
 const label = ref('');
 const endpoint = ref('');
 const operation = ref('');
@@ -392,6 +410,8 @@ const resultChip = (row: Case): { text: string; tone: string } => {
             };
         case 'posted':
             return { text: 'Posted', tone: 'bg-success-wash text-success' };
+        case 'returned':
+            return { text: 'Returned', tone: 'bg-muted text-muted-foreground' };
         default:
             return {
                 text: 'Not counted',
@@ -500,6 +520,7 @@ const stateFilters: Record<string, string> = {
     awaiting_approval: 'Waiting for approval',
     closed_zero: 'Matched, closed',
     posted: 'Posted',
+    returned: 'Returned',
 };
 const peopleText = (row: Case, withProposer: boolean) =>
     (
@@ -557,6 +578,9 @@ const targetColumns =
             title="Stock control"
             :description="stock.branchName"
         >
+            <template v-if="canDownload && stock.mode === 'count'" #actions>
+                <CsvDownloadButton kind="count-results" />
+            </template>
         </PageHeader>
         <InventoryHubTabs
             hub="control"
@@ -947,6 +971,13 @@ const targetColumns =
                                 >
                                     Approve and post</button
                                 ><button
+                                    v-if="row.canReturn"
+                                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
+                                    data-testid="case-return"
+                                    @click="returning = row"
+                                >
+                                    Return</button
+                                ><button
                                     v-if="row.canReverse"
                                     class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
                                     @click="showCase(row, 'reversal')"
@@ -970,7 +1001,9 @@ const targetColumns =
                             v-if="
                                 differenceOf(row) !== null ||
                                 row.reports?.length ||
-                                row.disposal_reference
+                                row.disposal_reference ||
+                                row.returned ||
+                                row.decideHint
                             "
                             class="mt-1.5 space-y-1 text-[12.5px]"
                         >
@@ -1027,6 +1060,10 @@ const targetColumns =
                                     >
                                 </li>
                             </ul>
+                            <CaseReturnLine
+                                :returned="row.returned"
+                                :decide-hint="row.decideHint"
+                            />
                             <p
                                 v-if="row.disposal_reference"
                                 class="break-words text-muted-foreground"
@@ -1121,6 +1158,13 @@ const targetColumns =
                                 >
                                     Approve and post</button
                                 ><button
+                                    v-if="row.canReturn"
+                                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
+                                    data-testid="case-return"
+                                    @click="returning = row"
+                                >
+                                    Return</button
+                                ><button
                                     v-if="row.canReverse"
                                     class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
                                     @click="showCase(row, 'reversal')"
@@ -1192,6 +1236,10 @@ const targetColumns =
                                     >
                                 </li>
                             </ul>
+                            <CaseReturnLine
+                                :returned="row.returned"
+                                :decide-hint="row.decideHint"
+                            />
                         </div>
                     </li>
                 </template>
@@ -1566,7 +1614,7 @@ const targetColumns =
                                 class="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3"
                         /></label>
                         <p class="text-sm">
-                            This records the reference only. KPOne does not
+                            This records the reference only. KPJaya does not
                             prove physical disposal.
                         </p></template
                     >
@@ -1597,6 +1645,12 @@ const targetColumns =
                 </form></DialogContent
             ></Dialog
         >
+        <ReturnCaseDialog
+            :row="returning"
+            :branch-id="stock.branchId"
+            :mode="stock.mode"
+            @close="returning = null"
+        />
         <Dialog
             :open="history !== null"
             @update:open="

@@ -154,7 +154,7 @@ Setiap resit pada tab “Documents”, senarai bayaran dan halaman “Payments�
 ## Cetak invois dan resit
 
 1. Pada “Patient Billing” (atau halaman “Payments”, atau halaman invois lawatan yang telah selesai), pilih “Print invoice”. Untuk resit, pilih “Print receipt” pada resit yang berkenaan.
-2. Butang menunjukkan “Issuing…” seketika. KPOne menyimpan salinan tetap dokumen itu, kemudian membuka halaman cetakan.
+2. Butang menunjukkan “Issuing…” seketika. KPJaya menyimpan salinan tetap dokumen itu, kemudian membuka halaman cetakan.
 3. Cetakan pertama ditanda “ORIGINAL”. Cetakan semula kandungan yang sama ditanda “COPY”. Jika invois telah berubah (contohnya pelarasan, bayaran atau “Bill to”), invois dicetak sebagai “REVISED (version n)”.
 4. Semak dokumen, kemudian gunakan dialog cetak pelayar. Pilih “Back to …” untuk kembali ke halaman asal.
 5. Senarai “Issued copies” pada tab “Documents” menunjukkan setiap dokumen yang telah dikeluarkan, versi, siapa yang mengeluarkannya dan bilangan cetakan. Pilih “Reprint” untuk mencetak salinan.

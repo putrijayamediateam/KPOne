@@ -96,7 +96,7 @@ const RC = 2 * Math.PI * 34;
             </li>
         </ul>
         <p class="space-muted scards-note">
-            You never decide something you recorded yourself; KPOne sends it to
+            You never decide something you recorded yourself; KPJaya sends it to
             another supervisor.
         </p>
     </section>

@@ -16,10 +16,13 @@ use App\Domain\Visit\Billing\Models\ChargeDefinition;
 use App\Domain\Visit\Billing\Models\Invoice;
 use App\Domain\Visit\Billing\Models\PriceBook;
 use App\Domain\Visit\Billing\Models\PriceEntry;
+use App\Domain\Visit\Billing\PanelMedicines\PanelMedicineListService;
+use App\Domain\Visit\Billing\PanelMedicines\PanelMedicineMatch;
 use App\Domain\Visit\Billing\Services\BillingBuilderService;
 use App\Domain\Visit\Billing\Services\InvoiceCorrectionService;
 use App\Domain\Visit\Models\Panel;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -362,6 +365,57 @@ final class MedicineSalesReportTest extends VisitTestCase
         }
     }
 
+    public function test_a_medicine_sold_in_a_package_counts_at_its_share_and_is_marked(): void
+    {
+        // PKG-4c: the line stays at RM 0.00 on the bill; the report reads its share of the package price instead.
+        $f = $this->sold(150);
+        $package = DB::table('catalogue_packages')->insertGetId(['public_id' => (string) Str::uuid(), 'organisation_id' => $f['ca']->organisation_id, 'code' => 'PKG-MS',
+            'display_name' => 'Synthetic medicine package', 'created_by_user_id' => $f['ca']->id, 'updated_by_user_id' => $f['ca']->id, 'created_at' => now(), 'updated_at' => now()]);
+        // The bill's own package line is outside this report; the deferred bill check never runs inside the test.
+        DB::table('invoice_lines')->where('line_type', 'medicine')->update(['unit_price_sen' => 0, 'line_total_sen' => 0, 'catalogue_package_id' => $package, 'package_share_sen' => 250]);
+
+        $viewer = $this->actor('director');
+        $this->selectBranch($viewer, $f['visit']->branch);
+        $report = $this->get(route('inventory.medicine-sales'))->assertOk()->viewData('page')['props']['report'];
+        $this->assertSame([250, 1, 0], [$report['rows'][0]['salesSen'], $report['rows'][0]['packageLines'], $report['rows'][0]['freeLines']]);
+        $this->assertSame(1, $report['summary']['packageLines']);
+    }
+
+    public function test_sales_by_panel_lists_each_panel_company_for_last_month_against_the_month_before(): void
+    {
+        // Owner, 15 Dec 2026. Two Panels last month; one of them also the month before (CLOCK rule: travel first).
+        $start = CarbonImmutable::now($this->branch->timezone)->startOfMonth();
+        $alpha = Panel::factory()->create(['organisation_id' => $this->organisation->id, 'name' => 'Synthetic Alpha Panel']);
+        $beta = Panel::factory()->create(['organisation_id' => $this->organisation->id, 'name' => 'Synthetic Beta Panel']);
+        $onPanel = function (Panel $panel, int $sen): array {
+            $sale = $this->sold($sen);
+            DB::table('visits')->where('id', $sale['visit']->id)->update(['coverage_type' => 'panel', 'panel_id' => $panel->id, 'coverage_panel_name_snapshot' => $panel->name]);
+
+            return $sale;
+        };
+        $this->travelTo($start->subMonthsNoOverflow(2)->addDays(5));
+        $onPanel($alpha, 200);
+        $this->travelTo($start->subDays(10));
+        $onPanel($alpha, 300);
+        $f = $onPanel($beta, 100);
+        $this->travelBack();
+
+        $viewer = $this->actor('director');
+        $this->selectBranch($viewer, $f['visit']->branch);
+        // sold() doubles the price into the line total, as in the other tests: Alpha 600 against 400, Beta 200 against none.
+        $this->get(route('inventory.payer-mix'))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('report.panelCompanies', [
+                ['panel' => 'Synthetic Alpha Panel', 'lastSen' => 600, 'beforeSen' => 400, 'changePercent' => 50, 'sharePercent' => 75],
+                ['panel' => 'Synthetic Beta Panel', 'lastSen' => 200, 'beforeSen' => 0, 'changePercent' => null, 'sharePercent' => 25],
+            ]));
+    }
+
+    public function test_sales_by_panel_keeps_a_panel_that_sold_only_the_month_before(): void
+    {
+        $rows = MedicineSalesReportService::panelCompanies([], [7 => ['name' => 'Synthetic Gamma Panel', 'sen' => 500]]);
+        $this->assertSame([['panel' => 'Synthetic Gamma Panel', 'lastSen' => 0, 'beforeSen' => 500, 'changePercent' => -100.0, 'sharePercent' => 0]], $rows);
+    }
+
     public function test_the_forecast_follows_growth_held_within_fifteen_percent(): void
     {
         $month = fn (int $self, int $panel): array => ['month' => '', 'label' => '', 'self_pay' => $self, 'panel' => $panel, 'other' => 0];
@@ -374,6 +428,50 @@ final class MedicineSalesReportTest extends VisitTestCase
             ['label' => 'February 2027', 'self_pay' => 220, 'panel' => 252],
             ['label' => 'March 2027', 'self_pay' => 230, 'panel' => 243],
         ], $forecast['months']);
+    }
+
+    public function test_each_medicine_splits_its_sales_by_who_pays_and_lists_the_panels_whose_limit_is_below_our_cost(): void
+    {
+        // PNL-MED-5: the Panel sale costs 100 sen a unit (opening stock), MiCare pays up to 15 sen and AIA up to 500 sen.
+        $self = $this->sold(250);
+        $panelSale = $this->sold(300);
+        $micare = Panel::factory()->create(['organisation_id' => $this->organisation->id, 'name' => 'Synthetic MiCare']);
+        $aia = Panel::factory()->create(['organisation_id' => $this->organisation->id, 'name' => 'Synthetic AIA']);
+        DB::table('visits')->where('id', $panelSale['visit']->id)->update(['coverage_type' => 'panel', 'panel_id' => $micare->id, 'coverage_panel_name_snapshot' => 'Synthetic MiCare']);
+        $today = CarbonImmutable::now($this->branch->timezone)->toDateString();
+        $this->panelList($micare, $panelSale['medicine']->id, '0.15', $today);
+        $this->panelList($aia, $panelSale['medicine']->id, '5.00', $today);
+
+        $viewer = $this->actor('finance_officer');
+        $this->selectBranch($viewer, $panelSale['visit']->branch);
+        $report = $this->get(route('inventory.medicine-sales'))->assertOk()->viewData('page')['props']['report'];
+        /** @var list<array<string, mixed>> $list */
+        $list = $report['rows'];
+        $rows = array_column($list, null, 'id');
+        $this->assertSame([500, 0, 100], [$rows[$self['medicine']->id]['selfPaySen'], $rows[$self['medicine']->id]['panelSen'], $rows[$self['medicine']->id]['unitCostSen']]);
+        $this->assertSame([0, 600], [$rows[$panelSale['medicine']->id]['selfPaySen'], $rows[$panelSale['medicine']->id]['panelSen']]);
+        // Only the Panel whose limit is below our cost is listed; a medicine with no match is never listed.
+        $this->assertSame(1, $report['aboveLimitTotal']);
+        $above = $report['aboveLimit'][0];
+        $this->assertSame([$panelSale['medicine']->id, 'Synthetic MiCare', 100, 15, 600], [$above['id'], $above['panel'], $above['unitCostSen'], $above['limitSen'], $above['panelSen']]);
+    }
+
+    /** An approved MiCare-format list with one line at the given unit price, matched to the medicine. */
+    private function panelList(Panel $panel, int $medicineId, string $unitPrice, string $effectiveFrom): void
+    {
+        $officer = $this->actor('panel_officer');
+        $finance = $this->actor('director');
+        $this->selectBranch($officer, $this->branch);
+        $this->selectBranch($finance, $this->branch);
+        $service = app(PanelMedicineListService::class);
+        $list = $service->create($officer, ['expected_branch_id' => $this->branch->id, 'panel' => $panel->id, 'month' => substr($effectiveFrom, 0, 7), 'idempotency_key' => (string) Str::uuid()]);
+        $service->upload($officer, $list, ['expected_branch_id' => $this->branch->id, 'lock_version' => $list->fresh()->lock_version, 'sheet' => 'micare_hmo_max_qty'],
+            UploadedFile::fake()->createWithContent('micare.csv', "MiCare ID,Medicine name,Unit price (RM),Unit,Max qty,Max value (RM)\nSYN-501,Synthetic medicine,{$unitPrice},TAB,20,9.00\n"));
+        $service->submit($officer, $list, ['expected_branch_id' => $this->branch->id, 'lock_version' => $list->fresh()->lock_version]);
+        $service->approve($finance, $list, ['expected_branch_id' => $this->branch->id, 'lock_version' => $list->fresh()->lock_version, 'effective_from' => $effectiveFrom]);
+        $match = new PanelMedicineMatch;
+        $match->forceFill(['organisation_id' => $panel->organisation_id, 'panel_id' => $panel->id, 'match_key' => PanelMedicineMatch::keyFor('SYN-501', 'x', null),
+            'panel_name' => 'Synthetic medicine', 'kind' => 'medicine', 'medicine_catalogue_item_id' => $medicineId, 'matched_by_user_id' => $officer->id, 'lock_version' => 1])->save();
     }
 
     public function test_the_number_of_queries_does_not_grow_with_the_number_of_lines(): void

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // HR-8 /hr/memos: memos to read (everyone) and the memo list with who has not read yet (Director, HR Manager).
-// In KPOne only: nothing is sent by email, push, SMS or WhatsApp.
+// In KPJaya only: nothing is sent by email, push, SMS or WhatsApp.
 import { Head } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import FileChooseButton from '@/components/catalogue/FileChooseButton.vue';

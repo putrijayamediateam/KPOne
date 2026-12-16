@@ -2,6 +2,7 @@
 import { Head, router } from '@inertiajs/vue3';
 import { Info } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import CsvDownloadButton from '@/components/inventory/CsvDownloadButton.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
@@ -32,6 +33,22 @@ type Row = {
     belowLines: number;
     shortfallSen: number;
     freeLines: number;
+    // PKG-4c: lines sold inside a package, counted at their share of the package price.
+    packageLines: number;
+    // PNL-MED-5: this medicine's sales by who pays, and our cost a unit (null when not one complete stock unit).
+    selfPaySen: number;
+    panelSen: number;
+    unitCostSen: number | null;
+};
+type AboveLimit = {
+    id: number;
+    medicine: string;
+    code: string;
+    unit: string;
+    panel: string;
+    unitCostSen: number;
+    limitSen: number;
+    panelSen: number;
 };
 type Report = {
     banner: string;
@@ -50,15 +67,18 @@ type Report = {
         incompleteMedicines: number;
         belowLines: number;
         freeLines: number;
+        packageLines: number;
         lineCount: number;
     };
     rows: Row[];
     medicineCount: number;
     below: { rows: Row[]; page: number; lastPage: number; total: number };
+    aboveLimit: AboveLimit[];
+    aboveLimitTotal: number;
     refused?: string[];
 };
 
-const props = defineProps<{ report: Report }>();
+const props = defineProps<{ report: Report; canDownload?: boolean }>();
 
 const refused = computed(() => props.report.refused ?? []);
 const s = computed(() => props.report.summary);
@@ -132,6 +152,11 @@ const moneyCards = computed(() => [
     },
 ]);
 // Page review C (owner, 9 Dec 2026): pressing a row shows that medicine's own figures in the side panel.
+// PNL-MED-5: the Panels whose price limit is below our cost, by medicine.
+const aboveFor = (id: number) =>
+    props.report.aboveLimit.filter((a) => a.id === id);
+const share = (part: number, whole: number) =>
+    whole > 0 ? Math.round((part * 100) / whole) : 0;
 const chosenId = ref<number | null>(props.report.rows[0]?.id ?? null);
 const chosen = computed(
     () =>
@@ -142,6 +167,7 @@ const chosen = computed(
 const countCards = computed(() => [
     { label: 'Lines below cost', value: String(s.value.belowLines) },
     { label: 'Free lines', value: String(s.value.freeLines) },
+    { label: 'Sold in packages', value: String(s.value.packageLines) },
 ]);
 </script>
 
@@ -150,7 +176,18 @@ const countCards = computed(() => [
     <main
         class="flex w-full flex-col gap-4 px-4 py-4 text-sm sm:px-6 lg:px-8 lg:py-6"
     >
-        <PageHeader class="text-base" title="Sales & cost"> </PageHeader>
+        <PageHeader class="text-base" title="Sales & cost">
+            <template v-if="canDownload" #actions>
+                <CsvDownloadButton
+                    kind="medicine-sales"
+                    :query="{
+                        month: report.filters.month,
+                        branch: report.filters.branch,
+                        rank: report.filters.rank,
+                    }"
+                />
+            </template>
+        </PageHeader>
         <InventoryHubTabs hub="sales" current="sales" />
         <section
             class="flex flex-col gap-3 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
@@ -419,6 +456,12 @@ const countCards = computed(() => [
                                         {{ row.medicine }}
                                     </button>
                                     <span
+                                        v-if="row.packageLines > 0"
+                                        class="ml-1.5 rounded-full bg-primary/10 px-2 py-px text-[11.5px] font-medium text-primary"
+                                        data-testid="sales-package-pill"
+                                        >Package</span
+                                    >
+                                    <span
                                         v-if="row.code"
                                         class="block font-mono text-xs text-muted-foreground"
                                         >{{ unbroken(row.code) }}</span
@@ -668,6 +711,40 @@ const countCards = computed(() => [
                             </div>
                         </template>
                     </dl>
+                    <div class="space-y-1.5" data-testid="sales-split-bar">
+                        <div
+                            class="flex h-2 overflow-hidden rounded-full bg-card-quiet"
+                            aria-hidden="true"
+                        >
+                            <span
+                                class="bg-[#006ae0]"
+                                :style="{
+                                    width: `${share(chosen.selfPaySen, chosen.salesSen)}%`,
+                                }"
+                            />
+                            <span
+                                class="bg-[#1c1c1e] dark:bg-white/70"
+                                :style="{
+                                    width: `${share(chosen.panelSen, chosen.salesSen)}%`,
+                                }"
+                            />
+                        </div>
+                        <p
+                            class="text-[12.5px] text-muted-foreground tabular-nums"
+                        >
+                            <span class="text-[#006ae0]">●</span> Self-pay
+                            {{ money(chosen.selfPaySen) }} ·
+                            <span>●</span> Panel {{ money(chosen.panelSen) }}
+                        </p>
+                    </div>
+                    <p
+                        v-for="a in aboveFor(chosen.id)"
+                        :key="a.panel"
+                        class="rounded-xl bg-destructive/10 px-3 py-2 text-[12.5px] text-destructive tabular-nums"
+                    >
+                        Our cost {{ money(a.unitCostSen) }} a {{ a.unit }} is
+                        above {{ a.panel }}'s limit of {{ money(a.limitSen) }}.
+                    </p>
                     <p
                         v-if="!chosen.costComplete"
                         class="text-[12.5px] text-muted-foreground"
@@ -681,6 +758,61 @@ const countCards = computed(() => [
                             {{ money(chosen.shortfallSen) }}</template
                         >
                         · Free lines: {{ count(chosen.freeLines) }}
+                    </p>
+                    <p
+                        v-if="chosen.packageLines > 0"
+                        class="rounded-xl bg-primary/10 px-3 py-2 text-[12.5px] text-primary"
+                        data-testid="sales-package-note"
+                    >
+                        {{ count(chosen.packageLines) }} sold in a package,
+                        counted at their share of the package price.
+                    </p>
+                </section>
+                <section
+                    class="min-w-0 space-y-3 rounded-2xl bg-[#1c1c1e] p-4 text-white sm:p-5"
+                    aria-labelledby="sales-limit-heading"
+                    data-testid="sales-above-limit"
+                >
+                    <h2
+                        id="sales-limit-heading"
+                        class="text-[17px] font-semibold"
+                    >
+                        Cost above a Panel's limit
+                    </h2>
+                    <p
+                        v-if="report.aboveLimitTotal === 0"
+                        class="rounded-xl bg-white/10 p-3 text-sm text-white/70"
+                    >
+                        No medicine sold this month costs more than a Panel pays
+                        for it.
+                    </p>
+                    <ul v-else class="space-y-2">
+                        <li
+                            v-for="a in report.aboveLimit"
+                            :key="`${a.id}-${a.panel}`"
+                            class="flex items-start justify-between gap-3 rounded-xl bg-white/10 px-3 py-2"
+                        >
+                            <span class="min-w-0">
+                                <span class="block font-medium break-words">{{
+                                    a.medicine
+                                }}</span>
+                                <span class="block text-xs text-white/60"
+                                    >{{ a.panel }} pays up to
+                                    {{ money(a.limitSen) }} a {{ a.unit }}</span
+                                >
+                            </span>
+                            <span
+                                class="shrink-0 text-right text-sm font-semibold whitespace-nowrap text-[#ff6961] tabular-nums"
+                                >Cost {{ money(a.unitCostSen) }}</span
+                            >
+                        </li>
+                    </ul>
+                    <p
+                        v-if="report.aboveLimitTotal > report.aboveLimit.length"
+                        class="text-xs text-white/60"
+                    >
+                        Showing {{ report.aboveLimit.length }} of
+                        {{ report.aboveLimitTotal }}, largest gap first.
                     </p>
                 </section>
                 <section

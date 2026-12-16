@@ -39,6 +39,13 @@ type Report = {
         growthPercent: { self_pay: number; panel: number };
         months: { label: string; self_pay: number; panel: number }[];
     };
+    panelCompanies: {
+        panel: string;
+        lastSen: number;
+        beforeSen: number;
+        changePercent: number | null;
+        sharePercent: number;
+    }[];
     refused?: string[];
 };
 
@@ -379,6 +386,66 @@ const BAR: Record<Payer, string> = {
                 {{ signed(report.forecast.growthPercent.self_pay) }}, Panel
                 {{ signed(report.forecast.growthPercent.panel) }}, held within
                 15%). It is a guide, not a promise.
+            </p>
+        </section>
+
+        <!-- Owner, 15 Dec 2026: Panel sales per Panel company, last full month against the month before. -->
+        <section
+            class="min-w-0 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+            aria-labelledby="payer-panels-title"
+            data-testid="payer-panels"
+        >
+            <h2 id="payer-panels-title" class="text-[15px] font-semibold">
+                Sales by Panel, last month
+            </h2>
+            <table
+                v-if="report.panelCompanies.length"
+                class="mt-2 w-full text-sm"
+            >
+                <thead>
+                    <tr class="text-left text-[12.5px] text-muted-foreground">
+                        <th class="py-2 font-medium">Panel</th>
+                        <th class="py-2 text-right font-medium">Last month</th>
+                        <th class="py-2 text-right font-medium">
+                            Month before
+                        </th>
+                        <th class="py-2 text-right font-medium">Change</th>
+                        <th class="py-2 text-right font-medium">
+                            Share of Panel
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr
+                        v-for="row in report.panelCompanies"
+                        :key="row.panel"
+                        class="border-t border-border tabular-nums"
+                    >
+                        <td class="max-w-0 truncate py-2" :title="row.panel">
+                            {{ row.panel }}
+                        </td>
+                        <td class="py-2 text-right">
+                            {{ money(row.lastSen) }}
+                        </td>
+                        <td class="py-2 text-right">
+                            {{ money(row.beforeSen) }}
+                        </td>
+                        <td
+                            class="py-2 text-right"
+                            :class="
+                                (row.changePercent ?? 0) < 0
+                                    ? 'text-destructive'
+                                    : ''
+                            "
+                        >
+                            {{ signed(row.changePercent) }}
+                        </td>
+                        <td class="py-2 text-right">{{ row.sharePercent }}%</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p v-else class="mt-2 text-[12.5px] text-muted-foreground">
+                No Panel medicine sales in the last two months.
             </p>
         </section>
 

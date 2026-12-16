@@ -7,7 +7,7 @@ use App\Domain\Agents\Ask\AskRequestService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-/** "Ask through Claude" (docs/agents/CHAT-2-ASK-THROUGH-CLAUDE-DESIGN.md): JSON endpoints for the Ask KPOne panel. Each person sees only their own requests. */
+/** "Ask through Claude" (docs/agents/CHAT-2-ASK-THROUGH-CLAUDE-DESIGN.md): JSON endpoints for the Ask KPJaya panel. Each person sees only their own requests. */
 class AskThroughClaudeController extends Controller
 {
     public function index(Request $request, AskRequestService $asks): JsonResponse

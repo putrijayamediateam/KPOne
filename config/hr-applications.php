@@ -14,7 +14,7 @@ return [
     // A form older than this asks the applicant to reload it.
     'form_ttl_minutes' => 60,
     // HR-17b: hiring email through Laravel's default mailer (the same MAIL_* settings as staff messages). Off until the
-    // owner approves the notice; while off, every message is shown in KPOne only. The provider key lives only in the
+    // owner approves the notice; while off, every message is shown in KPJaya only. The provider key lives only in the
     // environment's secrets.
     'email_enabled' => filter_var(env('HR_HIRING_EMAIL_ENABLED', false), FILTER_VALIDATE_BOOL),
     // The clinic's hiring mailbox for the auto-reject reminder (no candidate name is sent there).

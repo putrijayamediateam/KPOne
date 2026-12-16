@@ -11,6 +11,7 @@ use App\Domain\Organisation\Inventory\Services\InventoryDirectoryService;
 use App\Domain\Organisation\Inventory\Services\InventoryOperationsDirectoryService;
 use App\Domain\Organisation\Inventory\Services\InventoryPickerService;
 use App\Domain\Organisation\Inventory\Services\InventoryReferenceAdministrationService;
+use App\Domain\Organisation\Inventory\Services\InventoryReportExportService;
 use App\Domain\Organisation\Inventory\Services\MedicineSalesReportService;
 use App\Domain\Organisation\Inventory\Services\PurchaseRequestService;
 use App\Domain\Organisation\Inventory\Services\ReceivingLogService;
@@ -47,9 +48,12 @@ class InventoryController extends Controller
     }
 
     /** CSV downloads, first batch (owner, 15 Dec 2026): Activity or Live stock, with the page's filters. */
-    public function download(Request $request, string $kind, InventoryDirectoryService $directory): HttpResponse
+    public function download(Request $request, string $kind, InventoryDirectoryService $directory, InventoryReportExportService $reports): HttpResponse
     {
-        $file = $directory->csv($request->user(), $kind === 'activity' ? 'activity' : 'stock', $this->directoryFilters($request, $kind === 'activity' ? 'movements' : 'batches'));
+        // CSV downloads, second batch (owner, 15 Dec 2026): the other pages' files, with each page's own filters.
+        $file = in_array($kind, InventoryReportExportService::KINDS, true)
+            ? $reports->csv($request->user(), $kind, $request->query())
+            : $directory->csv($request->user(), $kind === 'activity' ? 'activity' : 'stock', $this->directoryFilters($request, $kind === 'activity' ? 'movements' : 'batches'));
 
         return response($file['csv'], 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
@@ -155,6 +159,7 @@ class InventoryController extends Controller
             'prefill' => $operationDirectory['permissions']['createPurchaseOrders'] ?? false ? app(PurchaseRequestService::class)->prefill($actor, $activeBranch, $request->query()) : null,
             'operations' => $operationDirectory,
             'receiptMemoryContext' => $this->receiptMemoryContext($request, $actor, $activeBranch),
+            'canDownload' => InventoryReportExportService::mayDownload($actor, 'purchase-orders'),
         ]);
     }
 
