@@ -21,6 +21,7 @@ test('the refund amount check uses the server words and blocks the send', () => 
         assert.ok(service.includes(words), `server still says: ${words}`);
         assert.ok(refunds.includes(`'${words}'`), `screen says: ${words}`);
     }
+
     assert.match(refunds, /amountProblem\(receipt\) !== ''/);
     assert.match(refunds, /afterCompletion && toSen\(f\.amount\) === null/);
     assert.match(refunds, /:aria-invalid="amountProblem\(receipt\) !== ''"/);
