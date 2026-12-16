@@ -55,7 +55,7 @@ test('STK-49: Paid in Bukku is an outline button for Finance only, with the top 
     );
     assert.match(
         flat,
-        /This only records that you paid it in Bukku\. KPOne does not pay or send anything\./,
+        /This only records that you paid it in Bukku\. KPJaya does not pay or send anything\./,
     );
     assert.match(page, /confirm-label="Record as paid"/);
     assert.match(page, /:max="invoices\.today"/);

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// HR-11b fridges (Settings tab, Director and Administrator). KPOne ships no fridge and no temperature range: the clinic
+// HR-11b fridges (Settings tab, Director and Administrator). KPJaya ships no fridge and no temperature range: the clinic
 // enters its own. 2 to 8 °C is only a hint, to confirm with the clinic's pharmacist or the vaccine supplier.
 import { router, usePage } from '@inertiajs/vue3';
 import { computed, reactive } from 'vue';
@@ -135,7 +135,7 @@ const archive = (f: FridgeSetting) =>
             <div>
                 <h2 class="text-sm font-semibold">Vaccine fridges</h2>
                 <p class="text-sm text-muted-foreground">
-                    KPOne ships no fridge and no temperature range. Type the
+                    KPJaya ships no fridge and no temperature range. Type the
                     range your pharmacist or vaccine supplier gives you.
                 </p>
             </div>

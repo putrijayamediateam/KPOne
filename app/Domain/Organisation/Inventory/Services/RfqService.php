@@ -26,8 +26,8 @@ use stdClass;
 /**
  * STK-48 (owner decision 21, 20-21 Nov 2026): requests for quotation before a purchase order.
  *
- * Someone who may raise purchase orders picks the items once and one or more suppliers; KPOne makes one RFQ per
- * supplier with the same lines, grouped as a quote round. KPOne sends nothing: staff print the RFQ and mark it sent.
+ * Someone who may raise purchase orders picks the items once and one or more suppliers; KPJaya makes one RFQ per
+ * supplier with the same lines, grouped as a quote round. KPJaya sends nothing: staff print the RFQ and mark it sent.
  * The supplier's answer is typed as an append-only quote version. One RFQ is chosen (a reason when it is not the
  * cheapest; an expired quote needs "Still valid, confirmed with the supplier"), and the chosen RFQ becomes one draft
  * purchase order through ProcurementService::create, the quoted price per stock unit as each line's estimate.

@@ -1,4 +1,4 @@
-// Pure helpers for the KPOne date, date-time and month fields (UX-17).
+// Pure helpers for the KPJaya date, date-time and month fields (UX-17).
 // Staff see and type dd/mm/yyyy whatever the browser or operating system language is;
 // the value that leaves the field is the same yyyy-mm-dd, yyyy-mm-ddTHH:mm or yyyy-mm
 // string a native input sends, so nothing on the server changes.

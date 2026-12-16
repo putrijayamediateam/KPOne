@@ -129,7 +129,7 @@ final class StockJournalSummaryTest extends VisitTestCase
         $response = $this->actingAs($t['director'])->get(route('inventory.stock-value.journal', ['branch' => (string) $this->branch->id, 'month' => $t['this']]))->assertOk();
         $this->assertStringContainsString('text/csv', (string) $response->headers->get('Content-Type'));
         $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
-        $this->assertStringContainsString('kpone-stock-journal-'.$t['this'].'-to-date-branch-'.$this->branch->id.'.csv', (string) $response->headers->get('Content-Disposition'));
+        $this->assertStringContainsString('kpjaya-stock-journal-'.$t['this'].'-to-date-branch-'.$this->branch->id.'.csv', (string) $response->headers->get('Content-Disposition'));
         $csv = $response->getContent();
         $this->assertStringStartsWith("\xEF\xBB\xBF", (string) $csv);
         // REL-STK (owner-approved assertion change, 25 Nov 2026): the accountant approved the cost policy verbally.
@@ -180,7 +180,7 @@ final class StockJournalSummaryTest extends VisitTestCase
         $this->selectBranch($director);
         $month = now($this->branch->timezone)->format('Y-m');
         $response = $this->get(route('inventory.stock-value.journal', ['branch' => (string) $this->branch->id, 'month' => $month]))->assertOk();
-        $this->assertStringContainsString('kpone-stock-journal-'.$month.'-to-date-branch-', (string) $response->headers->get('Content-Disposition'));
+        $this->assertStringContainsString('kpjaya-stock-journal-'.$month.'-to-date-branch-', (string) $response->headers->get('Content-Disposition'));
         $this->assertStringContainsString('(month to date, up to '.now($this->branch->timezone)->toDateString().')', (string) $response->getContent());
         $this->assertStringContainsString(','.now($this->branch->timezone)->toDateString().',"Memo: opening stock value"', (string) $response->getContent());
     }

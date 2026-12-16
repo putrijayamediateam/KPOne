@@ -40,8 +40,8 @@ final class CashClosingService
      */
     public const REASONS = [
         'change_given_wrongly' => 'Change given wrongly',
-        'payment_not_recorded' => 'Cash taken but not recorded in KPOne',
-        'recorded_not_taken' => 'Recorded in KPOne but no cash taken',
+        'payment_not_recorded' => 'Cash taken but not recorded in KPJaya',
+        'recorded_not_taken' => 'Recorded in KPJaya but no cash taken',
         'counting_error' => 'Counting error, count again',
         'other' => 'Other (explain in the note)',
     ];

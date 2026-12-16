@@ -5,7 +5,7 @@ namespace App\Domain\HR\Payroll\Services;
 /**
  * HR-7d MTD (PCB) for normal monthly remuneration (HR-PLAN 18.4), in whole sen with one rounding at the end. Pure: it
  * takes the schedule the clinic entered and checked, the person's MTD details and the figures in sen, and returns the
- * month's MTD. KPOne ships no tax number; every figure here comes from the clinic's schedule.
+ * month's MTD. KPJaya ships no tax number; every figure here comes from the clinic's schedule.
  *
  * P = Y − K + (Y1 − K1) + (Y2 − K2) × n − reliefs, never below zero, with the EPF relief limit applied to the year's
  * total (K2 the lower of K1 and what is left of the limit spread over n). MTD = ((P − M) × R + B − X) ÷ (n + 1), never

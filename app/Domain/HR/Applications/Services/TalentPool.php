@@ -15,7 +15,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * HR-17e talent pool (HR-PLAN 19.8). A candidate who ticked the optional pool box, and whose application closed as
- * Passed or Failed, stays in the pool for the clinic-entered period counted from closing (KPOne ships no number; with
+ * Passed or Failed, stays in the pool for the clinic-entered period counted from closing (KPJaya ships no number; with
  * none set nobody is kept beyond the usual retention). The candidate can leave the pool on their private page at any
  * time, once and for good. HR can invite a pool candidate to an open position of the same type: that starts a new
  * application at phone screening with the same answers and CV, and the candidate gets a new private link.

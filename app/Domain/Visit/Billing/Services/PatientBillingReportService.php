@@ -179,7 +179,7 @@ class PatientBillingReportService
         foreach ($result['methods'] as $method) {
             $metadata[] = ['Total net receipts '.$method['code'].' · '.$method['name'].' (MYR)', ReportCsv::money($method['amountSen'])];
         }
-        $headings = ['Row', 'Local invoice finalisation date/time', 'KPOne patient number', 'Patient name (current)', 'Visit number', 'Invoice number', 'Net invoice (MYR)', 'Net patient receipts (MYR)', 'Approved Panel responsibility (MYR)', 'Panel adjustment, included in Approved Panel responsibility (MYR)', 'Approved pay-later outstanding (MYR)', 'Due now (MYR)'];
+        $headings = ['Row', 'Local invoice finalisation date/time', 'KPJaya patient number', 'Patient name (current)', 'Visit number', 'Invoice number', 'Net invoice (MYR)', 'Net patient receipts (MYR)', 'Approved Panel responsibility (MYR)', 'Panel adjustment, included in Approved Panel responsibility (MYR)', 'Approved pay-later outstanding (MYR)', 'Due now (MYR)'];
         foreach ($result['methods'] as $method) {
             $headings[] = 'Net receipt '.$method['code'].' · '.$method['name'].' (MYR)';
         }

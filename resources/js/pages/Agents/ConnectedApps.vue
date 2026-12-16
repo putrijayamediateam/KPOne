@@ -72,7 +72,7 @@ const disconnect = () => {
         </div>
 
         <p class="text-sm text-muted-foreground">
-            Apps you have allowed to ask KPOne questions.
+            Apps you have allowed to ask KPJaya questions.
         </p>
 
         <p
@@ -90,7 +90,7 @@ const disconnect = () => {
         >
             <template v-if="connectorEnabled">
                 No apps are connected. To connect Claude, start from its
-                Connectors settings, then allow it on the KPOne screen that
+                Connectors settings, then allow it on the KPJaya screen that
                 opens.
             </template>
             <template v-else>
@@ -157,7 +157,7 @@ const disconnect = () => {
         <OperationalConfirmDialog
             :open="confirming !== null"
             :title="`Disconnect ${confirming?.name ?? 'this app'}?`"
-            :description="`${confirming?.name ?? 'The app'} will stop being able to ask KPOne questions at once. You can connect again later from the app. ${confirming?.name ?? 'The app'} may still list KPOne as connected until it next asks.`"
+            :description="`${confirming?.name ?? 'The app'} will stop being able to ask KPJaya questions at once. You can connect again later from the app. ${confirming?.name ?? 'The app'} may still list KPJaya as connected until it next asks.`"
             confirm-label="Disconnect"
             :processing="processing"
             destructive

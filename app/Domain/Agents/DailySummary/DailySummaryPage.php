@@ -13,7 +13,7 @@ use Illuminate\Support\Collection;
 /**
  * The daily summary page (AG-8, contract section 14), built from stored sections only (nothing is recomputed).
  * A viewer sees the branches they work at today, and inside each branch only what their existing permissions
- * already let them see elsewhere in KPOne:
+ * already let them see elsewhere in KPJaya:
  * - Lina's clinic and per-doctor figures: `insights.view.organisation`;
  * - Lina's money figures: `reports.daily_summary.view.branch`;
  * - Lina's Panel figures: `reports.panel_summary.view.branch`;

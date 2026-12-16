@@ -214,7 +214,7 @@ const toggle = () => {
                         >
                             These are AI agents, not staff. They propose work
                             for people to approve and change no clinic data.
-                            KPOne sends nothing to any AI service.
+                            KPJaya sends nothing to any AI service.
                         </p>
                     </div>
                     <div class="flex flex-wrap gap-2">
