@@ -342,7 +342,7 @@ const bandChips = computed(() => [
                             <span
                                 v-for="c in bandChips"
                                 :key="c"
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                 >{{ c }}</span
                             >
                         </p>

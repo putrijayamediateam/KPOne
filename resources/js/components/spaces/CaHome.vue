@@ -992,7 +992,7 @@ const leaveRows = computed(() =>
     --ink: #1d1d1f;
     --ink-2: #3a3a3c;
     --muted: #6e6e73;
-    --muted-2: #86868b;
+    --muted-2: #6e6e73;
     --card: #ffffff;
     --tile: #f7f7f9;
     --line: #f2f2f5;
@@ -1165,7 +1165,7 @@ const leaveRows = computed(() =>
     background: #86868b;
 }
 .kpca-note {
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--muted);
     margin: 0;
 }
@@ -1208,7 +1208,7 @@ const leaveRows = computed(() =>
 .kpca-bar-labels {
     display: flex;
     justify-content: space-between;
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
 }
@@ -1255,7 +1255,7 @@ const leaveRows = computed(() =>
     color: var(--muted);
 }
 .kpca-foot {
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--muted-2);
 }
 .kpca-head {
@@ -1536,7 +1536,7 @@ const leaveRows = computed(() =>
     flex: none;
     display: inline-flex;
     align-items: center;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
     border-radius: 980px;
     padding: 2px 9px;
@@ -1613,7 +1613,7 @@ const leaveRows = computed(() =>
     color: #0062cc;
 }
 .kpca-day-dow {
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.03em;
     opacity: 0.8;
@@ -1637,7 +1637,7 @@ const leaveRows = computed(() =>
     background: var(--accent);
 }
 .kpca-day-t {
-    font-size: 10.5px;
+    font-size: 12px;
     line-height: 1.25;
     text-align: center;
     opacity: 0.85;
@@ -1817,13 +1817,13 @@ const leaveRows = computed(() =>
 .kpca-tag.is-small {
     width: 32px;
     height: 32px;
-    font-size: 11px;
+    font-size: 12px;
     border-radius: 10px;
 }
 .kpca-badge {
     display: inline-flex;
     align-items: center;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
     border-radius: 980px;
     padding: 2px 9px;

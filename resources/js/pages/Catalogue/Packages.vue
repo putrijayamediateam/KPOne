@@ -576,7 +576,7 @@ const confirmToggle = () => {
                 data-testid="package-detail"
             >
                 <div class="bg-primary px-4 py-3 text-primary-foreground">
-                    <div class="text-[11px] opacity-85">
+                    <div class="text-xs opacity-85">
                         Selected · {{ selected.code }}
                     </div>
                     <div class="text-base font-semibold">

@@ -112,7 +112,7 @@ const mainNavItems = computed<NavItem[]>(() => [
 
         <SidebarFooter>
             <div
-                class="px-3 pb-2 text-[11px] font-medium tracking-wide text-sidebar-foreground/40 group-data-[collapsible=icon]:hidden"
+                class="px-3 pb-2 text-xs font-medium tracking-wide text-sidebar-foreground/40 group-data-[collapsible=icon]:hidden"
             >
                 Phase 2A · Clinical Encounter
             </div>

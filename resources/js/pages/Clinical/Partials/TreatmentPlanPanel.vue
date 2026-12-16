@@ -1082,7 +1082,7 @@ defineExpose({
                         >
                             <span
                                 aria-hidden="true"
-                                class="grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 text-[11px] font-bold text-primary"
+                                class="grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-bold text-primary"
                                 >Rx</span
                             >
                             <span class="min-w-0">
@@ -1091,7 +1091,7 @@ defineExpose({
                                 }}</span>
                                 <span
                                     v-if="item.package_name"
-                                    class="ml-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary"
+                                    class="ml-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary"
                                     data-testid="order-package-badge"
                                     >{{ item.package_name }}</span
                                 >
@@ -1484,7 +1484,7 @@ defineExpose({
                                 {{ item.display_name }}
                                 <span
                                     v-if="item.package_name"
-                                    class="ml-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary"
+                                    class="ml-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary"
                                     data-testid="order-package-badge"
                                     >{{ item.package_name }}</span
                                 >

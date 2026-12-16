@@ -422,7 +422,7 @@ const inputClass =
                     <label class="block min-w-0 text-sm"
                         ><span class="flex justify-between gap-2"
                             >Alt text (English)<span
-                                class="text-[11.5px] text-muted-foreground tabular-nums"
+                                class="text-xs text-muted-foreground tabular-nums"
                                 >{{ form.alt_en.length }}/200</span
                             ></span
                         ><input
@@ -434,7 +434,7 @@ const inputClass =
                     <label class="block min-w-0 text-sm"
                         ><span class="flex justify-between gap-2"
                             >Alt text (Bahasa Melayu)<span
-                                class="text-[11.5px] text-muted-foreground tabular-nums"
+                                class="text-xs text-muted-foreground tabular-nums"
                                 >{{ form.alt_bm.length }}/200</span
                             ></span
                         ><input
@@ -446,7 +446,7 @@ const inputClass =
                     <label class="block min-w-0 text-sm"
                         ><span class="flex justify-between gap-2"
                             >Rights reference<span
-                                class="text-[11.5px] text-muted-foreground tabular-nums"
+                                class="text-xs text-muted-foreground tabular-nums"
                                 >{{ form.rights_reference.length }}/200</span
                             ></span
                         ><input
@@ -477,7 +477,7 @@ const inputClass =
                         ><span class="flex justify-between gap-2"
                             >Consent reference (required for an identifiable
                             person)<span
-                                class="text-[11.5px] text-muted-foreground tabular-nums"
+                                class="text-xs text-muted-foreground tabular-nums"
                                 >{{ form.consent_reference.length }}/200</span
                             ></span
                         ><input

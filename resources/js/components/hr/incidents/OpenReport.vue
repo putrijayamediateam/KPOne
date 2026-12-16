@@ -47,22 +47,23 @@ const statusTone = (status: string) =>
         </div>
         <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             <div class="rounded-xl bg-[#f8f8fa] px-3.5 py-2.5 dark:bg-muted/60">
-                <span class="block text-xs text-[#86868b]">Branch</span
+                <span class="block text-xs text-muted-foreground">Branch</span
                 ><span class="font-medium">{{ report.branch }}</span>
             </div>
             <div class="rounded-xl bg-[#f8f8fa] px-3.5 py-2.5 dark:bg-muted/60">
-                <span class="block text-xs text-[#86868b]">Happened</span
+                <span class="block text-xs text-muted-foreground">Happened</span
                 ><span class="font-medium">{{ report.occurredAt ?? '—' }}</span>
             </div>
             <div class="rounded-xl bg-[#f8f8fa] px-3.5 py-2.5 dark:bg-muted/60">
-                <span class="block text-xs text-[#86868b]">Reported</span
+                <span class="block text-xs text-muted-foreground">Reported</span
                 ><span class="font-medium">{{ report.reportedOn ?? '—' }}</span>
             </div>
             <div
                 v-if="report.manager && report.reporter"
                 class="rounded-xl bg-[#f8f8fa] px-3.5 py-2.5 dark:bg-muted/60"
             >
-                <span class="block text-xs text-[#86868b]">Reported by</span
+                <span class="block text-xs text-muted-foreground"
+                    >Reported by</span
                 ><span class="font-medium">{{ report.reporter }}</span>
             </div>
         </div>
@@ -123,7 +124,7 @@ const statusTone = (status: string) =>
             <section class="flex flex-col gap-0.5">
                 <div class="flex items-center justify-between pb-1.5">
                     <h3 class="text-[13px] font-semibold">Actions</h3>
-                    <span class="text-xs text-[#86868b]"
+                    <span class="text-xs text-muted-foreground"
                         >Each action has a person and a due date</span
                     >
                 </div>
@@ -137,7 +138,7 @@ const statusTone = (status: string) =>
                             <p class="font-medium break-words">
                                 {{ a.description }}
                             </p>
-                            <p class="text-xs text-[#86868b]">
+                            <p class="text-xs text-muted-foreground">
                                 {{ a.owner }} · due {{ a.dueOn
                                 }}<template v-if="a.done">
                                     · done {{ a.doneOn }} by
@@ -157,14 +158,14 @@ const statusTone = (status: string) =>
                         >
                     </li>
                 </ul>
-                <p v-else class="px-1.5 text-sm text-[#86868b]">
+                <p v-else class="px-1.5 text-sm text-muted-foreground">
                     No actions yet.
                 </p>
             </section>
             <section class="flex flex-col gap-1.5">
                 <h3 class="text-[13px] font-semibold">
                     HR notes
-                    <span class="font-normal text-[#86868b]"
+                    <span class="font-normal text-muted-foreground"
                         >(the reporter never sees these)</span
                     >
                 </h3>
@@ -177,14 +178,16 @@ const statusTone = (status: string) =>
                         :key="i"
                         class="rounded-xl bg-[#f8f8fa] px-3.5 py-2.5 dark:bg-muted/60"
                     >
-                        <span class="block text-xs text-[#86868b]"
+                        <span class="block text-xs text-muted-foreground"
                             >{{ n.by }} · {{ n.on }}</span
                         ><span class="break-words whitespace-pre-wrap">{{
                             n.body
                         }}</span>
                     </li>
                 </ul>
-                <p v-else class="text-sm text-[#86868b]">No notes yet.</p>
+                <p v-else class="text-sm text-muted-foreground">
+                    No notes yet.
+                </p>
             </section>
         </template>
     </article>
