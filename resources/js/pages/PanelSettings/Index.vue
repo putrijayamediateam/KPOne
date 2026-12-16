@@ -187,7 +187,7 @@ const tabs: { key: 'all' | 'active' | 'archived'; label: string }[] = [
                 >
                     <span
                         aria-hidden="true"
-                        class="flex size-8 shrink-0 items-center justify-center rounded-full bg-info-wash text-[11px] font-semibold text-info"
+                        class="flex size-8 shrink-0 items-center justify-center rounded-full bg-info-wash text-xs font-semibold text-info"
                         >{{ panel.code.slice(0, 3).toUpperCase() }}</span
                     >
                     <div class="min-w-0 flex-[1_1_220px]">

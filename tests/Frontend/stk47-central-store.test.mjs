@@ -34,8 +34,11 @@ test('STK-47: "This week" comes first, then the three views as tabs', () => {
     assert.match(page, /tone: 'success' \| 'neutral' \| 'warning';/);
 });
 
-test('STK-47: cover reads in words with a dot, and zero use says "No use in 30 days"', () => {
-    assert.match(page, /return 'No use in 30 days';/);
+test('STK-47: cover reads in words with a dot, and zero use says "No use in 90 days"', () => {
+    assert.match(
+        page,
+        /return `No use in \$\{props\.store\.lookBackDays\} days`;/,
+    );
     assert.match(page, /return 'Less than 1 week';/);
     assert.match(page, /status="cover"\s+:tone="row\.coverTone"/);
     assert.match(page, /tabular-nums/);

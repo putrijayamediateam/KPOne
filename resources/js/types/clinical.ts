@@ -359,6 +359,8 @@ export type IrisConsultationSuggestions = {
         allergen: string | null;
     }[];
     missing: string[];
+    /** PKG-5: packages Iris picked from this visit's orderable list; shown in the package strip. */
+    packages?: ClinicalPackageSuggestion[];
 };
 
 /** PKG-3 (owner, 14 Dec 2026): one suggested package on the Consultation page. */

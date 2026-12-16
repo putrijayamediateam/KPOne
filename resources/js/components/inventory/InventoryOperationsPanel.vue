@@ -1538,7 +1538,7 @@ const saveReorder = () =>
                             :aria-current="step.current ? 'step' : undefined"
                         >
                             <span
-                                class="inline-flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold"
+                                class="inline-flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
                                 :class="
                                     step.done
                                         ? 'bg-primary text-primary-foreground'

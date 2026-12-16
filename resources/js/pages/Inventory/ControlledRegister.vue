@@ -48,7 +48,7 @@ const selected = computed(
 const TILE =
     'inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-[13px] max-sm:justify-between focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9';
 const BADGE =
-    'rounded-full bg-primary px-1.5 text-[11px] leading-[18px] font-semibold text-primary-foreground tabular-nums';
+    'rounded-full bg-primary px-1.5 text-xs leading-[18px] font-semibold text-primary-foreground tabular-nums';
 const statusLabel = (row: Row) =>
     row.status === 'no_longer_controlled'
         ? 'No longer marked controlled'

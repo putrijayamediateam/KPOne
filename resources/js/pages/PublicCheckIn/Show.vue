@@ -66,6 +66,11 @@ declare global {
 }
 type IntakeSession = { expiresAt: string };
 
+// UI-P1-1 (audit F-04): the under-18 phone label uses the same phone-local date as the form's own check, not the
+// UTC date, which is still yesterday between 00:00 and 08:00 Malaysian time.
+const todayText = computed(() =>
+    localToday(new Date()).toISOString().slice(0, 10),
+);
 const step = ref(0);
 const loading = ref(!props.intakeSession);
 const submitting = ref(false);
@@ -753,7 +758,7 @@ onBeforeUnmount(() => {
                             :aria-label="`Masa sesi berbaki ${formatCountdown(sessionSecondsLeft)}`"
                             ><Clock3 class="size-4" aria-hidden="true" /><span
                                 class="grid leading-tight"
-                                ><span class="text-[10px]">Masa berbaki</span
+                                ><span class="text-xs">Masa berbaki</span
                                 ><span
                                     class="text-sm font-bold tabular-nums"
                                     :class="
@@ -1052,7 +1057,7 @@ onBeforeUnmount(() => {
                                 class="kp-fl"
                                 :aria-invalid="!!errorFor('mobile_phone')"
                             /><span class="kp-fl-label">{{
-                                knownMinor(form.date_of_birth)
+                                knownMinor(form.date_of_birth, todayText)
                                     ? 'Nombor telefon anak (pilihan)'
                                     : 'Nombor telefon pesakit *'
                             }}</span

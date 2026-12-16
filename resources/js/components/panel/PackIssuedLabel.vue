@@ -35,7 +35,7 @@ const labelText = computed(() =>
         >
             {{ labelText }}
         </p>
-        <p class="mt-1 text-[11px]">
+        <p class="mt-1 text-xs">
             Version {{ issued.version }} · issued {{ issued.issuedAt }} (branch
             time)
         </p>

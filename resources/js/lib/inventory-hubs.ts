@@ -330,7 +330,8 @@ const HUBS: Record<
             },
             {
                 key: 'suppliers',
-                label: 'Suppliers',
+                // Owner, 16 Dec 2026: not "Suppliers", which is the Purchasing tab for price lists and returns.
+                label: 'Supplier settings',
                 href: '/inventory-services-settings/suppliers',
                 anyOf: ['catalogue.settings.manage.organisation'],
             },

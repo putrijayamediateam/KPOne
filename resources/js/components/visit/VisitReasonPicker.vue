@@ -381,7 +381,7 @@ const onKeydown = (event: KeyboardEvent) => {
             >
                 <span
                     v-if="index === 0"
-                    class="rounded bg-foreground px-1.5 py-0.5 text-[10px] font-semibold text-background uppercase"
+                    class="rounded bg-foreground px-1.5 py-0.5 text-xs font-semibold text-background uppercase"
                     >Primary</span
                 >
                 <span v-else class="text-xs text-muted-foreground"

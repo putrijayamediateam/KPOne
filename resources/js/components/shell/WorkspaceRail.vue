@@ -266,7 +266,7 @@ const closeDrawer = () => {
                             <Search class="size-4 shrink-0" />
                             <template v-if="!collapsed">
                                 <span class="flex-1 text-left">Search</span>
-                                <kbd class="text-[11px] opacity-70">Ctrl K</kbd>
+                                <kbd class="text-xs opacity-70">Ctrl K</kbd>
                             </template>
                         </button>
                     </TooltipTrigger>
@@ -317,7 +317,7 @@ const closeDrawer = () => {
                             <template v-if="!collapsed">
                                 <span class="flex-1 text-left">Iris</span>
                                 <span
-                                    class="rounded-full border border-current/30 px-1.5 text-[10px] font-semibold text-muted-foreground"
+                                    class="rounded-full border border-current/30 px-1.5 text-xs font-semibold text-muted-foreground"
                                     >AI</span
                                 >
                             </template>
@@ -328,7 +328,7 @@ const closeDrawer = () => {
                         class="flex items-center gap-2 text-[12.5px]"
                     >
                         Iris
-                        <kbd class="text-[11px] opacity-70">⌘J</kbd>
+                        <kbd class="text-xs opacity-70">⌘J</kbd>
                     </TooltipContent>
                 </Tooltip>
                 <ShellNav
