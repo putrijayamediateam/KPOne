@@ -421,7 +421,7 @@ const bandTitle = computed(() => {
                             data-test="incident-patient-warning"
                         >
                             Patient-care reports are flagged for clinical
-                            review, which happens outside KPOne. HR reads this
+                            review, which happens outside KPJaya. HR reads this
                             report: do not write the patient's name, IC number
                             or clinical details. Give the visit number only.
                         </p>

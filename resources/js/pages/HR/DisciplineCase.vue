@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // HR-10c /hr/discipline/{id}: one restricted case. Opening this page is recorded before anything is shown. Entries are
-// added, never edited; one outcome closes the case. KPOne never ends employment or changes an account.
+// added, never edited; one outcome closes the case. KPJaya never ends employment or changes an account.
 import { Head, Link } from '@inertiajs/vue3';
 import BackLink from '@/components/BackLink.vue';
 import FileChooseButton from '@/components/catalogue/FileChooseButton.vue';
@@ -349,7 +349,7 @@ const CARD =
                     </p>
                     <p class="text-sm text-muted-foreground">
                         By {{ props.case.outcome.by }} on
-                        {{ props.case.outcome.on }}. KPOne changed no account
+                        {{ props.case.outcome.on }}. KPJaya changed no account
                         and ended no employment.
                     </p>
                 </section>
@@ -389,7 +389,7 @@ const CARD =
         <OperationalConfirmDialog
             :open="outcome.open"
             title="Record the outcome?"
-            description="This closes the case. Nothing more can be added, and the outcome cannot be changed. KPOne does not end employment or change the account."
+            description="This closes the case. Nothing more can be added, and the outcome cannot be changed. KPJaya does not end employment or change the account."
             destructive
             confirm-label="Record outcome and close"
             cancel-label="Keep open"

@@ -387,7 +387,7 @@ final class JobApplicationService
     }
 
     /**
-     * HR-17a: a new version of the phone-screening call checklist (1 to 15 short questions; KPOne ships none).
+     * HR-17a: a new version of the phone-screening call checklist (1 to 15 short questions; KPJaya ships none).
      *
      * @param  array<string, mixed>  $input
      */

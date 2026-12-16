@@ -20,8 +20,8 @@ export type MyDifferenceReport = {
 defineProps<{ reports: { rows: MyDifferenceReport[]; total: number } }>();
 
 const observedLabels: Record<string, string> = {
-    fewer: 'Fewer than KPOne shows',
-    more: 'More than KPOne shows',
+    fewer: 'Fewer than KPJaya shows',
+    more: 'More than KPJaya shows',
     damaged_or_expired: 'Some are damaged or expired',
     unsure: 'Not sure; please count it',
 };
@@ -32,6 +32,7 @@ const stateLabels: Record<string, string> = {
     awaiting_approval: 'Waiting for approval',
     closed_zero: 'No difference found',
     posted: 'Approved',
+    returned: 'Returned',
     stale: 'Needs a new report',
 };
 </script>

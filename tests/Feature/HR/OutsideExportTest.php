@@ -63,9 +63,9 @@ class OutsideExportTest extends VisitTestCase
         $staff = $this->download('staff');
         $staff->assertOk();
         $this->assertStringContainsString('no-store', (string) $staff->headers->get('Cache-Control'));
-        $this->assertStringContainsString('kpone-hr-staff-2026-11-20.csv', (string) $staff->headers->get('Content-Disposition'));
+        $this->assertStringContainsString('kpjaya-hr-staff-2026-11-20.csv', (string) $staff->headers->get('Content-Disposition'));
         $rows = $this->rows($staff->streamedContent());
-        $this->assertSame(['KPOne ID', 'Name', 'Kind', 'Position', 'Employment type', 'Starts on', 'Probation ends on', 'Confirmed on', 'Ends on', 'Primary branch', 'Status'],
+        $this->assertSame(['KPJaya ID', 'Name', 'Kind', 'Position', 'Employment type', 'Starts on', 'Probation ends on', 'Confirmed on', 'Ends on', 'Primary branch', 'Status'],
             $rows[3]);
         $this->assertContains([(string) $worker->public_id, $this->ca->name, 'Staff', "'=Clinic Assistant", 'Permanent', '2026-08-06', '2026-11-30', '', '', $this->branch->name, 'On probation'],
             $rows);
@@ -76,7 +76,7 @@ class OutsideExportTest extends VisitTestCase
         // Leave touching November, approved only, with all of its days; never the reason.
         $leave = $this->rows($this->download('leave', '2026-11')->assertOk()->streamedContent());
         $this->assertSame('Days', $leave[2][0]);
-        $this->assertSame(['KPOne ID', 'Name', 'Leave', 'From', 'To', 'Days in request', 'Paid'], $leave[4]);
+        $this->assertSame(['KPJaya ID', 'Name', 'Leave', 'From', 'To', 'Days in request', 'Paid'], $leave[4]);
         $this->assertSame([[(string) $worker->public_id, $this->ca->name, 'On leave', '2026-10-30', '2026-11-02 (am)', '2.5', 'Yes']], array_slice($leave, 5));
         // "On leave only" (owner, 2026-11-10): the leave type's name never reaches the file.
         $this->assertStringNotContainsString('Annual leave', implode(',', array_merge(...$leave)));
@@ -91,7 +91,7 @@ class OutsideExportTest extends VisitTestCase
             $this->assertSame('Export', $file[0][0], $kind);
             $this->assertSame(['Note', 'Synthetic data only until the PDPA review. No identity numbers, bank details or documents.'], $file[1], $kind);
         }
-        $this->assertSame(['KPOne ID', 'Name', 'Date', 'Day type', 'Approved minutes'], $overtime[3]);
+        $this->assertSame(['KPJaya ID', 'Name', 'Date', 'Day type', 'Approved minutes'], $overtime[3]);
         $this->assertSame([[(string) $worker->public_id, $this->ca->name, '2026-11-12', 'Rest day', '95']], array_slice($overtime, 4));
         $all = $staff->streamedContent();
         foreach (['multiplier', '1.50', 'IC', 'Passport', 'Bank', 'Account', 'Salary', 'Reason'] as $absent) {

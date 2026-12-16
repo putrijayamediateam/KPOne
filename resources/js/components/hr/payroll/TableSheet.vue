@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // HR-7a statutory banded table (HR-PLAN 14.2): scheme, category, the date it applies from, the rounding rule, where the
 // figures came from, and wage bands with an employee and an employer part. Someone else checks it before it counts.
-// KPOne ships no statutory number. Each band's error sits under its own row (Daniel).
+// KPJaya ships no statutory number. Each band's error sits under its own row (Daniel).
 import { Plus, X } from '@lucide/vue';
 import { computed } from 'vue';
 import InputError from '@/components/InputError.vue';
@@ -27,7 +27,7 @@ const emit = defineEmits<{ 'update:open': [value: boolean] }>();
 const { errors, failure, kinds, form, addBand, removeBand, send, rowError } =
     useTableSheet(props, () => emit('update:open', false));
 
-// Statutory table band (owner picked B, 9 Dec): repeats what is typed; KPOne ships no statutory number.
+// Statutory table band (owner picked B, 9 Dec): repeats what is typed; KPJaya ships no statutory number.
 const parts = [
     { key: 'employee', kindKey: 'employee_kind', label: 'Employee' },
     { key: 'employer', kindKey: 'employer_kind', label: 'Employer' },

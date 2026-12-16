@@ -570,7 +570,7 @@ const areaClass =
                             not include patient data, personal testimonials
                             naming patients or medical claims such as guaranteed
                             cures. Price text is manual and is not verified or
-                            filled by KPOne.
+                            filled by KPJaya.
                         </p>
                     </details>
                 </aside>
@@ -622,7 +622,7 @@ const areaClass =
                                         testimonials naming patients or medical
                                         claims such as guaranteed cures. Price
                                         text is manual and is not verified or
-                                        filled by KPOne.
+                                        filled by KPJaya.
                                     </p>
                                 </details>
                             </div>

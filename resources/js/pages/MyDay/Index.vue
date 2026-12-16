@@ -206,7 +206,7 @@ const props = defineProps<{
         }>;
     } | null;
     routine: InstanceType<typeof MyRoutine>['$props']['routine'];
-    // STK-60: the store request day reminder (null unless it applies today); nothing is sent outside KPOne.
+    // STK-60: the store request day reminder (null unless it applies today); nothing is sent outside KPJaya.
     storeReminder?: { message: string; href: string } | null;
     shortcuts: Array<{ title: string; href: string }>;
 }>();
@@ -737,7 +737,7 @@ const greetingText = computed(() =>
                 :leave-href="today.tiles.leave?.href ?? null"
                 :roster-href="today.tiles.roster?.href ?? null"
             />
-            <!-- STK-60: the store request day reminder, inside KPOne only, for whoever can send a store request (the
+            <!-- STK-60: the store request day reminder, inside KPJaya only, for whoever can send a store request (the
                  CA Supervisor, whose home is here). It goes away once the branch has sent. Last in the markup so the
                  home's grid rules (first child, card order) are unchanged; order -1 shows it above the cards. -->
             <div

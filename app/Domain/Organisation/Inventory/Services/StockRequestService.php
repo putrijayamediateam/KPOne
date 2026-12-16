@@ -34,6 +34,9 @@ final class StockRequestService
 
     public const DIFFERENCE_KINDS = ['short', 'damaged', 'extra'];
 
+    /** STK-61: why a line was sent short or not at all. "other" needs a note. */
+    public const DISPATCH_REASONS = ['not_enough_stock', 'batch_expires_soon', 'keeping_for_branch', 'other'];
+
     /** @var array<string, list<string>> */
     public const OUTCOMES = [
         'short' => ['lost_in_transit', 'arrived_later'],
@@ -177,13 +180,29 @@ final class StockRequestService
             if ($lines->count() !== count($allocations)) {
                 throw ValidationException::withMessages(['lines' => 'Every approved Stock Request line must be dispatched exactly once.']);
             }
+            // STK-61 (owner tick box, 25 Nov 2026): each line goes in full, in part or not at all (0), never more; anything
+            // less carries a reason. The rest is not kept open: the branch asks again.
             $plans = [];
             foreach ($allocations as $input) {
                 $line = $lines->get($input['line_public_id']);
-                if (! $line || abs((float) $line->requested_quantity - (float) $input['quantity']) > 0.0001) {
-                    throw ValidationException::withMessages(['lines' => 'Dispatch quantities must match the approved request.']);
+                if (! $line) {
+                    throw ValidationException::withMessages(['lines' => 'Every approved Stock Request line must be dispatched exactly once.']);
                 }
-                $plans[] = ['line' => $line, 'input' => $input];
+                $requested = StockUnitQuantity::scaled((string) $line->requested_quantity);
+                $sent = StockUnitQuantity::scaled($input['quantity'], true);
+                if ($sent > $requested) {
+                    throw ValidationException::withMessages(['lines' => 'You can send the approved quantity or less, never more.']);
+                }
+                if (($sent < $requested) !== ($input['reason'] !== null)) {
+                    throw ValidationException::withMessages(['lines' => $sent < $requested ? 'Pick a reason for every line sent short or not sent.' : 'A line sent in full needs no reason.']);
+                }
+                if ($sent > 0 && $input['batch_public_id'] === null) {
+                    throw ValidationException::withMessages(['lines' => 'Pick a batch for every line you send.']);
+                }
+                $plans[] = ['line' => $line, 'input' => $input, 'sent' => $sent];
+            }
+            if (array_sum(array_column($plans, 'sent')) === 0) {
+                throw ValidationException::withMessages(['lines' => 'Nothing would be sent. Send at least one line, or leave the request until stock is in.']);
             }
             usort($plans, fn (array $left, array $right): int => $left['line']->inventory_sku_id <=> $right['line']->inventory_sku_id);
             $sourceBranch = $source->branch_id === null ? $branch : Branch::query()->findOrFail($source->branch_id);
@@ -194,6 +213,11 @@ final class StockRequestService
                 $input = $plan['input'];
                 $sku = $skus->get($line->inventory_sku_id);
                 abort_unless($sku !== null, 404);
+                if ($plan['sent'] === 0) {
+                    $line->forceFill(['dispatched_quantity' => '0.000', 'dispatch_reason' => $input['reason'], 'dispatch_note' => $input['note']])->save();
+
+                    continue;
+                }
                 $batch = InventoryBatch::query()->where('public_id', $input['batch_public_id'])->where('organisation_id', $lockedActor->organisation_id)->where('inventory_sku_id', $sku->id)->lockForUpdate()->firstOrFail();
                 // STK-37: a stock request sends stock towards use, so it takes only usable stock, by the STK-2 rule
                 // dispensing uses, at the source's branch. Stock in an organisation store has no branch, so the
@@ -203,10 +227,13 @@ final class StockRequestService
                     throw ValidationException::withMessages(['lines' => $sku->sku_code.': this batch can\'t be sent: '.$problem.'. Write it off, or move it to a store at this branch.']);
                 }
                 $this->movements->recordTransferDispatch($lockedActor, $source, $sku, $batch, $input['quantity'], $locked->public_id);
-                $line->forceFill(['inventory_batch_id' => $batch->id, 'dispatched_quantity' => $input['quantity']])->save();
+                $line->forceFill(['inventory_batch_id' => $batch->id, 'dispatched_quantity' => $input['quantity'], 'dispatch_reason' => $input['reason'], 'dispatch_note' => $input['note']])->save();
             }
             $locked->forceFill(['status' => StockRequest::STATUS_DISPATCHED, 'dispatched_by_user_id' => $lockedActor->id, 'dispatched_at' => now()->utc(), 'dispatch_idempotency_key' => $key, 'lock_version' => $locked->lock_version + 1])->save();
-            $this->audit->record('inventory.stock_request.dispatched', $locked, ['line_count' => count($allocations)], $lockedActor, $branch);
+            // Counts and reason codes only; the note never reaches audit.
+            $short = array_values(array_filter($allocations, fn (array $input): bool => $input['reason'] !== null));
+            $this->audit->record('inventory.stock_request.dispatched', $locked, ['line_count' => count($allocations),
+                ...($short === [] ? [] : ['changed_line_count' => count($short), 'not_sent_count' => count(array_filter($plans, fn (array $plan): bool => $plan['sent'] === 0)), 'reasons' => array_values(array_unique(array_column($short, 'reason')))])], $lockedActor, $branch);
 
             return $locked->refresh()->load('lines');
         }, 3);
@@ -243,7 +270,9 @@ final class StockRequestService
             }
             $this->requireCurrentVersion($locked, $attributes);
             $this->requireStatus($locked, StockRequest::STATUS_DISPATCHED);
-            $lines = StockRequestLine::query()->where('stock_request_id', $locked->id)->where('organisation_id', $lockedActor->organisation_id)->orderBy('inventory_sku_id')->orderBy('id')->lockForUpdate()->get();
+            // STK-61: a line sent as 0 (not sent) has nothing to receive and gets no receipt line.
+            $lines = StockRequestLine::query()->where('stock_request_id', $locked->id)->where('organisation_id', $lockedActor->organisation_id)->orderBy('inventory_sku_id')->orderBy('id')->lockForUpdate()->get()
+                ->reject(fn (StockRequestLine $line): bool => $line->dispatched_quantity !== null && StockUnitQuantity::scaled((string) $line->dispatched_quantity, true) === 0)->values();
             if ($declared !== null && ($lines->count() !== count($declared) || $lines->pluck('public_id')->diff(array_keys($declared))->isNotEmpty())) {
                 throw ValidationException::withMessages(['lines' => 'Record exactly one receipt line for every dispatched line.']);
             }
@@ -533,15 +562,20 @@ final class StockRequestService
         return $values;
     }
 
-    /** @return list<array{line_public_id:string,batch_public_id:string,quantity:string}> */
+    /** @return list<array{line_public_id:string,batch_public_id:?string,quantity:string,reason:?string,note:?string}> */
     private function validateDispatchLines(mixed $lines): array
     {
-        $values = validator(['lines' => $lines], ['lines' => ['required', 'array', 'min:1', 'max:100'], 'lines.*.line_public_id' => ['required', 'uuid', 'distinct'], 'lines.*.batch_public_id' => ['required', 'uuid'], 'lines.*.quantity' => ['required', 'regex:/^\d{1,12}(?:\.\d{1,3})?$/']])->validate()['lines'];
+        $values = validator(['lines' => $lines], ['lines' => ['required', 'array', 'min:1', 'max:100'], 'lines.*.line_public_id' => ['required', 'uuid', 'distinct'], 'lines.*.batch_public_id' => ['nullable', 'uuid'], 'lines.*.quantity' => ['required', 'regex:/^\d{1,12}(?:\.\d{1,3})?$/'],
+            'lines.*.reason' => ['nullable', Rule::in(self::DISPATCH_REASONS)], 'lines.*.note' => ['nullable', 'string', 'max:200', 'not_regex:/[\p{Cc}\p{Cf}<>]/u']])->validate()['lines'];
         foreach ($values as &$line) {
-            if ((float) $line['quantity'] <= 0) {
-                throw ValidationException::withMessages(['lines' => 'Dispatch quantities must be positive.']);
-            }
             $line['quantity'] = number_format((float) $line['quantity'], 3, '.', '');
+            $line['batch_public_id'] ??= null;
+            $line['reason'] ??= null;
+            $note = trim((string) ($line['note'] ?? ''));
+            if (($line['reason'] === 'other') !== ($note !== '')) {
+                throw ValidationException::withMessages(['lines' => $line['reason'] === 'other' ? 'Write a short note for "Other".' : 'A note goes only with "Other".']);
+            }
+            $line['note'] = $note === '' ? null : $note;
         }
         usort($values, fn (array $a, array $b): int => $a['line_public_id'] <=> $b['line_public_id']);
 

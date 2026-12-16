@@ -66,7 +66,7 @@ final class SystemHealthTool implements OrganisationWideSystemTool
         $failedRuns = DB::table('ai_agent_runs')->where('organisation_id', $requester->organisation_id)->where('status', 'failed')
             ->whereNull('requested_by_user_id')->where('finished_at', '>=', $since)->count();
         $pending = $this->pendingMigrations();
-        // failed_jobs has no organisation; KPOne runs one organisation per installation.
+        // failed_jobs has no organisation; KPJaya runs one organisation per installation.
         $failedJobs = Schema::hasTable('failed_jobs') ? DB::table('failed_jobs')->where('failed_at', '>=', $since)->count() : null;
 
         return [

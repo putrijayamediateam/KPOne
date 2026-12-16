@@ -323,7 +323,7 @@ onUnmounted(remove);
                                     <p class="mt-2 max-w-prose">
                                         A structured preview only. Approval
                                         covers these exact frozen contents, not
-                                        future edits. KPOne does not verify
+                                        future edits. KPJaya does not verify
                                         medical wording, consent, rights or
                                         display-approval references.
                                     </p>

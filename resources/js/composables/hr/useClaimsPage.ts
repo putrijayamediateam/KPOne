@@ -11,7 +11,7 @@ import { myr } from '@/types/billing';
 
 /**
  * HR staff claims page state (HR-6): every request, lock version and idempotency key of /hr/claims
- * (`pages/HR/Claims.vue`). KPOne pays nothing: Pay records that someone paid outside KPOne.
+ * (`pages/HR/Claims.vue`). KPJaya pays nothing: Pay records that someone paid outside KPJaya.
  */
 export type Tab = 'my' | 'approvals' | 'pay' | 'monthly' | 'settings';
 export type Category = {

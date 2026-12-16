@@ -127,7 +127,7 @@ export function useStaffFilePage(props: StaffFilePageProps) {
     );
     const w = computed(() => props.file.worker);
 
-    // ---- HR-15a: a locum's KPOne sign-in ----
+    // ---- HR-15a: a locum's KPJaya sign-in ----
     const signIn = reactive({
         email: '',
         role: 'locum' as 'locum' | 'locum_doctor',
@@ -190,7 +190,7 @@ export function useStaffFilePage(props: StaffFilePageProps) {
             { preserveScroll: true },
         );
     const notGiven = 'Not given';
-    // KPOne formats: "6 Nov 2026, 7:24 AM".
+    // KPJaya formats: "6 Nov 2026, 7:24 AM".
     const timeLabel = (iso: string) => {
         const d = new Date(iso);
         const day = new Intl.DateTimeFormat('en-GB', {

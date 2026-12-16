@@ -18,8 +18,8 @@ Tab “All active”, “Waiting”, “Serving Now” dan “Consultation Compl
 
 ## Panggil pesakit seterusnya (“Call next”)
 
-1. Pada papan “Consultation”, pilih “Call next”. KPOne memilih pesakit seterusnya anda: pesakit hari ini dahulu (Urgent dahulu, kemudian ikut masa tiba), dan pesakit dari hari sebelumnya hanya jika tiada pesakit hari ini yang boleh dipanggil. Pesakit yang ditanda “Not ready to call” dilangkau.
-2. Dialog menamakan pesakit, contohnya “Call A-012 Ahmad Ismail?”. Semak nama, kemudian pilih “Call A-012”. KPOne tidak memanggil sesiapa tanpa pengesahan anda.
+1. Pada papan “Consultation”, pilih “Call next”. KPJaya memilih pesakit seterusnya anda: pesakit hari ini dahulu (Urgent dahulu, kemudian ikut masa tiba), dan pesakit dari hari sebelumnya hanya jika tiada pesakit hari ini yang boleh dipanggil. Pesakit yang ditanda “Not ready to call” dilangkau.
+2. Dialog menamakan pesakit, contohnya “Call A-012 Ahmad Ismail?”. Semak nama, kemudian pilih “Call A-012”. KPJaya tidak memanggil sesiapa tanpa pengesahan anda.
 3. Jika dialog menyatakan “The queue changed. Check the patient and press Call again.”, pesakit seterusnya telah berubah; semak nama baharu sebelum memanggil. Jika tiada pesakit boleh dipanggil, dialog menyatakan “Nobody to call”.
 
 Semasa konsultasi anda ditahan (“On Hold”), notis tahanan pada halaman konsultasi juga menawarkan “Call next” dengan teks “You can call your next patient meanwhile.” Selepas panggilan, anda dibawa ke papan “Consultation”; pesakit yang ditahan kekal ditahan.

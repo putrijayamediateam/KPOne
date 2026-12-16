@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Mail;
 use RuntimeException;
 
 /**
- * Email through Laravel's own mail settings, to the address on the person's KPOne account (the work address used to
+ * Email through Laravel's own mail settings, to the address on the person's KPJaya account (the work address used to
  * sign in), never a personal address from the HR file. Connected only when HR_MESSAGES_EMAIL_ENABLED is true.
  */
 final class EmailChannel implements StaffChannel
