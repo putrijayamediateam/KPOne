@@ -17,5 +17,5 @@ test('the claim matches the template rule: a fixed template file with no free te
         'utf8',
     );
 
-    assert.match(source, /No free text from any KPOne user/);
+    assert.match(source, /No free text from any KPJaya user/);
 });

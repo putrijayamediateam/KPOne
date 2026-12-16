@@ -12,7 +12,7 @@ const overtime = read(
 );
 const table = read('resources/js/components/hr/payroll/TableSheet.vue');
 
-test('Leave settings: "Use KPOne defaults" is an outline action that confirms first and posts with a key', () => {
+test('Leave settings: "Use KPJaya defaults" is an outline action that confirms first and posts with a key', () => {
     assert.match(
         leave,
         /variant="outline"[\s\S]{0,120}data-test="use-defaults"[\s\S]{0,40}@click="openYear\('defaults'\)"/,
@@ -34,12 +34,12 @@ test('every default carries the owner-instruction label, and the dialog lists wh
         /data-test="defaults-label"[\s\S]{0,40}\{\{ leave\.settings\.defaults\.label \}\}/,
     );
     assert.match(leave, /data-test="defaults-entitlement-label"/);
-    assert.match(leave, />KPOne default<\/Badge/);
-    assert.match(leave, /· KPOne default<\/span/);
+    assert.match(leave, />KPJaya default<\/Badge/);
+    assert.match(leave, /· KPJaya default<\/span/);
     assert.match(leave, /Check by hand:/);
     assert.match(
         leave,
-        /leaves\s+during the year \(Employment Act section 60E\(1A\)\) and, as\s+KPOne's default, for someone who joins during it/,
+        /leaves\s+during the year \(Employment Act section 60E\(1A\)\) and, as\s+KPJaya's default, for someone who joins during it/,
     );
     assert.match(leave, /press\s+again after a join or a leave to update them/);
     assert.doesNotMatch(leave, /full year's days/);
@@ -54,7 +54,7 @@ test('overtime rates and statutory tables say where their numbers come from', ()
     );
     assert.match(
         overtime,
-        /set by KPOne defaults at the owner's\s+instruction; not professional advice\. Check against current law\s+before real pay\./,
+        /set by KPJaya defaults at the owner's\s+instruction; not professional advice\. Check against current law\s+before real pay\./,
     );
     assert.doesNotMatch(overtime, /clinic HR proposal/);
     assert.match(table, /aria-describedby="table-source-hint"/);

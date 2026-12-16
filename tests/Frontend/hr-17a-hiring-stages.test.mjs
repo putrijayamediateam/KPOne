@@ -90,7 +90,7 @@ test('HR records the phone call with the checklist, a 1 to 5 rating and pass or 
         template('hr').indexOf('data-test="screening-form"') <
             template('hr').indexOf('id="application-details-title"'),
     );
-    assert.match(template('hr'), /KPOne\s+ships\s+none\./);
+    assert.match(template('hr'), /KPJaya\s+ships\s+none\./);
     assert.match(source.hr, /'\/hr\/applications\/checklist'/);
     assert.match(
         source.hr,
@@ -98,8 +98,8 @@ test('HR records the phone call with the checklist, a 1 to 5 rating and pass or 
     );
     // A position has a type, which decides the form's extra questions.
     assert.match(source.hr, /position_type: positionForm\.type/);
-    // No offer is made in KPOne.
-    assert.match(template('hr'), /Any offer is made outside KPOne\./);
+    // No offer is made in KPJaya.
+    assert.match(template('hr'), /Any offer is made outside KPJaya\./);
 });
 
 test('the public form has three steps, checks each before Next and uses the shared date box', async () => {

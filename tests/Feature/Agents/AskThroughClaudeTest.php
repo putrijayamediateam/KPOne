@@ -20,7 +20,7 @@ use Tests\Feature\Visit\VisitTestCase;
 /** CHAT-2a: "Ask through Claude" and the connector's one write tool, save_answer (docs/agents/CHAT-2-ASK-THROUGH-CLAUDE-DESIGN.md). */
 class AskThroughClaudeTest extends VisitTestCase
 {
-    private const NOT_VALID = 'That request id is not valid, has expired or was already answered. Ask again from the KPOne panel.';
+    private const NOT_VALID = 'That request id is not valid, has expired or was already answered. Ask again from the KPJaya panel.';
 
     protected function setUp(): void
     {
@@ -200,7 +200,7 @@ class AskThroughClaudeTest extends VisitTestCase
         $this->assertFalse($error, $text);
 
         $poll = $this->actingAs($director)->getJson('/agents/ask/'.$made['id'])->assertOk()->assertJsonPath('status', 'answered')->assertJsonPath('answer', 'Nobody is waiting right now.');
-        $this->assertSame('Answered by Claude. KPOne did not check this answer.', $poll->json('label'));
+        $this->assertSame('Answered by Claude. KPJaya did not check this answer.', $poll->json('label'));
         $this->assertArrayNotHasKey('prompt', $poll->json());
         $raw = DB::table('ai_ask_requests')->where('request_code', $made['id'])->first();
         $this->assertStringNotContainsString('Nobody is waiting', (string) $raw->answer);

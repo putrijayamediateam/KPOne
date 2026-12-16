@@ -50,7 +50,7 @@ export function useProfileSheet(props: ProfileSheetProps, close: () => void) {
         } as Record<SchemeKey, boolean>,
         epfCategory: '',
         socsoCategory: '',
-        // HR-7d (HR-PLAN 18.3): optional MTD details; with a category KPOne works MTD out on monthly runs.
+        // HR-7d (HR-PLAN 18.3): optional MTD details; with a category KPJaya works MTD out on monthly runs.
         mtdCategory: 'none',
         mtdChildren: '0',
         mtdDisabledSelf: false,

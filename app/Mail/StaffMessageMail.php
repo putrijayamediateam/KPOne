@@ -13,7 +13,7 @@ class StaffMessageMail extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'KPOne: '.$this->subjectLine);
+        return new Envelope(subject: 'KPJaya: '.$this->subjectLine);
     }
 
     public function content(): Content

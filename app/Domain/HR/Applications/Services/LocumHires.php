@@ -18,7 +18,7 @@ use Ramsey\Uuid\Uuid;
 
 /**
  * HR-15d (owner, via B.E.R.N.I.S.S, 18 Nov 2026): a passed candidate for a Locum position becomes a locum in one step.
- * KPOne makes the HR-4a locum file from the application (name and phone) and opens the HR-15a sign-in request with the
+ * KPJaya makes the HR-4a locum file from the application (name and phone) and opens the HR-15a sign-in request with the
  * email they applied with. The account itself is still created by whoever passes the staff-creation check, through
  * StaffProvisioningService, from the Staff page: nothing here creates a user, a role or a branch assignment, and an
  * unknown identity never becomes a user.

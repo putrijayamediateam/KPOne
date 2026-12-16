@@ -43,7 +43,7 @@ return [
             'provider' => 'users',
         ],
 
-        // The KPOne connector's bearer-token guard (CN-1); only the MCP route uses it.
+        // The KPJaya connector's bearer-token guard (CN-1); only the MCP route uses it.
         'api' => [
             'driver' => 'passport',
             'provider' => 'users',

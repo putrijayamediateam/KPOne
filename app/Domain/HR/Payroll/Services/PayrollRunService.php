@@ -209,7 +209,7 @@ final class PayrollRunService
             }
             $person = Worker::query()->find($w->id);
             if ($person instanceof Worker && PayrollSetupService::isManager($person)) {
-                throw ValidationException::withMessages(['worker_id' => 'Pay kept outside KPOne in this version.']);
+                throw ValidationException::withMessages(['worker_id' => 'Pay kept outside KPJaya in this version.']);
             }
             $t = DB::table('hr_pay_item_types as t')->join('hr_pay_item_type_versions as v', function ($join): void {
                 $join->on('v.item_type_id', '=', 't.id')->on('v.version', '=', 't.current_version');
@@ -273,7 +273,7 @@ final class PayrollRunService
             }
             $person = Worker::query()->find($item['workerId']);
             if ($person instanceof Worker && PayrollSetupService::isManager($person)) {
-                throw ValidationException::withMessages(['payroll' => 'Pay kept outside KPOne in this version.']);
+                throw ValidationException::withMessages(['payroll' => 'Pay kept outside KPJaya in this version.']);
             }
             $id = DB::table('hr_payroll_late_items')->insertGetId(['public_id' => (string) Str::uuid(), 'organisation_id' => $actor->organisation_id,
                 'run_id' => $run->id, 'worker_id' => $item['workerId'], 'kind' => $kind,

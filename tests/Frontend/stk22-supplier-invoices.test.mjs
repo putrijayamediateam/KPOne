@@ -26,7 +26,7 @@ test('amounts appear only when the server sends them to a cost holder', () => {
         flat,
         /Invoice amounts are shown only to a Director or Finance Officer\./,
     );
-    assert.match(page, /KPOne pays nothing/);
+    assert.match(page, /KPJaya pays nothing/);
     // Without cost, a line shows the quantity check only.
     assert.match(page, /'Quantity matches'/);
     assert.match(page, /v-if="line\.result"/);

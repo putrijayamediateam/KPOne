@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // HR-6 /hr/claims: My claims (everyone), Approvals and Settings (Director, HR Manager), Pay (Finance Officer, Director)
 // and Monthly (both). HR-PLAN 13.2 and 13.6, with Daniel's early look folded in. Staff claims are not Panel Claims,
-// and KPOne pays nothing.
+// and KPJaya pays nothing.
 import { Head } from '@inertiajs/vue3';
 import { ChevronDown } from '@lucide/vue';
 import { computed, ref } from 'vue';
@@ -319,7 +319,7 @@ const categoryChips = computed(() => {
                     approves it, and HR or Finance records that it was paid.
                     <span
                         class="ml-1 inline-flex rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground/80"
-                        >KPOne pays nothing.</span
+                        >KPJaya pays nothing.</span
                     >
                 </p>
                 <p
@@ -571,8 +571,8 @@ const categoryChips = computed(() => {
                             Approved claims
                         </h2>
                         <span class="text-xs text-[#8a8a93]"
-                            >KPOne pays nothing. Record a claim as paid once it
-                            was paid outside KPOne.</span
+                            >KPJaya pays nothing. Record a claim as paid once it
+                            was paid outside KPJaya.</span
                         >
                         <span class="text-xs text-[#8a8a93]"
                             >Not linked to daily cash closing.</span
@@ -806,7 +806,7 @@ const categoryChips = computed(() => {
                     <EmptyState
                         v-if="!claims.settings.categories.length"
                         title="No categories yet."
-                        description="KPOne ships none. Add the categories staff may claim; each can need a receipt and have limits that warn."
+                        description="KPJaya ships none. Add the categories staff may claim; each can need a receipt and have limits that warn."
                     />
                     <div
                         v-if="unusedSuggestions.length"
@@ -1185,7 +1185,7 @@ const categoryChips = computed(() => {
                         Approval and dates
                     </h3>
                     <p class="text-sm text-muted-foreground">
-                        KPOne ships no number. Nothing counts until you save.
+                        KPJaya ships no number. Nothing counts until you save.
                         Each save is a new version.
                     </p>
                     <div class="grid gap-1.5">
@@ -1387,7 +1387,7 @@ const categoryChips = computed(() => {
             title="Record payment"
             :description="
                 payment.row
-                    ? `${payment.row.person} · ${payment.row.number} · ${payment.row.amount}. KPOne pays nothing; this records that it was paid outside KPOne.`
+                    ? `${payment.row.person} · ${payment.row.number} · ${payment.row.amount}. KPJaya pays nothing; this records that it was paid outside KPJaya.`
                     : ''
             "
             confirm-label="Record payment"

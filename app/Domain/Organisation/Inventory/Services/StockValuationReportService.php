@@ -256,7 +256,7 @@ final class StockValuationReportService
             ->where('l.organisation_id', $organisationId)->where('l.line_type', 'medicine')->where('i.status', 'finalized')
             ->whereIn('i.branch_id', $branchKeys === [] ? [-1] : $branchKeys)
             ->where('i.finalized_at', '>=', $start->toDateTimeString())->where('i.finalized_at', '<=', $end->toDateTimeString())
-            ->groupBy('d.medicine_catalogue_item_id')->selectRaw('d.medicine_catalogue_item_id as medicine, sum(l.line_total_sen) as sen')
+            ->groupBy('d.medicine_catalogue_item_id')->selectRaw('d.medicine_catalogue_item_id as medicine, sum(coalesce(l.package_share_sen, l.line_total_sen)) as sen')
             ->pluck('sen', 'medicine')->map(fn ($v): int => (int) $v)->all();
         // Cost of what was dispensed, per medicine, through the dispensing batch allocation.
         $allocationIds = [];

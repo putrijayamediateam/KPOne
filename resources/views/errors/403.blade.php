@@ -8,7 +8,7 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>403 Forbidden — KPOne</title>
+        <title>403 Forbidden — KPJaya</title>
         <style>
             html {
                 color-scheme: light;
