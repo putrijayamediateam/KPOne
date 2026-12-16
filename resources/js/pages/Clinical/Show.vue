@@ -459,7 +459,7 @@ watch(
 onBeforeUnmount(() => clearTimeout(noteVitalsTimer));
 const noteVitals = computed(() => parseVitalsFromNote(noteForVitals.value));
 const filledReadings = ref<NoteReading[]>([]);
-// Only readings whose boxes still hold what KPOne put there: once the doctor edits a box it drops off this line.
+// Only readings whose boxes still hold what KPJaya put there: once the doctor edits a box it drops off this line.
 const stillAutoFilled = computed(() =>
     filledReadings.value.filter((reading) =>
         Object.entries(reading.values).every(
@@ -479,7 +479,7 @@ const filledChecks = computed(() =>
         )
         .map((reading) => reading.label),
 );
-// What KPOne itself put in each box. A box still holding that value counts as empty, so "temp 38" then "38.1" updates it;
+// What KPJaya itself put in each box. A box still holding that value counts as empty, so "temp 38" then "38.1" updates it;
 // a box the doctor changed is theirs and is never touched.
 const autoValues: Partial<Record<keyof typeof form.vitals, string>> = {};
 // Field and value pairs already applied once, so Undo (or clearing a box) is not undone by the next typing pause.
@@ -524,7 +524,7 @@ const autoFillVitalsFromNote = () => {
         return;
     }
 
-    // Everything KPOne has put in the boxes and the doctor has not changed (so a later update never drops an earlier fill).
+    // Everything KPJaya has put in the boxes and the doctor has not changed (so a later update never drops an earlier fill).
     const autoRead = noteVitals.value.readings.filter((reading) =>
         Object.entries(reading.values).every(
             ([field, value]) =>
@@ -2260,7 +2260,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                                         ', ',
                                                     )
                                                 }}. Enter them in the vitals
-                                                boxes in the units KPOne takes.
+                                                boxes in the units KPJaya takes.
                                             </p>
                                         </div>
                                         <p

@@ -4,7 +4,7 @@ namespace App\Domain\Agents\Chat;
 
 /**
  * Builds the "Figures" block shown under an answer from the tool result itself (docs/agents/AI-CHATBOX-DESIGN.md section 8), so the
- * numbers on screen come from KPOne and never from the model's wording. Amounts are exact: a value ending in "Sen" is shown as
+ * numbers on screen come from KPJaya and never from the model's wording. Amounts are exact: a value ending in "Sen" is shown as
  * ringgit with two decimals, computed with integers only.
  */
 final class ChatFigures

@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use LogicException;
 
 /**
- * One question asked in the KPOne panel and answered through the Director's own Claude (CHAT-2). The question and answer are
+ * One question asked in the KPJaya panel and answered through the Director's own Claude (CHAT-2). The question and answer are
  * encrypted. A row is never deleted; it leaves `pending` once (answered, expired or cancelled) and the retention purge empties
  * the text once (PostgreSQL enforces the same).
  *

@@ -21,7 +21,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * TRI-1a (TRI-1-DESIGN sections 3 to 8, owner decisions 19 Nov 2026). A CA or CA Supervisor records the six
- * readings and any red flag or yellow sign before the doctor; KPOne suggests a zone from the approved guideline and
+ * readings and any red flag or yellow sign before the doctor; KPJaya suggests a zone from the approved guideline and
  * the CA confirms it or chooses another. Each save is a new append-only row; the latest counts. Triage is allowed
  * while the consultation is Waiting, or called in before the doctor starts the consultation; after that it is read
  * only. Yellow and red put a Waiting visit into the existing Urgent order; nothing here lowers priority.

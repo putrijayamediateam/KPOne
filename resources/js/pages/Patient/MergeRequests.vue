@@ -160,7 +160,7 @@ const identifierText = (summary: Summary) =>
     summary.identifier
         ? `${identifierLabels[summary.identifier.type] ?? summary.identifier.type} ${summary.identifier.maskedValue}`
         : 'Not recorded';
-// The endpoint sends the last visit as the database prints it ("2026-12-04 03:26:55"), in UTC as KPOne stores it.
+// The endpoint sends the last visit as the database prints it ("2026-12-04 03:26:55"), in UTC as KPJaya stores it.
 const databaseTime = (value: string | null) => {
     if (!value) {
         return null;
@@ -257,7 +257,7 @@ const statusLabel: Record<MergeRequestRow['status'], string> = {
     withdrawn: 'Withdrawn',
 };
 
-// A KPOne dialog instead of the browser's own confirm box, naming both records.
+// A KPJaya dialog instead of the browser's own confirm box, naming both records.
 const pending = ref<{
     request: MergeRequestRow;
     action: 'approve' | 'reject' | 'withdraw';

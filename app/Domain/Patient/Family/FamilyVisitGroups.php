@@ -20,7 +20,7 @@ use Ramsey\Uuid\Uuid;
  */
 final class FamilyVisitGroups
 {
-    /** Fixed namespace for KPOne family visit group keys (a random constant; do not change once data exists). */
+    /** Fixed namespace for KPJaya family visit group keys (a random constant; do not change once data exists). */
     private const NAMESPACE = '3f6c2a1e-8d4b-4f7a-9c35-6b1e0d2f9a47';
 
     public function key(int $organisationId, int $familyId, int $branchId, string $localDate): string

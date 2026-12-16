@@ -26,7 +26,7 @@ final class ConnectorAccess
                 $this->audit->record('ai_connector.access_refused', null, ['reason' => $user->is_active ? 'permission_missing' : 'user_inactive'], $user, null, $user->organisation_id);
             }
 
-            return response()->json(['jsonrpc' => '2.0', 'error' => ['code' => -32001, 'message' => 'You may not use the KPOne connector.']], 403)
+            return response()->json(['jsonrpc' => '2.0', 'error' => ['code' => -32001, 'message' => 'You may not use the KPJaya connector.']], 403)
                 ->header('Cache-Control', 'no-store');
         }
         // The MCP package reads the default guard's user; make the token's user the one it sees.

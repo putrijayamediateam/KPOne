@@ -114,7 +114,7 @@ final class InventoryReadinessService
             return [...(array) $row, 'mapped' => $map !== null && (int) $map->maximum_paths === 1, 'ambiguous' => $map !== null && (int) $map->maximum_paths > 1, 'opening_count' => (int) ($opening->recorded ?? 0), 'signed_count' => (int) ($opening->verified ?? 0)];
         })->all();
 
-        // CL3 (demo checklist): the three checks KPOne records, counted across every page (the lists below page by 25).
+        // CL3 (demo checklist): the three checks KPJaya records, counted across every page (the lists below page by 25).
         $checklist = [
             'skus' => DB::table('inventory_skus')->where('organisation_id', $actor->organisation_id)->where('is_active', true)->count(),
             'unitsToVerify' => DB::table('inventory_skus as sku')->where('sku.organisation_id', $actor->organisation_id)->where('sku.is_active', true)

@@ -209,7 +209,7 @@ const closeDrawer = () => {
                     :href="workspace?.defaultUrl ?? '/workspace'"
                     class="flex min-w-0 items-center gap-2.5 rounded-[10px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     :class="collapsed ? '' : 'flex-1'"
-                    aria-label="Open KPOne Main Menu"
+                    aria-label="Open KPJaya Main Menu"
                 >
                     <img
                         src="/kp-mark.png"
@@ -219,7 +219,7 @@ const closeDrawer = () => {
                     <span
                         v-if="!collapsed"
                         class="truncate text-[17px] font-bold tracking-tight text-foreground"
-                        >KPOne</span
+                        >KPJaya</span
                     >
                 </Link>
                 <Tooltip>
@@ -483,7 +483,7 @@ const closeDrawer = () => {
         <Link
             :href="workspace?.defaultUrl ?? '/workspace'"
             class="mx-auto flex items-center gap-2 rounded-[10px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            aria-label="Open KPOne Main Menu"
+            aria-label="Open KPJaya Main Menu"
         >
             <img
                 src="/kp-mark.png"
@@ -561,7 +561,7 @@ const closeDrawer = () => {
                         class="size-8 object-contain"
                     />
                     <span class="text-[17px] font-bold tracking-tight"
-                        >KPOne</span
+                        >KPJaya</span
                     >
                 </SheetTitle>
             </SheetHeader>

@@ -26,6 +26,9 @@ export type InventoryDocumentLine = {
     notDeliveredQuantity?: string | null;
     requestedQuantity?: string;
     dispatchedQuantity?: string | null;
+    /** STK-61: why a line was sent short or not at all, and the note for "other". */
+    dispatchReason?: string | null;
+    dispatchNote?: string | null;
     physicalQuantity?: string | null;
     varianceQuantity?: string | null;
     expectedQuantity?: string;
@@ -64,6 +67,8 @@ export type InventoryDocument = {
     supplierPublicId?: string;
     supplier?: string;
     source?: string;
+    /** STK-61: the request's source store, so "Ask for the rest" can pre-fill it. */
+    sourceLocationPublicId?: string;
     destinationPublicId?: string;
     destination?: string;
     location?: string;

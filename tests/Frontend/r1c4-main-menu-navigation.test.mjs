@@ -211,7 +211,7 @@ test('header navigation retains semantic link and focus contracts', () => {
     );
 
     assert.match(header, /href="\/dashboard"/);
-    assert.match(header, /aria-label="Open KPOne Main Menu"/);
+    assert.match(header, /aria-label="Open KPJaya Main Menu"/);
     assert.match(header, /aria-label="Mobile primary navigation"/);
     assert.match(header, /aria-label="Desktop primary navigation"/);
     assert.match(

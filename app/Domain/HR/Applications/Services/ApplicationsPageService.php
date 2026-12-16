@@ -26,8 +26,8 @@ final class ApplicationsPageService
     public const MESSAGE_STATUSES = [
         'sending' => 'Sending',
         'sent' => 'Emailed',
-        'failed' => 'Failed: shown in KPOne only',
-        'off' => 'Email off: shown in KPOne only',
+        'failed' => 'Failed: shown in KPJaya only',
+        'off' => 'Email off: shown in KPJaya only',
     ];
 
     public function __construct(private HiringDeadlines $deadlines) {}

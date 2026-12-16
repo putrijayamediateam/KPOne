@@ -9,7 +9,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * HR-11c the clinic's own monthly checklist and the audit settings (docs/teams/hr/HR-11-DESIGN.md section 7). KPOne ships no
+ * HR-11c the clinic's own monthly checklist and the audit settings (docs/teams/hr/HR-11-DESIGN.md section 7). KPJaya ships no
  * item. Each save adds a new checklist version (append-only); an audit already started keeps the version it began with.
  */
 final class ChecklistService

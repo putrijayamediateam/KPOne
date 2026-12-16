@@ -14,8 +14,8 @@ test('STK-45: the sheet asks what was seen with four radio choices that start em
     const ui = sheet();
 
     for (const label of [
-        'Fewer than KPOne shows',
-        'More than KPOne shows',
+        'Fewer than KPJaya shows',
+        'More than KPJaya shows',
         'Some are damaged or expired',
         'Not sure; please count it',
     ]) {

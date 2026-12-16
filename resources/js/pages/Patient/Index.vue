@@ -190,7 +190,7 @@ const search = async (page = 1) => {
 };
 const patientHref = (number: string) =>
     '/patients/' + encodeURIComponent(number);
-// Page review (owner, 4 Dec 2026): KPOne's own words and date style, not the raw stored values.
+// Page review (owner, 4 Dec 2026): KPJaya's own words and date style, not the raw stored values.
 const identifierLabel = (result: Result) =>
     result.identifier
         ? `${({ nric: 'IC', passport: 'Passport' } as Record<string, string>)[result.identifier.type] ?? result.identifier.type} ${result.identifier.maskedValue}`

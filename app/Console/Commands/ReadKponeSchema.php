@@ -7,13 +7,13 @@ use Illuminate\Console\Command;
 use RuntimeException;
 
 /**
- * AG-7 Ask KPOne: lists the masked ai_read views and their columns with a short description.
+ * AG-7 Ask KPJaya: lists the masked ai_read views and their columns with a short description.
  */
 class ReadKponeSchema extends Command
 {
     protected $signature = 'kpone:read-schema {--json : Print the schema as JSON}';
 
-    protected $description = 'Ask KPOne: list the masked ai_read views and their columns.';
+    protected $description = 'Ask KPJaya: list the masked ai_read views and their columns.';
 
     public function handle(AiReadQueryRunner $runner): int
     {

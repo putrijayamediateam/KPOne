@@ -124,7 +124,7 @@ const begin = async () => {
         }
 
         state.step = 'failed';
-        state.error = 'KPOne could not start the camera. Try again.';
+        state.error = 'KPJaya could not start the camera. Try again.';
 
         return;
     }
@@ -146,7 +146,7 @@ const checkLocation = async (agreed: boolean) => {
     // Daniel: a read that fails or is refused says so in words on the camera screen; the press still goes ahead.
     cameraNote.value =
         extra.location_unavailable === 'denied'
-            ? 'Location is not allowed for KPOne on this device, so this is recorded without it.'
+            ? 'Location is not allowed for KPJaya on this device, so this is recorded without it.'
             : extra.location_unavailable === 'failed'
               ? 'Your location could not be read in time, so this is recorded without it.'
               : '';
@@ -236,7 +236,7 @@ const take = async () => {
             return;
         }
 
-        cameraNote.value = 'KPOne could not take the photo. Try again.';
+        cameraNote.value = 'KPJaya could not take the photo. Try again.';
 
         return;
     }

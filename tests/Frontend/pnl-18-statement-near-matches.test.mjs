@@ -37,10 +37,10 @@ test('A near match reads "Near match: check" and shows both invoice numbers', ()
         helper.indexOf("{{ row.reference || 'No reference' }}"),
     );
     assert.match(card, /Statement:[\s\S]*nearParts\(\s*row,?\s*\)/);
-    assert.match(card, /KPOne:[\s\S]*row\.claim\.invoiceNumber/);
+    assert.match(card, /KPJaya:[\s\S]*row\.claim\.invoiceNumber/);
     assert.match(card, /font-mono/);
     assert.match(helper, /data-testid="statement-near-table"/);
-    assert.match(helper, /KPOne:\s*\{\{ row\.claim\.invoiceNumber \}\}/);
+    assert.match(helper, /KPJaya:\s*\{\{ row\.claim\.invoiceNumber \}\}/);
     assert.equal(helper.match(/nearReasonText\(row\)/g)?.length, 2);
     assert.ok(
         helper.includes(
@@ -53,7 +53,7 @@ test('The tick box names the near match and the summary counts near matches apar
     assert.equal(helper.match(/:aria-label="tickLabel\(row\)"/g)?.length, 2);
     assert.match(
         helper,
-        /near match: statement \$\{row\.statementInvoice \?\? row\.reference\}, KPOne \$\{row\.claim\.invoiceNumber\}/,
+        /near match: statement \$\{row\.statementInvoice \?\? row\.reference\}, KPJaya \$\{row\.claim\.invoiceNumber\}/,
     );
     assert.match(helper, /'near match to check'/);
     assert.match(helper, /'near matches to check'/);
@@ -81,7 +81,7 @@ test('Look-alike letters are marked, so O and 0 can be told apart in any font', 
 test("The reason names only this row's letters, and the summary counts ticked near matches", () => {
     assert.ok(
         helper.includes(
-            "The statement has the letter${letters.length === 1 ? '' : 's'} ${list(letters)} where KPOne has ${list(letters.map((letter) => LOOKALIKE_DIGITS[letter]))}.",
+            "The statement has the letter${letters.length === 1 ? '' : 's'} ${list(letters)} where KPJaya has ${list(letters.map((letter) => LOOKALIKE_DIGITS[letter]))}.",
         ),
     );
     assert.match(

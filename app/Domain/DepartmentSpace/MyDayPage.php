@@ -97,7 +97,7 @@ final class MyDayPage
             'billsHome' => $this->billsHome->for($actor),
             'desk' => $this->desk($actor),
             'routine' => $this->routine->page($actor),
-            // STK-60: the store request day reminder, inside KPOne only (null unless it applies to this person today).
+            // STK-60: the store request day reminder, inside KPJaya only (null unless it applies to this person today).
             'storeReminder' => $this->store->reminderFor($actor),
             'shortcuts' => $shortcuts,
         ];
