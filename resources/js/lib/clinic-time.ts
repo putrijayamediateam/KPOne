@@ -1,4 +1,4 @@
-// KPOne's branches are all in Malaysia. A time shown to a patient is the clinic's time, never the device's zone,
+// KPJaya's branches are all in Malaysia. A time shown to a patient is the clinic's time, never the device's zone,
 // so a phone set to another zone (or a UTC test browser) still reads the branch clock.
 export const CLINIC_TIME_ZONE = 'Asia/Kuala_Lumpur';
 

@@ -99,7 +99,7 @@ class AppServiceProvider extends ServiceProvider
         Passport::authorizationView(fn (array $parameters) => response()->view('connector.authorize', $parameters));
         // CHAT-2: the extra token scope for save_answer exists only while "Ask through Claude" is switched on at boot.
         if (config('agents.ask_claude_enabled') && config('agents.connector_enabled')) {
-            Passport::tokensCan(['mcp:use' => 'Use MCP server', AskSwitch::SCOPE => 'Save one answer to a question asked in KPOne']);
+            Passport::tokensCan(['mcp:use' => 'Use MCP server', AskSwitch::SCOPE => 'Save one answer to a question asked in KPJaya']);
         }
         Passport::tokensExpireIn(now()->addHour());
         Passport::refreshTokensExpireIn(now()->addDays(30));

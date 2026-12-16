@@ -10,7 +10,7 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('system_health')]
-#[Description('Counts only for the KPOne server: error log lines, failed scheduled runs, pending database changes, failed queue jobs. Read-only.')]
+#[Description('Counts only for the KPJaya server: error log lines, failed scheduled runs, pending database changes, failed queue jobs. Read-only.')]
 #[IsReadOnly]
 final class SystemHealthMcpTool extends QueryMcpTool
 {

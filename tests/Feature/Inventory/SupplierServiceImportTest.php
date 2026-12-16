@@ -135,8 +135,8 @@ final class SupplierServiceImportTest extends VisitTestCase
         $this->assertSame(1, $this->import($services, $suppliers)['suppliers']);
         $after = $this->counts();
         $problems = $this->refusal(fn () => $this->import($services, $suppliers));
-        $this->assertContains('services line 2: service code IMP2-DRY already exists in KPOne.', $problems);
-        $this->assertContains('suppliers line 2: supplier Synthetic Dry Supplier already exists in KPOne.', $problems);
+        $this->assertContains('services line 2: service code IMP2-DRY already exists in KPJaya.', $problems);
+        $this->assertContains('suppliers line 2: supplier Synthetic Dry Supplier already exists in KPJaya.', $problems);
         $this->assertSame($after, $this->counts());
     }
 
@@ -162,7 +162,7 @@ final class SupplierServiceImportTest extends VisitTestCase
             'services line 3: code IMP2-X is also on line 2.',
             'suppliers line 2: supplier_name is required',
             'suppliers line 3: payment_terms_days must be whole days',
-            'suppliers line 3: SKU NO-SUCH-SKU is not an active SKU in KPOne',
+            'suppliers line 3: SKU NO-SUCH-SKU is not an active SKU in KPJaya',
             'suppliers line 3: pack_price_rm must be ringgit',
             'suppliers line 3: lead_time_days is required',
             'suppliers line 3: is_preferred must be yes, no or blank.',
@@ -203,7 +203,7 @@ final class SupplierServiceImportTest extends VisitTestCase
         $this->assertSame(0, DB::table('clinical_service_catalogue_items')->where('code', 'IMP2-CLI')->count());
         $this->artisan('inventory:import-suppliers-services', $args)->assertExitCode(0);
         $this->assertSame(1, DB::table('clinical_service_catalogue_items')->where('code', 'IMP2-CLI')->count());
-        $this->artisan('inventory:import-suppliers-services', $args)->expectsOutputToContain('already exists in KPOne')->assertExitCode(1);
+        $this->artisan('inventory:import-suppliers-services', $args)->expectsOutputToContain('already exists in KPJaya')->assertExitCode(1);
         $this->artisan('inventory:import-suppliers-services', [...$args, '--actor' => 'nobody@example.test'])->expectsOutputToContain('No account has that --actor email.')->assertExitCode(1);
     }
 }

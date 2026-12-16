@@ -136,7 +136,7 @@ test('stocktake controls require count and review before posting', () => {
     assert.equal(allowed('cancelled', 'start'), false);
 });
 
-test('Inventory Operations uses KPOne controls and server-backed idempotent endpoints', () => {
+test('Inventory Operations uses KPJaya controls and server-backed idempotent endpoints', () => {
     const component = read(
         'resources/js/components/inventory/InventoryOperationsPanel.vue',
     );
@@ -178,7 +178,8 @@ test('Inventory Operations uses KPOne controls and server-backed idempotent endp
     assert.match(component, /role="alert"/);
     assert.match(component, /<OperationalConfirmDialog/);
     assert.match(component, /confirmPurchaseOrderReceipt/);
-    assert.match(component, /confirmStockRequestDispatch/);
+    // STK-61: the dispatch form's own dialog confirms every changed line before Send.
+    assert.match(component, /<StockRequestDispatchForm/);
     assert.match(component, /confirmStockRequestReceipt/);
     assert.doesNotMatch(component, /confirmStocktakeTransition/);
     assert.doesNotMatch(component, /confirmAdjustment/);

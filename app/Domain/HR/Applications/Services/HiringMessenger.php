@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Mail;
 /**
  * HR-17b: records a fixed hiring message for one application and stage, inside the caller's transaction, and emails it
  * right after the commit (no queue, no worker; owner, 2026-11-10). With hiring email switched off, or no hiring mailbox
- * set for a reminder, the row is "off" and the message is shown in KPOne only. A message is written at most once for
+ * set for a reminder, the row is "off" and the message is shown in KPJaya only. A message is written at most once for
  * each application, template and stage, so a retry or a second run sends nothing more. A failed send is recorded on
  * the row and never undoes the hiring change. The text is never stored.
  */

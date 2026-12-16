@@ -54,8 +54,8 @@ const open = computed({
 });
 
 const observedChoices = [
-    { value: 'fewer', label: 'Fewer than KPOne shows' },
-    { value: 'more', label: 'More than KPOne shows' },
+    { value: 'fewer', label: 'Fewer than KPJaya shows' },
+    { value: 'more', label: 'More than KPJaya shows' },
     { value: 'damaged_or_expired', label: 'Some are damaged or expired' },
     { value: 'unsure', label: 'Not sure; please count it' },
 ] as const;
@@ -132,7 +132,7 @@ function submit(): void {
                         {{ target.medicine }} · batch {{ target.batch }} · exp
                         {{ target.expiry }} · {{ target.location }}
                         <span v-if="target.quantity !== null" class="block"
-                            >KPOne shows {{ target.quantity }}
+                            >KPJaya shows {{ target.quantity }}
                             {{ target.unit }}</span
                         >
                     </DialogDescription>

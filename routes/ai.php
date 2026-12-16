@@ -13,10 +13,10 @@ use Laravel\Passport\Http\Controllers\DenyAuthorizationController;
 use Laravel\Passport\Http\Middleware\CheckToken;
 
 /*
-| The KPOne connector (docs/agents/MCP-CONNECTOR-DESIGN.md). Loaded by the MCP package's service provider. Every route
+| The KPJaya connector (docs/agents/MCP-CONNECTOR-DESIGN.md). Loaded by the MCP package's service provider. Every route
 | is behind the kill switch (ConnectorEnabled): while AGENTS_CONNECTOR_ENABLED is off, all of it answers 404.
 | Passport's own route registration is switched off in AppServiceProvider, so the OAuth routes below are the only ones,
-| each with the permission check KPOne needs: only an active person holding ai_connector.use.organisation can authorise.
+| each with the permission check KPJaya needs: only an active person holding ai_connector.use.organisation can authorise.
 */
 Route::middleware([ConnectorEnabled::class])->group(function (): void {
     // OAuth discovery and client registration (the connector app registers itself; redirect addresses are an allowlist
@@ -32,7 +32,7 @@ Route::middleware([ConnectorEnabled::class])->group(function (): void {
         Route::post('/oauth/token', [AccessTokenController::class, 'issueToken'])->name('passport.token');
     });
 
-    // The consent screen: an ordinary KPOne page behind the normal sign-in, for the permission holder only.
+    // The consent screen: an ordinary KPJaya page behind the normal sign-in, for the permission holder only.
     Route::middleware(['web', 'auth', 'permission:ai_connector.use.organisation', 'sensitive.no-store'])->group(function (): void {
         Route::get('/oauth/authorize', [AuthorizationController::class, 'authorize'])->name('passport.authorizations.authorize');
         Route::post('/oauth/authorize', [ApproveAuthorizationController::class, 'approve'])->name('passport.authorizations.approve');

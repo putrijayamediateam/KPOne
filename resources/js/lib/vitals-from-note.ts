@@ -149,7 +149,7 @@ const single = (
     return hits;
 };
 
-// Named but written in a unit KPOne does not take: reported so the doctor sees nothing was read, and never converted or filled.
+// Named but written in a unit KPJaya does not take: reported so the doctor sees nothing was read, and never converted or filled.
 const unitsNotRead = (note: string) => {
     const found: string[] = [];
     const add = (label: string, pattern: RegExp) => {

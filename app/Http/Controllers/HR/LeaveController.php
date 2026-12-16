@@ -90,7 +90,7 @@ class LeaveController extends Controller
         return $this->run($request, $tab, 'File removed.', fn () => $evidence->remove($request->user(), $file, $request->only(['expected_lock_version', 'reason', 'idempotency_key'])));
     }
 
-    /** Streams one evidence file after recording the open. A PDF is always a download, never shown inside KPOne. */
+    /** Streams one evidence file after recording the open. A PDF is always a download, never shown inside KPJaya. */
     public function openEvidence(Request $request, LeaveEvidenceService $evidence, string $file): \Illuminate\Http\Response
     {
         $opened = $evidence->open($request->user(), $file);
@@ -151,8 +151,8 @@ class LeaveController extends Controller
             $result = $defaults->apply($request->user(), $request->only(['year', 'idempotency_key']));
         });
         Inertia::flash('toast', ['type' => 'success', 'message' => $result['types'] + $result['rows'] === 0
-            ? 'KPOne defaults are already in place. Nothing changed.'
-            : 'KPOne defaults added: '.$result['types'].' '.($result['types'] === 1 ? 'type' : 'types').', '.$result['rows'].' entitlement '.($result['rows'] === 1 ? 'row' : 'rows').'. Nothing is given until you press "Give this year\'s entitlement".']);
+            ? 'KPJaya defaults are already in place. Nothing changed.'
+            : 'KPJaya defaults added: '.$result['types'].' '.($result['types'] === 1 ? 'type' : 'types').', '.$result['rows'].' entitlement '.($result['rows'] === 1 ? 'row' : 'rows').'. Nothing is given until you press "Give this year\'s entitlement".']);
 
         return $response;
     }
