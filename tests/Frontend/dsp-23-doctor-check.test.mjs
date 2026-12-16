@@ -16,8 +16,13 @@ const list = read('resources/js/pages/Dispensary/DoctorChecks.vue');
 const settings = read('resources/js/pages/Dispensary/Settings.vue');
 const registration = read('resources/js/pages/Registration/Index.vue');
 
-test('DSP-23: Verify and Send back are outline buttons; red appears only in the Verify confirm sheet', () => {
-    assert.equal((actions.match(/variant="outline"/g) ?? []).length, 2);
+test('DSP-23: Verify is the main button and Send back a quiet red one at the far end; no solid red button', () => {
+    // UI-P0-6 (owner, 16 Dec 2026, pick A): Verify is the default (blue) button, Send back a red ghost button.
+    assert.doesNotMatch(actions, /variant="outline"/);
+    assert.match(
+        actions,
+        /variant="ghost"\s+class="[^"]*\btext-destructive\b[^"]*sm:ml-auto[^"]*"[\s\S]*?data-testid="doctor-check-send-back-open"/,
+    );
     assert.match(actions, /'Verify and release to billing\?'/);
     assert.match(
         actions,

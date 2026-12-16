@@ -19,8 +19,10 @@ const props = withDefaults(
         asSupervisor?: boolean;
         // Daniel (change 5): a supervisor's sheet says whose check it replaces.
         doctorName?: string | null;
+        // UI-P0-7 (S-06): who and what the sheet acts on, e.g. "Siti Aminah · 3 medicines".
+        subject?: string | null;
     }>(),
-    { asSupervisor: false, doctorName: null },
+    { asSupervisor: false, doctorName: null, subject: null },
 );
 
 const SEND_BACK_REASONS: Array<{ value: string; label: string }> = [
@@ -133,16 +135,16 @@ const sendBack = () =>
     <div class="flex flex-col gap-2" data-testid="doctor-check-actions">
         <div class="flex flex-col gap-2 sm:flex-row">
             <Button
-                variant="outline"
                 class="min-h-11 max-sm:w-full lg:min-h-9"
                 :disabled="busy"
                 data-testid="doctor-check-verify-open"
                 @click="verifyOpen = true"
                 ><CheckCircle2 class="size-4" />Verify</Button
             >
+            <!-- UI-P0-6 (owner pick A, 16 Dec 2026): the destructive action is a quiet red button at the far end, never beside the main one in the same look. -->
             <Button
-                variant="outline"
-                class="min-h-11 max-sm:w-full lg:min-h-9"
+                variant="ghost"
+                class="min-h-11 text-destructive max-sm:w-full sm:ml-auto lg:min-h-9"
                 :disabled="busy"
                 data-testid="doctor-check-send-back-open"
                 @click="sendBackOpen = true"
@@ -168,6 +170,13 @@ const sendBack = () =>
             @update:open="verifyOpen = $event"
             @confirm="verify"
         >
+            <p
+                v-if="subject"
+                class="rounded-xl bg-muted px-4 py-3 text-sm font-medium break-words"
+                data-testid="doctor-check-subject"
+            >
+                {{ subject }}
+            </p>
             <fieldset
                 v-if="asSupervisor"
                 class="flex flex-col gap-2 text-sm"
@@ -221,6 +230,12 @@ const sendBack = () =>
             @update:open="sendBackOpen = $event"
             @confirm="sendBack"
         >
+            <p
+                v-if="subject"
+                class="rounded-xl bg-muted px-4 py-3 text-sm font-medium break-words"
+            >
+                {{ subject }}
+            </p>
             <fieldset
                 class="flex flex-col gap-2 text-sm"
                 data-testid="doctor-check-reasons"

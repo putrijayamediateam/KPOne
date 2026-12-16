@@ -61,7 +61,7 @@ const move = (by: number) => {
             />
             <span
                 v-if="points.some((point) => point.value > 0)"
-                class="absolute top-0 left-0 -translate-y-1/2 bg-card pr-1 text-[11px] text-muted-foreground tabular-nums"
+                class="absolute top-0 left-0 -translate-y-1/2 bg-card pr-1 text-xs text-muted-foreground tabular-nums"
                 aria-hidden="true"
                 >{{ format(max) }}</span
             >
@@ -133,7 +133,7 @@ const move = (by: number) => {
             <span
                 v-for="(point, index) in points"
                 :key="`${point.label}-label-${index}`"
-                class="flex-1 truncate text-center text-[11px] text-muted-foreground"
+                class="flex-1 truncate text-center text-xs text-muted-foreground"
                 :class="index % step ? 'invisible' : ''"
                 >{{ point.label }}</span
             >

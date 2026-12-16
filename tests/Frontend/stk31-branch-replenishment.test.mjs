@@ -41,7 +41,7 @@ test('STK-31: cards show both sides, Maximum or Not set, and 44 px tick targets'
     assert.match(page, /\{\{ row\.from\.location \}\} can spare/);
     assert.match(
         page,
-        /<dd v-else class="text-muted-foreground">\s*Not set\s*<\/dd>/,
+        /<dd\s+v-else\s+class="text-muted-foreground"\s*>\s*Not set\s*<\/dd>/,
     );
     // Below 1024 px the whole card header is the tick target, with a 24 px box.
     assert.match(page, /:is="suggestions\.canRequest \? 'label' : 'div'"/);

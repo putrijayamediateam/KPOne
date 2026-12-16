@@ -558,7 +558,7 @@ onBeforeUnmount(() => {
                                     :href="
                                         patientHref(request.keptPatientNumber)
                                     "
-                                    class="font-mono text-[12px] whitespace-nowrap text-primary hover:underline max-sm:text-[11px]"
+                                    class="font-mono text-[12px] whitespace-nowrap text-primary hover:underline max-sm:text-xs"
                                     >{{ request.keptPatientNumber }} →</Link
                                 >
                             </span>
@@ -575,7 +575,7 @@ onBeforeUnmount(() => {
                                     :href="
                                         patientHref(request.mergedPatientNumber)
                                     "
-                                    class="font-mono text-[12px] whitespace-nowrap text-primary hover:underline max-sm:text-[11px]"
+                                    class="font-mono text-[12px] whitespace-nowrap text-primary hover:underline max-sm:text-xs"
                                     >{{ request.mergedPatientNumber }} →</Link
                                 >
                             </span>
@@ -622,7 +622,7 @@ onBeforeUnmount(() => {
                             >
                                 <span
                                     v-if="row.same !== null"
-                                    class="inline-flex rounded-full px-2 py-0.5 text-[11.5px] font-semibold"
+                                    class="inline-flex rounded-full px-2 py-0.5 text-xs font-semibold"
                                     :class="
                                         row.same
                                             ? 'bg-success-wash text-success'

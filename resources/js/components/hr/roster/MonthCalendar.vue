@@ -346,7 +346,7 @@ const bandWeekday = (date: string) =>
                             <span class="text-xl font-bold tabular-nums">{{
                                 open.day
                             }}</span>
-                            <span class="text-[11px]">{{
+                            <span class="text-xs">{{
                                 bandWeekday(open.date)
                             }}</span>
                         </div>

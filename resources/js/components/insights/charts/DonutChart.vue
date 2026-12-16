@@ -82,7 +82,7 @@ const centre = computed(() =>
                     class="text-lg leading-tight font-semibold tabular-nums"
                     >{{ centre.value }}</span
                 >
-                <span class="text-[11px] leading-tight text-muted-foreground">{{
+                <span class="text-xs leading-tight text-muted-foreground">{{
                     centre.label
                 }}</span>
             </div>

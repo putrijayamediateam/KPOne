@@ -489,7 +489,7 @@ html.kp-patient body {
     }
 
     .kp-fl-label {
-        @apply pointer-events-none absolute top-2 left-3 z-10 text-[11px] font-medium text-muted-foreground transition-all;
+        @apply pointer-events-none absolute top-2 left-3 z-10 text-xs font-medium text-muted-foreground transition-all;
     }
 
     .kp-fl-wrap:has(> input:placeholder-shown:not(:focus)) > .kp-fl-label,

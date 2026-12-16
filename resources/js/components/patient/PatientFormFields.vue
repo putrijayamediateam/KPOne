@@ -325,7 +325,7 @@ const genderOptions = [
                     <h2 class="text-[15px] font-semibold">
                         Emergency contact<span
                             v-if="!emergencyRequired"
-                            class="ml-2 rounded-full bg-muted px-2 py-0.5 align-middle text-[11px] font-medium text-muted-foreground"
+                            class="ml-2 rounded-full bg-muted px-2 py-0.5 align-middle text-xs font-medium text-muted-foreground"
                             >Optional</span
                         >
                     </h2>

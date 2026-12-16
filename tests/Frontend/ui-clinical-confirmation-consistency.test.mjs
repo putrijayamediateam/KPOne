@@ -272,7 +272,11 @@ test('Problem Resolve is operational and sends the unchanged resolve payload onc
         ],
         false,
     );
-    assert.match(renderedText(harness.mounted.root), /Resolve this problem/);
+    // UI-P0-7 (owner standing OK, 16 Dec 2026): the title names the record.
+    assert.match(
+        renderedText(harness.mounted.root),
+        /Resolve Synthetic clinical record\?/,
+    );
     const confirm = actionButton(harness.mounted, 'confirm');
     confirm.props.onClick();
     confirm.props.onClick();
@@ -296,7 +300,7 @@ test('Problem entered-in-error is destructive and keeps the historical PATCH con
     );
     assert.match(
         renderedText(harness.mounted.root),
-        /Mark this problem as entered in error/,
+        /Mark Synthetic clinical record as entered in error/,
     );
     const confirm = actionButton(harness.mounted, 'confirm');
     confirm.props.onClick();

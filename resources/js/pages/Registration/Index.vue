@@ -1289,7 +1289,7 @@ const relatedPages = computed(() =>
                                             <span
                                                 v-if="doctor.id !== ''"
                                                 aria-hidden="true"
-                                                class="grid size-5 place-items-center rounded-full bg-primary/12 text-[10px] font-semibold text-primary"
+                                                class="grid size-5 place-items-center rounded-full bg-primary/12 text-xs font-semibold text-primary"
                                                 >{{
                                                     initials(doctor.name)
                                                 }}</span

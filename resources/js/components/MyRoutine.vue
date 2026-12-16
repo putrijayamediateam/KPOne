@@ -596,7 +596,7 @@ const restore = (id: string) =>
 }
 .ca-k.is-done {
     font-weight: 400;
-    color: #86868b;
+    color: var(--muted-foreground);
     text-decoration: line-through;
     text-decoration-color: rgba(0, 0, 0, 0.25);
 }

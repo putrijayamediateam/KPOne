@@ -69,7 +69,7 @@ const money = (value: number) =>
             <table class="w-full text-left text-xs sm:min-w-[440px]">
                 <thead>
                     <tr
-                        class="border-b border-border text-[10px] text-muted-foreground"
+                        class="border-b border-border text-xs text-muted-foreground"
                     >
                         <th class="py-2 pr-3">#</th>
                         <th class="py-2 pr-3">
