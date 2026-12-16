@@ -2297,7 +2297,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                                             ', ',
                                                         )
                                                     }}. Enter them in the vitals
-                                                    boxes in the units KPOne
+                                                    boxes in the units KPJaya
                                                     takes.
                                                 </p>
                                             </div>
