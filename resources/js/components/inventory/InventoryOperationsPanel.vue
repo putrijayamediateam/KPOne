@@ -182,6 +182,7 @@ const receipt = reactive<
             expiryDate: string;
             quantity: string;
             costTotalRm: string;
+            deliveryNoteQuantity: string;
         }
     >
 >({});
@@ -891,6 +892,7 @@ watchEffect(() => {
                 expiryDate: '',
                 quantity: '',
                 costTotalRm: '',
+                deliveryNoteQuantity: '',
             };
         }
 
@@ -1102,6 +1104,8 @@ const receiptPayload = (row: DocumentRow) =>
         batch_number: receipt[line.publicId]?.batchNumber ?? null,
         expiry_date: receipt[line.publicId]?.expiryDate ?? null,
         cost_total_rm: receipt[line.publicId]?.costTotalRm ?? '',
+        delivery_note_quantity:
+            receipt[line.publicId]?.deliveryNoteQuantity ?? '',
     }));
 const receivePurchaseOrder = (row: DocumentRow) => {
     const context = receiptRememberContext();
@@ -1176,6 +1180,7 @@ const receivePurchaseOrder = (row: DocumentRow) => {
                     expiryDate: '',
                     quantity: '',
                     costTotalRm: '',
+                    deliveryNoteQuantity: '',
                 });
             }
         },
@@ -1876,6 +1881,17 @@ const saveReorder = () =>
                                 <DateField
                                     v-model="receipt[line.publicId].expiryDate"
                                     :aria-label="`${line.sku} expiry date`"
+                            /></label>
+                            <label class="grid min-w-0 gap-1 text-xs"
+                                >On the delivery order ({{ line.stockUnit }},
+                                optional)
+                                <Input
+                                    v-model="
+                                        receipt[line.publicId]
+                                            .deliveryNoteQuantity
+                                    "
+                                    :aria-label="`${line.sku} quantity on the delivery order`"
+                                    inputmode="decimal"
                             /></label>
                             <label class="grid min-w-0 gap-1 text-xs"
                                 >Quantity this receipt ({{ line.stockUnit }},
