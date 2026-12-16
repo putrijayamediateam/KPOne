@@ -389,7 +389,7 @@ watch(
                         must sign it off. This page never changes a count. Open
                         questions (responsible clinician, FEFO, regulated items)
                         are in the pharmacist review pack that goes with the
-                        pilot papers, not in KPOne.
+                        pilot papers, not in KPJaya.
                     </p>
                 </div>
                 <div class="space-y-2">

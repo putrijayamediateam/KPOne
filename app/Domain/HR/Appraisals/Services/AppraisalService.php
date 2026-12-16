@@ -20,7 +20,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * HR-10b appraisal (HR-PLAN 20.4). HR enters the criteria (versioned, at most 15; KPOne ships none) and opens a cycle
+ * HR-10b appraisal (HR-PLAN 20.4). HR enters the criteria (versioned, at most 15; KPJaya ships none) and opens a cycle
  * with dates and chosen staff. For each person a manager rates every criterion 1 to 5 with a comment and sends it; the
  * attendance, leave and overtime summary of the cycle's dates is frozen into it then. The person reads it and may add
  * their own comment once; a Director signs it off, and nothing changes after that. Nobody appraises themselves; a
@@ -112,7 +112,7 @@ final class AppraisalService
             }
             $workers = Worker::query()->with('user')->where('organisation_id', $actor->organisation_id)->whereIn('public_id', $ids)->get();
             if ($workers->count() !== count($ids) || $workers->contains(fn (Worker $w): bool => $w->user === null || ! $w->user->is_active)) {
-                throw ValidationException::withMessages(['worker_ids' => 'Choose staff with an active account. Locums are not appraised in KPOne.']);
+                throw ValidationException::withMessages(['worker_ids' => 'Choose staff with an active account. Locums are not appraised in KPJaya.']);
             }
             $now = now()->utc();
             $publicId = (string) Str::uuid();

@@ -11,7 +11,7 @@ const routes = read('routes/web.php');
 test('every agent on the registry page carries a visible AI agent label', () => {
     assert.match(page, /label="AI agent"/);
     assert.match(page, /These are AI agents, not staff\./);
-    assert.match(page, /KPOne sends nothing to any AI service\./);
+    assert.match(page, /KPJaya sends nothing to any AI service\./);
 });
 
 test('enable and disable send the lock version and need confirmation', () => {

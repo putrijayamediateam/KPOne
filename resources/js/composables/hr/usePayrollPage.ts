@@ -14,7 +14,7 @@ import { myr } from '@/types/billing';
 
 /**
  * HR-7a /hr/payroll page state: runs, exports, pay profiles, tables and settings. Every request, lock version and
- * idempotency key of `pages/HR/Payroll.vue` lives here. KPOne ships no statutory number, makes no payment and files
+ * idempotency key of `pages/HR/Payroll.vue` lives here. KPJaya ships no statutory number, makes no payment and files
  * nothing.
  */
 export type Tab = 'runs' | 'profiles' | 'tables' | 'settings' | 'exports';

@@ -91,7 +91,7 @@ const monthLabel = computed(() =>
 const calendarDays = computed(() => {
     const year = visibleMonth.value.getFullYear();
     const month = visibleMonth.value.getMonth();
-    // Monday-first, like every other date box in KPOne (UX-17).
+    // Monday-first, like every other date box in KPJaya (UX-17).
     const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7;
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const cellCount = Math.ceil((firstWeekday + daysInMonth) / 7) * 7;

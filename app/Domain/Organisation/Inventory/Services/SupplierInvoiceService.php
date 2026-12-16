@@ -27,7 +27,7 @@ use stdClass;
  * (quantity, exact) and with the cost recorded at receipt, or the order's estimate when no actual cost was recorded
  * (price, to the sen; zero tolerance in v1). Every line matching makes the invoice Matched; anything else waits for a
  * Finance Officer who did not record it to accept or reject it (STK-51: Finance only; the Director sees the list read
- * only). KPOne pays nothing.
+ * only). KPJaya pays nothing.
  */
 final class SupplierInvoiceService
 {
@@ -35,7 +35,7 @@ final class SupplierInvoiceService
 
     public const APPROVE = 'inventory.supplier_invoices.approve.branch';
 
-    /** STK-49: bills that can be paid outside KPOne, and the payment filter on the page. */
+    /** STK-49: bills that can be paid outside KPJaya, and the payment filter on the page. */
     public const PAYABLE = ['matched', 'accepted'];
 
     public const PAY_FILTERS = ['all', 'unpaid', 'overdue', 'paid'];

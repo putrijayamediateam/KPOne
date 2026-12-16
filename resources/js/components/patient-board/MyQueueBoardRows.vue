@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Demo port (owner, 1 Dec 2026: "design sama, perkataan ikut KPOne"): the doctor's own Consultation queue laid out like
+// Demo port (owner, 1 Dec 2026: "design sama, perkataan ikut KPJaya"): the doctor's own Consultation queue laid out like
 // the demo MyQueue board. A quiet table with an expand chevron per row: No., Patient (name, then KP number and who
 // pays), Zone, Reason, Duration and the row's actions. Every action emits the same event, or opens the same link, as
 // the patient board's table, and the row menu is the same menu. The branch board keeps its table in PatientBoard.vue.

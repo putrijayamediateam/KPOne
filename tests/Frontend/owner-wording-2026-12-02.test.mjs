@@ -25,7 +25,7 @@ test('job applications: the softer closing sentence', () => {
 
     assert.match(
         page,
-        /KPOne closes this application on \{\{ viewing\.autoRejectOn \}\} and lets the candidate know it was not successful\./,
+        /KPJaya closes this application on \{\{ viewing\.autoRejectOn \}\} and lets the candidate know it was not successful\./,
     );
     assert.doesNotMatch(page, /closes this as Auto-rejected on/);
 });

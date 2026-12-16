@@ -13,7 +13,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * HR-11a clinic licences (docs/teams/hr/HR-11-DESIGN.md section 5). The clinic enters its own licence types (KPOne
+ * HR-11a clinic licences (docs/teams/hr/HR-11-DESIGN.md section 5). The clinic enters its own licence types (KPJaya
  * ships none); a licence is one series per type and branch (or the whole clinic) and each renewal is an append-only
  * version. A wrong version is marked entered in error, never edited. Scans and photos are encrypted on the private disk
  * under a random name. Nothing here blocks clinical work. Audit holds ids and codes only: never a reference, a note or a

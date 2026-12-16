@@ -822,7 +822,7 @@ const openFromRow = (
             <p class="text-sm text-muted-foreground">
                 Days before the applicant's details and CV are deleted, counted
                 from when the application closed (Passed, Failed, rejected or
-                Withdrawn), or from when it was sent if nobody closed it. KPOne
+                Withdrawn), or from when it was sent if nobody closed it. KPJaya
                 ships no number. Leave it empty to keep applications.
             </p>
             <p class="text-sm" data-test="retention-in-force">
@@ -887,8 +887,8 @@ const openFromRow = (
             <p class="text-sm text-muted-foreground">
                 Days after a Passed or Failed application closes that a
                 candidate who ticked the talent-pool box is kept, and can be
-                invited to a new position. KPOne ships no number. Leave it empty
-                to keep nobody in the pool beyond the usual retention.
+                invited to a new position. KPJaya ships no number. Leave it
+                empty to keep nobody in the pool beyond the usual retention.
             </p>
             <p class="text-sm" data-test="pool-days-in-force">
                 In force:
@@ -943,9 +943,9 @@ const openFromRow = (
                 Phone screening checklist
             </h2>
             <p class="text-sm text-muted-foreground">
-                The questions you ask on the call, one per line, up to 15. KPOne
-                ships none. Each save is a new version; calls already recorded
-                keep the version they used.
+                The questions you ask on the call, one per line, up to 15.
+                KPJaya ships none. Each save is a new version; calls already
+                recorded keep the version they used.
             </p>
             <div class="flex max-w-xl flex-col gap-1.5">
                 <Label for="checklist-items">Questions</Label>
@@ -1232,7 +1232,7 @@ const openFromRow = (
                                         ? 'If the candidate does not choose times,'
                                         : 'Without a decision,'
                                 }}
-                                KPOne closes this application on
+                                KPJaya closes this application on
                                 {{ viewing.autoRejectOn }} and lets the
                                 candidate know it was not successful.</span
                             >
@@ -1643,13 +1643,14 @@ const openFromRow = (
                                 v-else-if="viewing.type === 'locum'"
                                 class="text-sm text-muted-foreground"
                             >
-                                No offer is made in KPOne. When they accept,
-                                make the locum file. KPOne then asks the account
-                                administrator for their sign-in.
+                                No offer is made in KPJaya. When they accept,
+                                make the locum file. KPJaya then asks the
+                                account administrator for their sign-in.
                             </p>
                             <p v-else class="text-sm text-muted-foreground">
-                                No offer is made in KPOne. When they accept, ask
-                                the account administrator for a staff account.
+                                No offer is made in KPJaya. When they accept,
+                                ask the account administrator for a staff
+                                account.
                             </p>
                             <div class="flex flex-wrap gap-2">
                                 <Button
@@ -1911,7 +1912,7 @@ const openFromRow = (
                                 @select="askMove(step.value)"
                                 >{{
                                     arrangedOutside(step.value)
-                                        ? 'Arranged outside KPOne'
+                                        ? 'Arranged outside KPJaya'
                                         : step.label
                                 }}</DropdownMenuItem
                             >
@@ -1938,7 +1939,7 @@ const openFromRow = (
                         @click="askMove(step.value)"
                         >{{
                             arrangedOutside(step.value)
-                                ? 'Arranged outside KPOne'
+                                ? 'Arranged outside KPJaya'
                                 : step.label
                         }}</Button
                     >
@@ -1982,7 +1983,7 @@ const openFromRow = (
         <OperationalConfirmDialog
             :open="locumConfirm"
             :title="`Make the locum file for ${viewing?.name ?? ''} and ask for a sign-in?`"
-            description="KPOne makes the locum file from the application's name and phone, and asks the account administrator for a sign-in with the email they applied with."
+            description="KPJaya makes the locum file from the application's name and phone, and asks the account administrator for a sign-in with the email they applied with."
             confirm-label="Make file and ask"
             :processing="accountAction.processing"
             :error="locumError"
@@ -2074,7 +2075,7 @@ const openFromRow = (
                     class="text-sm text-muted-foreground"
                 >
                     The candidate sees it on their private page and in the
-                    email. KPOne does not make the meeting.
+                    email. KPJaya does not make the meeting.
                 </p>
                 <InputError
                     id="interview-video-link-error"
@@ -2154,7 +2155,7 @@ const openFromRow = (
             :title="`Move to ${label(moving.to)}?`"
             :description="
                 moving.to === 'passed'
-                    ? 'This records that the candidate passed the interview and closes the application. The retention period starts from today. Any offer is made outside KPOne.'
+                    ? 'This records that the candidate passed the interview and closes the application. The retention period starts from today. Any offer is made outside KPJaya.'
                     : 'This closes the application. A closed application cannot be moved again, and the retention period starts from today.'
             "
             :confirm-label="`Move to ${label(moving.to)}`"

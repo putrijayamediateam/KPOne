@@ -1320,7 +1320,7 @@ const visitTypeLabel = (value: string) =>
                     <p class="text-xs text-muted-foreground">
                         Each invoice gets its own Submitted claim at its
                         approved amount, all with the same submitted date.
-                        Submit them on the Panel's portal yourself; KPOne sends
+                        Submit them on the Panel's portal yourself; KPJaya sends
                         nothing. Add photos on each claim page afterwards. If
                         any invoice cannot be claimed, no claim is created. At
                         most

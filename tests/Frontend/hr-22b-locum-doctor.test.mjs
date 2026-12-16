@@ -17,7 +17,7 @@ test('HR chooses Locum or Locum doctor when asking for a sign-in', () => {
     assert.match(file, /Only\s+the\s+Director\s+gives\s+that\s+role\./);
     assert.match(file, /role: signIn\.role,/);
     assert.match(file, /:message="errors\.role"/);
-    assert.match(file, /'Locum doctor with a KPOne sign-in'/);
+    assert.match(file, /'Locum doctor with a KPJaya sign-in'/);
 });
 
 test('the Staff page says which roles to create for each request', () => {

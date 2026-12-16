@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * HR-5b clinic-entered compliance rules (HR-PLAN 12.3 rule 7). KPOne ships no number. Each save adds a version; the
+ * HR-5b clinic-entered compliance rules (HR-PLAN 12.3 rule 7). KPJaya ships no number. Each save adds a version; the
  * newest is in force. Director and HR Manager save them (hr.credentials.manage.organisation). The rules only feed
  * warnings on the roster planner; nothing ever refuses a shift, a send or an approval because of them.
  */
