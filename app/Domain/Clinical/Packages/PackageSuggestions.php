@@ -33,19 +33,45 @@ final class PackageSuggestions
         if (! $canAct || $actor->id !== $encounter->attending_clinician_user_id || $visit->coverage_type === 'panel') {
             return [];
         }
+        $patient = $visit->patient;
+        $age = $patient->date_of_birth === null ? null
+            : CarbonImmutable::parse($patient->date_of_birth->toDateString())->diff(CarbonImmutable::now($visit->branch->timezone)->startOfDay())->y;
+        $codes = $encounter->diagnoses->map(fn (EncounterDiagnosis $d): string => mb_strtolower(trim((string) $d->diagnosis_code)))->filter()->values()->all();
+        $names = $encounter->diagnoses->map(fn (EncounterDiagnosis $d): string => $this->normalise($d->diagnosis_text))->filter()->values()->all();
 
+        $cards = $this->cards($encounter, fn (CataloguePackage $package): ?array => $this->match($package, $age, $patient->sex, $bmi, $codes, $names));
+        // Most rules matched first; then by name, so the order never changes between loads.
+        usort($cards, fn (array $a, array $b): int => [count($b['reasons']), $a['name']] <=> [count($a['reasons']), $b['name']]);
+
+        return array_slice($cards, 0, self::MAX);
+    }
+
+    /**
+     * PKG-5: every package that could be ordered at this Self-pay visit, whatever its rules, for Iris to choose from. The
+     * caller holds the consultation authority (ConsultationHelper locks it); Panel visits get none.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function orderable(ClinicalEncounter $encounter): array
+    {
+        return $encounter->visit->coverage_type === 'panel' ? [] : $this->cards($encounter, fn (): array => []);
+    }
+
+    /**
+     * Cards for the active packages that have a price at this branch and whose items are all still in the catalogue.
+     *
+     * @param  callable(CataloguePackage): ?list<string>  $reasons  null leaves the package out
+     * @return list<array<string, mixed>>
+     */
+    private function cards(ClinicalEncounter $encounter, callable $reasons): array
+    {
+        $visit = $encounter->visit;
         $books = $this->prices->selfPayBooks($encounter->organisation_id);
         $branchBook = $books->first(fn (PriceBook $book): bool => $book->branch_id === $visit->branch_id);
         $clinicWide = $books->first(fn (PriceBook $book): bool => $book->branch_id === null);
         if ($branchBook === null && $clinicWide === null) {
             return [];
         }
-
-        $patient = $visit->patient;
-        $age = $patient->date_of_birth === null ? null
-            : CarbonImmutable::parse($patient->date_of_birth->toDateString())->diff(CarbonImmutable::now($visit->branch->timezone)->startOfDay())->y;
-        $codes = $encounter->diagnoses->map(fn (EncounterDiagnosis $d): string => mb_strtolower(trim((string) $d->diagnosis_code)))->filter()->values()->all();
-        $names = $encounter->diagnoses->map(fn (EncounterDiagnosis $d): string => $this->normalise($d->diagnosis_text))->filter()->values()->all();
 
         $packages = CataloguePackage::query()->where('organisation_id', $encounter->organisation_id)->where('is_active', true)
             ->with(['items.service', 'items.medicine', 'diagnoses:id,name,normalized_name,icd10_code'])
@@ -55,9 +81,9 @@ final class PackageSuggestions
 
         $cards = [];
         foreach ($packages as $package) {
-            $reasons = $this->match($package, $age, $patient->sex, $bmi, $codes, $names);
+            $why = $reasons($package);
             $chargeId = $charges->get($package->id);
-            if ($reasons === null || $chargeId === null) {
+            if ($why === null || $chargeId === null) {
                 continue;
             }
             // A package with an item no longer in the catalogue cannot be ordered, so it is not suggested.
@@ -80,20 +106,17 @@ final class PackageSuggestions
                 ))->values()->all(),
                 'priceSen' => $price['amountSen'],
                 'savingSen' => $items['totalSen'] !== null && $items['totalSen'] > $price['amountSen'] ? $items['totalSen'] - $price['amountSen'] : null,
-                'reasons' => $reasons,
+                'reasons' => $why,
                 // PKG-4a: what Add package puts into the treatment plan, in the medicine search's own shape.
                 'medicines' => $package->items->whereNotNull('medicine_catalogue_item_id')->map(fn (CataloguePackageItem $item): array => $this->medicine($item))->values()->all(),
                 'services' => $package->items->whereNotNull('clinical_service_catalogue_item_id')->map(fn (CataloguePackageItem $item): array => [
                     'publicId' => $item->service->public_id, 'code' => $item->service->code, 'displayName' => $item->service->display_name,
                     'unit' => $item->service->order_unit, 'quantity' => $this->number($item->quantity),
                 ])->values()->all(),
-                'ruleCount' => count($reasons),
             ];
         }
-        // Most rules matched first; then by name, so the order never changes between loads.
-        usort($cards, fn (array $a, array $b): int => [$b['ruleCount'], $a['name']] <=> [$a['ruleCount'], $b['name']]);
 
-        return array_map(fn (array $card): array => array_diff_key($card, ['ruleCount' => true]), array_slice($cards, 0, self::MAX));
+        return $cards;
     }
 
     /**
