@@ -44,7 +44,7 @@ class ClinicInsightsController extends Controller
         $actor = $request->user();
         abort_unless($actor instanceof User, 403);
 
-        // The Ask KPOne drawer only calls the paths that are switched on and allowed for this person, so a switched-off path costs no failed request.
+        // The Ask KPJaya drawer only calls the paths that are switched on and allowed for this person, so a switched-off path costs no failed request.
         return Inertia::render('Insights/Overview', [
             'canOverview' => true,
             'overview' => $overview->page($actor),

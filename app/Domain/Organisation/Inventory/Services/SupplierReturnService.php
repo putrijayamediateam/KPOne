@@ -23,7 +23,7 @@ use stdClass;
  * STK-7 supplier returns. A CA Supervisor requests a return of stock from a verified receipt lot; a Finance
  * Officer or Director who is not the requester approves or rejects it (owner decision 2026-11-05). The
  * approved return is dispatched through the stock ledger and closed with the supplier's credit-note
- * reference. No money moves in KPOne; nothing is restocked or credited automatically.
+ * reference. No money moves in KPJaya; nothing is restocked or credited automatically.
  */
 final class SupplierReturnService
 {

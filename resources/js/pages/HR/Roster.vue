@@ -641,7 +641,7 @@ const HERO_CHIP: Record<string, string> = {
             aria-labelledby="my-shifts"
             class="flex flex-col gap-3"
         >
-            <!-- HR-5a: your expiring or expired credentials, in words; inside KPOne only. -->
+            <!-- HR-5a: your expiring or expired credentials, in words; inside KPJaya only. -->
             <ul
                 v-if="credentialReminders?.length"
                 class="flex flex-col gap-1 text-sm"

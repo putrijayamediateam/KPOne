@@ -12,7 +12,7 @@ import type { DateFieldLocale, Meridiem } from '@/lib/date-field';
 import { cn } from '@/lib/utils';
 
 // UX-17: date and time in one value, yyyy-mm-ddTHH:mm like a native datetime-local input. The
-// date shows as dd/mm/yyyy; the time is 12-hour with AM or PM, as KPOne shows times on screen.
+// date shows as dd/mm/yyyy; the time is 12-hour with AM or PM, as KPJaya shows times on screen.
 // The model stays '' until both parts are complete and real. min and max are dates (yyyy-mm-dd).
 defineOptions({ inheritAttrs: false });
 

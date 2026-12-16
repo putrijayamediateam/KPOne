@@ -14,7 +14,7 @@ export class PhotoNotOpened extends Error {
     override name = 'PhotoNotOpened';
 }
 
-// Reads an IC photo entirely in the browser: the worker, the engine and the English data are served by KPOne
+// Reads an IC photo entirely in the browser: the worker, the engine and the English data are served by KPJaya
 // itself (public/vendor/tesseract/eng.traineddata.gz is @tesseract.js-data/eng 1.0.0, 4.0.0_best_int), the
 // photo is never uploaded or stored, and the library is loaded only when the patient taps the scan button.
 export async function scanMyKad(

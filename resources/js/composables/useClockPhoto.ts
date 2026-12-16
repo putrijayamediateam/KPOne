@@ -65,7 +65,7 @@ const state = reactive<State>({
 });
 
 export const CAMERA_REFUSED =
-    'KPOne needs your camera to clock in. Allow the camera, or ask HR to add your time as a correction.';
+    'KPJaya needs your camera to clock in. Allow the camera, or ask HR to add your time as a correction.';
 
 export const csrfToken = (): string =>
     decodeURIComponent(

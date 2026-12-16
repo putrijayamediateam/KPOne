@@ -86,10 +86,10 @@ test('Candidate sees collapsible days, their choices with Remove, the time zone 
     assert.match(source.status, /ChevronRight/);
 });
 
-test('HR confirms a time through a dialog and moves to Interview only when arranged outside KPOne (Daniel)', () => {
+test('HR confirms a time through a dialog and moves to Interview only when arranged outside KPJaya (Daniel)', () => {
     const t = template('hr');
 
-    assert.match(t, /Arranged outside KPOne/);
+    assert.match(t, /Arranged outside KPJaya/);
     assert.match(t, /cancel-label="Keep interview"/);
     assert.match(t, /'passed',\s*'failed',\s*\]\.includes\(step\.value\)/);
     assert.match(t, /`Confirm \$\{confirming\?\.label \?\? ''\}\?`/);

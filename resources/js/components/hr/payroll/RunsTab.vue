@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // HR-7b Runs tab (HR-PLAN 16.9): one card per run with a worded status, and Prepare a run for a pay group and month.
-// Managers' own pay and locums stay outside KPOne in v1.
+// Managers' own pay and locums stay outside KPJaya in v1.
 import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import InputError from '@/components/InputError.vue';
@@ -140,13 +140,13 @@ const kindWord = (kind: string) =>
         </form>
         <p class="text-[13px] text-muted-foreground">
             In this first version, the Director's and the HR Manager's own pay
-            is kept outside KPOne, and locums are paid outside it too.
+            is kept outside KPJaya, and locums are paid outside it too.
         </p>
 
         <EmptyState
             v-if="!runs.length"
             title="No runs yet."
-            description="Prepare a run for a pay group and month. Nothing is paid or filed by KPOne."
+            description="Prepare a run for a pay group and month. Nothing is paid or filed by KPJaya."
         />
         <div
             v-if="runs.length"

@@ -77,7 +77,7 @@ test('The bulk form posts one idempotency key and both versions per invoice, wit
 });
 
 test('The bulk form explains manual submission and shows every refusal', () => {
-    assert.match(index, /KPOne sends\s+nothing/);
+    assert.match(index, /KPJaya sends\s+nothing/);
     assert.match(
         index,
         /If\s+any\s+invoice\s+cannot\s+be\s+claimed,\s+no\s+claim\s+is\s+created/,

@@ -1,5 +1,7 @@
 # KPOne
 
+**KPOne is now called KPJaya** (owner, 9 Dec 2026). Every screen, message, print and download says KPJaya; code names keep `kpone` (commands, databases, functions, cookies, salts, classes and this repository).
+
 KPOne is Klinik Putrijaya's internal digital operating platform: one system for the front desk, the doctor, the
 dispensary, billing, Panel claims, stock, HR and management reporting across the clinic's three branches.
 
