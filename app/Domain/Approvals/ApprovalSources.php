@@ -18,6 +18,7 @@ use App\Domain\Approvals\Sources\StaffClaimSource;
 use App\Domain\Approvals\Sources\StockVarianceSource;
 use App\Domain\Approvals\Sources\StockWriteOffSource;
 use App\Domain\Approvals\Sources\SupplierInvoiceSource;
+use App\Domain\Approvals\Sources\UnorderedItemSource;
 use App\Domain\Organisation\Models\Branch;
 use App\Models\User;
 
@@ -31,6 +32,7 @@ final class ApprovalSources
     public const REGISTERED = [
         CashCloseSource::class,
         SupplierInvoiceSource::class,
+        UnorderedItemSource::class,
         PurchaseRequestSource::class,
         PanelPriceChangeSource::class,
         PatientMergeSource::class,

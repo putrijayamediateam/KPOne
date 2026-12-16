@@ -478,6 +478,7 @@ final class InventoryDirectoryService
                     'inventory_adjustment' => 'Manual adjustment',
                     'inventory_supplier_return' => 'Supplier return',
                     'inventory_treatment_usage' => 'Treatment room usage',
+                    'inventory_unordered_item' => 'Item not on the order',
                     'dispensary_return_check' => 'Patient return check',
                     default => 'Inventory movement'
                 },
