@@ -423,7 +423,7 @@ const tplLangHasError = (l: 'en' | 'bm') =>
                     </section>
                     <HelpfulInfo
                         class="max-lg:hidden"
-                        about="Letters are printed, signed by hand and given in person. KPOne sends nothing."
+                        about="Letters are printed, signed by hand and given in person. KPJaya sends nothing."
                         :tips="[
                             'Replace gives a new number and voids the old one as replaced. Void needs a reason. Both are kept.',
                             'The issued copy keeps the letterhead and template version as they were.',
@@ -538,7 +538,7 @@ const tplLangHasError = (l: 'en' | 'bm') =>
                 </section>
                 <HelpfulInfo
                     class="lg:hidden"
-                    about="Letters are printed, signed by hand and given in person. KPOne sends nothing."
+                    about="Letters are printed, signed by hand and given in person. KPJaya sends nothing."
                     :tips="[
                         'Replace gives a new number and voids the old one as replaced. Void needs a reason. Both are kept.',
                         'The issued copy keeps the letterhead and template version as they were.',
@@ -915,7 +915,7 @@ const tplLangHasError = (l: 'en' | 'bm') =>
                 </ul>
             </div>
             <HelpfulInfo
-                about="KPOne ships no letter wording. Have the clinic's adviser approve each template before real use."
+                about="KPJaya ships no letter wording. Have the clinic's adviser approve each template before real use."
                 :tips="[
                     'A change is a new template version. Letters already issued keep their own text.',
                     'Retire a template to stop new letters from it.',
@@ -1189,7 +1189,7 @@ const tplLangHasError = (l: 'en' | 'bm') =>
                             id="tpl-fields-help"
                             class="text-xs text-muted-foreground"
                         >
-                            Fields KPOne fills: {{ fields }}.
+                            Fields KPJaya fills: {{ fields }}.
                             <template v-if="detailsAllowed"
                                 >{details} is the paragraph you write for each
                                 letter.</template

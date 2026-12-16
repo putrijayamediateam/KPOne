@@ -26,7 +26,7 @@ import { roundStateLabel, roundStateTone } from '@/lib/rfq';
 import type { RoundState } from '@/lib/rfq';
 import type { InventoryPrefill } from '@/types/inventory-operations';
 
-// STK-48: quote rounds. Pick the items once and one or more suppliers; KPOne makes one RFQ per supplier.
+// STK-48: quote rounds. Pick the items once and one or more suppliers; KPJaya makes one RFQ per supplier.
 type Round = {
     publicId: string;
     status: 'open' | 'converted' | 'cancelled';
@@ -165,8 +165,8 @@ const summary = computed(() => {
     const suppliers = start.suppliers.filter((s) => s.supplier).length;
 
     return suppliers === 1
-        ? 'KPOne will make 1 RFQ.'
-        : `KPOne will make ${suppliers} RFQs, one per supplier, with the same items.`;
+        ? 'KPJaya will make 1 RFQ.'
+        : `KPJaya will make ${suppliers} RFQs, one per supplier, with the same items.`;
 });
 const submitStart = () => {
     errors.value = {};
@@ -299,7 +299,7 @@ const submitStart = () => {
                     data-testid="hub-page-note"
                 >
                     {{
-                        `Ask several suppliers for prices at ${rfqs.branchName}, compare them and make the chosen quote a draft purchase order. KPOne does not send or receive anything.`
+                        `Ask several suppliers for prices at ${rfqs.branchName}, compare them and make the chosen quote a draft purchase order. KPJaya does not send or receive anything.`
                     }}
                 </p>
             </div>

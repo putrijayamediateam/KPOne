@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // HR-10c /hr/discipline: restricted discipline cases (Director, HR Manager). The list carries no allegation or note;
-// those are shown only on the case page, after the view is recorded. KPOne never ends employment or changes an account.
+// those are shown only on the case page, after the view is recorded. KPJaya never ends employment or changes an account.
 import { Head, Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import ConductHero from '@/components/hr/conduct/ConductHero.vue';
@@ -287,13 +287,13 @@ const bandChips = computed(() => [
                     data-test="case-never"
                 >
                     <h2 class="text-[15px] font-semibold">
-                        What KPOne will not do
+                        What KPJaya will not do
                     </h2>
                     <ul
                         class="list-disc space-y-1 pl-5 text-[12.5px] text-muted-foreground"
                     >
                         <li>
-                            Never ends employment or changes a KPOne account.
+                            Never ends employment or changes a KPJaya account.
                         </li>
                         <li>
                             Never shows a case on the staff file, the dashboard

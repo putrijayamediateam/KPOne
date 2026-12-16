@@ -192,12 +192,12 @@ final class CatalogueImportTest extends VisitTestCase
 
         $problems = $this->refusal(fn () => $this->import($catalogue));
 
-        $this->assertContains('catalogue line 2: medicine code IMP-F already exists in KPOne.', $problems);
-        $this->assertContains('catalogue line 2: SKU code IMP-F already exists in KPOne.', $problems);
+        $this->assertContains('catalogue line 2: medicine code IMP-F already exists in KPJaya.', $problems);
+        $this->assertContains('catalogue line 2: SKU code IMP-F already exists in KPJaya.', $problems);
         $this->assertContains('catalogue line 2: barcode 9555000000024 already belongs to another SKU.', $problems);
         $this->assertSame($before, $this->counts());
 
-        // A branch price for a medicine already in KPOne is refused: live prices change in Pricing, not here.
+        // A branch price for a medicine already in KPJaya is refused: live prices change in Pricing, not here.
         $problems = $this->refusal(fn () => $this->import($this->catalogue([$this->row('IMP-G')]), $this->prices(['IMP-F,'.$this->other->code.',2.20'])));
         $this->assertStringContainsString('branch prices line 2: code IMP-F is not in the catalogue file.', $problems[0]);
 
@@ -206,7 +206,7 @@ final class CatalogueImportTest extends VisitTestCase
         DB::table('inventory_items')->where('id', $item->id)->update(['code' => 'IMP-K']);
         DB::table('inventory_skus')->where('inventory_item_id', $item->id)->update(['sku_code' => 'IMP-K-OLD']);
         $problems = $this->refusal(fn () => $this->import($this->catalogue([$this->row('IMP-K')])));
-        $this->assertSame(['catalogue line 2: an inventory item with code IMP-K already exists in KPOne.'], $problems);
+        $this->assertSame(['catalogue line 2: an inventory item with code IMP-K already exists in KPJaya.'], $problems);
         $this->assertSame($before, $this->counts());
     }
 
@@ -349,7 +349,7 @@ final class CatalogueImportTest extends VisitTestCase
         $this->assertSame(1, DB::table('medicine_catalogue_items')->where('code', 'IMP-J')->count());
 
         $this->artisan('inventory:import-catalogue', ['catalogue' => $catalogue, '--actor' => $this->admin->email, '--branch' => $this->branch->code])
-            ->expectsOutputToContain('already exists in KPOne')
+            ->expectsOutputToContain('already exists in KPJaya')
             ->assertExitCode(1);
         $this->assertSame(1, DB::table('medicine_catalogue_items')->where('code', 'IMP-J')->count());
     }

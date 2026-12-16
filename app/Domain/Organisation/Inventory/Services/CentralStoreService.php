@@ -147,8 +147,8 @@ final class CentralStoreService
     }
 
     /**
-     * The in-KPOne reminder: on the request day and the day before, for someone who may send a stock request to the store
-     * from their active branch, while that branch has not sent this week's store request. Nothing is sent outside KPOne.
+     * The in-KPJaya reminder: on the request day and the day before, for someone who may send a stock request to the store
+     * from their active branch, while that branch has not sent this week's store request. Nothing is sent outside KPJaya.
      *
      * @return array{message: string, href: string}|null
      */

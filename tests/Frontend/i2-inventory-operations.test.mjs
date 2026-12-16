@@ -136,7 +136,7 @@ test('stocktake controls require count and review before posting', () => {
     assert.equal(allowed('cancelled', 'start'), false);
 });
 
-test('Inventory Operations uses KPOne controls and server-backed idempotent endpoints', () => {
+test('Inventory Operations uses KPJaya controls and server-backed idempotent endpoints', () => {
     const component = read(
         'resources/js/components/inventory/InventoryOperationsPanel.vue',
     );

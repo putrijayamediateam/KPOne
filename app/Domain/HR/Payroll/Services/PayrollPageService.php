@@ -141,7 +141,7 @@ final class PayrollPageService
             if ($p->{$key}) {
                 $category = in_array($key, ['epf', 'socso'], true) ? $p->{"{$key}_category"} : null;
                 if ($key === 'mtd' && ($d = PayProfileMtd::read($p)) !== null) {
-                    // HR-7d: the MTD details that let KPOne work MTD out (HR-PLAN 18.3); stored encrypted since HR-7e.
+                    // HR-7d: the MTD details that let KPJaya work MTD out (HR-PLAN 18.3); stored encrypted since HR-7e.
                     $category = 'category '.$d['category'].', '.$d['children'].' '.($d['children'] === 1 ? 'child' : 'children')
                         .($d['disabled_self'] ? ', disabled' : '').($d['disabled_spouse'] ? ', disabled spouse' : '');
                 }

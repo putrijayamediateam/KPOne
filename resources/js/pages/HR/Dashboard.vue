@@ -903,7 +903,7 @@ const attention = computed(() => {
                             class="flex min-h-9 items-center justify-between gap-3 border-b border-border/60 text-[13px]"
                         >
                             <span class="text-muted-foreground"
-                                >People paid through KPOne</span
+                                >People paid through KPJaya</span
                             ><span class="text-right font-medium">{{
                                 dashboard.staffCost.people
                             }}</span>
@@ -987,7 +987,7 @@ const attention = computed(() => {
                     <span class="text-xs text-muted-foreground"
                         >One clinic-wide figure. Not split by person or branch.
                         The Director's and HR Manager's own pay and locums are
-                        paid outside KPOne, so they are not in it.</span
+                        paid outside KPJaya, so they are not in it.</span
                     >
                 </section>
 

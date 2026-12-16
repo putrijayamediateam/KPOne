@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // HR-12 export for an outside HR product (HR-PLAN 15.1): a generic CSV of the staff list, approved leave or approved
 // overtime, for the Director or the HR Manager to load into another HR product. One way; nothing comes back into
-// KPOne. Each download is recorded first and no file is kept. Never identity numbers, bank details or documents.
+// KPJaya. Each download is recorded first and no file is kept. Never identity numbers, bank details or documents.
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { MonthField } from '@/components/ui/date-field';
@@ -26,8 +26,8 @@ const { month, busy, failure, monthError, download } = useOutsideExport();
         <div class="mt-4 flex flex-col gap-4">
             <p class="max-w-prose text-sm text-muted-foreground">
                 A CSV file to load into another HR product. It goes one way:
-                nothing comes back into KPOne. Each download is recorded and no
-                file is kept in KPOne. It never holds identity numbers, bank
+                nothing comes back into KPJaya. Each download is recorded and no
+                file is kept in KPJaya. It never holds identity numbers, bank
                 details or documents.
             </p>
             <ErrorState v-if="failure" :message="failure" />

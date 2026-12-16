@@ -279,7 +279,7 @@ const triageZoneTone = (zone: 'red' | 'yellow' | 'green' | null) =>
             <DialogHeader class="gap-3 text-left">
                 <div class="flex items-start gap-3.5">
                     <div
-                        class="grid size-10 shrink-0 place-items-center rounded-xl bg-pink-50 text-pink-700 dark:bg-pink-950/50 dark:text-pink-300"
+                        class="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"
                         aria-hidden="true"
                     >
                         <PhoneCall class="size-5" />
@@ -306,7 +306,7 @@ const triageZoneTone = (zone: 'red' | 'yellow' | 'green' | null) =>
 
             <div
                 v-if="confirmed && !gone"
-                class="rounded-xl border border-border/70 bg-muted/35 px-4 py-3"
+                class="rounded-2xl bg-muted/60 px-4 py-3"
                 data-testid="call-next-candidate"
             >
                 <div class="flex flex-wrap items-center gap-2">
@@ -372,7 +372,7 @@ const triageZoneTone = (zone: 'red' | 'yellow' | 'green' | null) =>
             <p
                 v-if="error"
                 role="alert"
-                class="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+                class="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
             >
                 {{ error }}
             </p>

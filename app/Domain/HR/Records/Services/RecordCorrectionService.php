@@ -22,7 +22,7 @@ final class RecordCorrectionService
 {
     public const KINDS = ['legal_name' => 'Legal name', 'identity' => 'Identity number', 'date_of_birth' => 'Date of birth', 'nationality' => 'Nationality', 'bank' => 'Bank details'];
 
-    public const REASONS = ['wrong' => 'Wrong in KPOne', 'changed' => 'Changed', 'other' => 'Other'];
+    public const REASONS = ['wrong' => 'Wrong in KPJaya', 'changed' => 'Changed', 'other' => 'Other'];
 
     public const REJECT_REASONS = ['not_confirmed' => 'Could not confirm it', 'wrong_value' => 'The new value is wrong', 'other' => 'Other'];
 
