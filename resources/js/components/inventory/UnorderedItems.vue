@@ -9,6 +9,7 @@ import { ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import InventorySearchSelect from '@/components/inventory/InventorySearchSelect.vue';
 import { Button } from '@/components/ui/button';
+import { DateField } from '@/components/ui/date-field';
 import {
     Dialog,
     DialogContent,
@@ -271,11 +272,7 @@ const errors = (f: { errors: object }) =>
                     </label>
                     <label class="grid gap-1.5 text-[13px] font-medium"
                         >Expiry date
-                        <Input
-                            v-model="form.expiry_date"
-                            type="date"
-                            required
-                        />
+                        <DateField v-model="form.expiry_date" required />
                     </label>
                     <InputError
                         :message="
