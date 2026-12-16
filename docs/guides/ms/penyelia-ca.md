@@ -30,7 +30,7 @@ Penyelia CA juga menggunakan langkah dalam [panduan Pembantu Klinik](./ca.md). B
 2. Pada kes itu, pilih “Enter count”, masukkan kuantiti fizikal dan pilih “Save evidence”. Kiraan sifar beza ditutup tanpa pergerakan stok.
 3. Jika ada beza, orang lain mesti memilih “Independent recount” dan merekod kiraan semula. Perbezaan memerlukan tiga orang berbeza: pengira pertama, pengira semula dan pelulus yang memilih “Approve and post”. Pelulus tidak boleh menjadi pencadang, pengira atau pengira semula.
 4. Untuk stok yang perlu dihapus kira, buka “Write-off (governed)”, pilih item dan “Propose write-off”. Masukkan kuantiti, “Controlled reason” dan “Disposal document or log reference”, kemudian “Save evidence”.
-5. Untuk write-off, pencadang dan pelulus yang memilih “Approve and post” mesti orang berbeza. Rujukan pelupusan direkodkan sahaja; KPOne tidak mengesahkan pelupusan fizikal.
+5. Untuk write-off, pencadang dan pelulus yang memilih “Approve and post” mesti orang berbeza. Rujukan pelupusan direkodkan sahaja; KPJaya tidak mengesahkan pelupusan fizikal.
 
 ## Letak tahanan batch
 
@@ -115,7 +115,7 @@ Cadangan ejen (contohnya tambah stok atau amaran luput) diputuskan di “Clinic 
 2. Masukkan “Quantity”, pilih “Reason”, tambah “Supplier return authorisation (optional)” jika ada, dan pilih “Send for approval”.
 3. Finance Officer atau Director yang bukan peminta memilih “Approve” atau “Reject” (dengan sebab).
 4. Selepas diluluskan, pilih “Dispatch to supplier” dan masukkan “Return delivery note or courier reference”. Stok keluar dari cawangan pada langkah ini.
-5. Finance Officer atau Director memilih “Record credit note” dan memasukkan rujukan nota kredit (amaun RM pilihan). Ini rujukan sahaja; KPOne tidak merekod bayaran.
+5. Finance Officer atau Director memilih “Record credit note” dan memasukkan rujukan nota kredit (amaun RM pilihan). Ini rujukan sahaja; KPJaya tidak merekod bayaran.
 6. Peminta boleh memilih “Cancel” sebelum barang dihantar. Selepas dihantar, pulangan tidak boleh dibatalkan.
 
 ## Penggunaan bilik rawatan: terbalikkan entri orang lain
@@ -128,7 +128,7 @@ Cadangan ejen (contohnya tambah stok atau amaran luput) diputuskan di “Clinic 
 
 1. Buka “Clinic management” > “Inventory & services” > “Medicine Catalogue”.
 2. Pada baris ubat, buka menu “…” dan pilih “Drug groups”. Masukkan satu kumpulan ubat setiap baris (maksimum 10, contohnya Penicillins atau NSAIDs) dan pilih “Save”. Amaran alahan di farmasi turut menyemak kumpulan ini.
-3. Kumpulan ubat perlu disemak dengan rujukan yang boleh dipercayai; KPOne tidak menentukannya. Jangan keliru dengan medan “Group” dalam dialog “Edit medicine”.
+3. Kumpulan ubat perlu disemak dengan rujukan yang boleh dipercayai; KPJaya tidak menentukannya. Jangan keliru dengan medan “Group” dalam dialog “Edit medicine”.
 4. Untuk ubat terkawal, buka menu “…”, pilih “Mark controlled”, kemudian “Mark”. Label (termasuk cetakan semula) akan mencetak “Ubat Terkawal/Controlled Medicine” di bawah sempadan label. Untuk membuang tanda, pilih “Unmark controlled” dan “Remove mark”.
 
 5. Untuk nama jenama atau ejaan lain yang biasa, buka menu “…” dan pilih “Other names”. Masukkan satu nama setiap baris (maksimum 10). Amaran alahan di farmasi turut menyemak nama ini. Nama lain tidak dicetak pada label dan tidak mengubah nama ubat.
@@ -169,7 +169,7 @@ Gunakan halaman ini untuk meminta stok; orang lain menukarnya kepada draf pesana
 
 ## Invois pembekal (“Supplier invoices”)
 
-1. Pada “Inventory” > “Orders and suppliers”, buka “Supplier invoices”. Halaman ini membandingkan setiap baris invois dengan apa yang diterima dan kosnya. KPOne tidak membuat sebarang pembayaran: invois yang “matched” atau “accepted” sedia dibayar di luar KPOne.
+1. Pada “Inventory” > “Orders and suppliers”, buka “Supplier invoices”. Halaman ini membandingkan setiap baris invois dengan apa yang diterima dan kosnya. KPJaya tidak membuat sebarang pembayaran: invois yang “matched” atau “accepted” sedia dibayar di luar KPJaya.
 2. Pada “Record an invoice”, pilih “Purchase order (required)” (hanya pesanan yang telah menerima stok dan menunggu invois), isi “Invoice number (required)”, “Invoice date (required)” dan “Invoice total, RM (optional)”. Untuk setiap baris, isi “Invoiced quantity” dan “Line total, RM” seperti pada invois; masukkan 0 untuk baris yang tiada pada invois. Pilih “Record invoice”.
 3. Jika semua sepadan, invois muncul di “Matched”. Jika ada beza, ia menunggu di “Waiting for approval” untuk Finance Officer yang bukan orang yang merekodnya. Director boleh melihat senarai ini tetapi tidak membuat keputusan. Tab lain: “Accepted” dan “Rejected”.
 4. Amaun hanya dipaparkan kepada Director atau Finance Officer.

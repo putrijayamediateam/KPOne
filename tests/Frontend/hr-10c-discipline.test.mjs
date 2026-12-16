@@ -49,7 +49,10 @@ test('the list shows no allegation or note text, only names, dates and status', 
 test('the outcome closes the case through a destructive confirm; warnings need a letter', () => {
     const page = template('case');
     assert.match(page, /title="Record the outcome\?"[\s\S]{0,400}destructive/);
-    assert.match(page, /KPOne does not end employment or change the account\./);
+    assert.match(
+        page,
+        /KPJaya does not end employment or change the account\./,
+    );
     assert.match(page, /v-if="chosen\?\.needsLetter"/);
     assert.match(
         script('case'),

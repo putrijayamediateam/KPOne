@@ -35,7 +35,7 @@ test('settings send the expected version, a cap and the clinic price, and ship n
     assert.match(source, /`\/hr\/messages\/channels\/\$\{s\.channel\}`/);
     assert.match(source, /expected_version: s\.version/);
     assert.match(source, /monthly_cap:/);
-    assert.match(template, /KPOne ships no number/);
+    assert.match(template, /KPJaya ships no number/);
     assert.match(template, /placeholder="Not set"/);
     assert.match(template, /:disabled="!s\.connected"/);
     // Nothing is saved ahead for a channel that is not connected, and Save is the primary button only with changes.

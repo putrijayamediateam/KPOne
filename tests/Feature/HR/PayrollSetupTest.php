@@ -18,7 +18,7 @@ use Tests\Feature\Visit\VisitTestCase;
 
 /**
  * HR-7a payroll setup (TEAM.md decision 43; HR-PLAN 14.2 to 14.5). Every figure here is synthetic and written by hand;
- * KPOne ships no statutory number. The clock is frozen in Kuala Lumpur so dates are branch-local.
+ * KPJaya ships no statutory number. The clock is frozen in Kuala Lumpur so dates are branch-local.
  */
 class PayrollSetupTest extends VisitTestCase
 {
@@ -205,8 +205,8 @@ class PayrollSetupTest extends VisitTestCase
         $this->profile($hr, $caWorker, [...$this->pay($group), 'items' => [['item_type_id' => $deduction, 'amount' => '10.00']]])
             ->assertSessionHasErrors(['items.0.item_type_id' => 'Choose an earnings pay item type that is in use.']);
         // Nobody enters their own profile, and only a Director enters a Director's.
-        // Managers' own pay stays outside KPOne in v1 (option (a)); nobody enters their own profile.
-        $managers = "Managers' own pay (the Director and the HR Manager) stays outside KPOne in this version.";
+        // Managers' own pay stays outside KPJaya in v1 (option (a)); nobody enters their own profile.
+        $managers = "Managers' own pay (the Director and the HR Manager) stays outside KPJaya in this version.";
         $this->profile($director, $hrWorker, $this->pay($group))->assertSessionHasErrors(['worker_id' => $managers]);
         $this->profile($director2, $directorWorker, $this->pay($group))->assertSessionHasErrors(['worker_id' => $managers]);
         $this->profile($hr, $hrWorker, $this->pay($group))->assertSessionHasErrors(['worker_id' => $managers]);
@@ -299,7 +299,7 @@ class PayrollSetupTest extends VisitTestCase
         $this->selectBranch($director);
         $this->post(route('hr.records.locums.store'), ['display_name' => 'Synthetic Locum', 'phone' => '+60123456780', 'idempotency_key' => (string) Str::uuid()])->assertSessionHasNoErrors();
         $locum = Worker::query()->where('kind', 'locum')->firstOrFail();
-        $this->profile($director, $locum, $this->pay($group))->assertSessionHasErrors(['worker_id' => 'Locums are paid outside KPOne in this version.']);
+        $this->profile($director, $locum, $this->pay($group))->assertSessionHasErrors(['worker_id' => 'Locums are paid outside KPJaya in this version.']);
 
         $org = new Organisation;
         $org->forceFill(['code' => 'HR_OTHER_'.Str::upper(Str::random(6)), 'name' => 'Synthetic Other Organisation', 'is_active' => true])->save();

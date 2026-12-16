@@ -976,7 +976,7 @@ const unusedSuggestions = computed(() => {
                                     Licence types
                                 </h2>
                                 <p class="text-sm text-muted-foreground">
-                                    KPOne ships no licence list. Add the ones
+                                    KPJaya ships no licence list. Add the ones
                                     your clinic holds.
                                 </p>
                             </div>
@@ -1579,7 +1579,7 @@ const unusedSuggestions = computed(() => {
                             : 'Add a licence type'
                     }}</SheetTitle>
                     <SheetDescription
-                        >Warning days are a reminder inside KPOne only.
+                        >Warning days are a reminder inside KPJaya only.
                         Suggestion:
                         {{ compliance.options.suggestedWarnDays }}
                         days.</SheetDescription

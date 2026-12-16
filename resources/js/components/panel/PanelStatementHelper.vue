@@ -115,7 +115,7 @@ const nearParts = (row: StatementRow) =>
     row.nearReason === 'lookalike'
         ? lookalikeParts(row.statementInvoice ?? '')
         : [{ text: row.statementInvoice ?? '', mark: false }];
-// Daniel's note: say only the letters this row has, e.g. "The statement has the letter O where KPOne has 0."
+// Daniel's note: say only the letters this row has, e.g. "The statement has the letter O where KPJaya has 0."
 const nearReasonText = (row: StatementRow) => {
     if (row.nearReason !== 'lookalike') {
         return FORMAT_REASON;
@@ -133,12 +133,12 @@ const nearReasonText = (row: StatementRow) => {
             ? items.join('')
             : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 
-    return `The statement has the letter${letters.length === 1 ? '' : 's'} ${list(letters)} where KPOne has ${list(letters.map((letter) => LOOKALIKE_DIGITS[letter]))}.`;
+    return `The statement has the letter${letters.length === 1 ? '' : 's'} ${list(letters)} where KPJaya has ${list(letters.map((letter) => LOOKALIKE_DIGITS[letter]))}.`;
 };
 const tickLabel = (row: StatementRow) =>
     `Use row ${row.line}${row.claim ? `, claim ${row.claim.claimNo}` : ''}${
         row.result === 'near_match' && row.claim
-            ? `, near match: statement ${row.statementInvoice ?? row.reference}, KPOne ${row.claim.invoiceNumber}`
+            ? `, near match: statement ${row.statementInvoice ?? row.reference}, KPJaya ${row.claim.invoiceNumber}`
             : ''
     }`;
 
@@ -301,7 +301,7 @@ const useTicked = () =>
         </button>
         <div v-show="open" id="statement-body" class="space-y-3">
             <p class="text-xs text-muted-foreground">
-                Upload the Panel's CSV statement. KPOne suggests matching
+                Upload the Panel's CSV statement. KPJaya suggests matching
                 claims; nothing is recorded until you press Record payment.
             </p>
             <p class="text-xs text-muted-foreground">
@@ -498,7 +498,7 @@ const useTicked = () =>
                                         >
                                     </p>
                                     <p>
-                                        KPOne:
+                                        KPJaya:
                                         <span
                                             class="font-mono text-foreground slashed-zero"
                                             >{{ row.claim.invoiceNumber }}</span
@@ -599,7 +599,7 @@ const useTicked = () =>
                                         <span
                                             class="block font-mono text-xs text-muted-foreground slashed-zero"
                                             data-testid="statement-near-table"
-                                            >KPOne:
+                                            >KPJaya:
                                             {{ row.claim.invoiceNumber }}</span
                                         >
                                         <span

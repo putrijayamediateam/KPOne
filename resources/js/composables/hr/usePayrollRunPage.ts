@@ -151,11 +151,11 @@ export function usePayrollRunPage(props: PayrollRunPageProps) {
         }
 
         if (line.explanation.includes('(worked out:')) {
-            return "The typed figure counts for this run. KPOne's worked-out figure is in brackets for comparison. Check both against LHDN's published schedule.";
+            return "The typed figure counts for this run. KPJaya's worked-out figure is in brackets for comparison. Check both against LHDN's published schedule.";
         }
 
         return line.explanation.startsWith('MTD (PCB) · worked out')
-            ? "Worked out by KPOne. Check it against LHDN's published schedule before real use."
+            ? "Worked out by KPJaya. Check it against LHDN's published schedule before real use."
             : null;
     };
 

@@ -5,6 +5,7 @@ namespace App\Domain\Organisation\Inventory\Services;
 use App\Domain\Audit\AuditRecorder;
 use App\Domain\Organisation\Inventory\Models\StockMovement;
 use App\Domain\Organisation\Models\Branch;
+use App\Domain\Visit\Billing\PanelMedicines\PanelMedicineLimits;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
@@ -15,7 +16,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * STK-44: the medicine sales page (owner decision 26; permission P9, Director and Finance Officer). Read only: nothing is
- * written except one audit row each time the page is opened. Figures are KPOne defaults, not accounting advice
+ * written except one audit row each time the page is opened. Figures are KPJaya defaults, not accounting advice
  * (StockValuationReportService::BANNER).
  *
  * Everything follows the invoice, so a line's sale, quantity and cost stay together:
@@ -72,6 +73,20 @@ final class MedicineSalesReportService
         $below = array_values(array_filter($computed['medicines'], fn (array $m): bool => $m['belowLines'] > 0));
         usort($below, fn (array $a, array $b): int => [$b['shortfallSen'], $a['medicine'], $a['id']] <=> [$a['shortfallSen'], $b['medicine'], $b['id']]);
         $belowPages = max(1, (int) ceil(count($below) / self::PAGE));
+        // PNL-MED-5: medicines whose cost a unit is above a Panel's price limit, on each Panel's list in force at the end of
+        // the month (today for the current month). The clinic loses money on each such Panel claim.
+        $monthEnd = min(CarbonImmutable::parse($filters['month'].'-01', $zone)->endOfMonth()->toDateString(), $now->toDateString());
+        $limits = app(PanelMedicineLimits::class)->onDate($organisationId, array_values(array_filter(array_column($computed['medicines'], 'id'))), $monthEnd);
+        $aboveLimit = [];
+        foreach ($computed['medicines'] as $m) {
+            foreach ($limits[$m['id']] ?? [] as $limit) {
+                if ($m['unitCostSen'] !== null && $m['unitCostSen'] > $limit['limitSen']) {
+                    $aboveLimit[] = ['id' => $m['id'], 'medicine' => $m['medicine'], 'code' => $m['code'], 'unit' => $m['units'][0]['unit'] ?? '',
+                        'panel' => $limit['panel'], 'unitCostSen' => $m['unitCostSen'], 'limitSen' => $limit['limitSen'], 'panelSen' => $m['panelSen']];
+                }
+            }
+        }
+        usort($aboveLimit, fn (array $a, array $b): int => [$b['unitCostSen'] - $b['limitSen'], $a['medicine'], $a['panel']] <=> [$a['unitCostSen'] - $a['limitSen'], $b['medicine'], $b['panel']]);
         $belowPage = min($filters['belowPage'], $belowPages);
 
         abort_if($this->audit->record('inventory.medicine_sales.viewed', null, [
@@ -97,6 +112,8 @@ final class MedicineSalesReportService
                 $this->panelTotals($organisationId, array_values($inScope->all()), $history[count($history) - 1]['month']),
                 $this->panelTotals($organisationId, array_values($inScope->all()), $history[count($history) - 2]['month']),
             ),
+            'aboveLimit' => array_slice($aboveLimit, 0, self::PAGE),
+            'aboveLimitTotal' => count($aboveLimit),
             'below' => ['rows' => array_slice($below, ($belowPage - 1) * self::PAGE, self::PAGE), 'page' => $belowPage, 'lastPage' => $belowPages, 'total' => count($below)],
         ];
     }
@@ -208,7 +225,7 @@ final class MedicineSalesReportService
             $id = (int) $line->medicine_catalogue_item_id;
             $c = $byItem[(int) $line->dispensary_item_id] ?? ['milliSen' => 0, 'uncosted' => 0, 'estimate' => false, 'units' => []];
             $sales = (int) $line->line_total_sen;
-            $med = $medicines[$id] ?? ['id' => $id, 'salesSen' => 0, 'costMilliSen' => 0, 'uncosted' => false, 'estimate' => false, 'units' => [], 'belowLines' => 0, 'shortfallMilliSen' => 0, 'freeLines' => 0, 'packageLines' => 0];
+            $med = $medicines[$id] ?? ['id' => $id, 'salesSen' => 0, 'costMilliSen' => 0, 'uncosted' => false, 'estimate' => false, 'units' => [], 'belowLines' => 0, 'shortfallMilliSen' => 0, 'freeLines' => 0, 'packageLines' => 0, 'selfPaySen' => 0, 'panelSen' => 0];
             $med['salesSen'] += $sales;
             $med['packageLines'] += (bool) ($line->in_package ?? false) ? 1 : 0;
             $med['costMilliSen'] += $c['milliSen'];
@@ -225,6 +242,10 @@ final class MedicineSalesReportService
                 $p['costMilliSen'] += $c['milliSen'];
             }
             $payers[$payer] = $p;
+            // PNL-MED-5: each medicine's own split by who pays.
+            if ($payer !== 'other') {
+                $med[$payer === 'self_pay' ? 'selfPaySen' : 'panelSen'] += $sales;
+            }
             $med['uncosted'] = $med['uncosted'] || $lineUncosted;
             $med['estimate'] = $med['estimate'] || $c['estimate'];
             foreach ($c['units'] as $unit => $qty) {
@@ -264,6 +285,10 @@ final class MedicineSalesReportService
                 'belowLines' => $med['belowLines'],
                 'shortfallSen' => WeightedAverageCostService::sen($med['shortfallMilliSen']),
                 'freeLines' => $med['freeLines'],
+                'selfPaySen' => $med['selfPaySen'],
+                'panelSen' => $med['panelSen'],
+                // PNL-MED-5: our cost a unit, only when the cost is complete and every unit dispensed is the same stock unit.
+                'unitCostSen' => $complete && count($units) === 1 && array_sum($units) > 0 ? (int) round($med['costMilliSen'] / array_sum($units)) : null,
                 'packageLines' => $med['packageLines'],
             ];
             $totals['salesSen'] += $med['salesSen'];
