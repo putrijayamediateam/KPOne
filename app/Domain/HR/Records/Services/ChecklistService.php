@@ -12,9 +12,9 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * HR-4b onboarding and offboarding checklists (HR-PLAN 11.3 rule 11). KPOne ships no items; HR enters them. A period
+ * HR-4b onboarding and offboarding checklists (HR-PLAN 11.3 rule 11). KPJaya ships no items; HR enters them. A period
  * offers the onboarding list from its start and the offboarding list once it has an end date. A tick records who and
- * when. An item about the account ("Create the KPOne account", "Deactivate the KPOne account") records only that HR
+ * when. An item about the account ("Create the KPJaya account", "Deactivate the KPJaya account") records only that HR
  * asked the account administrator; HR never changes an account.
  */
 final class ChecklistService

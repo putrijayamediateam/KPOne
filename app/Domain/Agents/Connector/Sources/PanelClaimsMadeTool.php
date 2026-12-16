@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * `connector.panel_claims_made` (CN-3): Panel claims created in KPOne at a branch, by branch-local creation date (default today):
+ * `connector.panel_claims_made` (CN-3): Panel claims created in KPJaya at a branch, by branch-local creation date (default today):
  * how many, the amount claimed, and per status and Panel. Original claims only (a supplementary claim is a later adjustment).
  */
 final class PanelClaimsMadeTool implements AgentTool

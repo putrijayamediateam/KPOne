@@ -38,7 +38,7 @@ test('the dialog and the tab say how to open and handle a protected file', () =>
         /Many bank portals take only the CSV\. Unzip it before\s+uploading\./,
     );
     assert.doesNotMatch(tab, /Type it again/);
-    assert.match(tab, /KPOne never keeps this password/);
+    assert.match(tab, /KPJaya never keeps this password/);
     assert.match(tab, /send\s+the password by a different way from the file/);
     assert.match(tab, /Download protected file/);
 });

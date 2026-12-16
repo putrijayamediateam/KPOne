@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * HR-3a clinic-entered attendance settings. KPOne ships no number: the form suggests the clinic HR proposal's values
+ * HR-3a clinic-entered attendance settings. KPJaya ships no number: the form suggests the clinic HR proposal's values
  * but nothing counts until a manager saves a version. A version applies from its date (never earlier than today), so a
  * change never rewrites flags already shown for past days.
  */

@@ -10,7 +10,7 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('panel_claims_made')]
-#[Description('Panel claims created in KPOne in a period (default today), per branch, status and Panel, with amounts in sen. Read-only.')]
+#[Description('Panel claims created in KPJaya in a period (default today), per branch, status and Panel, with amounts in sen. Read-only.')]
 #[IsReadOnly]
 final class PanelClaimsMadeMcpTool extends QueryMcpTool
 {

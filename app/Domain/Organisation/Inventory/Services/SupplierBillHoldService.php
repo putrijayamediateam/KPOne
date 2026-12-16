@@ -18,7 +18,7 @@ use stdClass;
  * STK-64 (owner, 11 Dec 2026, inventory prototype review answer 8): "Hold the bill" while a claim with the supplier is
  * open. A held bill leaves the unpaid and overdue lists and cannot be marked paid until it is released. The record sits
  * beside the bill and is kept, released or not. Same permission as Paid in Bukku (the Finance Officer only); no new
- * permission. KPOne sends nothing to the supplier.
+ * permission. KPJaya sends nothing to the supplier.
  */
 final class SupplierBillHoldService
 {

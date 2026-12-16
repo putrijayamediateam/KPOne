@@ -35,7 +35,7 @@ const branches = ['Cheras', 'Sungai Besi', 'Puchong'];
             </g>
         </svg>
 
-        <!-- The brand side: logo, headline, what KPOne covers and the branches. Wide screens only. -->
+        <!-- The brand side: logo, headline, what KPJaya covers and the branches. Wide screens only. -->
         <div
             class="relative hidden max-w-lg flex-col justify-center self-center justify-self-end text-white lg:flex"
         >
