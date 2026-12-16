@@ -212,7 +212,7 @@ class PayrollController extends Controller
 
     public function decideMtdSchedule(Request $request, MtdScheduleService $schedules, string $schedule, string $decision): RedirectResponse
     {
-        return $this->run($request, 'tables', $decision === 'check' ? 'MTD schedule checked. KPOne works out MTD with it for its year.' : 'MTD schedule rejected.',
+        return $this->run($request, 'tables', $decision === 'check' ? 'MTD schedule checked. KPJaya works out MTD with it for its year.' : 'MTD schedule rejected.',
             fn () => $schedules->decide($request->user(), $schedule, $decision, $request->only(['reason', 'expected_lock_version', 'idempotency_key'])));
     }
 

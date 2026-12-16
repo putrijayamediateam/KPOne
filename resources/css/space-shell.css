@@ -1,6 +1,6 @@
 /*
  * DS-0 (department spaces): the design tokens of the new shell. Everything here is scoped to `.space-shell`, the one class the
- * spaces layout puts on its root, so no existing screen changes. Look: calm, Apple-like, one cobalt accent. KPOne pink is the
+ * spaces layout puts on its root, so no existing screen changes. Look: calm, Apple-like, one cobalt accent. KPJaya pink is the
  * logo mark only. Values start from Daniel's sketch (https://claude.ai/artifact/6SGv7ub1FTF2gDgfB6SY39) with the few that missed
  * 4.5:1 text contrast adjusted (muted text on the sidebar grey, cobalt on its tint, and text on the dark-mode accent button).
  * tests/Frontend/ds-0-space-tokens.test.mjs pins every pairing below.

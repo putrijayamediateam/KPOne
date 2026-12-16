@@ -9,7 +9,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * HR-14 page props for /hr/messages: "My messages" (every human staff member: which channels KPOne may use for their
+ * HR-14 page props for /hr/messages: "My messages" (every human staff member: which channels KPJaya may use for their
  * own leave, roster, payslip and claims), "Settings" (Director, HR Manager: each channel's switch, price per message,
  * monthly cap and this month's count and cost) and "Sent" (Director, HR Manager: one row per message with the
  * template, channel, recipient, status and time; never the text). Read only.

@@ -220,7 +220,7 @@ final class StockJournalSummaryService
         abort_if($this->audit->record('inventory.valuation.journal_exported', null, ['scope' => $s['scope'] === 'all' ? 'all' : 'branch',
             'branch_id' => $s['scope'] === 'all' ? null : (int) $s['scope'], 'month' => $s['month'], 'rows' => count($rows)], $actor, $active) === null, 503, 'The download could not be recorded, so it was not sent.');
 
-        return ['filename' => 'kpone-stock-journal-'.$s['month'].($s['toDate'] ? '-to-date' : '').'-'.($s['scope'] === 'all' ? 'all-branches' : 'branch-'.$s['scope']).'.csv', 'csv' => $csv];
+        return ['filename' => 'kpjaya-stock-journal-'.$s['month'].($s['toDate'] ? '-to-date' : '').'-'.($s['scope'] === 'all' ? 'all-branches' : 'branch-'.$s['scope']).'.csv', 'csv' => $csv];
     }
 
     /**

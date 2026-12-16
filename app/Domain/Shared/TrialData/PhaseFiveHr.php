@@ -43,7 +43,7 @@ use RuntimeException;
 /**
  * TRIAL-DATA phase 5: Human Capital, through the HR services. With one Director and one HR Manager the HR Manager enters,
  * prepares and sends, and the Director approves, checks, confirms and locks; nobody acts on the Director's own file,
- * and the Director's and HR Manager's own pay stays outside KPOne. Payroll uses FICTIONAL statutory tables with
+ * and the Director's and HR Manager's own pay stays outside KPJaya. Payroll uses FICTIONAL statutory tables with
  * obviously round numbers (owner decision, 21 Nov 2026). Each step runs in one transaction and is skipped when its
  * own result already exists, so a rerun adds nothing.
  */
@@ -54,7 +54,7 @@ final class PhaseFiveHr
     /** Every statutory table carries this in its name and notes (owner decision). */
     public const FICTIONAL = 'FICTIONAL — NOT OFFICIAL RATES — TRIAL ONLY';
 
-    /** Branch roles paid through KPOne payroll in the trial (plus the Finance Officer). */
+    /** Branch roles paid through KPJaya payroll in the trial (plus the Finance Officer). */
     public const PAYROLL_ROLES = ['doctor1', 'doctor2', 'ca1', 'ca2', 'supervisor1', 'supervisor2'];
 
     /** Fictional, obviously round statutory tables: scheme => [category, employee %, employer %]. */
@@ -152,7 +152,7 @@ final class PhaseFiveHr
 
     // --- leave and roster ------------------------------------------------------------------------------------------
 
-    /** KPOne's default leave types and entitlements, working days and two holidays, a grant, and four requests. */
+    /** KPJaya's default leave types and entitlements, working days and two holidays, a grant, and four requests. */
     private function leave(): void
     {
         if (DB::table('hr_leave_requests')->where('organisation_id', $this->org())->exists()) {

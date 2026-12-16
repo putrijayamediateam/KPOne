@@ -245,7 +245,7 @@ const pending = 'Rate missing';
             class="text-sm text-muted-foreground"
             data-test="locum-statement-payment"
         >
-            Paid outside KPOne on {{ statement.payment.paidOnLabel
+            Paid outside KPJaya on {{ statement.payment.paidOnLabel
             }}<template v-if="statement.payment.reference">
                 · reference {{ statement.payment.reference }}</template
             ><template v-if="statement.payment.paidBy">

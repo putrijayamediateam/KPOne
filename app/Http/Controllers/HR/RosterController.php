@@ -24,7 +24,7 @@ class RosterController extends Controller
     public function index(Request $request, RosterPageService $pages): Response
     {
         return Inertia::render('HR/Roster', ['roster' => $pages->page($request->user(), $request->only(['tab', 'branch', 'week', 'view', 'myView', 'month', 'plannerView'])),
-            // HR-5a: your own expiring or expired credentials, in words; inside KPOne only.
+            // HR-5a: your own expiring or expired credentials, in words; inside KPJaya only.
             'credentialReminders' => app(CredentialsPageService::class)->reminders($request->user())]);
     }
 

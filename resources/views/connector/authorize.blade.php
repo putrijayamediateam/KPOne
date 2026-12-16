@@ -8,7 +8,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="referrer" content="same-origin">
-        <title>Connect an app to KPOne</title>
+        <title>Connect an app to KPJaya</title>
         <style>
             :root { color-scheme: light; --bg: #fff; --fg: #0a0a0a; --muted: #52525b; --card: #fff; --border: #d4d4d8; --brand: #be185d; --brand-fg: #fff; }
             html[data-appearance="dark"] { color-scheme: dark; --bg: #0a0a0a; --fg: #fafafa; --muted: #a1a1aa; --card: #18181b; --border: #3f3f46; --brand: #f472b6; --brand-fg: #0a0a0a; }
@@ -36,7 +36,7 @@
     <body>
         <main>
             <div class="card">
-                <h1>Allow {{ $client->name }} to read KPOne totals?</h1>
+                <h1>Allow {{ $client->name }} to read KPJaya totals?</h1>
                 @php($redirectHost = parse_url((string) $request->query('redirect_uri', ''), PHP_URL_HOST))
                 <p>You are signed in as <span class="who">{{ $user->email }}</span>.@if ($redirectHost) It will return to <span class="who">{{ $redirectHost }}</span>.@endif</p>
                 <p class="notice"><strong>Only continue if you just started this connection yourself, in your own app.</strong> If someone sent you this link, choose Cancel.</p>
@@ -50,11 +50,11 @@
                     <li>Clinical notes, diagnoses or anything typed by staff about a person.</li>
                 </ul>
                 @if (collect($scopes ?? [])->contains(fn ($scope) => ($scope->id ?? $scope) === 'mcp:answer'))
-                    <p>It can change one thing in KPOne: save a short text answer to a question you asked in KPOne's Ask panel (only your own, only once). It cannot change anything else. KPOne never sends anything to the app by itself: the app asks, and each question is recorded.</p>
+                    <p>It can change one thing in KPJaya: save a short text answer to a question you asked in KPJaya's Ask panel (only your own, only once). It cannot change anything else. KPJaya never sends anything to the app by itself: the app asks, and each question is recorded.</p>
                 @else
-                    <p>It cannot change anything in KPOne. KPOne never sends anything to the app by itself: the app asks, and each question is recorded.</p>
+                    <p>It cannot change anything in KPJaya. KPJaya never sends anything to the app by itself: the app asks, and each question is recorded.</p>
                 @endif
-                <p>How long: each sign-in lasts about 1 hour and the app renews it by itself while you use it. After 30 days without use it stops. To stop it, use <a href="{{ route('agents.connected-apps') }}" target="_blank" rel="noopener">Connected apps</a> in KPOne, or disconnect KPOne in the app.</p>
+                <p>How long: each sign-in lasts about 1 hour and the app renews it by itself while you use it. After 30 days without use it stops. To stop it, use <a href="{{ route('agents.connected-apps') }}" target="_blank" rel="noopener">Connected apps</a> in KPJaya, or disconnect KPJaya in the app.</p>
                 <div class="actions">
                     <form method="POST" action="{{ route('passport.authorizations.deny') }}">
                         @csrf

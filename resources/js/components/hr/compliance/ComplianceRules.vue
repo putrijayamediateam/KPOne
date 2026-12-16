@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// HR-5b rules (HR-PLAN 12.3 rule 7), shown under Minimum staffing to Director and HR Manager. KPOne ships no number:
+// HR-5b rules (HR-PLAN 12.3 rule 7), shown under Minimum staffing to Director and HR Manager. KPJaya ships no number:
 // the form only suggests values, and nothing counts until a manager saves. Every save is a new version.
 import { router, usePage } from '@inertiajs/vue3';
 import { computed, reactive, watch } from 'vue';
@@ -142,7 +142,7 @@ const saveWork = () => {
             </h2>
             <p class="text-xs text-muted-foreground">
                 Warnings on the planner only; they never stop saving, sending or
-                approving a roster. KPOne ships no number: the form suggests
+                approving a roster. KPJaya ships no number: the form suggests
                 values, and nothing counts until you save. Confirm the limits
                 with your HR adviser.
             </p>

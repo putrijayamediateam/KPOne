@@ -1,6 +1,6 @@
 import { computed, shallowRef } from 'vue';
 
-// Owner, 7 Dec 2026: the back button returns to the KPOne page this tab came from, not a fixed parent.
+// Owner, 7 Dec 2026: the back button returns to the KPJaya page this tab came from, not a fixed parent.
 // The trail lives in memory only, so a new tab, a bookmark or a refresh starts it empty and BackLink falls back to its own parent.
 // title: the page's name, taken from the browser tab just before leaving it, so Back can say where it goes.
 export type TrailEntry = { path: string; url: string; title?: string };

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// HR-3b overtime settings card. The rates are KPOne's defaults (1.5x, 2x, 3x), set at the owner's instruction
+// HR-3b overtime settings card. The rates are KPJaya's defaults (1.5x, 2x, 3x), set at the owner's instruction
 // (HR-DEFAULTS, 2026-11-15); no role is ticked until HR ticks one, and nothing counts until Save.
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -26,7 +26,7 @@ const { errors, form, toggle, save } = useOvertimeSettings(props);
             Overtime
         </h2>
         <p v-if="!card.current" class="text-sm text-muted-foreground">
-            Overtime is not set up yet. The rates below are KPOne defaults and
+            Overtime is not set up yet. The rates below are KPJaya defaults and
             no role is ticked; nothing counts until you save.
         </p>
         <p v-else class="text-sm text-muted-foreground">
@@ -37,7 +37,7 @@ const { errors, form, toggle, save } = useOvertimeSettings(props);
             class="text-xs text-muted-foreground"
             data-test="overtime-defaults-label"
         >
-            Rates 1.5x, 2x and 3x: set by KPOne defaults at the owner's
+            Rates 1.5x, 2x and 3x: set by KPJaya defaults at the owner's
             instruction; not professional advice. Check against current law
             before real pay.
         </p>

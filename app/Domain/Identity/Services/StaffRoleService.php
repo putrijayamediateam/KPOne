@@ -27,13 +27,13 @@ class StaffRoleService
 
         if ($roles === []) {
             throw ValidationException::withMessages([
-                'roles' => 'At least one KPOne role is required.',
+                'roles' => 'At least one KPJaya role is required.',
             ]);
         }
 
         if (array_diff($roles, array_keys(PermissionCatalogue::roles())) !== []) {
             throw ValidationException::withMessages([
-                'roles' => 'One or more selected roles are not in the KPOne role catalogue.',
+                'roles' => 'One or more selected roles are not in the KPJaya role catalogue.',
             ]);
         }
 

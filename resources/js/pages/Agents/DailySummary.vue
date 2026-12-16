@@ -453,8 +453,8 @@ const RIZAL_SHOWN = 5;
                 >
                     AI agents read the clinic's totals and write this page; they
                     change nothing and send no messages. You see only the parts
-                    your role can already see elsewhere in KPOne. Built at 07:00
-                    and updated at 14:00.
+                    your role can already see elsewhere in KPJaya. Built at
+                    07:00 and updated at 14:00.
                 </p>
 
                 <section

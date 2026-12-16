@@ -19,7 +19,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * HR-10a letters (HR-PLAN 20.3). HR enters templates (EN and BM, versioned; KPOne ships none) and issues a letter to a
+ * HR-10a letters (HR-PLAN 20.3). HR enters templates (EN and BM, versioned; KPJaya ships none) and issues a letter to a
  * staff file: the placeholders are filled from the file, and an encrypted snapshot (the filled text, the letterhead
  * text and logo, the template version) is stored under HRL/{year}/{6-digit} from a locked yearly counter. A letter is
  * never edited: a correction replaces it (the old one becomes void, "replaced"), and a void keeps it with its reason.

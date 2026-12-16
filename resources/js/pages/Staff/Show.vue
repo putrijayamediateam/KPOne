@@ -44,7 +44,7 @@ const emailParts = computed(() => {
               domain: props.staff.email.slice(at + 1),
           };
 });
-// DD-43: the shared KPOne formats ("1 Jan 2026", "1 Jan 2026, 9:16 AM").
+// DD-43: the shared KPJaya formats ("1 Jan 2026", "1 Jan 2026, 9:16 AM").
 const date = (value: string | null) =>
     value
         ? value.includes('T')
@@ -303,7 +303,7 @@ const setPrimary = (assignmentId: number) => {
                 >
                     <p class="text-[13px] text-muted-foreground">
                         Past, current and future access. The primary branch is
-                        the one KPOne opens first.
+                        the one KPJaya opens first.
                     </p>
                     <InputError class="mt-2" :message="primaryError" />
                     <ul class="mt-3 flex flex-col gap-2">
