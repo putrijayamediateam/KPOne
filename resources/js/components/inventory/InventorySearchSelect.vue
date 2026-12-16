@@ -28,7 +28,11 @@ const props = withDefaults(
     }>(),
     { context: 'references', sku: '', disabled: false, showLabel: true },
 );
-const emit = defineEmits<{ 'update:modelValue': [value: string | number] }>();
+const emit = defineEmits<{
+    'update:modelValue': [value: string | number];
+    // The whole chosen row, for a page that needs more than its id (for example its stock unit).
+    picked: [option: OperationalSelectOption & { stockUnit?: string }];
+}>();
 const PICKER_LIMIT = 25;
 const DEBOUNCE_MS = 300;
 const uid = Math.random().toString(36).slice(2, 9);
@@ -162,6 +166,7 @@ const pick = (option: OperationalSelectOption | undefined) => {
 
     selected.value = option;
     emit('update:modelValue', option.value);
+    emit('picked', option);
     close();
 };
 const move = (step: number) => {

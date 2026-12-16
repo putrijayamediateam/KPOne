@@ -2,6 +2,7 @@ export type InventoryPickerOption = {
     value: string | number;
     label: string;
     disabled?: boolean;
+    stockUnit?: string;
 };
 export type InventoryPickerRow = Record<
     string,
@@ -57,6 +58,9 @@ export function inventoryPickerOptions(
         disabled:
             row.held === true ||
             (kind === 'suppliers' && row.isActive === false),
+        ...(typeof row.stockUnit === 'string'
+            ? { stockUnit: row.stockUnit }
+            : {}),
     }));
 }
 export function mergeInventoryPickerOptions(

@@ -54,6 +54,7 @@ export type UnorderedItemsData = {
     items: UnorderedItem[];
 };
 
+const stockUnit = ref('');
 const props = defineProps<{ data: UnorderedItemsData }>();
 
 const reasonLabels: Record<string, string> = {
@@ -251,10 +252,11 @@ const errors = (f: { errors: object }) =>
                         kind="skus"
                         context="operations"
                         :expected-branch-id="data.expectedBranchId"
+                        @picked="stockUnit = $event.stockUnit ?? ''"
                     />
                     <InputError :message="errors(form).sku_public_id" />
                     <label class="grid gap-1.5 text-[13px] font-medium"
-                        >Quantity (stock unit)
+                        >Quantity{{ stockUnit ? ` (${stockUnit})` : '' }}
                         <Input
                             v-model="form.quantity"
                             inputmode="decimal"
