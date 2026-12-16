@@ -408,7 +408,7 @@ onUnmounted(stop);
                                                 'bm',
                                             ] as const"
                                             :key="lang"
-                                            class="rounded-full px-2 py-0.5 text-[11.5px] font-medium"
+                                            class="rounded-full px-2 py-0.5 text-xs font-medium"
                                             :class="
                                                 item.languages?.[lang].complete
                                                     ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
@@ -773,7 +773,7 @@ onUnmounted(stop);
                                 ><span class="flex justify-between gap-2"
                                     >{{ label(key)
                                     }}<span
-                                        class="text-[11.5px] text-muted-foreground tabular-nums"
+                                        class="text-xs text-muted-foreground tabular-nums"
                                         >{{
                                             String(form.content[key] ?? '')
                                                 .length

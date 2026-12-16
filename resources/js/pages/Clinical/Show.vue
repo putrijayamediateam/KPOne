@@ -631,6 +631,16 @@ const addPackageToPlan = (card: ClinicalPackageSuggestion): string | null => {
           })
         : 'Open Medicines and services first.';
 };
+// PKG-5: Iris's package picks join the rule-based ones in the same strip, each once; dismissing Iris removes them.
+const packageSuggestions = computed(() => [
+    ...props.clinical.packageSuggestions,
+    ...(irisSuggestions.value?.packages ?? []).filter(
+        (card) =>
+            !props.clinical.packageSuggestions.some(
+                (rule) => rule.publicId === card.publicId,
+            ),
+    ),
+]);
 const packagesInPlan = computed(() => [
     ...new Set(
         [
@@ -1295,7 +1305,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                 </div>
             </div>
             <p
-                class="text-[11.5px] text-muted-foreground"
+                class="text-xs text-muted-foreground"
                 data-testid="consultation-meta-line"
             >
                 {{ clinical.visit.visitNumber }} ·
@@ -1564,7 +1574,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                             </div>
                         </div>
                         <p
-                            class="text-[11.5px] text-muted-foreground"
+                            class="text-xs text-muted-foreground"
                             data-testid="vitals-save-hint"
                         >
                             Vitals save with the clinical record.
@@ -1935,7 +1945,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                     @click="step.go()"
                                 >
                                     <span
-                                        class="grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-semibold"
+                                        class="grid size-5 shrink-0 place-items-center rounded-full text-xs font-semibold"
                                         :class="
                                             step.done
                                                 ? 'bg-success text-white'
@@ -2264,7 +2274,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                             </p>
                                         </div>
                                         <p
-                                            class="px-4 pb-2 text-right text-[11px] text-muted-foreground tabular-nums"
+                                            class="px-4 pb-2 text-right text-xs text-muted-foreground tabular-nums"
                                         >
                                             {{
                                                 form.clinical_note.length.toLocaleString()
@@ -2484,7 +2494,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                             class="mt-4"
                         >
                             <PackageSuggestionsStrip
-                                :suggestions="clinical.packageSuggestions"
+                                :suggestions="packageSuggestions"
                                 :visit-number="clinical.visit.visitNumber"
                                 :in-plan="packagesInPlan"
                                 :add="addPackageToPlan"
@@ -3022,7 +3032,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
     font-size: 12.5px;
 }
 .consultation-workspace :deep(.text-xs) {
-    font-size: 11.5px;
+    font-size: 12px;
 }
 .consultation-workspace :deep(h2),
 .consultation-workspace :deep(h3) {

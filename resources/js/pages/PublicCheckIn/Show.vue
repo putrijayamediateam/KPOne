@@ -753,7 +753,7 @@ onBeforeUnmount(() => {
                             :aria-label="`Masa sesi berbaki ${formatCountdown(sessionSecondsLeft)}`"
                             ><Clock3 class="size-4" aria-hidden="true" /><span
                                 class="grid leading-tight"
-                                ><span class="text-[10px]">Masa berbaki</span
+                                ><span class="text-xs">Masa berbaki</span
                                 ><span
                                     class="text-sm font-bold tabular-nums"
                                     :class="

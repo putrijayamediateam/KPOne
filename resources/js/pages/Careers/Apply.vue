@@ -272,7 +272,7 @@ const field =
                     :aria-current="step === index + 1 ? 'step' : undefined"
                 >
                     <span
-                        class="flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums"
+                        class="flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums"
                         :class="
                             step > index + 1
                                 ? 'bg-success/15 text-success'

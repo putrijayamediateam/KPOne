@@ -401,7 +401,7 @@ const totals = computed(() => {
                         <span
                             v-for="badge in item.badges"
                             :key="badge.text"
-                            class="rounded-full px-1.5 py-px text-[11px] font-medium tabular-nums"
+                            class="rounded-full px-1.5 py-px text-xs font-medium tabular-nums"
                             :class="badgeClass[badge.tone]"
                             >{{ badge.text }}</span
                         >

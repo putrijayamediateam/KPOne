@@ -457,7 +457,7 @@ const countCards = computed(() => [
                                     </button>
                                     <span
                                         v-if="row.packageLines > 0"
-                                        class="ml-1.5 rounded-full bg-primary/10 px-2 py-px text-[11.5px] font-medium text-primary"
+                                        class="ml-1.5 rounded-full bg-primary/10 px-2 py-px text-xs font-medium text-primary"
                                         data-testid="sales-package-pill"
                                         >Package</span
                                     >

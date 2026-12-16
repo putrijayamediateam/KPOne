@@ -141,7 +141,7 @@ watch(
                         </p>
                         <p
                             v-if="rowFor(current)?.currentName"
-                            class="mt-1 text-[11.5px] text-white/85"
+                            class="mt-1 text-xs text-white/85"
                         >
                             Replaces “{{ rowFor(current)?.currentName }}”
                         </p>
@@ -181,7 +181,7 @@ watch(
                             </span>
                             <span
                                 v-if="row.suggested"
-                                class="rounded-full bg-primary/10 px-2 py-px text-[11.5px] font-medium text-primary"
+                                class="rounded-full bg-primary/10 px-2 py-px text-xs font-medium text-primary"
                                 >On the order</span
                             >
                         </label>

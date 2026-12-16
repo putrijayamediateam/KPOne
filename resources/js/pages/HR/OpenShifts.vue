@@ -323,7 +323,7 @@ const nextShift = computed(() => props.openShifts.open[0] ?? null);
                             ><span class="text-xl font-bold">{{
                                 whenParts(s.when)?.day
                             }}</span
-                            ><span class="text-[10.5px] font-semibold">{{
+                            ><span class="text-xs font-semibold">{{
                                 whenParts(s.when)?.weekday
                             }}</span></span
                         >
@@ -378,7 +378,7 @@ const nextShift = computed(() => props.openShifts.open[0] ?? null);
                             ><span class="text-xl font-bold">{{
                                 whenParts(m.when)?.day
                             }}</span
-                            ><span class="text-[10.5px] font-semibold">{{
+                            ><span class="text-xs font-semibold">{{
                                 whenParts(m.when)?.weekday
                             }}</span></span
                         >
@@ -463,7 +463,7 @@ const nextShift = computed(() => props.openShifts.open[0] ?? null);
                                 <span class="text-xl font-bold">{{
                                     whenParts(s.when)?.day
                                 }}</span>
-                                <span class="text-[10.5px] font-semibold">{{
+                                <span class="text-xs font-semibold">{{
                                     whenParts(s.when)?.weekday
                                 }}</span>
                             </span>
@@ -572,7 +572,7 @@ const nextShift = computed(() => props.openShifts.open[0] ?? null);
                             />
                         </div>
                         <div
-                            class="mt-1 flex justify-between text-[10.5px] text-muted-foreground"
+                            class="mt-1 flex justify-between text-xs text-muted-foreground"
                         >
                             <span v-for="(h, i) in BAR_HOURS" :key="i">{{
                                 h
@@ -761,7 +761,7 @@ const nextShift = computed(() => props.openShifts.open[0] ?? null);
                             <span class="text-xl font-bold tabular-nums">{{
                                 preview.tile.day
                             }}</span>
-                            <span class="text-[11px]">{{
+                            <span class="text-xs">{{
                                 preview.tile.weekday
                             }}</span>
                         </div>
@@ -776,7 +776,7 @@ const nextShift = computed(() => props.openShifts.open[0] ?? null);
                                 <span
                                     v-for="c in preview.chips"
                                     :key="c"
-                                    class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                    class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
                                     >{{ c }}</span
                                 >
                             </p>

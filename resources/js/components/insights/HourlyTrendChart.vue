@@ -47,7 +47,7 @@ const height = (value: number, max: number) =>
             </div>
         </div>
         <div
-            class="mt-2 grid grid-cols-5 text-[10px] text-muted-foreground"
+            class="mt-2 grid grid-cols-5 text-xs text-muted-foreground"
             aria-hidden="true"
         >
             <span>12 AM</span><span class="text-center">6 AM</span
