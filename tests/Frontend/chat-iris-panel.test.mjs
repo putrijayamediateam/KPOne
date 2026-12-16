@@ -64,7 +64,7 @@ test('the panel is named Iris with the AI chip and the intro line, and never ren
         panel(),
         /<Badge v-if="view === 'chat'" variant="outline"\s*>AI<\/Badge\s*>/,
     );
-    assert.match(lib(), /Iris is an AI\. Answers come from KPOne's reports\./);
+    assert.match(lib(), /Iris is an AI\. Answers come from KPJaya's reports\./);
 
     for (const source of [panel(), message()]) {
         assert.doesNotMatch(source, /v-html/);

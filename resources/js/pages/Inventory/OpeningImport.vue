@@ -35,7 +35,7 @@ const props = defineProps<{
     };
 }>();
 
-// The file stays in this browser tab: it is checked, then sent again to record. KPOne never stores it.
+// The file stays in this browser tab: it is checked, then sent again to record. KPJaya never stores it.
 const file = ref<File | null>(null);
 const checking = ref(false);
 const recording = ref(false);

@@ -100,7 +100,7 @@ test('Pay: a table from 1024 px and cards below, outline actions, and every writ
     const page = template('page');
     assert.match(page, /max-lg:hidden/);
     assert.match(page, /lg:hidden/);
-    assert.match(page, /KPOne pays nothing\./);
+    assert.match(page, /KPJaya pays nothing\./);
     assert.match(page, /Not linked to daily cash closing\./);
     assert.match(page, /On screen only: there is no download\./);
     const s = script('page');

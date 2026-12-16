@@ -20,7 +20,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * HR-10c discipline (HR-PLAN 20.5). A restricted case per staff file: the allegation (encrypted, never changed), then a
  * timeline of notes, linked show-cause letters (HR-10a), the staff member's reply as HR recorded it and files, and one
- * outcome that closes the case. KPOne never ends employment or changes an account: "refer to the Director for
+ * outcome that closes the case. KPJaya never ends employment or changes an account: "refer to the Director for
  * termination" is only a recorded outcome. Nobody handles their own case; a Director's or an HR Manager's case only a
  * Director. Every view and file open is audited before anything is shown. Text and files are encrypted and never audited.
  */

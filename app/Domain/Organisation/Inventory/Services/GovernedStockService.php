@@ -26,6 +26,9 @@ final class GovernedStockService
 
     public const REASONS = ['expired', 'damaged', 'contaminated', 'other_approved'];
 
+    /** STK-61: why an approver sends a waiting case back. "other" needs a note. */
+    public const RETURN_REASONS = ['wrong_quantity', 'wrong_batch_or_location', 'wrong_reason', 'not_needed', 'other'];
+
     /** STK-45: a count case is open while its latest state is one of these. */
     public const OPEN_STATES = ['awaiting_count', 'awaiting_recount', 'awaiting_approval'];
 
@@ -73,7 +76,10 @@ final class GovernedStockService
             if ($kind === 'reversal') {
                 abort_unless($original->balance_id === $balance->id, 404);
                 $posted = DB::table('inventory_governed_actions')->where('case_id', $original->id)->where('action', 'approved')->first();
-                if ($posted === null || DB::table('inventory_governed_cases')->where('reverses_case_id', $original->id)->exists()) {
+                // STK-61: a returned reversal is closed, so a correction can be proposed again.
+                $live = DB::table('inventory_governed_cases as r')->where('r.reverses_case_id', $original->id)
+                    ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('inventory_governed_actions as a')->whereColumn('a.case_id', 'r.id')->where('a.action', 'returned'))->exists();
+                if ($posted === null || $live) {
                     $this->refuse('reverses_case_id', 'Only one reversal proposal may reference an approved original.');
                 }
                 $quantity = $posted->quantity;
@@ -94,14 +100,17 @@ final class GovernedStockService
     /** @param array<string,mixed> $input */
     public function act(User $actor, int $caseId, string $action, array $input): int
     {
-        abort_unless(in_array($action, ['counted', 'recounted', 'approved'], true), 404);
-        $data = Validator::make($input, ['expected_branch_id' => ['required', 'integer'], 'lock_version' => ['required', 'integer', 'min:1'], 'retry_key' => ['required', 'uuid'], 'quantity' => [$action === 'approved' ? 'prohibited' : 'required'], 'unit' => [$action === 'approved' ? 'prohibited' : 'required', 'string', 'max:100'], 'batch_public_id' => ['prohibited'], 'sku_public_id' => ['prohibited'], 'location_public_id' => ['prohibited'], 'sku_id' => ['prohibited'], 'inventory_batch_id' => ['prohibited'], 'inventory_sku_id' => ['prohibited'], 'location_id' => ['prohibited'], 'batch_id' => ['prohibited'], 'balance_id' => ['prohibited'], 'lines' => ['prohibited']])->validate();
+        abort_unless(in_array($action, ['counted', 'recounted', 'approved', 'returned'], true), 404);
+        $decides = in_array($action, ['approved', 'returned'], true);
+        $data = Validator::make($input, ['expected_branch_id' => ['required', 'integer'], 'lock_version' => ['required', 'integer', 'min:1'], 'retry_key' => ['required', 'uuid'], 'quantity' => [$decides ? 'prohibited' : 'required'], 'unit' => [$decides ? 'prohibited' : 'required', 'string', 'max:100'],
+            'return_reason' => [$action === 'returned' ? 'required' : 'prohibited', Rule::in(self::RETURN_REASONS)],
+            'return_note' => [$action === 'returned' && ($input['return_reason'] ?? null) === 'other' ? 'required' : 'prohibited', 'string', 'max:200', 'not_regex:/[\p{Cc}\p{Cf}<>]/u'], 'batch_public_id' => ['prohibited'], 'sku_public_id' => ['prohibited'], 'location_public_id' => ['prohibited'], 'sku_id' => ['prohibited'], 'inventory_batch_id' => ['prohibited'], 'inventory_sku_id' => ['prohibited'], 'location_id' => ['prohibited'], 'batch_id' => ['prohibited'], 'balance_id' => ['prohibited'], 'lines' => ['prohibited']])->validate();
         $authority = app(InventoryAuthorityService::class);
         $branch = $authority->activeBranch($actor, $data);
         $hash = $this->fingerprint([$caseId, $action, $data]);
 
-        return DB::transaction(function () use ($actor, $caseId, $action, $data, $authority, $branch, $hash): int {
-            $actor = $authority->lockForBranch($actor, $branch, $action === 'approved' ? self::APPROVE : InventoryControlService::STOCKTAKE_PERMISSION);
+        return DB::transaction(function () use ($actor, $caseId, $action, $data, $authority, $branch, $hash, $decides): int {
+            $actor = $authority->lockForBranch($actor, $branch, $decides ? self::APPROVE : InventoryControlService::STOCKTAKE_PERMISSION);
             $retry = $this->retry($actor, $data['retry_key'], $hash);
             if ($retry !== null) {
                 return $retry;
@@ -111,6 +120,20 @@ final class GovernedStockService
             $previous = DB::table('inventory_governed_actions')->where('case_id', $caseId)->orderByDesc('lock_version')->first();
             if ($previous === null || $previous->lock_version !== (int) $data['lock_version']) {
                 $this->refuse('lock_version', 'This case changed. Reload before continuing.');
+            }
+            if ($action === 'returned') {
+                // STK-61: Return moves no stock, so it needs no stock lock and works on a stale snapshot too.
+                if ($previous->state !== 'awaiting_approval') {
+                    $this->refuse('state', 'Only a case waiting for approval can be returned.');
+                }
+                $this->assertIndependent($actor, $case, $caseId, 'return');
+                $note = $data['return_reason'] === 'other' ? trim($data['return_note']) : null;
+                if ($note === '') {
+                    $this->refuse('return_note', 'Write a short note for "Other".');
+                }
+                $this->append($actor, $branch, $caseId, 'returned', 'returned', $previous->lock_version + 1, $data['retry_key'], $hash, null, null, $data['return_reason'], $note === null ? null : Crypt::encryptString($note));
+
+                return $caseId;
             }
             [$sku, $batch, $location, $balance] = $this->lockSource($actor, $branch, $case->balance_id);
             if ($sku->stock_unit !== $case->base_unit || $balance->lock_version !== $case->expected_balance_version || $balance->quantity !== $case->expected_quantity) {
@@ -133,10 +156,7 @@ final class GovernedStockService
             if ($previous->state !== 'awaiting_approval') {
                 $this->refuse('state', 'Only an independently recounted variance or a pending write-off can be approved.');
             }
-            $involved = DB::table('inventory_governed_actions')->whereIn('case_id', array_filter([$caseId, $case->reverses_case_id]))->whereIn('action', ['counted', 'recounted'])->pluck('actor_user_id')->all();
-            $proposers = DB::table('inventory_governed_cases')->whereIn('id', array_filter([$caseId, $case->reverses_case_id]))->pluck('proposer_user_id')->all();
-            abort_if(in_array($actor->id, [...$involved, ...$proposers], true), 403, 'The approver must differ from the counter, recounter and proposer.');
-            abort_if($this->reported($caseId, $actor->id), 403, 'You reported a difference on this stock, so another person has to approve it.');
+            $this->assertIndependent($actor, $case, $caseId, 'approve');
             if ($case->kind === 'count') {
                 $delta = StockUnitQuantity::scaled($previous->quantity, true) - StockUnitQuantity::scaled($case->expected_quantity, true);
                 $quantity = StockUnitQuantity::format(abs($delta));
@@ -225,6 +245,21 @@ final class GovernedStockService
         return [$sku, $batch, $location, $balance];
     }
 
+    /** Approve and Return (STK-61): never the counter, recounter or proposer (of this case or the reversed one), nor a reporter. */
+    private function assertIndependent(User $actor, stdClass $case, int $caseId, string $verb): void
+    {
+        $involved = DB::table('inventory_governed_actions')->whereIn('case_id', array_filter([$caseId, $case->reverses_case_id]))->whereIn('action', ['counted', 'recounted'])->pluck('actor_user_id')->all();
+        $proposers = DB::table('inventory_governed_cases')->whereIn('id', array_filter([$caseId, $case->reverses_case_id]))->pluck('proposer_user_id')->all();
+        if ($verb === 'approve') {
+            abort_if(in_array($actor->id, [...$involved, ...$proposers], true), 403, 'The approver must differ from the counter, recounter and proposer.');
+            abort_if($this->reported($caseId, $actor->id), 403, 'You reported a difference on this stock, so another person has to approve it.');
+
+            return;
+        }
+        abort_if(in_array($actor->id, $involved, true), 403, 'You counted this case, so someone else decides.');
+        abort_if(in_array($actor->id, $proposers, true) || $this->reported($caseId, $actor->id), 403, 'You proposed or reported this case, so someone else decides.');
+    }
+
     private function reported(int $caseId, int $userId): bool
     {
         return DB::table('inventory_difference_reports')->where('case_id', $caseId)->where('reporter_user_id', $userId)->exists();
@@ -255,10 +290,11 @@ final class GovernedStockService
         return $retry->case_id;
     }
 
-    private function append(User $actor, Branch $branch, int $caseId, string $action, string $state, int $version, string $key, string $hash, ?string $quantity, ?int $movementId): void
+    private function append(User $actor, Branch $branch, int $caseId, string $action, string $state, int $version, string $key, string $hash, ?string $quantity, ?int $movementId, ?string $returnReason = null, ?string $returnNoteEncrypted = null): void
     {
-        $id = DB::table('inventory_governed_actions')->insertGetId(['organisation_id' => $actor->organisation_id, 'case_id' => $caseId, 'actor_user_id' => $actor->id, 'action' => $action, 'state' => $state, 'quantity' => $quantity, 'movement_id' => $movementId, 'lock_version' => $version, 'retry_key' => $key, 'payload_hash' => $hash, 'created_at' => now()->utc()]);
-        abort_if(app(AuditRecorder::class)->record('inventory.governed_stock.'.$action, null, ['case_id' => $caseId, 'action_id' => $id, 'lock_version' => $version, 'state' => $state], $actor, $branch) === null, 503, 'The stock action could not be audited. Nothing was saved or posted.');
+        $id = DB::table('inventory_governed_actions')->insertGetId(['organisation_id' => $actor->organisation_id, 'case_id' => $caseId, 'actor_user_id' => $actor->id, 'action' => $action, 'state' => $state, 'quantity' => $quantity, 'movement_id' => $movementId, 'lock_version' => $version, 'retry_key' => $key, 'payload_hash' => $hash, 'return_reason' => $returnReason, 'return_note_encrypted' => $returnNoteEncrypted, 'created_at' => now()->utc()]);
+        // STK-61: the return reason is a code; its note never reaches audit.
+        abort_if(app(AuditRecorder::class)->record('inventory.governed_stock.'.$action, null, ['case_id' => $caseId, 'action_id' => $id, 'lock_version' => $version, 'state' => $state, ...($returnReason === null ? [] : ['return_reason' => $returnReason])], $actor, $branch) === null, 503, 'The stock action could not be audited. Nothing was saved or posted.');
     }
 
     /** @param array<string,mixed> $input
@@ -270,7 +306,7 @@ final class GovernedStockService
         abort_unless($actor && $actor->is_active && $actor->can('inventory.view.branch'), 403);
         $branch = app(BranchAccessService::class)->activeBranch($actor);
         abort_unless($branch && app(BranchAccessService::class)->hasEffectiveAssignment($actor, $branch), 403);
-        $data = Validator::make($input, ['q' => ['nullable', 'string', 'max:100'], 'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'], 'targets_page' => ['sometimes', 'integer', 'min:1', 'max:1000000'], 'state' => ['nullable', Rule::in(['awaiting_count', 'awaiting_recount', 'awaiting_approval', 'closed_zero', 'posted'])]])->validate();
+        $data = Validator::make($input, ['q' => ['nullable', 'string', 'max:100'], 'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'], 'targets_page' => ['sometimes', 'integer', 'min:1', 'max:1000000'], 'state' => ['nullable', Rule::in(['awaiting_count', 'awaiting_recount', 'awaiting_approval', 'closed_zero', 'posted', 'returned'])]])->validate();
         $latest = DB::table('inventory_governed_actions')->select('case_id')->selectRaw('MAX(lock_version) as version')->groupBy('case_id');
         $query = DB::table('inventory_governed_cases as c')->joinSub($latest, 'latest', 'latest.case_id', '=', 'c.id')->join('inventory_governed_actions as a', fn ($j) => $j->on('a.case_id', '=', 'c.id')->on('a.lock_version', '=', 'latest.version'))
             ->join('inventory_stock_balances as current', 'current.id', '=', 'c.balance_id')->join('inventory_skus as s', 's.id', '=', 'c.inventory_sku_id')->join('inventory_items as i', 'i.id', '=', 's.inventory_item_id')->join('inventory_batches as b', 'b.id', '=', 'c.inventory_batch_id')->join('inventory_locations as l', 'l.id', '=', 'c.inventory_location_id')
@@ -281,7 +317,10 @@ final class GovernedStockService
         $histories = DB::table('inventory_governed_actions')->whereIn('case_id', $p->pluck('id'))->orderBy('lock_version')->get(['id', 'case_id', 'action', 'state', 'actor_user_id', 'quantity', 'lock_version', 'movement_id', 'created_at'])->groupBy('case_id');
         $originalIds = $p->pluck('reverses_case_id')->filter()->all();
         $involved = DB::table('inventory_governed_actions')->whereIn('case_id', $originalIds)->whereIn('action', ['created', 'counted', 'recounted'])->get(['case_id', 'actor_user_id'])->groupBy('case_id');
-        $reversed = DB::table('inventory_governed_cases')->whereIn('reverses_case_id', $p->pluck('id'))->pluck('reverses_case_id')->all();
+        $reversed = DB::table('inventory_governed_cases as r')->whereIn('r.reverses_case_id', $p->pluck('id'))
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('inventory_governed_actions as a')->whereColumn('a.case_id', 'r.id')->where('a.action', 'returned'))->pluck('r.reverses_case_id')->all();
+        // STK-61: the return on each returned case. Its note reaches only the proposer and approvers.
+        $returns = DB::table('inventory_governed_actions')->whereIn('case_id', $p->pluck('id'))->where('action', 'returned')->get(['case_id', 'actor_user_id', 'return_reason', 'return_note_encrypted', 'created_at'])->keyBy('case_id');
         // STK-45: difference reports on these cases. Reporters never count, recount or approve; the rough count and note
         // reach only someone who may approve, and only once the counts are done (the count stays blind).
         $reports = DB::table('inventory_difference_reports')->whereIn('case_id', $p->pluck('id'))->orderBy('id')->get(['case_id', 'reporter_user_id', 'observed', 'rough_quantity', 'note_encrypted'])->groupBy('case_id');
@@ -290,7 +329,7 @@ final class GovernedStockService
         // reporters above. Names only; no quantity, so a blind count stays blind.
         // One directory lookup per page whatever the rows hold (the page keeps a fixed query count), then the
         // InventoryStaffNames rule: "You", the visible name, or "Staff member".
-        $peopleIds = collect([...$p->pluck('proposer_user_id')->all(), ...$histories->flatten()->pluck('actor_user_id')->all()])->filter()->map(fn ($id): int => (int) $id)->unique()->values()->all();
+        $peopleIds = collect([...$p->pluck('proposer_user_id')->all(), ...$histories->flatten()->pluck('actor_user_id')->all(), ...$returns->pluck('actor_user_id')->all()])->filter()->map(fn ($id): int => (int) $id)->unique()->values()->all();
         $visibleNames = app(StaffAccessService::class)->visibleUsers($actor)->whereIn('id', $peopleIds)->pluck('name', 'id');
         $personName = fn (mixed $id): ?string => $id === null || (int) $id <= 0 ? null : ((int) $id === $actor->id ? 'You' : (string) ($visibleNames[(int) $id] ?? 'Staff member'));
         $rows = [];
@@ -318,7 +357,16 @@ final class GovernedStockService
                 }, $historyRows);
             }
             $people = ['proposer' => $personName($row->proposer_user_id), 'counter' => $personName($history->firstWhere('action', 'counted')?->actor_user_id), 'recounter' => $personName($history->firstWhere('action', 'recounted')?->actor_user_id), 'approver' => $personName($history->firstWhere('action', 'approved')?->actor_user_id)];
-            $rows[] = [...$values, 'people' => $people, 'blind' => $row->kind === 'count' && in_array($row->state, ['awaiting_count', 'awaiting_recount'], true), 'history' => $historyRows, 'reports' => $reportRows, 'canCount' => $actor->can(InventoryControlService::STOCKTAKE_PERMISSION) && in_array($row->state, ['awaiting_count', 'awaiting_recount'], true) && ($row->state !== 'awaiting_recount' || $history->firstWhere('action', 'counted')?->actor_user_id !== $actor->id) && ! in_array($actor->id, $reporters, true), 'canApprove' => $actor->can(self::APPROVE) && $row->state === 'awaiting_approval' && ! in_array($actor->id, $excluded, true), 'canReverse' => $actor->can(InventoryControlService::ADJUST_PERMISSION) && $row->state === 'posted' && $row->kind !== 'reversal' && ! in_array($row->id, $reversed, true)];
+            $counted = in_array($actor->id, [...$history->whereIn('action', ['counted', 'recounted'])->pluck('actor_user_id')->all(), ...$involved->get($row->reverses_case_id, collect())->whereIn('action', ['counted', 'recounted'])->pluck('actor_user_id')->all()], true);
+            $mayDecide = $actor->can(self::APPROVE) && $row->state === 'awaiting_approval';
+            $return = $returns->get($row->id);
+            $returned = $return === null ? null : [
+                'reason' => $return->return_reason, 'by' => $personName($return->actor_user_id), 'at' => $return->created_at,
+                ...($return->return_note_encrypted !== null && ($actor->id === (int) $row->proposer_user_id || $actor->can(self::APPROVE)) ? ['note' => Crypt::decryptString($return->return_note_encrypted)] : []),
+            ];
+            $rows[] = [...$values, 'people' => $people, 'returned' => $returned,
+                'canReturn' => $mayDecide && ! in_array($actor->id, $excluded, true),
+                'decideHint' => $mayDecide && in_array($actor->id, $excluded, true) ? ($counted ? 'You counted this case, so someone else decides.' : 'You proposed or reported this case, so someone else decides.') : null, 'blind' => $row->kind === 'count' && in_array($row->state, ['awaiting_count', 'awaiting_recount'], true), 'history' => $historyRows, 'reports' => $reportRows, 'canCount' => $actor->can(InventoryControlService::STOCKTAKE_PERMISSION) && in_array($row->state, ['awaiting_count', 'awaiting_recount'], true) && ($row->state !== 'awaiting_recount' || $history->firstWhere('action', 'counted')?->actor_user_id !== $actor->id) && ! in_array($actor->id, $reporters, true), 'canApprove' => $actor->can(self::APPROVE) && $row->state === 'awaiting_approval' && ! in_array($actor->id, $excluded, true), 'canReverse' => $actor->can(InventoryControlService::ADJUST_PERMISSION) && $row->state === 'posted' && $row->kind !== 'reversal' && ! in_array($row->id, $reversed, true)];
         }
         $targets = DB::table('inventory_stock_balances as r')->join('inventory_locations as l', 'l.id', '=', 'r.inventory_location_id')->join('inventory_skus as s', 's.id', '=', 'r.inventory_sku_id')->join('inventory_items as i', 'i.id', '=', 's.inventory_item_id')->join('inventory_batches as b', 'b.id', '=', 'r.inventory_batch_id')
             ->where('r.organisation_id', $actor->organisation_id)->where('l.branch_id', $branch->id)->where('l.is_active', true)->where('s.is_active', true)->where('i.is_active', true);

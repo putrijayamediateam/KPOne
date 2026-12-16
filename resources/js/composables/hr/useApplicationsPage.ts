@@ -436,7 +436,7 @@ export function useApplicationsPage(props: ApplicationsPageProps) {
             },
         );
     };
-    // HR-17c (Daniel): at Scheduling, "Interview" means an interview arranged outside KPOne, and it is hidden once the
+    // HR-17c (Daniel): at Scheduling, "Interview" means an interview arranged outside KPJaya, and it is hidden once the
     // candidate has picked times, so Confirm is the one path.
     const arrangedOutside = (to: string) =>
         viewing.value?.status === 'scheduling' && to === 'interview';

@@ -5,7 +5,7 @@ namespace App\Domain\HR\Messages;
 use InvalidArgumentException;
 
 /**
- * HR-14 fixed message templates (HR-PLAN 15.3; owner, 2026-11-10). No free text from any KPOne user, and never a
+ * HR-14 fixed message templates (HR-PLAN 15.3; owner, 2026-11-10). No free text from any KPJaya user, and never a
  * patient, a clinical word, an amount of money, a leave type or reason, or an identity or bank value: each placeholder
  * takes only a date, a month, a claim number or a decision word, checked here before anything is sent. The template
  * lint test reads this file.
@@ -16,23 +16,23 @@ final class MessageTemplates
     public const TEMPLATES = [
         'leave_decided' => [
             'subject' => 'Your leave request was {decision}',
-            'body' => 'Your leave request from {from} to {to} was {decision} in KPOne.',
+            'body' => 'Your leave request from {from} to {to} was {decision} in KPJaya.',
         ],
         'roster_ready' => [
             'subject' => 'Your roster is ready',
-            'body' => 'Your roster for the week of {week} is ready in KPOne.',
+            'body' => 'Your roster for the week of {week} is ready in KPJaya.',
         ],
         'payslip_ready' => [
             'subject' => 'Your payslip is ready',
-            'body' => 'Your payslip for {month} is ready in KPOne.',
+            'body' => 'Your payslip for {month} is ready in KPJaya.',
         ],
         'claim_decided' => [
             'subject' => 'Your staff claim was {decision}',
-            'body' => 'Your claim {claim} was {decision} in KPOne.',
+            'body' => 'Your claim {claim} was {decision} in KPJaya.',
         ],
     ];
 
-    public const FOOTER = 'This is an automatic message from KPOne. To stop these messages, open KPOne, then My messages.';
+    public const FOOTER = 'This is an automatic message from KPJaya. To stop these messages, open KPJaya, then My messages.';
 
     /** @var array<string, string> each placeholder and the only shape its value may take */
     public const PLACEHOLDERS = [

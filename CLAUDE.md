@@ -1,5 +1,7 @@
 # KPOne — instructions for Claude
 
+**KPOne is now called KPJaya** (owner, 9 Dec 2026). Every screen, message, print and download says KPJaya; code names keep `kpone` (commands, databases, functions, cookies, salts, classes and this repository).
+
 KPOne is Klinik Putrijaya's internal digital operating platform (PHP 8.4, Laravel 13, Inertia 3 + Vue 3 + TypeScript, Tailwind 4, PostgreSQL 18).
 The repository rules below were written for Codex and apply unchanged to Claude.
 

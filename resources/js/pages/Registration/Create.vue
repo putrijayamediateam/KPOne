@@ -158,7 +158,7 @@ const doctorCards = computed(() =>
             note: autoAssign.value
                 ? autoCannotChoose.value
                     ? 'No doctor available now'
-                    : "KPOne picks a doctor on today's roster"
+                    : "KPJaya picks a doctor on today's roster"
                 : '',
             chip:
                 autoAssign.value && !autoCannotChoose.value
@@ -657,7 +657,7 @@ const patientLine = (patient: PatientRegistrationSummary): string => {
             .join(' · '),
     ].join(' · ');
 };
-// Clean Look demo controls: choice pills (they slide, SlidingPill) and tick rows (KPOne's own words).
+// Clean Look demo controls: choice pills (they slide, SlidingPill) and tick rows (KPJaya's own words).
 const choiceClass = (on: boolean) =>
     `inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8${on ? ' text-foreground' : ''}`;
 const priorityOptions = [

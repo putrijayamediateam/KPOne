@@ -32,7 +32,7 @@ class AttendanceController extends Controller
     public function index(Request $request, AttendancePageService $pages): Response
     {
         return Inertia::render('HR/Attendance', ['attendance' => $pages->page($request->user(), $request->only(['tab', 'branch', 'date', 'month', 'period'])),
-            // HR-5a: your own expiring or expired credentials, in words; inside KPOne only.
+            // HR-5a: your own expiring or expired credentials, in words; inside KPJaya only.
             'credentialReminders' => app(CredentialsPageService::class)->reminders($request->user())]);
     }
 

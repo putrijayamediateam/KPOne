@@ -291,7 +291,7 @@ const downloadQr = (link: LinkRow) => {
 
     const anchor = document.createElement('a');
     anchor.href = link.activeQr.qrDataUri;
-    anchor.download = `kpone-check-in-${link.branch.code}.svg`;
+    anchor.download = `kpjaya-check-in-${link.branch.code}.svg`;
     anchor.click();
 };
 const printQr = (link: LinkRow) => {
@@ -306,7 +306,7 @@ const printQr = (link: LinkRow) => {
     }
 
     printWindow.opener = null;
-    printWindow.document.title = 'KPOne Check-in QR';
+    printWindow.document.title = 'KPJaya Check-in QR';
     const main = printWindow.document.createElement('main');
     main.style.cssText =
         'font-family:sans-serif;text-align:center;padding:2rem';
