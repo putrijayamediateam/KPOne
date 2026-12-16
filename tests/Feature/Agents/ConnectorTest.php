@@ -18,7 +18,7 @@ use Laravel\Passport\Token;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\Feature\Visit\VisitTestCase;
 
-/** CN-1: the KPOne connector foundation (docs/agents/MCP-CONNECTOR-DESIGN.md): kill switch, permission, OAuth, MCP, audit, limits. */
+/** CN-1: the KPJaya connector foundation (docs/agents/MCP-CONNECTOR-DESIGN.md): kill switch, permission, OAuth, MCP, audit, limits. */
 class ConnectorTest extends VisitTestCase
 {
     private string $keys;
@@ -216,7 +216,7 @@ class ConnectorTest extends VisitTestCase
 
         $this->actingAs($this->actor('ca'))->get('/oauth/authorize?'.$query)->assertForbidden();
         $this->actingAs($this->director())->get('/oauth/authorize?'.$query)
-            ->assertOk()->assertSee('Allow')->assertSee('cannot change anything in KPOne')->assertSee('can never see')->assertSee('Connected apps')->assertHeader('Cache-Control');
+            ->assertOk()->assertSee('Allow')->assertSee('cannot change anything in KPJaya')->assertSee('can never see')->assertSee('Connected apps')->assertHeader('Cache-Control');
         $this->assertSame(['mcp:use'], array_keys(Passport::scopes()->mapWithKeys(fn ($scope) => [$scope->id => true])->all()));
     }
 

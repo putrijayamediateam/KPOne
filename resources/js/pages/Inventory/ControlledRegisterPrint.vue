@@ -269,7 +269,7 @@ const print = async () => {
                     </tbody>
                 </table>
                 <p class="mt-4 text-xs">
-                    Read from KPOne stock records. No patient or prescriber is
+                    Read from KPJaya stock records. No patient or prescriber is
                     shown in this draft. Not a statutory register until a
                     pharmacist approves its format.
                 </p>

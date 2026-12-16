@@ -6,7 +6,7 @@ use InvalidArgumentException;
 
 /**
  * HR-17b fixed hiring messages (HR-PLAN 19.2; owner, 2026-11-10). English only (owner, 2026-11-16); no free text
- * from any KPOne user beyond the position title HR entered, and never a rating, a call note, a reason for a decision
+ * from any KPJaya user beyond the position title HR entered, and never a rating, a call note, a reason for a decision
  * or anything the candidate sent. The reminder to the hiring mailbox names no candidate, only a short reference. The
  * text is rebuilt from here whenever it is shown and is never stored.
  */
@@ -83,17 +83,17 @@ final class HiringTemplates
         'auto_reject_reminder' => [
             'label' => 'Reminder',
             'subject' => 'Hiring: application {reference} closes at the next working day',
-            'body' => 'Application {reference} for {position} is waiting at {stage}. If nobody decides today, KPOne closes it as Auto-rejected at the start of the next working day and tells the candidate. Open KPOne, then Human Capital applications.',
+            'body' => 'Application {reference} for {position} is waiting at {stage}. If nobody decides today, KPJaya closes it as Auto-rejected at the start of the next working day and tells the candidate. Open KPJaya, then Human Capital applications.',
         ],
         // HR-17c (owner, 2026-11-11): at Scheduling it is the candidate who has not chosen times (Suresh, M1).
         'pick_reminder' => [
             'label' => 'Reminder',
             'subject' => 'Hiring: application {reference} closes at the next working day',
-            'body' => 'Application {reference} for {position} is waiting for the candidate to choose interview times. If they do not choose today, KPOne closes it as Auto-rejected at the start of the next working day and tells the candidate. You can contact the candidate through Human Capital applications.',
+            'body' => 'Application {reference} for {position} is waiting for the candidate to choose interview times. If they do not choose today, KPJaya closes it as Auto-rejected at the start of the next working day and tells the candidate. You can contact the candidate through Human Capital applications.',
         ],
     ];
 
-    public const FOOTER = 'This is an automatic message from KPOne for Klinik Putrijaya.';
+    public const FOOTER = 'This is an automatic message from KPJaya for Klinik Putrijaya.';
 
     /** What a candidate sees in place of the private link when an email is shown again (the token is never kept). */
     public const LINK_SHOWN_ONCE = 'shown once, when you applied';

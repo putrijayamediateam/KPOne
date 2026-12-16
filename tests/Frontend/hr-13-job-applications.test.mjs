@@ -95,7 +95,7 @@ test('the HR page records each CV open on the server and asks before a closing s
     assert.match(template('hr'), /A closed application cannot be moved again/);
     assert.match(
         template('hr'),
-        /KPOne\s+ships no number\. Leave it empty to keep applications\./,
+        /KPJaya\s+ships no number\. Leave it empty to keep applications\./,
     );
     assert.match(
         template('hr'),
@@ -103,8 +103,8 @@ test('the HR page records each CV open on the server and asks before a closing s
     );
     assert.match(
         template('hr'),
-        // HR-17a: no offer is made in KPOne (owner, 2026-11-10).
-        /Any offer is made outside KPOne\./,
+        // HR-17a: no offer is made in KPJaya (owner, 2026-11-10).
+        /Any offer is made outside KPJaya\./,
     );
     assert.match(template('hr'), /The public form is <strong>off<\/strong>/);
     // Off until a retention period is saved, because the notice promises deletion (Daniel, HR-13).

@@ -81,7 +81,7 @@ const confirm = () => {
                                 clock out</span
                             >
                             <span class="text-foreground/75"
-                                >Only to check that it was you. KPOne does not
+                                >Only to check that it was you. KPJaya does not
                                 identify faces or compare photos.</span
                             >
                         </SheetDescription>

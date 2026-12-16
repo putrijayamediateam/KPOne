@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * HR-2a leave settings (B.E.R.N.I.S.S for the owner, 2026-11-05). Everything is clinic-entered: KPOne ships no leave
+ * HR-2a leave settings (B.E.R.N.I.S.S for the owner, 2026-11-05). Everything is clinic-entered: KPJaya ships no leave
  * types, entitlement figures, carry-forward rule, working days or holidays. The yearly grant, carry-forward and expiry
  * are manager actions, never a schedule; each writes ledger lines under the affected people's account locks.
  */
@@ -42,7 +42,7 @@ final class LeaveSettingsService
             if ($type->exists && $changed === []) {
                 return $type;
             }
-            // HR-DEFAULTS: once HR changes a type that KPOne's defaults added, it is the clinic's own type.
+            // HR-DEFAULTS: once HR changes a type that KPJaya's defaults added, it is the clinic's own type.
             $type->forceFill([...$values, 'set_by_defaults' => false, 'organisation_id' => $actor->organisation_id, 'updated_by_user_id' => $actor->id,
                 'lock_version' => $type->exists ? $type->lock_version + 1 : 1])->save();
             $this->support->audit->record($id === false ? 'hr.leave.type_created' : 'hr.leave.type_updated', $type, ['leave_type_code' => $type->code, 'changed_fields' => $changed], $actor);
@@ -327,7 +327,7 @@ final class LeaveSettingsService
         }, 3);
     }
 
-    /** @return list<string> "typeId:role" or "typeId:u{userId}" keys whose latest row KPOne's defaults wrote (HR-DEFAULTS). */
+    /** @return list<string> "typeId:role" or "typeId:u{userId}" keys whose latest row KPJaya's defaults wrote (HR-DEFAULTS). */
     public function defaultEntitlementKeys(int $organisationId, int $year): array
     {
         $latest = [];

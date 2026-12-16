@@ -163,8 +163,8 @@ const chosen = computed(
 const filesHelpAbout =
     'Employment, personal and bank details for each person. Sensitive values stay hidden until someone presses Show on the staff file.';
 const filesHelpTips = [
-    'Files are opened one at a time for someone with a KPOne account, never in bulk.',
-    'A locum has a file but no KPOne sign-in.',
+    'Files are opened one at a time for someone with a KPJaya account, never in bulk.',
+    'A locum has a file but no KPJaya sign-in.',
     'Search, Branch, Type and Status look through every file; All, Needs attention and Locums narrow the list shown.',
 ];
 const pillBadge =
@@ -239,7 +239,7 @@ const pillBadge =
             data-test="my-hr"
         >
             <h2 id="my-hr-title" class="sr-only">My HR details</h2>
-            <!-- HR-5c: SOPs to read, linking to /hr/sops; inside KPOne only. -->
+            <!-- HR-5c: SOPs to read, linking to /hr/sops; inside KPJaya only. -->
             <div
                 v-if="sopsToRead"
                 class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
@@ -253,7 +253,7 @@ const pillBadge =
                     <Link href="/hr/sops">Open SOPs</Link>
                 </Button>
             </div>
-            <!-- HR-8: memos to read, linking to /hr/memos; inside KPOne only. -->
+            <!-- HR-8: memos to read, linking to /hr/memos; inside KPJaya only. -->
             <div
                 v-if="memosToRead"
                 class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
@@ -760,7 +760,7 @@ const pillBadge =
                 <EmptyState
                     v-if="files.total === 0"
                     title="No staff files yet."
-                    description="Open a staff file for someone with a KPOne account, or add a locum. Files are made one at a time, never in bulk."
+                    description="Open a staff file for someone with a KPJaya account, or add a locum. Files are made one at a time, never in bulk."
                 />
                 <EmptyState
                     v-else-if="files.rows.length === 0"
@@ -866,7 +866,7 @@ const pillBadge =
                             <p v-if="row.kind === 'locum'" class="mt-1">
                                 <StatusBadge
                                     status="locum"
-                                    label="No KPOne sign-in"
+                                    label="No KPJaya sign-in"
                                     tone="neutral"
                                 />
                             </p>
@@ -922,7 +922,7 @@ const pillBadge =
                         <StatusBadge
                             v-if="chosen.kind === 'locum'"
                             status="locum"
-                            label="No KPOne sign-in"
+                            label="No KPJaya sign-in"
                             tone="neutral"
                         />
                     </div>
@@ -997,7 +997,7 @@ const pillBadge =
                             </h3>
                             <p class="text-xs text-muted-foreground">
                                 Days after the person's last employment period
-                                ends. KPOne ships no number; until you enter
+                                ends. KPJaya ships no number; until you enter
                                 one, documents of that type are kept. The files
                                 of anyone with no ended employment period are
                                 always kept. A first or shorter retention starts
@@ -1151,8 +1151,8 @@ const pillBadge =
                                         type="checkbox"
                                         class="size-4"
                                     />
-                                    About the KPOne account (HR asks the account
-                                    administrator)
+                                    About the KPJaya account (HR asks the
+                                    account administrator)
                                 </label>
                                 <Button
                                     type="submit"
@@ -1364,7 +1364,7 @@ const pillBadge =
                 <SheetHeader class="px-4 pt-5 pr-12 pb-3">
                     <SheetTitle>Open a staff file</SheetTitle>
                     <SheetDescription class="sr-only"
-                        >For someone who already has a KPOne account. HR never
+                        >For someone who already has a KPJaya account. HR never
                         changes the account.</SheetDescription
                     >
                 </SheetHeader>
@@ -1382,7 +1382,7 @@ const pillBadge =
                         </p>
                         <p class="mt-1 flex flex-wrap gap-1.5">
                             <span :class="RECORDS_CHIP"
-                                >Has a KPOne account</span
+                                >Has a KPJaya account</span
                             >
                             <span :class="RECORDS_CHIP"
                                 >HR never changes the account</span
@@ -1396,7 +1396,7 @@ const pillBadge =
                             'text-sm text-muted-foreground',
                         ]"
                     >
-                        Everyone with a KPOne account already has a staff file.
+                        Everyone with a KPJaya account already has a staff file.
                     </p>
                     <div v-else :class="RECORDS_GROUP">
                         <Label for="open-file-user"
@@ -1481,7 +1481,7 @@ const pillBadge =
                 <SheetHeader class="px-4 pt-5 pr-12 pb-3">
                     <SheetTitle>Add a locum</SheetTitle>
                     <SheetDescription class="sr-only"
-                        >A locum has a staff file but no KPOne
+                        >A locum has a staff file but no KPJaya
                         sign-in.</SheetDescription
                     >
                 </SheetHeader>
@@ -1497,7 +1497,7 @@ const pillBadge =
                         </p>
                         <p class="mt-1 flex flex-wrap gap-1.5">
                             <span :class="RECORDS_CHIP">Staff file only</span>
-                            <span :class="RECORDS_CHIP">No KPOne sign-in</span>
+                            <span :class="RECORDS_CHIP">No KPJaya sign-in</span>
                         </p>
                     </div>
                     <section :class="RECORDS_GROUP">

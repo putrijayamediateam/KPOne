@@ -16,10 +16,13 @@ use App\Domain\Visit\Billing\Models\ChargeDefinition;
 use App\Domain\Visit\Billing\Models\Invoice;
 use App\Domain\Visit\Billing\Models\PriceBook;
 use App\Domain\Visit\Billing\Models\PriceEntry;
+use App\Domain\Visit\Billing\PanelMedicines\PanelMedicineListService;
+use App\Domain\Visit\Billing\PanelMedicines\PanelMedicineMatch;
 use App\Domain\Visit\Billing\Services\BillingBuilderService;
 use App\Domain\Visit\Billing\Services\InvoiceCorrectionService;
 use App\Domain\Visit\Models\Panel;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -425,6 +428,50 @@ final class MedicineSalesReportTest extends VisitTestCase
             ['label' => 'February 2027', 'self_pay' => 220, 'panel' => 252],
             ['label' => 'March 2027', 'self_pay' => 230, 'panel' => 243],
         ], $forecast['months']);
+    }
+
+    public function test_each_medicine_splits_its_sales_by_who_pays_and_lists_the_panels_whose_limit_is_below_our_cost(): void
+    {
+        // PNL-MED-5: the Panel sale costs 100 sen a unit (opening stock), MiCare pays up to 15 sen and AIA up to 500 sen.
+        $self = $this->sold(250);
+        $panelSale = $this->sold(300);
+        $micare = Panel::factory()->create(['organisation_id' => $this->organisation->id, 'name' => 'Synthetic MiCare']);
+        $aia = Panel::factory()->create(['organisation_id' => $this->organisation->id, 'name' => 'Synthetic AIA']);
+        DB::table('visits')->where('id', $panelSale['visit']->id)->update(['coverage_type' => 'panel', 'panel_id' => $micare->id, 'coverage_panel_name_snapshot' => 'Synthetic MiCare']);
+        $today = CarbonImmutable::now($this->branch->timezone)->toDateString();
+        $this->panelList($micare, $panelSale['medicine']->id, '0.15', $today);
+        $this->panelList($aia, $panelSale['medicine']->id, '5.00', $today);
+
+        $viewer = $this->actor('finance_officer');
+        $this->selectBranch($viewer, $panelSale['visit']->branch);
+        $report = $this->get(route('inventory.medicine-sales'))->assertOk()->viewData('page')['props']['report'];
+        /** @var list<array<string, mixed>> $list */
+        $list = $report['rows'];
+        $rows = array_column($list, null, 'id');
+        $this->assertSame([500, 0, 100], [$rows[$self['medicine']->id]['selfPaySen'], $rows[$self['medicine']->id]['panelSen'], $rows[$self['medicine']->id]['unitCostSen']]);
+        $this->assertSame([0, 600], [$rows[$panelSale['medicine']->id]['selfPaySen'], $rows[$panelSale['medicine']->id]['panelSen']]);
+        // Only the Panel whose limit is below our cost is listed; a medicine with no match is never listed.
+        $this->assertSame(1, $report['aboveLimitTotal']);
+        $above = $report['aboveLimit'][0];
+        $this->assertSame([$panelSale['medicine']->id, 'Synthetic MiCare', 100, 15, 600], [$above['id'], $above['panel'], $above['unitCostSen'], $above['limitSen'], $above['panelSen']]);
+    }
+
+    /** An approved MiCare-format list with one line at the given unit price, matched to the medicine. */
+    private function panelList(Panel $panel, int $medicineId, string $unitPrice, string $effectiveFrom): void
+    {
+        $officer = $this->actor('panel_officer');
+        $finance = $this->actor('director');
+        $this->selectBranch($officer, $this->branch);
+        $this->selectBranch($finance, $this->branch);
+        $service = app(PanelMedicineListService::class);
+        $list = $service->create($officer, ['expected_branch_id' => $this->branch->id, 'panel' => $panel->id, 'month' => substr($effectiveFrom, 0, 7), 'idempotency_key' => (string) Str::uuid()]);
+        $service->upload($officer, $list, ['expected_branch_id' => $this->branch->id, 'lock_version' => $list->fresh()->lock_version, 'sheet' => 'micare_hmo_max_qty'],
+            UploadedFile::fake()->createWithContent('micare.csv', "MiCare ID,Medicine name,Unit price (RM),Unit,Max qty,Max value (RM)\nSYN-501,Synthetic medicine,{$unitPrice},TAB,20,9.00\n"));
+        $service->submit($officer, $list, ['expected_branch_id' => $this->branch->id, 'lock_version' => $list->fresh()->lock_version]);
+        $service->approve($finance, $list, ['expected_branch_id' => $this->branch->id, 'lock_version' => $list->fresh()->lock_version, 'effective_from' => $effectiveFrom]);
+        $match = new PanelMedicineMatch;
+        $match->forceFill(['organisation_id' => $panel->organisation_id, 'panel_id' => $panel->id, 'match_key' => PanelMedicineMatch::keyFor('SYN-501', 'x', null),
+            'panel_name' => 'Synthetic medicine', 'kind' => 'medicine', 'medicine_catalogue_item_id' => $medicineId, 'matched_by_user_id' => $officer->id, 'lock_version' => 1])->save();
     }
 
     public function test_the_number_of_queries_does_not_grow_with_the_number_of_lines(): void
