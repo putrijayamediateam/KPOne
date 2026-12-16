@@ -37,7 +37,7 @@ test('a blue card shows the number, status, supplier, three figures and the roun
     }
 
     assert.match(toolbar, /rounded-full px-\[22px\] font-semibold/);
-    assert.match(toolbar, /KPOne does not send this/);
+    assert.match(toolbar, /KPJaya does not send this/);
 });
 
 test('the sheet is unchanged in style: white A4 with the same letterhead and table', () => {

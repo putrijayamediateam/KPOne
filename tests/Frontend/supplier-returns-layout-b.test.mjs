@@ -23,7 +23,7 @@ test('a blue card holds search, the barcode scan, four figures and the folded pa
     assert.match(hero, /v-show="aboutOpen"/);
     assert.match(
         hero,
-        /KPOne\s+moves no money and restocks nothing automatically/,
+        /KPJaya\s+moves no money and restocks nothing automatically/,
     );
 
     for (const label of [

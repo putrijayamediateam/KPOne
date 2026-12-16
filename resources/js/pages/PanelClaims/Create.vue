@@ -102,7 +102,7 @@ const fieldAnnouncedErrors = new Set(['submitted_date', 'remarks', 'photos']);
                     </h1>
                     <p class="text-[13px] text-muted-foreground">
                         The claim starts as Submitted. Nothing is sent to the
-                        Panel from KPOne.
+                        Panel from KPJaya.
                     </p>
                 </div>
             </header>

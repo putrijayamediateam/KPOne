@@ -140,7 +140,7 @@ class MedicineAdministrationService
 
     /**
      * DSP-1b (owner decision 2026-11-05): catalogue editors tag a medicine with drug groups (for example
-     * "Penicillins", "NSAIDs") so the Dispensary allergy warning can match an allergy to the group. KPOne
+     * "Penicillins", "NSAIDs") so the Dispensary allergy warning can match an allergy to the group. KPJaya
      * ships no clinical list; the editors decide. The caller sends the list it saw, so a change made
      * meanwhile is refused instead of overwritten. Audited with the field name and the count only.
      *

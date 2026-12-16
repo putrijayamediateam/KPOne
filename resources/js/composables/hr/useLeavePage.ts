@@ -965,7 +965,7 @@ export function useLeavePage(props: LeavePageProps) {
             },
             // HR-DEFAULTS: the owner's draft defaults (Employment Act 1955 minimums); it only adds, never replaces.
             defaults: {
-                title: `Use KPOne defaults for ${y}?`,
+                title: `Use KPJaya defaults for ${y}?`,
                 description: defaultsDescription.value,
                 confirm: 'Add these defaults',
             },
@@ -987,7 +987,7 @@ export function useLeavePage(props: LeavePageProps) {
         }
 
         if (d.typesToAdd.length === 0 && d.rows === 0) {
-            return 'The KPOne defaults are already in place. Nothing will change.';
+            return 'The KPJaya defaults are already in place. Nothing will change.';
         }
 
         return `This adds ${plural(d.typesToAdd.length, 'leave type', 'leave types')} and ${plural(d.rows, 'entitlement row', 'entitlement rows')}. Types and figures you already entered stay as they are. Nothing reaches a balance until you give the entitlement.`;

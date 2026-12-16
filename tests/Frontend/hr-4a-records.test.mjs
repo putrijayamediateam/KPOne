@@ -139,7 +139,7 @@ test('Staff files: a table from 1024 px and cards below, attention in words with
     assert.doesNotMatch(records, /<Tooltip/);
     assert.match(records, /tone="warning"/);
     assert.doesNotMatch(records, /tone="danger"/);
-    assert.match(records, /No KPOne sign-in/);
+    assert.match(records, /No KPJaya sign-in/);
     assert.match(records, /No staff files match\./);
 });
 
@@ -149,7 +149,7 @@ test('the staff file header has a back link and the status chip; nothing writes 
     assert.match(file, /:label="w\.statusLabel"/);
     assert.match(
         file,
-        /Ending a period changes nothing on the KPOne\s+account/,
+        /Ending a period changes nothing on the KPJaya\s+account/,
     );
     assert.doesNotMatch(
         source.file + source.records,

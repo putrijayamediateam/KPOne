@@ -316,7 +316,7 @@ const steps = computed(() => {
                         >
                             <span class="font-medium text-foreground"
                                 >1 lowest · 5 highest</span
-                            >. Each criterion stands on its own; KPOne adds no
+                            >. Each criterion stands on its own; KPJaya adds no
                             total and no ranking.
                         </p>
                     </div>

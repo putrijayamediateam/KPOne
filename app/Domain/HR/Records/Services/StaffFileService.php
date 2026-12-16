@@ -73,7 +73,7 @@ final class StaffFileService
     }
 
     /**
-     * A locum: a worker record with no KPOne sign-in (decision 8). They cannot be rostered until HR-1 is extended.
+     * A locum: a worker record with no KPJaya sign-in (decision 8). They cannot be rostered until HR-1 is extended.
      *
      * @param  array<string, mixed>  $input
      */
