@@ -285,8 +285,9 @@ final class SupplierInvoiceService
         $lines = DB::table('inventory_supplier_invoice_lines as l')->join('inventory_purchase_order_lines as pol', 'pol.id', '=', 'l.purchase_order_line_id')
             ->join('inventory_skus as sku', 'sku.id', '=', 'pol.inventory_sku_id')->join('inventory_items as item', 'item.id', '=', 'sku.inventory_item_id')
             ->whereIn('l.supplier_invoice_id', $ids === [] ? [0] : $ids)->orderBy('l.id')
-            ->get(['l.id', 'l.supplier_invoice_id', 'item.generic_name as item', 'sku.sku_code as sku', 'sku.stock_unit', 'l.ordered_quantity', 'l.received_quantity', 'l.invoiced_quantity', 'l.invoiced_total_sen', 'l.expected_total_sen', 'l.price_basis', 'l.result'])
+            ->get(['l.id', 'l.supplier_invoice_id', 'l.purchase_order_line_id', 'item.generic_name as item', 'sku.sku_code as sku', 'sku.stock_unit', 'l.ordered_quantity', 'l.received_quantity', 'l.invoiced_quantity', 'l.invoiced_total_sen', 'l.expected_total_sen', 'l.price_basis', 'l.result'])
             ->groupBy('supplier_invoice_id');
+        $onDeliveryNote = $this->deliveryNoteQuantities($lines->flatten()->map(fn (stdClass $line): int => (int) $line->purchase_order_line_id)->all());
         $payments = DB::table('inventory_supplier_invoice_payments')->whereIn('supplier_invoice_id', $ids === [] ? [0] : $ids)->orderBy('recorded_at')->orderBy('id')
             ->get(['id', 'public_id', 'supplier_invoice_id', 'paid_on', 'reference', 'recorded_by_user_id', 'recorded_at', 'undone_by_user_id', 'undone_at', 'undo_reason', 'lock_version'])
             ->groupBy('supplier_invoice_id');
@@ -328,6 +329,7 @@ final class SupplierInvoiceService
                     // Whether the price matched says something about cost, so others see the quantity check only.
                     'quantityMatches' => (string) $line->invoiced_quantity === (string) $line->received_quantity,
                     'orderedQuantity' => (string) $line->ordered_quantity, 'receivedQuantity' => (string) $line->received_quantity, 'invoicedQuantity' => (string) $line->invoiced_quantity,
+                    'deliveryNoteQuantity' => $onDeliveryNote[(int) $line->purchase_order_line_id] ?? null,
                     ...($cost ? ['result' => $line->result, 'invoicedSen' => (int) $line->invoiced_total_sen, 'expectedSen' => $line->expected_total_sen === null ? null : (int) $line->expected_total_sen, 'priceBasis' => $line->price_basis] : []),
                 ])->values()->all(),
             ], $invoices)],
@@ -449,12 +451,30 @@ final class SupplierInvoiceService
             ->join('inventory_purchase_orders as lpo', 'lpo.id', '=', 'l.purchase_order_id')
             ->leftJoin('inventory_supplier_sku_terms as t', fn ($join) => $join->on('t.inventory_supplier_id', '=', 'lpo.supplier_id')->on('t.inventory_sku_id', '=', 'l.inventory_sku_id')->where('t.is_active', true))
             ->whereIn('l.purchase_order_id', $ids === [] ? [0] : $ids)->orderBy('l.id')
-            ->get(['l.purchase_order_id', 'l.public_id', 'item.generic_name as item', 'sku.sku_code as sku', 'sku.stock_unit', 'l.ordered_quantity', 'l.received_quantity', 't.supplier_invoice_name'])->groupBy('purchase_order_id');
+            ->get(['l.id', 'l.purchase_order_id', 'l.public_id', 'item.generic_name as item', 'sku.sku_code as sku', 'sku.stock_unit', 'l.ordered_quantity', 'l.received_quantity', 't.supplier_invoice_name'])->groupBy('purchase_order_id');
+        $onDeliveryNote = $this->deliveryNoteQuantities($lines->flatten()->map(fn (stdClass $line): int => (int) $line->id)->all());
 
         return array_values($orders->map(fn (stdClass $order): array => ['publicId' => $order->public_id, 'number' => $order->order_number, 'status' => $order->status, 'supplier' => $order->supplier,
             'lines' => collect($lines->get($order->id, []))->map(fn (stdClass $line): array => ['publicId' => $line->public_id, 'item' => $line->item, 'sku' => $line->sku, 'stockUnit' => $line->stock_unit,
                 'orderedQuantity' => (string) $line->ordered_quantity, 'receivedQuantity' => (string) $line->received_quantity,
+                'deliveryNoteQuantity' => $onDeliveryNote[(int) $line->id] ?? null,
                 'supplierInvoiceName' => $line->supplier_invoice_name])->values()->all()])->all());
+    }
+
+    /**
+     * STK-72: the quantity on the supplier's delivery orders for each order line, over receipts not reversed. A line
+     * appears only when every such receipt recorded it, so a partly recorded total is never shown as the delivery order's.
+     *
+     * @param  array<int, int>  $lineIds
+     * @return array<int, string>
+     */
+    private function deliveryNoteQuantities(array $lineIds): array
+    {
+        return DB::table('inventory_receipt_line_evidence as e')->whereIn('e.purchase_order_line_id', $lineIds === [] ? [0] : $lineIds)
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('inventory_receipt_corrections as c')->whereColumn('c.goods_receipt_id', 'e.goods_receipt_id'))
+            ->groupBy('e.purchase_order_line_id')->havingRaw('count(*) = count(e.delivery_note_quantity)')
+            ->selectRaw('e.purchase_order_line_id, sum(e.delivery_note_quantity) as quantity')->get()
+            ->mapWithKeys(fn (stdClass $row): array => [(int) $row->purchase_order_line_id => StockUnitQuantity::format(StockUnitQuantity::scaled((string) $row->quantity, true))])->all();
     }
 
     /**

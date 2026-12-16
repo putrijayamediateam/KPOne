@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatusBadge } from '@/components/ui/status';
 import { formatDate } from '@/lib/presentation';
+import { myr } from '@/types/billing';
 
 type PaymentMethod = {
     id: number;
@@ -117,8 +118,8 @@ const hasDifference = computed(
         Number(form.terminal_sales_count) !==
             selectedTotals.value.postedCount || estimatedDifference.value !== 0,
 );
-const formatMoney = (sen: number) =>
-    `RM ${(sen / 100).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+// UI-P1-2: the shared formatter, so negatives read "−RM" as everywhere else.
+const formatMoney = myr;
 const formatDifference = (sen: number) =>
     `${sen > 0 ? '+' : sen < 0 ? '−' : ''}${formatMoney(Math.abs(sen))}`;
 // CL3 (demo TerminalCheck): the day list, the strip and the per-method table, from what the page already holds.

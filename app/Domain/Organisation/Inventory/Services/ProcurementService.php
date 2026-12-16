@@ -267,7 +267,8 @@ final class ProcurementService
                 $sku = $plan['sku'];
                 $stockIn = $plan['accepted'] + $plan['quarantined'];
                 $applied = min($stockIn, $plan['remaining']);
-                $lineId = DB::table('inventory_receipt_line_evidence')->insertGetId(['organisation_id' => $actor->organisation_id, 'goods_receipt_id' => $receipt->id, 'purchase_order_line_id' => $line->id, 'physical_quantity' => $plan['input']['physical_quantity'], 'accepted_quantity' => StockUnitQuantity::format($plan['accepted']), 'quarantined_quantity' => StockUnitQuantity::format($plan['quarantined']), 'rejected_quantity' => StockUnitQuantity::format($plan['rejected']), 'applied_order_quantity' => StockUnitQuantity::format($applied), 'overage_quantity' => StockUnitQuantity::format($stockIn - $applied)]);
+                $lineId = DB::table('inventory_receipt_line_evidence')->insertGetId(['organisation_id' => $actor->organisation_id, 'goods_receipt_id' => $receipt->id, 'purchase_order_line_id' => $line->id, 'physical_quantity' => $plan['input']['physical_quantity'], 'accepted_quantity' => StockUnitQuantity::format($plan['accepted']), 'quarantined_quantity' => StockUnitQuantity::format($plan['quarantined']), 'rejected_quantity' => StockUnitQuantity::format($plan['rejected']), 'applied_order_quantity' => StockUnitQuantity::format($applied), 'overage_quantity' => StockUnitQuantity::format($stockIn - $applied),
+                    'delivery_note_quantity' => $plan['input']['delivery_note_quantity'] ?? null]);
                 foreach ($plan['input']['lots'] as $lot) {
                     $batch = $lot['outcome'] === 'rejected' ? null : $this->resolveBatch($actor, $branch, $sku, $lot);
                     // STK-10B (owner decisions 2026-11-06): an invoice total or a typed unit cost is actual; a blank
