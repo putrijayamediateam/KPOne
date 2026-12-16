@@ -25,6 +25,7 @@ test('the shared myr prints what the old copies printed for every amount from 0'
     for (const sen of [0, 1, 5, 99, 100, 1050, 123450, 100000000, 999999999]) {
         assert.equal(myr(sen), oldCopy(sen), `sen ${sen}`);
     }
+
     assert.equal(myr(-1200), '−RM 12.00');
 });
 
@@ -37,7 +38,11 @@ test('the five copies are gone and use the shared myr', () => {
         'resources/js/pages/PaymentReconciliations/Index.vue',
     ]) {
         const source = read(path);
-        assert.match(source, /import \{ myr \} from '@\/types\/billing';/, path);
+        assert.match(
+            source,
+            /import \{ myr \} from '@\/types\/billing';/,
+            path,
+        );
         assert.doesNotMatch(source, /\(sen \/ 100\)\.toLocaleString/, path);
     }
 });
