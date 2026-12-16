@@ -856,7 +856,7 @@ const footerSummary = computed(() =>
                                         autocomplete="off"
                                         aria-controls="patient-results"
                                         aria-label="Search Patient"
-                                        class="h-12 w-full rounded-[14px] border border-transparent bg-background pr-11 pl-11 text-[15px] transition-colors placeholder:text-muted-foreground/80 hover:border-border focus-visible:border-ring focus-visible:bg-card focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:outline-none"
+                                        class="h-12 w-full rounded-[14px] border border-transparent bg-background pr-11 pl-11 text-[15px] transition-colors placeholder:text-muted-foreground hover:border-border focus-visible:border-ring focus-visible:bg-card focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:outline-none"
                                         placeholder="Name, IC, phone or KP number"
                                         @keydown="
                                             handlePatientSearchKeydown
