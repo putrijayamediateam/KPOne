@@ -25,12 +25,15 @@ class AdministratorRoleTest extends VisitTestCase
             'medicines.manage.organisation', 'clinical_services.manage.organisation', self::SETTINGS,
             'pricing.references.manage.organisation', 'prices.publish.organisation', 'panels.manage.organisation',
             'payment_methods.manage.organisation', 'inventory.view.branch', 'inventory.references.manage.organisation',
-            'inventory.suppliers.manage.organisation', 'inventory.reorder.manage.branch',
+            'inventory.suppliers.manage.organisation',
             'public_checkin_links.manage.organisation', 'queue_display.manage.organisation',
             'staff.view.organisation', 'branches.view.organisation', 'insights.view.organisation',
         ] as $permission) {
             $this->assertContains($permission, $held, "administrator should hold {$permission}");
         }
+
+        // Inventory permission review (owner, 17 Dec 2026): reorder levels moved to the Store Admin and CA Supervisor.
+        $this->assertNotContains('inventory.reorder.manage.branch', $held);
 
         foreach ($held as $permission) {
             foreach (['patients.', 'visits.', 'queue.view', 'queue.call', 'queue.enter', 'encounters.', 'allergies.', 'treatment_plans.', 'dispensary.', 'billing.', 'payments.', 'coverage.', 'outstanding.', 'invoices.', 'panel.', 'access.', 'audit.', 'system_events.', 'public_intakes.'] as $prefix) {

@@ -46,7 +46,9 @@ final class InventoryOperationsPeopleTest extends VisitTestCase
     {
         $f = (new VerifiedReceivingFixture($this->branch))->build('10.000');
         $this->assertTrue($f['director']->can(SupplierTermsService::COST_PERMISSION));
-        $this->assertFalse($f['receiver']->can(SupplierTermsService::COST_PERMISSION));
+        // The fixture's receiver is now a Store Admin, who holds cost view; a CA Supervisor still never sees a price.
+        $supervisor = (new VerifiedReceivingFixture($this->branch))->actor('ca_supervisor');
+        $this->assertFalse($supervisor->can(SupplierTermsService::COST_PERMISSION));
 
         $order = $this->row($f['director'], 'purchaseOrders', $f['order']->public_id);
         $this->assertSame($f['finance']->name, $order['people']['prepared']['name']);
@@ -59,7 +61,7 @@ final class InventoryOperationsPeopleTest extends VisitTestCase
         $this->assertSame(['totalSen' => 1250, 'unpricedLines' => 0], $order['estimate']);
 
         // A CA Supervisor at the same branch sees the people but never a price.
-        $seen = $this->row($f['receiver'], 'purchaseOrders', $f['order']->public_id);
+        $seen = $this->row($supervisor, 'purchaseOrders', $f['order']->public_id);
         $this->assertSame($f['director']->name, $seen['people']['approved']['name']);
         $this->assertNull($seen['estimate']);
         $this->assertArrayNotHasKey('estimatedUnitSen', $seen['lines'][0]);

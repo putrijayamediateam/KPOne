@@ -202,7 +202,7 @@ class TrialDataCommandTest extends TestCase
                 $key,
             );
         }
-        $this->assertSame(28, count(TrialDataContext::accounts()));
+        $this->assertSame(29, count(TrialDataContext::accounts()));
         $this->assertSame(0, User::query()->where('email', 'like', 'trial.%')->whereRaw("email NOT LIKE '%@kpjaya.test'")->count());
 
         $this->assertSame(count(PhaseOneFoundation::MEDICINES), DB::table('medicine_catalogue_items')->count());
@@ -242,7 +242,7 @@ class TrialDataCommandTest extends TestCase
         $this->assertNull($row->actor_user_id);
         $metadata = json_decode((string) $row->metadata, true);
         $this->assertSame(1, $metadata['phase']);
-        $this->assertSame(28, $metadata['created']['staff']);
+        $this->assertSame(29, $metadata['created']['staff']);
     }
 
     public function test_a_second_run_adds_nothing(): void

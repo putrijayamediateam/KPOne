@@ -37,7 +37,7 @@ final class VerifiedReceivingFixture
         $f['case'] = $case->refresh();
         $finance = $this->actor('finance_officer');
         $director = $this->actor('director');
-        $receiver = $this->actor('ca_supervisor');
+        $receiver = $this->actor('store_admin'); // Inventory permission review (owner, 17 Dec 2026): only the Store Admin receives from suppliers
         $this->selectBranch($receiver);
         $supplier = app(SupplierAdministrationService::class)->create($finance, ['code' => 'SYN-'.Str::upper(Str::random(8)), 'name' => 'Synthetic receiving supplier', 'business_email' => 'supplier@receiving.test', 'contact_name' => null, 'business_phone' => null]);
         $service = app(ProcurementService::class);

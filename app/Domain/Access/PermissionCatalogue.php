@@ -408,8 +408,9 @@ final class PermissionCatalogue
                 // the organisation transfer and warehouse grants (a direct central-store transfer needs a CA Supervisor, and a
                 // central-store stock request or reorder level has no other holder).
                 'inventory.transfer.organisation',
+                // Inventory permission review (owner, 17 Dec 2026, "okay nice"): no supplier receiving, because suppliers deliver
+                // only to the Central store (owner, 17 Dec 2026) and the Store Admin receives there.
                 'inventory.references.manage.organisation',
-                'inventory.receiving.branch',
                 'inventory.stock_requests.create.branch',
                 'inventory.stock_requests.approve.branch',
                 'inventory.transfers.dispatch.branch',
@@ -441,7 +442,6 @@ final class PermissionCatalogue
                 'inventory.view.branch',
                 'inventory.references.manage.organisation',
                 'inventory.suppliers.manage.organisation',
-                'inventory.reorder.manage.branch',
                 'public_checkin_links.manage.organisation',
                 'queue_display.manage.organisation',
             ],
@@ -455,6 +455,10 @@ final class PermissionCatalogue
                 'outstanding.view.branch',
                 'payments.cash_closing.approve.branch',
                 'inventory.view.branch',
+                // Inventory permission review (owner, 17 Dec 2026): the Branch Manager holds a doubtful batch and does the
+                // weekly controlled-drug shelf check (never as the person who recorded the movement).
+                'inventory.batch_holds.place.branch',
+                'inventory.controlled_register.check.branch',
             ],
             self::ACCOUNT_ASSISTANT_ROLE => [
                 ...$organisation,
@@ -476,11 +480,15 @@ final class PermissionCatalogue
                 'inventory.stock_reviews.manage.branch',
                 'inventory.warehouse.organisation',
                 'inventory.purchase_orders.create.organisation',
-                'inventory.purchase_requests.create.branch',
                 'inventory.stock_requests.approve.branch',
                 'inventory.transfers.dispatch.branch',
                 'inventory.transfer.organisation',
                 'inventory.cost.view.organisation',
+                // Inventory permission review (owner, 17 Dec 2026, "okay nice"): the Store Admin runs the Central store, so
+                // asks for a supplier return (Finance approves), sets reorder levels and holds a doubtful batch.
+                'inventory.supplier_returns.request.branch',
+                'inventory.reorder.manage.branch',
+                'inventory.batch_holds.place.branch',
             ],
             'business_development' => $organisation,
             'marketing' => $organisation,
@@ -670,11 +678,9 @@ final class PermissionCatalogue
         $roles['finance_officer'][] = 'inventory.supplier_invoices.record.branch';
         $roles['finance_officer'][] = 'inventory.supplier_invoices.approve.branch';
 
-        // STK-18 (owner decision 2026-11-12, "agree purchase requests"): a CA or CA Supervisor asks for stock with a
-        // purchase request; converting it into a draft order uses the existing purchase order permission.
-        foreach (['ca', 'ca_supervisor'] as $holder) {
-            $roles[$holder][] = 'inventory.purchase_requests.create.branch';
-        }
+        // STK-18 (owner decision 2026-11-12, "agree purchase requests") gave the CA and CA Supervisor purchase requests.
+        // Removed by the inventory permission review (owner, 17 Dec 2026): branches never buy; they ask the Central store
+        // with a store request, and only HQ buys from suppliers. The permission stays defined, with no holder.
 
         // STK-24 (owner decisions 2026-11-11, "agree all"): the controlled-drug register (DRAFT pending pharmacist
         // review) is viewed and checked by a CA Supervisor, Finance Officer or Director; the checker is a second person.
@@ -718,10 +724,9 @@ final class PermissionCatalogue
         }
 
         // Inventory rebuild, Menu 4 (owner pick C, 15 Dec 2026): staff note that a delivery has arrived (boxes and a note)
-        // so the receiver knows; it never moves stock. The Medical Assistant gets it through the CA rule below.
-        foreach (['ca', 'ca_supervisor', 'store_admin'] as $holder) {
-            $roles[$holder][] = 'inventory.deliveries.record.branch';
-        }
+        // so the receiver knows; it never moves stock. Inventory permission review (owner, 17 Dec 2026): suppliers deliver
+        // only to the Central store, so only the Store Admin records a delivery.
+        $roles['store_admin'][] = 'inventory.deliveries.record.branch';
 
         // DSP-23 (owner answers 21 Nov 2026: P3, 12 = A, 13 = B): the attending doctor checks the prepared medicine; a
         // CA Supervisor may check instead with a reason; the Director and CA Supervisor turn the branch switch on or off.

@@ -136,7 +136,8 @@ final class TreatmentUsageTest extends VisitTestCase
     {
         $f = $this->fx()->received('5.000');
         $service = app(Service::class);
-        $supervisor = $this->as($f['receiver']);
+        // The fixture's receiver is a Store Admin since the inventory permission review; a CA Supervisor records usage.
+        $supervisor = $this->as($this->fx()->actor('ca_supervisor'));
         $id = $service->record($supervisor, $this->entry($f, '1.000'));
         $this->refused(fn () => $service->reverse($supervisor, $id, $this->undo()), 'state');
         $usage = DB::table('inventory_treatment_usages')->find($id);

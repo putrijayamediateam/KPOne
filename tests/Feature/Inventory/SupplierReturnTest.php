@@ -26,7 +26,8 @@ use Tests\Support\SupplierReturnFixture;
 
 class SupplierReturnTest extends VisitTestCase
 {
-    private const REQUESTERS = ['ca_supervisor'];
+    // Inventory permission review (owner, 17 Dec 2026): the Store Admin asks for returns at the Central store too.
+    private const REQUESTERS = ['ca_supervisor', 'store_admin'];
 
     private const APPROVERS = ['director', 'finance_officer'];
 
@@ -177,7 +178,10 @@ class SupplierReturnTest extends VisitTestCase
         $other = new InventoryLocation;
         $other->forceFill(['public_id' => (string) Str::uuid(), 'organisation_id' => $this->organisation->id, 'branch_id' => $this->branch->id, 'code' => 'SYN-'.Str::upper(Str::random(8)), 'name' => 'Synthetic store', 'type' => 'store', 'is_active' => true])->save();
         $batch = DB::table('inventory_batches')->find($f['returnBatchId']);
-        app(InventoryMovementService::class)->transfer($f['receiver'], ['expected_branch_id' => $this->branch->id, 'source_location_public_id' => $f['location']->public_id, 'destination_location_public_id' => $other->public_id, 'sku_public_id' => $f['sku']->public_id, 'batch_public_id' => $batch->public_id, 'quantity' => '7.000']);
+        // A direct transfer stays with the CA role family; the receiver is now a Store Admin.
+        $mover = $this->fx()->actor('ca_supervisor');
+        app(BranchAccessService::class)->select($mover, $this->branch);
+        app(InventoryMovementService::class)->transfer($mover, ['expected_branch_id' => $this->branch->id, 'source_location_public_id' => $f['location']->public_id, 'destination_location_public_id' => $other->public_id, 'sku_public_id' => $f['sku']->public_id, 'batch_public_id' => $batch->public_id, 'quantity' => '7.000']);
         $this->refused(fn () => $service->request($f['receiver'], $this->fx()->request($f, '3.001')), 'quantity');
         $service->request($f['receiver'], $this->fx()->request($f, '3.000'));
         $this->refused(fn () => $service->request($f['receiver'], $this->fx()->request($f, '1.0001')), 'quantity');

@@ -50,6 +50,8 @@ final class PostgresPurchaseRequestTest extends TestCase
                 return $actor;
             };
             $ca = $at($fx->actor('ca'));
+            // Purchase requests have no catalogue holder since the inventory permission review (owner, 17 Dec 2026).
+            $ca->givePermissionTo(PurchaseRequestService::CREATE);
             $send = fn (): string => $service->send($ca, ['expected_branch_id' => $branch->id, 'idempotency_key' => (string) Str::uuid(), 'destination_location_public_id' => $f['location']->public_id,
                 'lines' => [['sku_public_id' => $f['sku']->public_id, 'quantity' => '10']]]);
             $convertPayload = fn (string $id): array => ['expected_branch_id' => $branch->id, 'lock_version' => 1, 'supplier_public_id' => $f['supplier']->public_id,

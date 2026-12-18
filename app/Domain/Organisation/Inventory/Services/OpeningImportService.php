@@ -33,6 +33,9 @@ final class OpeningImportService
 {
     public const PERMISSION = 'inventory.opening_balance.branch';
 
+    /** Who records opening stock: the CA Supervisor, and the Director (owner, 15 Dec 2026). A direct grant to anyone else is refused. */
+    public const ROLES = ['ca_supervisor', 'director'];
+
     public const MAX_ROWS = 500;
 
     public const MAX_BYTES = 1048576;
@@ -137,9 +140,8 @@ final class OpeningImportService
     {
         $actor = $actor->fresh()?->load(['roles.permissions', 'permissions']);
         abort_unless($actor && $actor->is_active && $actor->can(self::PERMISSION), 403);
-        // The existing opening-balance rule: only a CA Supervisor records opening stock.
-        if (! $actor->hasRole('ca_supervisor')) {
-            throw new AuthorizationException('Opening stock import requires CA Supervisor authority.');
+        if (! $actor->hasAnyRole(self::ROLES)) {
+            throw new AuthorizationException('Opening stock import requires CA Supervisor or Director authority.');
         }
         $branches = app(BranchAccessService::class);
         $branch = $branches->activeBranch($actor);

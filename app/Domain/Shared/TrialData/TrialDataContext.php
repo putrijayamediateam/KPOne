@@ -46,6 +46,8 @@ final class TrialDataContext
     public const SHARED_STAFF = [
         'panel' => ['name' => 'Trial Panel Officer', 'role' => 'panel_officer', 'department' => 'PANEL', 'title' => 'Panel Officer'],
         'finance' => ['name' => 'Trial Finance Officer', 'role' => 'finance_officer', 'department' => 'FINANCE', 'title' => 'Finance Officer'],
+        // Inventory permission review (owner, 17 Dec 2026): only the Store Admin receives from suppliers.
+        'store' => ['name' => 'Trial Store Admin', 'role' => 'store_admin', 'department' => 'CLINIC_OPERATIONS', 'title' => 'Store Admin'],
         'administrator' => ['name' => 'Trial Administrator', 'role' => 'administrator', 'department' => 'LEADERSHIP', 'title' => 'Clinic Administrator'],
         'hr' => ['name' => 'Trial HR Manager', 'role' => 'hr_manager', 'department' => 'HR_MANAGEMENT', 'title' => 'HR Manager'],
         'bizdev' => ['name' => 'Trial Business Development', 'role' => 'business_development', 'department' => 'BUSINESS_DEVELOPMENT', 'title' => 'Business Development'],

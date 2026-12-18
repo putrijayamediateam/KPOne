@@ -36,7 +36,8 @@ class BatchHoldTest extends VisitTestCase
 
     public function test_exact_permission_holders_and_every_role_place_release_authority(): void
     {
-        $this->assertSame(['ca_supervisor', 'director', 'finance_officer'], collect(PermissionCatalogue::roles())->filter(fn ($p) => in_array(InventoryBatchHoldService::PLACE, $p, true))->keys()->sort()->values()->all());
+        // Inventory permission review (owner, 17 Dec 2026): the Branch Manager and the Store Admin hold a batch too.
+        $this->assertSame(['branch_manager', 'ca_supervisor', 'director', 'finance_officer', 'store_admin'], collect(PermissionCatalogue::roles())->filter(fn ($p) => in_array(InventoryBatchHoldService::PLACE, $p, true))->keys()->sort()->values()->all());
         $this->assertSame(['director', 'finance_officer'], collect(PermissionCatalogue::roles())->filter(fn ($p) => in_array(InventoryBatchHoldService::RELEASE, $p, true))->keys()->sort()->values()->all());
         foreach (array_keys(PermissionCatalogue::roles()) as $role) {
             $f = $this->fixture();
@@ -45,11 +46,11 @@ class BatchHoldTest extends VisitTestCase
             $service = app(InventoryBatchHoldService::class);
             try {
                 $service->act($actor, $f['batch']->public_id, 'place', $this->command());
-                $this->assertContains($role, ['ca_supervisor', 'director', 'finance_officer']);
+                $this->assertContains($role, ['branch_manager', 'ca_supervisor', 'director', 'finance_officer', 'store_admin']);
             } catch (AuthorizationException) {
-                $this->assertNotContains($role, ['ca_supervisor', 'director', 'finance_officer']);
+                $this->assertNotContains($role, ['branch_manager', 'ca_supervisor', 'director', 'finance_officer', 'store_admin']);
             }
-            if (! in_array($role, ['ca_supervisor', 'director', 'finance_officer'], true)) {
+            if (! in_array($role, ['branch_manager', 'ca_supervisor', 'director', 'finance_officer', 'store_admin'], true)) {
                 $placer = $this->actor('ca_supervisor');
                 $this->selectBranch($placer);
                 $service->act($placer, $f['batch']->public_id, 'place', $this->command());

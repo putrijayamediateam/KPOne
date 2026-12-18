@@ -36,8 +36,8 @@ class OwnerRolesReviewTest extends BillingTestCase
     {
         $this->assertSame(['branch_manager', 'ca_supervisor', 'director', 'finance_officer'], $this->holders('inventory.variances.approve.branch'));
         $this->assertSame(['branch_manager', 'ca_supervisor', 'director', 'finance_officer'], $this->holders('inventory.controlled_register.view.branch'));
-        // The check stays with the CA Supervisor, Finance Officer and Director.
-        $this->assertSame(['ca_supervisor', 'director', 'finance_officer'], $this->holders('inventory.controlled_register.check.branch'));
+        // Inventory permission review (owner, 17 Dec 2026): the Branch Manager does the weekly shelf check too.
+        $this->assertSame(['branch_manager', 'ca_supervisor', 'director', 'finance_officer'], $this->holders('inventory.controlled_register.check.branch'));
 
         $this->assertSame(['administrator', 'director', 'finance_officer'], $this->holders('prices.publish.organisation'));
         $this->assertSame(['administrator', 'director', 'finance_officer'], $this->holders('pricing.references.manage.organisation'));
@@ -94,14 +94,15 @@ class OwnerRolesReviewTest extends BillingTestCase
         $this->post(route('cash-closings.store'), [])->assertForbidden();
     }
 
-    public function test_the_branch_manager_opens_the_controlled_register_but_cannot_check_it(): void
+    public function test_the_branch_manager_opens_the_controlled_register_and_may_check_it(): void
     {
         $manager = $this->actor(PermissionCatalogue::BRANCH_MANAGER_ROLE);
         $this->assertTrue($manager->can('inventory.variances.approve.branch'));
         $this->selectBranch($manager);
 
         $this->get(route('inventory.controlled-register'))->assertOk();
-        $this->post(route('inventory.controlled-register.check', (string) Str::uuid()), [])->assertForbidden();
+        // Inventory permission review (owner, 17 Dec 2026): the check now reaches validation instead of a 403.
+        $this->post(route('inventory.controlled-register.check', (string) Str::uuid()), [])->assertSessionHasErrors('idempotency_key');
     }
 
     public function test_a_finance_officer_checks_a_conversion_the_director_proposed_but_never_their_own(): void

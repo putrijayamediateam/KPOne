@@ -39,6 +39,9 @@ final class ApprovalSourceContractTest extends VisitTestCase
             'preferred_supplier_public_id' => $f['supplier']->public_id, 'lines' => [['sku_public_id' => $f['sku']->public_id, 'quantity' => '10', 'note' => 'Running low']]];
         $ca = $this->staff('ca');
         $supervisor = $this->staff('ca_supervisor');
+        // Purchase requests have no catalogue holder since the inventory permission review (owner, 17 Dec 2026).
+        $ca->givePermissionTo('inventory.purchase_requests.create.branch');
+        $supervisor->givePermissionTo('inventory.purchase_requests.create.branch');
         $this->actingAs($ca)->post(route('inventory.purchase-requests.store'), $input())->assertSessionHasNoErrors();
         $this->actingAs($supervisor)->post(route('inventory.purchase-requests.store'), $input())->assertSessionHasNoErrors();
 
