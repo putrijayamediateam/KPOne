@@ -28,8 +28,10 @@ test('a blue card holds the four status tiles, the payment filter and the folded
     assert.match(hero, /data-testid="amounts-hidden-note"/);
 });
 
-test('two columns: the list and the invoice; no third Decide column', () => {
-    assert.match(page, /lg:grid-cols-\[300px_minmax\(0,1fr\)\]/);
+// UI parity (owner, 18 Dec 2026): the prototype's Supplier bills table; the bill opens in a pop-up.
+test('a table of bills and the bill in a pop-up; no third Decide column', () => {
+    assert.match(page, /<h2 class="text-base font-bold">Supplier bills<\/h2>/);
+    assert.match(page, /data-testid="bill-popup"/);
     assert.doesNotMatch(page, /Decide this invoice/);
     assert.doesNotMatch(page, /Nothing to decide here/);
     assert.doesNotMatch(page, /rounded-\[14px\] border bg-card/);

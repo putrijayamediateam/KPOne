@@ -1502,9 +1502,8 @@ const saveReorder = () =>
         </div>
 
         <section
-            v-if="budget"
+            v-if="budget && !poTable"
             v-show="shows('receive')"
-            :class="poTable ? 'order-last' : ''"
             class="flex flex-wrap items-center justify-between gap-3 rounded-[22px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
             data-testid="po-weekly-budget"
         >

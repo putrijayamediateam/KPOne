@@ -65,6 +65,9 @@ const props = defineProps<{
             weeklySen: number;
             approvedThisWeekSen: number;
             weekFrom: string;
+            branchTargetDays: number;
+            lockVersion: number;
+            canChange: boolean;
         } | null;
     };
 }>();
@@ -96,6 +99,35 @@ const pickKeep = (value: number | null) => {
     visit();
 };
 
+// Owner, 18 Dec 2026: the budget card left Purchase orders (not in the prototype); Change lives here, on the budget bar.
+const budgetEditing = ref(false);
+const budgetSaving = ref(false);
+const budgetForm = ref({ weeklyBudgetRm: '', branchTargetDays: '' });
+const openBudgetEdit = () => {
+    if (budget.value) {
+        budgetForm.value = {
+            weeklyBudgetRm: (budget.value.weeklySen / 100).toFixed(2),
+            branchTargetDays: String(budget.value.branchTargetDays),
+        };
+        budgetEditing.value = true;
+    }
+};
+const saveBudget = () =>
+    router.patch(
+        '/inventory/planning-settings',
+        {
+            weekly_budget_rm: budgetForm.value.weeklyBudgetRm.trim(),
+            branch_target_days: budgetForm.value.branchTargetDays.trim(),
+            lock_version: budget.value?.lockVersion ?? 0,
+            from: 'reorder-suggestions',
+        },
+        {
+            preserveScroll: true,
+            onStart: () => (budgetSaving.value = true),
+            onFinish: () => (budgetSaving.value = false),
+            onSuccess: () => (budgetEditing.value = false),
+        },
+    );
 // Page 48 (owner pick B): "290 tablets", not "290 tablet".
 const quantity = (value: string, unit: string) => quantityWithUnit(value, unit);
 
@@ -277,19 +309,30 @@ const otherWays = computed(() =>
                         ordered {{ rm(budget.approvedThisWeekSen) }} · this
                         order {{ rm(orderSen) }}</span
                     >
-                    <span
-                        class="font-bold"
-                        :class="
-                            budgetLeftSen >= 0
-                                ? 'text-success'
-                                : 'text-destructive'
-                        "
-                        >{{
-                            budgetLeftSen >= 0
-                                ? `${rm(budgetLeftSen)} left`
-                                : `${rm(-budgetLeftSen)} over budget`
-                        }}</span
-                    >
+                    <span class="flex items-center gap-2">
+                        <span
+                            class="font-bold"
+                            :class="
+                                budgetLeftSen >= 0
+                                    ? 'text-success'
+                                    : 'text-destructive'
+                            "
+                            >{{
+                                budgetLeftSen >= 0
+                                    ? `${rm(budgetLeftSen)} left`
+                                    : `${rm(-budgetLeftSen)} over budget`
+                            }}</span
+                        >
+                        <Button
+                            v-if="budget.canChange"
+                            size="sm"
+                            variant="secondary"
+                            class="h-7"
+                            data-testid="reorder-budget-change"
+                            @click="openBudgetEdit"
+                            >Change</Button
+                        >
+                    </span>
                 </div>
                 <div
                     class="flex h-2 overflow-hidden rounded-full bg-black/[0.08] dark:bg-white/[0.12]"
@@ -736,4 +779,54 @@ const otherWays = computed(() =>
             </div>
         </section>
     </main>
+    <div
+        v-if="budgetEditing && budget"
+        class="fixed inset-0 z-50 overflow-y-auto bg-black/40 p-4 sm:p-8"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Change weekly budget"
+        data-testid="reorder-budget-popup"
+        @keydown.esc="budgetEditing = false"
+        @click.self="budgetEditing = false"
+    >
+        <form
+            class="mx-auto mt-16 flex max-w-md flex-col gap-4 rounded-[18px] bg-card p-5 shadow-card"
+            @submit.prevent="saveBudget"
+        >
+            <div>
+                <h2 class="text-base font-bold">Weekly purchase budget</h2>
+                <p class="text-xs text-muted-foreground">
+                    Approved orders count from Monday ({{ budget.weekFrom }}).
+                    The budget warns before an approval; it never blocks.
+                </p>
+            </div>
+            <label class="grid gap-1 text-sm" for="weekly-budget-rm">
+                <span>Weekly budget (RM)</span>
+                <Input
+                    id="weekly-budget-rm"
+                    v-model="budgetForm.weeklyBudgetRm"
+                    inputmode="decimal"
+                    required
+                />
+            </label>
+            <label class="grid gap-1 text-sm" for="branch-target-days">
+                <span>Branch target (days of use)</span>
+                <Input
+                    id="branch-target-days"
+                    v-model="budgetForm.branchTargetDays"
+                    inputmode="numeric"
+                    required
+                />
+            </label>
+            <div class="flex justify-end gap-2">
+                <Button
+                    type="button"
+                    variant="ghost"
+                    @click="budgetEditing = false"
+                    >Cancel</Button
+                >
+                <Button type="submit" :disabled="budgetSaving">Save</Button>
+            </div>
+        </form>
+    </div>
 </template>
