@@ -416,6 +416,44 @@ const submitShortClose = () => {
         () => (shortClose.row = null),
     );
 };
+// Send back (owner, 18 Dec 2026): an approver returns a submitted order to draft with a reason.
+const sendBack = reactive<{ row: DocumentRow | null; reason: string }>({
+    row: null,
+    reason: '',
+});
+const sendBackError = ref('');
+const openSendBack = (row: DocumentRow) => {
+    if (!busy.value) {
+        operationError.value = null;
+        sendBackError.value = '';
+        Object.assign(sendBack, { row, reason: '' });
+    }
+};
+const submitSendBack = () => {
+    const row = sendBack.row;
+
+    if (!row) {
+        return;
+    }
+
+    sendBackError.value =
+        sendBack.reason.trim() === '' ? 'Say what needs fixing.' : '';
+
+    if (sendBackError.value) {
+        void nextTick(() =>
+            document.getElementById('send-back-reason')?.focus(),
+        );
+
+        return;
+    }
+
+    send(
+        'post',
+        `/inventory/purchase-orders/${row.publicId}/send-back`,
+        { ...version(row), reason: sendBack.reason.trim() },
+        () => (sendBack.row = null),
+    );
+};
 /** "Ordered 100 unit · Received 60 unit · Outstanding 40 unit" (STK-21). */
 const lineProgress = (row: DocumentRow, line: DocumentRow['lines'][number]) => {
     const parts = [
@@ -2017,6 +2055,23 @@ const saveReorder = () =>
                         </p>
                     </section>
                     <section
+                        v-if="row.status === 'draft' && row.sentBack"
+                        class="flex flex-col gap-1 rounded-[22px] bg-amber-50 p-[18px] text-amber-950 ring-1 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-100 dark:ring-amber-900"
+                        data-testid="po-sent-back"
+                    >
+                        <p class="font-semibold">
+                            Sent back<template v-if="row.sentBack.name">
+                                by {{ row.sentBack.name }}</template
+                            ><template v-if="row.sentBack.on">
+                                on {{ row.sentBack.on }}</template
+                            >
+                        </p>
+                        <p class="text-sm">{{ row.sentBack.reason }}</p>
+                        <p class="text-[12.5px]">
+                            Fix the order, then submit it again.
+                        </p>
+                    </section>
+                    <section
                         v-if="row.estimate"
                         class="flex flex-col gap-1 rounded-[22px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
                         data-testid="po-estimate"
@@ -2063,6 +2118,14 @@ const saveReorder = () =>
                                 confirmPurchaseOrderTransition(row, 'approve')
                             "
                             >Approve</Button
+                        >
+                        <Button
+                            v-if="canPurchase(row, 'approve')"
+                            size="sm"
+                            variant="secondary"
+                            data-testid="po-send-back"
+                            @click="openSendBack(row)"
+                            >Send back</Button
                         >
                         <Button
                             v-if="canPurchase(row, 'cancel')"
@@ -3068,6 +3131,45 @@ const saveReorder = () =>
                     order.
                 </p>
             </div>
+        </OperationalConfirmDialog>
+        <OperationalConfirmDialog
+            :open="sendBack.row !== null"
+            :title="`Send back ${sendBack.row?.number ?? ''}?`"
+            description="The order goes back to draft for the person who prepared it to fix and submit again. Nothing is ordered."
+            confirm-label="Send back"
+            :processing="busy"
+            :error="sendBack.row ? (operationError ?? '') : ''"
+            @update:open="(open) => !open && (sendBack.row = null)"
+            @confirm="submitSendBack"
+        >
+            <template #icon><Boxes class="size-5" /></template>
+            <label
+                class="grid gap-1 text-sm"
+                for="send-back-reason"
+                data-testid="send-back-form"
+            >
+                <span>What needs fixing? (required)</span>
+                <Input
+                    id="send-back-reason"
+                    v-model="sendBack.reason"
+                    name="reason"
+                    maxlength="500"
+                    required
+                    :aria-invalid="sendBackError !== ''"
+                    :aria-describedby="
+                        sendBackError ? 'send-back-reason-error' : undefined
+                    "
+                    class="h-11 lg:h-9"
+                    @input="sendBackError = ''"
+                />
+                <span
+                    v-if="sendBackError"
+                    id="send-back-reason-error"
+                    role="alert"
+                    class="text-sm text-destructive"
+                    >{{ sendBackError }}</span
+                >
+            </label>
         </OperationalConfirmDialog>
     </section>
 </template>

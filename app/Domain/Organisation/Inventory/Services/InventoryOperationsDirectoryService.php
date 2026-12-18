@@ -38,7 +38,7 @@ final class InventoryOperationsDirectoryService
             ->leftJoin('inventory_purchase_requests as from_request', 'from_request.purchase_order_id', '=', 'po.id')
             ->leftJoin('inventory_rfqs as from_rfq', 'from_rfq.purchase_order_id', '=', 'po.id')
             ->where('po.organisation_id', $organisationId)->where(fn (Builder $query) => $query->where('location.branch_id', $branch->id)->when($mayUseWarehouse, fn (Builder $locations) => $locations->orWhereNull('location.branch_id')))->orderByDesc('po.created_at')->limit(50)
-            ->get(['po.id', 'po.public_id as publicId', 'po.order_number as number', 'po.status', 'po.lock_version as lockVersion', 'supplier.public_id as supplierPublicId', 'supplier.name as supplier', 'location.public_id as destinationPublicId', 'location.name as destination', 'po.created_at as createdAt', 'po.created_by_user_id', 'po.submitted_by_user_id', 'po.submitted_at', 'po.approved_by_user_id', 'po.approved_at', 'from_request.request_number as fromRequest', 'from_rfq.rfq_number as fromRfq', 'po.close_kind as closeKind', 'po.short_close_reason as shortCloseReason', 'po.short_close_note as shortCloseNote', 'po.closed_by_user_id', 'po.closed_at']);
+            ->get(['po.id', 'po.public_id as publicId', 'po.order_number as number', 'po.status', 'po.lock_version as lockVersion', 'supplier.public_id as supplierPublicId', 'supplier.name as supplier', 'location.public_id as destinationPublicId', 'location.name as destination', 'po.created_at as createdAt', 'po.created_by_user_id', 'po.submitted_by_user_id', 'po.submitted_at', 'po.approved_by_user_id', 'po.approved_at', 'from_request.request_number as fromRequest', 'from_rfq.rfq_number as fromRfq', 'po.close_kind as closeKind', 'po.short_close_reason as shortCloseReason', 'po.short_close_note as shortCloseNote', 'po.closed_by_user_id', 'po.closed_at', 'po.sent_back_reason', 'po.sent_back_by_user_id', 'po.sent_back_at']);
         $closerIds = $purchaseOrders->where('closeKind', 'short')->pluck('closed_by_user_id')->filter()->map(fn (mixed $id): int => (int) $id)->unique()->values()->all();
         $closers = $closerIds === [] ? collect() : $this->staff->visibleUsers($actor)->whereIn('id', $closerIds)->pluck('name', 'id');
         // CL3: estimated prices leave the server only for holders of the cost permission, as on the PO print.
@@ -61,7 +61,7 @@ final class InventoryOperationsDirectoryService
         $stockRequestIds = array_values($stockRequests->pluck('id')->map(fn (mixed $id): int => (int) $id)->all());
         // CL3: the people on each order, by name only under the staff-visibility rule ("Staff member" otherwise). Transfers
         // stay identifiers only (STK-6), so they carry no names.
-        $peopleIds = $purchaseOrders->flatMap(fn (object $row): array => [$row->created_by_user_id, $row->submitted_by_user_id, $row->approved_by_user_id])
+        $peopleIds = $purchaseOrders->flatMap(fn (object $row): array => [$row->created_by_user_id, $row->submitted_by_user_id, $row->approved_by_user_id, $row->sent_back_by_user_id])
             ->filter()->map(fn (mixed $id): int => (int) $id)->unique()->values()->all();
         $names = $peopleIds === [] ? collect() : $this->staff->visibleUsers($actor)->whereIn('id', $peopleIds)->pluck('name', 'id');
         $person = function (mixed $userId, mixed $at) use ($names, $branch): ?array {
@@ -117,12 +117,14 @@ final class InventoryOperationsDirectoryService
                     'submitted' => $person($row->submitted_by_user_id, $row->submitted_at),
                     'approved' => $person($row->approved_by_user_id, $row->approved_at),
                 ];
+                // Send back (owner, 18 Dec 2026): the reason, who sent it back and when, until it is submitted again.
+                $sentBack = $row->sent_back_reason === null ? null : ['reason' => (string) $row->sent_back_reason, ...($person($row->sent_back_by_user_id, $row->sent_back_at) ?? [])];
                 // STK-21: who closed an order short and when, the name following the staff-visibility rule.
                 $closedShort = $row->closeKind === 'short' ? [
                     'closedBy' => $closers->get((int) $row->closed_by_user_id, 'Staff member'),
                     'closedOn' => CarbonImmutable::parse((string) $row->closed_at, 'UTC')->setTimezone($branch->timezone)->format('j M Y'),
                 ] : [];
-                unset($row->created_by_user_id, $row->submitted_by_user_id, $row->submitted_at, $row->approved_by_user_id, $row->approved_at, $row->closed_by_user_id, $row->closed_at);
+                unset($row->created_by_user_id, $row->submitted_by_user_id, $row->submitted_at, $row->approved_by_user_id, $row->approved_at, $row->closed_by_user_id, $row->closed_at, $row->sent_back_reason, $row->sent_back_by_user_id, $row->sent_back_at);
 
                 $document = $this->documentWithLines($row, $purchaseOrderLines);
                 // STK-21: what is still to come on each line, worked out exactly in thousandths.
@@ -138,7 +140,7 @@ final class InventoryOperationsDirectoryService
                     }
                 }
 
-                return [...$document, ...$closedShort, 'raisedByYou' => $raised, 'people' => $people, 'estimate' => $estimate];
+                return [...$document, ...$closedShort, 'raisedByYou' => $raised, 'people' => $people, 'estimate' => $estimate, 'sentBack' => $sentBack];
             })->all(),
             'stockRequests' => $stockRequests->map(fn ($row): array => [...$this->documentWithLines($row, $stockRequestLines), 'differences' => $transferDifferences[(int) $row->id] ?? []])->all(),
             'stocktakes' => $stocktakes->map(fn ($row): array => $this->documentWithLines($row, $stocktakeLines))->all(),

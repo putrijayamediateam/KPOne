@@ -105,6 +105,17 @@ class InventoryOperationsController extends Controller
         return $this->success('Purchase Order approved.');
     }
 
+    public function sendBackPurchaseOrder(Request $request, PurchaseOrder $purchaseOrder, ProcurementService $service): RedirectResponse
+    {
+        try {
+            $service->sendBack($request->user(), $purchaseOrder, $request->only(['expected_branch_id', 'lock_version', 'reason']));
+        } catch (ValidationException $exception) {
+            throw $this->stayOnInventory($exception);
+        }
+
+        return $this->success('Purchase Order sent back to draft.');
+    }
+
     public function cancelPurchaseOrder(Request $request, PurchaseOrder $purchaseOrder, ProcurementService $service): RedirectResponse
     {
         try {

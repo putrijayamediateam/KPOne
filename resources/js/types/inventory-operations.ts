@@ -92,6 +92,8 @@ export type InventoryDocument = {
     people?: Record<string, InventoryDocumentPerson>;
     // CL3: the estimated order total for cost holders; null for everyone else.
     estimate?: { totalSen: number; unpricedLines: number } | null;
+    // Send back (owner, 18 Dec 2026): why an approver returned the order to draft, until it is submitted again.
+    sentBack?: { reason: string; name?: string; on?: string | null } | null;
 };
 
 export type InventoryOperations = {
