@@ -177,6 +177,8 @@ final class CentralStoreTest extends VisitTestCase
         $cells = collect($rows[0]['branches'])->keyBy('branchId');
         $this->assertSame(['20.000', '25.000', true], [$cells[$this->branch->id]['usable'], $cells[$this->branch->id]['level'], $cells[$this->branch->id]['below']]);
         $this->assertSame(['0.000', null, false], [$cells[$this->other->id]['usable'], $cells[$this->other->id]['level'], $cells[$this->other->id]['below']]);
+        // Owner, 18 Dec 2026: with no use in the window, nothing is to be sent for the 21-day target.
+        $this->assertSame(['0.000', '0.000'], [$cells[$this->branch->id]['topUp'], $cells[$this->other->id]['topUp']]);
 
         // A held batch at our branch is not usable there.
         DB::table('inventory_reorder_levels')->where('inventory_location_id', $this->f['location']->id)->update(['reorder_level' => '5.000']);

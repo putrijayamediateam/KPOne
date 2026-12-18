@@ -1023,6 +1023,33 @@ const version = (row: DocumentRow) => ({
     expected_branch_id: props.operations.expectedBranchId,
     lock_version: row.lockVersion,
 });
+// Owner, 18 Dec 2026: the weekly purchase budget warns before an approval; it never blocks.
+const budget = computed(() => props.operations.purchaseBudget ?? null);
+const overBudget = (row: DocumentRow) =>
+    budget.value !== null &&
+    (row.estimate?.totalSen ?? 0) > 0 &&
+    budget.value.approvedThisWeekSen + (row.estimate?.totalSen ?? 0) >
+        budget.value.weeklySen;
+const budgetEditing = ref(false);
+const budgetForm = reactive({ weeklyBudgetRm: '', branchTargetDays: '' });
+const openBudgetEdit = () => {
+    if (budget.value) {
+        budgetForm.weeklyBudgetRm = (budget.value.weeklySen / 100).toFixed(2);
+        budgetForm.branchTargetDays = String(budget.value.branchTargetDays);
+        budgetEditing.value = true;
+    }
+};
+const saveBudget = () =>
+    send(
+        'patch',
+        '/inventory/planning-settings',
+        {
+            weekly_budget_rm: budgetForm.weeklyBudgetRm.trim(),
+            branch_target_days: budgetForm.branchTargetDays.trim(),
+            lock_version: budget.value?.lockVersion ?? 0,
+        },
+        () => (budgetEditing.value = false),
+    );
 const createSupplier = () =>
     send('post', '/inventory/suppliers', supplier, () =>
         Object.assign(supplier, { code: '', name: '' }),
@@ -1127,7 +1154,7 @@ const confirmPurchaseOrderTransition = (row: DocumentRow, action: string) =>
         title: `${action === 'approve' ? 'Approve' : action === 'cancel' ? 'Cancel' : 'Close'} ${row.number}?`,
         description:
             action === 'approve'
-                ? 'Approval authorizes receiving against this Purchase Order.'
+                ? `Approval authorizes receiving against this Purchase Order.${overBudget(row as DocumentRow) ? ` This takes the week over its purchase budget of RM ${formatRinggit(budget.value?.weeklySen ?? 0)}.` : ''}`
                 : action === 'cancel'
                   ? 'Cancellation preserves the Purchase Order history and cannot be used after stock is received.'
                   : 'Closing records the fully received Purchase Order as complete.',
@@ -1449,6 +1476,76 @@ const saveReorder = () =>
                 </div>
             </div>
         </div>
+
+        <section
+            v-if="budget"
+            v-show="shows('receive')"
+            class="flex flex-wrap items-center justify-between gap-3 rounded-[22px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+            data-testid="po-weekly-budget"
+        >
+            <div class="min-w-0">
+                <p class="text-sm text-muted-foreground">
+                    Purchase budget this week (from {{ budget.weekFrom }})
+                </p>
+                <p
+                    class="text-lg font-semibold tabular-nums"
+                    :class="
+                        budget.approvedThisWeekSen > budget.weeklySen
+                            ? 'text-destructive'
+                            : ''
+                    "
+                >
+                    RM {{ formatRinggit(budget.approvedThisWeekSen) }} of RM
+                    {{ formatRinggit(budget.weeklySen) }} approved
+                </p>
+                <p class="text-xs text-muted-foreground">
+                    Estimated totals of orders approved since Monday. Branch
+                    target: {{ budget.branchTargetDays }} days of use.
+                </p>
+            </div>
+            <Button
+                v-if="budget.canChange && !budgetEditing"
+                size="sm"
+                variant="secondary"
+                data-testid="po-weekly-budget-change"
+                @click="openBudgetEdit"
+                >Change</Button
+            >
+            <form
+                v-if="budgetEditing"
+                class="flex w-full flex-wrap items-end gap-3"
+                @submit.prevent="saveBudget"
+            >
+                <label class="grid gap-1 text-sm" for="weekly-budget-rm">
+                    <span>Weekly budget (RM)</span>
+                    <Input
+                        id="weekly-budget-rm"
+                        v-model="budgetForm.weeklyBudgetRm"
+                        inputmode="decimal"
+                        required
+                        class="h-11 w-36 lg:h-9"
+                    />
+                </label>
+                <label class="grid gap-1 text-sm" for="branch-target-days">
+                    <span>Branch target (days)</span>
+                    <Input
+                        id="branch-target-days"
+                        v-model="budgetForm.branchTargetDays"
+                        inputmode="numeric"
+                        required
+                        class="h-11 w-28 lg:h-9"
+                    />
+                </label>
+                <Button type="submit" size="sm" :disabled="busy">Save</Button>
+                <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    @click="budgetEditing = false"
+                    >Cancel</Button
+                >
+            </form>
+        </section>
 
         <div class="flex min-w-0 flex-col gap-4">
             <section

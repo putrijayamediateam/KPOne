@@ -44,6 +44,8 @@ type BranchCell = {
     usable: string;
     level: string | null;
     below: boolean;
+    // Owner, 18 Dec 2026: what tops the branch up to its target days of use.
+    topUp?: string;
 };
 type BranchRow = {
     skuCode: string;
@@ -82,6 +84,7 @@ const props = defineProps<{
         canChangeDay: boolean;
         settingLockVersion: number;
         lookBackDays: number;
+        targetDays?: number;
         filters: { tab: 'store' | 'branches' | 'requests'; q: string };
         thisWeek: WeekCard[];
         storeStock: Paged<StoreRow>;
@@ -133,7 +136,7 @@ const storeNames = computed(() =>
 );
 const aboutText = computed(() => {
     if (props.store.filters.tab === 'branches') {
-        return "Each branch's usable stock against its reorder level, so the store sees who is short before they ask.";
+        return `Each branch's usable stock against its reorder level, so the store sees who is short before they ask. "Send" tops a branch up to ${props.store.targetDays ?? 21} days of its own use over the last ${props.store.lookBackDays} days.`;
     }
 
     if (props.store.filters.tab === 'requests') {
@@ -478,7 +481,15 @@ const saveDay = () =>
                                             : ''
                                     "
                                     >{{ cell.branch }}
-                                    {{ levelWords(cell, row.stockUnit) }}</span
+                                    {{ levelWords(cell, row.stockUnit)
+                                    }}<template
+                                        v-if="
+                                            cell.topUp && Number(cell.topUp) > 0
+                                        "
+                                    >
+                                        · send
+                                        {{ trimQuantity(cell.topUp) }}</template
+                                    ></span
                                 ></template
                             >
                         </p>

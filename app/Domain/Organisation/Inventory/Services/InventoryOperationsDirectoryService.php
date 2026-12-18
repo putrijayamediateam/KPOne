@@ -103,6 +103,8 @@ final class InventoryOperationsDirectoryService
                 // STK-48: estimated cost is cost, so the order form shows its cost fields only with cost view.
                 'viewCost' => $actor->can(SupplierTermsService::COST_PERMISSION),
             ],
+            // Owner, 18 Dec 2026: the weekly purchase budget, money, so only for cost holders.
+            'purchaseBudget' => $mayViewCost ? app(InventoryPlanningSettingsService::class)->budget($actor, $branch->timezone) : null,
             // CL3: the letterhead for the in-page printable order preview, only for those who may already print an order.
             'orderLetterhead' => $this->orderLetterhead($actor, $branch),
             'suppliers' => app(InventoryPickerService::class)->choices($actor, $branch, 'suppliers', 'operations'),

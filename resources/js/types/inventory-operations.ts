@@ -98,6 +98,15 @@ export type InventoryDocument = {
 
 export type InventoryOperations = {
     expectedBranchId: number;
+    /** Owner, 18 Dec 2026: the weekly purchase budget, for cost holders only (null for everyone else). */
+    purchaseBudget?: {
+        weeklySen: number;
+        approvedThisWeekSen: number;
+        weekFrom: string;
+        branchTargetDays: number;
+        lockVersion: number;
+        canChange: boolean;
+    } | null;
     /** CL3: letterhead for the printable order preview; null for anyone who may not print an order. */
     orderLetterhead?: {
         clinicName: string;

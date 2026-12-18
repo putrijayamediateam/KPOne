@@ -8,6 +8,7 @@ use App\Domain\Organisation\Inventory\Models\PurchaseOrder;
 use App\Domain\Organisation\Inventory\Models\StockRequest;
 use App\Domain\Organisation\Inventory\Services\DeliveryArrivalService;
 use App\Domain\Organisation\Inventory\Services\InventoryControlService;
+use App\Domain\Organisation\Inventory\Services\InventoryPlanningSettingsService;
 use App\Domain\Organisation\Inventory\Services\ProcurementService;
 use App\Domain\Organisation\Inventory\Services\ReceiptCorrectionService;
 use App\Domain\Organisation\Inventory\Services\ReceiptPhotoService;
@@ -103,6 +104,17 @@ class InventoryOperationsController extends Controller
         }
 
         return $this->success('Purchase Order approved.');
+    }
+
+    public function updatePlanningSettings(Request $request, InventoryPlanningSettingsService $service): RedirectResponse
+    {
+        try {
+            $service->update($request->user(), $request->only(['weekly_budget_rm', 'branch_target_days', 'lock_version']));
+        } catch (ValidationException $exception) {
+            throw $this->stayOnInventory($exception);
+        }
+
+        return $this->success('Purchase budget and branch target saved.');
     }
 
     public function sendBackPurchaseOrder(Request $request, PurchaseOrder $purchaseOrder, ProcurementService $service): RedirectResponse
@@ -441,6 +453,7 @@ class InventoryOperationsController extends Controller
             'transfers' => 'inventory.transfers',
             'purchase-orders' => 'inventory.purchase-orders',
             'receiving' => 'inventory.receiving',
+            'central-store' => 'inventory.central-store',
             default => 'inventory.index',
         };
     }
