@@ -1,30 +1,29 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { ChevronDown } from '@lucide/vue';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed } from 'vue';
 import PurchasingActivityStrip from '@/components/inventory/PurchasingActivityStrip.vue';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 
-import { inventoryHubLabel, inventoryHubTabs } from '@/lib/inventory-hubs';
+import {
+    inventoryAreaLabel,
+    inventoryPlace,
+    inventoryTabGroups,
+} from '@/lib/inventory-hubs';
 import type { InventoryHub } from '@/lib/inventory-hubs';
 
 /**
- * Owner, 8 Dec 2026 (inventory page review): one header and one sliding pill group per inventory hub, copied from
- * CollectCloseTabs. The hubs and each tab's permissions live in lib/inventory-hubs; every page keeps its own address,
- * data and server calls.
+ * Inventory build, slice 2 (owner, 18 Dec 2026, from the prototype): Inventory shows five main tabs underlined in blue
+ * (Stock, Purchasing, Central store, Counts, Setup), and the pages of the chosen tab as a second row of pills. Product &
+ * service and Inventory reports show their pages as one row of pills. Every page keeps its own address, data and server
+ * calls, and still names its old hub and tab, which lib/inventory-hubs maps to its new place.
  */
 const props = defineProps<{
     hub: InventoryHub;
     current: string;
-    // STK-66: the chosen second-row pill when the page is one of `current`'s second-row tabs (Batch holds).
+    // STK-66: the chosen page when the page was a second-row tab of `current` (Batch holds).
     sub?: string;
-    // Menu 2 (owner, 15 Dec 2026): a solid blue count on a tab, e.g. stock requests waiting for this person.
+    // Menu 2 (owner, 15 Dec 2026): a solid blue count on a page, e.g. stock requests waiting for this person, keyed by the
+    // page's old tab key.
     counts?: Record<string, number>;
 }>();
 
@@ -32,147 +31,88 @@ const page = usePage();
 const permissions = computed<string[]>(
     () => (page.props.auth as { permissions?: string[] })?.permissions ?? [],
 );
-const allTabs = computed(() => inventoryHubTabs(props.hub, permissions.value));
-// STK-66 (owner pick A, 15 Dec 2026): the main row shows the hub's main tabs, plus a More tab while it is open; the
-// other More tabs are in the More menu, and a tab's second-row tabs show only on its own pages.
-const tabs = computed(() =>
-    allTabs.value.filter(
-        (tab) => !tab.under && (!tab.more || tab.key === props.current),
-    ),
+const place = computed(() =>
+    inventoryPlace(props.hub, props.sub ?? props.current),
 );
-const moreTabs = computed(() =>
-    allTabs.value.filter((tab) => tab.more && tab.key !== props.current),
+const groups = computed(() =>
+    place.value ? inventoryTabGroups(place.value.area, permissions.value) : [],
 );
-const subTabs = computed(() => {
-    const parent = allTabs.value.find((tab) => tab.key === props.current);
-    const children = allTabs.value.filter((tab) => tab.under === props.current);
-
-    return parent && children.length > 0
-        ? [{ ...parent, label: parent.subLabel ?? parent.label }, ...children]
-        : [];
-});
-const subCurrent = computed(() => props.sub ?? props.current);
-
-// One row that scrolls sideways when it is wider than the page; the right edge fades while more tabs are hidden there.
-// The nav keeps its own `relative`: Vue rewrites its class list when the fade changes, which drops the pill's kp-sliding anchor.
-const nav = ref<HTMLElement | null>(null);
-const moreRight = ref(false);
-const updateFade = () => {
-    const element = nav.value;
-
-    moreRight.value =
-        element !== null &&
-        element.scrollWidth > element.clientWidth + 1 &&
-        element.scrollLeft + element.clientWidth < element.scrollWidth - 1;
-};
-let resizeObserver: ResizeObserver | undefined;
-onMounted(() => {
-    // Centre the chosen pill before the sliding pill measures it, so it is in view and slides from its old place.
-    const chosen = nav.value?.querySelector<HTMLElement>(
-        '[aria-current="page"]',
+const activeGroup = computed(() =>
+    groups.value.find((group) => group.key === place.value?.group),
+);
+// Inventory has main tabs; the other areas have one group, shown as a single row of pills.
+const mainTabs = computed(() => (groups.value.length > 1 ? groups.value : []));
+const pages = computed(() => activeGroup.value?.pages ?? []);
+const count = (key: string): number => props.counts?.[key] ?? 0;
+const groupCount = (key: string): number =>
+    (groups.value.find((group) => group.key === key)?.pages ?? []).reduce(
+        (total, item) => total + count(item.key),
+        0,
     );
-
-    if (nav.value && chosen) {
-        nav.value.scrollLeft =
-            chosen.offsetLeft -
-            (nav.value.clientWidth - chosen.offsetWidth) / 2;
-    }
-
-    void nextTick(updateFade);
-    nav.value?.addEventListener?.('scroll', updateFade, { passive: true });
-
-    if (typeof ResizeObserver !== 'undefined' && nav.value) {
-        resizeObserver = new ResizeObserver(updateFade);
-        resizeObserver.observe(nav.value);
-    }
-});
-onBeforeUnmount(() => {
-    nav.value?.removeEventListener?.('scroll', updateFade);
-    resizeObserver?.disconnect();
-});
 </script>
 
 <template>
-    <div
-        v-if="tabs.length + moreTabs.length > 1"
-        class="flex min-w-0 flex-col gap-2"
-    >
-        <div class="flex min-w-0 items-center gap-2">
-            <nav
-                ref="nav"
-                :aria-label="inventoryHubLabel(hub)"
-                class="relative flex w-fit max-w-full min-w-0 [scrollbar-width:none] flex-nowrap gap-0.5 overflow-x-auto overflow-y-hidden rounded-full bg-muted p-[3px]"
-                :class="
-                    moreRight &&
-                    '[mask-image:linear-gradient(to_right,#000_calc(100%-4rem),transparent)]'
-                "
-                :data-testid="`inventory-hub-${hub}`"
-            >
-                <SlidingPill :remember="`inventory-${hub}`" />
-                <Link
-                    v-for="tab in tabs"
-                    :key="tab.key"
-                    :href="tab.href"
-                    prefetch
-                    :aria-current="tab.key === current ? 'page' : undefined"
-                    class="inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-[13.5px] font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                    :class="
-                        tab.key === current
-                            ? 'bg-card text-foreground shadow-card'
-                            : 'text-muted-foreground hover:text-foreground'
-                    "
-                    >{{ tab.label
-                    }}<span
-                        v-if="counts?.[tab.key]"
-                        class="ml-1.5 rounded-full bg-primary px-1.5 py-px text-[11px] font-medium text-primary-foreground tabular-nums"
-                        :data-testid="`inventory-hub-count-${tab.key}`"
-                        >{{ counts[tab.key]
-                        }}<span class="sr-only"> waiting for you</span></span
-                    ></Link
-                >
-            </nav>
-            <DropdownMenu v-if="moreTabs.length > 0">
-                <DropdownMenuTrigger
-                    class="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-muted px-4 text-[13.5px] font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                    data-testid="inventory-hub-more"
-                >
-                    More
-                    <ChevronDown class="size-4" aria-hidden="true" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" class="min-w-48">
-                    <DropdownMenuItem
-                        v-for="tab in moreTabs"
-                        :key="tab.key"
-                        as-child
-                    >
-                        <Link :href="tab.href" prefetch>{{ tab.label }}</Link>
-                    </DropdownMenuItem>
-                </DropdownMenuContent>
-            </DropdownMenu>
-        </div>
+    <div v-if="place" class="flex min-w-0 flex-col gap-2">
         <nav
-            v-if="subTabs.length > 0"
-            :aria-label="`${tabs.find((tab) => tab.key === current)?.label ?? ''} pages`"
-            class="relative flex w-fit max-w-full min-w-0 flex-wrap gap-0.5 rounded-full bg-muted p-[3px]"
-            data-testid="inventory-hub-sub"
+            v-if="mainTabs.length > 0"
+            :aria-label="inventoryAreaLabel(place.area)"
+            class="flex max-w-full min-w-0 [scrollbar-width:none] flex-nowrap gap-5 overflow-x-auto overflow-y-hidden border-b border-border"
+            data-testid="inventory-main-tabs"
         >
-            <SlidingPill :remember="`inventory-${hub}-${current}`" />
             <Link
-                v-for="tab in subTabs"
-                :key="tab.key"
-                :href="tab.href"
+                v-for="group in mainTabs"
+                :key="group.key"
+                :href="group.href"
                 prefetch
-                :aria-current="tab.key === subCurrent ? 'page' : undefined"
+                :aria-current="
+                    group.key === activeGroup?.key ? 'page' : undefined
+                "
+                class="-mb-px inline-flex min-h-11 shrink-0 items-center border-b-2 text-[14px] font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-10"
+                :class="
+                    group.key === activeGroup?.key
+                        ? 'border-primary text-primary'
+                        : 'border-transparent text-muted-foreground hover:text-foreground'
+                "
+                :data-testid="`inventory-main-tab-${group.key}`"
+                >{{ group.label
+                }}<span
+                    v-if="groupCount(group.key)"
+                    class="ml-1.5 rounded-full bg-primary px-1.5 py-px text-[11px] font-medium text-primary-foreground tabular-nums"
+                    >{{ groupCount(group.key)
+                    }}<span class="sr-only"> waiting for you</span></span
+                ></Link
+            >
+        </nav>
+        <nav
+            v-if="pages.length > 1"
+            :aria-label="`${activeGroup?.label ?? ''} pages`"
+            class="relative flex w-fit max-w-full min-w-0 [scrollbar-width:none] flex-nowrap gap-0.5 overflow-x-auto overflow-y-hidden rounded-full bg-muted p-[3px]"
+            :data-testid="`inventory-hub-${hub}`"
+        >
+            <SlidingPill :remember="`inventory-${activeGroup?.key}`" />
+            <Link
+                v-for="item in pages"
+                :key="item.key"
+                :href="item.href"
+                prefetch
+                :aria-current="item.key === place.page ? 'page' : undefined"
                 class="inline-flex min-h-11 shrink-0 items-center rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
                 :class="
-                    tab.key === subCurrent
+                    item.key === place.page
                         ? 'bg-card text-foreground shadow-card'
                         : 'text-muted-foreground hover:text-foreground'
                 "
-                >{{ tab.label }}</Link
+                >{{ item.label
+                }}<span
+                    v-if="count(item.key)"
+                    class="ml-1.5 rounded-full bg-primary px-1.5 py-px text-[11px] font-medium text-primary-foreground tabular-nums"
+                    :data-testid="`inventory-hub-count-${item.key}`"
+                    >{{ count(item.key)
+                    }}<span class="sr-only"> waiting for you</span></span
+                ></Link
             >
         </nav>
         <!-- Menu 3 (owner pick C, 15 Dec 2026): the purchasing activity strip, on every Purchasing page. -->
-        <PurchasingActivityStrip v-if="hub === 'purchasing'" />
+        <PurchasingActivityStrip v-if="activeGroup?.key === 'purchasing'" />
     </div>
 </template>

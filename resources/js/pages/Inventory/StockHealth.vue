@@ -127,7 +127,7 @@ const plural = (count: number, one: string, many: string) =>
     <Head title="Stock health" />
     <main class="flex w-full flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
         <!-- Page 45 (owner pick C, 8 Dec 2026; groups as tabs, pick B 9 Dec): a tab of the Stock hub; the blue card holds the groups and the period. -->
-        <PageHeader title="Sales & cost" :description="health.branchName">
+        <PageHeader title="Reports" :description="health.branchName">
             <template v-if="canDownload" #actions>
                 <CsvDownloadButton
                     kind="stock-health"

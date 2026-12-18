@@ -176,7 +176,7 @@ const countCards = computed(() => [
     <main
         class="flex w-full flex-col gap-4 px-4 py-4 text-sm sm:px-6 lg:px-8 lg:py-6"
     >
-        <PageHeader class="text-base" title="Sales & cost">
+        <PageHeader class="text-base" title="Reports">
             <template v-if="canDownload" #actions>
                 <CsvDownloadButton
                     kind="medicine-sales"

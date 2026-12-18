@@ -496,7 +496,7 @@ const lossHelp: Record<string, string> = {
             <ReportNav />
         </template>
         <template v-else>
-            <PageHeader title="Sales & cost" :description="headerLine">
+            <PageHeader title="Reports" :description="headerLine">
                 <template v-if="canDownload" #actions>
                     <CsvDownloadButton
                         kind="stock-value"

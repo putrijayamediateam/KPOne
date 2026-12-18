@@ -210,7 +210,7 @@ const otherWays = computed(() =>
     <Head title="Reorder suggestions" />
     <main class="flex w-full flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
         <!-- Page 48 (owner pick C, 8 Dec 2026): a tab of the Purchasing hub; the blue card holds the counts and Request these. -->
-        <PageHeader title="Purchasing" :description="suggestions.branchName">
+        <PageHeader title="Inventory" :description="suggestions.branchName">
         </PageHeader>
         <InventoryHubTabs hub="purchasing" current="reorder" />
 

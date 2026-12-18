@@ -234,7 +234,7 @@ const submitStart = () => {
 <template>
     <Head title="Requests for quotation" />
     <main class="flex w-full flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
-        <PageHeader title="Purchasing" :description="rfqs.branchName">
+        <PageHeader title="Inventory" :description="rfqs.branchName">
             <template #actions>
                 <Button
                     v-if="rfqs.can.start"

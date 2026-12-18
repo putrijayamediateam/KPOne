@@ -1,6 +1,9 @@
 /**
- * Owner, 8 Dec 2026 (inventory page review): the inventory pages form four hubs. Each tab lists the permissions its
- * route checks (any one of them opens it), so a person sees only the tabs they may open; the server still checks.
+ * Inventory build, slice 2 (owner, 18 Dec 2026: "masukkan code semua yg kita buat ni dalam kpjaya.com", following the
+ * prototype that follows Encik Faiz's 2-menu idea): the side panel has Product & service, Inventory and Reports. Inventory
+ * has five main tabs (Stock, Purchasing, Central store, Counts, Setup); the pages of one tab sit in a second row of pills.
+ * Each page lists the permissions its route checks (any one opens it), so a person sees only what they may open; the
+ * server still checks. Pages keep their address and still name their old hub and tab, which `legacy` maps here.
  */
 export type InventoryHub =
     | 'stock'
@@ -12,328 +15,369 @@ export type InventoryHub =
     | 'activity'
     | 'setup';
 
-/**
- * STK-66 (owner pick A, 15 Dec 2026): `more` tabs sit behind the More menu; an `under` tab is a second-row pill of the
- * tab it names (Batch holds under Batch & expiry), whose `subLabel` names it in that second row.
- */
-export type InventoryHubTab = {
+/** The three side-panel menus the pages belong to. */
+export type InventoryArea = 'inventory' | 'product' | 'reports';
+
+export type InventoryPage = {
     key: string;
     label: string;
     href: string;
-    more?: boolean;
-    under?: string;
-    subLabel?: string;
+};
+
+export type InventoryTabGroup = {
+    key: string;
+    label: string;
+    href: string;
+    pages: InventoryPage[];
+};
+
+type PageDef = InventoryPage & { anyOf: string[]; legacy: string[] };
+type GroupDef = {
+    key: string;
+    label: string;
+    // Owner rule (prototype, 17 Dec 2026): branch staff see the Central store tab as "Incoming".
+    staffLabel?: string;
+    pages: PageDef[];
 };
 
 const VIEW = ['inventory.view.branch'];
+const WAREHOUSE = 'inventory.warehouse.organisation';
 
-const HUBS: Record<
-    InventoryHub,
-    { label: string; tabs: Array<InventoryHubTab & { anyOf: string[] }> }
-> = {
-    stock: {
-        label: 'Stock',
-        // STK-66 (owner, 11 Dec 2026, prototype review answer 2): four tabs, the rest behind More.
-        tabs: [
+const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
+    inventory: {
+        label: 'Inventory',
+        groups: [
             {
-                key: 'list',
-                label: 'Live stock',
-                href: '/inventory',
-                anyOf: VIEW,
+                key: 'stock',
+                label: 'Stock',
+                pages: [
+                    {
+                        key: 'list',
+                        label: 'Stock list',
+                        href: '/inventory',
+                        anyOf: VIEW,
+                        legacy: ['stock.list'],
+                    },
+                    {
+                        key: 'review',
+                        label: 'Batch & expiry',
+                        href: '/inventory/stock-review',
+                        anyOf: VIEW,
+                        legacy: ['stock.review'],
+                    },
+                    {
+                        key: 'holds',
+                        label: 'Batch holds',
+                        href: '/inventory/batch-holds',
+                        anyOf: VIEW,
+                        legacy: ['stock.holds'],
+                    },
+                    {
+                        key: 'recalls',
+                        label: 'Recalls',
+                        href: '/inventory/recalls',
+                        anyOf: VIEW,
+                        legacy: ['control.recalls'],
+                    },
+                    {
+                        key: 'usage',
+                        label: 'Treatment usage',
+                        href: '/inventory/treatment-usage',
+                        anyOf: VIEW,
+                        legacy: ['stock.usage'],
+                    },
+                    {
+                        key: 'update',
+                        label: 'Update stock',
+                        href: '/inventory/update-stock',
+                        anyOf: VIEW,
+                        legacy: ['movement.update'],
+                    },
+                ],
             },
             {
-                key: 'skus',
-                label: 'Masterlist',
-                href: '/inventory/skus',
-                anyOf: VIEW,
-            },
-            {
-                key: 'review',
-                label: 'Batch & expiry',
-                subLabel: 'Expiry review',
-                href: '/inventory/stock-review',
-                anyOf: VIEW,
-            },
-            {
-                key: 'holds',
-                label: 'Batch holds',
-                href: '/inventory/batch-holds',
-                anyOf: VIEW,
-                under: 'review',
-            },
-            {
-                key: 'usage',
-                label: 'Treatment usage',
-                href: '/inventory/treatment-usage',
-                anyOf: VIEW,
-                more: true,
-            },
-        ],
-    },
-    // Inventory rebuild, Menu 2 (owner, 15 Dec 2026): Update stock and Transfer stock; "Other branches" and the
-    // Central store moved here from Purchasing as second-row tabs of Transfer stock.
-    movement: {
-        label: 'Stock movement',
-        tabs: [
-            {
-                key: 'update',
-                label: 'Update stock',
-                href: '/inventory/update-stock',
-                anyOf: VIEW,
-            },
-            {
-                key: 'transfer',
-                label: 'Transfer stock',
-                subLabel: 'Requests and transfers',
-                href: '/inventory/transfers',
-                anyOf: VIEW,
-            },
-            {
-                key: 'replenishment',
-                label: 'Other branches',
-                href: '/inventory/branch-replenishment',
-                anyOf: VIEW,
-                under: 'transfer',
+                key: 'purchasing',
+                label: 'Purchasing',
+                pages: [
+                    {
+                        key: 'reorder',
+                        label: 'Suggested order',
+                        href: '/inventory/reorder-suggestions',
+                        anyOf: VIEW,
+                        legacy: ['purchasing.reorder'],
+                    },
+                    {
+                        key: 'orders',
+                        label: 'Purchase orders',
+                        href: '/inventory/purchase-orders',
+                        anyOf: VIEW,
+                        legacy: ['purchasing.orders'],
+                    },
+                    {
+                        key: 'rfqs',
+                        label: 'Quotations',
+                        href: '/inventory/rfqs',
+                        anyOf: [
+                            'inventory.purchase_orders.create.organisation',
+                        ],
+                        legacy: ['purchasing.rfqs'],
+                    },
+                    // Branches never buy (owner, 17 Dec 2026): only the person who turns an old request into an order sees it.
+                    {
+                        key: 'requests',
+                        label: 'Purchase requests',
+                        href: '/inventory/purchase-requests',
+                        anyOf: [
+                            'inventory.purchase_requests.create.branch',
+                            'inventory.purchase_orders.create.organisation',
+                        ],
+                        legacy: ['purchasing.requests'],
+                    },
+                    {
+                        key: 'returns',
+                        label: 'Returns',
+                        href: '/inventory/supplier-returns',
+                        anyOf: VIEW,
+                        legacy: ['purchasing.returns'],
+                    },
+                    {
+                        key: 'bills',
+                        label: 'Supplier bills',
+                        href: '/inventory/supplier-invoices',
+                        anyOf: VIEW,
+                        legacy: ['purchasing.bills'],
+                    },
+                    {
+                        key: 'costs',
+                        label: 'Costs to fill in',
+                        href: '/inventory/hand-costs',
+                        anyOf: ['inventory.cost.view.organisation'],
+                        legacy: ['purchasing.costs'],
+                    },
+                ],
             },
             {
                 key: 'central',
                 label: 'Central store',
-                href: '/inventory/central-store',
-                anyOf: [
-                    'inventory.warehouse.organisation',
-                    'inventory.references.manage.organisation',
+                staffLabel: 'Incoming',
+                pages: [
+                    {
+                        key: 'central',
+                        label: 'Requests from branches',
+                        href: '/inventory/central-store',
+                        anyOf: [
+                            WAREHOUSE,
+                            'inventory.references.manage.organisation',
+                        ],
+                        legacy: ['movement.central'],
+                    },
+                    {
+                        key: 'transfer',
+                        label: 'Transfers',
+                        href: '/inventory/transfers',
+                        anyOf: VIEW,
+                        legacy: ['movement.transfer'],
+                    },
+                    {
+                        key: 'replenishment',
+                        label: 'Other branches',
+                        href: '/inventory/branch-replenishment',
+                        anyOf: VIEW,
+                        legacy: ['movement.replenishment'],
+                    },
+                    {
+                        key: 'deliveries',
+                        label: 'Supplier deliveries',
+                        href: '/inventory/receiving',
+                        anyOf: VIEW,
+                        legacy: ['receiving.deliveries'],
+                    },
+                    {
+                        key: 'log',
+                        label: 'Receiving log',
+                        href: '/inventory/receiving-log',
+                        anyOf: VIEW,
+                        legacy: ['receiving.log'],
+                    },
                 ],
-                under: 'transfer',
             },
-        ],
-    },
-    // Inventory rebuild, Menu 3 (owner pick C, 15 Dec 2026): three sections, each with second-row tabs. Order holds
-    // reorder, requests, quotes and purchase orders; Supplier bills holds the costs to fill in; Suppliers holds the
-    // price list and returns.
-    purchasing: {
-        label: 'Purchasing',
-        tabs: [
-            {
-                key: 'reorder',
-                label: 'Order',
-                subLabel: 'Reorder suggestions',
-                href: '/inventory/reorder-suggestions',
-                anyOf: VIEW,
-            },
-            {
-                key: 'requests',
-                label: 'Purchase requests',
-                href: '/inventory/purchase-requests',
-                anyOf: VIEW,
-                under: 'reorder',
-            },
-            {
-                key: 'rfqs',
-                label: 'Quotes',
-                href: '/inventory/rfqs',
-                anyOf: ['inventory.purchase_orders.create.organisation'],
-                under: 'reorder',
-            },
-            {
-                key: 'orders',
-                label: 'Purchase orders',
-                href: '/inventory/purchase-orders',
-                anyOf: VIEW,
-                under: 'reorder',
-            },
-            {
-                key: 'bills',
-                label: 'Supplier bills',
-                href: '/inventory/supplier-invoices',
-                anyOf: VIEW,
-            },
-            {
-                key: 'costs',
-                label: 'Costs to fill in',
-                href: '/inventory/hand-costs',
-                anyOf: ['inventory.cost.view.organisation'],
-                under: 'bills',
-            },
-            {
-                key: 'suppliers',
-                label: 'Suppliers',
-                href: '/inventory/suppliers',
-                anyOf: VIEW,
-            },
-            {
-                key: 'terms',
-                label: 'Price list',
-                href: '/inventory/supplier-terms',
-                anyOf: VIEW,
-                under: 'suppliers',
-            },
-            {
-                key: 'returns',
-                label: 'Supplier returns',
-                href: '/inventory/supplier-returns',
-                anyOf: VIEW,
-                under: 'suppliers',
-            },
-        ],
-    },
-    // Inventory rebuild, Menu 4 (owner pick C, 15 Dec 2026): PO receiving, with its log.
-    receiving: {
-        label: 'PO receiving',
-        tabs: [
-            {
-                key: 'deliveries',
-                label: 'Deliveries',
-                href: '/inventory/receiving',
-                anyOf: VIEW,
-            },
-            {
-                key: 'log',
-                label: 'Receiving log',
-                href: '/inventory/receiving-log',
-                anyOf: VIEW,
-            },
-        ],
-    },
-    // Inventory rebuild, Menu 5 (owner, 15 Dec 2026): Stock take, Stock management, Losses and Safety. Counts and
-    // Write-offs leave the Stock tab's More menu; Recalls and the Controlled register are the Safety tab.
-    control: {
-        label: 'Stock control',
-        tabs: [
             {
                 key: 'counts',
-                label: 'Stock take',
-                href: '/inventory/counts',
-                anyOf: VIEW,
-            },
-            {
-                key: 'management',
-                label: 'Stock management',
-                href: '/inventory/stock-control',
-                anyOf: ['inventory.variances.approve.branch'],
-            },
-            {
-                key: 'writeoffs',
-                label: 'Losses',
-                href: '/inventory/writeoffs',
-                anyOf: VIEW,
-            },
-            {
-                key: 'recalls',
-                label: 'Safety',
-                subLabel: 'Recalls',
-                href: '/inventory/recalls',
-                anyOf: VIEW,
-            },
-            {
-                key: 'register',
-                label: 'Controlled register',
-                href: '/inventory/controlled-register',
-                anyOf: ['inventory.controlled_register.view.branch'],
-                under: 'recalls',
-            },
-        ],
-    },
-    // Inventory rebuild, Menu 6 (owner, 15 Dec 2026): Sales & cost. Stock value, Medicine sales and Not moving leave
-    // the Stock tab; Self pay vs panel is new. Costs to fill in stays under Purchasing (owner pick C, Menu 3).
-    sales: {
-        label: 'Sales & cost',
-        tabs: [
-            {
-                key: 'value',
-                label: 'Cost & margin',
-                href: '/inventory/stock-value',
-                anyOf: ['inventory.valuation.view.organisation'],
-            },
-            {
-                key: 'sales',
-                label: 'Medicine sales',
-                href: '/inventory/medicine-sales',
-                anyOf: ['inventory.medicine_sales.view.organisation'],
-            },
-            {
-                key: 'payer',
-                label: 'Self pay vs panel',
-                href: '/inventory/payer-mix',
-                anyOf: ['inventory.medicine_sales.view.organisation'],
-            },
-            {
-                key: 'health',
-                label: 'Not moving',
-                href: '/inventory/stock-health',
-                anyOf: VIEW,
-            },
-        ],
-    },
-    // Menu 7 (owner, 15 Dec 2026): Activity, every stock movement with who made it (the old Movements list).
-    activity: {
-        label: 'Activity',
-        tabs: [
-            {
-                key: 'history',
-                label: 'Stock history',
-                href: '/inventory/activity',
-                anyOf: VIEW,
-            },
-        ],
-    },
-    // Menu 8 (owner, 15 Dec 2026): Setup, the owner's own menu: adding a medicine to stock (the Stock page's former Setup
-    // pill), the opening stock import (from Catalogue) and Pilot readiness (from Stock's More), then the catalogue.
-    setup: {
-        label: 'Setup',
-        tabs: [
-            {
-                key: 'add',
-                label: 'Add medicine to stock',
-                href: '/inventory/setup',
-                anyOf: ['inventory.references.manage.organisation'],
-            },
-            {
-                key: 'opening',
-                label: 'Opening stock',
-                href: '/inventory/opening-import',
-                anyOf: ['inventory.opening_balance.branch'],
-            },
-            {
-                key: 'readiness',
-                label: 'Readiness',
-                href: '/inventory/readiness',
-                anyOf: VIEW,
-            },
-            // Option B (owner, 15 Dec 2026): the Catalogue hub's tabs moved into Setup.
-            {
-                key: 'medicine',
-                label: 'Medicine',
-                href: '/medicines',
-                anyOf: ['medicines.manage.organisation'],
-            },
-            {
-                key: 'service',
-                label: 'Service',
-                href: '/clinical-services',
-                anyOf: ['clinical_services.manage.organisation'],
-            },
-            // PKG-1 (owner, 14 Dec 2026): packages, for the Director and the Administrator.
-            {
-                key: 'packages',
-                label: 'Package',
-                href: '/catalogue/packages',
-                anyOf: [
-                    'catalogue.packages.manage.organisation',
-                    'prices.publish.organisation',
+                label: 'Counts',
+                pages: [
+                    {
+                        key: 'counts',
+                        label: 'Stock take',
+                        href: '/inventory/counts',
+                        anyOf: VIEW,
+                        legacy: ['control.counts'],
+                    },
+                    {
+                        key: 'management',
+                        label: 'Stock management',
+                        href: '/inventory/stock-control',
+                        anyOf: ['inventory.variances.approve.branch'],
+                        legacy: ['control.management'],
+                    },
+                    {
+                        key: 'register',
+                        label: 'Controlled',
+                        href: '/inventory/controlled-register',
+                        anyOf: ['inventory.controlled_register.view.branch'],
+                        legacy: ['control.register'],
+                    },
+                    {
+                        key: 'writeoffs',
+                        label: 'Write-offs',
+                        href: '/inventory/writeoffs',
+                        anyOf: VIEW,
+                        legacy: ['control.writeoffs'],
+                    },
                 ],
             },
             {
-                key: 'options',
-                label: 'Prescribing options',
-                href: '/inventory-services-settings/medicine-details',
-                anyOf: ['catalogue.settings.manage.organisation'],
+                key: 'setup',
+                label: 'Setup',
+                pages: [
+                    {
+                        key: 'suppliers',
+                        label: 'Suppliers',
+                        href: '/inventory/suppliers',
+                        anyOf: VIEW,
+                        legacy: ['purchasing.suppliers'],
+                    },
+                    {
+                        key: 'terms',
+                        label: 'Price list',
+                        href: '/inventory/supplier-terms',
+                        anyOf: VIEW,
+                        legacy: ['purchasing.terms'],
+                    },
+                    {
+                        key: 'supplier-settings',
+                        label: 'Supplier settings',
+                        href: '/inventory-services-settings/suppliers',
+                        anyOf: ['catalogue.settings.manage.organisation'],
+                        legacy: ['setup.suppliers'],
+                    },
+                    {
+                        key: 'opening',
+                        label: 'Opening stock',
+                        href: '/inventory/opening-import',
+                        anyOf: ['inventory.opening_balance.branch'],
+                        legacy: ['setup.opening'],
+                    },
+                    {
+                        key: 'add',
+                        label: 'Add medicine to stock',
+                        href: '/inventory/setup',
+                        anyOf: ['inventory.references.manage.organisation'],
+                        legacy: ['setup.add'],
+                    },
+                    {
+                        key: 'readiness',
+                        label: 'Readiness',
+                        href: '/inventory/readiness',
+                        anyOf: VIEW,
+                        legacy: ['setup.readiness'],
+                    },
+                ],
             },
+        ],
+    },
+    product: {
+        label: 'Product & service',
+        groups: [
             {
-                key: 'suppliers',
-                // Owner, 16 Dec 2026: not "Suppliers", which is the Purchasing tab for price lists and returns.
-                label: 'Supplier settings',
-                href: '/inventory-services-settings/suppliers',
-                anyOf: ['catalogue.settings.manage.organisation'],
+                key: 'product',
+                label: 'Product & service',
+                pages: [
+                    {
+                        key: 'medicine',
+                        label: 'Medicine',
+                        href: '/medicines',
+                        anyOf: ['medicines.manage.organisation'],
+                        legacy: ['setup.medicine'],
+                    },
+                    {
+                        key: 'service',
+                        label: 'Service',
+                        href: '/clinical-services',
+                        anyOf: ['clinical_services.manage.organisation'],
+                        legacy: ['setup.service'],
+                    },
+                    // PKG-1 (owner, 14 Dec 2026): packages, for the Director and the Administrator.
+                    {
+                        key: 'packages',
+                        label: 'Package',
+                        href: '/catalogue/packages',
+                        anyOf: [
+                            'catalogue.packages.manage.organisation',
+                            'prices.publish.organisation',
+                        ],
+                        legacy: ['setup.packages'],
+                    },
+                    {
+                        key: 'skus',
+                        label: 'Masterlist',
+                        href: '/inventory/skus',
+                        anyOf: VIEW,
+                        legacy: ['stock.skus'],
+                    },
+                    {
+                        key: 'options',
+                        label: 'Prescribing options',
+                        href: '/inventory-services-settings/medicine-details',
+                        anyOf: ['catalogue.settings.manage.organisation'],
+                        legacy: ['setup.options'],
+                    },
+                ],
+            },
+        ],
+    },
+    reports: {
+        label: 'Inventory reports',
+        groups: [
+            {
+                key: 'reports',
+                label: 'Inventory reports',
+                pages: [
+                    {
+                        key: 'value',
+                        label: 'Cost & margin',
+                        href: '/inventory/stock-value',
+                        anyOf: ['inventory.valuation.view.organisation'],
+                        legacy: ['sales.value'],
+                    },
+                    {
+                        key: 'sales',
+                        label: 'Medicine sales',
+                        href: '/inventory/medicine-sales',
+                        anyOf: ['inventory.medicine_sales.view.organisation'],
+                        legacy: ['sales.sales'],
+                    },
+                    {
+                        key: 'payer',
+                        label: 'Self pay vs panel',
+                        href: '/inventory/payer-mix',
+                        anyOf: ['inventory.medicine_sales.view.organisation'],
+                        legacy: ['sales.payer'],
+                    },
+                    {
+                        key: 'health',
+                        label: 'Not moving',
+                        href: '/inventory/stock-health',
+                        anyOf: VIEW,
+                        legacy: ['sales.health'],
+                    },
+                    {
+                        key: 'history',
+                        label: 'Records',
+                        href: '/inventory/activity',
+                        anyOf: VIEW,
+                        legacy: ['activity.history'],
+                    },
+                ],
             },
         ],
     },
@@ -342,21 +386,58 @@ const HUBS: Record<
 /** Menu 2: the tab's note that a page was opened from Update stock (BackToUpdateStock). */
 export const FROM_UPDATE_STOCK_KEY = 'kpone.inventory.from-update-stock';
 
-export const inventoryHubLabel = (hub: InventoryHub): string => HUBS[hub].label;
-
-/** The tabs of one hub that a person holding these permissions may open, in order. */
-export function inventoryHubTabs(
+/** Where a page that names its old hub and tab sits now. */
+export function inventoryPlace(
     hub: InventoryHub,
+    tab: string,
+): { area: InventoryArea; group: string; page: string } | null {
+    const id = `${hub}.${tab}`;
+
+    for (const [area, { groups }] of Object.entries(AREAS) as Array<
+        [InventoryArea, { groups: GroupDef[] }]
+    >) {
+        for (const group of groups) {
+            const page = group.pages.find((candidate) =>
+                candidate.legacy.includes(id),
+            );
+
+            if (page) {
+                return { area, group: group.key, page: page.key };
+            }
+        }
+    }
+
+    return null;
+}
+
+export const inventoryAreaLabel = (area: InventoryArea): string =>
+    AREAS[area].label;
+
+/**
+ * The tab groups of one area a person holding these permissions may open, in order, each with only its pages they may
+ * open; a group opens on its first such page.
+ */
+export function inventoryTabGroups(
+    area: InventoryArea,
     permissions: readonly string[],
-): InventoryHubTab[] {
-    return HUBS[hub].tabs
-        .filter((tab) => tab.anyOf.some((name) => permissions.includes(name)))
-        .map(({ key, label, href, more, under, subLabel }) => ({
-            key,
-            label,
-            href,
-            more,
-            under,
-            subLabel,
-        }));
+): InventoryTabGroup[] {
+    const staff = !permissions.includes(WAREHOUSE);
+
+    return AREAS[area].groups
+        .map((group) => {
+            const pages = group.pages
+                .filter((page) =>
+                    page.anyOf.some((name) => permissions.includes(name)),
+                )
+                .map(({ key, label, href }) => ({ key, label, href }));
+
+            return {
+                key: group.key,
+                label:
+                    staff && group.staffLabel ? group.staffLabel : group.label,
+                href: pages[0]?.href ?? '',
+                pages,
+            };
+        })
+        .filter((group) => group.pages.length > 0);
 }

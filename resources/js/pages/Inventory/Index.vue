@@ -382,7 +382,7 @@ const clearFilters = () => {
     <main class="w-full space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
         <!-- Menu 7 (owner pick A, 15 Dec 2026): the movements table with a By column. -->
         <template v-if="onActivity">
-            <PageHeader title="Activity" :description="inventory.branch">
+            <PageHeader title="Reports" :description="inventory.branch">
                 <template v-if="canDownload?.activity" #actions>
                     <Button
                         type="button"
@@ -398,12 +398,12 @@ const clearFilters = () => {
         </template>
         <!-- Menu 8 (owner, 15 Dec 2026): Setup, the steps to add a medicine to stock, on its own menu. -->
         <template v-else-if="onSetup">
-            <PageHeader title="Setup" :description="inventory.branch">
+            <PageHeader title="Inventory" :description="inventory.branch">
             </PageHeader>
             <InventoryHubTabs hub="setup" current="add" />
         </template>
         <template v-else>
-            <PageHeader title="Stock" :description="inventory.branch">
+            <PageHeader title="Inventory" :description="inventory.branch">
                 <template v-if="canDownload?.stock" #actions>
                     <Button
                         type="button"

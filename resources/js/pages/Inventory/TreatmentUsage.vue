@@ -271,7 +271,7 @@ function openStock(event: MouseEvent, row: StockRow) {
         <BackToUpdateStock />
         <PageHeader
             class="text-base"
-            title="Stock"
+            title="Inventory"
             :description="usage.branchName"
         >
         </PageHeader>

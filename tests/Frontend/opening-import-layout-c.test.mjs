@@ -14,7 +14,7 @@ const flat = page.replace(/\s+/g, ' ');
 // Page 52 (owner pick C, 9 Dec 2026).
 // Menu 8 (owner, 15 Dec 2026): Opening stock moved from the Catalogue hub to Setup.
 test('Opening stock is a tab of the Setup hub', () => {
-    assert.match(flat, /<PageHeader class="text-base" title="Setup"/);
+    assert.match(flat, /<PageHeader class="text-base" title="Inventory"/);
     assert.doesNotMatch(page, /<InventoryHubLinks/);
     assert.match(page, /<InventoryHubTabs hub="setup" current="opening" \/>/);
     assert.doesNotMatch(page, /BackLink/);

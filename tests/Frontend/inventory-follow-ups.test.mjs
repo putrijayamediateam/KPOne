@@ -6,19 +6,32 @@ const read = (path) =>
     readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const hubs = read('resources/js/lib/inventory-hubs.ts');
 
-// Option B (owner, 15 Dec 2026): the Catalogue hub's tabs sit in Setup, after its own three.
-test('Setup holds its three tabs, then the catalogue tabs, and there is no Catalogue hub', () => {
-    const setup = hubs.slice(hubs.indexOf('setup: {'));
-    const keys = [...setup.matchAll(/key: '([^']+)'/g)].map((m) => m[1]);
-    assert.deepEqual(keys.slice(0, 8), [
-        'add',
+// Option B (owner, 15 Dec 2026): the Catalogue hub's tabs sat in Setup. Slice 2 (owner, 18 Dec 2026, the prototype's
+// side panel): Setup keeps the supplier and opening-stock pages, and the catalogue pages are the Product & service menu.
+const keysBetween = (from, to) =>
+    [
+        ...hubs
+            .slice(hubs.indexOf(from), hubs.indexOf(to))
+            .matchAll(/key: '([^']+)'/g),
+    ].map((m) => m[1]);
+
+test('Setup holds the supplier and opening-stock pages, Product & service the catalogue, and there is no Catalogue hub', () => {
+    assert.deepEqual(keysBetween("key: 'setup',", '    product: {'), [
+        'setup',
+        'suppliers',
+        'terms',
+        'supplier-settings',
         'opening',
+        'add',
         'readiness',
+    ]);
+    assert.deepEqual(keysBetween('    product: {', '    reports: {'), [
+        'product',
         'medicine',
         'service',
         'packages',
+        'skus',
         'options',
-        'suppliers',
     ]);
     assert.doesNotMatch(hubs, /\bcatalogue: \{/);
 });

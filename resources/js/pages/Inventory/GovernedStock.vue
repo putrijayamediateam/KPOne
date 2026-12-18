@@ -575,7 +575,7 @@ const targetColumns =
         <BackToUpdateStock />
         <PageHeader
             class="text-base"
-            title="Stock control"
+            title="Inventory"
             :description="stock.branchName"
         >
             <template v-if="canDownload && stock.mode === 'count'" #actions>

@@ -10,24 +10,27 @@ const page = read('resources/js/pages/Inventory/Index.vue');
 const tabs = read('resources/js/components/inventory/InventoryHubTabs.vue');
 const hubs = read('resources/js/lib/inventory-hubs.ts');
 
+// Slice 2 (owner, 18 Dec 2026, the prototype's tabs): the pages of a main tab keep the Collect and close pills.
 test('the hub tabs copy the Collect and close pills and never scroll up inside the bar', () => {
-    assert.match(tabs, /<SlidingPill :remember="`inventory-\$\{hub\}`" \/>/);
-    assert.match(tabs, /:href="tab\.href"\s+prefetch/);
     assert.match(
         tabs,
-        /:aria-current="tab\.key === current \? 'page' : undefined"/,
+        /<SlidingPill :remember="`inventory-\$\{activeGroup\?\.key\}`" \/>/,
+    );
+    assert.match(tabs, /:href="item\.href"\s+prefetch/);
+    assert.match(
+        tabs,
+        /:aria-current="item\.key === place\.page \? 'page' : undefined"/,
     );
     // A wheel or finger over the bar once scrolled its links out of sight (the pill is taller than the bar).
-    assert.match(tabs, /overflow-x-auto overflow-y-hidden/);
+    assert.match(tabs, /overflow-x-auto overflow-y-hidden rounded-full/);
     assert.doesNotMatch(tabs, /font-semibold/);
 });
 
 // STK-66b (owner, 15 Dec 2026): the side menu links the hubs, so the header's other-hub links are gone.
-test('four hubs, and no other-hub links in the page header', () => {
-    // Menu 5 (owner, 15 Dec 2026): the Safety hub became Stock control.
-    // Option B (owner, 15 Dec 2026): Catalogue moved into Setup.
-    for (const hub of ['stock', 'purchasing', 'control', 'setup']) {
-        assert.match(hubs, new RegExp(`\\b${hub}: \\{`));
+test('five main Inventory tabs, and no other-hub links in the page header', () => {
+    // Slice 2 (owner, 18 Dec 2026): Stock, Purchasing, Central store, Counts and Setup, as in the prototype.
+    for (const key of ['stock', 'purchasing', 'central', 'counts', 'setup']) {
+        assert.match(hubs, new RegExp(`key: '${key}',\\s+label: '`));
     }
 
     assert.doesNotMatch(hubs, /otherInventoryHubs/);

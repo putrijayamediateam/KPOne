@@ -277,10 +277,7 @@ const generalError = computed(
         data-testid="replenishment-layout"
     >
         <!-- Page 49 (owner pick C, 8 Dec 2026); Menu 2 (15 Dec 2026): a second-row tab of Transfer stock. -->
-        <PageHeader
-            title="Stock movement"
-            :description="suggestions.branchName"
-        >
+        <PageHeader title="Inventory" :description="suggestions.branchName">
         </PageHeader>
         <InventoryHubTabs
             hub="movement"

@@ -16,8 +16,9 @@ const suppliers = read(
     'resources/js/pages/InventoryServicesSettings/Suppliers.vue',
 );
 const hubs = read('resources/js/lib/inventory-hubs.ts');
-// Option B (owner, 15 Dec 2026): the Catalogue hub's tabs moved into Setup.
-const catalogue = hubs.slice(hubs.indexOf('setup: {'));
+// Option B (owner, 15 Dec 2026): the Catalogue hub's tabs moved into Setup; slice 2 (owner, 18 Dec 2026) moves
+// Prescribing options to Product & service and keeps Supplier settings in Setup, so the whole tab list is checked.
+const catalogue = hubs;
 
 test('Prescribing Options and Suppliers are Catalogue hub tabs with no Price tier item', () => {
     for (const [source, key] of [

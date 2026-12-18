@@ -748,7 +748,7 @@ const decisionError = computed(() =>
     >
         <PageHeader
             class="text-base"
-            title="Purchasing"
+            title="Inventory"
             :description="invoices.branchName"
         >
             <template #actions>

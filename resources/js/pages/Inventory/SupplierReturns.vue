@@ -547,7 +547,7 @@ watch(
     >
         <PageHeader
             class="text-base"
-            title="Purchasing"
+            title="Inventory"
             :description="returns.branchName"
         >
         </PageHeader>

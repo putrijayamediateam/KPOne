@@ -18,36 +18,33 @@ const panel = read(
 );
 const suppliers = read('resources/js/pages/Inventory/PurchasingSuppliers.vue');
 
-test('Purchasing has three main tabs, each with its own second-row tabs', () => {
+// Slice 2 (owner, 18 Dec 2026, the prototype's tabs): Purchasing is one main tab whose pages are a row of pills;
+// the suppliers and their price list moved to Setup.
+test('Purchasing lists its pages in order', () => {
     const purchasing = hubs.slice(
-        hubs.indexOf('purchasing: {'),
-        hubs.indexOf('safety: {'),
+        hubs.indexOf("key: 'purchasing',"),
+        hubs.indexOf("key: 'central',"),
     );
-
-    for (const [key, parent] of [
-        ['requests', 'reorder'],
-        ['rfqs', 'reorder'],
-        ['orders', 'reorder'],
-        ['costs', 'bills'],
-        ['terms', 'suppliers'],
-        ['returns', 'suppliers'],
-    ]) {
-        assert.match(
-            purchasing,
-            new RegExp(`key: '${key}',[^}]*under: '${parent}'`),
-        );
-    }
-
-    assert.match(purchasing, /key: 'reorder',\s+label: 'Order',/);
-    assert.match(purchasing, /key: 'bills',\s+label: 'Supplier bills',/);
-    assert.match(purchasing, /key: 'suppliers',\s+label: 'Suppliers',/);
+    assert.deepEqual(
+        [...purchasing.matchAll(/label: '([^']+)'/g)].map((m) => m[1]),
+        [
+            'Purchasing',
+            'Suggested order',
+            'Purchase orders',
+            'Quotations',
+            'Purchase requests',
+            'Returns',
+            'Supplier bills',
+            'Costs to fill in',
+        ],
+    );
     assert.match(purchasing, /href: '\/inventory\/purchase-orders'/);
 });
 
 test('every Purchasing page shows the activity strip, counts only', () => {
     assert.match(
         tabs,
-        /<PurchasingActivityStrip v-if="hub === 'purchasing'" \/>/,
+        /<PurchasingActivityStrip v-if="activeGroup\?\.key === 'purchasing'" \/>/,
     );
     assert.match(
         strip,

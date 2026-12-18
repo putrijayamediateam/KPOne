@@ -70,7 +70,7 @@ const statusTone = (row: Row) =>
     <main class="w-full space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
         <PageHeader
             class="text-base"
-            title="Stock control"
+            title="Inventory"
             :description="register.branchName"
         >
         </PageHeader>

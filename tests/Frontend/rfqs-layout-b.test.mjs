@@ -12,10 +12,13 @@ const page = readFileSync(
 test('Start a quote round sits in the Purchasing header actions', () => {
     assert.match(
         page,
-        /<PageHeader title="Purchasing"[^>]*>\s*<template #actions>\s*<Button[\s\S]{0,200}data-testid="rfq-start"/,
+        /<PageHeader title="Inventory"[^>]*>\s*<template #actions>\s*<Button[\s\S]{0,200}data-testid="rfq-start"/,
     );
     assert.doesNotMatch(page, /<InventoryHubLinks/);
-    assert.match(page, /<InventoryHubTabs hub="purchasing" current="reorder" sub="rfqs" \/>/);
+    assert.match(
+        page,
+        /<InventoryHubTabs hub="purchasing" current="reorder" sub="rfqs" \/>/,
+    );
 });
 
 test('the blue card holds three status tiles that choose the list', () => {

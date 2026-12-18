@@ -178,7 +178,7 @@ const record = () => {
         <!-- Page 52 (owner pick C, 9 Dec 2026); Menu 8 (owner, 15 Dec 2026): the Opening stock tab of the Setup hub. -->
         <PageHeader
             class="text-base"
-            title="Setup"
+            title="Inventory"
             :description="props.import.branchName"
         >
         </PageHeader>
