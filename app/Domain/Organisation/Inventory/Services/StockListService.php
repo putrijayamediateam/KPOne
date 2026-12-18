@@ -1,0 +1,163 @@
+<?php
+
+namespace App\Domain\Organisation\Inventory\Services;
+
+use App\Domain\Access\BranchAccessService;
+use App\Domain\Organisation\Inventory\Models\InventoryLocation;
+use App\Domain\Organisation\Models\Branch;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Owner, 18 Dec 2026 (3:39pm): the Stock list looks like the prototype. One row per medicine (the prototype's product)
+ * with its stock in the chosen place, average use a day, days left, first expiry and, for cost holders only, value at
+ * cost; the row opens to its batches (the prototype's SKU rows: batch, expiry, stock per place, "Dispense first" on the
+ * earliest usable batch, "On hold" on a held one). Read only.
+ *
+ * Places: the active branch; holders of the all-branches permission also see every active branch and the Central store
+ * (locations with no branch), and can pick one or all of them. Everyone else is locked to their branch.
+ */
+final class StockListService
+{
+    public const COST_PERMISSION = 'inventory.cost.view.organisation';
+
+    /** shortcut: at most this many medicines are listed; add paging if a catalogue in stock grows past it. */
+    public const LIMIT = 600;
+
+    public function __construct(private BranchAccessService $branches, private ReorderSuggestionService $reorder, private WeightedAverageCostService $costs) {}
+
+    /**
+     * @param  array<string, mixed>  $query
+     * @return array<string, mixed>
+     */
+    public function page(User $actor, array $query): array
+    {
+        abort_unless($actor->is_active && $actor->can('inventory.view.branch'), 403);
+        $active = $this->branches->activeBranch($actor);
+        abort_unless($active instanceof Branch && $active->organisation_id === $actor->organisation_id, 404);
+        $organisationId = (int) $actor->organisation_id;
+        $zone = (string) ($active->timezone ?: config('app.timezone'));
+        $today = CarbonImmutable::now($zone)->startOfDay();
+        $wide = $actor->can(InventoryDirectoryService::ALL_BRANCHES_PERMISSION);
+        $canCost = $actor->can(self::COST_PERMISSION);
+
+        // place key => label: 'central' for the Central store, 'b<id>' for a branch.
+        $places = [];
+        if ($wide) {
+            $places['central'] = 'Central store';
+            foreach (DB::table('branches')->where('organisation_id', $organisationId)->where('is_active', true)->orderBy('name')->get(['id', 'name']) as $branch) {
+                $places['b'.$branch->id] = (string) $branch->name;
+            }
+        } else {
+            $places['b'.$active->id] = (string) $active->name;
+        }
+        $chosen = (string) ($query['branch'] ?? 'all');
+        if (! $wide || ($chosen !== 'all' && ! isset($places[$chosen]))) {
+            $chosen = $wide ? 'all' : 'b'.$active->id;
+        }
+        $scope = $chosen === 'all' ? array_keys($places) : [$chosen];
+
+        $branchIds = array_map(fn (string $key): int => (int) substr($key, 1), array_values(array_filter($scope, fn (string $key): bool => $key !== 'central')));
+        $locations = DB::table('inventory_locations')->where('organisation_id', $organisationId)
+            ->where('type', '<>', InventoryLocation::TYPE_DISPENSARY_RETURNS)
+            ->where(fn ($place) => $place->whereIn('branch_id', $branchIds)->when(in_array('central', $scope, true), fn ($central) => $central->orWhereNull('branch_id')))
+            ->pluck('branch_id', 'id')->map(fn (mixed $branchId): string => $branchId === null ? 'central' : 'b'.$branchId)->all();
+        $locationIds = array_map('intval', array_keys($locations));
+
+        $balances = $locationIds === [] ? collect() : DB::table('inventory_stock_balances as b')
+            ->join('inventory_batches as batch', fn ($join) => $join->on('batch.id', '=', 'b.inventory_batch_id')->on('batch.organisation_id', '=', 'b.organisation_id'))
+            ->where('b.organisation_id', $organisationId)->whereIn('b.inventory_location_id', $locationIds)->where('b.quantity', '>', 0)
+            ->groupBy('b.inventory_sku_id', 'b.inventory_batch_id', 'b.inventory_location_id', 'batch.batch_number', 'batch.expiry_date', 'batch.status')
+            ->selectRaw('b.inventory_sku_id as sku, b.inventory_batch_id as batch, b.inventory_location_id as location, batch.batch_number, batch.expiry_date::text as expiry, batch.status, SUM(b.quantity)::float as quantity')
+            ->get();
+        $skuIds = array_values(array_unique(array_map('intval', $balances->pluck('sku')->all())));
+        $skus = $skuIds === [] ? collect() : DB::table('inventory_skus as s')->join('inventory_items as i', fn ($join) => $join->on('i.id', '=', 's.inventory_item_id')->on('i.organisation_id', '=', 's.organisation_id'))
+            ->where('s.organisation_id', $organisationId)->whereIn('s.id', $skuIds)
+            ->orderBy('i.generic_name')->orderBy('s.sku_code')->limit(self::LIMIT)
+            ->get(['s.id', 's.sku_code', 's.stock_unit', 'i.generic_name', 'i.strength', 'i.dosage_form']);
+
+        [$usedByLocation] = $this->reorder->used($organisationId, $zone, $locationIds, $skuIds);
+        $usedPerDay = [];
+        foreach ($usedByLocation as $locationSku => $milli) {
+            $skuId = (int) explode(':', (string) $locationSku)[1];
+            $usedPerDay[$skuId] = ($usedPerDay[$skuId] ?? 0) + $milli / 1000 / ReorderSuggestionService::LOOK_BACK_DAYS;
+        }
+
+        $valueSen = [];
+        if ($canCost && $skuIds !== []) {
+            $keys = array_map(fn (string $key): int => $key === 'central' ? 0 : (int) substr($key, 1), $scope);
+            foreach ($this->costs->replay($organisationId, null, $skuIds)['positions'] as $position) {
+                if (in_array((int) $position['branch_key'], $keys, true)) {
+                    $valueSen[(int) $position['sku_id']] = ($valueSen[(int) $position['sku_id']] ?? 0) + intdiv((int) $position['value_milli_sen'] + 500, 1000);
+                }
+            }
+        }
+
+        $soon = $today->addMonthsNoOverflow(3)->toDateString();
+        $byBatch = $balances->groupBy('sku');
+        $products = [];
+        $under14 = 0;
+        $expiringBatches = 0;
+        foreach ($skus as $sku) {
+            $rows = $byBatch->get($sku->id, collect());
+            $batches = [];
+            foreach ($rows->groupBy('batch') as $batchRows) {
+                $first = $batchRows->first();
+                $split = [];
+                foreach ($batchRows as $row) {
+                    $place = $locations[(int) $row->location];
+                    $split[$place] = ($split[$place] ?? 0) + (float) $row->quantity;
+                }
+                $batches[] = [
+                    'batch' => (string) $first->batch_number,
+                    'expiry' => (string) $first->expiry,
+                    'held' => $first->status !== 'available',
+                    'quantity' => round((float) $batchRows->sum('quantity'), 3),
+                    'split' => array_map(fn (string $key, float $quantity): array => ['place' => $places[$key] ?? $key, 'quantity' => round($quantity, 3)], array_keys($split), array_values($split)),
+                ];
+            }
+            usort($batches, fn (array $a, array $b): int => [$a['expiry'], $a['batch']] <=> [$b['expiry'], $b['batch']]);
+            $usable = array_values(array_filter($batches, fn (array $batch): bool => ! $batch['held'] && $batch['expiry'] >= $today->toDateString()));
+            foreach ($batches as $i => $batch) {
+                $batches[$i]['dispenseFirst'] = $usable !== [] && $batch['batch'] === $usable[0]['batch'] && $batch['expiry'] === $usable[0]['expiry'] && count($batches) > 1;
+                if ($batch['expiry'] < $soon) {
+                    $expiringBatches++;
+                }
+            }
+            $onHand = round(array_sum(array_column($batches, 'quantity')), 3);
+            $perDay = $usedPerDay[(int) $sku->id] ?? 0.0;
+            $daysLeft = $perDay > 0 ? (int) floor($onHand / $perDay) : null;
+            if ($daysLeft !== null && $daysLeft < 14) {
+                $under14++;
+            }
+            $products[] = [
+                'code' => (string) $sku->sku_code,
+                'name' => trim($sku->generic_name.' '.($sku->strength ?? '')),
+                'form' => (string) ($sku->dosage_form ?? ''),
+                'unit' => (string) $sku->stock_unit,
+                'onHand' => $onHand,
+                'perDay' => round($perDay, 1),
+                'daysLeft' => $daysLeft,
+                'firstExpiry' => $usable[0]['expiry'] ?? ($batches[0]['expiry'] ?? null),
+                'batches' => $batches,
+                ...($canCost ? ['valueSen' => $valueSen[(int) $sku->id] ?? null] : []),
+            ];
+        }
+
+        return [
+            'branch' => $chosen,
+            'places' => [...($wide ? [['value' => 'all', 'label' => 'All branches']] : []), ...array_map(fn (string $key, string $label): array => ['value' => $key, 'label' => $label], array_keys($places), array_values($places))],
+            'locked' => ! $wide,
+            'today' => $today->toDateString(),
+            'canCost' => $canCost,
+            'tiles' => [
+                'products' => count($products),
+                'under14' => $under14,
+                'expiringBatches' => $expiringBatches,
+                ...($canCost ? ['valueSen' => array_sum($valueSen)] : []),
+            ],
+            'products' => $products,
+        ];
+    }
+}

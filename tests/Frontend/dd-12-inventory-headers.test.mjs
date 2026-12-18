@@ -29,9 +29,7 @@ test('the Inventory page opens with its header, then the Stock hub tabs', () => 
     for (const href of [
         '/inventory/counts',
         '/inventory/writeoffs',
-        '/inventory/treatment-usage',
         '/inventory/batch-holds',
-        '/inventory/recalls',
         '/inventory/controlled-register',
         '/inventory/purchase-requests',
         '/inventory/reorder-suggestions',
@@ -40,7 +38,6 @@ test('the Inventory page opens with its header, then the Stock hub tabs', () => 
         '/inventory/supplier-returns',
         '/inventory/supplier-terms',
         '/inventory/skus',
-        '/inventory/stock-review',
         '/inventory/stock-health',
         '/inventory/readiness',
         '/inventory/hand-costs',
@@ -49,6 +46,20 @@ test('the Inventory page opens with its header, then the Stock hub tabs', () => 
     ]) {
         assert.ok(hubs.includes(`href: '${href}'`), href);
     }
+
+    // UI parity (owner, 18 Dec 2026): the prototype's Stock pills; the other pages stay one click away.
+    assert.match(
+        read('resources/js/pages/Inventory/UpdateStock.vue'),
+        /href: '\/inventory\/treatment-usage'/,
+    );
+    assert.match(
+        read('resources/js/components/inventory/HoldsRecallsSwitch.vue'),
+        /href: '\/inventory\/recalls'/,
+    );
+    assert.match(
+        read('resources/js/components/inventory/WaitingForYou.vue'),
+        /href: '\/inventory\/stock-review'/,
+    );
 });
 
 test('DD-75: the guarded hub tabs show only to the holders of their route permission', () => {

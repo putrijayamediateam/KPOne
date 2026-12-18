@@ -81,12 +81,10 @@ test('Update stock is a Stock page; the Central store tab holds the transfers an
         ],
     );
     assert.match(central, /staffLabel: 'Incoming'/);
+    // UI parity (owner, 18 Dec 2026): Stock adjustment is the Stock list's header button, as in the prototype.
     assert.match(
-        hubs.slice(
-            hubs.indexOf("key: 'stock',"),
-            hubs.indexOf("key: 'purchasing',"),
-        ),
-        /label: 'Stock adjustment',\s+href: '\/inventory\/update-stock'/,
+        read('resources/js/components/inventory/StockListBoard.vue'),
+        /href="\/inventory\/update-stock"/,
     );
     const purchasing = hubs.slice(
         hubs.indexOf("key: 'purchasing',"),

@@ -18,6 +18,8 @@ use App\Domain\Organisation\Inventory\Services\MedicineSalesReportService;
 use App\Domain\Organisation\Inventory\Services\PurchaseRequestService;
 use App\Domain\Organisation\Inventory\Services\ReceivingLogService;
 use App\Domain\Organisation\Inventory\Services\ReceivingReviewService;
+use App\Domain\Organisation\Inventory\Services\ReorderLevelsPageService;
+use App\Domain\Organisation\Inventory\Services\StockListService;
 use App\Domain\Organisation\Inventory\Services\StockValuationReportService;
 use App\Domain\Organisation\Inventory\Services\TransferSourceStockService;
 use App\Domain\Organisation\Inventory\Services\UnorderedItemService;
@@ -107,6 +109,8 @@ class InventoryController extends Controller
             'operations' => $operationDirectory,
             // Slice 3 (owner, 18 Dec 2026): the prototype's "Waiting for you" box, from the approvals inbox and this page's data.
             'waitingForYou' => [...app(ApprovalInbox::class)->waitingIn($actor, 'Stock'), ...InventoryOperationsDirectoryService::waitingItems($operationDirectory)],
+            // Owner, 18 Dec 2026 (3:39pm): the Stock list as in the prototype, on /inventory only.
+            'stockList' => $request->routeIs('inventory.index') ? app(StockListService::class)->page($actor, $request->query()) : null,
             'receiptMemoryContext' => $this->receiptMemoryContext($request, $actor, $activeBranch),
             'referenceData' => $this->referenceData($actor, $activeBranch),
             // STK-45: Report a difference and "My reports", for P10 holders only.
@@ -166,6 +170,12 @@ class InventoryController extends Controller
             'receiptMemoryContext' => $this->receiptMemoryContext($request, $actor, $activeBranch),
             'canDownload' => InventoryReportExportService::mayDownload($actor, 'purchase-orders'),
         ]);
+    }
+
+    /** Owner, 18 Dec 2026 (3:39pm, from the prototype): Reorder levels is a Stock tab of its own, with the same form and data. */
+    public function reorderLevels(Request $request, ReorderLevelsPageService $levels): Response
+    {
+        return Inertia::render('Inventory/ReorderLevels', ['levels' => $levels->page($request->user())]);
     }
 
     /**

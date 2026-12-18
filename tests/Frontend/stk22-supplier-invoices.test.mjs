@@ -16,7 +16,8 @@ test('the Purchasing hub links to Supplier invoices', () => {
     );
     assert.match(
         read('app/Domain/Access/ShellMenu.php'),
-        /'Purchasing' => \[[^\]]*'\/inventory\/supplier-invoices'/,
+        // UI parity (owner, 18 Dec 2026): the side panel's Inventory department has 3 menus; Inventory holds Purchasing.
+        /'Inventory' => \[[^\]]*'\/inventory\/supplier-invoices'/,
     );
 });
 

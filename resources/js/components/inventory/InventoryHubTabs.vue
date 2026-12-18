@@ -52,11 +52,11 @@ const groupCount = (key: string): number =>
 </script>
 
 <template>
-    <div v-if="place" class="flex min-w-0 flex-col gap-2">
+    <div v-if="place" class="flex min-w-0 flex-col gap-3">
         <nav
             v-if="mainTabs.length > 0"
             :aria-label="inventoryAreaLabel(place.area)"
-            class="flex max-w-full min-w-0 [scrollbar-width:none] flex-nowrap gap-5 overflow-x-auto overflow-y-hidden border-b border-border"
+            class="flex max-w-full min-w-0 [scrollbar-width:none] flex-nowrap gap-0.5 overflow-x-auto overflow-y-hidden border-b border-border"
             data-testid="inventory-main-tabs"
         >
             <Link
@@ -67,7 +67,7 @@ const groupCount = (key: string): number =>
                 :aria-current="
                     group.key === activeGroup?.key ? 'page' : undefined
                 "
-                class="-mb-px inline-flex min-h-11 shrink-0 items-center border-b-2 text-[14px] font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-10"
+                class="-mb-px inline-flex min-h-11 shrink-0 items-center border-b-2 px-2.5 text-[14px] font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-10"
                 :class="
                     group.key === activeGroup?.key
                         ? 'border-primary text-primary'
