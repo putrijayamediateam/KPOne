@@ -88,6 +88,9 @@ const props = defineProps<{
     receiveTabsShown?: string[];
     // Menu 3: lines handed over from Reorder suggestions; the page they are on decides the form they open.
     prefill?: InventoryPrefill | null;
+    // UI parity (owner, 18 Dec 2026): Purchasing › Purchase orders is the prototype's table of every order; Open shows
+    // the order, its steps and its actions in a centred pop-up.
+    poTable?: boolean;
 }>();
 const shows = (part: 'receive' | 'transfers') =>
     props.section === undefined || props.section === part;
@@ -583,10 +586,28 @@ const shownReceiveTabs = computed(() =>
           )
         : receiveTabs.value,
 );
-const listedPurchaseOrders = computed(() => ordersIn(receiveTab.value));
-const showsOrders = computed(() =>
-    ['to_receive', 'waiting', 'received'].includes(receiveTab.value),
+const listedPurchaseOrders = computed(() =>
+    props.poTable
+        ? props.operations.purchaseOrders
+        : ordersIn(receiveTab.value),
 );
+const showsOrders = computed(
+    () =>
+        props.poTable ||
+        ['to_receive', 'waiting', 'received'].includes(receiveTab.value),
+);
+// The prototype table's pop-up: open while an order is picked.
+const poOpen = ref(false);
+const openPurchaseOrderRow = (publicId: string) => {
+    pickedPurchaseOrderId.value = publicId;
+    poOpen.value = true;
+};
+const poItems = (row: DocumentRow) =>
+    row.lines
+        .slice(0, 2)
+        .map((line) => line.item ?? line.sku)
+        .join(', ') +
+    (row.lines.length > 2 ? ` +${row.lines.length - 2} more` : '');
 // The order's journey: each step is done once the status has passed it; the first step not done is the current one.
 const journeySteps = [
     { label: 'Ordered', doneFrom: ['submitted'] },
@@ -1400,7 +1421,10 @@ const saveReorder = () =>
 </script>
 
 <template>
-    <section class="space-y-4" aria-labelledby="inventory-operations-title">
+    <section
+        class="flex flex-col gap-4"
+        aria-labelledby="inventory-operations-title"
+    >
         <div :class="section !== undefined && 'sr-only'">
             <h2 id="inventory-operations-title" class="text-lg font-semibold">
                 {{
@@ -1430,7 +1454,7 @@ const saveReorder = () =>
 
         <div
             v-if="operations.permissions.manageSuppliers"
-            v-show="shows('receive')"
+            v-show="shows('receive') && !poTable"
             class="rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
         >
             <h3 class="font-semibold">Suppliers</h3>
@@ -1480,6 +1504,7 @@ const saveReorder = () =>
         <section
             v-if="budget"
             v-show="shows('receive')"
+            :class="poTable ? 'order-last' : ''"
             class="flex flex-wrap items-center justify-between gap-3 rounded-[22px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
             data-testid="po-weekly-budget"
         >
@@ -1556,7 +1581,14 @@ const saveReorder = () =>
                 <div
                     class="col-span-full flex flex-wrap items-center justify-between gap-2"
                 >
-                    <h3 class="text-[17px] font-semibold tracking-tight">
+                    <div v-if="poTable">
+                        <h3 class="text-base font-bold">Purchase orders</h3>
+                        <p class="text-xs text-muted-foreground">
+                            Use New PO to order any item at any time. The
+                            suggested order is a starting point only.
+                        </p>
+                    </div>
+                    <h3 v-else class="text-[17px] font-semibold tracking-tight">
                         Purchase orders and receiving
                     </h3>
                     <div
@@ -1565,6 +1597,7 @@ const saveReorder = () =>
                     >
                         <!-- STK-48: optional quotes first; a purchase order can still be raised without one. -->
                         <ActionLink
+                            v-if="!poTable"
                             href="/inventory/rfqs"
                             variant="outline"
                             class="min-h-11 rounded-full lg:min-h-9"
@@ -1576,11 +1609,14 @@ const saveReorder = () =>
                             class="min-h-11 rounded-full lg:min-h-9"
                             data-testid="po-new"
                             @click="poDialogOpen = true"
-                            >New purchase order</Button
+                            >{{
+                                poTable ? '+ New PO' : 'New purchase order'
+                            }}</Button
                         >
                     </div>
                 </div>
                 <OperationalTabs
+                    v-if="!poTable"
                     v-model="receiveTab"
                     class="col-span-full"
                     variant="pill"
@@ -1589,8 +1625,102 @@ const saveReorder = () =>
                     :tabs="shownReceiveTabs"
                     data-testid="receive-tabs"
                 />
+                <div
+                    v-if="poTable && listedPurchaseOrders.length"
+                    class="col-span-full overflow-x-auto"
+                >
+                    <table
+                        class="w-full min-w-[860px] border-collapse text-[13px]"
+                        aria-label="Purchase orders"
+                        data-testid="po-table"
+                    >
+                        <thead>
+                            <tr
+                                class="border-b border-border text-left text-xs text-muted-foreground"
+                            >
+                                <th class="px-2 py-2 font-medium">PO</th>
+                                <th class="px-2 py-2 font-medium">Supplier</th>
+                                <th class="px-2 py-2 font-medium">Items</th>
+                                <th class="px-2 py-2 font-medium">Date</th>
+                                <th class="px-2 py-2 font-medium">Status</th>
+                                <th
+                                    v-if="operations.permissions.viewCost"
+                                    class="px-2 py-2 text-right font-medium"
+                                >
+                                    Amount
+                                </th>
+                                <th class="px-2 py-2">
+                                    <span class="sr-only">Open</span>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="row in listedPurchaseOrders"
+                                :key="`po-row-${row.publicId}`"
+                                class="border-b border-border/60 last:border-b-0"
+                                data-testid="po-pick"
+                            >
+                                <td
+                                    class="px-2 py-2 font-semibold whitespace-nowrap"
+                                >
+                                    {{ row.number }}
+                                </td>
+                                <td class="px-2 py-2">{{ row.supplier }}</td>
+                                <td
+                                    class="px-2 py-2 text-xs text-foreground/80"
+                                >
+                                    {{ poItems(row) }}
+                                    <span class="block text-muted-foreground"
+                                        >to {{ row.destination }}</span
+                                    >
+                                </td>
+                                <td class="px-2 py-2 whitespace-nowrap">
+                                    {{ row.people?.prepared?.on ?? '—' }}
+                                </td>
+                                <td class="px-2 py-2">
+                                    <StatusBadge
+                                        :status="row.status"
+                                        :label="purchaseOrderStatusLabel(row)"
+                                    />
+                                </td>
+                                <td
+                                    v-if="operations.permissions.viewCost"
+                                    class="px-2 py-2 text-right whitespace-nowrap tabular-nums"
+                                >
+                                    {{
+                                        row.estimate
+                                            ? `RM ${formatRinggit(row.estimate.totalSen)}`
+                                            : '—'
+                                    }}
+                                </td>
+                                <td class="px-2 py-2 text-right">
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        class="min-h-11 rounded-full lg:min-h-8"
+                                        :aria-label="`Open ${row.number}`"
+                                        @click="
+                                            openPurchaseOrderRow(row.publicId)
+                                        "
+                                        >Open</Button
+                                    >
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p
+                    v-if="poTable"
+                    class="col-span-full text-xs text-muted-foreground"
+                >
+                    Finance or the Director approves every PO. When stock
+                    arrives, staff count it: the PO quantity shows only after
+                    they type their count.
+                </p>
                 <ul
-                    v-if="listedPurchaseOrders.length"
+                    v-if="!poTable && listedPurchaseOrders.length"
                     v-show="showsOrders"
                     class="flex min-w-0 flex-col gap-0.5 rounded-[22px] bg-card-quiet p-1.5 lg:row-span-2 xl:row-span-1"
                     aria-label="Purchase Orders"
@@ -1631,18 +1761,24 @@ const saveReorder = () =>
                     </li>
                 </ul>
                 <p
-                    v-else-if="showsOrders"
+                    v-else-if="showsOrders && !listedPurchaseOrders.length"
                     class="col-span-full rounded-[18px] bg-card-quiet px-4 py-6 text-center text-sm text-muted-foreground"
                     data-testid="receive-empty"
                 >
                     {{
-                        receiveTab === 'to_receive'
-                            ? 'Nothing to receive. An order shows here once it is approved.'
-                            : receiveTab === 'waiting'
-                              ? 'No order is waiting for approval.'
-                              : 'No received orders yet.'
+                        poTable
+                            ? 'No purchase orders yet.'
+                            : receiveTab === 'to_receive'
+                              ? 'Nothing to receive. An order shows here once it is approved.'
+                              : receiveTab === 'waiting'
+                                ? 'No order is waiting for approval.'
+                                : 'No received orders yet.'
                     }}
                 </p>
+                <!-- UI parity: display: contents keeps the old grid; on the PO table this is a centred pop-up. The
+                     content keeps its indentation so the tests that read it stay as they are. -->
+                <!-- prettier-ignore -->
+                <div v-show="!poTable || poOpen" :class="poTable ? 'fixed inset-0 z-50 overflow-y-auto bg-black/40 p-4 sm:p-8' : 'contents'" :role="poTable ? 'dialog' : undefined" :aria-modal="poTable ? 'true' : undefined" aria-label="Purchase order" data-testid="po-popup" @keydown.esc="poOpen = false" @click.self="poOpen = false"><div :class="poTable ? 'mx-auto grid max-w-5xl items-start gap-3 rounded-[22px] bg-background p-4 shadow-xl lg:grid-cols-[minmax(0,1fr)_300px]' : 'contents'"><div v-if="poTable" class="flex justify-end lg:col-span-2"><Button type="button" variant="outline" size="sm" class="min-h-11 rounded-full lg:min-h-8" @click="poOpen = false">Close</Button></div>
                 <article
                     v-for="row in operations.purchaseOrders"
                     v-show="
@@ -2360,6 +2496,7 @@ const saveReorder = () =>
                         >
                     </section>
                 </aside>
+                </div></div>
                 <Dialog v-model:open="poDialogOpen">
                     <DialogContent
                         class="flex max-h-[90vh] flex-col gap-3 overflow-hidden sm:max-w-3xl"
