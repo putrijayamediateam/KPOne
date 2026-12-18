@@ -72,8 +72,9 @@ final class InventoryDashboardService
             ->where('m.organisation_id', $organisationId)->where('m.movement_type', StockMovement::TYPE_DISPENSE)
             ->whereIn('m.source_location_id', $locationIds)
             ->where('m.occurred_at', '>=', $from->utc()->toDateTimeString())->where('m.occurred_at', '<', $until->utc()->toDateTimeString())
-            ->groupBy('m.inventory_sku_id', 'm.source_location_id', DB::raw("(m.occurred_at at time zone 'UTC' at time zone '{$this->zoneName($zone)}')::date"))
-            ->get(['m.inventory_sku_id as sku', 'm.source_location_id as location', DB::raw("(m.occurred_at at time zone 'UTC' at time zone '{$this->zoneName($zone)}')::date::text as day"), DB::raw('SUM(m.quantity)::float as quantity')]);
+            ->selectRaw("m.inventory_sku_id as sku, m.source_location_id as location, (m.occurred_at at time zone 'UTC' at time zone ?)::date::text as day, SUM(m.quantity)::float as quantity", [$this->zoneName($zone)])
+            // Postgres groups by the output alias "day"; stock_movements has no column of that name.
+            ->groupBy('m.inventory_sku_id', 'm.source_location_id', 'day')->get();
 
         $sales = $canSales ? $this->sales($organisationId, $branchIds, $from, $until, $zone) : collect();
         if ($canSales) {
@@ -85,8 +86,8 @@ final class InventoryDashboardService
         $onHand = $locationIds === [] ? collect() : DB::table('inventory_stock_balances as b')->join('inventory_batches as batch', 'batch.id', '=', 'b.inventory_batch_id')
             ->where('b.organisation_id', $organisationId)->whereIn('b.inventory_location_id', $locationIds)->where('b.quantity', '>', 0)
             ->groupBy('b.inventory_sku_id', 'b.inventory_location_id')
-            ->get(['b.inventory_sku_id as sku', 'b.inventory_location_id as location', DB::raw('SUM(b.quantity)::float as quantity'),
-                DB::raw("MIN(batch.expiry_date) FILTER (WHERE batch.status = 'available' AND batch.expiry_date >= '{$today->toDateString()}')::text as next_expiry")]);
+            ->selectRaw("b.inventory_sku_id as sku, b.inventory_location_id as location, SUM(b.quantity)::float as quantity, MIN(batch.expiry_date) FILTER (WHERE batch.status = 'available' AND batch.expiry_date >= ?)::text as next_expiry", [$today->toDateString()])
+            ->get();
         $used = $locationIds === [] ? collect() : DB::table('stock_movements as m')
             ->where('m.organisation_id', $organisationId)->where('m.movement_type', StockMovement::TYPE_DISPENSE)
             ->whereIn('m.source_location_id', $locationIds)->where('m.occurred_at', '>=', $today->subDays(self::USE_DAYS - 1)->utc()->toDateTimeString())
@@ -126,7 +127,7 @@ final class InventoryDashboardService
      * local day, as STK-44 counts them (an item inside a package at its share).
      *
      * @param  list<int>  $branchIds
-     * @return Collection<int, object>
+     * @return Collection<int, \stdClass>
      */
     private function sales(int $organisationId, array $branchIds, CarbonImmutable $from, CarbonImmutable $until, string $zone): Collection
     {
@@ -140,15 +141,14 @@ final class InventoryDashboardService
             ->where('l.organisation_id', $organisationId)->where('i.organisation_id', $organisationId)
             ->where('l.line_type', 'medicine')->where('i.status', 'finalized')->whereIn('i.branch_id', $branchIds)->whereNotNull('l.dispensary_item_id')
             ->where('i.finalized_at', '>=', $from->utc()->toDateTimeString())->where('i.finalized_at', '<', $until->utc()->toDateTimeString())
-            ->select(['l.invoice_id as invoice', 'i.branch_id as branch', DB::raw('coalesce(l.package_share_sen, l.line_total_sen) as sen'),
-                DB::raw("(i.finalized_at at time zone 'UTC' at time zone '{$this->zoneName($zone)}')::date::text as day")])
+            ->selectRaw("l.invoice_id as invoice, i.branch_id as branch, coalesce(l.package_share_sen, l.line_total_sen) as sen, (i.finalized_at at time zone 'UTC' at time zone ?)::date::text as day", [$this->zoneName($zone)])
             ->addSelect(['sku' => $sku])->get()
             ->filter(fn (object $row): bool => $row->sku !== null);
     }
 
     /**
-     * @param  Collection<int, object>  $dispensed
-     * @param  Collection<int, object>  $sales
+     * @param  Collection<int, \stdClass>  $dispensed
+     * @param  Collection<int, \stdClass>  $sales
      * @return list<array{date: string, units: float, sen: int}>
      */
     private function days(CarbonImmutable $from, CarbonImmutable $to, Collection $dispensed, Collection $sales): array
@@ -165,7 +165,7 @@ final class InventoryDashboardService
     }
 
     /**
-     * @param  Collection<int, object>  $rows
+     * @param  Collection<int, \stdClass>  $rows
      * @return list<array{month: string, units: float, skus: int}>
      */
     private function expiryMonths(CarbonImmutable $today, Collection $rows): array
@@ -184,30 +184,40 @@ final class InventoryDashboardService
      * One row per SKU with stock or use: dispensed per branch and in total, sales, on hand per branch, days left on the
      * last 90 days' use, and the first expiry.
      *
-     * @param  Collection<int|string, object>  $skus
+     * @param  Collection<int|string, \stdClass>  $skus
      * @param  array<int, int>  $locations  location id => branch id
-     * @param  Collection<int, object>  $dispensed
-     * @param  Collection<int, object>  $sales
-     * @param  Collection<int, object>  $onHand
+     * @param  Collection<int, \stdClass>  $dispensed
+     * @param  Collection<int, \stdClass>  $sales
+     * @param  Collection<int, \stdClass>  $onHand
      * @param  Collection<int|string, mixed>  $used
      * @return list<array<string, mixed>>
      */
     private function products(Collection $skus, array $locations, Collection $dispensed, Collection $sales, Collection $onHand, Collection $used): array
     {
+        /** @var array<int, array{code: string, name: string, unit: string, units: float, sen: int, unitsByBranch: array<string, float>, onHand: float, onHandByBranch: array<string, float>, nextExpiry: ?string, daysLeft: ?int}> $rows */
         $rows = [];
         foreach ($skus as $id => $sku) {
             $rows[(int) $id] = ['code' => (string) $sku->sku_code, 'name' => (string) $sku->generic_name, 'unit' => (string) $sku->stock_unit,
                 'units' => 0.0, 'sen' => 0, 'unitsByBranch' => [], 'onHand' => 0.0, 'onHandByBranch' => [], 'nextExpiry' => null, 'daysLeft' => null];
         }
         foreach ($dispensed as $row) {
+            if (! isset($rows[(int) $row->sku])) {
+                continue;
+            }
             $branch = (string) ($locations[(int) $row->location] ?? 0);
             $rows[(int) $row->sku]['units'] += (float) $row->quantity;
             $rows[(int) $row->sku]['unitsByBranch'][$branch] = ($rows[(int) $row->sku]['unitsByBranch'][$branch] ?? 0) + (float) $row->quantity;
         }
         foreach ($sales as $row) {
+            if (! isset($rows[(int) $row->sku])) {
+                continue;
+            }
             $rows[(int) $row->sku]['sen'] += (int) $row->sen;
         }
         foreach ($onHand as $row) {
+            if (! isset($rows[(int) $row->sku])) {
+                continue;
+            }
             $branch = (string) ($locations[(int) $row->location] ?? 0);
             $rows[(int) $row->sku]['onHand'] += (float) $row->quantity;
             $rows[(int) $row->sku]['onHandByBranch'][$branch] = ($rows[(int) $row->sku]['onHandByBranch'][$branch] ?? 0) + (float) $row->quantity;
