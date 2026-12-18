@@ -50,48 +50,34 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
             {
                 key: 'stock',
                 label: 'Stock',
+                // Owner, 18 Dec 2026 (3:39pm, from the prototype): three Stock tabs. Batch & expiry and Treatment usage
+                // keep their pages and light Stock list; Stock adjustment is the button above the list.
                 pages: [
                     {
                         key: 'list',
                         label: 'Stock list',
                         href: '/inventory',
                         anyOf: VIEW,
-                        legacy: ['stock.list'],
+                        legacy: [
+                            'stock.list',
+                            'stock.review',
+                            'stock.usage',
+                            'movement.update',
+                        ],
                     },
                     {
-                        key: 'review',
-                        label: 'Batch & expiry',
-                        href: '/inventory/stock-review',
+                        key: 'reorder-levels',
+                        label: 'Reorder levels',
+                        href: '/inventory/reorder-levels',
                         anyOf: VIEW,
-                        legacy: ['stock.review'],
+                        legacy: ['stock.reorder-levels'],
                     },
                     {
                         key: 'holds',
-                        label: 'Batch holds',
+                        label: 'Holds & recalls',
                         href: '/inventory/batch-holds',
                         anyOf: VIEW,
-                        legacy: ['stock.holds'],
-                    },
-                    {
-                        key: 'recalls',
-                        label: 'Recalls',
-                        href: '/inventory/recalls',
-                        anyOf: VIEW,
-                        legacy: ['control.recalls'],
-                    },
-                    {
-                        key: 'usage',
-                        label: 'Treatment usage',
-                        href: '/inventory/treatment-usage',
-                        anyOf: VIEW,
-                        legacy: ['stock.usage'],
-                    },
-                    {
-                        key: 'update',
-                        label: 'Stock adjustment',
-                        href: '/inventory/update-stock',
-                        anyOf: VIEW,
-                        legacy: ['movement.update'],
+                        legacy: ['stock.holds', 'control.recalls'],
                     },
                 ],
             },
@@ -429,7 +415,10 @@ export function inventoryTabGroups(
     area: InventoryArea,
     permissions: readonly string[],
 ): InventoryTabGroup[] {
-    const staff = !permissions.includes(WAREHOUSE);
+    // Prototype: branch staff see "Incoming"; the Central store team and those who see every branch see "Central store".
+    const staff =
+        !permissions.includes(WAREHOUSE) &&
+        !permissions.includes('inventory.stock.all_branches.view.organisation');
 
     return AREAS[area].groups
         .map((group) => {

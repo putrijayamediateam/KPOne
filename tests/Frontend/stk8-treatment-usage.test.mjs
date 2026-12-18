@@ -76,7 +76,8 @@ test('unusable batches point to the governed Write-off and every submission carr
 test('the Inventory page links to treatment room usage', () => {
     assert.match(index, /<InventoryHubTabs hub="stock" current="list" \/>/);
     assert.match(
-        read('resources/js/lib/inventory-hubs.ts'),
+        // UI parity (owner, 18 Dec 2026): reached through Stock adjustment › Used in the treatment room.
+        read('resources/js/pages/Inventory/UpdateStock.vue'),
         /href: '\/inventory\/treatment-usage'/,
     );
 });

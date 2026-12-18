@@ -21,11 +21,8 @@ test('the Stock tab lists its pages in order', () => {
     assert.deepEqual(labels, [
         'Stock',
         'Stock list',
-        'Batch & expiry',
-        'Batch holds',
-        'Recalls',
-        'Treatment usage',
-        'Stock adjustment',
+        'Reorder levels',
+        'Holds & recalls',
     ]);
     assert.deepEqual(
         [

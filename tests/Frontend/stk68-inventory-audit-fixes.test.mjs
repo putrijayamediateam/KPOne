@@ -25,7 +25,6 @@ test('Other branches hides their stock figures unless the server sends them', ()
 test('inventory actions are buttons, not text links', () => {
     for (const [path, text] of [
         ['resources/js/pages/Inventory/SupplierInvoices.vue', 'Undo paid'],
-        ['resources/js/pages/Inventory/ReorderSuggestions.vue', 'Clear ticks'],
         ['resources/js/pages/Inventory/GovernedStock.vue', 'See all'],
         ['resources/js/pages/Inventory/Index.vue', 'Clear all'],
     ]) {

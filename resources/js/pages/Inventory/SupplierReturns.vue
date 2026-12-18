@@ -14,7 +14,6 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { PageHeader } from '@/components/ui/page-header';
-import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { formatDate, formatDateTime } from '@/lib/presentation';
 import type { ScannedSku } from '@/lib/scan';
 import {
@@ -154,35 +153,28 @@ const operation = ref<'request' | SupplierReturnAction>('request');
 const history = ref<ReturnRow | null>(null);
 // Port (demo SupplierReturns): the list picks the return shown in the middle card (open, done or all on this page).
 const selectedReturnId = ref<number | null>(null);
-const doneStates = ['rejected', 'cancelled', 'credited'];
-const isOpenReturn = (row: ReturnRow) => !doneStates.includes(row.state);
-// Page review 66 (owner pick 9 Dec 2026): when nothing is open, the list starts on All so a return is shown.
-const returnTab = ref<'open' | 'done' | 'all'>(
-    props.returns.returns.rows.some(isOpenReturn) ? 'open' : 'all',
-);
-const returnTabs = [
-    { value: 'open', label: 'Open' },
-    { value: 'done', label: 'Done' },
-    { value: 'all', label: 'All' },
-] as const;
 const aboutOpen = ref(false);
+// UI parity (owner, 18 Dec 2026): the prototype's Returns table; Open shows the chosen return in a centred pop-up.
+const returnOpen = ref(false);
+const openReturn = (id: number) => {
+    selectedReturnId.value = id;
+    returnOpen.value = true;
+};
+const returnBy = (row: ReturnRow) => {
+    const first = row.history[0];
+    const name = row.requestedByYou ? 'You' : (first?.actor_name ?? '');
+
+    return [name, first ? formatDate(first.created_at) : '']
+        .filter(Boolean)
+        .join(' · ');
+};
 const scanOpen = ref(false);
-const openCount = computed(
-    () => props.returns.returns.rows.filter(isOpenReturn).length,
-);
-const listedReturns = computed(() =>
-    props.returns.returns.rows.filter((row) =>
-        returnTab.value === 'all'
-            ? true
-            : returnTab.value === 'open'
-              ? isOpenReturn(row)
-              : !isOpenReturn(row),
-    ),
-);
 const currentReturn = computed(
     () =>
-        listedReturns.value.find((row) => row.id === selectedReturnId.value) ??
-        listedReturns.value[0] ??
+        props.returns.returns.rows.find(
+            (row) => row.id === selectedReturnId.value,
+        ) ??
+        props.returns.returns.rows[0] ??
         null,
 );
 // Counts over the returns on this page.
@@ -658,91 +650,104 @@ watch(
         </section>
 
         <!-- Page review 66 (owner pick 9 Dec 2026, layout B): list | the chosen return, with its steps and actions. -->
-        <div class="grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
-            <aside
-                class="flex w-full min-w-0 flex-col gap-1 rounded-2xl bg-card p-3 shadow-card dark:ring-1 dark:ring-white/5"
+        <div class="flex flex-col gap-4">
+            <section
+                class="flex w-full min-w-0 flex-col gap-2.5 rounded-[18px] bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                 aria-labelledby="returns-heading"
+                data-testid="returns-table-card"
             >
-                <h2
-                    id="returns-heading"
-                    class="mx-2 mt-1 mb-1.5 text-[15px] font-semibold"
-                >
-                    Supplier returns
-                </h2>
-                <div
-                    role="tablist"
-                    aria-label="Return status"
-                    class="mb-2 flex gap-1 rounded-full bg-muted p-1"
-                >
-                    <SlidingPill />
-                    <button
-                        v-for="tab in returnTabs"
-                        :key="tab.value"
-                        type="button"
-                        role="tab"
-                        class="min-h-11 flex-1 cursor-pointer rounded-full px-2 text-[13px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
-                        :class="
-                            returnTab === tab.value
-                                ? 'bg-card font-semibold text-foreground shadow-card'
-                                : 'text-foreground'
-                        "
-                        :aria-selected="returnTab === tab.value"
-                        @click="returnTab = tab.value"
-                    >
-                        {{ tab.label }}
-                        <template v-if="tab.value === 'open'">
-                            · {{ openCount }}</template
-                        >
-                    </button>
+                <div>
+                    <h2 id="returns-heading" class="text-base font-bold">
+                        Returns to supplier
+                    </h2>
+                    <p class="text-xs text-muted-foreground">
+                        Start one with Stock adjustment › Stock out › Returned
+                        to supplier, or from the received stock below. Finance
+                        approves, the store sends it, Finance records the credit
+                        note.
+                    </p>
                 </div>
                 <p
                     v-if="returns.returns.rows.length === 0"
-                    class="mx-2 my-1.5 text-muted-foreground"
+                    class="text-muted-foreground"
                 >
                     No supplier returns yet.
                 </p>
-                <p
-                    v-else-if="listedReturns.length === 0"
-                    class="mx-2 my-1.5 text-muted-foreground"
-                >
-                    Nothing in this view.
-                </p>
-                <button
-                    v-for="row in listedReturns"
-                    :key="row.id"
-                    type="button"
-                    class="flex min-h-11 w-full cursor-pointer flex-col items-start gap-1 rounded-[14px] px-2.5 py-1.5 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    :class="currentReturn?.id === row.id ? 'row-chosen' : ''"
-                    :aria-pressed="currentReturn?.id === row.id"
-                    :data-testid="`return-${row.id}`"
-                    @click="selectedReturnId = row.id"
-                >
-                    <span class="w-full min-w-0">
-                        <span
-                            class="block break-words"
-                            :class="
-                                currentReturn?.id === row.id
-                                    ? 'font-semibold'
-                                    : 'font-medium'
-                            "
-                            >{{ row.return_number }} · {{ row.sku_code }}</span
-                        >
-                        <span class="text-xs text-muted-foreground"
-                            >{{ row.quantity }} {{ row.base_unit }} ·
-                            {{
-                                supplierReturnReasonLabels[row.reason] ??
-                                row.reason
-                            }}
-                            · {{ row.supplier }}</span
-                        >
-                    </span>
-                    <span
-                        class="w-fit rounded-full bg-muted px-2 py-0.5 text-xs font-medium"
-                        >{{
-                            supplierReturnStateLabels[row.state] ?? row.state
-                        }}</span
+                <div v-else class="overflow-x-auto">
+                    <table
+                        class="w-full min-w-[820px] border-collapse text-[13px]"
+                        aria-label="Supplier returns"
                     >
-                </button>
+                        <thead>
+                            <tr
+                                class="border-b border-border text-left text-xs text-muted-foreground"
+                            >
+                                <th class="px-2 py-2 font-medium">Return</th>
+                                <th class="px-2 py-2 font-medium">Supplier</th>
+                                <th class="px-2 py-2 font-medium">Items</th>
+                                <th class="px-2 py-2 font-medium">Why</th>
+                                <th class="px-2 py-2 font-medium">By</th>
+                                <th class="px-2 py-2 font-medium">Status</th>
+                                <th class="px-2 py-2">
+                                    <span class="sr-only">Open</span>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="row in returns.returns.rows"
+                                :key="row.id"
+                                class="border-b border-border/60 last:border-b-0"
+                                :data-testid="`return-${row.id}`"
+                            >
+                                <td
+                                    class="px-2 py-2 font-semibold whitespace-nowrap"
+                                >
+                                    {{ row.return_number }}
+                                </td>
+                                <td class="px-2 py-2">{{ row.supplier }}</td>
+                                <td class="px-2 py-2 text-xs">
+                                    {{ row.sku_code }} × {{ row.quantity }}
+                                    {{ row.base_unit }}
+                                    <span class="block text-muted-foreground"
+                                        >Batch {{ row.batch_number }}</span
+                                    >
+                                </td>
+                                <td class="px-2 py-2 text-xs">
+                                    {{
+                                        supplierReturnReasonLabels[
+                                            row.reason
+                                        ] ?? row.reason
+                                    }}
+                                </td>
+                                <td class="px-2 py-2 text-xs whitespace-nowrap">
+                                    {{ returnBy(row) }}
+                                </td>
+                                <td class="px-2 py-2">
+                                    <span
+                                        class="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold whitespace-nowrap"
+                                        >{{
+                                            supplierReturnStateLabels[
+                                                row.state
+                                            ] ?? row.state
+                                        }}</span
+                                    >
+                                </td>
+                                <td class="px-2 py-2 text-right">
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        class="min-h-11 rounded-full lg:min-h-8"
+                                        :aria-label="`Open ${row.return_number}`"
+                                        @click="openReturn(row.id)"
+                                        >Open</Button
+                                    >
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
                 <div
                     v-if="returns.returns.lastPage > 1"
                     class="mt-1 flex flex-wrap items-center gap-2 px-1"
@@ -772,7 +777,10 @@ watch(
                         Next
                     </button>
                 </div>
-            </aside>
+            </section>
+            <!-- UI parity: the chosen return opens in a centred pop-up; its content keeps its indentation. -->
+            <!-- prettier-ignore -->
+            <div v-show="returnOpen" class="fixed inset-0 z-50 overflow-y-auto bg-black/40 p-4 sm:p-8" role="dialog" aria-modal="true" aria-label="Supplier return" data-testid="return-popup" @keydown.esc="returnOpen = false" @click.self="returnOpen = false"><div class="mx-auto flex max-w-3xl flex-col gap-2"><div class="flex justify-end"><Button type="button" variant="outline" size="sm" class="min-h-11 rounded-full bg-card lg:min-h-8" @click="returnOpen = false">Close</Button></div>
             <section
                 class="flex min-w-0 flex-col gap-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                 aria-label="Selected return"
@@ -907,6 +915,7 @@ watch(
                     No return is selected.
                 </p>
             </section>
+            </div></div>
         </div>
 
         <section

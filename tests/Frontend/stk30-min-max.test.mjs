@@ -31,14 +31,10 @@ test('STK-30: the reorder form sends an optional maximum and the list shows it',
 test('STK-30: Reorder suggestions shows the maximum, or Not set, on every card', () => {
     const page = read('resources/js/pages/Inventory/ReorderSuggestions.vue');
     assert.match(page, /maxLevel: string \| null;/);
+    // UI parity (owner, 18 Dec 2026): the maximum shows on the product's second line when one is set.
     assert.match(
         page,
-        // Whitespace-tolerant: the slide wrapper (page review, 4 Dec 2026) reflowed the label.
-        /<dt class="text-muted-foreground">\s*Maximum\s*<\/dt>\s*<dd\s+v-if="row\.maxLevel !== null"/,
-    );
-    assert.match(
-        page,
-        /<dd v-else class="text-muted-foreground">\s*Not set\s*<\/dd>/,
+        /<template v-if="row\.maxLevel !== null">\s*· max\s*\{\{\s*trimQuantity\(row\.maxLevel\)\s*\}\}<\/template/,
     );
     assert.match(
         page.replace(/\s+/g, ' '),

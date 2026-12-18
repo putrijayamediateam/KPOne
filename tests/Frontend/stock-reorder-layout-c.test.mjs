@@ -21,12 +21,13 @@ test('Reorder suggestions is the Reorder tab of the Purchasing hub', () => {
     assert.doesNotMatch(page, /BackLink/);
 });
 
-test('the blue card holds the counts and Request these', () => {
+// UI parity (owner, 18 Dec 2026): the prototype's white Suggested order card holds the counts, the table and the buttons.
+test('the Suggested order card holds the counts and the order buttons', () => {
     assert.match(
         page,
         /data-testid="reorder-hero"[\s\S]*?data-testid="reorder-strip"[\s\S]*?data-testid="reorder-request-these"/,
     );
-    assert.match(page, /rgba\(0,122,255,0\.16\)/);
+    assert.match(page, /<h2 class="text-base font-bold">Suggested order<\/h2>/);
 });
 
 test('the method sits behind a toggle and rows stay one line at 1366', () => {
@@ -34,11 +35,9 @@ test('the method sits behind a toggle and rows stay one line at 1366', () => {
     assert.match(page, /v-show="methodOpen"/);
     // Page 48 (owner pick B, 9 Dec 2026, assertion change approved): one line a medicine instead of the column grid;
     // the whole row opens its details.
-    assert.match(
-        page,
-        /data-testid="reorder-row"\s+@click="toggleRow\(row\.key\)"/,
-    );
+    // UI parity (owner, 18 Dec 2026): one table row a medicine, nothing hidden behind a chevron.
+    assert.match(page, /data-testid="reorder-row"/);
     assert.match(page, /data-testid="reorder-line"/);
-    assert.match(page, /:aria-expanded="openRows\[row\.key\] === true"/);
+    assert.doesNotMatch(page, /openRows/);
     assert.match(page, /v-if="suggestions\.lastPage > 1"/);
 });

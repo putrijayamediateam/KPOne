@@ -56,7 +56,9 @@ test('STK-47: no cost or value on the page', () => {
 // Page 50 (owner pick B, 9 Dec 2026, assertion change approved): store and branch stock are one line a medicine
 // instead of a 1024 px matrix with cards below; each branch reads "388 of level 350".
 test('STK-47: branch stock is one line a medicine, each branch against its level, and "Below level" in words', () => {
-    assert.match(page, /<ul class="text-sm" aria-label="Branch stock">/);
+    // UI parity (owner, 18 Dec 2026): branch stock is the prototype's "Send to branches" table, a column per branch.
+    assert.match(page, /aria-label="Branch stock"[\s\S]{0,40}>/);
+    assert.match(page, /v-for="branch in store\.branchStock\.branches"/);
     assert.match(page, /<ul class="text-sm" aria-label="Store stock">/);
     assert.match(page, /label="Below level"/);
     assert.match(

@@ -35,6 +35,7 @@ defineProps<{
         <InventoryOperationsPanel
             section="receive"
             return-to="purchase-orders"
+            po-table
             :prefill="prefill ?? null"
             :operations="operations"
             :receipt-memory-context="receiptMemoryContext"
