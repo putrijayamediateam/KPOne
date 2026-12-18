@@ -136,11 +136,8 @@ final class OpeningImportService
     public function context(User $actor, mixed $expectedBranchId): array
     {
         $actor = $actor->fresh()?->load(['roles.permissions', 'permissions']);
+        // The permission alone decides (owner, 15 Dec 2026: the Director records opening stock as well as the CA Supervisor).
         abort_unless($actor && $actor->is_active && $actor->can(self::PERMISSION), 403);
-        // The existing opening-balance rule: only a CA Supervisor records opening stock.
-        if (! $actor->hasRole('ca_supervisor')) {
-            throw new AuthorizationException('Opening stock import requires CA Supervisor authority.');
-        }
         $branches = app(BranchAccessService::class);
         $branch = $branches->activeBranch($actor);
         abort_unless($branch && $branches->hasEffectiveAssignment($actor, $branch), 403);
