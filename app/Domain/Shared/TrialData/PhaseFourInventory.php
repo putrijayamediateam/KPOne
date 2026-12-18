@@ -24,7 +24,6 @@ use App\Domain\Organisation\Inventory\Services\InventoryRecallService;
 use App\Domain\Organisation\Inventory\Services\InventoryReferenceAdministrationService;
 use App\Domain\Organisation\Inventory\Services\InventoryStockReviewService;
 use App\Domain\Organisation\Inventory\Services\ProcurementService;
-use App\Domain\Organisation\Inventory\Services\PurchaseRequestService;
 use App\Domain\Organisation\Inventory\Services\ReceivingReviewService;
 use App\Domain\Organisation\Inventory\Services\StockRequestService;
 use App\Domain\Organisation\Inventory\Services\SupplierInvoiceService;
@@ -93,28 +92,19 @@ final class PhaseFourInventory
             return;
         }
         $base = ['expected_branch_id' => $branch->id];
-        $requests = app(PurchaseRequestService::class);
-        $requestId = $requests->send($this->ca($code, $branch), $base + [
-            'idempotency_key' => (string) Str::uuid(),
+        // Branches never buy (owner, 17 Dec 2026): Finance raises the order, with no purchase request.
+        $draft = app(ProcurementService::class)->create($this->context->as('finance', $branch), $base + [
+            'supplier_public_id' => $supplier->public_id,
             'destination_location_public_id' => $store->public_id,
-            'preferred_supplier_public_id' => $supplier->public_id,
             'lines' => [
-                ['sku_public_id' => $this->sku('TRIAL-PARA500')->public_id, 'quantity' => '100', 'note' => null],
-                ['sku_public_id' => $this->sku('TRIAL-CETI10')->public_id, 'quantity' => '100', 'note' => null],
+                ['sku_public_id' => $this->sku('TRIAL-PARA500')->public_id, 'quantity' => '100'],
+                ['sku_public_id' => $this->sku('TRIAL-CETI10')->public_id, 'quantity' => '100'],
             ],
         ]);
-        $request = DB::table('inventory_purchase_requests')->where('public_id', $requestId)->first();
-        $lines = DB::table('inventory_purchase_request_lines')->where('purchase_request_id', $request->id)->orderBy('id')->get();
-        $orderId = $requests->convert($this->context->as('finance', $branch), $requestId, $base + [
-            'lock_version' => (int) $request->lock_version,
-            'supplier_public_id' => $supplier->public_id,
-            'lines' => $lines->map(fn ($line): array => ['line_id' => $line->id, 'quantity' => '100'])->all(),
-        ]);
-        $this->count('purchase_requests');
 
-        $order = $this->approveOrder($code, $branch, PurchaseOrder::query()->where('public_id', $orderId)->firstOrFail());
+        $order = $this->approveOrder($code, $branch, $draft);
         $poLines = $order->lines()->orderBy('id')->get();
-        app(ProcurementService::class)->receive($this->as($code, 'supervisor1', $branch), $order->refresh(), $base + [
+        app(ProcurementService::class)->receive($this->context->as('store', $branch), $order->refresh(), $base + [
             'lock_version' => $order->lock_version,
             'idempotency_key' => (string) Str::uuid(),
             'delivery_reference' => 'TRIAL-DN-'.$code.'-A',
@@ -156,7 +146,7 @@ final class PhaseFourInventory
             return;
         }
         $base = ['expected_branch_id' => $branch->id];
-        $receiver = $this->as($code, 'supervisor1', $branch);
+        $receiver = $this->context->as('store', $branch);
         $order = app(ProcurementService::class)->create($this->context->as('finance', $branch), $base + [
             'supplier_public_id' => $supplier->public_id,
             'destination_location_public_id' => $store->public_id,
@@ -182,10 +172,10 @@ final class PhaseFourInventory
             ],
         ];
         $reviews = app(ReceivingReviewService::class);
-        $reviewId = $reviews->request($this->as($code, 'supervisor1', $branch), $order->refresh(), $payload + ['retry_key' => (string) Str::uuid()]);
+        $reviewId = $reviews->request($this->context->as('store', $branch), $order->refresh(), $payload + ['retry_key' => (string) Str::uuid()]);
         $review = DB::table('inventory_receiving_reviews')->where('id', $reviewId)->first();
         $reviews->approve($this->as($code, 'supervisor2', $branch), (string) $review->public_id, $base + ['lock_version' => 1, 'retry_key' => (string) Str::uuid()]);
-        app(ProcurementService::class)->receive($this->as($code, 'supervisor1', $branch), $order->refresh(), $payload + [
+        app(ProcurementService::class)->receive($this->context->as('store', $branch), $order->refresh(), $payload + [
             'review_public_id' => $review->public_id,
             'review_lock_version' => 2,
         ]);

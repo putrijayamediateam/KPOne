@@ -54,10 +54,11 @@ final class ReceivingMenuTest extends VisitTestCase
         return $this->actingAs($actor)->get(route('inventory.receiving'))->assertOk()->viewData('page')['props'];
     }
 
-    public function test_a_ca_notes_that_a_delivery_arrived_once_and_the_receiver_sees_it(): void
+    public function test_the_store_admin_notes_that_a_delivery_arrived_once_and_the_receiver_sees_it(): void
     {
         $f = (new VerifiedReceivingFixture($this->branch))->build('2.000');
-        $ca = $this->staff('ca');
+        // Inventory permission review (owner, 17 Dec 2026): suppliers deliver only to the Central store, so the Store Admin notes it.
+        $ca = $this->staff('store_admin');
         $key = (string) Str::uuid();
 
         $this->note($ca, $f['order'], ['idempotency_key' => $key])->assertSessionHasNoErrors()->assertRedirect(route('inventory.receiving'));
@@ -92,8 +93,11 @@ final class ReceivingMenuTest extends VisitTestCase
         $f = (new VerifiedReceivingFixture($this->branch))->build('2.000');
 
         $this->note($this->staff('finance_officer'), $f['order'])->assertForbidden();
-        $this->note($this->staff('medical_assistant'), $f['order'], ['lock_version' => $f['order']->lock_version + 5])->assertSessionHasErrors('lock_version');
-        $this->note($this->staff('medical_assistant'), $f['order'], ['boxes' => 0])->assertSessionHasErrors('boxes');
+        foreach (['ca', 'ca_supervisor', 'medical_assistant'] as $branchRole) {
+            $this->note($this->staff($branchRole), $f['order'])->assertForbidden();
+        }
+        $this->note($this->staff('store_admin'), $f['order'], ['lock_version' => $f['order']->lock_version + 5])->assertSessionHasErrors('lock_version');
+        $this->note($this->staff('store_admin'), $f['order'], ['boxes' => 0])->assertSessionHasErrors('boxes');
         $this->assertFalse($this->receivingPage($this->staff('finance_officer'))['arrivals']['canRecord']);
 
         app(ProcurementService::class)->receive($this->as($f['receiver']), $f['order'], $f['payload']);

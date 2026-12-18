@@ -25,6 +25,11 @@ final class PurchaseRequestTest extends VisitTestCase
     private function staff(string $role): User
     {
         $actor = (new VerifiedReceivingFixture($this->branch))->actor($role);
+        // Purchase requests have no catalogue holder since the inventory permission review (owner, 17 Dec 2026): branches ask
+        // the Central store instead. The request flow itself is still tested with a direct grant.
+        if (in_array($role, ['ca', 'ca_supervisor', 'store_admin'], true)) {
+            $actor->givePermissionTo(PurchaseRequestService::CREATE);
+        }
         app(BranchAccessService::class)->select($actor, $this->branch);
 
         return $actor;
@@ -42,11 +47,11 @@ final class PurchaseRequestTest extends VisitTestCase
         return DB::table('inventory_purchase_requests')->where('public_id', $publicId)->sole();
     }
 
-    public function test_only_the_ca_and_ca_supervisor_may_send_requests(): void
+    public function test_no_role_sends_requests_since_branches_never_buy(): void
     {
         $holders = collect(PermissionCatalogue::roles())->filter(fn (array $p) => in_array(PurchaseRequestService::CREATE, $p, true))->keys()->sort()->values()->all();
-        $this->assertSame(['ca', 'ca_supervisor', 'medical_assistant', 'store_admin'], $holders);
-        $this->assertTrue(Role::findByName('ca')->hasPermissionTo(PurchaseRequestService::CREATE));
+        $this->assertSame([], $holders);
+        $this->assertFalse(Role::findByName('ca')->hasPermissionTo(PurchaseRequestService::CREATE));
         $this->assertFalse(Role::findByName('finance_officer')->hasPermissionTo(PurchaseRequestService::CREATE));
     }
 

@@ -36,7 +36,7 @@ class PostgresVerifiedReceivingTest extends TestCase
             $this->seed(KPOneReferenceSeeder::class);
             foreach (['lock_version', 'delivery_reference'] as $expected) {
                 $f = (new VerifiedReceivingFixture)->build();
-                $otherReceiver = (new VerifiedReceivingFixture($f['visit']->branch))->actor('ca_supervisor');
+                $otherReceiver = (new VerifiedReceivingFixture($f['visit']->branch))->actor('store_admin');
                 $service = app(ProcurementService::class);
                 $order = $f['order'];
                 $first = $f['payload'];
