@@ -9,9 +9,6 @@ const read = (path) =>
     readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const hubs = read('resources/js/lib/inventory-hubs.ts');
 const tabs = read('resources/js/components/inventory/InventoryHubTabs.vue');
-const strip = read(
-    'resources/js/components/inventory/PurchasingActivityStrip.vue',
-);
 const reorder = read('resources/js/pages/Inventory/ReorderSuggestions.vue');
 const panel = read(
     'resources/js/components/inventory/InventoryOperationsPanel.vue',
@@ -41,18 +38,9 @@ test('Purchasing lists its pages in order', () => {
     assert.match(purchasing, /href: '\/inventory\/purchase-orders'/);
 });
 
-test('every Purchasing page shows the activity strip, counts only', () => {
-    assert.match(
-        tabs,
-        /<PurchasingActivityStrip v-if="activeGroup\?\.key === 'purchasing'" \/>/,
-    );
-    assert.match(
-        strip,
-        /requestJson<Activity>\('\/inventory\/purchasing\/activity'\)/,
-    );
-    assert.match(strip, /v-if="activity\.bills"/);
-    assert.match(strip, /POs received \{\{ activity\.orders\.received \}\} of/);
-    assert.doesNotMatch(strip, /Sen\b/);
+// Owner, 18 Dec 2026 ("buang jgk"): the activity strip is not in the prototype, so it is gone.
+test('Purchasing pages have no activity strip', () => {
+    assert.doesNotMatch(tabs, /PurchasingActivityStrip/);
 });
 
 test('ticked reorder rows go to a request, quote, purchase order or transfer request', () => {

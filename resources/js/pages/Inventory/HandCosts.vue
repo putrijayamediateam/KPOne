@@ -135,18 +135,11 @@ const chosen = computed(
         null,
 );
 const detail = ref<HTMLElement | null>(null);
+const costOpen = ref(false);
 const choose = (row: Row) => {
     chosenId.value = row.publicId;
-
-    // On a phone the work sits under the list, so bring it into view.
-    if (window.matchMedia?.('(max-width: 1023px)').matches) {
-        void nextTick(() =>
-            detail.value?.scrollIntoView({
-                behavior: 'smooth',
-                block: 'start',
-            }),
-        );
-    }
+    costOpen.value = true;
+    void nextTick(() => detail.value?.scrollIntoView({ block: 'start' }));
 };
 
 const visit = (page = 1) =>
@@ -420,69 +413,126 @@ watch(
             Nothing needs a cost.
         </p>
 
-        <div
+        <!-- UI parity (owner, 18 Dec 2026): the prototype's "Costs to fill in" card, a table with Open per row; the work opens in a pop-up. -->
+        <section
             v-else
-            class="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:items-start"
+            class="flex min-w-0 flex-col gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+            data-testid="hand-cost-table"
         >
-            <section
-                class="min-w-0 overflow-hidden rounded-2xl bg-card shadow-card dark:ring-1 dark:ring-white/5"
-                aria-label="Cost entries"
-            >
-                <ul class="divide-y">
-                    <li
-                        v-for="row in costs.rows"
-                        :key="row.publicId"
-                        class="flex min-w-0 cursor-pointer flex-col gap-1 px-4 py-3 hover:bg-muted/40"
-                        :class="
-                            chosen?.publicId === row.publicId
-                                ? 'row-chosen'
-                                : ''
-                        "
-                        data-testid="hand-cost-row"
-                        @click="openRow($event, () => choose(row))"
-                    >
-                        <div
-                            class="flex min-w-0 items-start justify-between gap-2"
+            <div>
+                <h2 class="text-base font-bold">Costs to fill in</h2>
+                <p class="text-xs text-muted-foreground">
+                    Stock that came in without a cost (opening stock, or a
+                    delivery with no price). One person types the cost from the
+                    supplier invoice, another person checks it. Only then it
+                    counts in stock value.
+                </p>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-[13px]">
+                    <thead class="text-xs text-muted-foreground">
+                        <tr class="border-b">
+                            <th class="px-2 py-2 font-medium">SKU</th>
+                            <th class="px-2 py-2 text-right font-medium">
+                                Qty
+                            </th>
+                            <th class="px-2 py-2 font-medium">Received</th>
+                            <th class="px-2 py-2 text-right font-medium">
+                                Cost entered
+                            </th>
+                            <th class="px-2 py-2 font-medium">Invoice</th>
+                            <th class="px-2 py-2 font-medium">Entered by</th>
+                            <th class="px-2 py-2 font-medium">Status</th>
+                            <th class="px-2 py-2">
+                                <span class="sr-only">Open</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="row in costs.rows"
+                            :key="row.publicId"
+                            class="cursor-pointer border-b last:border-b-0 hover:bg-muted/40"
+                            data-testid="hand-cost-row"
+                            @click="openRow($event, () => choose(row))"
                         >
-                            <button
-                                type="button"
-                                class="min-w-0 text-left break-words focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                :class="
-                                    chosen?.publicId === row.publicId
-                                        ? 'font-semibold'
-                                        : 'font-medium'
-                                "
-                                :aria-current="
-                                    chosen?.publicId === row.publicId
-                                        ? 'true'
-                                        : undefined
-                                "
-                                @click="choose(row)"
+                            <td class="px-2 py-2.5">
+                                <div class="font-semibold break-words">
+                                    {{ row.item }}
+                                </div>
+                                <div class="text-xs text-muted-foreground">
+                                    <span class="font-mono">{{
+                                        row.skuCode
+                                    }}</span>
+                                    · Batch {{ row.batch }}
+                                </div>
+                            </td>
+                            <td class="px-2 py-2.5 text-right tabular-nums">
+                                {{ trimQuantity(row.quantity) }} {{ row.unit }}
+                            </td>
+                            <td class="px-2 py-2.5">
+                                {{ row.branch }}
+                                <div class="text-xs text-muted-foreground">
+                                    {{ row.date }}
+                                </div>
+                            </td>
+                            <td class="px-2 py-2.5 text-right tabular-nums">
+                                {{
+                                    (waitingCost(row) ?? acceptedCost(row))
+                                        ? `RM ${(waitingCost(row) ?? acceptedCost(row))?.total}`
+                                        : '—'
+                                }}
+                            </td>
+                            <td class="px-2 py-2.5 break-words">
+                                {{
+                                    (waitingCost(row) ?? acceptedCost(row))
+                                        ?.reference ?? '—'
+                                }}
+                            </td>
+                            <td class="px-2 py-2.5">
+                                {{
+                                    (waitingCost(row) ?? acceptedCost(row))
+                                        ?.enteredBy ?? '—'
+                                }}
+                            </td>
+                            <td class="px-2 py-2.5">
+                                <StatusBadge
+                                    status="cost_state"
+                                    :tone="rowState(row).tone"
+                                    :label="rowState(row).label"
+                                />
+                            </td>
+                            <td
+                                class="px-2 py-2.5 text-right whitespace-nowrap"
                             >
-                                {{ row.item }}
-                            </button>
-                            <StatusBadge
-                                status="cost_state"
-                                :tone="rowState(row).tone"
-                                :label="rowState(row).label"
-                                class="shrink-0"
-                            />
-                        </div>
-                        <p
-                            class="text-xs break-words text-muted-foreground lg:truncate"
-                            :title="`${row.skuCode} · Batch ${row.batch} · ${row.branch} · ${trimQuantity(row.quantity)} ${row.unit}`"
-                        >
-                            <span class="font-mono">{{ row.skuCode }}</span> ·
-                            Batch {{ row.batch }} · {{ row.branch }} ·
-                            <span class="tabular-nums"
-                                >{{ trimQuantity(row.quantity) }}
-                                {{ row.unit }}</span
-                            >
-                        </p>
-                    </li>
-                </ul>
-            </section>
+                                <Button
+                                    v-if="row.canEnter && !waitingCost(row)"
+                                    size="sm"
+                                    class="mr-1.5 rounded-full"
+                                    data-testid="hand-cost-row-enter"
+                                    @click.stop="start(row)"
+                                    >{{
+                                        row.acceptedId
+                                            ? 'Replace cost'
+                                            : 'Enter cost'
+                                    }}</Button
+                                >
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    class="rounded-full"
+                                    @click.stop="choose(row)"
+                                    >Open</Button
+                                >
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
 
+        <!-- prettier-ignore -->
+        <div v-if="costs.rows.length > 0" v-show="costOpen" class="fixed inset-0 z-40 overflow-y-auto bg-black/40 p-4 sm:p-8" role="dialog" aria-modal="true" aria-label="Cost entry" data-testid="hand-cost-popup" @keydown.esc="costOpen = false" @click.self="costOpen = false"><div class="mx-auto flex max-w-3xl flex-col gap-2 rounded-[22px] bg-background p-3"><div class="flex justify-end"><Button size="sm" variant="outline" class="rounded-full" @click="costOpen = false">Close</Button></div>
             <section
                 v-if="chosen"
                 ref="detail"
@@ -705,7 +755,7 @@ watch(
                     </ol>
                 </section>
             </section>
-        </div>
+        </div></div>
 
         <CompactPagination
             v-if="costs.lastPage > 1"

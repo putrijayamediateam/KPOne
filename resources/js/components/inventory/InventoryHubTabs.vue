@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
-import PurchasingActivityStrip from '@/components/inventory/PurchasingActivityStrip.vue';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 
 import {
@@ -113,6 +112,5 @@ const groupCount = (key: string): number =>
             >
         </nav>
         <!-- Menu 3 (owner pick C, 15 Dec 2026): the purchasing activity strip, on every Purchasing page. -->
-        <PurchasingActivityStrip v-if="activeGroup?.key === 'purchasing'" />
     </div>
 </template>
