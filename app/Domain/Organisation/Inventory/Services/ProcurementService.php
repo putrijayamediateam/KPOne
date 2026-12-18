@@ -112,7 +112,30 @@ final class ProcurementService
                 throw ValidationException::withMessages(['purchase_order' => 'The Purchase Order is not ready for submission.']);
             }
 
-            return ['submitted_by_user_id' => $lockedActor->id, 'submitted_at' => now()->utc()];
+            // A sent-back order's reason clears when it goes up again; the audit keeps it.
+            return ['submitted_by_user_id' => $lockedActor->id, 'submitted_at' => now()->utc(), 'sent_back_reason' => null, 'sent_back_by_user_id' => null, 'sent_back_at' => null];
+        });
+    }
+
+    /**
+     * Send back (owner, 18 Dec 2026): an approver who did not raise or submit the order returns it to draft with a reason, so
+     * the person who prepared it fixes it and submits it again. No stock or money moves.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public function sendBack(User $actor, PurchaseOrder $order, array $attributes): PurchaseOrder
+    {
+        $reason = trim((string) ($attributes['reason'] ?? ''));
+        if ($reason === '' || mb_strlen($reason) > 500) {
+            throw ValidationException::withMessages(['reason' => 'Say what needs fixing, in up to 500 characters.']);
+        }
+
+        return $this->transition($actor, $order, $attributes, self::APPROVE_PERMISSION, PurchaseOrder::STATUS_SUBMITTED, PurchaseOrder::STATUS_DRAFT, 'sent_back', function (PurchaseOrder $locked, User $lockedActor) use ($reason): array {
+            if ($this->raisedBy($locked, $lockedActor)) {
+                throw new AuthorizationException('You raised or submitted this purchase order, so a different Finance Officer or Director must send it back.');
+            }
+
+            return ['submitted_by_user_id' => null, 'submitted_at' => null, 'sent_back_reason' => $reason, 'sent_back_by_user_id' => $lockedActor->id, 'sent_back_at' => now()->utc()];
         });
     }
 

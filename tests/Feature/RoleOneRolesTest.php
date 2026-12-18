@@ -126,6 +126,8 @@ class RoleOneRolesTest extends VisitTestCase
                 'insights.view.organisation',
                 'inventory.activity.export.branch',
                 'inventory.batch_holds.place.branch',
+                // Owner, 17 Dec 2026: Stock adjustment at the Central store only.
+                'inventory.central_adjust.organisation',
                 'inventory.cost.check.organisation',
                 'inventory.cost.enter.organisation',
                 'inventory.cost.view.organisation',

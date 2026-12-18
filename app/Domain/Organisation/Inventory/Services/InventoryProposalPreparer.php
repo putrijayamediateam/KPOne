@@ -9,6 +9,7 @@ use App\Domain\Agents\Proposals\ProposalPreparers;
 use App\Domain\Agents\Proposals\WarnsBeforePreparing;
 use App\Domain\Organisation\Inventory\Models\InventoryLocation;
 use App\Domain\Organisation\Inventory\Models\InventorySku;
+use App\Domain\Organisation\Inventory\Models\StockRequest;
 use App\Domain\Organisation\Models\Branch;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -17,7 +18,8 @@ use Illuminate\Validation\ValidationException;
 /**
  * STK-41 (owner, 18 Nov 2026, "Approve prepares real work"; plan agreed with the agent platform and approved by B.E.R.N.I.S.S for
  * the owner): approving an agent's transfer suggestion prepares a governed stock request, and a restock suggestion a purchase
- * request. The agent platform calls this inside the approval transaction, as the approving person, behind its switch.
+ * request. Branches never buy (owner, 17 Dec 2026), so since 18 Dec a restock suggestion prepares a store request from the
+ * Central store instead. The agent platform calls this inside the approval transaction, as the approving person, behind its switch.
  *
  * Every record is made through the normal Inventory service, so the permission, branch, row locks, spare-stock and status checks
  * and the audit are exactly those of the Inventory page. Only ids, codes and quantities from the validated payload are used; no
@@ -29,14 +31,13 @@ final class InventoryProposalPreparer implements PreparesWork, WarnsBeforePrepar
 
     public const RESTOCK = 'inventory.restock_suggestion';
 
-    /** The fixed line note on a purchase request prepared from a restock suggestion (plain words, never agent text). */
-    public const RESTOCK_NOTE = 'From a restock suggestion';
-
     public const ABOVE_LEVEL = 'Stock is now above the reorder level, so there is nothing to order. Reject this suggestion.';
 
-    public const OPEN_ORDER_WARNING = 'An open purchase request or purchase order already includes this item for this location.';
+    public const OPEN_ORDER_WARNING = 'An open store request already includes this item for this location.';
 
-    public function __construct(private StockRequestService $stockRequests, private PurchaseRequestService $purchaseRequests, private InventoryStockReviewService $review) {}
+    public const NO_STORE = 'There is no active Central store location to request from.';
+
+    public function __construct(private StockRequestService $stockRequests, private InventoryStockReviewService $review) {}
 
     public function types(): array
     {
@@ -48,8 +49,8 @@ final class InventoryProposalPreparer implements PreparesWork, WarnsBeforePrepar
         return match ($proposal->type) {
             self::TRANSFER => $approver->can(StockRequestService::CREATE_PERMISSION) ? null
                 : 'Your role cannot create stock requests, so approve this as a decision only.',
-            self::RESTOCK => $approver->can(PurchaseRequestService::CREATE) ? null
-                : 'Your role cannot send purchase requests, so approve this as a decision only.',
+            self::RESTOCK => $approver->can(StockRequestService::CREATE_PERMISSION) && $approver->can(StockRequestService::WAREHOUSE_PERMISSION) ? null
+                : 'Your role cannot request stock from the Central store, so approve this as a decision only.',
             default => 'This suggestion does not prepare work.',
         };
     }
@@ -70,8 +71,8 @@ final class InventoryProposalPreparer implements PreparesWork, WarnsBeforePrepar
     }
 
     /**
-     * Read only, for the inbox before Approve: a warning (never a refusal) when an open purchase request or purchase order already
-     * holds this item for this location. Null for other types or when nothing is open.
+     * Read only, for the inbox before Approve: a warning (never a refusal) when an open store request already holds this item
+     * for this location. Null for other types or when nothing is open.
      */
     public function openOrderWarning(AiProposal $proposal): ?string
     {
@@ -84,13 +85,11 @@ final class InventoryProposalPreparer implements PreparesWork, WarnsBeforePrepar
         if ($sku === null || $location === null) {
             return null;
         }
-        $request = DB::table('inventory_purchase_requests as r')->join('inventory_purchase_request_lines as l', 'l.purchase_request_id', '=', 'r.id')
-            ->where('r.organisation_id', $proposal->organisation_id)->where('r.status', 'waiting')->where('r.destination_location_id', $location)->where('l.inventory_sku_id', $sku)->exists();
-        $order = DB::table('inventory_purchase_orders as o')->join('inventory_purchase_order_lines as l', 'l.purchase_order_id', '=', 'o.id')
-            ->where('o.organisation_id', $proposal->organisation_id)->whereIn('o.status', ['draft', 'submitted', 'approved', 'partially_received'])
-            ->where('o.destination_location_id', $location)->where('l.inventory_sku_id', $sku)->exists();
+        $open = DB::table('inventory_stock_requests as r')->join('inventory_stock_request_lines as l', 'l.stock_request_id', '=', 'r.id')
+            ->where('r.organisation_id', $proposal->organisation_id)->whereIn('r.status', [StockRequest::STATUS_REQUESTED, StockRequest::STATUS_APPROVED, StockRequest::STATUS_DISPATCHED])
+            ->where('r.destination_location_id', $location)->where('l.inventory_sku_id', $sku)->exists();
 
-        return $request || $order ? self::OPEN_ORDER_WARNING : null;
+        return $open ? self::OPEN_ORDER_WARNING : null;
     }
 
     /** @param array<string, mixed> $values */
@@ -134,15 +133,21 @@ final class InventoryProposalPreparer implements PreparesWork, WarnsBeforePrepar
         if (! $this->review->lowStockQuery($approver, $branch)->where('s.id', $sku->id)->where('l.id', $location->id)->exists()) {
             throw ValidationException::withMessages(['mode' => self::ABOVE_LEVEL]);
         }
-        $publicId = $this->purchaseRequests->sendFromProposal($approver, $proposal->id, [
+        // The first active Central store location by name, as the Central store page lists them.
+        $store = InventoryLocation::query()->where('organisation_id', $approver->organisation_id)->whereNull('branch_id')->where('is_active', true)
+            ->where('type', '<>', InventoryLocation::TYPE_DISPENSARY_RETURNS)->orderBy('name')->orderBy('id')->first();
+        if ($store === null) {
+            throw ValidationException::withMessages(['mode' => self::NO_STORE]);
+        }
+        $request = $this->stockRequests->createFromProposal($approver, $proposal->id, [
             'expected_branch_id' => $proposal->branch_id,
-            'idempotency_key' => ProposalPreparers::retryKey($proposal->id),
+            'retry_key' => ProposalPreparers::retryKey($proposal->id),
+            'source_location_public_id' => $store->public_id,
             'destination_location_public_id' => $location->public_id,
-            'lines' => [['sku_public_id' => $sku->public_id, 'quantity' => (string) ($values['quantity'] ?? $values['suggested_quantity'] ?? ''), 'note' => self::RESTOCK_NOTE]],
+            'lines' => [['sku_public_id' => $sku->public_id, 'quantity' => (string) ($values['quantity'] ?? $values['suggested_quantity'] ?? '')]],
         ]);
-        $number = (string) DB::table('inventory_purchase_requests')->where('organisation_id', $approver->organisation_id)->where('public_id', $publicId)->value('request_number');
 
-        return new PreparedRecord('inventory.purchase_request', $publicId, $number);
+        return new PreparedRecord('inventory.stock_request', (string) $request->public_id, (string) $request->request_number);
     }
 
     private function location(AiProposal $proposal, mixed $publicId): ?InventoryLocation

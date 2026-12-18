@@ -3,6 +3,7 @@ import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { Info, Lock, Search } from '@lucide/vue';
 import { ref } from 'vue';
 import InputError from '@/components/InputError.vue';
+import BarcodeLabelDialog from '@/components/inventory/BarcodeLabelDialog.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import PackConversionBlock from '@/components/inventory/PackConversionBlock.vue';
 import type { PackConversion } from '@/components/inventory/PackConversionBlock.vue';
@@ -161,6 +162,8 @@ const form = useForm({
 });
 // Owner, 9 Dec 2026 (page review 53): a click anywhere on a SKU row opens its edit form; the Edit button stays for
 // keyboard users. A row already being edited ignores the click, so typed changes are never reset.
+// Slice 5 (owner, 18 Dec 2026): a printable Code 128 label of the SKU code, for every stock holder.
+const labelFor = ref<{ skuCode: string; name: string } | null>(null);
 const openEdit = (event: MouseEvent, sku: Sku) => {
     if (!props.skus.canManage || editing.value === sku.publicId) {
         return;
@@ -517,6 +520,19 @@ const errorFor = (field: string) =>
                             v-if="!sku.active"
                             class="rounded-lg bg-muted px-2 py-0.5 text-xs font-medium"
                             >Inactive</span
+                        >
+                        <Button
+                            variant="outline"
+                            class="h-11 rounded-full lg:h-8"
+                            :aria-label="`Barcode label for ${sku.skuCode}`"
+                            data-testid="sku-barcode-label"
+                            @click.stop="
+                                labelFor = {
+                                    skuCode: sku.skuCode,
+                                    name: sku.item.genericName,
+                                }
+                            "
+                            >Barcode label</Button
                         >
                         <Button
                             v-if="skus.canManage && editing !== sku.publicId"
@@ -1039,5 +1055,6 @@ const errorFor = (field: string) =>
             "
             @confirm="confirming && save(confirming)"
         />
+        <BarcodeLabelDialog :sku="labelFor" @close="labelFor = null" />
     </main>
 </template>

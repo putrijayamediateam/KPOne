@@ -626,7 +626,7 @@ const choose = (id: string) => {
                         class="space-y-2"
                         :aria-label="`Where ${recall.medicine} is`"
                     >
-                        <h3 class="text-sm font-semibold">Where it is now</h3>
+                        <h3 class="text-sm font-semibold">Current location</h3>
                         <p
                             v-if="!recall.whereIs.length"
                             class="text-sm text-muted-foreground"

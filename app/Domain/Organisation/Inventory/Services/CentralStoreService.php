@@ -88,7 +88,8 @@ final class CentralStoreService
         $stores = $this->storeLocations($organisationId);
 
         $storeRows = $this->storeStock($organisationId, $dateBranch, $stores);
-        $branchRows = $this->branchStock($organisationId, $branchList, array_keys($storeRows));
+        $targetDays = app(InventoryPlanningSettingsService::class)->current($organisationId)['branchTargetDays'];
+        $branchRows = $this->branchStock($organisationId, $branchList, array_keys($storeRows), $targetDays);
         $storeRows = $this->search(array_values($storeRows), $needle);
         $open = $this->openRequests($organisationId, $branchList);
         $branchRows = $this->search($branchRows, $needle);
@@ -99,6 +100,8 @@ final class CentralStoreService
             'canChangeDay' => $actor->can(self::SETTING_PERMISSION),
             'settingLockVersion' => $setting->lock_version ?? 0,
             'lookBackDays' => ReorderSuggestionService::LOOK_BACK_DAYS,
+            // Owner, 18 Dec 2026: each branch keeps this many days of its own use; "To send" tops it up.
+            'targetDays' => $targetDays,
             'filters' => ['tab' => $tab, 'q' => $data['q'] ?? ''],
             'thisWeek' => $this->thisWeek($actor, $organisationId, $branchList, $weekday),
             'storeStock' => $this->paginate($storeRows, $tab === 'store' ? $page : 1),
@@ -371,7 +374,7 @@ final class CentralStoreService
      * @param  list<int>  $storeSkuIds
      * @return list<array<string, mixed>>
      */
-    private function branchStock(int $organisationId, array $branches, array $storeSkuIds): array
+    private function branchStock(int $organisationId, array $branches, array $storeSkuIds, int $targetDays): array
     {
         $levels = DB::table('inventory_reorder_levels as r')
             ->join('inventory_locations as l', fn ($j) => $j->on('l.id', '=', 'r.inventory_location_id')->on('l.organisation_id', '=', 'r.organisation_id'))
@@ -400,6 +403,17 @@ final class CentralStoreService
                 $usableBy[(int) $row->sku_id][$branch->id] = StockUnitQuantity::scaled((string) $row->quantity, true);
             }
         }
+        // Each branch's own use over the look-back window, from the same STK-16 query reorder suggestions use.
+        $branchOf = DB::table('inventory_locations')->where('organisation_id', $organisationId)->whereNotNull('branch_id')
+            ->where('type', '<>', InventoryLocation::TYPE_DISPENSARY_RETURNS)->pluck('branch_id', 'id')->map(fn ($id): int => (int) $id)->all();
+        $useBy = [];
+        if ($branches !== []) {
+            [$used] = app(ReorderSuggestionService::class)->used($organisationId, $branches[0]->timezone, array_map('intval', array_keys($branchOf)), $skuIds);
+            foreach ($used as $key => $quantity) {
+                [$locationId, $skuId] = array_map('intval', explode(':', (string) $key));
+                $useBy[$skuId][$branchOf[$locationId] ?? 0] = ($useBy[$skuId][$branchOf[$locationId] ?? 0] ?? 0) + $quantity;
+            }
+        }
         $rows = [];
         foreach (DB::table('inventory_skus as s')->join('inventory_items as i', fn ($j) => $j->on('i.id', '=', 's.inventory_item_id')->on('i.organisation_id', '=', 's.organisation_id'))
             ->where('s.organisation_id', $organisationId)->whereIn('s.id', $skuIds)->orderBy('s.sku_code')
@@ -411,8 +425,11 @@ final class CentralStoreService
                 $level = $levelBy[(int) $sku->id][$branch->id] ?? null;
                 $below = $level !== null && $usable <= $level;
                 $short = $short || $below;
+                // The target in whole stock units, rounded up: daily use over the window times the target days.
+                $target = intdiv(intdiv(($useBy[(int) $sku->id][$branch->id] ?? 0) * $targetDays, ReorderSuggestionService::LOOK_BACK_DAYS) + 999, 1000) * 1000;
                 $cells[] = ['branchId' => $branch->id, 'branch' => $branch->name, 'usable' => StockUnitQuantity::format($usable),
-                    'level' => $level === null ? null : StockUnitQuantity::format($level), 'below' => $below];
+                    'level' => $level === null ? null : StockUnitQuantity::format($level), 'below' => $below,
+                    'topUp' => StockUnitQuantity::format(max(0, $target - $usable))];
             }
             $rows[] = ['skuCode' => (string) $sku->sku_code, 'itemName' => (string) $sku->generic_name, 'stockUnit' => (string) $sku->stock_unit, 'shortAnywhere' => $short, 'branches' => $cells];
         }

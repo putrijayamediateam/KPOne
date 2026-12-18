@@ -25,7 +25,7 @@ test('the Stock tab lists its pages in order', () => {
         'Batch holds',
         'Recalls',
         'Treatment usage',
-        'Update stock',
+        'Stock adjustment',
     ]);
     assert.deepEqual(
         [

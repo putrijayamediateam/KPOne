@@ -24,7 +24,7 @@ use Tests\Feature\Visit\VisitTestCase;
 use Tests\Support\GovernedStockFixture;
 
 /**
- * STK-41: approving an agent transfer suggestion prepares a governed stock request, and a restock suggestion a purchase request,
+ * STK-41: approving an agent transfer suggestion prepares a governed stock request, and a restock suggestion a store request from the Central store (purchase request until 18 Dec 2026),
  * through the normal Inventory services as the approver; an agent-prepared stock request never approves itself.
  */
 final class InventoryProposalPreparerTest extends VisitTestCase
@@ -194,24 +194,28 @@ final class InventoryProposalPreparerTest extends VisitTestCase
         $this->assertSame(StockRequest::STATUS_APPROVED, app(StockRequestService::class)->approve($other, $request, $attributes)->status);
     }
 
-    public function test_an_approved_restock_suggestion_becomes_a_purchase_request_and_is_refused_once_stock_is_above_the_level(): void
+    public function test_an_approved_restock_suggestion_becomes_a_store_request_from_the_central_store_and_is_refused_once_stock_is_above_the_level(): void
     {
+        // Branches never buy (owner, 17 Dec 2026): a restock suggestion prepares a store request from the Central store.
         $this->reorderLevel('12.000');
         $proposal = $this->restock();
         $preparer = app(InventoryProposalPreparer::class);
-        $this->assertNull($preparer->openOrderWarning($proposal));
         $supervisor = $this->approver();
-        // Purchase requests have no catalogue holder since the inventory permission review (owner, 17 Dec 2026); slice 7
-        // turns the restock suggestion into a store request. Until then the flow is tested with a direct grant.
-        $supervisor->givePermissionTo('inventory.purchase_requests.create.branch');
+        $this->refused(fn () => $this->proposals->approve($supervisor, $proposal, $this->prepare()), 'mode', InventoryProposalPreparer::NO_STORE);
+        $store = new InventoryLocation;
+        $store->forceFill(['public_id' => (string) Str::uuid(), 'organisation_id' => $this->branch->organisation_id, 'branch_id' => null,
+            'code' => 'SYN-CS-'.Str::upper(Str::random(6)), 'name' => 'Synthetic Central store', 'type' => 'medical_stock', 'is_active' => true])->save();
+        $this->assertNull($preparer->openOrderWarning($proposal));
 
         $approved = $this->proposals->approve($supervisor, $proposal, $this->prepare());
 
-        $request = DB::table('inventory_purchase_requests')->sole();
-        $line = DB::table('inventory_purchase_request_lines')->where('purchase_request_id', $request->id)->sole();
-        $this->assertSame(['waiting', $supervisor->id, $proposal->id, $this->f['location']->id], [$request->status, (int) $request->requested_by_user_id, (int) $request->ai_proposal_id, (int) $request->destination_location_id]);
-        $this->assertSame(['2.000', InventoryProposalPreparer::RESTOCK_NOTE], [(string) $line->requested_quantity, $line->note]);
-        $this->assertSame(['inventory.purchase_request', $request->request_number], [$approved->prepared_record_type, $approved->prepared_record_label]);
+        $request = DB::table('inventory_stock_requests')->sole();
+        $line = DB::table('inventory_stock_request_lines')->where('stock_request_id', $request->id)->sole();
+        $this->assertSame([StockRequest::STATUS_REQUESTED, $supervisor->id, $proposal->id, $store->id, $this->f['location']->id],
+            [$request->status, (int) $request->requested_by_user_id, (int) $request->ai_proposal_id, (int) $request->source_location_id, (int) $request->destination_location_id]);
+        $this->assertSame('2.000', (string) $line->requested_quantity);
+        $this->assertSame(['inventory.stock_request', $request->request_number], [$approved->prepared_record_type, $approved->prepared_record_label]);
+        $this->assertSame(0, DB::table('inventory_purchase_requests')->count());
         $this->assertSame(InventoryProposalPreparer::OPEN_ORDER_WARNING, $preparer->openOrderWarning($this->restock('restock-0002')));
         // STK-41b: the agent platform's inbox reads the same warning through WarnsBeforePreparing; a transfer has none.
         $this->assertInstanceOf(WarnsBeforePreparing::class, $preparer);
@@ -223,7 +227,7 @@ final class InventoryProposalPreparerTest extends VisitTestCase
         $later = $this->restock('restock-0003');
         $this->refused(fn () => $this->proposals->approve($supervisor, $later, $this->prepare()), 'mode', InventoryProposalPreparer::ABOVE_LEVEL);
         $this->assertSame('pending', $later->fresh()->status);
-        $this->assertSame(1, DB::table('inventory_purchase_requests')->count());
+        $this->assertSame(1, DB::table('inventory_stock_requests')->count());
     }
 
     public function test_a_transfer_whose_stock_is_not_at_the_deciding_branch_is_refused_and_nothing_is_made(): void

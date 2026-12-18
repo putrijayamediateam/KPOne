@@ -290,9 +290,9 @@ const columns = 6;
                                             <button
                                                 type="button"
                                                 class="min-h-9 rounded-full bg-primary px-3 text-[13px] font-medium text-primary-foreground hover:bg-primary/90 max-lg:min-h-11"
-                                                :aria-label="`Update stock of ${name(group)}`"
+                                                :aria-label="`Stock adjustment for ${name(group)}`"
                                             >
-                                                Update stock
+                                                Stock adjustment
                                             </button>
                                         </DropdownMenuTrigger>
                                         <DropdownMenuContent align="end">
