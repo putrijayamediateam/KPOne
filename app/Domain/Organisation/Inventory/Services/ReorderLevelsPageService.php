@@ -70,7 +70,7 @@ final class ReorderLevelsPageService
 
         // Use a day over the last 90 days, per location; the Central store's figure is every branch location's use together.
         $perDay = [];
-        $skuIdList = $skus->pluck('id')->map(fn ($id): int => (int) $id)->all();
+        $skuIdList = array_values(array_map('intval', $skus->pluck('id')->all()));
         $centralIds = $editable->whereNull('branch_id')->pluck('id')->map(fn ($id): int => (int) $id)->all();
         $branchLocationIds = $centralIds === [] ? [] : DB::table('inventory_locations')->where('organisation_id', $organisationId)->where('is_active', true)
             ->whereNotNull('branch_id')->where('type', '<>', InventoryLocation::TYPE_DISPENSARY_RETURNS)->pluck('id')->map(fn ($id): int => (int) $id)->all();
