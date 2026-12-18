@@ -557,7 +557,7 @@ const toggleDescription = computed(() => {
     <PageFrame width="wide">
         <PageHeader
             class="text-base"
-            title="Setup"
+            title="Product & service"
             description="Create and manage the organisation Medicine catalogue."
         >
             <template #actions>

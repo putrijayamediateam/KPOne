@@ -58,7 +58,7 @@ const below = (row: BranchRow, target: number) =>
 <template>
     <Head title="Stock management" />
     <main class="flex w-full flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
-        <PageHeader title="Stock control" :description="summary.branchName">
+        <PageHeader title="Inventory" :description="summary.branchName">
         </PageHeader>
         <InventoryHubTabs hub="control" current="management" />
 

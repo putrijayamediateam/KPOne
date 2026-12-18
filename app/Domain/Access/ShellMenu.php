@@ -41,23 +41,19 @@ final class ShellMenu
             ['Panel claims', ['/panel-claims', '/panel-claims/follow-up', '/panel-invoices', '/panel-remittances', '/panel-payment-corrections']],
             ['Panel setup', ['/checkout-settings', '/panel-price-changes', '/panel-medicine-lists']],
         ]],
-        'inventory' => ['Inventory', 'package', [
-            ['Stock', ['/inventory', '/inventory/skus', '/inventory/batch-holds']],
-            ['Stock movement', ['/inventory/update-stock', '/inventory/transfers']],
-            // Owner, 16 Dec 2026: the row opens Reorder suggestions, the hub's first tab (the basket page).
-            ['Purchasing', ['/inventory/reorder-suggestions', '/inventory/purchase-requests']],
-            // Inventory rebuild, Menu 4 (owner pick C, 15 Dec 2026): PO receiving, with its log.
-            ['PO receiving', ['/inventory/receiving', '/inventory/receiving-log']],
-            // Menu 5 (owner, 15 Dec 2026): Stock control holds Stock take, Stock management, Losses and Safety.
-            ['Stock control', ['/inventory/counts']],
-            // Menu 6 (owner, 15 Dec 2026): Sales & cost; the row opens the first of its tabs the person may open.
-            ['Sales & cost', ['/inventory/stock-value', '/inventory/medicine-sales', '/inventory/stock-health']],
-            // Menu 7 (owner, 15 Dec 2026): Activity, the stock movement history with who made each one.
-            ['Activity', ['/inventory/activity']],
-            // Menu 8 (owner, 15 Dec 2026): Setup, the owner's own menu: add a medicine to stock, opening stock, readiness.
-            // Option B (owner, 15 Dec 2026): the Catalogue row moved into Setup.
-            ['Setup', ['/inventory/setup', '/inventory/opening-import', '/inventory/readiness', '/medicines', '/clinical-services', '/inventory-services-settings/medicine-details', '/inventory-services-settings/suppliers']],
+        // Inventory build, slice 2 (owner, 18 Dec 2026, from the prototype and Encik Faiz's 2-menu idea): Product & service
+        // holds the catalogue and prices; Inventory has five hubs, the same as its page tabs (inventory-hubs.ts); the stock
+        // reports moved to Reports.
+        'product' => ['Product & service', 'pill', [
+            ['Products', ['/medicines', '/clinical-services', '/catalogue/packages', '/inventory/skus', '/inventory-services-settings/medicine-details']],
             ['Prices', ['/pricing', '/pricing/price-check']],
+        ]],
+        'inventory' => ['Inventory', 'package', [
+            ['Stock', ['/inventory', '/inventory/update-stock']],
+            ['Purchasing', ['/inventory/reorder-suggestions', '/inventory/purchase-requests']],
+            ['Central store', ['/inventory/transfers', '/inventory/receiving']],
+            ['Counts', ['/inventory/counts']],
+            ['Setup', ['/inventory/setup', '/inventory/opening-import', '/inventory/readiness', '/inventory-services-settings/suppliers']],
         ]],
         'hr' => ['HR', 'users', [
             ['Dashboard', ['/hr/dashboard']],
@@ -72,6 +68,7 @@ final class ShellMenu
             ['Management overview', ['/insights/overview']],
             ['Sales targets', ['/sales-targets']],
             ['Branch reports', ['/reports/daily-summary', '/reports/transactions', '/reports/billing-detail', '/reports/panel-summary', '/reports/stock-movement']],
+            ['Inventory reports', ['/inventory/dashboard', '/inventory/stock-value', '/inventory/medicine-sales', '/inventory/stock-health', '/inventory/activity']],
             ['AI agents', ['/agents', '/agents/office', '/agents/daily-summary', '/agents/inbox']],
         ]],
         'settings' => ['Settings', 'settings', [
@@ -89,14 +86,13 @@ final class ShellMenu
     private const BILLING_MATCH = ['Panel claims' => ['/panel-medicines']];
 
     private const INVENTORY_MATCH = [
-        // Menu 2 (15 Dec 2026): "Other branches need" and the Central store are Transfer stock pages.
-        'Stock movement' => ['/inventory/branch-replenishment', '/inventory/central-store'],
-        'Purchasing' => ['/inventory/purchase-requests', '/inventory/reorder-suggestions', '/inventory/rfqs', '/inventory/purchase-orders', '/inventory/supplier-invoices', '/inventory/suppliers', '/inventory/supplier-returns', '/inventory/supplier-terms', '/inventory/hand-costs'],
-        // STK-66b: the SKU list (Masterlist) and Batch holds are Stock tabs, so they light Stock through its own /inventory link.
-        'PO receiving' => ['/inventory/receiving-log'],
-        'Stock control' => ['/inventory/writeoffs', '/inventory/stock-control', '/inventory/recalls', '/inventory/controlled-register'],
-        'Sales & cost' => ['/inventory/payer-mix'],
-        'Setup' => ['/catalogue/packages'],
+        'Stock' => ['/inventory/stock-review', '/inventory/batch-holds', '/inventory/recalls', '/inventory/treatment-usage'],
+        'Purchasing' => ['/inventory/purchase-orders', '/inventory/rfqs', '/inventory/supplier-returns', '/inventory/supplier-invoices', '/inventory/hand-costs'],
+        'Central store' => ['/inventory/central-store', '/inventory/branch-replenishment', '/inventory/receiving-log'],
+        'Counts' => ['/inventory/writeoffs', '/inventory/stock-control', '/inventory/controlled-register'],
+        'Setup' => ['/inventory/suppliers', '/inventory/supplier-terms'],
+        'Inventory reports' => ['/inventory/payer-mix', '/inventory/stock-value', '/inventory/medicine-sales', '/inventory/stock-health'],
+        'Products' => ['/catalogue/packages', '/clinical-services', '/medicines'],
     ];
 
     public function __construct(private ClinicManagementNavigation $management, private BranchAccessService $branches) {}
@@ -131,15 +127,18 @@ final class ShellMenu
         if ($actor->can('visits.view.branch') && $actor->can('billing.view.branch')) {
             $links[] = ['title' => 'Awaiting billing', 'href' => route('registration.index', ['tab' => 'billing'], absolute: false)];
         }
-        // The Purchasing and Stock control hubs open with the stock view (inventory-hubs.ts: the same check as Stock).
+        // The inventory hubs open with the stock view (inventory-hubs.ts: the same check as Stock).
         if ($this->branches->activeBranch($actor) !== null && $actor->can('inventory.view.branch')) {
             $links[] = ['title' => 'Update stock', 'href' => '/inventory/update-stock'];
-            $links[] = ['title' => 'Transfer stock', 'href' => '/inventory/transfers'];
-            $links[] = ['title' => 'Reorder suggestions', 'href' => '/inventory/reorder-suggestions'];
-            $links[] = ['title' => 'PO receiving', 'href' => '/inventory/receiving'];
-            $links[] = ['title' => 'Stock control', 'href' => '/inventory/counts'];
-            $links[] = ['title' => 'Sales & cost', 'href' => $actor->can('inventory.valuation.view.organisation') ? '/inventory/stock-value' : ($actor->can('inventory.medicine_sales.view.organisation') ? '/inventory/medicine-sales' : '/inventory/stock-health')];
-            $links[] = ['title' => 'Activity', 'href' => '/inventory/activity'];
+            $links[] = ['title' => 'Purchasing', 'href' => '/inventory/reorder-suggestions'];
+            $links[] = ['title' => 'Central store', 'href' => '/inventory/transfers'];
+            $links[] = ['title' => 'Supplier deliveries', 'href' => '/inventory/receiving'];
+            $links[] = ['title' => 'Counts', 'href' => '/inventory/counts'];
+            // Product & service: every stock holder sees the SKU list (Masterlist).
+            $links[] = ['title' => 'Masterlist', 'href' => '/inventory/skus'];
+            // Slice 4 (owner, 18 Dec 2026): Inventory reports opens on the dashboard, which every stock holder may see.
+            $links[] = ['title' => 'Inventory reports', 'href' => '/inventory/dashboard'];
+            $links[] = ['title' => 'Records', 'href' => '/inventory/activity'];
         }
 
         /** @var array<string, array<string, list<array{title: string, href: string}>>> $placed */
@@ -162,7 +161,7 @@ final class ShellMenu
                 $sections[] = [
                     'title' => $hub,
                     'href' => $placed[$key][$hub][0]['href'],
-                    'match' => $key === 'inventory' ? (self::INVENTORY_MATCH[$hub] ?? []) : (self::BILLING_MATCH[$hub] ?? []),
+                    'match' => in_array($key, ['product', 'inventory', 'reports'], true) ? (self::INVENTORY_MATCH[$hub] ?? []) : (self::BILLING_MATCH[$hub] ?? []),
                     'links' => $placed[$key][$hub],
                 ];
             }

@@ -183,7 +183,7 @@ const BAR: Record<Payer, string> = {
     <main
         class="flex w-full flex-col gap-4 px-4 py-4 text-sm sm:px-6 lg:px-8 lg:py-6"
     >
-        <PageHeader title="Sales & cost" :description="report.scopeLabel">
+        <PageHeader title="Reports" :description="report.scopeLabel">
         </PageHeader>
         <InventoryHubTabs hub="sales" current="payer" />
 

@@ -9,45 +9,50 @@ const read = (path) =>
     readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const hubs = read('resources/js/lib/inventory-hubs.ts');
 const tabs = read('resources/js/components/inventory/InventoryHubTabs.vue');
+// Inventory build, slice 2 (owner, 18 Dec 2026, the prototype's tabs): Inventory has five main tabs, and the Stock tab's
+// pages are a second row of pills; the More menu and the third row are gone.
 const stock = hubs.slice(
-    hubs.indexOf('stock: {'),
-    // Menu 2 (15 Dec 2026): Stock movement now follows the Stock hub.
-    hubs.indexOf('movement: {'),
+    hubs.indexOf("key: 'stock',"),
+    hubs.indexOf("key: 'purchasing',"),
 );
 
-test('the Stock row has four main tabs in order, then the More tabs', () => {
+test('the Stock tab lists its pages in order', () => {
     const labels = [...stock.matchAll(/label: '([^']+)'/g)].map((m) => m[1]);
     assert.deepEqual(labels, [
         'Stock',
-        'Live stock',
-        'Masterlist',
-        // Inventory rebuild, Menu 1 (owner, 15 Dec 2026): the prototype's name for this tab.
+        'Stock list',
         'Batch & expiry',
         'Batch holds',
-        // Menu 6 (owner, 15 Dec 2026): Not moving, Stock value and Medicine sales moved to Sales & cost.
-        // Menu 5 (owner, 15 Dec 2026): Counts and Write-offs moved to Stock control.
-        // Menu 8 (owner, 15 Dec 2026): Readiness moved to Setup.
+        'Recalls',
         'Treatment usage',
+        'Update stock',
     ]);
-    assert.equal([...stock.matchAll(/more: true/g)].length, 1);
-    assert.match(
-        stock,
-        /key: 'holds',[\s\S]{0,120}href: '\/inventory\/batch-holds',\s+anyOf: VIEW,\s+under: 'review'/,
+    assert.deepEqual(
+        [
+            ...hubs.matchAll(
+                /^ {12}\{\n {16}key: '([^']+)',\n {16}label: '([^']+)'/gm,
+            ),
+        ]
+            .slice(0, 5)
+            .map((m) => m[2]),
+        ['Stock', 'Purchasing', 'Central store', 'Counts', 'Setup'],
     );
 });
 
-test('SKUs and Batch holds left the Catalogue and Safety rows', () => {
-    const rest = hubs.slice(hubs.indexOf('purchasing: {'));
-    assert.doesNotMatch(rest, /\/inventory\/skus|\/inventory\/batch-holds/);
+test('the Masterlist sits in Product & service, not in Inventory', () => {
+    const inventory = hubs.slice(0, hubs.indexOf('    product: {'));
+    assert.doesNotMatch(inventory, /\/inventory\/skus/);
+    assert.match(
+        hubs.slice(hubs.indexOf('    product: {')),
+        /label: 'Masterlist',\s+href: '\/inventory\/skus'/,
+    );
 });
 
-test('the tab row hides More and second-row tabs, and lists the rest in a More menu', () => {
-    assert.match(
-        tabs,
-        /\(tab\) => !tab\.under && \(!tab\.more \|\| tab\.key === props\.current\)/,
-    );
-    assert.match(tabs, /data-testid="inventory-hub-more"/);
-    assert.match(tabs, /data-testid="inventory-hub-sub"/);
+test('main tabs are underlined in blue, the pages are a second row of pills, and there is no More menu', () => {
+    assert.match(tabs, /data-testid="inventory-main-tabs"/);
+    assert.match(tabs, /'border-primary text-primary'/);
+    assert.match(tabs, /<SlidingPill/);
+    assert.doesNotMatch(tabs, /inventory-hub-more|inventory-hub-sub/);
     assert.match(
         read('resources/js/pages/Inventory/BatchHolds.vue'),
         /<InventoryHubTabs hub="stock" current="review" sub="holds" \/>/,

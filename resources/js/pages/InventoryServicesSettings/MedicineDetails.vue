@@ -262,7 +262,7 @@ const labelError = (index: number) =>
     <main
         class="flex w-full flex-col gap-4 px-4 py-4 text-sm sm:px-6 lg:px-8 lg:py-6"
     >
-        <PageHeader class="text-base" title="Setup"> </PageHeader>
+        <PageHeader class="text-base" title="Product & service"> </PageHeader>
         <InventoryHubTabs hub="setup" current="options" />
         <section class="flex min-w-0 flex-col gap-4">
             <div

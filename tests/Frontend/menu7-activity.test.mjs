@@ -19,6 +19,7 @@ test('Activity has its hub, a By column and the History link goes there', () => 
     );
     assert.match(
         read('resources/js/lib/inventory-hubs.ts'),
-        /label: 'Stock history',\s+href: '\/inventory\/activity'/,
+        // Slice 2 (owner, 18 Dec 2026): the prototype calls it Records, under Reports.
+        /label: 'Records',\s+href: '\/inventory\/activity'/,
     );
 });

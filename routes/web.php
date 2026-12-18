@@ -72,6 +72,7 @@ use App\Http\Controllers\HR\RosterController;
 use App\Http\Controllers\HR\SopsController as HrSopsController;
 use App\Http\Controllers\InventoryBatchHoldController;
 use App\Http\Controllers\InventoryController;
+use App\Http\Controllers\InventoryDashboardController;
 use App\Http\Controllers\InventoryMovementController;
 use App\Http\Controllers\InventoryOperationsController;
 use App\Http\Controllers\InventoryReadinessController;
@@ -1071,6 +1072,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('inventory/hand-costs/{handCost}/decision', [HandCostController::class, 'decide'])->whereUuid('handCost')->middleware(['permission:inventory.cost.check.organisation', 'throttle:30,1'])->name('inventory.hand-costs.decide');
         Route::get('inventory/stock-value/journal', [StockValuationController::class, 'journal'])->middleware(['permission:inventory.valuation.view.organisation', 'sensitive.no-store', 'throttle:10,1'])->name('inventory.stock-value.journal');
         Route::get('inventory/stock-value', StockValuationController::class)->middleware(['permission:inventory.valuation.view.organisation', 'sensitive.no-store', 'throttle:60,1'])->name('inventory.stock-value');
+        Route::get('inventory/dashboard', InventoryDashboardController::class)->middleware(['permission:inventory.view.branch', 'sensitive.no-store', 'throttle:60,1'])->name('inventory.dashboard');
         Route::get('inventory/medicine-sales', MedicineSalesController::class)->middleware(['permission:inventory.medicine_sales.view.organisation', 'sensitive.no-store', 'throttle:60,1'])->name('inventory.medicine-sales');
         Route::get('inventory/payer-mix', MedicineSalesController::class)->middleware(['permission:inventory.medicine_sales.view.organisation', 'sensitive.no-store', 'throttle:60,1'])->name('inventory.payer-mix');
         Route::get('inventory/recalls', [InventoryRecallController::class, 'index'])->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.recalls');

@@ -296,7 +296,7 @@ const toggleDescription = computed(() => {
     <PageFrame width="wide">
         <PageHeader
             class="text-base"
-            title="Setup"
+            title="Product & service"
             description="Create and manage clinical services available for ordering on a Treatment Plan."
         >
             <template #actions>

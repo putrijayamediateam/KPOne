@@ -77,7 +77,8 @@ test('DD-75: the guarded hub tabs show only to the holders of their route permis
 
     assert.match(
         hubs,
-        /\.filter\(\(tab\) => tab\.anyOf\.some\(\(name\) => permissions\.includes\(name\)\)\)/,
+        // Slice 2 (owner, 18 Dec 2026): the pages of each tab group are filtered the same way.
+        /page\.anyOf\.some\(\(name\) => permissions\.includes\(name\)\)/,
     );
 });
 
@@ -86,8 +87,8 @@ test('DD-75: the guarded hub tabs show only to the holders of their route permis
 test('Stock review and Stock health are Stock hub tabs under the Stock header', () => {
     // Menu 6 (owner, 15 Dec 2026): Stock value, Medicine sales and Not moving moved to the Sales & cost hub.
     for (const [name, key, hub, title] of [
-        ['StockReview', 'review', 'stock', 'Stock'],
-        ['StockHealth', 'health', 'sales', 'Sales & cost'],
+        ['StockReview', 'review', 'stock', 'Inventory'],
+        ['StockHealth', 'health', 'sales', 'Reports'],
     ]) {
         const page = template(read(`resources/js/pages/Inventory/${name}.vue`));
         assert.match(page, new RegExp(`<PageHeader\\s+title="${title}"`), name);

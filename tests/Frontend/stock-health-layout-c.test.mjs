@@ -16,7 +16,7 @@ test('Stock health is a tab of the Sales & cost hub with the hub links in the he
     // Menu 6 (owner, 15 Dec 2026): Stock value, Medicine sales and Not moving moved to the Sales & cost hub.
     assert.match(
         flat,
-        /<PageHeader title="Sales & cost" :description="health\.branchName">/,
+        /<PageHeader title="Reports" :description="health\.branchName">/,
     );
     assert.doesNotMatch(flat, /<InventoryHubLinks/);
     assert.match(flat, /<InventoryHubTabs hub="sales" current="health" \/>/);

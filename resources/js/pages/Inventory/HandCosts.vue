@@ -307,7 +307,7 @@ watch(
     <main
         class="flex w-full flex-col gap-4 px-4 py-4 text-sm sm:px-6 lg:px-8 lg:py-6"
     >
-        <PageHeader class="text-base" title="Purchasing"> </PageHeader>
+        <PageHeader class="text-base" title="Inventory"> </PageHeader>
         <InventoryHubTabs hub="purchasing" current="bills" sub="costs" />
 
         <section

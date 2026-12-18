@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Access\BranchAccessService;
+use App\Domain\Approvals\ApprovalInbox;
 use App\Domain\Organisation\Inventory\Models\InventorySku;
 use App\Domain\Organisation\Inventory\Services\CentralStoreService;
 use App\Domain\Organisation\Inventory\Services\DifferenceReportService;
@@ -103,6 +104,8 @@ class InventoryController extends Controller
             'receiving' => Inertia::optional(fn () => app(ReceivingReviewService::class)->page($actor, $request->query())),
             'inventory' => $directory->directory($actor, $filters),
             'operations' => $operationDirectory,
+            // Slice 3 (owner, 18 Dec 2026): the prototype's "Waiting for you" box, from the approvals inbox and this page's data.
+            'waitingForYou' => [...app(ApprovalInbox::class)->waitingIn($actor, 'Stock'), ...InventoryOperationsDirectoryService::waitingItems($operationDirectory)],
             'receiptMemoryContext' => $this->receiptMemoryContext($request, $actor, $activeBranch),
             'referenceData' => $this->referenceData($actor, $activeBranch),
             // STK-45: Report a difference and "My reports", for P10 holders only.

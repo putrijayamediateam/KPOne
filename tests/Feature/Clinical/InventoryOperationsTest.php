@@ -15,6 +15,7 @@ use App\Domain\Organisation\Inventory\Models\StockRequest;
 use App\Domain\Organisation\Inventory\Services\InventoryAuthorityService;
 use App\Domain\Organisation\Inventory\Services\InventoryControlService;
 use App\Domain\Organisation\Inventory\Services\InventoryMovementService;
+use App\Domain\Organisation\Inventory\Services\InventoryOperationsDirectoryService;
 use App\Domain\Organisation\Inventory\Services\InventoryPickerService;
 use App\Domain\Organisation\Inventory\Services\InventoryReferenceAdministrationService;
 use App\Domain\Organisation\Inventory\Services\LegacyStockPath;
@@ -793,6 +794,46 @@ class InventoryOperationsTest extends ClinicalTestCase
             $this->selectBranch($user);
             $this->get(route('inventory.setup'))->assertForbidden();
         }
+    }
+
+    public function test_waiting_for_you_counts_an_order_for_the_approver_but_never_for_its_maker(): void
+    {
+        // Slice 3 (owner, 18 Dec 2026): the Stock list's "Waiting for you" box, from what each person may do.
+        $finance = $this->actor('finance_officer');
+        $director = $this->actor('director');
+        $this->selectBranch($finance);
+        $supplier = app(SupplierAdministrationService::class)->create($finance, $this->supplierAttributes('WAIT'));
+        $fixture = $this->inventoryFixture($finance, 'WAIT');
+        $service = app(ProcurementService::class);
+        $order = $service->create($finance, $this->purchaseOrderAttributes($supplier, $fixture));
+        $service->submit($finance, $order, $this->transition($order));
+
+        $this->get(route('inventory.index'))->assertOk()
+            ->assertInertia(fn ($page) => $page->component('Inventory/Index')->where('waitingForYou', fn ($rows): bool => ! collect($rows)->contains('key', 'purchase_orders_to_approve')));
+
+        $this->selectBranch($director);
+        $this->get(route('inventory.index'))->assertOk()
+            ->assertInertia(fn ($page) => $page->where('waitingForYou', fn ($rows): bool => collect($rows)->contains(fn (array $row): bool => $row['key'] === 'purchase_orders_to_approve' && $row['count'] === 1 && $row['href'] === '/inventory/purchase-orders')));
+
+        // A CA neither approves nor drafts orders, so nothing about the order waits for them.
+        $ca = $this->actor('ca');
+        $this->selectBranch($ca);
+        $this->get(route('inventory.index'))->assertOk()
+            ->assertInertia(fn ($page) => $page->where('waitingForYou', fn ($rows): bool => ! collect($rows)->contains(fn (array $row): bool => str_starts_with($row['key'], 'purchase_order'))));
+    }
+
+    public function test_waiting_items_count_drafts_for_makers_and_requests_by_their_end(): void
+    {
+        $directory = [
+            'permissions' => ['approvePurchaseOrders' => false, 'createPurchaseOrders' => true, 'approveRequests' => true, 'dispatchTransfers' => false, 'receiveTransfers' => false],
+            'purchaseOrders' => [['status' => 'draft', 'raisedByYou' => true], ['status' => 'draft', 'raisedByYou' => false], ['status' => 'submitted', 'raisedByYou' => false]],
+            'stockRequests' => [['status' => StockRequest::STATUS_REQUESTED, 'atSource' => true], ['status' => StockRequest::STATUS_REQUESTED, 'atSource' => false]],
+        ];
+
+        $this->assertSame([
+            ['key' => 'purchase_order_drafts', 'label' => 'Draft purchase orders to send for approval', 'count' => 2, 'href' => '/inventory/purchase-orders'],
+            ['key' => 'stock_requests', 'label' => 'Store requests and transfers waiting for you', 'count' => 1, 'href' => '/inventory/transfers'],
+        ], InventoryOperationsDirectoryService::waitingItems($directory));
     }
 
     public function test_activity_lists_the_movements_with_who_made_each_one(): void

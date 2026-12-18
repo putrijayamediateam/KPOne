@@ -225,7 +225,7 @@ const submitEdit = (row: Row) => {
     >
         <PageHeader
             class="text-base"
-            title="Purchasing"
+            title="Inventory"
             :description="terms.branchName"
         >
             <template #actions>

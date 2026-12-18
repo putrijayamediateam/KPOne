@@ -238,7 +238,7 @@ watch(
              the Setup hub. -->
         <PageHeader
             class="text-base"
-            title="Setup"
+            title="Inventory"
             :description="readiness.branchName"
         >
         </PageHeader>

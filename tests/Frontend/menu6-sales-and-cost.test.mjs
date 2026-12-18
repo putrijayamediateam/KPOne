@@ -7,15 +7,21 @@ const read = (path) =>
 
 // Menu 6 (owner pick C, 15 Dec 2026): Sales & cost holds four tabs; Self pay vs panel shows a split bar, the cards
 // and the forecast, with no layout switch left behind.
-test('Sales & cost has its four tabs in order', () => {
+// Slice 2 (owner, 18 Dec 2026): the four Sales & cost pages are the Reports menu's Inventory reports, then Records;
+// slice 4 (owner, 18 Dec 2026) puts the dashboard first.
+test('Inventory reports has the dashboard, its four sales and cost tabs in order, then Records', () => {
     const hubs = read('resources/js/lib/inventory-hubs.ts');
-    const sales = hubs.slice(
-        hubs.indexOf('    sales: {'),
-        hubs.indexOf('    activity: {'),
-    );
+    const sales = hubs.slice(hubs.indexOf('    reports: {'));
     assert.deepEqual(
         [...sales.matchAll(/label: '([^']+)',\s+href/g)].map((m) => m[1]),
-        ['Cost & margin', 'Medicine sales', 'Self pay vs panel', 'Not moving'],
+        [
+            'Dashboard',
+            'Cost & margin',
+            'Medicine sales',
+            'Self pay vs panel',
+            'Not moving',
+            'Records',
+        ],
     );
 });
 

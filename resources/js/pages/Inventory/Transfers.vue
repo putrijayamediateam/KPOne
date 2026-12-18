@@ -39,7 +39,7 @@ onMounted(() => {
 <template>
     <Head title="Transfer stock" />
     <main class="w-full space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
-        <PageHeader title="Stock movement"> </PageHeader>
+        <PageHeader title="Inventory"> </PageHeader>
         <InventoryHubTabs
             hub="movement"
             current="transfer"

@@ -289,7 +289,7 @@ const errorFor = (field: string) =>
     >
         <PageHeader
             class="text-base"
-            title="Stock"
+            title="Product & service"
             :description="skus.branchName"
         >
         </PageHeader>

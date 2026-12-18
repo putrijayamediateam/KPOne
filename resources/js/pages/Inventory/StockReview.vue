@@ -266,7 +266,7 @@ watch(
     <main class="flex w-full flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
         <!-- Page 46 (owner pick C, 8 Dec 2026; slim tabs and one line a row, pick B 9 Dec): a tab of the Stock hub. -->
         <PageHeader
-            title="Stock"
+            title="Inventory"
             :description="`${review.branchName} · Today, ${formatDate(review.today)}`"
         >
         </PageHeader>

@@ -466,7 +466,7 @@ const confirmToggle = () => {
     <PageFrame width="wide">
         <PageHeader
             class="text-base"
-            title="Setup"
+            title="Product & service"
             description="Packages: a set of services and medicines with one price, suggested to doctors."
         >
             <template #actions>
