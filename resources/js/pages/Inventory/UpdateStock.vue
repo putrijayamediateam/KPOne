@@ -6,7 +6,16 @@
  * shows only to people who may use it; each page and the report form check again on the server.
  */
 import { Head, router } from '@inertiajs/vue3';
-import { ClipboardCheck, Flag, Syringe, Trash2 } from '@lucide/vue';
+import {
+    ArrowDownToLine,
+    ArrowLeftRight,
+    ArrowUpFromLine,
+    ClipboardCheck,
+    Flag,
+    PackageCheck,
+    Syringe,
+    Trash2,
+} from '@lucide/vue';
 import { computed, nextTick, onMounted, ref } from 'vue';
 import DifferenceRowMenu from '@/components/inventory/DifferenceRowMenu.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
@@ -54,11 +63,50 @@ const props = defineProps<{
         writeOff: boolean;
         count: boolean;
         report: boolean;
+        receive?: boolean;
+        transfer?: boolean;
     };
 }>();
 
+// Prototype (owner, 18 Dec 2026): Stock adjustment has three types, Stock in, Stock out with a reason, and Transfer. Each
+// reason opens the page that records it; stock still enters only by receiving or a count, and leaves only by a recorded reason.
+type Kind = 'in' | 'out' | 'transfer';
+const KINDS: {
+    key: Kind;
+    title: string;
+    hint: string;
+    icon: typeof Syringe;
+}[] = [
+    {
+        key: 'in',
+        title: 'Stock in',
+        hint: 'Stock arrived or the shelf has more.',
+        icon: ArrowDownToLine,
+    },
+    {
+        key: 'out',
+        title: 'Stock out',
+        hint: 'Stock left the shelf, with a reason.',
+        icon: ArrowUpFromLine,
+    },
+    {
+        key: 'transfer',
+        title: 'Transfer',
+        hint: 'Send or ask for stock.',
+        icon: ArrowLeftRight,
+    },
+];
+
 type Choice = {
-    key: 'usage' | 'writeoff' | 'count' | 'report';
+    key:
+        | 'receive'
+        | 'count_in'
+        | 'usage'
+        | 'writeoff'
+        | 'count'
+        | 'report'
+        | 'transfer';
+    kind: Kind;
     title: string;
     hint: string;
     href: string;
@@ -66,7 +114,26 @@ type Choice = {
 };
 const ALL: (Choice & { allowed: boolean })[] = [
     {
+        key: 'receive',
+        kind: 'in',
+        title: 'Received from the Central store',
+        hint: 'Count what arrived on a store request and receive it.',
+        href: '/inventory/transfers',
+        icon: PackageCheck,
+        allowed: props.can.receive === true,
+    },
+    {
+        key: 'count_in',
+        kind: 'in',
+        title: 'Shelf has more than the system',
+        hint: 'Count the shelf. A difference waits for approval.',
+        href: '/inventory/counts',
+        icon: ClipboardCheck,
+        allowed: props.can.count,
+    },
+    {
         key: 'usage',
+        kind: 'out',
         title: 'Used in the treatment room',
         hint: 'Stock used on a patient or wasted while preparing it.',
         href: '/inventory/treatment-usage',
@@ -75,7 +142,8 @@ const ALL: (Choice & { allowed: boolean })[] = [
     },
     {
         key: 'writeoff',
-        title: 'Damaged or expired',
+        kind: 'out',
+        title: 'Damaged, expired or lost',
         hint: 'Take stock out as a write-off. A second person approves it.',
         href: '/inventory/writeoffs',
         icon: Trash2,
@@ -83,7 +151,8 @@ const ALL: (Choice & { allowed: boolean })[] = [
     },
     {
         key: 'count',
-        title: 'Count is different',
+        kind: 'out',
+        title: 'Shelf has less than the system',
         hint: 'Count the shelf. A difference waits for approval.',
         href: '/inventory/counts',
         icon: ClipboardCheck,
@@ -91,14 +160,36 @@ const ALL: (Choice & { allowed: boolean })[] = [
     },
     {
         key: 'report',
+        kind: 'out',
         title: 'Report an issue',
         hint: 'Tell your supervisor about a batch. You pick the batch next.',
         href: '',
         icon: Flag,
         allowed: props.can.report,
     },
+    {
+        key: 'transfer',
+        kind: 'transfer',
+        title: 'Send or request stock',
+        hint: 'Request from the Central store, or send what was asked for.',
+        href: '/inventory/transfers',
+        icon: ArrowLeftRight,
+        allowed: props.can.transfer === true,
+    },
 ];
-const choices = ALL.filter((choice) => choice.allowed);
+const allowed = ALL.filter((choice) => choice.allowed);
+const kinds = KINDS.filter((kind) =>
+    allowed.some((choice) => choice.kind === kind.key),
+);
+const kind = ref<Kind | null>(kinds.length === 1 ? kinds[0].key : null);
+const choices = computed(() =>
+    allowed.filter((choice) => choice.kind === kind.value),
+);
+function pickKind(next: Kind): void {
+    kind.value = next;
+    const only = allowed.filter((choice) => choice.kind === next);
+    picked.value = only.length === 1 ? only[0].key : null;
+}
 
 const sku = ref<string | number>(props.medicine?.publicId ?? '');
 const skuOptions = computed(() =>
@@ -112,10 +203,10 @@ const skuOptions = computed(() =>
         : [],
 );
 const picked = ref<Choice['key'] | null>(
-    choices.length === 1 ? choices[0].key : null,
+    choices.value.length === 1 ? choices.value[0].key : null,
 );
 const pickedChoice = computed(
-    () => choices.find((choice) => choice.key === picked.value) ?? null,
+    () => choices.value.find((choice) => choice.key === picked.value) ?? null,
 );
 const needsMedicine = computed(
     () => picked.value === 'report' && !props.medicine,
@@ -212,7 +303,7 @@ const quantity = (value: string, unit: string) =>
         />
 
         <EmptyState
-            v-if="choices.length === 0"
+            v-if="allowed.length === 0"
             title="Nothing to update here"
             description="Your role cannot record stock changes at this branch."
         />
@@ -332,11 +423,50 @@ const quantity = (value: string, unit: string) =>
             <div
                 class="space-y-4 rounded-2xl bg-card p-4 shadow-card sm:p-5 lg:sticky lg:top-4 dark:ring-1 dark:ring-white/5"
             >
-                <fieldset>
+                <fieldset data-testid="stock-adjustment-type">
                     <legend
                         class="mb-2 flex items-center gap-2 text-sm font-semibold"
                     >
-                        What happened?
+                        Type
+                    </legend>
+                    <div class="grid gap-2 sm:grid-cols-3">
+                        <label
+                            v-for="option in kinds"
+                            :key="option.key"
+                            class="flex cursor-pointer flex-col gap-1 rounded-xl border p-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+                            :class="
+                                kind === option.key
+                                    ? 'border-primary bg-primary/5'
+                                    : 'border-border hover:bg-muted/50'
+                            "
+                            :data-testid="`stock-adjustment-type-${option.key}`"
+                        >
+                            <input
+                                type="radio"
+                                name="stock-adjustment-type"
+                                :value="option.key"
+                                :checked="kind === option.key"
+                                class="sr-only"
+                                @change="pickKind(option.key)"
+                            />
+                            <span class="flex items-center gap-2 font-medium"
+                                ><component
+                                    :is="option.icon"
+                                    class="size-4 text-primary"
+                                    aria-hidden="true"
+                                />{{ option.title }}</span
+                            >
+                            <span class="text-xs text-muted-foreground">{{
+                                option.hint
+                            }}</span>
+                        </label>
+                    </div>
+                </fieldset>
+                <fieldset v-if="kind">
+                    <legend
+                        class="mb-2 flex items-center gap-2 text-sm font-semibold"
+                    >
+                        {{ kind === 'out' ? 'Reason' : 'What happened?' }}
                     </legend>
                     <div class="grid gap-3">
                         <label

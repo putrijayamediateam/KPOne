@@ -477,7 +477,10 @@ class InventoryDirectoryTest extends ClinicalTestCase
             ->component('Inventory/UpdateStock')
             ->where('q', 'MOVE-SKU')
             ->where('can.writeOff', true)
-            ->where('can.count', true));
+            ->where('can.count', true)
+            // Prototype Stock adjustment (owner, 18 Dec 2026): Stock in from a store request, and Transfer.
+            ->where('can.receive', true)
+            ->where('can.transfer', true));
 
         // An action sent from Transfer stock returns there, refused or not; anything else returns to the Stock page.
         $this->from(route('inventory.transfers'))->post(route('inventory.stock-requests.store'), ['from' => 'transfers'])
@@ -490,6 +493,11 @@ class InventoryDirectoryTest extends ClinicalTestCase
         $this->get(route('inventory.update-stock'))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('can.recordUsage', true)
             ->where('can.writeOff', false));
+
+        // A Store Admin writes off Central store stock only, so Stock out offers the write-off.
+        $store = $this->actor('store_admin');
+        $this->selectBranch($store);
+        $this->get(route('inventory.update-stock'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('can.writeOff', true));
 
         // A role without inventory access is refused both pages.
         $panel = $this->actor('panel_officer');
