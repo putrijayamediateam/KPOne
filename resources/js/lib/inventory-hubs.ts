@@ -342,6 +342,14 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
                 key: 'reports',
                 label: 'Inventory reports',
                 pages: [
+                    // Slice 4 (owner, 18 Dec 2026): the prototype's dashboard, for every stock holder.
+                    {
+                        key: 'dashboard',
+                        label: 'Dashboard',
+                        href: '/inventory/dashboard',
+                        anyOf: VIEW,
+                        legacy: ['sales.dashboard'],
+                    },
                     {
                         key: 'value',
                         label: 'Cost & margin',

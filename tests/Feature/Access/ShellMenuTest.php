@@ -117,11 +117,11 @@ class ShellMenuTest extends VisitTestCase
         $this->assertContains('/inventory/receiving-log', $inventory['sections'][2]['match']);
         $this->assertContains('/inventory/rfqs', $inventory['sections'][1]['match']);
         $this->assertContains('/inventory/writeoffs', $inventory['sections'][3]['match']);
-        // The SKU list (Masterlist) is in Product & service, and a Store Admin opens the stock reports on Not moving.
+        // The SKU list (Masterlist) is in Product & service, and the stock reports open on the dashboard (slice 4).
         $this->assertSame(['/inventory/skus'], array_column($menu->firstWhere('key', 'product')['sections'][0]['links'], 'href'));
         $reports = collect($menu->firstWhere('key', 'reports')['sections'])->firstWhere('title', 'Inventory reports');
-        $this->assertSame(['/inventory/stock-health', '/inventory/activity'], array_column($reports['links'], 'href'));
-        $this->assertSame(['/inventory/payer-mix'], $reports['match']);
+        $this->assertSame(['/inventory/dashboard', '/inventory/activity'], array_column($reports['links'], 'href'));
+        $this->assertSame(['/inventory/payer-mix', '/inventory/stock-value', '/inventory/medicine-sales', '/inventory/stock-health'], $reports['match']);
 
         $director = $this->actor('director');
         $this->selectBranch($director);

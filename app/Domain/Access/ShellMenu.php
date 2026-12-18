@@ -68,7 +68,7 @@ final class ShellMenu
             ['Management overview', ['/insights/overview']],
             ['Sales targets', ['/sales-targets']],
             ['Branch reports', ['/reports/daily-summary', '/reports/transactions', '/reports/billing-detail', '/reports/panel-summary', '/reports/stock-movement']],
-            ['Inventory reports', ['/inventory/stock-value', '/inventory/medicine-sales', '/inventory/stock-health', '/inventory/activity']],
+            ['Inventory reports', ['/inventory/dashboard', '/inventory/stock-value', '/inventory/medicine-sales', '/inventory/stock-health', '/inventory/activity']],
             ['AI agents', ['/agents', '/agents/office', '/agents/daily-summary', '/agents/inbox']],
         ]],
         'settings' => ['Settings', 'settings', [
@@ -91,7 +91,7 @@ final class ShellMenu
         'Central store' => ['/inventory/central-store', '/inventory/branch-replenishment', '/inventory/receiving-log'],
         'Counts' => ['/inventory/writeoffs', '/inventory/stock-control', '/inventory/controlled-register'],
         'Setup' => ['/inventory/suppliers', '/inventory/supplier-terms'],
-        'Inventory reports' => ['/inventory/payer-mix'],
+        'Inventory reports' => ['/inventory/payer-mix', '/inventory/stock-value', '/inventory/medicine-sales', '/inventory/stock-health'],
         'Products' => ['/catalogue/packages', '/clinical-services', '/medicines'],
     ];
 
@@ -136,7 +136,8 @@ final class ShellMenu
             $links[] = ['title' => 'Counts', 'href' => '/inventory/counts'];
             // Product & service: every stock holder sees the SKU list (Masterlist).
             $links[] = ['title' => 'Masterlist', 'href' => '/inventory/skus'];
-            $links[] = ['title' => 'Inventory reports', 'href' => $actor->can('inventory.valuation.view.organisation') ? '/inventory/stock-value' : ($actor->can('inventory.medicine_sales.view.organisation') ? '/inventory/medicine-sales' : '/inventory/stock-health')];
+            // Slice 4 (owner, 18 Dec 2026): Inventory reports opens on the dashboard, which every stock holder may see.
+            $links[] = ['title' => 'Inventory reports', 'href' => '/inventory/dashboard'];
             $links[] = ['title' => 'Records', 'href' => '/inventory/activity'];
         }
 
