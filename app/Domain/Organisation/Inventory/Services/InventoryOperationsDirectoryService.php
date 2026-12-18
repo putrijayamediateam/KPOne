@@ -6,6 +6,7 @@ use App\Domain\Access\BranchAccessService;
 use App\Domain\Access\StaffAccessService;
 use App\Domain\Organisation\BusinessDetails\BranchLetterheadAssembler;
 use App\Domain\Organisation\Inventory\Models\InventoryLocation;
+use App\Domain\Organisation\Inventory\Models\PurchaseOrder;
 use App\Domain\Organisation\Inventory\Models\StockRequest;
 use App\Domain\Organisation\Models\Branch;
 use App\Domain\Shared\PrintedPhone;
@@ -333,5 +334,34 @@ final class InventoryOperationsDirectoryService
         }
 
         return $waiting;
+    }
+
+    /**
+     * Inventory build, slice 3 (owner, 18 Dec 2026, the prototype's "Waiting for you" box): what in the listed purchase
+     * orders and stock requests waits for this person, by the same permissions the services check. Orders this person
+     * raised or submitted never count as theirs to approve (STK-19).
+     *
+     * shortcut: reads the directory's latest 50 orders and requests; count in SQL if a branch ever has more open at once.
+     *
+     * @param  array<string, mixed>  $directory  the result of directory()
+     * @return list<array{key: string, label: string, count: int, href: string}>
+     */
+    public static function waitingItems(array $directory): array
+    {
+        $can = is_array($directory['permissions'] ?? null) ? $directory['permissions'] : [];
+        $orders = array_filter(is_array($directory['purchaseOrders'] ?? null) ? $directory['purchaseOrders'] : [], 'is_array');
+        $count = fn (string $status, ?bool $raisedByYou = null): int => count(array_filter($orders, fn (array $order): bool => ($order['status'] ?? null) === $status
+            && ($raisedByYou === null || ($order['raisedByYou'] ?? false) === $raisedByYou)));
+        $approver = ($can['approvePurchaseOrders'] ?? false) === true;
+        $rows = [
+            ['purchase_orders_to_approve', 'Purchase orders to approve', $approver ? $count(PurchaseOrder::STATUS_SUBMITTED, false) : 0, '/inventory/purchase-orders'],
+            ['purchase_order_drafts', 'Draft purchase orders to send for approval', ! $approver && ($can['createPurchaseOrders'] ?? false) === true ? $count(PurchaseOrder::STATUS_DRAFT) : 0, '/inventory/purchase-orders'],
+            ['stock_requests', 'Store requests and transfers waiting for you', self::waitingForActor($directory), '/inventory/transfers'],
+        ];
+
+        return array_values(array_map(
+            fn (array $row): array => ['key' => $row[0], 'label' => $row[1], 'count' => $row[2], 'href' => $row[3]],
+            array_filter($rows, fn (array $row): bool => $row[2] > 0),
+        ));
     }
 }

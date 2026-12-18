@@ -89,6 +89,27 @@ final class ApprovalInbox
         return ['branch' => $branch === null ? null : ['id' => $branch->id, 'name' => $branch->name], 'sections' => $sections, 'otherBranches' => $this->otherBranches($actor, $branch)];
     }
 
+    /**
+     * Inventory build, slice 3 (owner, 18 Dec 2026, the prototype's "Waiting for you" box): the sources of one area with
+     * something waiting for this person at the active branch, from the same cached counts as the account number.
+     *
+     * @return list<array{key: string, label: string, count: int, href: string}>
+     */
+    public function waitingIn(User $actor, string $area): array
+    {
+        $branch = $this->branches->activeBranch($actor);
+        $counts = $this->counts($actor, $branch);
+        $rows = [];
+        foreach ($this->sources->visibleTo($actor, $branch) as $source) {
+            $count = $counts[$source->key()] ?? 0;
+            if ($source->area() === $area && $count > 0) {
+                $rows[] = ['key' => $source->key(), 'label' => $source->label(), 'count' => $count, 'href' => route($source->route(), $source->routeParameters(), absolute: false)];
+            }
+        }
+
+        return $rows;
+    }
+
     /** Clears this person's cached counts (called after the person decides something). */
     public static function forget(User $actor): void
     {

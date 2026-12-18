@@ -19,6 +19,8 @@ import type {
 } from '@/components/inventory/ReportDifferenceSheet.vue';
 import ScanInput from '@/components/inventory/ScanInput.vue';
 import ShelfView from '@/components/inventory/ShelfView.vue';
+import WaitingForYou from '@/components/inventory/WaitingForYou.vue';
+import type { WaitingItem } from '@/components/inventory/WaitingForYou.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
@@ -81,6 +83,8 @@ type InventoryDirectory = {
 
 const props = defineProps<{
     inventory: InventoryDirectory;
+    // Slice 3 (owner, 18 Dec 2026): the prototype's "Waiting for you" box.
+    waitingForYou?: WaitingItem[];
     operations: InventoryOperations;
     receiptMemoryContext: InventoryReceiptMemoryContext;
     referenceData: {
@@ -418,6 +422,12 @@ const clearFilters = () => {
             <InventoryHubTabs hub="stock" current="list" />
         </template>
 
+        <WaitingForYou
+            v-if="!onActivity && !onSetup"
+            :items="waitingForYou ?? []"
+            :low-stock="operations.lowStock"
+            :expiring-batches="operations.expiringBatches"
+        />
         <!-- Owner, 8 Dec 2026 (page 44, layout C): one blue card holds the branch's counts, the main buttons and the
              store request reminder; the list below gets the full width. -->
         <section
