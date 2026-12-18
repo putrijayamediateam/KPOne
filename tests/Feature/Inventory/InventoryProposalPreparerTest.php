@@ -201,6 +201,9 @@ final class InventoryProposalPreparerTest extends VisitTestCase
         $preparer = app(InventoryProposalPreparer::class);
         $this->assertNull($preparer->openOrderWarning($proposal));
         $supervisor = $this->approver();
+        // Purchase requests have no catalogue holder since the inventory permission review (owner, 17 Dec 2026); slice 7
+        // turns the restock suggestion into a store request. Until then the flow is tested with a direct grant.
+        $supervisor->givePermissionTo('inventory.purchase_requests.create.branch');
 
         $approved = $this->proposals->approve($supervisor, $proposal, $this->prepare());
 

@@ -49,9 +49,11 @@ final class PostgresGovernedStockTest extends TestCase
                 app(BranchAccessService::class)->select($f['ca'], $branch);
                 $dispensary->addItem($f['ca'], $f['case']->refresh(), ['expected_branch_id' => $branch->id, 'case_lock_version' => $f['case']->lock_version, 'medicine_public_id' => $f['medicine']->public_id, 'quantity_dispensed' => '10.000', 'dosage' => 'Synthetic dose', 'frequency' => 'Synthetic frequency', 'duration' => '1 day', 'route' => 'Oral', 'administration_instruction' => null, 'precaution' => null, 'allocations' => [['location_public_id' => $f['location']->public_id, 'sku_public_id' => $f['sku']->public_id, 'batch_public_id' => $f['batch']->public_id, 'quantity' => '10.000']]]);
                 $balance = DB::table('inventory_stock_balances')->where('inventory_location_id', $f['location']->id)->where('inventory_batch_id', $f['batch']->id)->sole();
-                app(BranchAccessService::class)->select($f['receiver'], $branch);
+                // The fixture's receiver is a Store Admin since the inventory permission review; a CA Supervisor proposes write-offs.
+                $proposer = $fixture->actor('ca_supervisor');
+                app(BranchAccessService::class)->select($proposer, $branch);
                 $governed = app(GovernedStockService::class);
-                $id = $governed->propose($f['receiver'], 'writeoff', ['expected_branch_id' => $branch->id, 'lock_version' => 0, 'retry_key' => (string) Str::uuid(), 'balance_id' => $balance->id, 'balance_version' => $balance->lock_version, 'unit' => 'unit', 'quantity' => '10.000', 'reason' => 'damaged', 'disposal_reference' => 'SYN-RACE-LOG']);
+                $id = $governed->propose($proposer, 'writeoff', ['expected_branch_id' => $branch->id, 'lock_version' => 0, 'retry_key' => (string) Str::uuid(), 'balance_id' => $balance->id, 'balance_version' => $balance->lock_version, 'unit' => 'unit', 'quantity' => '10.000', 'reason' => 'damaged', 'disposal_reference' => 'SYN-RACE-LOG']);
                 $command = ['expected_branch_id' => $branch->id, 'lock_version' => 1, 'retry_key' => (string) Str::uuid()];
                 $before = DB::table('stock_movements')->orderBy('id')->get()->toJson();
                 $max = DB::table('stock_movements')->max('id');
