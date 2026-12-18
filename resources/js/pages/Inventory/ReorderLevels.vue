@@ -1,23 +1,13 @@
 <script setup lang="ts">
 /**
- * Owner, 18 Dec 2026 (3:39pm, from the prototype): Reorder levels is the second Stock tab. One row per medicine, one cell
- * per place with OK, Below or Out and "level X · has Y". Change opens a centred pop-up with the levels this person may
- * save (their branch's stock locations, and the Central store's for warehouse holders); each change uses the existing
- * reorder level save, with its lock version and its own idempotency key.
+ * Owner, 18 Dec 2026 (from the prototype): Reorder levels is the second Stock tab. One row per medicine, a "Keep at
+ * least N days" box, and one cell per place with OK, Below or Out and "level X · has Y". A changed number of days saves
+ * level = days × each location's use a day (90 days) at the person's branch, and the Central store's level as its fixed
+ * days of all branches' use; each save uses the existing reorder level save, with its lock version and idempotency key.
  */
 import { Head, router } from '@inertiajs/vue3';
-import { computed, reactive, ref } from 'vue';
+import { ref } from 'vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
-import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 
 type Editable = {
@@ -27,6 +17,8 @@ type Editable = {
     max: string | null;
     lockVersion: number | null;
     has: number;
+    central: boolean;
+    perDay: number;
 };
 type Row = {
     skuPublicId: string;
@@ -39,6 +31,7 @@ type Row = {
         has: number;
         state: 'ok' | 'below' | 'out' | 'none';
     }>;
+    days: number | null;
     editable: Editable[];
 };
 
@@ -48,6 +41,7 @@ const props = defineProps<{
         rows: Row[];
         below: number;
         canEdit: boolean;
+        centralDays: number;
         expectedBranchId: number;
     };
     errors?: Record<string, string>;
@@ -68,82 +62,94 @@ const STATE: Record<string, { label: string; tone: string }> = {
     none: { label: 'No level', tone: 'bg-muted text-muted-foreground' },
 };
 
-const editing = ref<Row | null>(null);
-const form = reactive<Record<string, { level: string; max: string }>>({});
-const saving = ref(false);
-const error = ref('');
-function openEdit(row: Row): void {
-    editing.value = row;
-    error.value = '';
-
-    for (const key of Object.keys(form)) {
-        delete form[key];
-    }
-
-    for (const place of row.editable) {
-        form[place.locationPublicId] = {
-            level: place.level === null ? '' : String(Number(place.level)),
-            max: place.max === null ? '' : String(Number(place.max)),
-        };
-    }
-}
-const changed = computed(() =>
-    (editing.value?.editable ?? []).filter((place) => {
-        const value = form[place.locationPublicId];
-
-        return (
-            value &&
-            value.level !== '' &&
-            (value.level !==
-                (place.level === null ? '' : String(Number(place.level))) ||
-                value.max !==
-                    (place.max === null ? '' : String(Number(place.max))))
-        );
-    }),
+const days = ref<Record<string, string>>(
+    Object.fromEntries(
+        props.levels.rows.map((row) => [
+            row.skuPublicId,
+            row.days === null ? '' : String(row.days),
+        ]),
+    ),
 );
-// One save per changed location, one after another, so each keeps its own lock version check and audit record.
-function save(): void {
-    const queue = [...changed.value];
+const saving = ref<string | null>(null);
+// Enter and leaving the box both fire; the same number is sent once.
+const sent: Record<string, number> = {};
+const notes = ref<Record<string, string>>({});
+const canSet = (row: Row) => row.editable.length > 0;
+// The new level for one location: whole stock units, never below 1 while the location uses the item.
+const levelFor = (place: Editable, keep: number): number =>
+    Math.max(
+        1,
+        Math.ceil(
+            (place.central ? props.levels.centralDays : keep) * place.perDay,
+        ),
+    );
+// One save per location, one after another, so each keeps its own lock version check and audit record.
+function save(row: Row): void {
+    const keep = Math.floor(Number(days.value[row.skuPublicId]));
+
+    if (
+        !Number.isFinite(keep) ||
+        keep < 1 ||
+        keep > 365 ||
+        String(keep) === String(row.days ?? '') ||
+        sent[row.skuPublicId] === keep
+    ) {
+        return;
+    }
+
+    const queue = row.editable.filter((place) => place.perDay > 0);
 
     if (queue.length === 0) {
-        editing.value = null;
+        notes.value = {
+            ...notes.value,
+            [row.skuPublicId]:
+                'No use in the last 90 days, so a level in days cannot be worked out yet.',
+        };
 
         return;
     }
 
-    saving.value = true;
-    error.value = '';
+    sent[row.skuPublicId] = keep;
+    saving.value = row.skuPublicId;
+    notes.value = { ...notes.value, [row.skuPublicId]: '' };
     const next = (): void => {
         const place = queue.shift();
 
         if (!place) {
-            saving.value = false;
-            editing.value = null;
+            saving.value = null;
 
             return;
         }
 
+        const level = levelFor(place, keep);
+        const max =
+            place.max !== null && Number(place.max) >= level ? place.max : null;
         router.put(
             '/inventory/reorder-levels',
             {
                 expected_branch_id: props.levels.expectedBranchId,
                 location_public_id: place.locationPublicId,
-                sku_public_id: editing.value?.skuPublicId ?? '',
-                reorder_level: form[place.locationPublicId].level,
-                max_level: form[place.locationPublicId].max || null,
+                sku_public_id: row.skuPublicId,
+                reorder_level: String(level),
+                max_level: max,
                 expected_lock_version: place.lockVersion,
                 idempotency_key: crypto.randomUUID(),
                 from: 'reorder-levels',
             },
             {
                 preserveScroll: true,
+                preserveState: true,
                 onSuccess: (page) => {
                     const errors = page.props.errors as
                         Record<string, string> | undefined;
 
                     if (errors && Object.keys(errors).length > 0) {
-                        saving.value = false;
-                        error.value = Object.values(errors)[0];
+                        saving.value = null;
+                        delete sent[row.skuPublicId];
+                        notes.value = {
+                            ...notes.value,
+                            [row.skuPublicId]: Object.values(errors)[0],
+                        };
 
                         return;
                     }
@@ -151,10 +157,14 @@ function save(): void {
                     next();
                 },
                 onError: (errors) => {
-                    saving.value = false;
-                    error.value =
-                        Object.values(errors)[0] ??
-                        'The level was not saved. Try again.';
+                    saving.value = null;
+                    delete sent[row.skuPublicId];
+                    notes.value = {
+                        ...notes.value,
+                        [row.skuPublicId]:
+                            Object.values(errors)[0] ??
+                            'The level was not saved. Try again.',
+                    };
                 },
             },
         );
@@ -173,16 +183,18 @@ function save(): void {
             class="flex flex-col gap-2.5 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
             data-testid="reorder-levels-page"
         >
-            <div class="flex flex-wrap items-baseline justify-between gap-2.5">
-                <div>
+            <div class="flex items-start justify-between gap-4">
+                <div class="min-w-0 flex-1">
                     <h2 class="text-base font-bold">Reorder levels</h2>
                     <p class="text-xs text-muted-foreground">
-                        The least stock each place should keep. Below the level
-                        shows in Purchasing and Central store.
+                        How many days of stock each product should always have
+                        at a branch. The Central store keeps
+                        {{ levels.centralDays }} days of all branches' use.
+                        Below the level shows in Purchasing and Central store.
                     </p>
                 </div>
                 <span
-                    class="font-semibold"
+                    class="shrink-0 font-semibold whitespace-nowrap"
                     :class="
                         levels.below
                             ? 'text-amber-800 dark:text-amber-300'
@@ -206,15 +218,13 @@ function save(): void {
                     <thead>
                         <tr class="text-left text-muted-foreground">
                             <th class="px-2 py-2 font-medium">Product</th>
+                            <th class="px-2 py-2 font-medium">Keep at least</th>
                             <th
                                 v-for="place in levels.places"
                                 :key="place.value"
                                 class="px-2 py-2 font-medium"
                             >
                                 {{ place.label }}
-                            </th>
-                            <th v-if="levels.canEdit" class="px-2 py-2">
-                                <span class="sr-only">Change</span>
                             </th>
                         </tr>
                     </thead>
@@ -232,6 +242,47 @@ function save(): void {
                                 ><span
                                     class="block text-xs text-muted-foreground"
                                     >{{ row.code }}</span
+                                >
+                            </td>
+                            <td class="px-2 py-2.5">
+                                <label
+                                    v-if="canSet(row)"
+                                    class="inline-flex items-center gap-1.5 text-[13px]"
+                                >
+                                    <input
+                                        v-model="days[row.skuPublicId]"
+                                        type="number"
+                                        min="1"
+                                        max="365"
+                                        step="1"
+                                        inputmode="numeric"
+                                        placeholder="14"
+                                        class="h-11 w-[76px] rounded-[10px] border border-input bg-background px-2.5 text-center tabular-nums focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60 lg:h-[34px]"
+                                        :aria-label="`Days of stock to keep of ${row.name}`"
+                                        :disabled="saving === row.skuPublicId"
+                                        @change="save(row)"
+                                        @keydown.enter.prevent="save(row)"
+                                    />days
+                                </label>
+                                <span
+                                    v-else-if="row.days !== null"
+                                    class="text-[13px] tabular-nums"
+                                    >{{ row.days }} days</span
+                                >
+                                <span
+                                    v-else
+                                    class="text-xs text-muted-foreground"
+                                    >{{
+                                        row.editable.length
+                                            ? 'No use in 90 days'
+                                            : '—'
+                                    }}</span
+                                >
+                                <span
+                                    v-if="notes[row.skuPublicId]"
+                                    role="alert"
+                                    class="mt-1 block text-xs text-destructive"
+                                    >{{ notes[row.skuPublicId] }}</span
                                 >
                             </td>
                             <td
@@ -252,93 +303,10 @@ function save(): void {
                                     }}</span
                                 >
                             </td>
-                            <td
-                                v-if="levels.canEdit"
-                                class="px-2 py-2.5 text-right"
-                            >
-                                <Button
-                                    v-if="row.editable.length > 0"
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    class="min-h-9 rounded-full"
-                                    @click="openEdit(row)"
-                                    >Change</Button
-                                >
-                            </td>
                         </tr>
                     </tbody>
                 </table>
             </div>
         </section>
-
-        <Dialog
-            :open="editing !== null"
-            @update:open="(open) => (open ? null : (editing = null))"
-        >
-            <DialogContent class="sm:max-w-lg">
-                <DialogHeader>
-                    <DialogTitle
-                        >Reorder level · {{ editing?.name }}</DialogTitle
-                    >
-                    <DialogDescription
-                        >Stock at or below the level shows as Below. The maximum
-                        is optional: Suggested order fills up to
-                        it.</DialogDescription
-                    >
-                </DialogHeader>
-                <div class="space-y-3">
-                    <div
-                        v-for="place in editing?.editable ?? []"
-                        :key="place.locationPublicId"
-                        class="grid grid-cols-[minmax(0,1fr)_96px_96px] items-end gap-2"
-                    >
-                        <div class="min-w-0 pb-2 text-[13px]">
-                            <span class="block font-semibold">{{
-                                place.location
-                            }}</span
-                            ><span class="text-xs text-muted-foreground"
-                                >has {{ num(place.has) }}</span
-                            >
-                        </div>
-                        <label class="text-xs text-muted-foreground"
-                            >Level<Input
-                                v-model="form[place.locationPublicId].level"
-                                inputmode="decimal"
-                                class="mt-1 text-right"
-                        /></label>
-                        <label class="text-xs text-muted-foreground"
-                            >Maximum<Input
-                                v-model="form[place.locationPublicId].max"
-                                inputmode="decimal"
-                                class="mt-1 text-right"
-                        /></label>
-                    </div>
-                    <p
-                        v-if="error"
-                        role="alert"
-                        class="text-[13px] text-destructive"
-                    >
-                        {{ error }}
-                    </p>
-                </div>
-                <DialogFooter>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        class="rounded-full"
-                        @click="editing = null"
-                        >Cancel</Button
-                    >
-                    <Button
-                        type="button"
-                        class="rounded-full"
-                        :disabled="saving || changed.length === 0"
-                        @click="save"
-                        >Save</Button
-                    >
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
     </main>
 </template>

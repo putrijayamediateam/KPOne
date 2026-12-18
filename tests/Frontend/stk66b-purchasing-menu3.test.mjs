@@ -58,7 +58,11 @@ test('every Purchasing page shows the activity strip, counts only', () => {
 test('ticked reorder rows go to a request, quote, purchase order or transfer request', () => {
     assert.match(reorder, />Request these</);
     assert.match(reorder, /url: '\/inventory\/rfqs'/);
-    assert.match(reorder, /url: '\/inventory\/purchase-orders'/);
+    // UI parity (owner, 18 Dec 2026): the prototype's Create draft PO button.
+    assert.match(
+        reorder,
+        /@click="handOver\('\/inventory\/purchase-orders'\)"\s*>Create draft PO</,
+    );
     assert.match(reorder, /url: '\/inventory\/transfers'/);
     assert.match(reorder, /@click="handOver\(way\.url\)"/);
     assert.match(reorder, /aria-label="Stock to keep"/);

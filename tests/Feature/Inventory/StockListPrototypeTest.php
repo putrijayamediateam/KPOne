@@ -132,15 +132,22 @@ final class StockListPrototypeTest extends VisitTestCase
     {
         DB::table('inventory_reorder_levels')->insert(['organisation_id' => $this->branch->organisation_id, 'inventory_location_id' => $this->f['location']->id, 'inventory_sku_id' => $this->f['sku']->id,
             'reorder_level' => '25.000', 'max_level' => null, 'updated_by_user_id' => $this->f['proposer']->id, 'created_at' => now(), 'updated_at' => now()]);
+        // 9 used over the last 90 days = 0.1 a day (stock 20 → 11).
+        app(TreatmentUsageService::class)->record($this->staff('ca'), ['expected_branch_id' => $this->branch->id, 'retry_key' => (string) Str::uuid(),
+            'location_id' => $this->f['location']->id, 'batch_id' => $this->f['batch']->id, 'unit' => $this->f['sku']->stock_unit, 'quantity' => '9.000', 'kind' => 'usage', 'reason' => 'wound_care']);
 
         $levels = $this->actingAs($this->staff('ca_supervisor'))->get(route('inventory.reorder-levels'))->assertOk()
             ->assertInertia(fn ($page) => $page->component('Inventory/ReorderLevels'))->viewData('page')['props']['levels'];
         $row = $levels['rows'][0];
         $ours = collect($row['cells'])->firstWhere('place', 'b'.$this->branch->id);
-        $this->assertSame(['level' => 25.0, 'has' => 20.0, 'state' => 'below'], ['level' => $ours['level'], 'has' => $ours['has'], 'state' => $ours['state']]);
+        $this->assertSame(['level' => 25.0, 'has' => 11.0, 'state' => 'below'], ['level' => $ours['level'], 'has' => $ours['has'], 'state' => $ours['state']]);
         $this->assertSame(1, $levels['below']);
         $this->assertTrue($levels['canEdit']);
         $this->assertContains($this->f['location']->public_id, array_column($row['editable'], 'locationPublicId'));
+        // 4:19pm: "Keep at least N days" = level ÷ use a day (25 ÷ 0.1), and each savable location carries its use a day.
+        $this->assertSame(250, $row['days']);
+        $this->assertSame(0.1, collect($row['editable'])->firstWhere('locationPublicId', $this->f['location']->public_id)['perDay']);
+        $this->assertSame(7, $levels['centralDays']);
 
         // A CA may look but not change.
         $ca = $this->actingAs($this->staff('ca'))->get(route('inventory.reorder-levels'))->assertOk()->viewData('page')['props']['levels'];

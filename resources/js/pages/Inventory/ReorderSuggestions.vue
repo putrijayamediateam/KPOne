@@ -1,16 +1,15 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
-import { ChevronDown, Info, Search } from '@lucide/vue';
+import { Info, Search } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
-import SlideToggle from '@/components/ui/slide/SlideToggle.vue';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { quantityWithUnit } from '@/lib/inventory-words';
-import { formatRinggit, packLabel, trimQuantity } from '@/lib/supplier-terms';
+import { packLabel, trimQuantity } from '@/lib/supplier-terms';
 
 type Row = {
     key: string;
@@ -61,6 +60,12 @@ const props = defineProps<{
         page: number;
         lastPage: number;
         total: number;
+        // Owner, 18 Dec 2026: the weekly purchase budget, only for cost holders; it warns and never blocks.
+        budget?: {
+            weeklySen: number;
+            approvedThisWeekSen: number;
+            weekFrom: string;
+        } | null;
     };
 }>();
 
@@ -102,26 +107,14 @@ const soldText = (row: Row, days: (typeof soldWindows)[number]) => {
     return value === null ? '—' : trimQuantity(value);
 };
 
-// STK-18: tick suggestions of one location and send them as a purchase request (checked and sent on the next page).
+// UI parity (owner, 18 Dec 2026): the prototype's Suggested order table. Each row's Order box starts at the suggestion
+// (whole packs where a supplier pack is known) and may be changed; rows set to 0 are left out.
 const needsOrder = (row: Row) =>
     !row.coveredByOrders && row.suggestedQuantity !== '0.000';
-const ticked = ref<string[]>([]);
-// CL3 (demo layout): one list with Item, On hand, Reorder at and Suggested; the chevron opens the rest of each row.
-const openRows = ref<Record<string, boolean>>({});
-// Page 48 (owner pick C): the method opens on request.
-const methodOpen = ref(false);
 // Kept in one string so the chip stays on one line and Prettier does not split it.
 const atLevelLabel = 'At reorder level, no order needed';
-const toggleRow = (key: string) => {
-    openRows.value = { ...openRows.value, [key]: !openRows.value[key] };
-};
-const tickedRows = computed(() =>
-    props.suggestions.rows.filter((row) => ticked.value.includes(row.key)),
-);
-const oneLocation = computed(
-    () =>
-        new Set(tickedRows.value.map((row) => row.locationPublicId)).size <= 1,
-);
+// Page 48 (owner pick C): the method opens on request.
+const methodOpen = ref(false);
 const needOptions: { value: 'order' | 'all'; label: string }[] = [
     { value: 'order', label: 'Need ordering' },
     { value: 'all', label: 'All low stock' },
@@ -130,7 +123,66 @@ const pickNeed = (value: 'order' | 'all') => {
     need.value = value;
     visit();
 };
-// Page 48 (owner pick B): the four counts over the rows on this page, as one line in the blue card.
+const packSize = (row: Row) =>
+    row.supplier ? Number(row.supplier.packQuantity) || 1 : 1;
+const startPacks = (row: Row) =>
+    needsOrder(row)
+        ? (row.suggestedPacks ?? Math.ceil(Number(row.suggestedQuantity)))
+        : 0;
+const packs = ref<Record<string, number>>(
+    Object.fromEntries(
+        props.suggestions.rows.map((row) => [row.key, startPacks(row)]),
+    ),
+);
+const packsOf = (row: Row) => packs.value[row.key] ?? 0;
+const setPacks = (row: Row, value: string) => {
+    packs.value = {
+        ...packs.value,
+        [row.key]: Math.max(0, Math.floor(Number(value) || 0)),
+    };
+};
+const orderQuantity = (row: Row) => packsOf(row) * packSize(row);
+const unitsLine = (row: Row) =>
+    row.supplier
+        ? `${packsOf(row) === 1 ? 'pack' : 'packs'} = ${quantity(String(orderQuantity(row)), row.stockUnit)}`
+        : row.stockUnit;
+// The supplier price list estimate is for the suggested packs; a changed quantity scales it.
+const amountSen = (row: Row) =>
+    row.estimateSen === null ||
+    row.estimateSen === undefined ||
+    !row.suggestedPacks
+        ? null
+        : Math.round((row.estimateSen / row.suggestedPacks) * packsOf(row));
+const amountText = (row: Row) => {
+    const sen = amountSen(row);
+
+    return sen === null ? 'No price' : rm(sen);
+};
+const orderRows = computed(() =>
+    props.suggestions.rows.filter((row) => packsOf(row) > 0),
+);
+const orderSen = computed(() =>
+    orderRows.value.reduce((sum, row) => sum + (amountSen(row) ?? 0), 0),
+);
+const oneLocation = computed(
+    () => new Set(orderRows.value.map((row) => row.locationPublicId)).size <= 1,
+);
+// "RM 2,500.00", as the prototype writes it.
+const rm = (sen: number) =>
+    `RM ${(sen / 100).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const budget = computed(() => props.suggestions.budget ?? null);
+const budgetLeftSen = computed(() =>
+    budget.value === null
+        ? 0
+        : budget.value.weeklySen -
+          budget.value.approvedThisWeekSen -
+          orderSen.value,
+);
+const pct = (sen: number) =>
+    budget.value === null || budget.value.weeklySen <= 0
+        ? '0%'
+        : `${Math.min(100, Math.round((sen / budget.value.weeklySen) * 100))}%`;
+// Page 48 (owner pick B): the four counts over the rows on this page, as one line.
 const strip = computed(() => {
     const rows = props.suggestions.rows;
 
@@ -153,25 +205,14 @@ const strip = computed(() => {
         },
     ];
 });
-const suggestedText = (row: Row) =>
-    row.suggestedPacks !== null
-        ? `${row.suggestedPacks} ${row.suggestedPacks === 1 ? 'pack' : 'packs'} (${quantity(row.suggestedQuantity, row.stockUnit)})`
-        : quantity(row.suggestedQuantity, row.stockUnit);
-// Menu 3: anyone who may send ticked rows somewhere may tick (suggestions.canRequest, canOrder or canTransfer).
-const canTick = computed(
-    () =>
-        props.suggestions.canRequest ||
-        props.suggestions.canOrder ||
-        props.suggestions.canTransfer,
-);
-// The ticked rows of one location: "sku:quantity" strings, as a list of plain values survives the query string unchanged.
+// The rows to order, as "sku:quantity" strings of one location; the form there opens filled in and saves nothing yet.
 const handOverQuery = () => ({
-    location: tickedRows.value[0].locationPublicId,
-    lines: tickedRows.value.map(
-        (row) => `${row.skuPublicId}:${trimQuantity(row.suggestedQuantity)}`,
+    location: orderRows.value[0].locationPublicId,
+    lines: orderRows.value.map(
+        (row) => `${row.skuPublicId}:${orderQuantity(row).toFixed(3)}`,
     ),
 });
-const canHandOver = () => tickedRows.value.length > 0 && oneLocation.value;
+const canHandOver = () => orderRows.value.length > 0 && oneLocation.value;
 const handOver = (url: string) => {
     if (canHandOver()) {
         router.get(url, handOverQuery());
@@ -182,18 +223,13 @@ const requestThese = () => {
         router.get('/inventory/purchase-requests', handOverQuery());
     }
 };
-// Each form opens filled in; nothing is saved until the person checks it and sends it there.
+// Menu 3: the same lines may also open a quote round or a transfer request, for those who hold them.
 const otherWays = computed(() =>
     [
         props.suggestions.canOrder && {
             key: 'quote',
             label: 'Quote',
             url: '/inventory/rfqs',
-        },
-        props.suggestions.canOrder && {
-            key: 'order',
-            label: 'Purchase order',
-            url: '/inventory/purchase-orders',
         },
         props.suggestions.canTransfer && {
             key: 'transfer',
@@ -207,20 +243,72 @@ const otherWays = computed(() =>
 </script>
 
 <template>
-    <Head title="Reorder suggestions" />
+    <Head title="Suggested order" />
     <main class="flex w-full flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
-        <!-- Page 48 (owner pick C, 8 Dec 2026): a tab of the Purchasing hub; the blue card holds the counts and Request these. -->
+        <!-- UI parity (owner, 18 Dec 2026): the prototype's Purchasing › Suggested order card. -->
         <PageHeader title="Inventory" :description="suggestions.branchName">
         </PageHeader>
         <InventoryHubTabs hub="purchasing" current="reorder" />
 
-        <!-- Page 48 (owner pick B, 9 Dec 2026): one slim blue card holds the filter pills, search, method, the counts
-             line and Request these; one line a medicine below, the whole row opens its details. -->
         <section
-            class="flex flex-col gap-2 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-2.5 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
-            aria-label="Reorder summary"
+            class="flex min-w-0 flex-col gap-2.5 rounded-[18px] bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+            aria-label="Suggested order"
             data-testid="reorder-hero"
         >
+            <div>
+                <h2 class="text-base font-bold">Suggested order</h2>
+                <p class="text-xs text-muted-foreground">
+                    Reorder level plus use over the supplier's lead time, minus
+                    stock and what is already on order. Change any Order box.
+                    Nothing is saved until you save the draft PO.
+                </p>
+            </div>
+
+            <div
+                v-if="budget"
+                class="flex flex-col gap-1.5 rounded-[14px] bg-black/[0.04] px-3 py-2.5 dark:bg-white/[0.06]"
+                data-testid="reorder-budget"
+            >
+                <div
+                    class="flex flex-wrap justify-between gap-2 text-[13px] tabular-nums"
+                >
+                    <span
+                        >Weekly budget {{ rm(budget.weeklySen) }} · already
+                        ordered {{ rm(budget.approvedThisWeekSen) }} · this
+                        order {{ rm(orderSen) }}</span
+                    >
+                    <span
+                        class="font-bold"
+                        :class="
+                            budgetLeftSen >= 0
+                                ? 'text-success'
+                                : 'text-destructive'
+                        "
+                        >{{
+                            budgetLeftSen >= 0
+                                ? `${rm(budgetLeftSen)} left`
+                                : `${rm(-budgetLeftSen)} over budget`
+                        }}</span
+                    >
+                </div>
+                <div
+                    class="flex h-2 overflow-hidden rounded-full bg-black/[0.08] dark:bg-white/[0.12]"
+                    aria-hidden="true"
+                >
+                    <div
+                        class="h-2 bg-muted-foreground"
+                        :style="{ width: pct(budget.approvedThisWeekSen) }"
+                    ></div>
+                    <div
+                        class="h-2"
+                        :class="
+                            budgetLeftSen >= 0 ? 'bg-primary' : 'bg-destructive'
+                        "
+                        :style="{ width: pct(orderSen) }"
+                    ></div>
+                </div>
+            </div>
+
             <form
                 class="flex flex-wrap items-center gap-2"
                 role="search"
@@ -350,437 +438,242 @@ const otherWays = computed(() =>
                     Officer.
                 </p>
             </section>
-            <div
-                class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-1"
-            >
-                <p
-                    class="text-[12.5px] text-muted-foreground tabular-nums"
-                    data-testid="reorder-strip"
-                >
-                    <template v-if="suggestions.lastPage > 1"
-                        >On this page:
-                    </template>
-                    <template v-for="(chip, index) in strip" :key="chip.label"
-                        ><template v-if="index > 0"> · </template
-                        ><span
-                            :class="
-                                chip.value > 0
-                                    ? 'font-medium text-foreground'
-                                    : ''
-                            "
-                            >{{ chip.value }} {{ chip.label }}</span
-                        ></template
-                    >
-                </p>
-                <div
-                    v-if="canTick"
-                    class="flex flex-wrap items-center gap-x-3 gap-y-1"
-                    data-testid="reorder-request-bar"
-                >
-                    <p class="text-xs text-muted-foreground">
-                        <template v-if="!ticked.length"
-                            >Tick suggestions of one location, then choose where
-                            they go; each form opens filled in and nothing is
-                            sent until you send it.</template
-                        >
-                        <template v-else
-                            >{{ ticked.length }} ticked<template
-                                v-if="oneLocation"
-                            >
-                                · {{ tickedRows[0].location }}</template
-                            >
-                            ·
-                            <button
-                                type="button"
-                                class="ml-1 inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                                @click="ticked = []"
-                            >
-                                Clear ticks
-                            </button></template
-                        >
-                    </p>
-                    <Button
-                        v-for="way in otherWays"
-                        :key="way.key"
-                        type="button"
-                        variant="outline"
-                        class="min-h-11 w-full rounded-full px-4 sm:w-auto lg:min-h-8"
-                        :disabled="!ticked.length || !oneLocation"
-                        :data-testid="`reorder-to-${way.key}`"
-                        @click="handOver(way.url)"
-                        >{{ way.label }}</Button
-                    >
-                    <Button
-                        v-if="suggestions.canRequest"
-                        type="button"
-                        class="min-h-11 w-full rounded-full px-5 sm:w-auto lg:min-h-8"
-                        :disabled="!ticked.length || !oneLocation"
-                        data-testid="reorder-request-these"
-                        @click="requestThese"
-                        >Request these<template v-if="ticked.length">
-                            ({{ ticked.length }})</template
-                        ></Button
-                    >
-                </div>
-            </div>
-        </section>
-
-        <section
-            class="flex min-w-0 flex-col gap-2 rounded-2xl bg-card px-3.5 pt-3 pb-2.5 shadow-card dark:ring-1 dark:ring-white/5"
-            aria-label="Reorder suggestions list"
-        >
             <p
-                v-if="ticked.length && !oneLocation"
-                role="alert"
-                class="mx-1 rounded-xl bg-warning-wash px-3 py-2.5 text-[12.5px] text-warning"
+                class="text-[12.5px] text-muted-foreground tabular-nums"
+                data-testid="reorder-strip"
             >
-                A request is for one location. Tick suggestions of one location
-                only.
+                <template v-if="suggestions.lastPage > 1"
+                    >On this page:
+                </template>
+                <template v-for="(chip, index) in strip" :key="chip.label"
+                    ><template v-if="index > 0"> · </template
+                    ><span
+                        :class="
+                            chip.value > 0 ? 'font-medium text-foreground' : ''
+                        "
+                        >{{ chip.value }} {{ chip.label }}</span
+                    ></template
+                >
             </p>
+
             <p
                 v-if="suggestions.rows.length === 0"
-                class="mx-1 my-2 text-sm text-muted-foreground"
+                class="text-[13px] text-muted-foreground"
             >
                 {{
                     suggestions.filters.need === 'order'
-                        ? 'Nothing needs ordering at this branch.'
+                        ? 'Nothing to order. Every product has enough for its reorder level.'
                         : 'No stock is at or below its reorder level at this branch.'
                 }}
             </p>
-            <template v-else>
-                <ul class="text-sm" aria-label="Reorder suggestions">
-                    <li
-                        v-for="row in suggestions.rows"
-                        :key="row.key"
-                        class="border-b border-border/60 last:border-b-0"
-                    >
-                        <!-- The whole row opens the details; the tick box and the chevron keep their own click. -->
-                        <div
-                            class="flex cursor-pointer flex-wrap items-center gap-x-2 gap-y-1 px-1 py-1.5 lg:min-h-12"
-                            data-testid="reorder-row"
-                            @click="toggleRow(row.key)"
+            <div v-else class="overflow-x-auto">
+                <table
+                    class="w-full min-w-[820px] border-collapse text-[13px]"
+                    aria-label="Reorder suggestions"
+                >
+                    <thead>
+                        <tr
+                            class="border-b border-border text-left text-xs text-muted-foreground"
                         >
-                            <label
-                                v-if="canTick && needsOrder(row)"
-                                class="flex size-11 shrink-0 cursor-pointer items-center justify-center"
-                                @click.stop
+                            <th class="px-2 py-2 font-medium">Product</th>
+                            <th class="px-2 py-2 font-medium">Supplier</th>
+                            <th class="px-2 py-2 text-right font-medium">
+                                Daily usage
+                            </th>
+                            <th class="px-2 py-2 text-right font-medium">
+                                On hand
+                            </th>
+                            <th class="px-2 py-2 text-right font-medium">
+                                On order
+                            </th>
+                            <th class="px-2 py-2 text-right font-medium">
+                                Order
+                            </th>
+                            <th
+                                v-if="suggestions.canSeeCost"
+                                class="px-2 py-2 text-right font-medium"
                             >
-                                <input
-                                    v-model="ticked"
-                                    type="checkbox"
-                                    class="size-5 lg:size-4"
-                                    :value="row.key"
-                                    :aria-label="`Ask for ${row.skuCode} at ${row.location}`"
-                                />
-                            </label>
-                            <span
-                                v-else-if="canTick"
-                                class="w-11 shrink-0"
-                            ></span>
-                            <div class="min-w-0 flex-1">
-                                <p
-                                    class="min-w-0 truncate max-lg:whitespace-normal"
-                                    :title="`${row.itemName} · ${row.skuCode}`"
-                                >
-                                    <span class="font-medium">{{
-                                        row.itemName
-                                    }}</span>
+                                Amount
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="row in suggestions.rows"
+                            :key="row.key"
+                            class="border-b border-border/60 align-top last:border-b-0"
+                            data-testid="reorder-row"
+                        >
+                            <td class="px-2 py-2">
+                                <span class="block font-semibold"
+                                    >{{ row.itemName }}
                                     <span
-                                        class="ml-1.5 text-xs text-muted-foreground"
+                                        class="ml-1 text-xs font-normal text-muted-foreground"
                                         >{{ row.skuCode }}</span
-                                    >
-                                </p>
-                                <p
-                                    class="text-[13px] text-muted-foreground tabular-nums"
+                                    ></span
+                                >
+                                <span
+                                    class="block text-xs text-muted-foreground tabular-nums"
                                     data-testid="reorder-line"
+                                    >{{ row.location }} · reorder at
+                                    {{ trimQuantity(row.reorderLevel)
+                                    }}<template v-if="row.maxLevel !== null">
+                                        · max
+                                        {{
+                                            trimQuantity(row.maxLevel)
+                                        }}</template
+                                    ><template v-if="row.incoming !== '0.000'">
+                                        ·
+                                        {{ trimQuantity(row.incoming) }}
+                                        incoming</template
+                                    ></span
                                 >
-                                    {{ row.location }} ·
-                                    {{ quantity(row.onHand, row.stockUnit) }}
-                                    on hand · reorder at
-                                    {{ trimQuantity(row.reorderLevel) }} ·
-                                    {{
-                                        row.onOrder === '0.000'
-                                            ? 'none on order'
-                                            : `${trimQuantity(row.onOrder)} on order`
-                                    }}
-                                </p>
-                            </div>
-                            <!-- On a phone the amount and status take their own line under the name. -->
-                            <div
-                                class="flex shrink-0 items-center gap-2 max-sm:order-last max-sm:w-full sm:flex-col sm:items-end sm:gap-0.5 sm:text-right"
-                                :class="canTick ? 'max-sm:pl-[52px]' : ''"
-                            >
-                                <p
-                                    v-if="needsOrder(row)"
-                                    class="font-semibold whitespace-nowrap tabular-nums"
-                                >
-                                    {{ suggestedText(row) }}
-                                </p>
                                 <span
+                                    class="block text-xs text-muted-foreground tabular-nums"
+                                    data-testid="reorder-sold"
+                                    ><template v-if="row.sold30 === null"
+                                        >No sales in the last 30 days</template
+                                    ><template v-else
+                                        >Sold
+                                        <template
+                                            v-for="(days, index) in soldWindows"
+                                            :key="days"
+                                            ><template v-if="index > 0">
+                                                · </template
+                                            >{{ days }} days:
+                                            {{ soldText(row, days) }}</template
+                                        ></template
+                                    ></span
+                                >
+                                <span
+                                    class="mt-1 flex flex-wrap gap-1"
                                     v-if="
-                                        needsOrder(row) &&
-                                        row.holding === 'over'
+                                        row.onHand === '0.000' ||
+                                        row.coveredByOrders ||
+                                        !needsOrder(row) ||
+                                        (needsOrder(row) && row.holding)
                                     "
-                                    class="inline-flex rounded-full bg-warning-wash px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-warning"
-                                    data-testid="holding-over"
-                                    >Holds {{ row.holdingDaysAfterOrder }} days
-                                    (over {{ suggestions.holdingDays }})</span
                                 >
-                                <span
-                                    v-else-if="
-                                        needsOrder(row) &&
-                                        row.holding === 'unused'
-                                    "
-                                    class="inline-flex rounded-full bg-warning-wash px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-warning"
-                                    data-testid="holding-unused"
-                                    >No use in 90 days</span
-                                >
-                                <span
-                                    v-if="row.onHand === '0.000'"
-                                    class="inline-flex items-center rounded-full bg-destructive/10 px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-destructive"
-                                    data-testid="out-of-stock"
-                                    >Out of stock</span
-                                >
-                                <span
-                                    v-else-if="row.coveredByOrders"
-                                    class="inline-flex rounded-full bg-info-wash px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-info"
-                                    >Covered by orders</span
-                                >
-                                <span
-                                    v-else-if="
-                                        row.suggestedQuantity === '0.000'
-                                    "
-                                    class="inline-flex rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-muted-foreground"
-                                    >{{ atLevelLabel }}</span
-                                >
-                                <span
-                                    v-else
-                                    class="inline-flex rounded-full bg-warning-wash px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-warning"
-                                    >To order</span
-                                >
-                            </div>
-                            <button
-                                type="button"
-                                class="flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:size-8"
-                                :aria-expanded="openRows[row.key] === true"
-                                :aria-label="`${openRows[row.key] ? 'Hide' : 'Show'} details for ${row.skuCode} at ${row.location}`"
-                                @click.stop="toggleRow(row.key)"
-                            >
-                                <ChevronDown
-                                    class="size-4 text-muted-foreground transition-transform"
-                                    :class="
-                                        openRows[row.key] ? 'rotate-180' : ''
-                                    "
-                                    aria-hidden="true"
-                                />
-                            </button>
-                        </div>
-                        <SlideToggle>
-                            <dl
-                                v-show="openRows[row.key]"
-                                class="grid gap-x-4 gap-y-2 px-3.5 pb-3.5 text-[12.5px] min-[480px]:grid-cols-2 lg:grid-cols-4"
-                                :class="canTick ? 'lg:pl-14' : 'pl-1'"
-                            >
-                                <div>
-                                    <dt class="text-muted-foreground">
-                                        On hand (usable)
-                                    </dt>
-                                    <dd class="tabular-nums">
-                                        {{
-                                            quantity(row.onHand, row.stockUnit)
-                                        }}
-                                    </dd>
-                                </div>
-                                <div>
-                                    <dt class="text-muted-foreground">
-                                        Reorder level
-                                    </dt>
-                                    <dd class="tabular-nums">
-                                        {{
-                                            quantity(
-                                                row.reorderLevel,
-                                                row.stockUnit,
-                                            )
-                                        }}
-                                    </dd>
-                                </div>
-                                <div>
-                                    <dt class="text-muted-foreground">
-                                        Maximum
-                                    </dt>
-                                    <dd
-                                        v-if="row.maxLevel !== null"
-                                        class="tabular-nums"
+                                    <span
+                                        v-if="row.onHand === '0.000'"
+                                        class="inline-flex rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-destructive"
+                                        data-testid="out-of-stock"
+                                        >Out of stock</span
                                     >
-                                        {{
-                                            quantity(
-                                                row.maxLevel,
-                                                row.stockUnit,
-                                            )
-                                        }}
-                                    </dd>
-                                    <dd v-else class="text-muted-foreground">
-                                        Not set
-                                    </dd>
-                                </div>
-                                <div>
-                                    <dt class="text-muted-foreground">
-                                        On order
-                                    </dt>
-                                    <dd class="tabular-nums">
-                                        {{
-                                            quantity(row.onOrder, row.stockUnit)
-                                        }}
-                                    </dd>
-                                </div>
-                                <div>
-                                    <dt class="text-muted-foreground">
-                                        Incoming transfers
-                                    </dt>
-                                    <dd class="tabular-nums">
-                                        {{
-                                            quantity(
-                                                row.incoming,
-                                                row.stockUnit,
-                                            )
-                                        }}
-                                    </dd>
-                                </div>
-                                <div>
-                                    <dt class="text-muted-foreground">
-                                        Average use a day ({{
-                                            suggestions.lookBackDays
-                                        }}
-                                        days)
-                                    </dt>
-                                    <dd class="tabular-nums">
-                                        {{
-                                            quantity(
-                                                row.averageDailyUse,
-                                                row.stockUnit,
-                                            )
-                                        }}
-                                    </dd>
-                                </div>
-                                <div data-testid="reorder-sold">
-                                    <dt class="text-muted-foreground">
-                                        Sold (dispensed)
-                                    </dt>
-                                    <dd
-                                        v-if="row.sold30 === null"
-                                        class="text-muted-foreground"
+                                    <span
+                                        v-if="row.coveredByOrders"
+                                        class="inline-flex rounded-full bg-info-wash px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-info"
+                                        >Covered by orders</span
                                     >
-                                        None in the last 30 days
-                                    </dd>
-                                    <dd v-else class="tabular-nums">
-                                        <!-- Daniel's review: days spelled out; stacked below 640 px so a figure never wraps. -->
-                                        <ul
-                                            class="sm:hidden"
-                                            data-testid="reorder-sold-lines"
-                                        >
-                                            <li
-                                                v-for="days in soldWindows"
-                                                :key="days"
-                                                class="flex gap-3"
-                                            >
-                                                <span
-                                                    class="w-16 text-muted-foreground"
-                                                    >{{ days }} days</span
-                                                ><span
-                                                    >{{ soldText(row, days) }}
-                                                    {{ row.stockUnit }}</span
-                                                >
-                                            </li>
-                                        </ul>
-                                        <span class="hidden sm:inline"
-                                            ><template
-                                                v-for="(
-                                                    days, index
-                                                ) in soldWindows"
-                                                :key="days"
-                                                ><template v-if="index > 0">
-                                                    · </template
-                                                >{{ days }} days:
-                                                {{
-                                                    soldText(row, days)
-                                                }}</template
-                                            >
-                                            {{ row.stockUnit }}</span
-                                        >
-                                    </dd>
-                                </div>
+                                    <span
+                                        v-else-if="!needsOrder(row)"
+                                        class="inline-flex rounded-full bg-muted px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-muted-foreground"
+                                        >{{ atLevelLabel }}</span
+                                    >
+                                    <span
+                                        v-if="
+                                            needsOrder(row) &&
+                                            row.holding === 'over'
+                                        "
+                                        class="inline-flex rounded-full bg-warning-wash px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-warning"
+                                        data-testid="holding-over"
+                                        >Holds {{ row.holdingDaysAfterOrder }}
+                                        days (over
+                                        {{ suggestions.holdingDays }})</span
+                                    >
+                                    <span
+                                        v-else-if="
+                                            needsOrder(row) &&
+                                            row.holding === 'unused'
+                                        "
+                                        class="inline-flex rounded-full bg-warning-wash px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-warning"
+                                        data-testid="holding-unused"
+                                        >No use in 90 days</span
+                                    >
+                                </span>
+                            </td>
+                            <td class="px-2 py-2">
                                 <template v-if="row.supplier">
-                                    <div>
-                                        <dt class="text-muted-foreground">
-                                            Preferred supplier
-                                        </dt>
-                                        <dd class="break-words">
-                                            {{ row.supplier.name }}
-                                        </dd>
-                                    </div>
-                                    <div>
-                                        <dt class="text-muted-foreground">
-                                            Lead time and pack
-                                        </dt>
-                                        <dd>
-                                            {{ row.supplier.leadTimeDays }}
-                                            {{
-                                                row.supplier.leadTimeDays === 1
-                                                    ? 'day'
-                                                    : 'days'
-                                            }}
-                                            ·
-                                            {{
-                                                packLabel(
-                                                    row.supplier
-                                                        .packDescription,
-                                                    row.supplier.packQuantity,
-                                                    row.stockUnit,
-                                                )
-                                            }}
-                                        </dd>
-                                    </div>
-                                </template>
-                                <div
-                                    v-if="
-                                        suggestions.canSeeCost &&
-                                        row.supplier &&
-                                        row.suggestedPacks !== null
-                                    "
-                                >
-                                    <dt class="text-muted-foreground">
-                                        Estimated cost (supplier price list)
-                                    </dt>
-                                    <dd class="tabular-nums">
+                                    {{ row.supplier.name }}
+                                    <span
+                                        class="block text-xs text-muted-foreground"
+                                        >{{ row.supplier.leadTimeDays }}
                                         {{
-                                            row.estimateSen === null ||
-                                            row.estimateSen === undefined
-                                                ? 'No price recorded'
-                                                : `RM ${formatRinggit(row.estimateSen)}`
+                                            row.supplier.leadTimeDays === 1
+                                                ? 'day'
+                                                : 'days'
                                         }}
-                                    </dd>
-                                </div>
-                            </dl>
-                        </SlideToggle>
-                        <SlideToggle>
-                            <p
-                                v-if="!row.supplier"
-                                v-show="openRows[row.key]"
-                                class="px-3.5 pb-3.5 text-[12.5px] text-warning"
-                                :class="canTick ? 'lg:pl-14' : 'pl-1'"
+                                        ·
+                                        {{
+                                            packLabel(
+                                                row.supplier.packDescription,
+                                                row.supplier.packQuantity,
+                                                row.stockUnit,
+                                            )
+                                        }}</span
+                                    >
+                                </template>
+                                <span v-else class="text-xs text-warning"
+                                    >No preferred supplier:
+                                    <a
+                                        href="/inventory/supplier-terms"
+                                        class="text-link underline underline-offset-4"
+                                        >set one</a
+                                    ></span
+                                >
+                            </td>
+                            <td class="px-2 py-2 text-right tabular-nums">
+                                {{
+                                    quantity(row.averageDailyUse, row.stockUnit)
+                                }}
+                            </td>
+                            <td class="px-2 py-2 text-right tabular-nums">
+                                {{ quantity(row.onHand, row.stockUnit) }}
+                            </td>
+                            <td class="px-2 py-2 text-right tabular-nums">
+                                {{
+                                    row.onOrder === '0.000'
+                                        ? '—'
+                                        : quantity(row.onOrder, row.stockUnit)
+                                }}
+                            </td>
+                            <td class="px-2 py-2 text-right">
+                                <input
+                                    type="number"
+                                    min="0"
+                                    step="1"
+                                    inputmode="numeric"
+                                    class="h-11 w-[76px] rounded-[10px] border border-input bg-background px-2.5 text-right tabular-nums focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:h-[34px]"
+                                    :value="packsOf(row)"
+                                    :aria-label="`Quantity to order of ${row.skuCode} at ${row.location}`"
+                                    @input="
+                                        setPacks(
+                                            row,
+                                            ($event.target as HTMLInputElement)
+                                                .value,
+                                        )
+                                    "
+                                />
+                                <span
+                                    class="block text-xs text-muted-foreground tabular-nums"
+                                    >{{ unitsLine(row) }}</span
+                                >
+                            </td>
+                            <td
+                                v-if="suggestions.canSeeCost"
+                                class="px-2 py-2 text-right whitespace-nowrap tabular-nums"
+                                :class="
+                                    amountSen(row) === null
+                                        ? 'text-muted-foreground'
+                                        : ''
+                                "
                             >
-                                No preferred supplier: set one in
-                                <a
-                                    href="/inventory/supplier-terms"
-                                    class="text-link underline underline-offset-4"
-                                    >Supplier price list</a
-                                >. The suggestion is in whole stock units with
-                                no lead time.
-                            </p>
-                        </SlideToggle>
-                    </li>
-                </ul>
-            </template>
+                                {{ amountText(row) }}
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
             <CompactPagination
                 v-if="suggestions.lastPage > 1"
                 :current-page="suggestions.page"
@@ -788,6 +681,59 @@ const otherWays = computed(() =>
                 :total="suggestions.total"
                 @change="(page) => visit(page)"
             />
+
+            <p
+                v-if="orderRows.length && !oneLocation"
+                role="alert"
+                class="rounded-xl bg-warning-wash px-3 py-2.5 text-[12.5px] text-warning"
+            >
+                A request is for one location. Set the other locations' Order to
+                0, or search one location.
+            </p>
+            <div
+                class="flex flex-wrap items-center justify-end gap-2.5"
+                data-testid="reorder-request-these"
+            >
+                <span class="text-xs text-muted-foreground">
+                    <template v-if="!orderRows.length"
+                        >Nothing to order: every Order box is 0.</template
+                    >
+                    <template v-else-if="oneLocation"
+                        >{{ orderRows.length }}
+                        {{ orderRows.length === 1 ? 'line' : 'lines' }} for
+                        {{ orderRows[0].location }}. The form opens filled in;
+                        nothing is sent until you send it.</template
+                    >
+                </span>
+                <Button
+                    v-for="way in otherWays"
+                    :key="way.key"
+                    type="button"
+                    variant="outline"
+                    class="min-h-11 rounded-full px-4 lg:min-h-9"
+                    :disabled="!canHandOver()"
+                    :data-testid="`reorder-to-${way.key}`"
+                    @click="handOver(way.url)"
+                    >{{ way.label }}</Button
+                >
+                <Button
+                    v-if="suggestions.canRequest && !suggestions.canOrder"
+                    type="button"
+                    class="min-h-11 rounded-full px-5 lg:min-h-9"
+                    :disabled="!canHandOver()"
+                    @click="requestThese"
+                    >Request these</Button
+                >
+                <Button
+                    v-if="suggestions.canOrder"
+                    type="button"
+                    class="min-h-11 rounded-full px-5 font-semibold lg:min-h-9"
+                    :disabled="!canHandOver()"
+                    data-testid="reorder-to-order"
+                    @click="handOver('/inventory/purchase-orders')"
+                    >Create draft PO</Button
+                >
+            </div>
         </section>
     </main>
 </template>

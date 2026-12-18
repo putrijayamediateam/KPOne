@@ -415,7 +415,10 @@ export function inventoryTabGroups(
     area: InventoryArea,
     permissions: readonly string[],
 ): InventoryTabGroup[] {
-    const staff = !permissions.includes(WAREHOUSE);
+    // Prototype: branch staff see "Incoming"; the Central store team and those who see every branch see "Central store".
+    const staff =
+        !permissions.includes(WAREHOUSE) &&
+        !permissions.includes('inventory.stock.all_branches.view.organisation');
 
     return AREAS[area].groups
         .map((group) => {
