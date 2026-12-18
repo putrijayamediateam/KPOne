@@ -70,19 +70,19 @@ class InboxPrepareTest extends VisitTestCase
         $this->get(route('agents.inbox'))->assertInertia(fn (Assert $page) => $page->where('proposals.0.prepare', null)->where('proposals.0.prepared', null));
     }
 
-    public function test_a_restock_offers_the_purchase_request_and_an_expiry_warning_offers_nothing(): void
+    public function test_a_restock_offers_the_store_request_and_an_expiry_warning_offers_nothing(): void
     {
         config(['agents.prepare_enabled' => true]);
         $this->restock();
         $this->expiry();
-        $this->preparer->warningText = 'An open purchase request or purchase order already includes this item for this location.';
+        $this->preparer->warningText = 'An open store request already includes this item for this location.';
         $this->selectBranch($this->actor('ca_supervisor'));
 
         $this->get(route('agents.inbox'))->assertInertia(fn (Assert $page) => $page
             ->where('proposals.0.type', 'inventory.expiry_warning')->where('proposals.0.prepare', null)
             ->where('proposals.1.prepare', [
-                'canPrepare' => true, 'cannotPrepareReason' => null, 'actionLabel' => 'Approve and create the purchase request', 'recordLabel' => 'purchase request',
-                'warning' => 'An open purchase request or purchase order already includes this item for this location.', 'edits' => null,
+                'canPrepare' => true, 'cannotPrepareReason' => null, 'actionLabel' => 'Approve and create the store request', 'recordLabel' => 'store request',
+                'warning' => 'An open store request already includes this item for this location.', 'edits' => null,
             ]));
     }
 

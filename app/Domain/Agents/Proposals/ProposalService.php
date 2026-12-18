@@ -129,8 +129,9 @@ final class ProposalService
         return [
             'canPrepare' => $reason === null,
             'cannotPrepareReason' => $reason,
-            'actionLabel' => $transfer ? 'Approve and create the stock request' : 'Approve and create the purchase request',
-            'recordLabel' => $transfer ? 'stock request' : 'purchase request',
+            // A restock now prepares a store request from the Central store (owner, 17 Dec 2026: branches never buy).
+            'actionLabel' => $transfer ? 'Approve and create the stock request' : 'Approve and create the store request',
+            'recordLabel' => $transfer ? 'stock request' : 'store request',
             'warning' => $reason === null && $preparer instanceof WarnsBeforePreparing ? $preparer->warning($actor, $proposal) : null,
         ];
     }
