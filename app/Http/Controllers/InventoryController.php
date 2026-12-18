@@ -8,6 +8,7 @@ use App\Domain\Organisation\Inventory\Models\InventorySku;
 use App\Domain\Organisation\Inventory\Services\CentralStoreService;
 use App\Domain\Organisation\Inventory\Services\DifferenceReportService;
 use App\Domain\Organisation\Inventory\Services\HandCostPageService;
+use App\Domain\Organisation\Inventory\Services\InventoryControlService;
 use App\Domain\Organisation\Inventory\Services\InventoryDirectoryService;
 use App\Domain\Organisation\Inventory\Services\InventoryOperationsDirectoryService;
 use App\Domain\Organisation\Inventory\Services\InventoryPickerService;
@@ -219,9 +220,13 @@ class InventoryController extends Controller
             'waiting' => InventoryOperationsDirectoryService::waitingForActor($operationDirectory),
             'can' => [
                 'recordUsage' => $operationDirectory['permissions']['recordUsage'],
-                'writeOff' => $operationDirectory['permissions']['writeOff'],
+                // Slice 6: the Store Admin writes off Central store stock (the write-off page lists only what they may adjust).
+                'writeOff' => $operationDirectory['permissions']['writeOff'] || $actor->can(InventoryControlService::CENTRAL_ADJUST_PERMISSION),
                 'count' => $operationDirectory['permissions']['count'],
                 'report' => $actor->can(DifferenceReportService::PERMISSION),
+                // Prototype Stock adjustment (owner, 18 Dec 2026): Stock in from a store request, and Transfer.
+                'receive' => $operationDirectory['permissions']['receiveTransfers'],
+                'transfer' => $operationDirectory['permissions']['createRequests'] || $operationDirectory['permissions']['dispatchTransfers'],
             ],
         ]);
     }
