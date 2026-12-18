@@ -86,7 +86,7 @@ test('Update stock is a Stock page; the Central store tab holds the transfers an
             hubs.indexOf("key: 'stock',"),
             hubs.indexOf("key: 'purchasing',"),
         ),
-        /label: 'Update stock',\s+href: '\/inventory\/update-stock'/,
+        /label: 'Stock adjustment',\s+href: '\/inventory\/update-stock'/,
     );
     const purchasing = hubs.slice(
         hubs.indexOf("key: 'purchasing',"),

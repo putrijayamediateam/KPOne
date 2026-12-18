@@ -27,7 +27,7 @@ onMounted(() => {
     <BackLink
         v-if="show"
         href="/inventory/update-stock"
-        label="Update stock"
+        label="Stock adjustment"
         plain
         data-testid="back-to-update-stock"
     />

@@ -88,7 +88,7 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
                     },
                     {
                         key: 'update',
-                        label: 'Update stock',
+                        label: 'Stock adjustment',
                         href: '/inventory/update-stock',
                         anyOf: VIEW,
                         legacy: ['movement.update'],
