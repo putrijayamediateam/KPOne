@@ -247,6 +247,7 @@ final class PermissionCatalogue
             'inventory.transfers.receive.branch',
             'inventory.stocktake.branch',
             'inventory.adjust.branch',
+            'inventory.central_adjust.organisation',
             'inventory.reorder.manage.branch',
             'inventory.warehouse.organisation',
             'consultations.complete.own',
@@ -489,6 +490,8 @@ final class PermissionCatalogue
                 'inventory.supplier_returns.request.branch',
                 'inventory.reorder.manage.branch',
                 'inventory.batch_holds.place.branch',
+                // Slice 6 (owner, 17 Dec 2026): stock adjustment at the Central store only; another person approves.
+                'inventory.central_adjust.organisation',
             ],
             'business_development' => $organisation,
             'marketing' => $organisation,

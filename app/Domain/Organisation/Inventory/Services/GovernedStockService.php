@@ -11,6 +11,7 @@ use App\Domain\Organisation\Inventory\Models\InventorySku;
 use App\Domain\Organisation\Inventory\Models\StockMovement;
 use App\Domain\Organisation\Models\Branch;
 use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -56,7 +57,9 @@ final class GovernedStockService
         $hash = $this->fingerprint([$kind, $data]);
 
         return DB::transaction(function () use ($actor, $authority, $branch, $kind, $data, $hash): int {
-            $actor = $authority->lockForBranch($actor, $branch, $kind === 'count' ? InventoryControlService::STOCKTAKE_PERMISSION : InventoryControlService::ADJUST_PERMISSION);
+            // Slice 6: a holder of the Central store permission alone proposes on Central store stock only (checked below).
+            $centralOnly = $kind !== 'count' && ! $actor->can(InventoryControlService::ADJUST_PERMISSION) && $actor->can(InventoryControlService::CENTRAL_ADJUST_PERMISSION);
+            $actor = $authority->lockForBranch($actor, $branch, $kind === 'count' ? InventoryControlService::STOCKTAKE_PERMISSION : ($centralOnly ? InventoryControlService::CENTRAL_ADJUST_PERMISSION : InventoryControlService::ADJUST_PERMISSION));
             $retry = $this->retry($actor, $data['retry_key'], $hash);
             if ($retry !== null) {
                 return $retry;
@@ -67,7 +70,10 @@ final class GovernedStockService
                 $original = DB::table('inventory_governed_cases')->where('organisation_id', $actor->organisation_id)->where('branch_id', $branch->id)->where('id', $data['reverses_case_id'])->lockForUpdate()->first();
                 abort_unless($original !== null && $original->kind !== 'reversal', 404);
             }
-            [$sku, $batch, $location, $balance] = $this->lockSource($actor, $branch, (int) $data['balance_id']);
+            [$sku, $batch, $location, $balance] = $this->lockSource($actor, $branch, (int) $data['balance_id'], self::mayUseCentral($actor));
+            if ($centralOnly && $location->branch_id !== null) {
+                throw new AuthorizationException('You may adjust Central store stock only.');
+            }
             if ($balance->lock_version !== (int) $data['balance_version']) {
                 $this->refuse('balance_version', 'Stock changed. Reload before taking a new snapshot.');
             }
@@ -135,7 +141,8 @@ final class GovernedStockService
 
                 return $caseId;
             }
-            [$sku, $batch, $location, $balance] = $this->lockSource($actor, $branch, $case->balance_id);
+            // A Central store case was authorised when it was proposed and is filed under this branch (slice 6).
+            [$sku, $batch, $location, $balance] = $this->lockSource($actor, $branch, $case->balance_id, true);
             if ($sku->stock_unit !== $case->base_unit || $balance->lock_version !== $case->expected_balance_version || $balance->quantity !== $case->expected_quantity) {
                 $this->refuse('snapshot', 'Stock changed after the snapshot. Take a new snapshot; no adjustment was posted.');
             }
@@ -232,15 +239,24 @@ final class GovernedStockService
         return $id;
     }
 
-    /** @return array{InventorySku,InventoryBatch,InventoryLocation,stdClass} */
-    private function lockSource(User $actor, Branch $branch, int $balanceId): array
+    /** Slice 6 (owner, 17 Dec 2026): who may count or adjust Central store stock (locations with no branch). */
+    public static function mayUseCentral(User $actor): bool
     {
-        $candidate = DB::table('inventory_stock_balances as b')->join('inventory_locations as l', 'l.id', '=', 'b.inventory_location_id')->where('b.id', $balanceId)->where('b.organisation_id', $actor->organisation_id)->where('l.organisation_id', $actor->organisation_id)->where('l.branch_id', $branch->id)->first(['b.*']);
+        return $actor->can(InventoryControlService::WAREHOUSE_PERMISSION) || $actor->can(InventoryControlService::CENTRAL_ADJUST_PERMISSION);
+    }
+
+    /**
+     * @return array{InventorySku,InventoryBatch,InventoryLocation,stdClass}
+     */
+    private function lockSource(User $actor, Branch $branch, int $balanceId, bool $central = false): array
+    {
+        $at = fn ($q, string $column) => $q->where(fn ($w) => $w->where($column, $branch->id)->when($central, fn ($c) => $c->orWhereNull($column)));
+        $candidate = DB::table('inventory_stock_balances as b')->join('inventory_locations as l', 'l.id', '=', 'b.inventory_location_id')->where('b.id', $balanceId)->where('b.organisation_id', $actor->organisation_id)->where('l.organisation_id', $actor->organisation_id)->tap(fn ($q) => $at($q, 'l.branch_id'))->first(['b.*']);
         abort_unless($candidate !== null, 404);
         $sku = InventorySku::query()->whereKey($candidate->inventory_sku_id)->where('organisation_id', $actor->organisation_id)->where('is_active', true)->lockForUpdate()->firstOrFail();
         $batch = InventoryBatch::query()->whereKey($candidate->inventory_batch_id)->where('organisation_id', $actor->organisation_id)->where('inventory_sku_id', $sku->id)->lockForUpdate()->firstOrFail();
         $balance = DB::table('inventory_stock_balances')->where('id', $balanceId)->lockForUpdate()->sole();
-        $location = InventoryLocation::query()->whereKey($candidate->inventory_location_id)->where('organisation_id', $actor->organisation_id)->where('branch_id', $branch->id)->where('is_active', true)->firstOrFail();
+        $location = InventoryLocation::query()->whereKey($candidate->inventory_location_id)->where('organisation_id', $actor->organisation_id)->tap(fn ($q) => $at($q, 'branch_id'))->where('is_active', true)->firstOrFail();
 
         return [$sku, $batch, $location, $balance];
     }
@@ -313,7 +329,7 @@ final class GovernedStockService
             ->where('c.organisation_id', $actor->organisation_id)->where('c.branch_id', $branch->id)->where(fn ($q) => $mode === 'count' ? $q->where('c.kind', 'count') : $q->whereIn('c.kind', ['writeoff', 'reversal']))
             ->when(filled($data['state'] ?? null), fn ($q) => $q->where('a.state', $data['state']));
         $this->search($query, $data['q'] ?? '');
-        $p = $query->orderByDesc('c.id')->paginate(25, ['c.*', 'current.lock_version as current_balance_version', 'a.state', 'a.lock_version', 'a.quantity as last_quantity', 's.sku_code', 'i.generic_name as item', 'c.base_unit as stock_unit', 'b.batch_number', 'l.name as location'], 'page', (int) ($data['page'] ?? 1));
+        $p = $query->orderByDesc('c.id')->paginate(25, ['c.*', 'current.lock_version as current_balance_version', 'a.state', 'a.lock_version', 'a.quantity as last_quantity', 's.sku_code', 'i.generic_name as item', 'c.base_unit as stock_unit', 'b.batch_number', 'l.name as location', 'l.branch_id as location_branch_id'], 'page', (int) ($data['page'] ?? 1));
         $histories = DB::table('inventory_governed_actions')->whereIn('case_id', $p->pluck('id'))->orderBy('lock_version')->get(['id', 'case_id', 'action', 'state', 'actor_user_id', 'quantity', 'lock_version', 'movement_id', 'created_at'])->groupBy('case_id');
         $originalIds = $p->pluck('reverses_case_id')->filter()->all();
         $involved = DB::table('inventory_governed_actions')->whereIn('case_id', $originalIds)->whereIn('action', ['created', 'counted', 'recounted'])->get(['case_id', 'actor_user_id'])->groupBy('case_id');
@@ -366,16 +382,20 @@ final class GovernedStockService
             ];
             $rows[] = [...$values, 'people' => $people, 'returned' => $returned,
                 'canReturn' => $mayDecide && ! in_array($actor->id, $excluded, true),
-                'decideHint' => $mayDecide && in_array($actor->id, $excluded, true) ? ($counted ? 'You counted this case, so someone else decides.' : 'You proposed or reported this case, so someone else decides.') : null, 'blind' => $row->kind === 'count' && in_array($row->state, ['awaiting_count', 'awaiting_recount'], true), 'history' => $historyRows, 'reports' => $reportRows, 'canCount' => $actor->can(InventoryControlService::STOCKTAKE_PERMISSION) && in_array($row->state, ['awaiting_count', 'awaiting_recount'], true) && ($row->state !== 'awaiting_recount' || $history->firstWhere('action', 'counted')?->actor_user_id !== $actor->id) && ! in_array($actor->id, $reporters, true), 'canApprove' => $actor->can(self::APPROVE) && $row->state === 'awaiting_approval' && ! in_array($actor->id, $excluded, true), 'canReverse' => $actor->can(InventoryControlService::ADJUST_PERMISSION) && $row->state === 'posted' && $row->kind !== 'reversal' && ! in_array($row->id, $reversed, true)];
+                'decideHint' => $mayDecide && in_array($actor->id, $excluded, true) ? ($counted ? 'You counted this case, so someone else decides.' : 'You proposed or reported this case, so someone else decides.') : null, 'blind' => $row->kind === 'count' && in_array($row->state, ['awaiting_count', 'awaiting_recount'], true), 'history' => $historyRows, 'reports' => $reportRows, 'canCount' => $actor->can(InventoryControlService::STOCKTAKE_PERMISSION) && in_array($row->state, ['awaiting_count', 'awaiting_recount'], true) && ($row->state !== 'awaiting_recount' || $history->firstWhere('action', 'counted')?->actor_user_id !== $actor->id) && ! in_array($actor->id, $reporters, true), 'canApprove' => $actor->can(self::APPROVE) && $row->state === 'awaiting_approval' && ! in_array($actor->id, $excluded, true), 'canReverse' => ($actor->can(InventoryControlService::ADJUST_PERMISSION) || ($row->location_branch_id === null && $actor->can(InventoryControlService::CENTRAL_ADJUST_PERMISSION))) && $row->state === 'posted' && $row->kind !== 'reversal' && ! in_array($row->id, $reversed, true)];
         }
+        $centralRows = self::mayUseCentral($actor) && ($mode === 'count' ? $actor->can(InventoryControlService::STOCKTAKE_PERMISSION) : ($actor->can(InventoryControlService::ADJUST_PERMISSION) || $actor->can(InventoryControlService::CENTRAL_ADJUST_PERMISSION)));
+        $branchRows = ! $centralRows || $mode === 'count' || $actor->can(InventoryControlService::ADJUST_PERMISSION);
         $targets = DB::table('inventory_stock_balances as r')->join('inventory_locations as l', 'l.id', '=', 'r.inventory_location_id')->join('inventory_skus as s', 's.id', '=', 'r.inventory_sku_id')->join('inventory_items as i', 'i.id', '=', 's.inventory_item_id')->join('inventory_batches as b', 'b.id', '=', 'r.inventory_batch_id')
-            ->where('r.organisation_id', $actor->organisation_id)->where('l.branch_id', $branch->id)->where('l.is_active', true)->where('s.is_active', true)->where('i.is_active', true);
+            ->where('r.organisation_id', $actor->organisation_id)->where('l.is_active', true)->where('s.is_active', true)->where('i.is_active', true)
+            // Slice 6: Central store stock for those who may count or adjust it; a Central-store-only adjuster sees only it.
+            ->where(fn ($q) => $q->when($branchRows, fn ($w) => $w->where('l.branch_id', $branch->id))->when($centralRows, fn ($w) => $w->orWhereNull('l.branch_id')));
         $this->search($targets, $data['q'] ?? '');
         // STK-23: in count mode the list to count from carries no on-hand quantity (blind counts). Each row and case
         // also names its item (read only), so the sheets can say "40 tablets of Paracetamol".
         $t = $targets->orderBy('s.sku_code')->orderBy('b.expiry_date')->orderBy('r.id')->paginate(25, [...($mode === 'count' ? [] : ['r.quantity']), 'r.id', 'r.lock_version', 's.sku_code', 'i.generic_name as item', 's.stock_unit', 'b.batch_number', 'b.expiry_date', 'l.name as location'], 'targets_page', (int) ($data['targets_page'] ?? 1));
 
-        return ['branchId' => $branch->id, 'branchName' => $branch->name, 'mode' => $mode, 'q' => $data['q'] ?? '', 'state' => $data['state'] ?? '', 'legacyLimit' => self::LEGACY_LIMIT, 'canPropose' => $actor->can($mode === 'count' ? InventoryControlService::STOCKTAKE_PERMISSION : InventoryControlService::ADJUST_PERMISSION), 'cases' => ['rows' => $rows, 'total' => $p->total(), 'page' => $p->currentPage(), 'lastPage' => $p->lastPage()], 'targets' => ['rows' => $t->items(), 'total' => $t->total(), 'page' => $t->currentPage(), 'lastPage' => $t->lastPage()]];
+        return ['branchId' => $branch->id, 'branchName' => $branch->name, 'mode' => $mode, 'q' => $data['q'] ?? '', 'state' => $data['state'] ?? '', 'legacyLimit' => self::LEGACY_LIMIT, 'canPropose' => $mode === 'count' ? $actor->can(InventoryControlService::STOCKTAKE_PERMISSION) : ($actor->can(InventoryControlService::ADJUST_PERMISSION) || $actor->can(InventoryControlService::CENTRAL_ADJUST_PERMISSION)), 'cases' => ['rows' => $rows, 'total' => $p->total(), 'page' => $p->currentPage(), 'lastPage' => $p->lastPage()], 'targets' => ['rows' => $t->items(), 'total' => $t->total(), 'page' => $t->currentPage(), 'lastPage' => $t->lastPage()]];
     }
 
     private function search(Builder $query, string $text): void

@@ -22,6 +22,9 @@ final class InventoryControlService
 
     public const ADJUST_PERMISSION = 'inventory.adjust.branch';
 
+    /** Slice 6 (owner, 17 Dec 2026): a governed write-off or reversal on Central store stock only (Store Admin). */
+    public const CENTRAL_ADJUST_PERMISSION = 'inventory.central_adjust.organisation';
+
     public const REORDER_PERMISSION = 'inventory.reorder.manage.branch';
 
     public const WAREHOUSE_PERMISSION = 'inventory.warehouse.organisation';
