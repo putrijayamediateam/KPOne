@@ -93,9 +93,9 @@ class VerifiedReceivingTest extends VisitTestCase
             $this->selectBranch($actor);
             try {
                 app(ProcurementService::class)->receive($actor, $f['order'], $f['payload']);
-                $this->assertContains($role, ['ca_supervisor', 'store_admin']);
+                $this->assertContains($role, ['store_admin']);
             } catch (AuthorizationException) {
-                $this->assertNotContains($role, ['ca_supervisor', 'store_admin']);
+                $this->assertNotContains($role, ['store_admin']);
             }
             $f = $this->fixture();
             $p = $this->rich($f, [$this->lot('2.000', 'quarantined', 'damaged')], '2.000');
@@ -176,6 +176,9 @@ class VerifiedReceivingTest extends VisitTestCase
         $this->invalid(fn () => $service->request($f['receiver'], $f['order'], [...$p, 'delivery_reference' => 'SYN-CONFLICT']), 'retry_key');
         $r = DB::table('inventory_receiving_reviews')->find($id);
         $command = ['expected_branch_id' => $this->branch->id, 'lock_version' => 1, 'retry_key' => (string) Str::uuid()];
+        // The receiver is now a Store Admin (inventory permission review, 17 Dec 2026), who holds no approval; give it
+        // directly so the self-approval rule itself is what refuses.
+        $f['receiver']->givePermissionTo(ReceivingReviewService::APPROVE);
         try {
             $service->approve($f['receiver'], $r->public_id, $command);
             $this->fail('Self approval');
@@ -361,7 +364,7 @@ class VerifiedReceivingTest extends VisitTestCase
         $foreign->forceFill(['code' => 'SYN-OTHER-'.Str::random(5), 'name' => 'Synthetic foreign organisation'])->save();
         $branch = $this->branch->replicate();
         $branch->forceFill(['organisation_id' => $foreign->id, 'code' => 'SYN-OTHER', 'name' => 'Synthetic foreign branch'])->save();
-        $actor = $this->actor('ca_supervisor', $branch);
+        $actor = $this->actor('store_admin', $branch);
         $this->selectBranch($actor, $branch);
         try {
             app(ProcurementService::class)->receive($actor, $f['order'], [...$f['payload'], 'expected_branch_id' => $branch->id]);
@@ -474,7 +477,7 @@ class VerifiedReceivingTest extends VisitTestCase
     {
         $f = $this->fixture();
         $this->selectBranch($f['receiver']);
-        $f['receiver']->removeRole('ca_supervisor');
+        $f['receiver']->removeRole('store_admin');
         try {
             app(ProcurementService::class)->receive($f['receiver'], $f['order'], $f['payload']);
             $this->fail('Revoked receiving');

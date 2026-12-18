@@ -27,8 +27,10 @@ class InventoryMovementService
         $branch = $this->authority->activeBranch($actor, $attributes);
 
         return DB::transaction(function () use ($actor, $attributes, $branch): StockMovement {
-            // The permission alone decides (owner, 15 Dec 2026: the Director records opening stock as well).
-            $lockedActor = $this->authority->lock($actor, $branch, 'inventory.opening_balance.branch');
+            $lockedActor = $this->authority->lockAssigned($actor, $branch, OpeningImportService::PERMISSION);
+            if (! $lockedActor->hasAnyRole(OpeningImportService::ROLES)) {
+                throw new AuthorizationException('Opening Balance requires CA Supervisor or Director authority.');
+            }
             [$location, $sku, $batch] = $this->lockReferences($lockedActor, $attributes['location_public_id'], $attributes['sku_public_id'], $attributes['batch_public_id']);
             abort_unless($location->branch_id === $branch->id, 404);
             $openingBalanceExists = StockMovement::query()

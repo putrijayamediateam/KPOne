@@ -28,13 +28,27 @@ class DispensaryAuthorityService
 
     public function lock(User $actor, Branch $branch, string $permission): User
     {
+        $locked = $this->lockAssigned($actor, $branch, $permission);
+        if (! $locked->hasAnyRole(['ca', 'ca_supervisor', 'medical_assistant'])) {
+            throw new AuthorizationException('You may not access this Dispensary workflow.');
+        }
+
+        return $locked;
+    }
+
+    /**
+     * Like lock(), without the CA role family: the permission and today's branch assignment decide. Used where the owner
+     * gave a permission to another role and the caller checks the roles itself (opening stock for the Director, owner 15 Dec 2026).
+     */
+    public function lockAssigned(User $actor, Branch $branch, string $permission): User
+    {
         $locked = User::query()->whereKey($actor->id)->where('organisation_id', $branch->organisation_id)->lockForUpdate()->firstOrFail();
         $locked->load(['roles.permissions', 'permissions']);
         $profile = StaffProfile::query()->where('user_id', $locked->id)->lockForUpdate()->first();
         $assignments = $profile ? StaffBranchAssignment::query()->where('staff_profile_id', $profile->id)->orderBy('id')->lockForUpdate()->get() : collect();
         $date = now()->setTimezone($branch->timezone)->toDateString();
         $assigned = $assignments->contains(fn (StaffBranchAssignment $a): bool => $a->branch_id === $branch->id && $a->valid_from->toDateString() <= $date && ($a->valid_until === null || $a->valid_until->toDateString() >= $date));
-        if (! $locked->is_active || ! $profile || ! $locked->hasAnyRole(['ca', 'ca_supervisor', 'medical_assistant']) || ! $locked->can($permission) || ! $assigned) {
+        if (! $locked->is_active || ! $profile || ! $locked->can($permission) || ! $assigned) {
             throw new AuthorizationException('You may not access this Dispensary workflow.');
         }
 

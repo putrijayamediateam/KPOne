@@ -216,6 +216,19 @@ final class OpeningImportTest extends VisitTestCase
         $this->assertSame(1, DB::table('inventory_opening_imports')->count());
     }
 
+    public function test_the_director_imports_with_the_permission_alone(): void
+    {
+        // Owner, 15 Dec 2026: the Director records opening stock as well; the import no longer asks for the CA Supervisor role.
+        $director = $this->staff('director');
+        $file = $this->csv([$this->row('DIRECTOR')]);
+        $this->actingAs($director)->get(route('inventory.opening-import'))->assertOk();
+        $json = $this->actingAs($director)->postJson(route('inventory.opening-import.check'), ['expected_branch_id' => $this->branch->id, 'file' => $file])->assertOk()->json();
+        $this->assertSame(0, $json['errors']);
+        $this->actingAs($director)->post(route('inventory.opening-import.store'), ['expected_branch_id' => $this->branch->id, 'idempotency_key' => (string) Str::uuid(), 'file_hash' => $json['hash'], 'file' => $file])
+            ->assertRedirect(route('inventory.opening-import', ['recorded' => 1]));
+        $this->assertSame($director->id, (int) DB::table('inventory_opening_imports')->value('actor_user_id'));
+    }
+
     public function test_one_new_batch_at_two_locations_is_created_once_and_the_existing_batch_is_found_in_any_case(): void
     {
         $store = tap(new InventoryLocation, fn (InventoryLocation $l) => $l->forceFill(['public_id' => (string) Str::uuid(), 'organisation_id' => $this->branch->organisation_id,

@@ -130,7 +130,7 @@ class InventoryOperationsTest extends ClinicalTestCase
     {
         $finance = $this->actor('finance_officer');
         $director = $this->actor('director');
-        $receiver = $this->actor('ca_supervisor');
+        $receiver = $this->actor('store_admin');
         $this->selectBranch($finance);
         $supplier = app(SupplierAdministrationService::class)->create($finance, $this->supplierAttributes('P0'));
         $fixture = $this->inventoryFixture($finance, 'P0');
@@ -189,7 +189,7 @@ class InventoryOperationsTest extends ClinicalTestCase
     {
         $finance = $this->actor('finance_officer');
         $director = $this->actor('director');
-        $receiver = $this->actor('ca_supervisor');
+        $receiver = $this->actor('store_admin');
         $this->selectBranch($finance);
         $supplier = app(SupplierAdministrationService::class)->create($finance, $this->supplierAttributes('RECEIPT-QUANTITY'));
         $fixture = $this->inventoryFixture($finance, 'RECEIPT-QUANTITY');
@@ -255,8 +255,8 @@ class InventoryOperationsTest extends ClinicalTestCase
         Storage::fake(ReceiptPhotoService::DISK);
         $finance = $this->actor('finance_officer');
         $director = $this->actor('director');
-        $receiverA = $this->actor('ca_supervisor');
-        $receiverB = $this->actor('ca_supervisor');
+        $receiverA = $this->actor('store_admin');
+        $receiverB = $this->actor('store_admin');
         $this->selectBranch($finance);
         $supplier = app(SupplierAdministrationService::class)->create($finance, $this->supplierAttributes('RECEIPT-SESSION'));
         $fixture = $this->inventoryFixture($finance, 'RECEIPT-SESSION');
@@ -319,7 +319,7 @@ class InventoryOperationsTest extends ClinicalTestCase
     {
         $finance = $this->actor('finance_officer');
         $director = $this->actor('director');
-        $receiver = $this->actor('ca_supervisor');
+        $receiver = $this->actor('store_admin');
         $this->selectBranch($finance);
         $supplier = app(SupplierAdministrationService::class)->create($finance, $this->supplierAttributes('RECEIPT-REGENERATED'));
         $fixture = $this->inventoryFixture($finance, 'RECEIPT-REGENERATED');
@@ -370,7 +370,7 @@ class InventoryOperationsTest extends ClinicalTestCase
     {
         $finance = $this->actor('finance_officer');
         $director = $this->actor('director');
-        $receiver = $this->actor('ca_supervisor');
+        $receiver = $this->actor('store_admin');
         $this->selectBranch($finance);
         $supplier = app(SupplierAdministrationService::class)->create($finance, $this->supplierAttributes('RECEIPT-KEY'));
         $fixture = $this->inventoryFixture($finance, 'RECEIPT-KEY');
@@ -404,7 +404,7 @@ class InventoryOperationsTest extends ClinicalTestCase
     {
         $finance = $this->actor('finance_officer');
         $director = $this->actor('director');
-        $receiver = $this->actor('ca_supervisor');
+        $receiver = $this->actor('store_admin');
         $this->selectBranch($finance);
         $supplier = app(SupplierAdministrationService::class)->create($finance, $this->supplierAttributes('P0-REJECT'));
         $fixture = $this->inventoryFixture($finance, 'P0-REJECT');
