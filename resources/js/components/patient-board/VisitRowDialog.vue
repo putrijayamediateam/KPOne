@@ -337,9 +337,7 @@ const showMain = computed(
                     class="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2 text-[13px]"
                 >
                     <div class="rounded-xl bg-muted/60 px-2.5 py-2">
-                        <dt class="text-[11px] text-muted-foreground">
-                            Coverage
-                        </dt>
+                        <dt class="text-xs text-muted-foreground">Coverage</dt>
                         <dd class="font-medium">
                             {{ row.coverageLabel }}
                             <template v-if="row.details?.memberReference">
@@ -353,7 +351,7 @@ const showMain = computed(
                         </dd>
                     </div>
                     <div class="rounded-xl bg-muted/60 px-2.5 py-2">
-                        <dt class="text-[11px] text-muted-foreground">
+                        <dt class="text-xs text-muted-foreground">
                             Doctor and room
                         </dt>
                         <dd class="font-medium">
@@ -364,17 +362,13 @@ const showMain = computed(
                         </dd>
                     </div>
                     <div class="rounded-xl bg-muted/60 px-2.5 py-2">
-                        <dt class="text-[11px] text-muted-foreground">
-                            Arrived
-                        </dt>
+                        <dt class="text-xs text-muted-foreground">Arrived</dt>
                         <dd class="font-medium tabular-nums">
                             {{ row.arrivedDate }} · {{ row.arrivedTime }}
                         </dd>
                     </div>
                     <div class="rounded-xl bg-muted/60 px-2.5 py-2">
-                        <dt class="text-[11px] text-muted-foreground">
-                            Duration
-                        </dt>
+                        <dt class="text-xs text-muted-foreground">Duration</dt>
                         <dd class="font-medium tabular-nums">
                             {{ row.durationLabel }}
                         </dd>
@@ -383,9 +377,7 @@ const showMain = computed(
                         v-if="row.completedAt"
                         class="rounded-xl bg-muted/60 px-2.5 py-2"
                     >
-                        <dt class="text-[11px] text-muted-foreground">
-                            Completed
-                        </dt>
+                        <dt class="text-xs text-muted-foreground">Completed</dt>
                         <dd class="font-medium tabular-nums">
                             {{ row.completedAt }}
                         </dd>
@@ -394,9 +386,7 @@ const showMain = computed(
                         v-if="row.triage?.triaged"
                         class="rounded-xl bg-muted/60 px-2.5 py-2"
                     >
-                        <dt class="text-[11px] text-muted-foreground">
-                            Triage
-                        </dt>
+                        <dt class="text-xs text-muted-foreground">Triage</dt>
                         <dd class="font-medium">
                             {{ triageLabel(row.triage.zone) }}
                             <template v-if="triagedAt">
@@ -405,7 +395,7 @@ const showMain = computed(
                         </dd>
                     </div>
                     <div class="rounded-xl bg-muted/60 px-2.5 py-2">
-                        <dt class="text-[11px] text-muted-foreground">Phone</dt>
+                        <dt class="text-xs text-muted-foreground">Phone</dt>
                         <dd class="font-medium tabular-nums">
                             {{ row.details?.phone ?? 'Not recorded' }}
                         </dd>
@@ -413,7 +403,7 @@ const showMain = computed(
                     <div
                         class="col-span-full rounded-xl bg-muted/60 px-2.5 py-2"
                     >
-                        <dt class="text-[11px] text-muted-foreground">
+                        <dt class="text-xs text-muted-foreground">
                             Visit notes
                         </dt>
                         <dd>
@@ -487,7 +477,7 @@ const showMain = computed(
                         <Link
                             v-if="item.href"
                             :href="item.href"
-                            class="flex w-[76px] flex-col items-center gap-1 rounded-xl py-1 text-center text-[11px] leading-tight font-semibold text-foreground hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            class="flex w-[76px] flex-col items-center gap-1 rounded-xl py-1 text-center text-xs leading-tight font-semibold text-foreground hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                             ><span
                                 class="grid size-10 place-items-center rounded-xl bg-muted"
                                 ><component
@@ -501,7 +491,7 @@ const showMain = computed(
                             type="button"
                             :disabled="item.disabled || busy"
                             :title="item.title"
-                            class="flex w-[76px] flex-col items-center gap-1 rounded-xl py-1 text-center text-[11px] leading-tight font-semibold hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-45"
+                            class="flex w-[76px] flex-col items-center gap-1 rounded-xl py-1 text-center text-xs leading-tight font-semibold hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-45"
                             :class="
                                 item.danger
                                     ? 'text-destructive'

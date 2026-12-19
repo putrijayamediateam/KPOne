@@ -1148,1592 +1148,1518 @@ const changeHoldState = (action: 'hold' | 'resume') => {
         :queue-board="queueBoard"
         close-href="/queue"
         width="1280px"
+    />
+    <main
+        class="consultation-workspace flex w-full flex-1 flex-col gap-3 bg-neutral-100 px-3 py-3 md:px-5 dark:bg-background"
     >
-        <main
-            class="consultation-workspace flex w-full flex-1 flex-col gap-3 bg-neutral-100 px-3 py-3 md:px-5 dark:bg-background"
-        >
-            <RedZoneAlertBanner
-                v-if="
-                    page.props.auth.permissions.includes('queue.call.own') ||
-                    page.props.auth.permissions.includes(
-                        'visits.triage.record.branch',
-                    )
-                "
-                :branch-id="clinical.branch.id"
-                :from-visit="clinical.visit.visitNumber"
-            />
-            <!-- Page review 20 (owner, 8 Dec 2026, layout C): one header line with the waiting patients; the patient on the
+        <RedZoneAlertBanner
+            v-if="
+                page.props.auth.permissions.includes('queue.call.own') ||
+                page.props.auth.permissions.includes(
+                    'visits.triage.record.branch',
+                )
+            "
+            :branch-id="clinical.branch.id"
+            :from-visit="clinical.visit.visitNumber"
+        />
+        <!-- Page review 20 (owner, 8 Dec 2026, layout C): one header line with the waiting patients; the patient on the
              left; the work area as pill tabs under a progress line, closed by a finish bar with Complete consultation. -->
-            <header
-                class="flex flex-col gap-1 px-1 py-1"
-                data-testid="consultation-header"
-            >
-                <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-                    <BackLink href="/queue" label="My queue" />
-                    <p
-                        class="text-[26px] leading-tight font-semibold tracking-[-0.02em] text-foreground"
-                        data-testid="consultation-page-title"
-                    >
-                        Consultation
-                    </p>
-                    <span
-                        class="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary tabular-nums"
-                        data-testid="consultation-serving-chip"
-                        >{{ clinical.queue.queueNumber
-                        }}<template
-                            v-if="
-                                clinical.queue.calledAt &&
-                                !clinical.hold.isHeld &&
-                                !consultationCompleted
-                            "
-                        >
-                            · Serving
-                            {{
-                                formatElapsedMinutes(
-                                    clinical.hold.activeMinutes,
-                                )
-                            }}</template
-                        ></span
-                    >
-                    <span
-                        v-if="treatmentProgress?.state"
-                        class="inline-flex max-w-full"
-                    >
-                        <TreatmentProgressBadge
-                            :progress="treatmentProgress"
-                            live
-                        />
-                    </span>
-                    <WaitingPatientsButton
+        <header
+            class="flex flex-col gap-1 px-1 py-1"
+            data-testid="consultation-header"
+        >
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <BackLink href="/queue" label="My queue" />
+                <p
+                    class="text-[26px] leading-tight font-semibold tracking-[-0.02em] text-foreground"
+                    data-testid="consultation-page-title"
+                >
+                    Consultation
+                </p>
+                <span
+                    class="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary tabular-nums"
+                    data-testid="consultation-serving-chip"
+                    >{{ clinical.queue.queueNumber
+                    }}<template
                         v-if="
-                            page.props.auth.permissions.some((permission) =>
-                                [
-                                    'queue.view.own',
-                                    'queue.view.branch',
-                                ].includes(permission),
-                            )
+                            clinical.queue.calledAt &&
+                            !clinical.hold.isHeld &&
+                            !consultationCompleted
                         "
-                        :branch-id="clinical.branch.id"
-                        :can-view-branch="
-                            page.props.auth.permissions.includes(
-                                'queue.view.branch',
-                            )
-                        "
+                    >
+                        · Serving
+                        {{
+                            formatElapsedMinutes(clinical.hold.activeMinutes)
+                        }}</template
+                    ></span
+                >
+                <span
+                    v-if="treatmentProgress?.state"
+                    class="inline-flex max-w-full"
+                >
+                    <TreatmentProgressBadge
+                        :progress="treatmentProgress"
+                        live
+                    />
+                </span>
+                <WaitingPatientsButton
+                    v-if="
+                        page.props.auth.permissions.some((permission) =>
+                            ['queue.view.own', 'queue.view.branch'].includes(
+                                permission,
+                            ),
+                        )
+                    "
+                    :branch-id="clinical.branch.id"
+                    :can-view-branch="
+                        page.props.auth.permissions.includes(
+                            'queue.view.branch',
+                        )
+                    "
+                />
+                <div
+                    class="ml-auto flex flex-wrap items-center justify-end gap-2 max-sm:ml-0 max-sm:justify-start"
+                >
+                    <!-- BIL-37 (Daniel): the doctor's read-only bill, same tab, so no external-link icon. -->
+                    <Button
+                        v-if="billViewUrl"
+                        variant="outline"
+                        size="sm"
+                        class="h-9 text-[14px] max-lg:h-11"
+                        as-child
+                    >
+                        <Link
+                            :href="billViewUrl"
+                            data-testid="consultation-view-bill"
+                            >View bill</Link
+                        ></Button
+                    >
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        class="rounded-full bg-muted text-foreground hover:bg-muted/70"
+                        :aria-expanded="showHelpfulInfo"
+                        data-testid="consultation-helpful-info-toggle"
+                        @click="showHelpfulInfo = !showHelpfulInfo"
+                        >{{
+                            showHelpfulInfo
+                                ? 'Hide helpful info'
+                                : 'Show helpful info'
+                        }}</Button
+                    >
+                    <Button
+                        v-if="clinical.hold.canHold"
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        :disabled="holdProcessing || callNextProcessing"
+                        @click="requestHold"
+                    >
+                        <PauseCircle class="size-4" /> On Hold
+                    </Button>
+                    <Button
+                        v-if="clinical.hold.canResume"
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        :disabled="holdProcessing || callNextProcessing"
+                        @click="changeHoldState('resume')"
+                    >
+                        <PlayCircle class="size-4" /> Resume Consultation
+                    </Button>
+                    <Button
+                        v-if="clinical.queue.canRecall"
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        :disabled="recallProcessing || callNextProcessing"
+                        data-testid="recall-patient"
+                        @click="recallPatient"
+                    >
+                        <Megaphone class="size-4" /> Call again
+                    </Button>
+                    <InputError
+                        v-if="recallError && !treatmentError"
+                        class="max-w-56 text-right"
+                        :message="recallError"
                     />
                     <div
-                        class="ml-auto flex flex-wrap items-center justify-end gap-2 max-sm:ml-0 max-sm:justify-start"
+                        class="flex shrink-0 items-center gap-2"
+                        data-testid="consultation-focus-controls"
                     >
-                        <!-- BIL-37 (Daniel): the doctor's read-only bill, same tab, so no external-link icon. -->
-                        <Button
-                            v-if="billViewUrl"
-                            variant="outline"
-                            size="sm"
-                            class="h-9 text-[14px] max-lg:h-11"
-                            as-child
-                        >
-                            <Link
-                                :href="billViewUrl"
-                                data-testid="consultation-view-bill"
-                                >View bill</Link
-                            ></Button
-                        >
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            class="rounded-full bg-muted text-foreground hover:bg-muted/70"
-                            :aria-expanded="showHelpfulInfo"
-                            data-testid="consultation-helpful-info-toggle"
-                            @click="showHelpfulInfo = !showHelpfulInfo"
-                            >{{
-                                showHelpfulInfo
-                                    ? 'Hide helpful info'
-                                    : 'Show helpful info'
-                            }}</Button
-                        >
-                        <Button
-                            v-if="clinical.hold.canHold"
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            :disabled="holdProcessing || callNextProcessing"
-                            @click="requestHold"
-                        >
-                            <PauseCircle class="size-4" /> On Hold
-                        </Button>
-                        <Button
-                            v-if="clinical.hold.canResume"
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            :disabled="holdProcessing || callNextProcessing"
-                            @click="changeHoldState('resume')"
-                        >
-                            <PlayCircle class="size-4" /> Resume Consultation
-                        </Button>
-                        <Button
-                            v-if="clinical.queue.canRecall"
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            :disabled="recallProcessing || callNextProcessing"
-                            data-testid="recall-patient"
-                            @click="recallPatient"
-                        >
-                            <Megaphone class="size-4" /> Call again
-                        </Button>
-                        <InputError
-                            v-if="recallError && !treatmentError"
-                            class="max-w-56 text-right"
-                            :message="recallError"
-                        />
-                        <div
-                            class="flex shrink-0 items-center gap-2"
-                            data-testid="consultation-focus-controls"
-                        >
-                            <WorkspaceBranchSwitcher />
-                            <DropdownMenu>
-                                <DropdownMenuTrigger as-child>
-                                    <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        class="w-8 rounded-full px-0"
-                                        aria-label="Open user menu"
-                                    >
-                                        <Avatar class="size-7"
-                                            ><AvatarFallback
-                                                class="bg-muted text-xs font-semibold"
-                                                >{{
-                                                    getInitials(user.name)
-                                                }}</AvatarFallback
-                                            ></Avatar
-                                        >
-                                    </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent
-                                    align="end"
-                                    class="w-60 rounded-xl border-border/70 p-1.5"
+                        <WorkspaceBranchSwitcher />
+                        <DropdownMenu>
+                            <DropdownMenuTrigger as-child>
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    class="w-8 rounded-full px-0"
+                                    aria-label="Open user menu"
                                 >
-                                    <UserMenuContent :user="user" />
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                        </div>
+                                    <Avatar class="size-7"
+                                        ><AvatarFallback
+                                            class="bg-muted text-xs font-semibold"
+                                            >{{
+                                                getInitials(user.name)
+                                            }}</AvatarFallback
+                                        ></Avatar
+                                    >
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent
+                                align="end"
+                                class="w-60 rounded-xl border-border/70 p-1.5"
+                            >
+                                <UserMenuContent :user="user" />
+                            </DropdownMenuContent>
+                        </DropdownMenu>
                     </div>
                 </div>
-                <p
-                    class="text-xs text-muted-foreground"
-                    data-testid="consultation-meta-line"
+            </div>
+            <p
+                class="text-xs text-muted-foreground"
+                data-testid="consultation-meta-line"
+            >
+                {{ clinical.visit.visitNumber }} ·
+                {{
+                    consultationCompleted
+                        ? 'Completed'
+                        : clinical.hold.isHeld
+                          ? 'On Hold'
+                          : 'In progress'
+                }}
+                · {{ waitedDurationLabel(waitedMinutes)
+                }}<template v-if="clinical.hold.heldMinutes > 0">
+                    · Held {{ clinical.hold.heldMinutes }} min</template
                 >
-                    {{ clinical.visit.visitNumber }} ·
-                    {{
-                        consultationCompleted
-                            ? 'Completed'
-                            : clinical.hold.isHeld
-                              ? 'On Hold'
-                              : 'In progress'
-                    }}
-                    · {{ waitedDurationLabel(waitedMinutes)
-                    }}<template v-if="clinical.hold.heldMinutes > 0">
-                        · Held {{ clinical.hold.heldMinutes }} min</template
-                    >
-                </p>
-                <p
-                    v-if="consultationCompleted"
-                    class="text-xs text-muted-foreground"
-                >
-                    Completed means the consultation was handed off, not that
-                    payment is finished.
-                </p>
-            </header>
+            </p>
+            <p
+                v-if="consultationCompleted"
+                class="text-xs text-muted-foreground"
+            >
+                Completed means the consultation was handed off, not that
+                payment is finished.
+            </p>
+        </header>
+        <div
+            class="grid min-h-0 gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] xl:grid-cols-[300px_minmax(0,1fr)] xl:items-start xl:gap-4"
+        >
             <div
-                class="grid min-h-0 gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] xl:grid-cols-[300px_minmax(0,1fr)] xl:items-start xl:gap-4"
+                class="min-w-0 space-y-3 lg:contents"
+                data-testid="consultation-left"
             >
                 <div
-                    class="min-w-0 space-y-3 lg:contents"
-                    data-testid="consultation-left"
+                    class="min-w-0 space-y-3"
+                    data-testid="consultation-patient-column"
                 >
-                    <div
-                        class="min-w-0 space-y-3"
-                        data-testid="consultation-patient-column"
-                    >
-                        <div class="overflow-hidden rounded-[14px] shadow-card">
-                            <div
-                                class="space-y-3 bg-gradient-to-br from-[#5ac8fa] via-[#007aff] to-[#0062cc] p-5 text-white"
-                                data-testid="consultation-patient-grid"
-                            >
-                                <div class="flex min-w-0 items-center gap-3">
-                                    <div
-                                        aria-hidden="true"
-                                        class="grid size-[50px] shrink-0 place-items-center rounded-[14px] bg-white/20 text-lg font-bold"
-                                    >
-                                        {{ patientInitials }}
-                                    </div>
-                                    <div class="min-w-0 flex-1">
-                                        <h1
-                                            class="text-xl leading-tight font-semibold break-words"
-                                            :title="clinical.patient.name"
-                                        >
-                                            {{ clinical.patient.name }}
-                                        </h1>
-                                        <p class="text-[13px] opacity-90">
-                                            {{
-                                                clinical.patient.patientNumber
-                                            }}
-                                            · {{ patientAge }} ·
-                                            {{ patientSex }}
-                                        </p>
-                                    </div>
-                                </div>
+                    <div class="overflow-hidden rounded-[14px] shadow-card">
+                        <div
+                            class="space-y-3 bg-gradient-to-br from-[#5ac8fa] via-[#007aff] to-[#0062cc] p-5 text-white"
+                            data-testid="consultation-patient-grid"
+                        >
+                            <div class="flex min-w-0 items-center gap-3">
                                 <div
-                                    class="flex flex-wrap items-center gap-1.5 text-xs font-semibold"
+                                    aria-hidden="true"
+                                    class="grid size-[50px] shrink-0 place-items-center rounded-[14px] bg-white/20 text-lg font-bold"
                                 >
-                                    <span
-                                        class="rounded-full bg-white/20 px-2.5 py-0.5"
-                                        >{{
-                                            clinical.visit.paymentMethodLabel
-                                        }}</span
-                                    >
-                                    <span
-                                        v-if="
-                                            clinical.visit.priority === 'urgent'
-                                        "
-                                        class="rounded-full bg-white px-2.5 py-0.5 text-destructive"
-                                        >Urgent</span
-                                    >
-                                    <!-- TRI-1c: the triage zone (the word always shown, never colour alone); hidden when there is no zone. -->
-                                    <span
-                                        v-if="clinical.visit.triage?.zone"
-                                        class="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5"
-                                        :class="
-                                            clinical.visit.triage.zone === 'red'
-                                                ? 'text-destructive'
-                                                : clinical.visit.triage.zone ===
-                                                    'yellow'
-                                                  ? 'text-warning-strong'
-                                                  : 'text-success'
-                                        "
-                                        data-testid="consultation-triage-zone"
-                                        ><span
-                                            aria-hidden="true"
-                                            class="size-2 shrink-0 rounded-full"
-                                            :class="
-                                                {
-                                                    red: 'bg-destructive',
-                                                    yellow: 'bg-warning',
-                                                    green: 'bg-success',
-                                                }[clinical.visit.triage.zone]
-                                            "
-                                        />{{
-                                            {
-                                                red: 'Red zone',
-                                                yellow: 'Yellow zone',
-                                                green: 'Green zone',
-                                            }[clinical.visit.triage.zone]
-                                        }}</span
-                                    >
+                                    {{ patientInitials }}
                                 </div>
-                                <!-- Page review 20: the queue number shows once, in the header. -->
-                                <div
-                                    class="flex flex-wrap items-center justify-end gap-2 text-xs"
-                                >
-                                    <span
-                                        class="flex flex-wrap items-center gap-2"
+                                <div class="min-w-0 flex-1">
+                                    <h1
+                                        class="text-xl leading-tight font-semibold break-words"
+                                        :title="clinical.patient.name"
                                     >
-                                        <!-- TRI-1e: the own doctor reads the whole triage record (view only, audited). -->
-                                        <Link
-                                            v-if="clinical.visit.triageViewUrl"
-                                            :href="`${clinical.visit.triageViewUrl}?from=consultation`"
-                                            class="inline-flex min-h-11 items-center rounded-full px-3 font-medium text-white transition-colors hover:bg-white/15 lg:min-h-9"
-                                            data-testid="consultation-view-triage"
-                                            >View triage</Link
-                                        >
-                                        <Button
-                                            v-if="canViewPatient"
-                                            variant="secondary"
-                                            as-child
-                                            class="h-11 lg:h-9"
-                                        >
-                                            <Link
-                                                :href="`/patients/${encodeURIComponent(clinical.patient.patientNumber)}`"
-                                                >View profile</Link
-                                            >
-                                        </Button>
-                                    </span>
+                                        {{ clinical.patient.name }}
+                                    </h1>
+                                    <p class="text-[13px] opacity-90">
+                                        {{ clinical.patient.patientNumber }}
+                                        · {{ patientAge }} ·
+                                        {{ patientSex }}
+                                    </p>
                                 </div>
                             </div>
-                        </div>
-                        <p
-                            v-if="allergyLine"
-                            class="flex items-start gap-2 rounded-[12px] px-3.5 py-2.5 text-[13px] font-semibold"
-                            :class="allergyLine.tone"
-                            role="status"
-                            data-testid="consultation-allergy-line"
-                        >
-                            <AlertTriangle
-                                v-if="allergyLine.warn"
-                                class="mt-0.5 size-4 shrink-0"
-                                aria-hidden="true"
-                            />
-                            <span class="min-w-0 break-words">{{
-                                allergyLine.text
-                            }}</span>
-                        </p>
-                        <section
-                            id="consultation-vitals"
-                            class="space-y-2 rounded-[14px] border bg-card p-4 shadow-card"
-                            data-testid="consultation-vitals-bar"
-                        >
                             <div
-                                class="flex flex-wrap items-center gap-x-3 gap-y-2"
-                            >
-                                <h2
-                                    class="shrink-0 font-semibold"
-                                    title="Enter the measurements available for this consultation."
-                                >
-                                    Vital signs
-                                </h2>
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    class="ml-auto shrink-0"
-                                    title="Record vital signs"
-                                    :aria-expanded="vitalsExpanded"
-                                    @click="vitalsExpanded = !vitalsExpanded"
-                                    >Record new</Button
-                                >
-                            </div>
-                            <!-- TRI-1c: the vitals were copied from triage when the consultation started. TRI-1d (Daniel): while the
-                         doctor has unsaved changes the label stays, marked "(edited)" ("Not saved yet" stays on the summary
-                         line); saving a change clears the triage source on the server, so the label goes. -->
-                            <p
-                                v-if="clinical.vitals.fromTriage"
-                                class="text-xs text-muted-foreground"
-                                data-testid="vitals-from-triage"
-                            >
-                                From triage, last taken by
-                                {{
-                                    clinical.vitals.fromTriage.recordedBy ??
-                                    'a clinic assistant'
-                                }}
-                                at {{ clinical.vitals.fromTriage.recordedAt
-                                }}<span
-                                    v-if="vitalsUnsaved"
-                                    class="font-medium text-warning-strong"
-                                    data-testid="vitals-from-triage-edited"
-                                >
-                                    (edited)</span
-                                >.
-                            </p>
-                            <!-- Demo Consultation: BP, temperature, pulse and SpO₂ as four tiles; weight, height and BMI on one line. -->
-                            <div
-                                v-if="hasVitals"
-                                class="min-w-0 space-y-2"
-                                data-testid="vitals-summary"
+                                class="flex flex-wrap items-center gap-1.5 text-xs font-semibold"
                             >
                                 <span
-                                    v-if="vitalsUnsaved"
-                                    class="text-xs font-medium text-warning-strong"
-                                    data-testid="vitals-unsaved"
-                                    >Not saved yet</span
-                                >
-                                <div
-                                    class="grid grid-cols-2 gap-2"
-                                    data-testid="vitals-tiles"
-                                >
-                                    <div
-                                        v-for="tile in vitalTiles"
-                                        :key="tile.label"
-                                        class="flex min-w-0 flex-col gap-0.5 rounded-[12px] bg-card-quiet px-3 py-2"
-                                    >
-                                        <span
-                                            class="text-[12px] text-muted-foreground"
-                                            :title="tile.title"
-                                            >{{ tile.label }}</span
-                                        >
-                                        <strong
-                                            class="text-[17px] leading-6 font-semibold tabular-nums"
-                                            >{{ tile.value
-                                            }}<span
-                                                v-if="tile.unit"
-                                                class="ml-0.5 text-xs font-normal text-muted-foreground"
-                                                >{{ tile.unit }}</span
-                                            ></strong
-                                        >
-                                    </div>
-                                </div>
-                                <div
-                                    class="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-xs"
-                                >
-                                    <span
-                                        class="inline-flex items-baseline gap-1"
-                                        ><span class="text-muted-foreground"
-                                            >Weight</span
-                                        ><strong class="font-medium"
-                                            >{{
-                                                form.vitals.weight_kg || '—'
-                                            }}
-                                            kg</strong
-                                        ></span
-                                    >
-                                    <span
-                                        class="inline-flex items-baseline gap-1"
-                                        ><span class="text-muted-foreground"
-                                            >Height</span
-                                        ><strong class="font-medium"
-                                            >{{
-                                                form.vitals.height_cm || '—'
-                                            }}
-                                            cm</strong
-                                        ></span
-                                    >
-                                    <span
-                                        class="inline-flex items-baseline gap-1"
-                                        ><span
-                                            class="text-muted-foreground"
-                                            title="Derived BMI"
-                                            >BMI</span
-                                        ><strong class="font-medium">{{
-                                            bmi
-                                        }}</strong></span
-                                    >
-                                </div>
-                            </div>
-                            <p
-                                class="text-xs text-muted-foreground"
-                                data-testid="vitals-save-hint"
-                            >
-                                Vitals save with the clinical record.
-                            </p>
-                            <div
-                                v-if="!hasVitals"
-                                class="min-w-0 flex-1 text-xs text-muted-foreground"
-                            >
-                                No vital signs recorded.
-                            </div>
-
-                            <fieldset
-                                :disabled="consultationCompleted"
-                                class="min-w-0"
-                            >
-                                <div
-                                    v-show="
-                                        vitalsExpanded ||
-                                        Object.keys(form.errors).some((key) =>
-                                            key.startsWith('vitals.'),
-                                        )
-                                    "
-                                    class="grid grid-cols-2 gap-2"
-                                >
-                                    <label class="text-sm"
-                                        >Systolic BP
-                                        <input
-                                            v-model="form.vitals.systolic_bp"
-                                            data-vitals-field="systolic_bp"
-                                            inputmode="numeric"
-                                            type="number"
-                                            min="1"
-                                            class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
-                                        />
-                                        <InputError
-                                            :message="
-                                                form.errors[
-                                                    'vitals.systolic_bp'
-                                                ]
-                                            "
-                                        />
-                                    </label>
-                                    <label class="text-sm"
-                                        >Diastolic BP
-                                        <input
-                                            v-model="form.vitals.diastolic_bp"
-                                            data-vitals-field="diastolic_bp"
-                                            inputmode="numeric"
-                                            type="number"
-                                            min="1"
-                                            class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
-                                        />
-                                        <InputError
-                                            :message="
-                                                form.errors[
-                                                    'vitals.diastolic_bp'
-                                                ]
-                                            "
-                                        />
-                                    </label>
-                                    <label class="text-sm"
-                                        >Pulse (bpm)
-                                        <input
-                                            v-model="form.vitals.pulse_bpm"
-                                            data-vitals-field="pulse_bpm"
-                                            inputmode="numeric"
-                                            type="number"
-                                            min="1"
-                                            class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
-                                        />
-                                        <InputError
-                                            :message="
-                                                form.errors['vitals.pulse_bpm']
-                                            "
-                                        />
-                                    </label>
-                                    <label class="text-sm"
-                                        >Temperature (°C)
-                                        <input
-                                            v-model="
-                                                form.vitals.temperature_celsius
-                                            "
-                                            data-vitals-field="temperature_celsius"
-                                            inputmode="decimal"
-                                            type="number"
-                                            min="0.01"
-                                            step="0.01"
-                                            class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
-                                        />
-                                        <InputError
-                                            :message="
-                                                form.errors[
-                                                    'vitals.temperature_celsius'
-                                                ]
-                                            "
-                                        />
-                                    </label>
-                                    <label class="text-sm"
-                                        >SpO₂ (%)
-                                        <input
-                                            v-model="form.vitals.spo2_percent"
-                                            data-vitals-field="spo2_percent"
-                                            inputmode="decimal"
-                                            type="number"
-                                            min="0"
-                                            max="100"
-                                            step="0.01"
-                                            class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
-                                        />
-                                        <InputError
-                                            :message="
-                                                form.errors[
-                                                    'vitals.spo2_percent'
-                                                ]
-                                            "
-                                        />
-                                    </label>
-                                    <label class="text-sm"
-                                        >Weight (kg)
-                                        <input
-                                            v-model="form.vitals.weight_kg"
-                                            data-vitals-field="weight_kg"
-                                            inputmode="decimal"
-                                            type="number"
-                                            min="0.01"
-                                            step="0.01"
-                                            class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
-                                        />
-                                        <InputError
-                                            :message="
-                                                form.errors['vitals.weight_kg']
-                                            "
-                                        />
-                                    </label>
-                                    <label class="text-sm"
-                                        >Height (cm)
-                                        <input
-                                            v-model="form.vitals.height_cm"
-                                            data-vitals-field="height_cm"
-                                            inputmode="decimal"
-                                            type="number"
-                                            min="0.01"
-                                            step="0.01"
-                                            class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
-                                        />
-                                        <InputError
-                                            :message="
-                                                form.errors['vitals.height_cm']
-                                            "
-                                        />
-                                    </label>
-                                    <div
-                                        class="rounded-md bg-card-quiet p-3 text-sm"
-                                    >
-                                        <div
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            Derived BMI
-                                        </div>
-                                        <div class="mt-1 text-lg font-semibold">
-                                            {{ bmi }}
-                                        </div>
-                                    </div>
-                                </div>
-                            </fieldset>
-                        </section>
-                        <section
-                            id="consultation-allergies"
-                            class="overflow-hidden rounded-[14px] border bg-card shadow-card"
-                        >
-                            <div>
-                                <AllergyProblemPanel
-                                    :visit-number="clinical.visit.visitNumber"
-                                    :branch-id="clinical.branch.id"
-                                    :time-zone="clinical.branch.timezone"
-                                    :allergies="clinical.allergies"
-                                    :problems="clinical.problems"
-                                />
-                            </div>
-                            <div
-                                class="min-w-0 space-y-2 border-t p-4"
-                                data-testid="consultation-payment-method"
-                            >
-                                <div class="text-xs font-medium">
-                                    Payment method
-                                </div>
-                                <span
-                                    class="inline-flex max-w-full rounded-md bg-muted px-2 py-1 text-xs break-words"
+                                    class="rounded-full bg-white/20 px-2.5 py-0.5"
                                     >{{
                                         clinical.visit.paymentMethodLabel
                                     }}</span
                                 >
-                                <p
-                                    v-if="clinical.visit.panelEstimate?.over"
-                                    data-testid="consultation-panel-estimate"
-                                    class="flex items-start gap-2 text-xs text-warning-strong"
+                                <span
+                                    v-if="clinical.visit.priority === 'urgent'"
+                                    class="rounded-full bg-white px-2.5 py-0.5 text-destructive"
+                                    >Urgent</span
                                 >
-                                    <span
-                                        aria-hidden="true"
-                                        class="mt-1 size-2 shrink-0 rounded-full bg-current"
-                                    />
-                                    <span>
-                                        Estimated Panel total
-                                        {{
-                                            myrNoBreak(
-                                                clinical.visit.panelEstimate
-                                                    .totalSen,
-                                            )
-                                        }}
-                                        is over the
-                                        {{
-                                            myrNoBreak(
-                                                clinical.visit.panelEstimate
-                                                    .limitSen,
-                                            )
-                                        }}
-                                        limit. Estimate only<template
-                                            v-if="
-                                                clinical.visit.panelEstimate
-                                                    .partial
-                                            "
-                                            >: some items have no Panel price
-                                            yet.</template
-                                        ><template v-else>.</template>
-                                    </span>
-                                </p>
-                                <div
-                                    v-if="clinical.visit.isPanel && panelNote"
-                                    data-testid="consultation-panel-note"
-                                    class="space-y-1 text-xs text-muted-foreground"
-                                >
-                                    <div>Panel note</div>
-                                    <div
-                                        class="break-words whitespace-pre-wrap"
-                                    >
-                                        {{ panelNote }}
-                                    </div>
-                                </div>
-                            </div>
-                        </section>
-
-                        <section
-                            class="rounded-[14px] border bg-card p-4 shadow-card"
-                            data-testid="consultation-past-visits"
-                            aria-labelledby="past-visits-heading"
-                        >
-                            <div
-                                class="flex items-center justify-between gap-2"
-                            >
-                                <h2
-                                    id="past-visits-heading"
-                                    class="text-[15px] font-semibold"
-                                >
-                                    Past visits
-                                </h2>
-                                <Button
-                                    type="button"
-                                    variant="link"
-                                    size="sm"
-                                    class="h-auto min-h-11 px-2 text-link lg:min-h-0"
-                                    @click="openPreviousConsultations"
-                                    >All past consultations</Button
-                                >
-                            </div>
-                            <p
-                                v-if="!pastVisits.length"
-                                class="mt-2 text-[13px] text-muted-foreground"
-                            >
-                                No earlier consultations recorded.
-                            </p>
-                            <ul v-else class="mt-2 divide-y">
-                                <li
-                                    v-for="visit in pastVisits"
-                                    :key="visit.viewUrl"
-                                    class="flex items-baseline gap-3 py-2 text-[13px]"
-                                >
-                                    <span
-                                        class="shrink-0 text-muted-foreground tabular-nums"
-                                        >{{
-                                            formatDate(
-                                                visit.startedAt,
-                                                clinical.branch.timezone,
-                                            )
-                                        }}</span
-                                    >
-                                    <span class="min-w-0 break-words">
-                                        <span class="block font-medium">{{
-                                            visit.primaryDiagnosis ??
-                                            visit.visitReason ??
-                                            'No reason recorded'
-                                        }}</span>
-                                        <span
-                                            class="block text-muted-foreground"
-                                            >{{
-                                                visit.attendingClinician
-                                            }}</span
-                                        >
-                                        <span
-                                            v-if="visit.bloodPressure"
-                                            class="block whitespace-nowrap text-muted-foreground tabular-nums"
-                                            >BP
-                                            {{
-                                                visit.bloodPressure.systolic
-                                            }}/{{
-                                                visit.bloodPressure.diastolic
-                                            }}</span
-                                        >
-                                    </span>
-                                </li>
-                            </ul>
-                            <div
-                                v-if="bpTrend.length > 1"
-                                class="mt-2 border-t pt-2 text-[13px]"
-                                data-testid="consultation-bp-trend"
-                            >
-                                <p class="text-muted-foreground">
-                                    BP trend, newest first
-                                </p>
-                                <ul class="mt-1 space-y-0.5 tabular-nums">
-                                    <li
-                                        v-for="visit in bpTrend"
-                                        :key="visit.viewUrl"
-                                        class="whitespace-nowrap"
-                                    >
-                                        {{ visit.bloodPressure?.systolic }}/{{
-                                            visit.bloodPressure?.diastolic
-                                        }}
-                                        <span class="text-muted-foreground"
-                                            >({{
-                                                formatDate(
-                                                    visit.startedAt,
-                                                    clinical.branch.timezone,
-                                                )
-                                            }})</span
-                                        >
-                                    </li>
-                                </ul>
-                            </div>
-                        </section>
-
-                        <FamilyWaitingCard
-                            v-if="clinical.familyWaiting"
-                            :family="clinical.familyWaiting"
-                        />
-
-                        <DispensaryAttentionPanel
-                            :items="clinical.dispensaryAttention"
-                        />
-
-                        <DispensaryCheckPanel
-                            v-if="clinical.dispensaryCheck"
-                            :check="clinical.dispensaryCheck"
-                        />
-                        <SupervisorCheckNote
-                            v-if="clinical.dispensaryCheckedInstead"
-                            :check="clinical.dispensaryCheckedInstead"
-                        />
-                        <Transition name="helpful-panel">
-                            <HelpfulInfoPanel
-                                v-if="showHelpfulInfo"
-                                class="flex"
-                                about-title="About this page"
-                                tab-label=""
-                                note="The doctor's working page for the patient being served: the patient on the left, the note, medicines, documents and past consultations in the tabs, and Complete consultation at the bottom."
-                                :glance="[]"
-                                :related="[
-                                    { href: '/queue', label: 'My queue' },
-                                ]"
-                                tip="New or changed medicines need a current allergy review for this consultation. Complete consultation sends the medicines to the Dispensary."
-                            />
-                        </Transition>
-                    </div>
-                    <div
-                        class="min-w-0 space-y-3"
-                        data-testid="consultation-record-column"
-                    >
-                        <!-- The progress line: where this consultation stands; each step opens its place. Display only. -->
-                        <nav
-                            aria-label="Consultation progress"
-                            class="rounded-2xl bg-card px-4 py-3 shadow-card dark:ring-1 dark:ring-white/5"
-                            data-testid="consultation-progress"
-                        >
-                            <ol
-                                class="flex flex-wrap items-center gap-x-1 gap-y-2"
-                            >
-                                <li
-                                    v-for="(step, index) in progressSteps"
-                                    :key="step.key"
-                                    class="flex items-center gap-1"
-                                >
-                                    <span
-                                        v-if="index > 0"
-                                        aria-hidden="true"
-                                        class="h-px w-4 bg-border sm:w-6"
-                                    />
-                                    <button
-                                        type="button"
-                                        class="inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-[12.5px] transition-colors hover:bg-muted lg:min-h-8"
-                                        :class="
-                                            step.key === currentStep
-                                                ? 'font-semibold text-foreground'
-                                                : 'text-muted-foreground'
-                                        "
-                                        :aria-current="
-                                            step.key === currentStep
-                                                ? 'step'
-                                                : undefined
-                                        "
-                                        @click="step.go()"
-                                    >
-                                        <span
-                                            class="grid size-5 shrink-0 place-items-center rounded-full text-xs font-semibold"
-                                            :class="
-                                                step.done
-                                                    ? 'bg-success text-white'
-                                                    : step.key === currentStep
-                                                      ? 'bg-primary text-primary-foreground'
-                                                      : 'bg-muted text-muted-foreground'
-                                            "
-                                            aria-hidden="true"
-                                            ><Check
-                                                v-if="step.done"
-                                                class="size-3"
-                                                stroke-width="3"
-                                            /><template v-else>{{
-                                                index + 1
-                                            }}</template></span
-                                        >
-                                        {{ step.label
-                                        }}<span class="sr-only">{{
-                                            step.done ? ' (done)' : ' (to do)'
-                                        }}</span>
-                                    </button>
-                                </li>
-                            </ol>
-                        </nav>
-                        <div
-                            v-if="stateError"
-                            role="alert"
-                            class="flex items-start gap-2 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive"
-                        >
-                            <AlertTriangle class="mt-0.5 size-4 shrink-0" />
-                            {{ stateError }}
-                        </div>
-                        <div
-                            v-if="holdError"
-                            role="alert"
-                            class="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive"
-                        >
-                            {{ holdError }}
-                        </div>
-                        <!-- Q-4b: while held, the doctor can call their next patient from here (Yasmin's sketch). -->
-                        <div
-                            v-if="clinical.hold.isHeld"
-                            role="status"
-                            class="flex flex-col gap-3 rounded-lg border border-warning/25 bg-warning/10 p-3 text-sm text-warning-strong sm:flex-row sm:items-center sm:justify-between"
-                            data-testid="held-notice"
-                        >
-                            <p class="min-w-0">
-                                This patient stays in Serving Now. Resume the
-                                consultation before saving or completing
-                                clinical work.
-                                <template
-                                    v-if="
-                                        callNextAvailable &&
-                                        !holdProcessing &&
-                                        !recallProcessing
+                                <!-- TRI-1c: the triage zone (the word always shown, never colour alone); hidden when there is no zone. -->
+                                <span
+                                    v-if="clinical.visit.triage?.zone"
+                                    class="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5"
+                                    :class="
+                                        clinical.visit.triage.zone === 'red'
+                                            ? 'text-destructive'
+                                            : clinical.visit.triage.zone ===
+                                                'yellow'
+                                              ? 'text-warning-strong'
+                                              : 'text-success'
                                     "
-                                    >You can call your next patient
-                                    meanwhile.</template
+                                    data-testid="consultation-triage-zone"
+                                    ><span
+                                        aria-hidden="true"
+                                        class="size-2 shrink-0 rounded-full"
+                                        :class="
+                                            {
+                                                red: 'bg-destructive',
+                                                yellow: 'bg-warning',
+                                                green: 'bg-success',
+                                            }[clinical.visit.triage.zone]
+                                        "
+                                    />{{
+                                        {
+                                            red: 'Red zone',
+                                            yellow: 'Yellow zone',
+                                            green: 'Green zone',
+                                        }[clinical.visit.triage.zone]
+                                    }}</span
                                 >
-                            </p>
+                            </div>
+                            <!-- Page review 20: the queue number shows once, in the header. -->
                             <div
-                                v-if="canCallNextWhileHeld"
-                                class="shrink-0 sm:max-w-sm [&_#call-next-reason]:text-warning-strong"
+                                class="flex flex-wrap items-center justify-end gap-2 text-xs"
                             >
-                                <HeldCallNext
-                                    :branch-id="clinical.branch.id"
-                                    :visit-number="clinical.visit.visitNumber"
-                                    :busy="holdProcessing || recallProcessing"
-                                    @available="callNextAvailable = $event"
-                                    @processing="callNextProcessing = $event"
-                                />
+                                <span class="flex flex-wrap items-center gap-2">
+                                    <!-- TRI-1e: the own doctor reads the whole triage record (view only, audited). -->
+                                    <Link
+                                        v-if="clinical.visit.triageViewUrl"
+                                        :href="`${clinical.visit.triageViewUrl}?from=consultation`"
+                                        class="inline-flex min-h-11 items-center rounded-full px-3 font-medium text-white transition-colors hover:bg-white/15 lg:min-h-9"
+                                        data-testid="consultation-view-triage"
+                                        >View triage</Link
+                                    >
+                                    <Button
+                                        v-if="canViewPatient"
+                                        variant="secondary"
+                                        as-child
+                                        class="h-11 lg:h-9"
+                                    >
+                                        <Link
+                                            :href="`/patients/${encodeURIComponent(clinical.patient.patientNumber)}`"
+                                            >View profile</Link
+                                        >
+                                    </Button>
+                                </span>
                             </div>
                         </div>
+                    </div>
+                    <p
+                        v-if="allergyLine"
+                        class="flex items-start gap-2 rounded-[12px] px-3.5 py-2.5 text-[13px] font-semibold"
+                        :class="allergyLine.tone"
+                        role="status"
+                        data-testid="consultation-allergy-line"
+                    >
+                        <AlertTriangle
+                            v-if="allergyLine.warn"
+                            class="mt-0.5 size-4 shrink-0"
+                            aria-hidden="true"
+                        />
+                        <span class="min-w-0 break-words">{{
+                            allergyLine.text
+                        }}</span>
+                    </p>
+                    <section
+                        id="consultation-vitals"
+                        class="space-y-2 rounded-[14px] border bg-card p-4 shadow-card"
+                        data-testid="consultation-vitals-bar"
+                    >
                         <div
-                            v-if="recordDrifted"
-                            role="alert"
-                            class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/25 bg-warning/10 p-3 text-sm text-warning-strong"
+                            class="flex flex-wrap items-center gap-x-3 gap-y-2"
                         >
-                            <span class="flex items-start gap-2">
-                                <AlertTriangle class="mt-0.5 size-4 shrink-0" />
-                                This record has changed elsewhere. Reload to see
-                                the latest version - your edits have not been
-                                saved.
-                            </span>
+                            <h2
+                                class="shrink-0 font-semibold"
+                                title="Enter the measurements available for this consultation."
+                            >
+                                Vital signs
+                            </h2>
                             <Button
                                 type="button"
                                 size="sm"
                                 variant="outline"
-                                @click="adoptLatestRecord"
+                                class="ml-auto shrink-0"
+                                title="Record vital signs"
+                                :aria-expanded="vitalsExpanded"
+                                @click="vitalsExpanded = !vitalsExpanded"
+                                >Record new</Button
                             >
-                                Reload
-                            </Button>
                         </div>
-
-                        <section
-                            id="consultation-work"
-                            class="scroll-mt-3 rounded-2xl bg-card p-4 shadow-card sm:p-5 dark:ring-1 dark:ring-white/5"
-                            data-testid="consultation-work-card"
+                        <!-- TRI-1c: the vitals were copied from triage when the consultation started. TRI-1d (Daniel): while the
+                         doctor has unsaved changes the label stays, marked "(edited)" ("Not saved yet" stays on the summary
+                         line); saving a change clears the triage source on the server, so the label goes. -->
+                        <p
+                            v-if="clinical.vitals.fromTriage"
+                            class="text-xs text-muted-foreground"
+                            data-testid="vitals-from-triage"
                         >
-                            <OperationalTabs
-                                v-model="workTab"
-                                :tabs="workTabs"
-                                label="Consultation work"
-                                variant="pill"
-                            />
-                            <ReadOnlyBanner
-                                v-if="consultationCompleted"
-                                class="mt-4"
-                                message="Consultation completed. The note, vitals, diagnoses and treatment plan are read only."
-                            />
-                            <!-- v-show, never v-if: the record form and the treatment plan draft stay mounted, so Save, On Hold
-                             and Complete consultation still see unsaved work in a tab that is not open. -->
-                            <div
-                                v-show="workTab === 'record'"
-                                role="tabpanel"
-                                aria-label="Note and diagnoses"
-                                class="mt-4"
+                            From triage, last taken by
+                            {{
+                                clinical.vitals.fromTriage.recordedBy ??
+                                'a clinic assistant'
+                            }}
+                            at {{ clinical.vitals.fromTriage.recordedAt
+                            }}<span
+                                v-if="vitalsUnsaved"
+                                class="font-medium text-warning-strong"
+                                data-testid="vitals-from-triage-edited"
                             >
-                                <form
-                                    class="space-y-4"
-                                    data-testid="consultation-record-card"
-                                    @submit.prevent="save"
+                                (edited)</span
+                            >.
+                        </p>
+                        <!-- Demo Consultation: BP, temperature, pulse and SpO₂ as four tiles; weight, height and BMI on one line. -->
+                        <div
+                            v-if="hasVitals"
+                            class="min-w-0 space-y-2"
+                            data-testid="vitals-summary"
+                        >
+                            <span
+                                v-if="vitalsUnsaved"
+                                class="text-xs font-medium text-warning-strong"
+                                data-testid="vitals-unsaved"
+                                >Not saved yet</span
+                            >
+                            <div
+                                class="grid grid-cols-2 gap-2"
+                                data-testid="vitals-tiles"
+                            >
+                                <div
+                                    v-for="tile in vitalTiles"
+                                    :key="tile.label"
+                                    class="flex min-w-0 flex-col gap-0.5 rounded-[12px] bg-card-quiet px-3 py-2"
                                 >
-                                    <!-- Page review 20 (owner, 8 Dec 2026, tab layout C): the tab opens with its one line and its main button. -->
-                                    <div
-                                        class="flex flex-wrap items-center gap-x-3 gap-y-2"
-                                        data-testid="record-top-bar"
+                                    <span
+                                        class="text-[12px] text-muted-foreground"
+                                        :title="tile.title"
+                                        >{{ tile.label }}</span
                                     >
-                                        <p
-                                            class="min-w-0 basis-full text-[12.5px] text-muted-foreground sm:flex-1 sm:basis-0"
-                                        >
-                                            Write the note; vitals you type in
-                                            it fill the empty boxes.
-                                        </p>
-                                        <span
-                                            class="text-xs text-muted-foreground"
-                                            role="status"
-                                        >
-                                            <template v-if="form.processing"
-                                                >Saving clinical
-                                                record…</template
-                                            >
-                                            <template
-                                                v-else-if="
-                                                    form.recentlySuccessful
-                                                "
-                                                >Saved.</template
-                                            >
-                                            <template v-else-if="form.isDirty"
-                                                >Unsaved changes</template
-                                            >
-                                            <template v-else
-                                                >Clinical record is up to
-                                                date.</template
-                                            >
-                                        </span>
-                                        <Button
-                                            v-if="clinical.encounter.canAskIris"
-                                            type="button"
-                                            variant="ghost"
-                                            class="rounded-full bg-primary/10 text-primary hover:bg-primary/15 dark:bg-primary/20 dark:hover:bg-primary/25"
-                                            :disabled="
-                                                irisBusy ||
-                                                !form.clinical_note.trim()
-                                            "
-                                            data-testid="ask-iris"
-                                            @click="askIris"
-                                        >
-                                            <LoaderCircle
-                                                v-if="irisBusy"
-                                                class="size-4 animate-spin"
-                                            />
-                                            <IrisSparkle v-else :size="16" />
-                                            {{
-                                                irisBusy
-                                                    ? 'Iris is reading the note…'
-                                                    : 'Ask Iris'
-                                            }}
-                                        </Button>
-                                        <Button
-                                            type="submit"
-                                            class="rounded-full"
-                                            :disabled="
-                                                form.processing ||
-                                                clinical.hold.isHeld ||
-                                                consultationCompleted
-                                            "
-                                        >
-                                            <LoaderCircle
-                                                v-if="form.processing"
-                                                class="size-4 animate-spin"
-                                            />
-                                            <ClipboardCheck
-                                                v-else
-                                                class="size-4"
-                                            />
-                                            {{
-                                                form.processing
-                                                    ? 'Saving…'
-                                                    : 'Save clinical record'
-                                            }}
-                                        </Button>
-                                    </div>
-                                    <div
-                                        class="flex min-w-0 items-baseline gap-2 rounded-xl bg-card-quiet px-3 py-2"
-                                        data-testid="consultation-visit-bar"
+                                    <strong
+                                        class="text-[17px] leading-6 font-semibold tabular-nums"
+                                        >{{ tile.value
+                                        }}<span
+                                            v-if="tile.unit"
+                                            class="ml-0.5 text-xs font-normal text-muted-foreground"
+                                            >{{ tile.unit }}</span
+                                        ></strong
                                     >
-                                        <span
-                                            class="shrink-0 text-xs font-medium text-muted-foreground"
-                                            >Visit note</span
-                                        >
-                                        <span>{{
-                                            clinical.visit.registrationReason ??
-                                            'No reason recorded'
-                                        }}</span>
-                                    </div>
-                                    <!-- UI-P0-2 (audit S-03): after Complete consultation the record is read only until it is reopened. -->
-                                    <fieldset
-                                        :disabled="consultationCompleted"
-                                        class="min-w-0 space-y-4"
-                                    >
-                                        <section class="space-y-2">
-                                            <div>
-                                                <h2
-                                                    id="clinical-note-heading"
-                                                    class="font-semibold"
-                                                    title="Consultation findings only. This is separate from the Visit Reason."
-                                                >
-                                                    Clinical note
-                                                </h2>
-                                            </div>
-                                            <div
-                                                class="overflow-hidden rounded-2xl border border-input bg-card focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/40"
-                                            >
-                                                <textarea
-                                                    v-model="form.clinical_note"
-                                                    aria-labelledby="clinical-note-heading"
-                                                    maxlength="20000"
-                                                    rows="5"
-                                                    class="block min-h-32 w-full resize-y border-0 bg-card p-4 text-sm leading-relaxed outline-none"
-                                                    placeholder="Record the clinical consultation note…"
-                                                />
-                                                <InputError
-                                                    :message="
-                                                        form.errors
-                                                            .clinical_note
-                                                    "
-                                                />
-                                                <div
-                                                    v-if="
-                                                        showNoteVitals ||
-                                                        filledFromNote.length
-                                                    "
-                                                    role="status"
-                                                    aria-live="polite"
-                                                    data-testid="note-vitals-suggestion"
-                                                    class="space-y-2 border-t bg-card-quiet px-3 py-2 text-xs"
-                                                >
-                                                    <div
-                                                        v-if="
-                                                            filledFromNote.length
-                                                        "
-                                                        class="flex flex-wrap items-center gap-x-3 gap-y-2"
-                                                    >
-                                                        <p
-                                                            class="min-w-0 basis-full sm:flex-1 sm:basis-0"
-                                                        >
-                                                            Filled from your
-                                                            note:
-                                                            {{
-                                                                filledFromNote.join(
-                                                                    ' · ',
-                                                                )
-                                                            }}. Check them, then
-                                                            save.
-                                                        </p>
-                                                        <Button
-                                                            type="button"
-                                                            size="sm"
-                                                            variant="outline"
-                                                            class="max-lg:h-11"
-                                                            data-testid="note-vitals-undo"
-                                                            @click="
-                                                                undoNoteVitals
-                                                            "
-                                                            >Undo</Button
-                                                        >
-                                                    </div>
-                                                    <p
-                                                        v-if="
-                                                            filledFromNote.length &&
-                                                            filledChecks.length
-                                                        "
-                                                        class="flex items-start gap-1.5 font-medium text-warning-strong"
-                                                        data-testid="note-vitals-check"
-                                                    >
-                                                        <AlertTriangle
-                                                            class="mt-0.5 size-3.5 shrink-0"
-                                                            aria-hidden="true"
-                                                        />
-                                                        <span
-                                                            >Check:
-                                                            {{
-                                                                filledChecks.join(
-                                                                    ', ',
-                                                                )
-                                                            }}
-                                                            (at or past the
-                                                            clinic's red limit;
-                                                            is it a typo in the
-                                                            note?)
-                                                            <span
-                                                                v-if="
-                                                                    clinical.vitalLimits
-                                                                "
-                                                                class="font-normal text-muted-foreground"
-                                                                >{{
-                                                                    triageGuidelineLabel
-                                                                }}</span
-                                                            ></span
-                                                        >
-                                                    </p>
-                                                    <p
-                                                        v-if="
-                                                            noteVitalsPlan
-                                                                .skippedDetails
-                                                                .length
-                                                        "
-                                                        class="text-muted-foreground"
-                                                    >
-                                                        Not filled:
-                                                        {{
-                                                            noteVitalsPlan.skippedDetails
-                                                                .map(
-                                                                    (item) =>
-                                                                        `${item.label} (box already has ${item.current})`,
-                                                                )
-                                                                .join(', ')
-                                                        }}.
-                                                    </p>
-                                                    <p
-                                                        v-if="
-                                                            showNoteVitals &&
-                                                            noteVitals.notRead
-                                                                .length
-                                                        "
-                                                        class="text-muted-foreground"
-                                                    >
-                                                        Not read:
-                                                        {{
-                                                            noteVitals.notRead.join(
-                                                                ', ',
-                                                            )
-                                                        }}. Enter them in the
-                                                        vitals boxes in the
-                                                        units KPJaya takes.
-                                                    </p>
-                                                </div>
-                                                <p
-                                                    class="px-4 pb-2 text-right text-xs text-muted-foreground tabular-nums"
-                                                >
-                                                    {{
-                                                        form.clinical_note.length.toLocaleString()
-                                                    }}
-                                                    / 20,000
-                                                </p>
-                                            </div>
-                                        </section>
-                                        <p
-                                            v-if="irisMessage"
-                                            role="status"
-                                            class="rounded-2xl bg-warning-wash px-4 py-2.5 text-sm text-warning-strong"
-                                            data-testid="iris-message"
-                                        >
-                                            {{ irisMessage }}
-                                        </p>
-                                        <IrisConsultationSuggestions
-                                            v-if="irisSuggestions"
-                                            :suggestions="irisSuggestions"
-                                            :added-diagnoses="
-                                                irisAddedDiagnoses
-                                            "
-                                            :added-medicines="
-                                                irisAddedMedicines
-                                            "
-                                            @add-diagnosis="addIrisDiagnosis"
-                                            @add-medicine="addIrisMedicine"
-                                            @dismiss="dismissIris"
-                                        />
-
-                                        <section class="space-y-2">
-                                            <div
-                                                class="flex flex-wrap items-center justify-between gap-2"
-                                            >
-                                                <div>
-                                                    <h2
-                                                        class="font-semibold"
-                                                        title="Structured codes are optional in Phase 2A."
-                                                    >
-                                                        Diagnoses
-                                                    </h2>
-                                                </div>
-                                                <div
-                                                    class="flex flex-wrap justify-end gap-2"
-                                                >
-                                                    <DiagnosisPresetPicker
-                                                        :visit-number="
-                                                            clinical.visit
-                                                                .visitNumber
-                                                        "
-                                                        :branch-id="
-                                                            clinical.branch.id
-                                                        "
-                                                        :disabled="
-                                                            !clinical.encounter
-                                                                .canChooseDiagnosisPreset ||
-                                                            clinical.hold
-                                                                .isHeld ||
-                                                            form.processing ||
-                                                            recordDrifted ||
-                                                            form.diagnoses
-                                                                .length >= 20
-                                                        "
-                                                        @select="choosePreset"
-                                                    />
-                                                </div>
-                                            </div>
-                                            <InputError
-                                                :message="form.errors.diagnoses"
-                                            />
-                                            <!-- Page review 20 (owner, 8 Dec 2026): each diagnosis is one soft row, no box inside a box; the optional
-                                 code and code system open from "Add code" (and stay open when they hold a value or an error). -->
-                                            <div
-                                                class="grid gap-3 sm:grid-cols-2"
-                                            >
-                                                <div
-                                                    v-for="(
-                                                        diagnosis, index
-                                                    ) in form.diagnoses"
-                                                    :key="index"
-                                                    class="grid content-start gap-2 rounded-2xl bg-card-quiet p-3.5"
-                                                    data-testid="diagnosis-row"
-                                                >
-                                                    <div
-                                                        class="flex items-center justify-between gap-2"
-                                                    >
-                                                        <span
-                                                            class="text-xs font-medium"
-                                                            :class="
-                                                                diagnosis.is_primary
-                                                                    ? 'text-primary'
-                                                                    : 'text-muted-foreground'
-                                                            "
-                                                            >{{
-                                                                diagnosis.is_primary
-                                                                    ? 'Primary diagnosis'
-                                                                    : `Diagnosis ${index + 1}`
-                                                            }}</span
-                                                        >
-                                                        <div
-                                                            class="flex items-center gap-1"
-                                                        >
-                                                            <label
-                                                                class="flex min-h-11 items-center gap-1.5 text-xs lg:min-h-[30px]"
-                                                            >
-                                                                <input
-                                                                    type="radio"
-                                                                    :checked="
-                                                                        diagnosis.is_primary
-                                                                    "
-                                                                    @change="
-                                                                        setPrimary(
-                                                                            index,
-                                                                        )
-                                                                    "
-                                                                />
-                                                                Primary
-                                                            </label>
-                                                            <Button
-                                                                type="button"
-                                                                size="icon"
-                                                                variant="ghost"
-                                                                class="rounded-full"
-                                                                aria-label="Remove diagnosis"
-                                                                @click="
-                                                                    removeDiagnosis(
-                                                                        index,
-                                                                    )
-                                                                "
-                                                            >
-                                                                <Trash2
-                                                                    class="size-4"
-                                                                />
-                                                            </Button>
-                                                        </div>
-                                                    </div>
-                                                    <div>
-                                                        <label
-                                                            class="block min-w-0 text-xs"
-                                                            ><span
-                                                                class="sr-only"
-                                                                >Diagnosis</span
-                                                            >
-                                                            <input
-                                                                v-model="
-                                                                    diagnosis.diagnosis_text
-                                                                "
-                                                                maxlength="500"
-                                                                placeholder="Diagnosis"
-                                                                class="h-10 w-full rounded-full border border-input bg-card px-4 text-[15px] font-medium outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
-                                                            />
-                                                        </label>
-                                                    </div>
-                                                    <InputError
-                                                        :message="
-                                                            form.errors[
-                                                                `diagnoses.${index}.diagnosis_text`
-                                                            ]
-                                                        "
-                                                    />
-                                                    <div
-                                                        v-if="showCode(index)"
-                                                        class="grid gap-2 sm:grid-cols-2"
-                                                    >
-                                                        <label class="text-xs"
-                                                            >Code
-                                                            <input
-                                                                v-model="
-                                                                    diagnosis.diagnosis_code
-                                                                "
-                                                                maxlength="50"
-                                                                class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 text-sm outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
-                                                            />
-                                                            <InputError
-                                                                :message="
-                                                                    form.errors[
-                                                                        `diagnoses.${index}.diagnosis_code`
-                                                                    ]
-                                                                "
-                                                            />
-                                                        </label>
-                                                        <label class="text-xs"
-                                                            >Code system
-                                                            <input
-                                                                v-model="
-                                                                    diagnosis.code_system
-                                                                "
-                                                                maxlength="50"
-                                                                class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 text-sm outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
-                                                            />
-                                                            <InputError
-                                                                :message="
-                                                                    form.errors[
-                                                                        `diagnoses.${index}.code_system`
-                                                                    ]
-                                                                "
-                                                            />
-                                                        </label>
-                                                    </div>
-                                                    <button
-                                                        v-else
-                                                        type="button"
-                                                        class="w-fit text-xs font-medium text-link hover:underline"
-                                                        @click="
-                                                            codeOpen[index] =
-                                                                true
-                                                        "
-                                                    >
-                                                        + Add code
-                                                    </button>
-                                                </div>
-                                                <button
-                                                    type="button"
-                                                    class="flex min-h-24 items-center justify-center gap-2 rounded-2xl bg-muted/40 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none disabled:opacity-50"
-                                                    :disabled="
-                                                        form.diagnoses.length >=
-                                                        20
-                                                    "
-                                                    data-testid="add-diagnosis-tile"
-                                                    @click="addDiagnosis"
-                                                >
-                                                    <Plus class="size-4" />
-                                                    <span>Add diagnosis</span>
-                                                </button>
-                                            </div>
-                                        </section>
-                                    </fieldset>
-                                </form>
-                            </div>
-                            <div
-                                v-show="workTab === 'orders'"
-                                role="tabpanel"
-                                aria-label="Medicines and services"
-                                class="mt-4"
-                            >
-                                <PackageSuggestionsStrip
-                                    :suggestions="packageSuggestions"
-                                    :visit-number="clinical.visit.visitNumber"
-                                    :in-plan="packagesInPlan"
-                                    :add="addPackageToPlan"
-                                />
-                                <div data-testid="consultation-treatment-pane">
-                                    <TreatmentPlanPanel
-                                        ref="treatmentPlanPanelRef"
-                                        @request-complete="requestComplete"
-                                        :visit-number="
-                                            clinical.visit.visitNumber
-                                        "
-                                        :branch-id="clinical.branch.id"
-                                        :plan="clinical.treatmentPlan"
-                                        :visit-version="
-                                            clinical.visit.lockVersion
-                                        "
-                                        :queue-version="
-                                            clinical.queue.lockVersion
-                                        "
-                                        :encounter-version="
-                                            clinical.encounter.lockVersion
-                                        "
-                                        :allergies="clinical.allergies"
-                                    />
                                 </div>
                             </div>
                             <div
-                                v-if="showTreatmentRoom"
-                                v-show="workTab === 'treatment'"
-                                role="tabpanel"
-                                aria-label="Treatment room"
-                                class="mt-4 space-y-3"
-                                data-testid="consultation-treatment-room"
+                                class="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-xs"
                             >
-                                <p class="text-[12.5px] text-muted-foreground">
-                                    Choose a room; the TV calls the patient
-                                    there. You can also record their treatment
-                                    step. The consultation stays with you.
-                                </p>
-                                <div
-                                    v-if="
-                                        clinical.queue.canRecall &&
-                                        (treatmentRooms?.length ?? 0) > 0
-                                    "
-                                    class="flex flex-col gap-1"
+                                <span class="inline-flex items-baseline gap-1"
+                                    ><span class="text-muted-foreground"
+                                        >Weight</span
+                                    ><strong class="font-medium"
+                                        >{{
+                                            form.vitals.weight_kg || '—'
+                                        }}
+                                        kg</strong
+                                    ></span
                                 >
-                                    <div
-                                        class="flex flex-col items-start gap-3"
+                                <span class="inline-flex items-baseline gap-1"
+                                    ><span class="text-muted-foreground"
+                                        >Height</span
+                                    ><strong class="font-medium"
+                                        >{{
+                                            form.vitals.height_cm || '—'
+                                        }}
+                                        cm</strong
+                                    ></span
+                                >
+                                <span class="inline-flex items-baseline gap-1"
+                                    ><span
+                                        class="text-muted-foreground"
+                                        title="Derived BMI"
+                                        >BMI</span
+                                    ><strong class="font-medium">{{
+                                        bmi
+                                    }}</strong></span
+                                >
+                            </div>
+                        </div>
+                        <p
+                            class="text-xs text-muted-foreground"
+                            data-testid="vitals-save-hint"
+                        >
+                            Vitals save with the clinical record.
+                        </p>
+                        <div
+                            v-if="!hasVitals"
+                            class="min-w-0 flex-1 text-xs text-muted-foreground"
+                        >
+                            No vital signs recorded.
+                        </div>
+
+                        <fieldset
+                            :disabled="consultationCompleted"
+                            class="min-w-0"
+                        >
+                            <div
+                                v-show="
+                                    vitalsExpanded ||
+                                    Object.keys(form.errors).some((key) =>
+                                        key.startsWith('vitals.'),
+                                    )
+                                "
+                                class="grid grid-cols-2 gap-2"
+                            >
+                                <label class="text-sm"
+                                    >Systolic BP
+                                    <input
+                                        v-model="form.vitals.systolic_bp"
+                                        data-vitals-field="systolic_bp"
+                                        inputmode="numeric"
+                                        type="number"
+                                        min="1"
+                                        class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+                                    />
+                                    <InputError
+                                        :message="
+                                            form.errors['vitals.systolic_bp']
+                                        "
+                                    />
+                                </label>
+                                <label class="text-sm"
+                                    >Diastolic BP
+                                    <input
+                                        v-model="form.vitals.diastolic_bp"
+                                        data-vitals-field="diastolic_bp"
+                                        inputmode="numeric"
+                                        type="number"
+                                        min="1"
+                                        class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+                                    />
+                                    <InputError
+                                        :message="
+                                            form.errors['vitals.diastolic_bp']
+                                        "
+                                    />
+                                </label>
+                                <label class="text-sm"
+                                    >Pulse (bpm)
+                                    <input
+                                        v-model="form.vitals.pulse_bpm"
+                                        data-vitals-field="pulse_bpm"
+                                        inputmode="numeric"
+                                        type="number"
+                                        min="1"
+                                        class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+                                    />
+                                    <InputError
+                                        :message="
+                                            form.errors['vitals.pulse_bpm']
+                                        "
+                                    />
+                                </label>
+                                <label class="text-sm"
+                                    >Temperature (°C)
+                                    <input
+                                        v-model="
+                                            form.vitals.temperature_celsius
+                                        "
+                                        data-vitals-field="temperature_celsius"
+                                        inputmode="decimal"
+                                        type="number"
+                                        min="0.01"
+                                        step="0.01"
+                                        class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+                                    />
+                                    <InputError
+                                        :message="
+                                            form.errors[
+                                                'vitals.temperature_celsius'
+                                            ]
+                                        "
+                                    />
+                                </label>
+                                <label class="text-sm"
+                                    >SpO₂ (%)
+                                    <input
+                                        v-model="form.vitals.spo2_percent"
+                                        data-vitals-field="spo2_percent"
+                                        inputmode="decimal"
+                                        type="number"
+                                        min="0"
+                                        max="100"
+                                        step="0.01"
+                                        class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+                                    />
+                                    <InputError
+                                        :message="
+                                            form.errors['vitals.spo2_percent']
+                                        "
+                                    />
+                                </label>
+                                <label class="text-sm"
+                                    >Weight (kg)
+                                    <input
+                                        v-model="form.vitals.weight_kg"
+                                        data-vitals-field="weight_kg"
+                                        inputmode="decimal"
+                                        type="number"
+                                        min="0.01"
+                                        step="0.01"
+                                        class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+                                    />
+                                    <InputError
+                                        :message="
+                                            form.errors['vitals.weight_kg']
+                                        "
+                                    />
+                                </label>
+                                <label class="text-sm"
+                                    >Height (cm)
+                                    <input
+                                        v-model="form.vitals.height_cm"
+                                        data-vitals-field="height_cm"
+                                        inputmode="decimal"
+                                        type="number"
+                                        min="0.01"
+                                        step="0.01"
+                                        class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+                                    />
+                                    <InputError
+                                        :message="
+                                            form.errors['vitals.height_cm']
+                                        "
+                                    />
+                                </label>
+                                <div
+                                    class="rounded-md bg-card-quiet p-3 text-sm"
+                                >
+                                    <div class="text-xs text-muted-foreground">
+                                        Derived BMI
+                                    </div>
+                                    <div class="mt-1 text-lg font-semibold">
+                                        {{ bmi }}
+                                    </div>
+                                </div>
+                            </div>
+                        </fieldset>
+                    </section>
+                    <section
+                        id="consultation-allergies"
+                        class="overflow-hidden rounded-[14px] border bg-card shadow-card"
+                    >
+                        <div>
+                            <AllergyProblemPanel
+                                :visit-number="clinical.visit.visitNumber"
+                                :branch-id="clinical.branch.id"
+                                :time-zone="clinical.branch.timezone"
+                                :allergies="clinical.allergies"
+                                :problems="clinical.problems"
+                            />
+                        </div>
+                        <div
+                            class="min-w-0 space-y-2 border-t p-4"
+                            data-testid="consultation-payment-method"
+                        >
+                            <div class="text-xs font-medium">
+                                Payment method
+                            </div>
+                            <span
+                                class="inline-flex max-w-full rounded-md bg-muted px-2 py-1 text-xs break-words"
+                                >{{ clinical.visit.paymentMethodLabel }}</span
+                            >
+                            <p
+                                v-if="clinical.visit.panelEstimate?.over"
+                                data-testid="consultation-panel-estimate"
+                                class="flex items-start gap-2 text-xs text-warning-strong"
+                            >
+                                <span
+                                    aria-hidden="true"
+                                    class="mt-1 size-2 shrink-0 rounded-full bg-current"
+                                />
+                                <span>
+                                    Estimated Panel total
+                                    {{
+                                        myrNoBreak(
+                                            clinical.visit.panelEstimate
+                                                .totalSen,
+                                        )
+                                    }}
+                                    is over the
+                                    {{
+                                        myrNoBreak(
+                                            clinical.visit.panelEstimate
+                                                .limitSen,
+                                        )
+                                    }}
+                                    limit. Estimate only<template
+                                        v-if="
+                                            clinical.visit.panelEstimate.partial
+                                        "
+                                        >: some items have no Panel price
+                                        yet.</template
+                                    ><template v-else>.</template>
+                                </span>
+                            </p>
+                            <div
+                                v-if="clinical.visit.isPanel && panelNote"
+                                data-testid="consultation-panel-note"
+                                class="space-y-1 text-xs text-muted-foreground"
+                            >
+                                <div>Panel note</div>
+                                <div class="break-words whitespace-pre-wrap">
+                                    {{ panelNote }}
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section
+                        class="rounded-[14px] border bg-card p-4 shadow-card"
+                        data-testid="consultation-past-visits"
+                        aria-labelledby="past-visits-heading"
+                    >
+                        <div class="flex items-center justify-between gap-2">
+                            <h2
+                                id="past-visits-heading"
+                                class="text-[15px] font-semibold"
+                            >
+                                Past visits
+                            </h2>
+                            <Button
+                                type="button"
+                                variant="link"
+                                size="sm"
+                                class="h-auto min-h-11 px-2 text-link lg:min-h-0"
+                                @click="openPreviousConsultations"
+                                >All past consultations</Button
+                            >
+                        </div>
+                        <p
+                            v-if="!pastVisits.length"
+                            class="mt-2 text-[13px] text-muted-foreground"
+                        >
+                            No earlier consultations recorded.
+                        </p>
+                        <ul v-else class="mt-2 divide-y">
+                            <li
+                                v-for="visit in pastVisits"
+                                :key="visit.viewUrl"
+                                class="flex items-baseline gap-3 py-2 text-[13px]"
+                            >
+                                <span
+                                    class="shrink-0 text-muted-foreground tabular-nums"
+                                    >{{
+                                        formatDate(
+                                            visit.startedAt,
+                                            clinical.branch.timezone,
+                                        )
+                                    }}</span
+                                >
+                                <span class="min-w-0 break-words">
+                                    <span class="block font-medium">{{
+                                        visit.primaryDiagnosis ??
+                                        visit.visitReason ??
+                                        'No reason recorded'
+                                    }}</span>
+                                    <span class="block text-muted-foreground">{{
+                                        visit.attendingClinician
+                                    }}</span>
+                                    <span
+                                        v-if="visit.bloodPressure"
+                                        class="block whitespace-nowrap text-muted-foreground tabular-nums"
+                                        >BP
+                                        {{ visit.bloodPressure.systolic }}/{{
+                                            visit.bloodPressure.diastolic
+                                        }}</span
                                     >
-                                        <!-- Page review 20 (owner, 8 Dec 2026, tab layout C): up to four rooms are cards to pick from;
-                                         a longer list keeps the dropdown. -->
-                                        <div
-                                            v-if="
-                                                (treatmentRooms?.length ?? 0) <=
-                                                4
-                                            "
-                                            role="radiogroup"
-                                            aria-label="Treatment room"
-                                            :aria-describedby="
-                                                treatmentError
-                                                    ? 'recall-error'
-                                                    : undefined
-                                            "
-                                            class="grid w-full grid-cols-2 gap-2 sm:grid-cols-4"
-                                            data-testid="treatment-room-cards"
+                                </span>
+                            </li>
+                        </ul>
+                        <div
+                            v-if="bpTrend.length > 1"
+                            class="mt-2 border-t pt-2 text-[13px]"
+                            data-testid="consultation-bp-trend"
+                        >
+                            <p class="text-muted-foreground">
+                                BP trend, newest first
+                            </p>
+                            <ul class="mt-1 space-y-0.5 tabular-nums">
+                                <li
+                                    v-for="visit in bpTrend"
+                                    :key="visit.viewUrl"
+                                    class="whitespace-nowrap"
+                                >
+                                    {{ visit.bloodPressure?.systolic }}/{{
+                                        visit.bloodPressure?.diastolic
+                                    }}
+                                    <span class="text-muted-foreground"
+                                        >({{
+                                            formatDate(
+                                                visit.startedAt,
+                                                clinical.branch.timezone,
+                                            )
+                                        }})</span
+                                    >
+                                </li>
+                            </ul>
+                        </div>
+                    </section>
+
+                    <FamilyWaitingCard
+                        v-if="clinical.familyWaiting"
+                        :family="clinical.familyWaiting"
+                    />
+
+                    <DispensaryAttentionPanel
+                        :items="clinical.dispensaryAttention"
+                    />
+
+                    <DispensaryCheckPanel
+                        v-if="clinical.dispensaryCheck"
+                        :check="clinical.dispensaryCheck"
+                    />
+                    <SupervisorCheckNote
+                        v-if="clinical.dispensaryCheckedInstead"
+                        :check="clinical.dispensaryCheckedInstead"
+                    />
+                    <Transition name="helpful-panel">
+                        <HelpfulInfoPanel
+                            v-if="showHelpfulInfo"
+                            class="flex"
+                            about-title="About this page"
+                            tab-label=""
+                            note="The doctor's working page for the patient being served: the patient on the left, the note, medicines, documents and past consultations in the tabs, and Complete consultation at the bottom."
+                            :glance="[]"
+                            :related="[{ href: '/queue', label: 'My queue' }]"
+                            tip="New or changed medicines need a current allergy review for this consultation. Complete consultation sends the medicines to the Dispensary."
+                        />
+                    </Transition>
+                </div>
+                <div
+                    class="min-w-0 space-y-3"
+                    data-testid="consultation-record-column"
+                >
+                    <!-- The progress line: where this consultation stands; each step opens its place. Display only. -->
+                    <nav
+                        aria-label="Consultation progress"
+                        class="rounded-2xl bg-card px-4 py-3 shadow-card dark:ring-1 dark:ring-white/5"
+                        data-testid="consultation-progress"
+                    >
+                        <ol class="flex flex-wrap items-center gap-x-1 gap-y-2">
+                            <li
+                                v-for="(step, index) in progressSteps"
+                                :key="step.key"
+                                class="flex items-center gap-1"
+                            >
+                                <span
+                                    v-if="index > 0"
+                                    aria-hidden="true"
+                                    class="h-px w-4 bg-border sm:w-6"
+                                />
+                                <button
+                                    type="button"
+                                    class="inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-[12.5px] transition-colors hover:bg-muted lg:min-h-8"
+                                    :class="
+                                        step.key === currentStep
+                                            ? 'font-semibold text-foreground'
+                                            : 'text-muted-foreground'
+                                    "
+                                    :aria-current="
+                                        step.key === currentStep
+                                            ? 'step'
+                                            : undefined
+                                    "
+                                    @click="step.go()"
+                                >
+                                    <span
+                                        class="grid size-5 shrink-0 place-items-center rounded-full text-xs font-semibold"
+                                        :class="
+                                            step.done
+                                                ? 'bg-success text-white'
+                                                : step.key === currentStep
+                                                  ? 'bg-primary text-primary-foreground'
+                                                  : 'bg-muted text-muted-foreground'
+                                        "
+                                        aria-hidden="true"
+                                        ><Check
+                                            v-if="step.done"
+                                            class="size-3"
+                                            stroke-width="3"
+                                        /><template v-else>{{
+                                            index + 1
+                                        }}</template></span
+                                    >
+                                    {{ step.label
+                                    }}<span class="sr-only">{{
+                                        step.done ? ' (done)' : ' (to do)'
+                                    }}</span>
+                                </button>
+                            </li>
+                        </ol>
+                    </nav>
+                    <div
+                        v-if="stateError"
+                        role="alert"
+                        class="flex items-start gap-2 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive"
+                    >
+                        <AlertTriangle class="mt-0.5 size-4 shrink-0" />
+                        {{ stateError }}
+                    </div>
+                    <div
+                        v-if="holdError"
+                        role="alert"
+                        class="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive"
+                    >
+                        {{ holdError }}
+                    </div>
+                    <!-- Q-4b: while held, the doctor can call their next patient from here (Yasmin's sketch). -->
+                    <div
+                        v-if="clinical.hold.isHeld"
+                        role="status"
+                        class="flex flex-col gap-3 rounded-lg border border-warning/25 bg-warning/10 p-3 text-sm text-warning-strong sm:flex-row sm:items-center sm:justify-between"
+                        data-testid="held-notice"
+                    >
+                        <p class="min-w-0">
+                            This patient stays in Serving Now. Resume the
+                            consultation before saving or completing clinical
+                            work.
+                            <template
+                                v-if="
+                                    callNextAvailable &&
+                                    !holdProcessing &&
+                                    !recallProcessing
+                                "
+                                >You can call your next patient
+                                meanwhile.</template
+                            >
+                        </p>
+                        <div
+                            v-if="canCallNextWhileHeld"
+                            class="shrink-0 sm:max-w-sm [&_#call-next-reason]:text-warning-strong"
+                        >
+                            <HeldCallNext
+                                :branch-id="clinical.branch.id"
+                                :visit-number="clinical.visit.visitNumber"
+                                :busy="holdProcessing || recallProcessing"
+                                @available="callNextAvailable = $event"
+                                @processing="callNextProcessing = $event"
+                            />
+                        </div>
+                    </div>
+                    <div
+                        v-if="recordDrifted"
+                        role="alert"
+                        class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/25 bg-warning/10 p-3 text-sm text-warning-strong"
+                    >
+                        <span class="flex items-start gap-2">
+                            <AlertTriangle class="mt-0.5 size-4 shrink-0" />
+                            This record has changed elsewhere. Reload to see the
+                            latest version - your edits have not been saved.
+                        </span>
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            @click="adoptLatestRecord"
+                        >
+                            Reload
+                        </Button>
+                    </div>
+
+                    <section
+                        id="consultation-work"
+                        class="scroll-mt-3 rounded-2xl bg-card p-4 shadow-card sm:p-5 dark:ring-1 dark:ring-white/5"
+                        data-testid="consultation-work-card"
+                    >
+                        <OperationalTabs
+                            v-model="workTab"
+                            :tabs="workTabs"
+                            label="Consultation work"
+                            variant="pill"
+                        />
+                        <ReadOnlyBanner
+                            v-if="consultationCompleted"
+                            class="mt-4"
+                            message="Consultation completed. The note, vitals, diagnoses and treatment plan are read only."
+                        />
+                        <!-- v-show, never v-if: the record form and the treatment plan draft stay mounted, so Save, On Hold
+                             and Complete consultation still see unsaved work in a tab that is not open. -->
+                        <div
+                            v-show="workTab === 'record'"
+                            role="tabpanel"
+                            aria-label="Note and diagnoses"
+                            class="mt-4"
+                        >
+                            <form
+                                class="space-y-4"
+                                data-testid="consultation-record-card"
+                                @submit.prevent="save"
+                            >
+                                <!-- Page review 20 (owner, 8 Dec 2026, tab layout C): the tab opens with its one line and its main button. -->
+                                <div
+                                    class="flex flex-wrap items-center gap-x-3 gap-y-2"
+                                    data-testid="record-top-bar"
+                                >
+                                    <p
+                                        class="min-w-0 basis-full text-[12.5px] text-muted-foreground sm:flex-1 sm:basis-0"
+                                    >
+                                        Write the note; vitals you type in it
+                                        fill the empty boxes.
+                                    </p>
+                                    <span
+                                        class="text-xs text-muted-foreground"
+                                        role="status"
+                                    >
+                                        <template v-if="form.processing"
+                                            >Saving clinical record…</template
                                         >
-                                            <button
-                                                v-for="room in treatmentRooms ??
-                                                []"
-                                                :key="room.id"
-                                                type="button"
-                                                role="radio"
-                                                :aria-checked="
-                                                    treatmentRoomId === room.id
-                                                "
-                                                class="flex min-h-14 items-center gap-2 rounded-2xl px-4 py-3 text-left text-sm font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none"
-                                                :class="
-                                                    treatmentRoomId === room.id
-                                                        ? 'bg-primary/10 text-primary ring-2 ring-primary'
-                                                        : treatmentError
-                                                          ? 'bg-destructive/10 hover:bg-destructive/15'
-                                                          : 'bg-card-quiet hover:bg-muted'
-                                                "
-                                                @click="
-                                                    treatmentRoomId = room.id
-                                                "
+                                        <template
+                                            v-else-if="form.recentlySuccessful"
+                                            >Saved.</template
+                                        >
+                                        <template v-else-if="form.isDirty"
+                                            >Unsaved changes</template
+                                        >
+                                        <template v-else
+                                            >Clinical record is up to
+                                            date.</template
+                                        >
+                                    </span>
+                                    <Button
+                                        v-if="clinical.encounter.canAskIris"
+                                        type="button"
+                                        variant="ghost"
+                                        class="rounded-full bg-primary/10 text-primary hover:bg-primary/15 dark:bg-primary/20 dark:hover:bg-primary/25"
+                                        :disabled="
+                                            irisBusy ||
+                                            !form.clinical_note.trim()
+                                        "
+                                        data-testid="ask-iris"
+                                        @click="askIris"
+                                    >
+                                        <LoaderCircle
+                                            v-if="irisBusy"
+                                            class="size-4 animate-spin"
+                                        />
+                                        <IrisSparkle v-else :size="16" />
+                                        {{
+                                            irisBusy
+                                                ? 'Iris is reading the note…'
+                                                : 'Ask Iris'
+                                        }}
+                                    </Button>
+                                    <Button
+                                        type="submit"
+                                        class="rounded-full"
+                                        :disabled="
+                                            form.processing ||
+                                            clinical.hold.isHeld ||
+                                            consultationCompleted
+                                        "
+                                    >
+                                        <LoaderCircle
+                                            v-if="form.processing"
+                                            class="size-4 animate-spin"
+                                        />
+                                        <ClipboardCheck v-else class="size-4" />
+                                        {{
+                                            form.processing
+                                                ? 'Saving…'
+                                                : 'Save clinical record'
+                                        }}
+                                    </Button>
+                                </div>
+                                <div
+                                    class="flex min-w-0 items-baseline gap-2 rounded-xl bg-card-quiet px-3 py-2"
+                                    data-testid="consultation-visit-bar"
+                                >
+                                    <span
+                                        class="shrink-0 text-xs font-medium text-muted-foreground"
+                                        >Visit note</span
+                                    >
+                                    <span>{{
+                                        clinical.visit.registrationReason ??
+                                        'No reason recorded'
+                                    }}</span>
+                                </div>
+                                <!-- UI-P0-2 (audit S-03): after Complete consultation the record is read only until it is reopened. -->
+                                <fieldset
+                                    :disabled="consultationCompleted"
+                                    class="min-w-0 space-y-4"
+                                >
+                                    <section class="space-y-2">
+                                        <div>
+                                            <h2
+                                                id="clinical-note-heading"
+                                                class="font-semibold"
+                                                title="Consultation findings only. This is separate from the Visit Reason."
                                             >
-                                                <Check
-                                                    v-if="
-                                                        treatmentRoomId ===
-                                                        room.id
-                                                    "
-                                                    class="size-4 shrink-0"
-                                                    aria-hidden="true"
-                                                />
-                                                <span
-                                                    class="min-w-0 truncate"
-                                                    >{{ room.name }}</span
+                                                Clinical note
+                                            </h2>
+                                        </div>
+                                        <div
+                                            class="overflow-hidden rounded-2xl border border-input bg-card focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/40"
+                                        >
+                                            <textarea
+                                                v-model="form.clinical_note"
+                                                aria-labelledby="clinical-note-heading"
+                                                maxlength="20000"
+                                                rows="5"
+                                                class="block min-h-32 w-full resize-y border-0 bg-card p-4 text-sm leading-relaxed outline-none"
+                                                placeholder="Record the clinical consultation note…"
+                                            />
+                                            <InputError
+                                                :message="
+                                                    form.errors.clinical_note
+                                                "
+                                            />
+                                            <div
+                                                v-if="
+                                                    showNoteVitals ||
+                                                    filledFromNote.length
+                                                "
+                                                role="status"
+                                                aria-live="polite"
+                                                data-testid="note-vitals-suggestion"
+                                                class="space-y-2 border-t bg-card-quiet px-3 py-2 text-xs"
+                                            >
+                                                <div
+                                                    v-if="filledFromNote.length"
+                                                    class="flex flex-wrap items-center gap-x-3 gap-y-2"
                                                 >
+                                                    <p
+                                                        class="min-w-0 basis-full sm:flex-1 sm:basis-0"
+                                                    >
+                                                        Filled from your note:
+                                                        {{
+                                                            filledFromNote.join(
+                                                                ' · ',
+                                                            )
+                                                        }}. Check them, then
+                                                        save.
+                                                    </p>
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        variant="outline"
+                                                        class="max-lg:h-11"
+                                                        data-testid="note-vitals-undo"
+                                                        @click="undoNoteVitals"
+                                                        >Undo</Button
+                                                    >
+                                                </div>
+                                                <p
+                                                    v-if="
+                                                        filledFromNote.length &&
+                                                        filledChecks.length
+                                                    "
+                                                    class="flex items-start gap-1.5 font-medium text-warning-strong"
+                                                    data-testid="note-vitals-check"
+                                                >
+                                                    <AlertTriangle
+                                                        class="mt-0.5 size-3.5 shrink-0"
+                                                        aria-hidden="true"
+                                                    />
+                                                    <span
+                                                        >Check:
+                                                        {{
+                                                            filledChecks.join(
+                                                                ', ',
+                                                            )
+                                                        }}
+                                                        (at or past the clinic's
+                                                        red limit; is it a typo
+                                                        in the note?)
+                                                        <span
+                                                            v-if="
+                                                                clinical.vitalLimits
+                                                            "
+                                                            class="font-normal text-muted-foreground"
+                                                            >{{
+                                                                triageGuidelineLabel
+                                                            }}</span
+                                                        ></span
+                                                    >
+                                                </p>
+                                                <p
+                                                    v-if="
+                                                        noteVitalsPlan
+                                                            .skippedDetails
+                                                            .length
+                                                    "
+                                                    class="text-muted-foreground"
+                                                >
+                                                    Not filled:
+                                                    {{
+                                                        noteVitalsPlan.skippedDetails
+                                                            .map(
+                                                                (item) =>
+                                                                    `${item.label} (box already has ${item.current})`,
+                                                            )
+                                                            .join(', ')
+                                                    }}.
+                                                </p>
+                                                <p
+                                                    v-if="
+                                                        showNoteVitals &&
+                                                        noteVitals.notRead
+                                                            .length
+                                                    "
+                                                    class="text-muted-foreground"
+                                                >
+                                                    Not read:
+                                                    {{
+                                                        noteVitals.notRead.join(
+                                                            ', ',
+                                                        )
+                                                    }}. Enter them in the vitals
+                                                    boxes in the units KPJaya
+                                                    takes.
+                                                </p>
+                                            </div>
+                                            <p
+                                                class="px-4 pb-2 text-right text-xs text-muted-foreground tabular-nums"
+                                            >
+                                                {{
+                                                    form.clinical_note.length.toLocaleString()
+                                                }}
+                                                / 20,000
+                                            </p>
+                                        </div>
+                                    </section>
+                                    <p
+                                        v-if="irisMessage"
+                                        role="status"
+                                        class="rounded-2xl bg-warning-wash px-4 py-2.5 text-sm text-warning-strong"
+                                        data-testid="iris-message"
+                                    >
+                                        {{ irisMessage }}
+                                    </p>
+                                    <IrisConsultationSuggestions
+                                        v-if="irisSuggestions"
+                                        :suggestions="irisSuggestions"
+                                        :added-diagnoses="irisAddedDiagnoses"
+                                        :added-medicines="irisAddedMedicines"
+                                        @add-diagnosis="addIrisDiagnosis"
+                                        @add-medicine="addIrisMedicine"
+                                        @dismiss="dismissIris"
+                                    />
+
+                                    <section class="space-y-2">
+                                        <div
+                                            class="flex flex-wrap items-center justify-between gap-2"
+                                        >
+                                            <div>
+                                                <h2
+                                                    class="font-semibold"
+                                                    title="Structured codes are optional in Phase 2A."
+                                                >
+                                                    Diagnoses
+                                                </h2>
+                                            </div>
+                                            <div
+                                                class="flex flex-wrap justify-end gap-2"
+                                            >
+                                                <DiagnosisPresetPicker
+                                                    :visit-number="
+                                                        clinical.visit
+                                                            .visitNumber
+                                                    "
+                                                    :branch-id="
+                                                        clinical.branch.id
+                                                    "
+                                                    :disabled="
+                                                        !clinical.encounter
+                                                            .canChooseDiagnosisPreset ||
+                                                        clinical.hold.isHeld ||
+                                                        form.processing ||
+                                                        recordDrifted ||
+                                                        form.diagnoses.length >=
+                                                            20
+                                                    "
+                                                    @select="choosePreset"
+                                                />
+                                            </div>
+                                        </div>
+                                        <InputError
+                                            :message="form.errors.diagnoses"
+                                        />
+                                        <!-- Page review 20 (owner, 8 Dec 2026): each diagnosis is one soft row, no box inside a box; the optional
+                                 code and code system open from "Add code" (and stay open when they hold a value or an error). -->
+                                        <div class="grid gap-3 sm:grid-cols-2">
+                                            <div
+                                                v-for="(
+                                                    diagnosis, index
+                                                ) in form.diagnoses"
+                                                :key="index"
+                                                class="grid content-start gap-2 rounded-2xl bg-card-quiet p-3.5"
+                                                data-testid="diagnosis-row"
+                                            >
+                                                <div
+                                                    class="flex items-center justify-between gap-2"
+                                                >
+                                                    <span
+                                                        class="text-xs font-medium"
+                                                        :class="
+                                                            diagnosis.is_primary
+                                                                ? 'text-primary'
+                                                                : 'text-muted-foreground'
+                                                        "
+                                                        >{{
+                                                            diagnosis.is_primary
+                                                                ? 'Primary diagnosis'
+                                                                : `Diagnosis ${index + 1}`
+                                                        }}</span
+                                                    >
+                                                    <div
+                                                        class="flex items-center gap-1"
+                                                    >
+                                                        <label
+                                                            class="flex min-h-11 items-center gap-1.5 text-xs lg:min-h-[30px]"
+                                                        >
+                                                            <input
+                                                                type="radio"
+                                                                :checked="
+                                                                    diagnosis.is_primary
+                                                                "
+                                                                @change="
+                                                                    setPrimary(
+                                                                        index,
+                                                                    )
+                                                                "
+                                                            />
+                                                            Primary
+                                                        </label>
+                                                        <Button
+                                                            type="button"
+                                                            size="icon"
+                                                            variant="ghost"
+                                                            class="rounded-full"
+                                                            aria-label="Remove diagnosis"
+                                                            @click="
+                                                                removeDiagnosis(
+                                                                    index,
+                                                                )
+                                                            "
+                                                        >
+                                                            <Trash2
+                                                                class="size-4"
+                                                            />
+                                                        </Button>
+                                                    </div>
+                                                </div>
+                                                <div>
+                                                    <label
+                                                        class="block min-w-0 text-xs"
+                                                        ><span class="sr-only"
+                                                            >Diagnosis</span
+                                                        >
+                                                        <input
+                                                            v-model="
+                                                                diagnosis.diagnosis_text
+                                                            "
+                                                            maxlength="500"
+                                                            placeholder="Diagnosis"
+                                                            class="h-10 w-full rounded-full border border-input bg-card px-4 text-[15px] font-medium outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+                                                        />
+                                                    </label>
+                                                </div>
+                                                <InputError
+                                                    :message="
+                                                        form.errors[
+                                                            `diagnoses.${index}.diagnosis_text`
+                                                        ]
+                                                    "
+                                                />
+                                                <div
+                                                    v-if="showCode(index)"
+                                                    class="grid gap-2 sm:grid-cols-2"
+                                                >
+                                                    <label class="text-xs"
+                                                        >Code
+                                                        <input
+                                                            v-model="
+                                                                diagnosis.diagnosis_code
+                                                            "
+                                                            maxlength="50"
+                                                            class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 text-sm outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+                                                        />
+                                                        <InputError
+                                                            :message="
+                                                                form.errors[
+                                                                    `diagnoses.${index}.diagnosis_code`
+                                                                ]
+                                                            "
+                                                        />
+                                                    </label>
+                                                    <label class="text-xs"
+                                                        >Code system
+                                                        <input
+                                                            v-model="
+                                                                diagnosis.code_system
+                                                            "
+                                                            maxlength="50"
+                                                            class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 text-sm outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+                                                        />
+                                                        <InputError
+                                                            :message="
+                                                                form.errors[
+                                                                    `diagnoses.${index}.code_system`
+                                                                ]
+                                                            "
+                                                        />
+                                                    </label>
+                                                </div>
+                                                <button
+                                                    v-else
+                                                    type="button"
+                                                    class="w-fit text-xs font-medium text-link hover:underline"
+                                                    @click="
+                                                        codeOpen[index] = true
+                                                    "
+                                                >
+                                                    + Add code
+                                                </button>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                class="flex min-h-24 items-center justify-center gap-2 rounded-2xl bg-muted/40 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none disabled:opacity-50"
+                                                :disabled="
+                                                    form.diagnoses.length >= 20
+                                                "
+                                                data-testid="add-diagnosis-tile"
+                                                @click="addDiagnosis"
+                                            >
+                                                <Plus class="size-4" />
+                                                <span>Add diagnosis</span>
                                             </button>
                                         </div>
-                                        <OperationalSelect
-                                            v-else
-                                            v-model="treatmentRoomId"
-                                            label="Treatment room"
-                                            placeholder="Treatment room"
-                                            trigger-class="h-8 w-40"
-                                            :describedby="
-                                                treatmentError
-                                                    ? 'recall-error'
-                                                    : undefined
+                                    </section>
+                                </fieldset>
+                            </form>
+                        </div>
+                        <div
+                            v-show="workTab === 'orders'"
+                            role="tabpanel"
+                            aria-label="Medicines and services"
+                            class="mt-4"
+                        >
+                            <PackageSuggestionsStrip
+                                :suggestions="packageSuggestions"
+                                :visit-number="clinical.visit.visitNumber"
+                                :in-plan="packagesInPlan"
+                                :add="addPackageToPlan"
+                            />
+                            <div data-testid="consultation-treatment-pane">
+                                <TreatmentPlanPanel
+                                    ref="treatmentPlanPanelRef"
+                                    @request-complete="requestComplete"
+                                    :visit-number="clinical.visit.visitNumber"
+                                    :branch-id="clinical.branch.id"
+                                    :plan="clinical.treatmentPlan"
+                                    :visit-version="clinical.visit.lockVersion"
+                                    :queue-version="clinical.queue.lockVersion"
+                                    :encounter-version="
+                                        clinical.encounter.lockVersion
+                                    "
+                                    :allergies="clinical.allergies"
+                                />
+                            </div>
+                        </div>
+                        <div
+                            v-if="showTreatmentRoom"
+                            v-show="workTab === 'treatment'"
+                            role="tabpanel"
+                            aria-label="Treatment room"
+                            class="mt-4 space-y-3"
+                            data-testid="consultation-treatment-room"
+                        >
+                            <p class="text-[12.5px] text-muted-foreground">
+                                Choose a room; the TV calls the patient there.
+                                You can also record their treatment step. The
+                                consultation stays with you.
+                            </p>
+                            <div
+                                v-if="
+                                    clinical.queue.canRecall &&
+                                    (treatmentRooms?.length ?? 0) > 0
+                                "
+                                class="flex flex-col gap-1"
+                            >
+                                <div class="flex flex-col items-start gap-3">
+                                    <!-- Page review 20 (owner, 8 Dec 2026, tab layout C): up to four rooms are cards to pick from;
+                                         a longer list keeps the dropdown. -->
+                                    <div
+                                        v-if="
+                                            (treatmentRooms?.length ?? 0) <= 4
+                                        "
+                                        role="radiogroup"
+                                        aria-label="Treatment room"
+                                        :aria-describedby="
+                                            treatmentError
+                                                ? 'recall-error'
+                                                : undefined
+                                        "
+                                        class="grid w-full grid-cols-2 gap-2 sm:grid-cols-4"
+                                        data-testid="treatment-room-cards"
+                                    >
+                                        <button
+                                            v-for="room in treatmentRooms ?? []"
+                                            :key="room.id"
+                                            type="button"
+                                            role="radio"
+                                            :aria-checked="
+                                                treatmentRoomId === room.id
                                             "
-                                            :invalid="treatmentError"
-                                            :options="
-                                                (treatmentRooms ?? []).map(
-                                                    (room) => ({
-                                                        value: room.id,
-                                                        label: room.name,
-                                                    }),
-                                                )
+                                            class="flex min-h-14 items-center gap-2 rounded-2xl px-4 py-3 text-left text-sm font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none"
+                                            :class="
+                                                treatmentRoomId === room.id
+                                                    ? 'bg-primary/10 text-primary ring-2 ring-primary'
+                                                    : treatmentError
+                                                      ? 'bg-destructive/10 hover:bg-destructive/15'
+                                                      : 'bg-card-quiet hover:bg-muted'
                                             "
-                                        />
-                                        <!-- prettier-ignore -->
-                                        <Button
+                                            @click="treatmentRoomId = room.id"
+                                        >
+                                            <Check
+                                                v-if="
+                                                    treatmentRoomId === room.id
+                                                "
+                                                class="size-4 shrink-0"
+                                                aria-hidden="true"
+                                            />
+                                            <span class="min-w-0 truncate">{{
+                                                room.name
+                                            }}</span>
+                                        </button>
+                                    </div>
+                                    <OperationalSelect
+                                        v-else
+                                        v-model="treatmentRoomId"
+                                        label="Treatment room"
+                                        placeholder="Treatment room"
+                                        trigger-class="h-8 w-40"
+                                        :describedby="
+                                            treatmentError
+                                                ? 'recall-error'
+                                                : undefined
+                                        "
+                                        :invalid="treatmentError"
+                                        :options="
+                                            (treatmentRooms ?? []).map(
+                                                (room) => ({
+                                                    value: room.id,
+                                                    label: room.name,
+                                                }),
+                                            )
+                                        "
+                                    />
+                                    <!-- prettier-ignore -->
+                                    <Button
                                 type="button"
                                 class="rounded-full"
                                 :disabled="recallProcessing || callNextProcessing"
@@ -2743,440 +2669,413 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                             >
                                 <Megaphone class="size-4" /> Call to treatment room
                             </Button>
-                                    </div>
-                                    <InputError
-                                        v-if="treatmentError"
-                                        id="recall-error"
-                                        class="max-w-72"
-                                        :message="recallError"
-                                    />
                                 </div>
-                                <TreatmentProgressActions
-                                    v-if="
-                                        treatmentProgress?.canManage &&
-                                        !consultationCompleted
-                                    "
-                                    :progress="treatmentProgress"
-                                    :visit-number="clinical.visit.visitNumber"
-                                    :branch-id="clinical.branch.id"
-                                    from="consultation"
-                                    inline="always"
-                                    compact
-                                    :subject="clinical.patient.name"
+                                <InputError
+                                    v-if="treatmentError"
+                                    id="recall-error"
+                                    class="max-w-72"
+                                    :message="recallError"
                                 />
                             </div>
-                            <!-- Page review 20 (owner, 8 Dec 2026, tab layout C): one card per document with its state and its actions. -->
-                            <div
-                                v-if="hasDocuments"
-                                v-show="workTab === 'documents'"
-                                role="tabpanel"
-                                aria-label="Documents"
-                                class="mt-4 grid gap-3 sm:grid-cols-3"
-                                data-testid="consultation-documents"
-                            >
-                                <article
-                                    v-if="
-                                        page.props.auth.permissions.includes(
-                                            'medical_certificates.view.own',
-                                        )
-                                    "
-                                    class="flex min-w-0 flex-col gap-1 rounded-2xl p-4"
-                                    :class="
-                                        documentPanel === 'certificates'
-                                            ? 'bg-primary/5 dark:bg-white/10'
-                                            : 'bg-card-quiet'
-                                    "
-                                    data-testid="document-card-mc"
-                                >
-                                    <span
-                                        v-if="
-                                            clinical.visit
-                                                .currentMedicalCertificate
-                                        "
-                                        class="w-fit rounded-full bg-success-wash px-2.5 py-0.5 text-xs font-medium text-success"
-                                        >Issued</span
-                                    >
-                                    <h3 class="font-semibold">
-                                        Medical certificates
-                                    </h3>
-                                    <p
-                                        class="truncate text-xs text-muted-foreground"
-                                    >
-                                        {{
-                                            clinical.visit
-                                                .currentMedicalCertificate
-                                                ?.number ??
-                                            'Sick leave for this visit'
-                                        }}
-                                    </p>
-                                    <div
-                                        class="mt-auto flex flex-wrap gap-2 pt-3"
-                                    >
-                                        <!-- Page review 20 (owner, 8 Dec 2026): the visit's current MC prints in one click; the server sends it only to a viewer who may print it. -->
-                                        <Button
-                                            v-if="
-                                                clinical.visit
-                                                    .currentMedicalCertificate
-                                            "
-                                            size="sm"
-                                            as-child
-                                            class="rounded-full"
-                                            data-testid="consultation-print-mc"
-                                        >
-                                            <a
-                                                :href="`/visits/${clinical.visit.visitNumber}/medical-certificates/${clinical.visit.currentMedicalCertificate.id}?print=1`"
-                                                target="_blank"
-                                                rel="noopener"
-                                                :title="
-                                                    clinical.visit
-                                                        .currentMedicalCertificate
-                                                        .number
-                                                "
-                                                ><Printer
-                                                    class="size-3.5"
-                                                    aria-hidden="true"
-                                                />Print MC<span class="sr-only"
-                                                    >(opens in a new tab)</span
-                                                ></a
-                                            ></Button
-                                        >
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            class="rounded-full"
-                                            :aria-expanded="
-                                                documentPanel === 'certificates'
-                                            "
-                                            aria-controls="consultation-document-panel"
-                                            data-testid="consultation-open-mc"
-                                            @click="
-                                                toggleDocument('certificates')
-                                            "
-                                            >{{
-                                                documentAction(
-                                                    'certificates',
-                                                    'medical_certificates.issue.own',
-                                                    'Issue MC',
-                                                    clinical.visit
-                                                        .currentMedicalCertificate,
-                                                )
-                                            }}<span class="sr-only">
-                                                medical certificates</span
-                                            ></Button
-                                        >
-                                    </div>
-                                </article>
-                                <article
-                                    v-if="
-                                        page.props.auth.permissions.includes(
-                                            'referrals.view.own',
-                                        )
-                                    "
-                                    class="flex min-w-0 flex-col gap-1 rounded-2xl p-4"
-                                    :class="
-                                        documentPanel === 'referrals'
-                                            ? 'bg-primary/5 dark:bg-white/10'
-                                            : 'bg-card-quiet'
-                                    "
-                                    data-testid="document-card-referral"
-                                >
-                                    <span
-                                        v-if="clinical.visit.currentReferral"
-                                        class="w-fit rounded-full bg-success-wash px-2.5 py-0.5 text-xs font-medium text-success"
-                                        >Issued</span
-                                    >
-                                    <h3 class="font-semibold">
-                                        Referral letters
-                                    </h3>
-                                    <p
-                                        class="truncate text-xs text-muted-foreground"
-                                    >
-                                        {{
-                                            clinical.visit.currentReferral
-                                                ?.number ??
-                                            'To a specialist or hospital'
-                                        }}
-                                    </p>
-                                    <div
-                                        class="mt-auto flex flex-wrap gap-2 pt-3"
-                                    >
-                                        <!-- Page review 20 (owner, 8 Dec 2026): like Print MC, the current copy prints in one click; the server sends it only to a viewer who may print it. -->
-                                        <Button
-                                            v-if="
-                                                clinical.visit.currentReferral
-                                            "
-                                            size="sm"
-                                            as-child
-                                            class="rounded-full"
-                                            data-testid="consultation-print-referral"
-                                        >
-                                            <a
-                                                :href="`/visits/${clinical.visit.visitNumber}/referrals/${clinical.visit.currentReferral.id}`"
-                                                target="_blank"
-                                                rel="noopener"
-                                                :title="
-                                                    clinical.visit
-                                                        .currentReferral.number
-                                                "
-                                                ><Printer
-                                                    class="size-3.5"
-                                                    aria-hidden="true"
-                                                />Print referral<span
-                                                    class="sr-only"
-                                                    >(opens in a new tab)</span
-                                                ></a
-                                            ></Button
-                                        >
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            class="rounded-full"
-                                            :aria-expanded="
-                                                documentPanel === 'referrals'
-                                            "
-                                            aria-controls="consultation-document-panel"
-                                            data-testid="consultation-open-referral"
-                                            @click="toggleDocument('referrals')"
-                                            >{{
-                                                documentAction(
-                                                    'referrals',
-                                                    'referrals.issue.own',
-                                                    'Write referral',
-                                                    clinical.visit
-                                                        .currentReferral,
-                                                )
-                                            }}<span class="sr-only">
-                                                referral letters</span
-                                            ></Button
-                                        >
-                                    </div>
-                                </article>
-                                <article
-                                    v-if="
-                                        page.props.auth.permissions.includes(
-                                            'attendance_documents.view.own',
-                                        )
-                                    "
-                                    class="flex min-w-0 flex-col gap-1 rounded-2xl p-4"
-                                    :class="
-                                        documentPanel === 'attendance'
-                                            ? 'bg-primary/5 dark:bg-white/10'
-                                            : 'bg-card-quiet'
-                                    "
-                                    data-testid="document-card-attendance"
-                                >
-                                    <span
-                                        v-if="clinical.visit.currentAttendance"
-                                        class="w-fit rounded-full bg-success-wash px-2.5 py-0.5 text-xs font-medium text-success"
-                                        >Issued</span
-                                    >
-                                    <h3 class="font-semibold">Time slip</h3>
-                                    <p
-                                        class="truncate text-xs text-muted-foreground"
-                                    >
-                                        {{
-                                            clinical.visit.currentAttendance
-                                                ?.number ?? 'For work or school'
-                                        }}
-                                    </p>
-                                    <div
-                                        class="mt-auto flex flex-wrap gap-2 pt-3"
-                                    >
-                                        <!-- Page review 20 (owner, 8 Dec 2026): like Print MC, the current copy prints in one click; the server sends it only to a viewer who may print it. -->
-                                        <Button
-                                            v-if="
-                                                clinical.visit.currentAttendance
-                                            "
-                                            size="sm"
-                                            as-child
-                                            class="rounded-full"
-                                            data-testid="consultation-print-attendance"
-                                        >
-                                            <a
-                                                :href="`/visits/${clinical.visit.visitNumber}/attendance/${clinical.visit.currentAttendance.id}`"
-                                                target="_blank"
-                                                rel="noopener"
-                                                :title="
-                                                    clinical.visit
-                                                        .currentAttendance
-                                                        .number
-                                                "
-                                                ><Printer
-                                                    class="size-3.5"
-                                                    aria-hidden="true"
-                                                />Print letter<span
-                                                    class="sr-only"
-                                                    >(opens in a new tab)</span
-                                                ></a
-                                            ></Button
-                                        >
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            class="rounded-full"
-                                            :aria-expanded="
-                                                documentPanel === 'attendance'
-                                            "
-                                            aria-controls="consultation-document-panel"
-                                            data-testid="consultation-open-attendance"
-                                            @click="
-                                                toggleDocument('attendance')
-                                            "
-                                            >{{
-                                                documentAction(
-                                                    'attendance',
-                                                    'attendance_documents.issue.own',
-                                                    'Write letter',
-                                                    clinical.visit
-                                                        .currentAttendance,
-                                                )
-                                            }}<span class="sr-only">
-                                                time slip</span
-                                            ></Button
-                                        >
-                                    </div>
-                                </article>
-                                <div
-                                    v-if="documentPanel"
-                                    id="consultation-document-panel"
-                                    class="min-w-0 pt-2 sm:col-span-3"
-                                    data-testid="consultation-document-panel"
-                                >
-                                    <div class="mb-3 flex items-center gap-2">
-                                        <h3 class="font-semibold">
-                                            {{ documentTitles[documentPanel] }}
-                                        </h3>
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="sm"
-                                            class="ml-auto min-h-11 rounded-full lg:min-h-9"
-                                            @click="documentPanel = null"
-                                            ><X
-                                                class="size-4"
-                                                aria-hidden="true"
-                                            />Close</Button
-                                        >
-                                    </div>
-                                    <MedicalCertificatesIndex
-                                        v-if="
-                                            documentPanel === 'certificates' &&
-                                            certificates
-                                        "
-                                        :certificates="certificates"
-                                        embedded
-                                    />
-                                    <ReferralsIndex
-                                        v-else-if="
-                                            documentPanel === 'referrals' &&
-                                            referrals
-                                        "
-                                        :referrals="referrals"
-                                        embedded
-                                    />
-                                    <AttendanceIndex
-                                        v-else-if="
-                                            documentPanel === 'attendance' &&
-                                            attendance
-                                        "
-                                        :attendance="attendance"
-                                        embedded
-                                    />
-                                    <p
-                                        v-else-if="
-                                            props[documentPanel] === null
-                                        "
-                                        class="text-sm text-muted-foreground"
-                                    >
-                                        You cannot open these documents here.
-                                    </p>
-                                    <p
-                                        v-else
-                                        class="text-sm text-muted-foreground"
-                                    >
-                                        Loading…
-                                    </p>
-                                </div>
-                            </div>
-                            <div
-                                v-show="workTab === 'history'"
-                                id="consultation-history"
-                                role="tabpanel"
-                                aria-label="Past consultations"
-                                class="mt-4"
-                                data-testid="consultation-history-pane"
-                            >
-                                <ClinicalHistoryPanel
-                                    :history="clinical.history"
-                                    :time-zone="clinical.branch.timezone"
-                                />
-                            </div>
-                        </section>
-                        <!-- The finish bar: one summary line beside the page's main button. -->
-                        <div
-                            class="sticky bottom-3 z-20 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-card px-4 py-3 shadow-[0_4px_20px_rgba(0,0,0,0.08)] dark:ring-1 dark:ring-white/10"
-                            data-testid="consultation-finish-bar"
-                        >
-                            <p class="min-w-0 flex-1 text-[12.5px]">
-                                <span class="text-foreground">{{
-                                    finishSummary
-                                }}</span>
-                                <span
-                                    v-if="unsavedItems.length"
-                                    class="block text-warning-strong"
-                                    data-testid="finish-unsaved"
-                                    >Not saved yet:
-                                    {{ unsavedItems.join(', ') }}</span
-                                >
-                            </p>
-                            <span
-                                v-if="consultationCompleted"
-                                class="text-[12.5px] font-medium text-muted-foreground"
-                                >Consultation completed</span
-                            >
-                            <Button
+                            <TreatmentProgressActions
                                 v-if="
-                                    clinical.treatmentPlan
-                                        .canCompleteConsultation &&
+                                    treatmentProgress?.canManage &&
                                     !consultationCompleted
                                 "
-                                type="button"
-                                size="sm"
-                                class="h-11 lg:h-9"
-                                data-testid="header-complete-consultation"
-                                @click="requestComplete"
-                                >Complete consultation</Button
-                            >
+                                :progress="treatmentProgress"
+                                :visit-number="clinical.visit.visitNumber"
+                                :branch-id="clinical.branch.id"
+                                from="consultation"
+                                inline="always"
+                                compact
+                                :subject="clinical.patient.name"
+                            />
                         </div>
+                        <!-- Page review 20 (owner, 8 Dec 2026, tab layout C): one card per document with its state and its actions. -->
+                        <div
+                            v-if="hasDocuments"
+                            v-show="workTab === 'documents'"
+                            role="tabpanel"
+                            aria-label="Documents"
+                            class="mt-4 grid gap-3 sm:grid-cols-3"
+                            data-testid="consultation-documents"
+                        >
+                            <article
+                                v-if="
+                                    page.props.auth.permissions.includes(
+                                        'medical_certificates.view.own',
+                                    )
+                                "
+                                class="flex min-w-0 flex-col gap-1 rounded-2xl p-4"
+                                :class="
+                                    documentPanel === 'certificates'
+                                        ? 'bg-primary/5 dark:bg-white/10'
+                                        : 'bg-card-quiet'
+                                "
+                                data-testid="document-card-mc"
+                            >
+                                <span
+                                    v-if="
+                                        clinical.visit.currentMedicalCertificate
+                                    "
+                                    class="w-fit rounded-full bg-success-wash px-2.5 py-0.5 text-xs font-medium text-success"
+                                    >Issued</span
+                                >
+                                <h3 class="font-semibold">
+                                    Medical certificates
+                                </h3>
+                                <p
+                                    class="truncate text-xs text-muted-foreground"
+                                >
+                                    {{
+                                        clinical.visit.currentMedicalCertificate
+                                            ?.number ??
+                                        'Sick leave for this visit'
+                                    }}
+                                </p>
+                                <div class="mt-auto flex flex-wrap gap-2 pt-3">
+                                    <!-- Page review 20 (owner, 8 Dec 2026): the visit's current MC prints in one click; the server sends it only to a viewer who may print it. -->
+                                    <Button
+                                        v-if="
+                                            clinical.visit
+                                                .currentMedicalCertificate
+                                        "
+                                        size="sm"
+                                        as-child
+                                        class="rounded-full"
+                                        data-testid="consultation-print-mc"
+                                    >
+                                        <a
+                                            :href="`/visits/${clinical.visit.visitNumber}/medical-certificates/${clinical.visit.currentMedicalCertificate.id}?print=1`"
+                                            target="_blank"
+                                            rel="noopener"
+                                            :title="
+                                                clinical.visit
+                                                    .currentMedicalCertificate
+                                                    .number
+                                            "
+                                            ><Printer
+                                                class="size-3.5"
+                                                aria-hidden="true"
+                                            />Print MC<span class="sr-only"
+                                                >(opens in a new tab)</span
+                                            ></a
+                                        ></Button
+                                    >
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        class="rounded-full"
+                                        :aria-expanded="
+                                            documentPanel === 'certificates'
+                                        "
+                                        aria-controls="consultation-document-panel"
+                                        data-testid="consultation-open-mc"
+                                        @click="toggleDocument('certificates')"
+                                        >{{
+                                            documentAction(
+                                                'certificates',
+                                                'medical_certificates.issue.own',
+                                                'Issue MC',
+                                                clinical.visit
+                                                    .currentMedicalCertificate,
+                                            )
+                                        }}<span class="sr-only">
+                                            medical certificates</span
+                                        ></Button
+                                    >
+                                </div>
+                            </article>
+                            <article
+                                v-if="
+                                    page.props.auth.permissions.includes(
+                                        'referrals.view.own',
+                                    )
+                                "
+                                class="flex min-w-0 flex-col gap-1 rounded-2xl p-4"
+                                :class="
+                                    documentPanel === 'referrals'
+                                        ? 'bg-primary/5 dark:bg-white/10'
+                                        : 'bg-card-quiet'
+                                "
+                                data-testid="document-card-referral"
+                            >
+                                <span
+                                    v-if="clinical.visit.currentReferral"
+                                    class="w-fit rounded-full bg-success-wash px-2.5 py-0.5 text-xs font-medium text-success"
+                                    >Issued</span
+                                >
+                                <h3 class="font-semibold">Referral letters</h3>
+                                <p
+                                    class="truncate text-xs text-muted-foreground"
+                                >
+                                    {{
+                                        clinical.visit.currentReferral
+                                            ?.number ??
+                                        'To a specialist or hospital'
+                                    }}
+                                </p>
+                                <div class="mt-auto flex flex-wrap gap-2 pt-3">
+                                    <!-- Page review 20 (owner, 8 Dec 2026): like Print MC, the current copy prints in one click; the server sends it only to a viewer who may print it. -->
+                                    <Button
+                                        v-if="clinical.visit.currentReferral"
+                                        size="sm"
+                                        as-child
+                                        class="rounded-full"
+                                        data-testid="consultation-print-referral"
+                                    >
+                                        <a
+                                            :href="`/visits/${clinical.visit.visitNumber}/referrals/${clinical.visit.currentReferral.id}`"
+                                            target="_blank"
+                                            rel="noopener"
+                                            :title="
+                                                clinical.visit.currentReferral
+                                                    .number
+                                            "
+                                            ><Printer
+                                                class="size-3.5"
+                                                aria-hidden="true"
+                                            />Print referral<span
+                                                class="sr-only"
+                                                >(opens in a new tab)</span
+                                            ></a
+                                        ></Button
+                                    >
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        class="rounded-full"
+                                        :aria-expanded="
+                                            documentPanel === 'referrals'
+                                        "
+                                        aria-controls="consultation-document-panel"
+                                        data-testid="consultation-open-referral"
+                                        @click="toggleDocument('referrals')"
+                                        >{{
+                                            documentAction(
+                                                'referrals',
+                                                'referrals.issue.own',
+                                                'Write referral',
+                                                clinical.visit.currentReferral,
+                                            )
+                                        }}<span class="sr-only">
+                                            referral letters</span
+                                        ></Button
+                                    >
+                                </div>
+                            </article>
+                            <article
+                                v-if="
+                                    page.props.auth.permissions.includes(
+                                        'attendance_documents.view.own',
+                                    )
+                                "
+                                class="flex min-w-0 flex-col gap-1 rounded-2xl p-4"
+                                :class="
+                                    documentPanel === 'attendance'
+                                        ? 'bg-primary/5 dark:bg-white/10'
+                                        : 'bg-card-quiet'
+                                "
+                                data-testid="document-card-attendance"
+                            >
+                                <span
+                                    v-if="clinical.visit.currentAttendance"
+                                    class="w-fit rounded-full bg-success-wash px-2.5 py-0.5 text-xs font-medium text-success"
+                                    >Issued</span
+                                >
+                                <h3 class="font-semibold">Time slip</h3>
+                                <p
+                                    class="truncate text-xs text-muted-foreground"
+                                >
+                                    {{
+                                        clinical.visit.currentAttendance
+                                            ?.number ?? 'For work or school'
+                                    }}
+                                </p>
+                                <div class="mt-auto flex flex-wrap gap-2 pt-3">
+                                    <!-- Page review 20 (owner, 8 Dec 2026): like Print MC, the current copy prints in one click; the server sends it only to a viewer who may print it. -->
+                                    <Button
+                                        v-if="clinical.visit.currentAttendance"
+                                        size="sm"
+                                        as-child
+                                        class="rounded-full"
+                                        data-testid="consultation-print-attendance"
+                                    >
+                                        <a
+                                            :href="`/visits/${clinical.visit.visitNumber}/attendance/${clinical.visit.currentAttendance.id}`"
+                                            target="_blank"
+                                            rel="noopener"
+                                            :title="
+                                                clinical.visit.currentAttendance
+                                                    .number
+                                            "
+                                            ><Printer
+                                                class="size-3.5"
+                                                aria-hidden="true"
+                                            />Print letter<span class="sr-only"
+                                                >(opens in a new tab)</span
+                                            ></a
+                                        ></Button
+                                    >
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        class="rounded-full"
+                                        :aria-expanded="
+                                            documentPanel === 'attendance'
+                                        "
+                                        aria-controls="consultation-document-panel"
+                                        data-testid="consultation-open-attendance"
+                                        @click="toggleDocument('attendance')"
+                                        >{{
+                                            documentAction(
+                                                'attendance',
+                                                'attendance_documents.issue.own',
+                                                'Write letter',
+                                                clinical.visit
+                                                    .currentAttendance,
+                                            )
+                                        }}<span class="sr-only">
+                                            time slip</span
+                                        ></Button
+                                    >
+                                </div>
+                            </article>
+                            <div
+                                v-if="documentPanel"
+                                id="consultation-document-panel"
+                                class="min-w-0 pt-2 sm:col-span-3"
+                                data-testid="consultation-document-panel"
+                            >
+                                <div class="mb-3 flex items-center gap-2">
+                                    <h3 class="font-semibold">
+                                        {{ documentTitles[documentPanel] }}
+                                    </h3>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        class="ml-auto min-h-11 rounded-full lg:min-h-9"
+                                        @click="documentPanel = null"
+                                        ><X
+                                            class="size-4"
+                                            aria-hidden="true"
+                                        />Close</Button
+                                    >
+                                </div>
+                                <MedicalCertificatesIndex
+                                    v-if="
+                                        documentPanel === 'certificates' &&
+                                        certificates
+                                    "
+                                    :certificates="certificates"
+                                    embedded
+                                />
+                                <ReferralsIndex
+                                    v-else-if="
+                                        documentPanel === 'referrals' &&
+                                        referrals
+                                    "
+                                    :referrals="referrals"
+                                    embedded
+                                />
+                                <AttendanceIndex
+                                    v-else-if="
+                                        documentPanel === 'attendance' &&
+                                        attendance
+                                    "
+                                    :attendance="attendance"
+                                    embedded
+                                />
+                                <p
+                                    v-else-if="props[documentPanel] === null"
+                                    class="text-sm text-muted-foreground"
+                                >
+                                    You cannot open these documents here.
+                                </p>
+                                <p v-else class="text-sm text-muted-foreground">
+                                    Loading…
+                                </p>
+                            </div>
+                        </div>
+                        <div
+                            v-show="workTab === 'history'"
+                            id="consultation-history"
+                            role="tabpanel"
+                            aria-label="Past consultations"
+                            class="mt-4"
+                            data-testid="consultation-history-pane"
+                        >
+                            <ClinicalHistoryPanel
+                                :history="clinical.history"
+                                :time-zone="clinical.branch.timezone"
+                            />
+                        </div>
+                    </section>
+                    <!-- The finish bar: one summary line beside the page's main button. -->
+                    <div
+                        class="sticky bottom-3 z-20 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-card px-4 py-3 shadow-[0_4px_20px_rgba(0,0,0,0.08)] dark:ring-1 dark:ring-white/10"
+                        data-testid="consultation-finish-bar"
+                    >
+                        <p class="min-w-0 flex-1 text-[12.5px]">
+                            <span class="text-foreground">{{
+                                finishSummary
+                            }}</span>
+                            <span
+                                v-if="unsavedItems.length"
+                                class="block text-warning-strong"
+                                data-testid="finish-unsaved"
+                                >Not saved yet:
+                                {{ unsavedItems.join(', ') }}</span
+                            >
+                        </p>
+                        <span
+                            v-if="consultationCompleted"
+                            class="text-[12.5px] font-medium text-muted-foreground"
+                            >Consultation completed</span
+                        >
+                        <Button
+                            v-if="
+                                clinical.treatmentPlan
+                                    .canCompleteConsultation &&
+                                !consultationCompleted
+                            "
+                            type="button"
+                            size="sm"
+                            class="h-11 lg:h-9"
+                            data-testid="header-complete-consultation"
+                            @click="requestComplete"
+                            >Complete consultation</Button
+                        >
                     </div>
                 </div>
             </div>
+        </div>
 
-            <UnsavedClinicalWorkDialog
-                :open="unsavedWorkOpen"
-                :unsaved-items="unsavedItems"
-                :processing="unsavedWorkProcessing"
-                :processing-action="unsavedWorkAction"
-                :error="unsavedWorkError"
-                @update:open="unsavedWorkOpen = $event"
-                @save-and-hold="saveAndHold"
-                @hold-without-saving="holdWithoutSaving"
-            />
-            <UnsavedClinicalWorkContinueDialog
-                :open="continueOpen"
-                :unsaved-items="unsavedItems"
-                :processing="continueProcessing"
-                :processing-action="continueAction"
-                :error="continueError"
-                @update:open="continueOpen = $event"
-                @save-and-continue="saveAndContinue"
-                @continue-without-saving="continueWithoutSaving"
-            />
-        </main>
-    </BoardDialogFrame>
+        <UnsavedClinicalWorkDialog
+            :open="unsavedWorkOpen"
+            :unsaved-items="unsavedItems"
+            :processing="unsavedWorkProcessing"
+            :processing-action="unsavedWorkAction"
+            :error="unsavedWorkError"
+            @update:open="unsavedWorkOpen = $event"
+            @save-and-hold="saveAndHold"
+            @hold-without-saving="holdWithoutSaving"
+        />
+        <UnsavedClinicalWorkContinueDialog
+            :open="continueOpen"
+            :unsaved-items="unsavedItems"
+            :processing="continueProcessing"
+            :processing-action="continueAction"
+            :error="continueError"
+            @update:open="continueOpen = $event"
+            @save-and-continue="saveAndContinue"
+            @continue-without-saving="continueWithoutSaving"
+        />
+    </main>
 </template>
 
 <style scoped>

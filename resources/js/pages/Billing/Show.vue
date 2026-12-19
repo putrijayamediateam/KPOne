@@ -10,7 +10,6 @@ defineProps<{
 }>();
 </script>
 <template>
-    <BoardDialogFrame :board="board" close-href="/registration?tab=billing">
-        <BillingWorkspace :billing="billing" />
-    </BoardDialogFrame>
+    <BoardDialogFrame :board="board" close-href="/registration?tab=billing" />
+    <BillingWorkspace :billing="billing" />
 </template>

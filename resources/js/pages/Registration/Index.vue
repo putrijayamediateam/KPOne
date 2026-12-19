@@ -3,6 +3,7 @@ import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { ChevronDown, Search, SlidersHorizontal, X } from '@lucide/vue';
 import {
     computed,
+    defineAsyncComponent,
     nextTick,
     onBeforeUnmount,
     onMounted,
@@ -16,7 +17,6 @@ import PatientBoard from '@/components/patient-board/PatientBoard.vue';
 import VisitCancellationDialog from '@/components/patient-board/VisitCancellationDialog.vue';
 import BranchesTodayPanel from '@/components/registration/BranchesTodayPanel.vue';
 import type { BranchesToday } from '@/components/registration/BranchesTodayPanel.vue';
-import DispensingSubTabs from '@/components/registration/DispensingSubTabs.vue';
 import QrIntakeTable from '@/components/registration/QrIntakeTable.vue';
 import { Button } from '@/components/ui/button';
 import { OperationalSelect } from '@/components/ui/select';
@@ -31,6 +31,10 @@ import {
     servingDurationLabel,
 } from '@/lib/r1c2-presentation';
 import type { PatientBoardRow, VisitOptions, VisitRow } from '@/types';
+// Loaded only on the Dispensing tab (To prepare | Returns to check).
+const DispensingSubTabs = defineAsyncComponent(
+    () => import('@/components/registration/DispensingSubTabs.vue'),
+);
 
 defineOptions({
     layout: {
