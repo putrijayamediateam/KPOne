@@ -149,7 +149,7 @@ class MedicineCatalogueController extends Controller
             $stock[(int) $sku->medicine] = [
                 'skuCode' => (string) $sku->sku_code,
                 'unit' => (string) $sku->stock_unit,
-                'batches' => $balances->get($sku->id, collect())->map(fn (object $row): array => [
+                'batches' => $balances->get($sku->id, collect())->map(fn ($row): array => [
                     'batch' => (string) $row->batch_number,
                     'expiry' => (string) $row->expiry,
                     'held' => $row->status !== 'available',
