@@ -2,6 +2,7 @@
 import { Head, router, useForm } from '@inertiajs/vue3';
 import {
     CheckCircle2,
+    CircleX,
     LoaderCircle,
     Pencil,
     ShieldAlert,
@@ -1433,8 +1434,66 @@ watch(
                     >
                         Save or undo your changes on the left before you accept.
                     </p>
+                    <p
+                        class="flex items-center gap-1.5 text-xs text-muted-foreground"
+                    >
+                        <CheckCircle2 class="size-3.5 shrink-0" />Nothing is
+                        created until you accept. Accepting creates or matches
+                        the patient, the visit and the queue entry in one step.
+                    </p>
+                </form>
+
+                <!-- Clinic operation (owner, 20 Dec 2026, from the prototype): one tidy bottom row, [Ask the patient to
+                     fix the form | Reject] as a group on the left and Accept on the right; Reject still needs its reason. -->
+                <section
+                    v-if="canMutate"
+                    class="grid gap-2 border-t pt-4"
+                    aria-labelledby="review-alternatives"
+                >
+                    <h2 id="review-alternatives" class="text-sm font-semibold">
+                        Can't accept?
+                    </h2>
+                    <label class="grid gap-1"
+                        ><span class="text-xs text-muted-foreground"
+                            >Reject reason</span
+                        ><OperationalSelect
+                            v-model="rejectionCategory"
+                            :options="rejectionOptions"
+                            label="Reject reason"
+                    /></label>
+                </section>
+                <div
+                    class="flex flex-wrap items-center justify-between gap-2"
+                    data-testid="review-actions"
+                >
+                    <div
+                        v-if="canMutate"
+                        role="group"
+                        aria-label="Can't accept"
+                        class="inline-flex items-center divide-x divide-border overflow-hidden rounded-full border border-border bg-card"
+                    >
+                        <button
+                            type="button"
+                            class="inline-flex min-h-11 items-center gap-1.5 px-3.5 text-[13px] font-medium hover:bg-muted/60 disabled:opacity-50"
+                            :disabled="actionProcessing"
+                            @click="requireCorrection"
+                        >
+                            <ShieldAlert class="size-4" />Ask the patient to fix
+                            the form
+                        </button>
+                        <button
+                            type="button"
+                            class="inline-flex min-h-11 items-center gap-1.5 px-3.5 text-[13px] font-medium text-destructive hover:bg-destructive/5 disabled:opacity-50"
+                            :disabled="actionProcessing"
+                            @click="reject"
+                        >
+                            <CircleX class="size-4" />Reject
+                        </button>
+                    </div>
                     <Button
-                        class="min-h-11 rounded-full"
+                        type="submit"
+                        form="review-accept-form"
+                        class="min-h-11 rounded-full sm:ml-auto"
                         :disabled="
                             !canMutate ||
                             acceptance.processing ||
@@ -1446,53 +1505,7 @@ watch(
                         /><UserCheck v-else class="size-4" />Accept and add to
                         queue</Button
                     >
-                    <p
-                        class="flex items-center gap-1.5 text-xs text-muted-foreground"
-                    >
-                        <CheckCircle2 class="size-3.5 shrink-0" />Nothing is
-                        created until you accept. Accepting creates or matches
-                        the patient, the visit and the queue entry in one step.
-                    </p>
-                </form>
-
-                <section
-                    v-if="canMutate"
-                    class="grid gap-3 border-t pt-4"
-                    aria-labelledby="review-alternatives"
-                >
-                    <h2 id="review-alternatives" class="text-sm font-semibold">
-                        Can't accept?
-                    </h2>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        class="rounded-full"
-                        :disabled="actionProcessing"
-                        @click="requireCorrection"
-                        ><ShieldAlert class="size-4" />Ask the patient to fix
-                        the form</Button
-                    >
-                    <div
-                        class="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2"
-                    >
-                        <label class="grid gap-1"
-                            ><span class="text-xs text-muted-foreground"
-                                >Reject reason</span
-                            ><OperationalSelect
-                                v-model="rejectionCategory"
-                                :options="rejectionOptions"
-                                label="Reject reason"
-                        /></label>
-                        <Button
-                            type="button"
-                            variant="destructive"
-                            class="rounded-full"
-                            :disabled="actionProcessing"
-                            @click="reject"
-                            >Reject</Button
-                        >
-                    </div>
-                </section>
+                </div>
             </aside>
         </div>
     </main>
