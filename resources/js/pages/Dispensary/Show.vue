@@ -1157,6 +1157,15 @@ const openScanAdd = async () => {
         document.getElementById('scan-dispensary-add')?.focus();
     }
 };
+// Clinic operation (owner's design B, 20 Dec 2026): Scan in the top group opens the add form with its scan box.
+const scanFromTop = async () => {
+    addingMedicine.value = true;
+    await nextTick();
+
+    if (!scanAddOpen.value) {
+        await openScanAdd();
+    }
+};
 const closeScanAdd = () => {
     scanAddOpen.value = false;
     void focusScanAddButton();
@@ -1704,28 +1713,6 @@ const exceptionStatusLabels: Record<string, string> = {
                     data-testid="dispensary-status"
                 />
             </template>
-            <template
-                v-if="
-                    visibleItems.length &&
-                    dispensary.canPrintLabels &&
-                    !unsaved.length &&
-                    !unsavedServices.length
-                "
-                #actions
-            >
-                <Button as-child variant="outline" size="sm">
-                    <a
-                        :href="`/dispensary/${dispensary.publicId}/labels`"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                    >
-                        <Printer class="size-4" />Print all labels
-                        <span class="sr-only"
-                            >(opens print preview in a new tab)</span
-                        >
-                    </a>
-                </Button>
-            </template>
         </PageHeader>
 
         <!-- DSP-26 (Daniel): the Resident Doctor sees one muted view-only line, with the way back. -->
@@ -2134,14 +2121,6 @@ const exceptionStatusLabels: Record<string, string> = {
                         not saved yet. Save each item to confirm it, then
                         complete.</span
                     >
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        class="dark:border-muted-foreground"
-                        :disabled="busy"
-                        @click="saveAll"
-                        >Save all lines</Button
-                    >
                 </div>
                 <!-- CL3 (demo PharmacyCase): the scan box is the prominent bar above the medicines, with the checked count. -->
                 <div
@@ -2210,14 +2189,52 @@ const exceptionStatusLabels: Record<string, string> = {
                         >
                             Medicines
                         </h2>
-                        <Button
+                        <!-- Clinic operation (owner's design B, 20 Dec 2026): one group to add by scan, medicine or service,
+                             and Return to Doctor in red beside it. -->
+                        <div
                             v-if="dispensary.can.update"
-                            size="sm"
+                            role="group"
+                            aria-label="Add to the list"
+                            class="ml-auto inline-flex items-center divide-x divide-border overflow-hidden rounded-full border border-border bg-card"
+                            data-testid="dispensary-add-group"
+                        >
+                            <button
+                                type="button"
+                                class="inline-flex min-h-11 items-center gap-1.5 px-3.5 text-[13px] font-medium hover:bg-muted/60 disabled:opacity-50 lg:min-h-9"
+                                :disabled="busy"
+                                data-action="jump-scan-add"
+                                @click="scanFromTop"
+                            >
+                                <ScanLine class="size-4" />Scan
+                            </button>
+                            <button
+                                type="button"
+                                class="inline-flex min-h-11 items-center gap-1.5 px-3.5 text-[13px] font-medium hover:bg-muted/60 lg:min-h-9"
+                                data-action="jump-add-medicine"
+                                @click="jumpToAdd('medicine-search')"
+                            >
+                                <Plus class="size-4" />Medicine
+                            </button>
+                            <button
+                                v-if="!isOtc"
+                                type="button"
+                                class="inline-flex min-h-11 items-center gap-1.5 px-3.5 text-[13px] font-medium hover:bg-muted/60 lg:min-h-9"
+                                data-action="jump-add-service"
+                                @click="jumpToAdd('service-search')"
+                            >
+                                <Plus class="size-4" />Service
+                            </button>
+                        </div>
+                        <Button
+                            v-if="dispensary.can.return && !dispensary.viewOnly"
                             variant="outline"
-                            class="ml-auto"
-                            data-action="jump-add-medicine"
-                            @click="jumpToAdd('medicine-search')"
-                            ><Plus class="size-4" />Add a medicine</Button
+                            size="sm"
+                            class="min-h-11 rounded-full border-destructive/40 text-destructive hover:bg-destructive/5 hover:text-destructive lg:min-h-9"
+                            :class="!dispensary.can.update && 'ml-auto'"
+                            :disabled="busy"
+                            @click="caseAction('return-to-doctor')"
+                            ><RotateCcw class="size-4" />Return to
+                            Doctor</Button
                         >
                     </div>
                     <!-- DSP-CARD-1 (owner's demo, 27 Nov): one card per medicine. The direction line, the doctor's order beside
@@ -2690,12 +2707,99 @@ const exceptionStatusLabels: Record<string, string> = {
                             "
                             class="flex flex-wrap items-center gap-2 sm:pl-12"
                         >
+                            <!-- Clinic operation (owner's design B, 20 Dec 2026): [Label | Edit] as one small group, then a red bin;
+                                 the batch is chosen inside Edit. -->
+                            <div
+                                v-if="
+                                    canPrintLine(item) ||
+                                    (dispensary.can.update &&
+                                        forms[item.publicId])
+                                "
+                                role="group"
+                                :aria-label="`Actions for ${item.name}`"
+                                class="inline-flex items-center divide-x divide-border overflow-hidden rounded-full border border-border bg-card [&>*]:min-h-11 [&>*]:rounded-none lg:[&>*]:min-h-8"
+                                data-testid="line-action-group"
+                            >
+                                <Button
+                                    v-if="canPrintLine(item)"
+                                    as-child
+                                    variant="ghost"
+                                    size="sm"
+                                >
+                                    <a
+                                        :href="`/dispensary/${dispensary.publicId}/items/${item.publicId}/label`"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                    >
+                                        <Printer class="size-3.5" />Label
+                                        <span class="sr-only"
+                                            >Print label for
+                                            {{ item.name }} (opens print preview
+                                            in a new tab)</span
+                                        >
+                                    </a>
+                                </Button>
+                                <template
+                                    v-if="
+                                        dispensary.can.update &&
+                                        forms[item.publicId]
+                                    "
+                                >
+                                    <Button
+                                        v-if="!isEditing(item)"
+                                        size="sm"
+                                        variant="ghost"
+                                        :aria-expanded="false"
+                                        :aria-controls="`line-edit-${item.publicId}`"
+                                        data-action="edit-line"
+                                        @click="openCard(item)"
+                                        ><Pencil class="size-4" />Edit<span
+                                            class="sr-only"
+                                        >
+                                            {{ item.name }}</span
+                                        ></Button
+                                    >
+                                    <Button
+                                        v-else-if="isDirty(item)"
+                                        size="sm"
+                                        variant="ghost"
+                                        :disabled="busy"
+                                        data-action="undo-line"
+                                        @click="undoCard(item)"
+                                        ><Undo2 class="size-4" />Undo
+                                        changes</Button
+                                    >
+                                    <Button
+                                        v-else-if="!mustStayOpen(item)"
+                                        size="sm"
+                                        variant="ghost"
+                                        :aria-expanded="true"
+                                        :aria-controls="`line-edit-${item.publicId}`"
+                                        data-action="close-line"
+                                        @click="closeCard(item)"
+                                        >Done editing</Button
+                                    >
+                                </template>
+                            </div>
                             <template
                                 v-if="
                                     dispensary.can.update &&
                                     forms[item.publicId]
                                 "
                             >
+                                <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    class="size-11 rounded-full text-destructive hover:bg-destructive/5 hover:text-destructive lg:size-8"
+                                    :disabled="busy"
+                                    :title="`Remove ${item.name}`"
+                                    data-action="remove-line"
+                                    @click="removeItem(item)"
+                                    ><Trash2 class="size-4" /><span
+                                        class="sr-only"
+                                        >Remove {{ item.name }}</span
+                                    ></Button
+                                >
                                 <!-- Page review 27 (inside B): Save is the filled button, at the end of the row. -->
                                 <Button
                                     size="sm"
@@ -2717,72 +2821,7 @@ const exceptionStatusLabels: Record<string, string> = {
                                         for {{ item.name }}</span
                                     ></Button
                                 >
-                                <Button
-                                    v-if="!isEditing(item)"
-                                    size="sm"
-                                    variant="outline"
-                                    :aria-expanded="false"
-                                    :aria-controls="`line-edit-${item.publicId}`"
-                                    data-action="edit-line"
-                                    @click="openCard(item)"
-                                    ><Pencil class="size-4" />Edit<span
-                                        class="sr-only"
-                                    >
-                                        {{ item.name }}</span
-                                    ></Button
-                                >
-                                <Button
-                                    v-else-if="isDirty(item)"
-                                    size="sm"
-                                    variant="ghost"
-                                    :disabled="busy"
-                                    data-action="undo-line"
-                                    @click="undoCard(item)"
-                                    ><Undo2 class="size-4" />Undo
-                                    changes</Button
-                                >
-                                <Button
-                                    v-else-if="!mustStayOpen(item)"
-                                    size="sm"
-                                    variant="ghost"
-                                    :aria-expanded="true"
-                                    :aria-controls="`line-edit-${item.publicId}`"
-                                    data-action="close-line"
-                                    @click="closeCard(item)"
-                                    >Done editing</Button
-                                >
-                                <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    class="text-destructive"
-                                    :disabled="busy"
-                                    data-action="remove-line"
-                                    @click="removeItem(item)"
-                                    ><Trash2 class="size-4" />Remove<span
-                                        class="sr-only"
-                                    >
-                                        {{ item.name }}</span
-                                    ></Button
-                                >
                             </template>
-                            <Button
-                                v-if="canPrintLine(item)"
-                                as-child
-                                variant="ghost"
-                                size="sm"
-                            >
-                                <a
-                                    :href="`/dispensary/${dispensary.publicId}/items/${item.publicId}/label`"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                >
-                                    <Printer class="size-3.5" />Print label
-                                    <span class="sr-only"
-                                        >for {{ item.name }} (opens print
-                                        preview in a new tab)</span
-                                    >
-                                </a>
-                            </Button>
                         </div>
                     </article>
                     <p
@@ -3227,15 +3266,6 @@ const exceptionStatusLabels: Record<string, string> = {
                         class="flex flex-wrap items-center gap-2 border-b px-4 py-3"
                     >
                         <h2 class="text-[15px] font-semibold">Services</h2>
-                        <Button
-                            v-if="dispensary.can.update"
-                            size="sm"
-                            variant="outline"
-                            class="ml-auto"
-                            data-action="jump-add-service"
-                            @click="jumpToAdd('service-search')"
-                            ><Plus class="size-4" />Add a service</Button
-                        >
                     </div>
                     <p
                         v-if="!visibleServices.length"
@@ -3603,7 +3633,9 @@ const exceptionStatusLabels: Record<string, string> = {
                     v-if="
                         !dispensary.viewOnly &&
                         (dispensary.tvCall?.canCall ||
-                            dispensary.can.return ||
+                            dispensary.can.update ||
+                            (visibleItems.length &&
+                                dispensary.canPrintLabels) ||
                             dispensary.can.start ||
                             dispensary.can.complete)
                     "
@@ -3612,13 +3644,9 @@ const exceptionStatusLabels: Record<string, string> = {
                 >
                     <div
                         v-if="!dispensary.viewOnly"
-                        class="flex min-w-0 flex-1 flex-wrap items-center gap-2"
+                        class="flex min-w-0 basis-full flex-wrap items-center gap-2"
                         data-testid="dispensary-actions"
-                        :class="
-                            !dispensary.tvCall?.canCall &&
-                            !dispensary.can.return &&
-                            'hidden'
-                        "
+                        :class="!dispensary.tvCall?.canCall && 'hidden'"
                     >
                         <!-- CL3 (Hakim): with Start and Complete below it, the card hides when it has nothing to offer. -->
                         <h2
@@ -3696,15 +3724,59 @@ const exceptionStatusLabels: Record<string, string> = {
                             Do not hand over the medicine until the doctor has
                             checked it.
                         </p>
-                        <Button
-                            v-if="dispensary.can.return"
-                            variant="outline"
-                            size="sm"
-                            class="rounded-full border-destructive/40 text-destructive hover:bg-destructive/5 hover:text-destructive"
-                            :disabled="busy"
-                            @click="caseAction('return-to-doctor')"
-                            ><RotateCcw class="size-4" />Return to
-                            Doctor</Button
+                    </div>
+                    <!-- Clinic operation (owner's design B, 20 Dec 2026): Save, View labels and Print labels as one group on the
+                         left of the main action. -->
+                    <div
+                        v-if="
+                            visibleItems.length &&
+                            (dispensary.can.update || dispensary.canPrintLabels)
+                        "
+                        role="group"
+                        aria-label="Lines and labels"
+                        class="inline-flex items-center divide-x divide-border overflow-hidden rounded-full border border-border bg-card"
+                        data-testid="dispensary-line-tools"
+                    >
+                        <button
+                            v-if="dispensary.can.update"
+                            type="button"
+                            class="inline-flex min-h-11 items-center px-3.5 text-[13px] font-medium hover:bg-muted/60 disabled:opacity-50 lg:min-h-9"
+                            :disabled="
+                                busy ||
+                                (unsaved.length === 0 &&
+                                    unsavedServices.length === 0)
+                            "
+                            data-action="save-all-lines"
+                            @click="saveAll"
+                        >
+                            Save all lines
+                        </button>
+                        <a
+                            v-if="dispensary.canPreviewLabels"
+                            :href="`/dispensary/${dispensary.publicId}/labels`"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="inline-flex min-h-11 items-center gap-1.5 px-3.5 text-[13px] font-medium hover:bg-muted/60 lg:min-h-9"
+                            ><Eye class="size-4" />View labels<span
+                                class="sr-only"
+                                >(opens in a new tab)</span
+                            ></a
+                        >
+                        <a
+                            v-if="
+                                visibleItems.length &&
+                                dispensary.canPrintLabels &&
+                                !unsaved.length &&
+                                !unsavedServices.length
+                            "
+                            :href="`/dispensary/${dispensary.publicId}/labels`"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="inline-flex min-h-11 items-center gap-1.5 px-3.5 text-[13px] font-medium hover:bg-muted/60 lg:min-h-9"
+                            ><Printer class="size-4" />Print labels<span
+                                class="sr-only"
+                                >(opens print preview in a new tab)</span
+                            ></a
                         >
                     </div>
                     <!-- CL3 (demo PharmacyCase): Start or Complete is the one filled button, on its own below the actions card. -->

@@ -49,7 +49,7 @@ test('DSP-26: the case page removes the actions card and CA instructions for a v
         show,
         // Page review 27 (owner, 8 Dec 2026, C): the actions sit in one finish card, still never shown to a viewer.
         // Clinic operation (owner, 19 Dec 2026): the finish card is one row under the medicines.
-        /<section v-if="\s*!dispensary\.viewOnly &&[\s\S]*?data-testid="dispensary-finish" > <div v-if="!dispensary\.viewOnly" class="flex min-w-0 flex-1 flex-wrap items-center gap-2" data-testid="dispensary-actions"/,
+        /<section v-if="\s*!dispensary\.viewOnly &&[\s\S]*?data-testid="dispensary-finish" > <div v-if="!dispensary\.viewOnly" class="flex min-w-0 basis-full flex-wrap items-center gap-2" data-testid="dispensary-actions"/,
     );
     assert.match(
         show,

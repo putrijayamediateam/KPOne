@@ -50,11 +50,17 @@ test('the medicines are numbered and each add form opens only on demand', () => 
     assert.match(show, /addingMedicine\.value = true;/);
 });
 
-test('one finish card holds the call, Return to Doctor and the main action', () => {
+// Clinic operation (owner's design B, 20 Dec 2026): Return to Doctor moves up beside the [Scan | Medicine | Service]
+// group; the finish card keeps the call, the [Save all lines | View labels | Print labels] group and the main action.
+test('one finish card holds the call, the lines and labels group and the main action; Return to Doctor sits by the add group', () => {
     const finish = show.slice(show.indexOf('data-testid="dispensary-finish"'));
     assert.match(
         finish.slice(0, finish.indexOf('data-testid="dispensary-verify"')),
-        /data-testid="dispensary-actions"[\s\S]*?Return to\s+Doctor[\s\S]*?data-testid="dispensary-primary"/,
+        /data-testid="dispensary-actions"[\s\S]*?data-testid="dispensary-line-tools"[\s\S]*?data-testid="dispensary-primary"/,
+    );
+    assert.match(
+        show,
+        /data-testid="dispensary-add-group"[\s\S]*?Return to\s+Doctor/,
     );
 });
 
