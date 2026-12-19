@@ -61,9 +61,10 @@ test('the Inventory page opens with its header, then the Stock hub tabs', () => 
         read('resources/js/components/inventory/HoldsRecallsSwitch.vue'),
         /href: '\/inventory\/recalls'/,
     );
+    // Owner, 20 Dec 2026: no Waiting for you box on inventory pages; My day links Stock review.
     assert.match(
-        read('resources/js/components/inventory/WaitingForYou.vue'),
-        /href: '\/inventory\/stock-review'/,
+        read('app/Domain/DepartmentSpace/RoleHomeBranch.php'),
+        /route\('inventory\.stock-review'/,
     );
 });
 

@@ -21,8 +21,6 @@ import ScanInput from '@/components/inventory/ScanInput.vue';
 import ShelfView from '@/components/inventory/ShelfView.vue';
 import StockListBoard from '@/components/inventory/StockListBoard.vue';
 import type { StockList } from '@/components/inventory/StockListBoard.vue';
-import WaitingForYou from '@/components/inventory/WaitingForYou.vue';
-import type { WaitingItem } from '@/components/inventory/WaitingForYou.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
@@ -85,8 +83,6 @@ type InventoryDirectory = {
 
 const props = defineProps<{
     inventory: InventoryDirectory;
-    // Slice 3 (owner, 18 Dec 2026): the prototype's "Waiting for you" box.
-    waitingForYou?: WaitingItem[];
     // Owner, 18 Dec 2026 (3:39pm): the prototype's Stock list, on /inventory only.
     stockList?: StockList | null;
     operations: InventoryOperations;
@@ -437,13 +433,6 @@ const clearFilters = () => {
                 <template #tabs>
                     <InventoryHubTabs hub="stock" current="list" />
                 </template>
-                <template #waiting>
-                    <WaitingForYou
-                        :items="waitingForYou ?? []"
-                        :low-stock="operations.lowStock"
-                        :expiring-batches="operations.expiringBatches"
-                    />
-                </template>
             </StockListBoard>
         </template>
         <template v-else>
@@ -462,12 +451,6 @@ const clearFilters = () => {
             <InventoryHubTabs hub="stock" current="list" />
         </template>
 
-        <WaitingForYou
-            v-if="!onActivity && !onSetup && !board"
-            :items="waitingForYou ?? []"
-            :low-stock="operations.lowStock"
-            :expiring-batches="operations.expiringBatches"
-        />
         <!-- Owner, 8 Dec 2026 (page 44, layout C): one blue card holds the branch's counts, the main buttons and the
              store request reminder; the list below gets the full width. -->
         <section
