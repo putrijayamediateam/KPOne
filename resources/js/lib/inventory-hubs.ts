@@ -191,13 +191,6 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
                         legacy: ['control.counts'],
                     },
                     {
-                        key: 'management',
-                        label: 'Stock management',
-                        href: '/inventory/stock-control',
-                        anyOf: ['inventory.variances.approve.branch'],
-                        legacy: ['control.management'],
-                    },
-                    {
                         key: 'register',
                         label: 'Controlled',
                         href: '/inventory/controlled-register',
@@ -355,6 +348,14 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
                         href: '/inventory/stock-health',
                         anyOf: VIEW,
                         legacy: ['sales.health'],
+                    },
+                    // Owner, 19 Dec 2026 (card, recommended): moved here from Counts, to match the prototype.
+                    {
+                        key: 'management',
+                        label: 'Stock management',
+                        href: '/inventory/stock-control',
+                        anyOf: ['inventory.variances.approve.branch'],
+                        legacy: ['control.management'],
                     },
                     {
                         key: 'replenishment',
