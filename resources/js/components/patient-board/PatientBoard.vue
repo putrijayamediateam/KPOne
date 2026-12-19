@@ -46,6 +46,8 @@ const props = defineProps<{
     compact?: boolean;
     // The branch Queue board in the same MyQueue look (owner, 3 Dec 2026): each row also names its doctor.
     showDoctor?: boolean;
+    // Clinic operation build: a Registration-layout row on the Dispensing or Awaiting billing tab opens its work page.
+    directWork?: boolean;
 }>();
 
 // CL3: loaded only where the Registration layout is used, so the Queue board and its tests load nothing new.
@@ -300,6 +302,7 @@ const triageTextClass = (zone: TriageZone | null) =>
         :from="from"
         :busy-key="busyKey"
         :empty-message="emptyMessage"
+        :direct-work="directWork"
         @send-to-waiting="$emit('sendToWaiting', $event)"
         @call="$emit('call', $event)"
         @recall="$emit('recall', $event)"
