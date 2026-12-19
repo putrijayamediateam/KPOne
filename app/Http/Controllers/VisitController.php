@@ -20,6 +20,7 @@ class VisitController extends Controller
         return Inertia::render('Registration/Show', [
             'visit' => $directory->detail($request->user(), $visit),
             'attendanceCopies' => $request->user()->can('attendance_documents.view.branch') && $request->user()->can('attendance_documents.print.branch') ? app(AttendanceService::class)->currentCopies($request->user(), $visit) : [],
+            'board' => Inertia::defer(fn () => $directory->backdropBoard($request->user())),
         ]);
     }
 

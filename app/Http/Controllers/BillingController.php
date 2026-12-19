@@ -22,6 +22,7 @@ use App\Domain\Visit\Billing\Services\ReceiptCorrectionService;
 use App\Domain\Visit\Billing\Services\RefundService;
 use App\Domain\Visit\Billing\Services\ResponsibilityService;
 use App\Domain\Visit\Models\Visit;
+use App\Domain\Visit\Services\VisitDirectoryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,7 +38,7 @@ class BillingController extends Controller
     {
         return Inertia::render('Billing/Show', ['billing' => $directory->detail($request->user(), $visit) + [
             'waitingToPay' => $directory->waitingToPay($request->user(), $visit),
-        ]]);
+        ], 'board' => Inertia::defer(fn () => app(VisitDirectoryService::class)->backdropBoard($request->user())), ]);
     }
 
     public function outstanding(Request $request, Visit $visit, string $group, OutstandingBillService $service): JsonResponse

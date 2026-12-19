@@ -69,6 +69,8 @@ const props = defineProps<{
     } | null;
     mySalesTarget?:
         InstanceType<typeof MySalesTarget>['$props']['target'] | null;
+    /** Drawn behind a pop-up (BoardDialogFrame): no polling, alerts or sound. */
+    backdrop?: boolean;
 }>();
 const roomSaving = ref(false);
 const callNextOpen = ref(false);
@@ -723,6 +725,10 @@ const handleVisibility = () => {
     }
 };
 onMounted(() => {
+    if (props.backdrop) {
+        return;
+    }
+
     pollingLifecycle.mount();
     document.addEventListener('visibilitychange', handleVisibility);
     clockTimer = setInterval(() => (clockNow.value = Date.now()), 60_000);
@@ -786,10 +792,11 @@ onBeforeUnmount(() => {
              patients and their room today; there is no right column and no dark island. -->
         <RedZoneAlertBanner
             v-if="
-                page.props.auth.permissions.includes('queue.call.own') ||
-                page.props.auth.permissions.includes(
-                    'visits.triage.record.branch',
-                )
+                !backdrop &&
+                (page.props.auth.permissions.includes('queue.call.own') ||
+                    page.props.auth.permissions.includes(
+                        'visits.triage.record.branch',
+                    ))
             "
             :branch-id="live.branch.id"
         />

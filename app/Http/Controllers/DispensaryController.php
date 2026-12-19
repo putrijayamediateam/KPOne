@@ -19,6 +19,7 @@ use App\Domain\Queue\Display\RoomCallService;
 use App\Domain\Queue\Models\BranchRoom;
 use App\Domain\Visit\Billing\Services\BillingBuilderService;
 use App\Domain\Visit\Models\Visit;
+use App\Domain\Visit\Services\VisitDirectoryService;
 use App\Http\Requests\AcknowledgeDispensaryPartialRequest;
 use App\Http\Requests\AddDispensaryItemRequest;
 use App\Http\Requests\AddDispensaryServiceLineRequest;
@@ -91,7 +92,8 @@ class DispensaryController extends Controller
         // CL3: age, how the visit pays, queue number and the latest TV call, read only and under the same view check.
         $detail['facts'] = $directory->caseFacts($request->user(), $dispensaryCase);
 
-        return Inertia::render('Dispensary/Show', ['dispensary' => $detail]);
+        // Clinic operation build (owner, 20 Dec 2026): dispensing opens as a pop-up over the Registration board.
+        return Inertia::render('Dispensary/Show', ['dispensary' => $detail, 'board' => Inertia::defer(fn () => app(VisitDirectoryService::class)->backdropBoard($request->user()))]);
     }
 
     /**
