@@ -73,11 +73,10 @@ test('Update stock is a Stock page; the Central store tab holds the transfers an
         [...central.matchAll(/label: '([^']+)'/g)].map((m) => m[1]),
         [
             'Central store',
+            // Owner, 19 Dec 2026 (card, option A): the prototype's three pages.
             'Requests from branches',
-            'Transfers',
-            'Other branches',
-            'Supplier deliveries',
-            'Receiving log',
+            'Send to branches',
+            'On the way',
         ],
     );
     assert.match(central, /staffLabel: 'Incoming'/);

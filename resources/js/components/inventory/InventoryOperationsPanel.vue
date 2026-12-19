@@ -1693,7 +1693,24 @@ const saveReorder = () =>
                                             : '—'
                                     }}
                                 </td>
-                                <td class="px-2 py-2 text-right">
+                                <td
+                                    class="px-2 py-2 text-right whitespace-nowrap"
+                                >
+                                    <!-- Owner, 19 Dec 2026 (card, option A): Supplier deliveries opens from here. -->
+                                    <ActionLink
+                                        v-if="
+                                            [
+                                                'approved',
+                                                'partially_received',
+                                            ].includes(row.status)
+                                        "
+                                        href="/inventory/receiving"
+                                        size="sm"
+                                        variant="default"
+                                        class="mr-1.5 min-h-11 rounded-full lg:min-h-8"
+                                        data-testid="po-receive"
+                                        >Receive</ActionLink
+                                    >
                                     <Button
                                         type="button"
                                         size="sm"

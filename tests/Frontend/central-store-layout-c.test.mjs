@@ -16,7 +16,8 @@ test('Central store is a tab of Transfer stock in the Stock movement hub', () =>
     assert.match(page, /<PageHeader title="Inventory">/); // Slice 2 (owner, 18 Dec 2026): the prototype's page title.
     assert.match(
         page,
-        /<InventoryHubTabs\s+hub="movement"\s+current="transfer"\s+sub="central"\s*\/>/,
+        // Owner, 19 Dec 2026 (card, option A): Requests from branches and Send to branches are two Central store pills.
+        /<InventoryHubTabs\s+hub="movement"\s+current="transfer"\s+:sub="store\.filters\.tab === 'requests' \? 'central' : 'central-send'"\s*\/>/,
     );
     assert.doesNotMatch(page, /BackLink/);
 });

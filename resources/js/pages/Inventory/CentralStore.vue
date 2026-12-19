@@ -108,26 +108,20 @@ const visit = (query: { tab?: string; page?: number } = {}) =>
         { preserveScroll: true, preserveState: true },
     );
 
-const requestCount = computed(() =>
-    props.store.requests.reduce((sum, group) => sum + group.rows.length, 0),
-);
 const tabs = computed(() => [
-    {
-        value: 'store',
-        label: 'Store stock',
-        count: props.store.storeStock.total,
-    },
     {
         value: 'branches',
         label: 'Branch stock',
         count: props.store.branchStock.total,
     },
     {
-        value: 'requests',
-        label: 'Requests',
-        count: requestCount.value,
+        value: 'store',
+        label: 'Store stock',
+        count: props.store.storeStock.total,
     },
 ]);
+// Owner, 19 Dec 2026: Requests from branches is its own Central store pill now, so the view switch shows only on Send to
+// branches (Branch stock, the prototype's table, and the store's own stock).
 
 // Page 50: the notes for each view sit behind "About this view".
 const aboutOpen = ref(false);
@@ -237,7 +231,11 @@ const saveDay = () =>
     <main class="flex w-full flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
         <!-- Page 50 (owner pick C, 8 Dec 2026); Menu 2 (15 Dec 2026): a second-row tab of Transfer stock. -->
         <PageHeader title="Inventory"> </PageHeader>
-        <InventoryHubTabs hub="movement" current="transfer" sub="central" />
+        <InventoryHubTabs
+            hub="movement"
+            current="transfer"
+            :sub="store.filters.tab === 'requests' ? 'central' : 'central-send'"
+        />
 
         <!-- Page 50 (owner pick B, 9 Dec 2026): one slim blue card holds the request day, this week per branch, the
              view pills, the search and About; each view is one line a row. -->
@@ -311,6 +309,7 @@ const saveDay = () =>
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <OperationalTabs
+                    v-if="store.filters.tab !== 'requests'"
                     :model-value="store.filters.tab"
                     :tabs="tabs"
                     label="Central store views"

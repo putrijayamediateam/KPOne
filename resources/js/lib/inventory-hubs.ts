@@ -97,7 +97,8 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
                         label: 'Purchase orders',
                         href: '/inventory/purchase-orders',
                         anyOf: VIEW,
-                        legacy: ['purchasing.orders'],
+                        // Owner, 18 Dec 2026 (card, option A): Supplier deliveries opens from a PO's Receive button.
+                        legacy: ['purchasing.orders', 'receiving.deliveries'],
                     },
                     {
                         key: 'rfqs',
@@ -147,10 +148,12 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
                 label: 'Central store',
                 staffLabel: 'Incoming',
                 pages: [
+                    // Owner, 19 Dec 2026 (card, option A): the prototype's three pages. Other branches and Receiving log
+                    // moved to Inventory reports; Supplier deliveries opens from Purchase orders.
                     {
                         key: 'central',
                         label: 'Requests from branches',
-                        href: '/inventory/central-store',
+                        href: '/inventory/central-store?tab=requests',
                         anyOf: [
                             WAREHOUSE,
                             'inventory.references.manage.organisation',
@@ -158,32 +161,21 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
                         legacy: ['movement.central'],
                     },
                     {
+                        key: 'send',
+                        label: 'Send to branches',
+                        href: '/inventory/central-store?tab=branches',
+                        anyOf: [
+                            WAREHOUSE,
+                            'inventory.references.manage.organisation',
+                        ],
+                        legacy: ['movement.central-send'],
+                    },
+                    {
                         key: 'transfer',
-                        label: 'Transfers',
+                        label: 'On the way',
                         href: '/inventory/transfers',
                         anyOf: VIEW,
                         legacy: ['movement.transfer'],
-                    },
-                    {
-                        key: 'replenishment',
-                        label: 'Other branches',
-                        href: '/inventory/branch-replenishment',
-                        anyOf: VIEW,
-                        legacy: ['movement.replenishment'],
-                    },
-                    {
-                        key: 'deliveries',
-                        label: 'Supplier deliveries',
-                        href: '/inventory/receiving',
-                        anyOf: VIEW,
-                        legacy: ['receiving.deliveries'],
-                    },
-                    {
-                        key: 'log',
-                        label: 'Receiving log',
-                        href: '/inventory/receiving-log',
-                        anyOf: VIEW,
-                        legacy: ['receiving.log'],
                     },
                 ],
             },
@@ -363,6 +355,20 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
                         href: '/inventory/stock-health',
                         anyOf: VIEW,
                         legacy: ['sales.health'],
+                    },
+                    {
+                        key: 'replenishment',
+                        label: 'Other branches',
+                        href: '/inventory/branch-replenishment',
+                        anyOf: VIEW,
+                        legacy: ['movement.replenishment'],
+                    },
+                    {
+                        key: 'log',
+                        label: 'Receiving log',
+                        href: '/inventory/receiving-log',
+                        anyOf: VIEW,
+                        legacy: ['receiving.log'],
                     },
                     {
                         key: 'history',

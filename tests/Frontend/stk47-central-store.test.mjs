@@ -18,13 +18,10 @@ const code = page.replace(/<!--[\s\S]*?-->|\/\/[^\n]*/g, '');
 test('STK-47: "This week" comes first, then the three views as tabs', () => {
     const body = template(page);
     assert.ok(body.indexOf('This week') < body.indexOf('<OperationalTabs'));
+    // Owner, 19 Dec 2026 (card, option A): Requests is its own Central store pill, so the switch hides on it.
+    assert.match(page, /v-if="store\.filters\.tab !== 'requests'"/);
 
-    for (const label of [
-        "label: 'Store stock'",
-        "label: 'Branch stock'",
-        // Page 50 (owner pick B, 9 Dec 2026, assertion change approved): the tab reads "Requests".
-        "label: 'Requests'",
-    ]) {
+    for (const label of ["label: 'Store stock'", "label: 'Branch stock'"]) {
         assert.ok(page.includes(label), label);
     }
 
