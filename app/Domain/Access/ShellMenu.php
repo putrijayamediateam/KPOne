@@ -81,7 +81,8 @@ final class ShellMenu
 
     /** Inventory hub pages that are not menu rows, so the open hub still lights on them (the pages of inventory-hubs.ts). */
     /** PNL-MED-2: the Medicine lookup is a Panel claims tab with no menu row of its own. */
-    private const BILLING_MATCH = ['Panel claims' => ['/panel-medicines']];
+    // The Dispensing tab's pages (Returns to check, a dispensing case) belong to the Registration board's row.
+    private const BILLING_MATCH = ['Panel claims' => ['/panel-medicines'], 'Registration board' => ['/dispensary']];
 
     private const INVENTORY_MATCH = [
         'Stock' => ['/inventory/stock-review', '/inventory/batch-holds', '/inventory/recalls', '/inventory/treatment-usage'],

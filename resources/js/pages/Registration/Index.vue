@@ -13,6 +13,7 @@ import {
 import InputError from '@/components/InputError.vue';
 import DateRangePicker from '@/components/insights/DateRangePicker.vue';
 import PatientBoard from '@/components/patient-board/PatientBoard.vue';
+import DispensingSubTabs from '@/components/registration/DispensingSubTabs.vue';
 import VisitCancellationDialog from '@/components/patient-board/VisitCancellationDialog.vue';
 import BranchesTodayPanel from '@/components/registration/BranchesTodayPanel.vue';
 import type { BranchesToday } from '@/components/registration/BranchesTodayPanel.vue';
@@ -697,7 +698,8 @@ onMounted(() => {
 
     // Clean Look rail links open a board tab (?tab=dispensary, ?tab=billing): load that tab's rows at once.
     if (activeTab.value !== 'all' && activeTab.value !== 'qr-intake') {
-        void search(1, true);
+        form.board_status = activeTab.value;
+        void search(1);
     }
 
     pollingEnabled = true;
@@ -1102,6 +1104,11 @@ const dayTiles = computed(() =>
                             ></Button
                         >
                     </div>
+                    <DispensingSubTabs
+                        v-if="activeTab === 'dispensary' && can('dispensary.view.branch')"
+                        current="prepare"
+                        :prepare-count="tabCounts?.dispensary ?? null"
+                    />
                     <form
                         class="flex flex-col gap-3"
                         @submit.prevent="search(1)"
