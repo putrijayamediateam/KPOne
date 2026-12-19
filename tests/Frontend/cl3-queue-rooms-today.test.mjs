@@ -26,9 +26,7 @@ test('the card shows doctors, rooms, state and waiting counts, and an empty stat
     assert.match(card, /busy at another branch/);
 });
 
-test('the Queue board shows the card only for branch scope, in the Call next column', () => {
-    assert.match(
-        page,
-        /<RoomsTodayCard\s+v-if="live\.scope === 'branch'"\s+:branch-id="live\.branch\.id"/,
-    );
+// Clinic operation (owner, 19 Dec 2026): the right column is gone; each row shows its room next to the doctor.
+test('the Queue board no longer shows the Rooms today card; the room shows on each row', () => {
+    assert.doesNotMatch(page, /RoomsTodayCard/);
 });

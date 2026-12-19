@@ -74,8 +74,11 @@ const props = defineProps<{
 }>();
 const roomSaving = ref(false);
 const callNextOpen = ref(false);
-// Demo MyQueue: the doctor's room today beside the branch in the title row, and the "Hide helpful info" button on the
-// search row. Display only.
+const soundLabel = computed(
+    () =>
+        `Notification sound: ${readyAlerts.chimeEnabled.value ? 'On' : 'Off'}`,
+);
+// The doctor's room today beside the branch in the title row. Display only.
 const myRoomName = computed(
     () =>
         props.roomChoice?.rooms.find(
@@ -862,7 +865,11 @@ onBeforeUnmount(() => {
                         />
                     </div>
                     <Button
-                        v-else-if="live.scope === 'branch' && live.callNext"
+                        v-else-if="
+                            live.scope === 'branch' &&
+                            live.callNext &&
+                            activeTab !== 'held'
+                        "
                         type="button"
                         class="h-10 rounded-full"
                         data-testid="call-next-open"
@@ -876,16 +883,8 @@ onBeforeUnmount(() => {
                         size="icon"
                         class="size-10 rounded-full"
                         :aria-pressed="readyAlerts.chimeEnabled.value"
-                        :aria-label="
-                            readyAlerts.chimeEnabled.value
-                                ? 'Notification sound: On'
-                                : 'Notification sound: Off'
-                        "
-                        :title="
-                            readyAlerts.chimeEnabled.value
-                                ? 'Notification sound: On'
-                                : 'Notification sound: Off'
-                        "
+                        :aria-label="soundLabel"
+                        :title="soundLabel"
                         @click="readyAlerts.toggleChime"
                     >
                         <Volume2

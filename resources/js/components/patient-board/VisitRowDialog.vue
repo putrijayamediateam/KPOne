@@ -418,7 +418,7 @@ const showMain = computed(
 
                 <div v-if="row.details?.timeline?.length">
                     <div class="mb-1 text-xs font-medium text-muted-foreground">
-                        Journey today
+                        Today
                     </div>
                     <ol class="flex flex-col gap-1 text-[13px]">
                         <li

@@ -136,7 +136,7 @@ const tabs = computed<
         ? [
               {
                   value: 'qr-intake' as const,
-                  label: 'Check-in requests',
+                  label: 'Online Check-in Requests',
                   count: props.qrIntakes.pendingCount,
               },
           ]

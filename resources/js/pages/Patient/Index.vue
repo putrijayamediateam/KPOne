@@ -61,7 +61,7 @@ const frameTabs = computed(() => {
             show: permissions.includes('visits.view.branch'),
         },
         {
-            label: 'Check-in requests',
+            label: 'Online Check-in Requests',
             href: '/registration?tab=qr-intake',
             active: false,
             count: props.frameCounts?.onlineCheckIn ?? null,

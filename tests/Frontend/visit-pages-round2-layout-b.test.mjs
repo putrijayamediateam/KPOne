@@ -83,7 +83,7 @@ test('the Online Check-in Requests tab carries its dark island up to the right e
     assert.match(block, /v-if="canCreate"/);
     assert.match(
         index,
-        /v-else-if="isQrIntake && qrIntakes"\s+id="registration-qr-island"\s+class="ml-auto/,
+        /v-if="isQrIntake && qrIntakes"\s+id="registration-qr-island"\s+class="ml-auto/,
     );
     assert.match(index, /:can-create="canCreate"/);
 });

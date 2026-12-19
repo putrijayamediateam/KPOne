@@ -296,7 +296,7 @@ const triageDotClass = (zone: TriageZone) =>
                             <span
                                 v-if="row.callHold?.active"
                                 class="inline-flex rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-semibold text-destructive"
-                                >Not ready</span
+                                >Not ready to call</span
                             >
                             <span
                                 v-if="row.returnedFromDispensary"

@@ -7,7 +7,8 @@ const page = readFileSync(
     new URL('../../resources/js/pages/Queue/Index.vue', import.meta.url),
     'utf8',
 );
-const branch = page.slice(page.indexOf('<template v-else>'));
+// Clinic operation build (owner, 19-20 Dec 2026): one layout for both scopes.
+const branch = page;
 
 test('the branch queue has one soft filter card: status pills, search and urgency pills, no count tiles or Apply', () => {
     assert.match(branch, /data-testid="queue-filter-card"/);
@@ -37,39 +38,12 @@ test('the urgency pills keep one weight so the pill slides without the next opti
         page,
         /aria-pressed:font-semibold aria-pressed:text-foreground lg:min-h-7/,
     );
-    assert.equal(
-        [
-            ...page.matchAll(
-                /id="queue-board-card"\s*class="[^"]*xl:min-h-\[calc\(100dvh-/g,
-            ),
-        ].length,
-        2,
-    );
+    // One board card for both scopes, as on the Registration board.
+    assert.equal([...page.matchAll(/id="queue-board-card"/g)].length, 1);
 });
 
-test("the doctor's queue shows who is with them and Call next in one dark island that widens, above a full-width queue", () => {
-    const own = page.slice(
-        page.indexOf('<template v-if="live.scope === \'own\'">'),
-        page.indexOf('<template v-else>'),
-    );
-    const island = own.indexOf('data-testid="queue-island"');
-    assert.ok(island > 0 && island < own.indexOf('id="queue-board-card"'));
-    assert.match(own, /bg-\[#1c1c1e\][^"]*dark:bg-\[#2c2c2e\]/);
-    assert.match(
-        own,
-        /withYouNow\.length\s*\? 'max-w-\[820px\] sm:py-2'\s*: 'max-w-\[640px\]'/,
-    );
-    assert.match(
-        page,
-        /const showHelpfulInfo = ref\(props\.snapshot\.scope !== 'own'\);/,
-    );
-    assert.doesNotMatch(own, /minmax\(300px,0\.8fr\)/);
-});
-
-test("the doctor's island sits at the right end of its row on wide screens, after the room and the sound", () => {
-    assert.match(page, /xl:order-2 xl:flex-1 xl:justify-end/);
-    assert.match(
-        page,
-        /justify-center gap-2 xl:order-1"\s*data-testid="my-queue-tools"/,
-    );
+test("the doctor's queue has no dark island and no right column (clinic operation build, 20 Dec 2026)", () => {
+    assert.doesNotMatch(page, /data-testid="queue-island"|bg-\[#1c1c1e\]/);
+    assert.doesNotMatch(page, /<aside/);
+    assert.doesNotMatch(page, /RoomsTodayCard/);
 });

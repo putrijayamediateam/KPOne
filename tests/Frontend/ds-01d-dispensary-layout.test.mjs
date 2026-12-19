@@ -7,15 +7,17 @@ const read = (path) =>
 const page = read('resources/js/pages/Dispensary/Show.vue');
 const invoices = read('resources/js/pages/Visits/History.vue');
 
-test('Dispensary retains three regions and uses three columns from xl while Invoices keeps lg', () => {
+// Clinic operation (owner, 19 Dec 2026): Dispensing opens as a pop-up over the board, so it is two columns from lg:
+// the patient on the left, the lists with the summary and finish card under them on the right.
+test('Dispensary retains three regions in two columns from lg while Invoices keeps lg', () => {
     // Page review 25 (owner, 8 Dec 2026, layout C): visit history is two columns now; its bill is a tab.
     assert.ok(
         invoices.includes('lg:grid-cols-[minmax(0,300px)_minmax(0,1fr)]'),
     );
-    assert.ok(
-        page.includes(
-            'xl:grid-cols-[minmax(0,280px)_minmax(0,1fr)_minmax(0,300px)]',
-        ),
+    assert.ok(page.includes('lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)]'));
+    assert.match(
+        page,
+        /lg:col-start-2[^"]*"[^>]*data-testid="dispensary-right"|data-testid="dispensary-right"[^>]*lg:col-start-2/,
     );
 
     for (const id of [

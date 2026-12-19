@@ -70,13 +70,17 @@ test('a Dispensing row opens its dispensary and an Awaiting billing row opens th
             /const rowWork = \(row: PatientBoardRow\): string \| null => \(row\.can\.openDispensary && row\.dispensaryUrl\) \|\| \(row\.awaitingBilling && row\.billingUrl\) \|\| null;/,
         );
         assert.match(rows, /if \(work\) \{ router\.visit\(work\); return; \}/);
-        assert.match(rows, /router\.visit\(row\.historyUrl\)/);
     }
 
+    assert.match(board, /router\.visit\(row\.historyUrl\)/);
+
+    // Clinic operation (owner, 19 Dec 2026): on the Registration board every other row opens the visit pop-up,
+    // which carries Visit details (the history page).
     assert.match(
         registrationRows,
-        /row\.historyUrl \|\| rowWork\(row\) \? 'cursor-pointer' : ''/,
+        /dialogRow\.value = row; dialogOpen\.value = true;/,
     );
+    assert.match(registrationRows, /class="cursor-pointer border-b/);
     assert.match(
         read('resources/js/pages/Registration/Index.vue'),
         /awaitingBilling: visit\.awaitingBilling,/,

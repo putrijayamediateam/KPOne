@@ -145,11 +145,13 @@ test('the control explains why it is unavailable, swaps politely and never calls
 test('the queue page shows the control only when the server sends a block, and the filters apply at once', () => {
     const page = read('resources/js/pages/Queue/Index.vue');
 
-    assert.match(page, /<CallNextControl\s+v-if="live\.callNext"/);
-    // Redesign round 2 (owner, 9 Dec 2026): no Apply button; the urgency pills apply at once on both views.
+    // Clinic operation (owner, 19 Dec 2026): the doctor's Call next sits beside the pills and the branch board's
+    // opens in a pop-up; both only when the server sends a block. One board, so one urgency pill group.
+    assert.match(page, /live\.scope === 'own' &&\s*live\.callNext &&/);
+    assert.match(page, /<div\s+v-if="live\.callNext"[^>]*>\s*<CallNextControl/);
     assert.equal(
         [...page.matchAll(/@click="chooseUrgency\(option\.value\)"/g)].length,
-        2,
+        1,
     );
     assert.match(page, /:refresh="refreshBoard"/);
     // Q-4b (owner approval 2026-11-06): the consultation page offers Call next only while held, through HeldCallNext.
