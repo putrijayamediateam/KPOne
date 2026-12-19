@@ -3,6 +3,7 @@ import { Head, router } from '@inertiajs/vue3';
 import { ArrowRight } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import BackLink from '@/components/BackLink.vue';
+import ClinicSettingsTabs from '@/components/settings/ClinicSettingsTabs.vue';
 import InputError from '@/components/InputError.vue';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageFrame } from '@/components/ui/page-frame';
@@ -86,6 +87,7 @@ const toggle = () => {
                 />
             </template>
         </PageHeader>
+        <ClinicSettingsTabs current="dispensary" />
         <!-- Page review 33 (B): one blue card with the switch and the path a consultation case takes. -->
         <section
             class="rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 text-sm shadow-card sm:p-5 dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.30),rgba(0,98,204,0.10))] dark:ring-1 dark:ring-white/5"

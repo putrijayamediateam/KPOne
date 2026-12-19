@@ -131,7 +131,7 @@ const tabs = computed<
         ? [
               {
                   value: 'qr-intake' as const,
-                  label: 'Online Check-in Requests',
+                  label: 'Check-in requests',
                   count: props.qrIntakes.pendingCount,
               },
           ]
@@ -752,7 +752,7 @@ watch(showAllBranches, (on) => {
 });
 onBeforeUnmount(stopBranchesTimer);
 const viewTabs = computed(() => [
-    { value: 'all', label: 'Today', count: tabCounts.value?.all },
+    { value: 'all', label: 'Registration board', count: tabCounts.value?.all },
     ...tabs.value.filter((tab) => tab.value === 'qr-intake'),
 ]);
 const statusTabs = computed(() =>

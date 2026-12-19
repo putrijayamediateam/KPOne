@@ -54,14 +54,14 @@ const frameTabs = computed(() => {
 
     return [
         {
-            label: 'Today',
+            label: 'Registration board',
             href: '/registration',
             active: false,
             count: props.frameCounts?.today ?? null,
             show: permissions.includes('visits.view.branch'),
         },
         {
-            label: 'Online Check-in Requests',
+            label: 'Check-in requests',
             href: '/registration?tab=qr-intake',
             active: false,
             count: props.frameCounts?.onlineCheckIn ?? null,

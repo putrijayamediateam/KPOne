@@ -15,7 +15,9 @@ type TabKey =
     | 'phrases'
     | 'triage'
     | 'suggestions'
-    | 'mc';
+    | 'mc'
+    | 'dispensary'
+    | 'display';
 
 defineProps<{ current: TabKey }>();
 
@@ -75,6 +77,23 @@ const tabs = computed(() => {
             label: 'MC templates',
             href: '/medical-certificate-templates',
             show: settings,
+        },
+        // Clinic operation build (owner, 18-20 Dec 2026): Dispensary settings and the waiting-room display moved here from
+        // the Consultation menu, behind their own permissions.
+        {
+            key: 'dispensary' as const,
+            label: 'Dispensary settings',
+            href: '/dispensary-settings',
+            show: has('dispensary.settings.manage.branch') && branch.value,
+        },
+        {
+            key: 'display' as const,
+            label: 'Display settings',
+            href: '/queue-display-settings',
+            show:
+                (has('queue_display.manage.organisation') ||
+                    has('queue_display.manage.branch')) &&
+                branch.value,
         },
     ].filter((tab) => tab.show);
 });
