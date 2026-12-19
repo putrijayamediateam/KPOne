@@ -91,6 +91,8 @@ const props = defineProps<{
     // UI parity (owner, 18 Dec 2026): Purchasing › Purchase orders is the prototype's table of every order; Open shows
     // the order, its steps and its actions in a centred pop-up.
     poTable?: boolean;
+    // UI parity (owner, 19 Dec 2026): On the way as the prototype's table; a transfer opens in a pop-up.
+    transferTable?: boolean;
 }>();
 const shows = (part: 'receive' | 'transfers') =>
     props.section === undefined || props.section === part;
@@ -598,6 +600,11 @@ const showsOrders = computed(
 );
 // The prototype table's pop-up: open while an order is picked.
 const poOpen = ref(false);
+const transferOpen = ref(false);
+const openTransferRow = (publicId: string) => {
+    pickedStockRequestId.value = publicId;
+    transferOpen.value = true;
+};
 const openPurchaseOrderRow = (publicId: string) => {
     pickedPurchaseOrderId.value = publicId;
     poOpen.value = true;
@@ -2704,15 +2711,29 @@ const saveReorder = () =>
 
             <section
                 v-show="shows('transfers')"
-                class="grid min-w-0 items-start gap-x-4 gap-y-3 rounded-xl bg-card p-4 shadow-card lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_300px]"
+                class="grid min-w-0 items-start gap-x-4 gap-y-3 rounded-xl bg-card p-4 shadow-card"
+                :class="
+                    transferTable
+                        ? 'rounded-[18px]! p-[18px]! ring-1 ring-foreground/[0.04]'
+                        : 'lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_300px]'
+                "
                 data-testid="transfer-layout"
             >
+                <div v-if="transferTable" class="col-span-full">
+                    <h2 class="text-base font-bold">On the way</h2>
+                    <p class="text-xs text-muted-foreground">
+                        Each branch counts what arrives. Stock is added to the
+                        branch only after the count.
+                    </p>
+                </div>
                 <h3
+                    v-else
                     class="col-span-full text-[17px] font-semibold tracking-tight"
                 >
                     Stock requests and transfers
                 </h3>
                 <div
+                    v-show="!transferTable"
                     class="col-span-full grid grid-cols-3 gap-2"
                     data-testid="transfer-tiles"
                 >
@@ -2756,7 +2777,7 @@ const saveReorder = () =>
                     </div>
                     <div class="flex flex-wrap gap-2">
                         <ActionLink
-                            v-if="canViewCentralStore"
+                            v-if="canViewCentralStore && !transferTable"
                             href="/inventory/central-store"
                             variant="outline"
                             class="min-h-11 lg:min-h-9"
@@ -2774,8 +2795,77 @@ const saveReorder = () =>
                         >
                     </div>
                 </div>
+                <div
+                    v-if="transferTable"
+                    class="col-span-full overflow-x-auto"
+                    data-testid="transfer-table"
+                >
+                    <table class="w-full text-left text-[13px]">
+                        <thead class="text-xs text-muted-foreground">
+                            <tr class="border-b">
+                                <th class="px-2 py-2 font-medium">
+                                    Transfer DO
+                                </th>
+                                <th class="px-2 py-2 font-medium">From</th>
+                                <th class="px-2 py-2 font-medium">To</th>
+                                <th class="px-2 py-2 font-medium">Items</th>
+                                <th class="px-2 py-2 font-medium">Status</th>
+                                <th class="px-2 py-2">
+                                    <span class="sr-only">Open</span>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-if="transferRows.length === 0">
+                                <td
+                                    colspan="6"
+                                    class="px-2 py-3 text-muted-foreground"
+                                >
+                                    Nothing on the way.
+                                </td>
+                            </tr>
+                            <tr
+                                v-for="row in transferRows"
+                                :key="`transfer-row-${row.publicId}`"
+                                class="border-b last:border-b-0"
+                            >
+                                <td
+                                    class="px-2 py-2.5 font-semibold whitespace-nowrap"
+                                >
+                                    {{ row.number }}
+                                </td>
+                                <td class="px-2 py-2.5">{{ row.source }}</td>
+                                <td class="px-2 py-2.5">
+                                    {{ row.destination }}
+                                </td>
+                                <td class="px-2 py-2.5 text-xs tabular-nums">
+                                    {{ row.lines.length }}
+                                    {{
+                                        row.lines.length === 1
+                                            ? 'line'
+                                            : 'lines'
+                                    }}
+                                </td>
+                                <td class="px-2 py-2.5">
+                                    <StatusBadge :status="row.status" />
+                                </td>
+                                <td class="px-2 py-2.5 text-right">
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        class="min-h-11 rounded-full lg:min-h-8"
+                                        :aria-label="`Open ${row.number}`"
+                                        @click="openTransferRow(row.publicId)"
+                                        >Open</Button
+                                    >
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
                 <ul
-                    v-if="operations.stockRequests.length"
+                    v-else-if="operations.stockRequests.length"
                     class="flex min-w-0 flex-col gap-0.5 rounded-[10px] bg-card-quiet p-1.5"
                     aria-label="Stock Requests & Transfers"
                 >
@@ -2814,6 +2904,8 @@ const saveReorder = () =>
                         </button>
                     </li>
                 </ul>
+                <!-- prettier-ignore -->
+                <div v-show="!transferTable || transferOpen" :class="transferTable ? 'fixed inset-0 z-50 overflow-y-auto bg-black/40 p-4 sm:p-8' : 'contents'" :role="transferTable ? 'dialog' : undefined" :aria-modal="transferTable ? 'true' : undefined" aria-label="Transfer" data-testid="transfer-popup" @keydown.esc="transferOpen = false" @click.self="transferOpen = false"><div :class="transferTable ? 'mx-auto grid max-w-5xl items-start gap-3 rounded-[22px] bg-background p-4 shadow-xl lg:grid-cols-[minmax(0,1fr)_300px]' : 'contents'"><div v-if="transferTable" class="flex justify-end lg:col-span-2"><Button type="button" variant="outline" size="sm" class="min-h-11 rounded-full lg:min-h-8" @click="transferOpen = false">Close</Button></div>
                 <article
                     v-for="row in operations.stockRequests"
                     v-show="selectedStockRequestId === row.publicId"
@@ -3040,6 +3132,7 @@ const saveReorder = () =>
                         "
                     />
                 </aside>
+                </div></div>
                 <form
                     v-if="operations.permissions.createRequests"
                     v-show="requestFormOpen"

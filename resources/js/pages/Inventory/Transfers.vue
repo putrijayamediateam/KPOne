@@ -49,6 +49,7 @@ onMounted(() => {
             ref="panel"
             section="transfers"
             return-to="transfers"
+            transfer-table
             :prefill="prefill ?? null"
             :operations="operations"
             :receipt-memory-context="receiptMemoryContext"

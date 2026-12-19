@@ -144,7 +144,8 @@ test('STK-60: the reminder shows in info tone with one outline link on Inventory
 test('STK-47: the Central store link shows only to warehouse holders', () => {
     assert.match(
         panel,
-        /v-if="canViewCentralStore"\s+href="\/inventory\/central-store"/,
+        // UI parity (owner, 19 Dec 2026): On the way is itself a Central store pill, so the link hides there.
+        /v-if="canViewCentralStore && !transferTable"\s+href="\/inventory\/central-store"/,
     );
     assert.match(panel, /:id="`stock-request-\$\{row\.publicId\}`"/);
 });
