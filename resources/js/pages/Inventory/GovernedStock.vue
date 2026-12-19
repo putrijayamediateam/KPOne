@@ -597,11 +597,24 @@ const targetColumns =
         </p>
 
         <!-- Page review 54 (layout C): the views as tiles, search and scanning in a blue hero; one line per row below. -->
+        <!-- UI parity (owner, 19 Dec 2026): the prototype's white card with its heading, in place of the blue hero. -->
         <section
-            class="grid gap-3 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 lg:grid-cols-[minmax(0,1fr)_320px] dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
+            class="grid gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04] lg:grid-cols-[minmax(0,1fr)_320px]"
             aria-label="Stock control views"
             data-testid="governed-hero"
         >
+            <div class="lg:col-span-2">
+                <h2 class="text-base font-bold">
+                    {{ stock.mode === 'count' ? 'Stock take' : 'Write-offs' }}
+                </h2>
+                <p class="text-xs text-muted-foreground">
+                    {{
+                        stock.mode === 'count'
+                            ? 'Blind count: the counter does not see the screen quantity. A difference needs a recount by someone else and an approval.'
+                            : 'Expired, damaged or lost stock. One person proposes, another person approves; the stock moves only after the approval.'
+                    }}
+                </p>
+            </div>
             <div class="flex min-w-0 flex-col gap-3">
                 <ul
                     class="grid grid-cols-1 gap-2 sm:gap-3"
@@ -617,7 +630,7 @@ const targetColumns =
                             :class="
                                 view === tile.view
                                     ? 'bg-card ring-2 ring-primary/60'
-                                    : 'bg-card/70 hover:bg-card'
+                                    : 'bg-muted/60 hover:bg-muted'
                             "
                             :aria-pressed="view === tile.view"
                             @click="view = tile.view"
