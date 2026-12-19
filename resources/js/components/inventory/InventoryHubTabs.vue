@@ -41,7 +41,15 @@ const activeGroup = computed(() =>
 );
 // Inventory has main tabs; the other areas have one group, shown as a single row of pills.
 const mainTabs = computed(() => (groups.value.length > 1 ? groups.value : []));
-const pages = computed(() => activeGroup.value?.pages ?? []);
+// Owner, 19 Dec 2026 (card, recommended): Product & service pills are Medicine and Service only, as in the prototype;
+// Package, Masterlist and Prescribing options open from buttons on those pages (ProductServiceLinks).
+const PRODUCT_PILLS = ['medicine', 'service'];
+const pages = computed(() =>
+    (activeGroup.value?.pages ?? []).filter(
+        (item) =>
+            place.value?.area !== 'product' || PRODUCT_PILLS.includes(item.key),
+    ),
+);
 const count = (key: string): number => props.counts?.[key] ?? 0;
 const groupCount = (key: string): number =>
     (groups.value.find((group) => group.key === key)?.pages ?? []).reduce(

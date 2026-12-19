@@ -8,6 +8,7 @@ import ConsultationTariffPanel from '@/components/catalogue/ConsultationTariffPa
 import PanelPricesReadOnly from '@/components/catalogue/PanelPricesReadOnly.vue';
 import type { PanelPriceLine } from '@/components/catalogue/PanelPricesReadOnly.vue';
 import PanelPriceValue from '@/components/catalogue/PanelPriceValue.vue';
+import ProductServiceLinks from '@/components/catalogue/ProductServiceLinks.vue';
 import InputError from '@/components/InputError.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Button } from '@/components/ui/button';
@@ -299,6 +300,7 @@ const toggleDescription = computed(() => {
             description="Create and manage clinical services available for ordering on a Treatment Plan."
         >
             <template #actions>
+                <ProductServiceLinks />
                 <CatalogueAddMenu current="service" @add="openCreate" />
             </template>
         </PageHeader>
