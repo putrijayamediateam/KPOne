@@ -2,6 +2,7 @@
 import { router } from '@inertiajs/vue3';
 import { CircleCheckBig } from '@lucide/vue';
 import { ref, watch } from 'vue';
+import IssuePrintButton from '@/components/billing/IssuePrintButton.vue';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 
 const props = defineProps<{
@@ -10,6 +11,14 @@ const props = defineProps<{
     branchId: number;
     visitLockVersion: number;
     invoiceLockVersion: number;
+    // Clinic operation (owner, 20 Dec 2026, from the prototype): right after the payment the same question opens as
+    // "Payment received", with the new receipt and its Print receipt button above Complete Visitation.
+    paidReceipt?: {
+        number: string;
+        amount: string;
+        method: string;
+        printUrl: string | null;
+    } | null;
 }>();
 
 const emit = defineEmits<{
@@ -67,8 +76,16 @@ const submit = () => {
 <template>
     <OperationalConfirmDialog
         :open="open"
-        :title="`Complete Visitation ${visitNumber}?`"
-        description="This preserves the finalized financial evidence and closes ordinary Visit editing."
+        :title="
+            paidReceipt
+                ? 'Payment received'
+                : `Complete Visitation ${visitNumber}?`
+        "
+        :description="
+            paidReceipt
+                ? `Print the receipt for the patient, then complete Visitation ${visitNumber}. This preserves the finalized financial evidence and closes ordinary Visit editing.`
+                : 'This preserves the finalized financial evidence and closes ordinary Visit editing.'
+        "
         confirm-label="Complete Visitation"
         processing-label="Completing…"
         :processing="processing"
@@ -77,5 +94,25 @@ const submit = () => {
         @confirm="submit"
     >
         <template #icon><CircleCheckBig class="size-5" /></template>
+        <div
+            v-if="paidReceipt"
+            class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-success-wash px-4 py-3 text-sm"
+            data-testid="payment-received"
+        >
+            <div class="min-w-0">
+                <p class="font-semibold tabular-nums">
+                    Paid {{ paidReceipt.amount }}
+                </p>
+                <p class="text-xs text-muted-foreground">
+                    {{ paidReceipt.number }} · {{ paidReceipt.method }}
+                </p>
+            </div>
+            <IssuePrintButton
+                v-if="paidReceipt.printUrl"
+                :url="paidReceipt.printUrl"
+                label="Print receipt"
+                return-to="billing"
+            />
+        </div>
     </OperationalConfirmDialog>
 </template>

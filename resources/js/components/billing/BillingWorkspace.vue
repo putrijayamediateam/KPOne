@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import { Head, router, usePage } from '@inertiajs/vue3';
-import { TriangleAlert } from '@lucide/vue';
-import { Check } from '@lucide/vue';
+import {
+    Banknote,
+    CalendarClock,
+    Check,
+    CreditCard,
+    QrCode,
+    TriangleAlert,
+    Wallet,
+} from '@lucide/vue';
 import { computed, onUnmounted, reactive, ref, watch } from 'vue';
 import BackLink from '@/components/BackLink.vue';
 import BillingChargeRows from '@/components/billing/BillingChargeRows.vue';
@@ -40,7 +47,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { OperationalSelect } from '@/components/ui/select';
-import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { StatusBadge } from '@/components/ui/status';
 import { OperationalTabs } from '@/components/ui/tabs';
 import { formatDate } from '@/lib/presentation';
@@ -138,17 +144,35 @@ const startPayment = () => {
 
     openEntry('payment');
 };
-// Page review 34 (owner, 8 Dec 2026): the counter picks Cash or Non-cash first, then the non-cash type (card, QR,
-// e-wallet and the rest, as set up under Payment methods). A kind with one method picks that method at once.
-const payKind = ref<'cash' | 'non_cash' | ''>('');
 const cashMethods = computed(() => props.billing.methods.filter((m) => m.cash));
 const nonCashMethods = computed(() =>
     props.billing.methods.filter((m) => !m.cash),
 );
-const choosePayKind = (kind: 'cash' | 'non_cash') => {
-    payKind.value = kind;
-    const methods = kind === 'cash' ? cashMethods.value : nonCashMethods.value;
-    form.method = methods.length === 1 ? methods[0].code : '';
+// Clinic operation (owner, 20 Dec 2026, from the prototype): every payment method from Settings › Payment methods is
+// one equal icon tile, Cash first; Pay later is the last tile and opens Request pay later. The icon is a picture only.
+const payTiles = computed(() => [
+    ...cashMethods.value,
+    ...nonCashMethods.value,
+]);
+const chooseMethod = (method: (typeof props.billing.methods)[number]) => {
+    form.method = method.code;
+};
+const methodIcon = (method: { cash: boolean; name: string; code: string }) => {
+    const words = `${method.name} ${method.code}`.toLowerCase();
+
+    if (method.cash) {
+        return Banknote;
+    }
+
+    if (/card|debit|credit|visa|master/.test(words)) {
+        return CreditCard;
+    }
+
+    if (/qr|duitnow/.test(words)) {
+        return QrCode;
+    }
+
+    return Wallet;
 };
 // BIL-32: a locked day's receipt is reversed only together with its refund (the day-close notice offers that).
 const lockedReceiptIds = computed(
@@ -368,8 +392,34 @@ const openCompletionWhenPaid = () => {
         props.billing.invoice?.state.due_now === 0
     ) {
         completionOpen.value = true;
+        justPaid.value = true;
     }
 };
+// The newest posted receipt, shown as "Payment received" only when the question opens right after a payment.
+const justPaid = ref(false);
+watch(completionOpen, (open) => {
+    if (!open) {
+        justPaid.value = false;
+    }
+});
+const paidReceipt = computed(() => {
+    const receipt = [...props.billing.payments]
+        .reverse()
+        .find((r) => r.status === 'posted');
+
+    if (!justPaid.value || !receipt) {
+        return null;
+    }
+
+    return {
+        number: receipt.number,
+        amount: myr(receipt.amountSen),
+        method: receipt.method,
+        printUrl: props.billing.can.print
+            ? `${invoiceBase.value}/receipts/${receipt.publicId}/issue`
+            : null,
+    };
+});
 const confirmBill = () =>
     post(`${invoiceBase.value}/finalize`, {}, () => {
         if (props.billing.can.payNext && dueNowText.value !== '0.00') {
@@ -657,73 +707,58 @@ const reverse = (receipt: Receipt) =>
                                 </h3>
                                 <div
                                     v-if="
-                                        billing.can.pay &&
-                                        billing.methods.length
+                                        (billing.can.pay &&
+                                            billing.methods.length) ||
+                                        billing.can.deferPropose
                                     "
                                     role="radiogroup"
                                     aria-labelledby="billing-pay-with-heading"
-                                    class="flex gap-0.5 rounded-full bg-card/60 p-[3px] dark:bg-white/10"
-                                    data-testid="billing-pay-kind"
+                                    class="grid grid-cols-[repeat(auto-fit,minmax(96px,1fr))] gap-2"
+                                    data-testid="billing-pay-tiles"
                                 >
-                                    <SlidingPill />
+                                    <template v-if="billing.can.pay">
+                                        <button
+                                            v-for="method in payTiles"
+                                            :key="method.code"
+                                            type="button"
+                                            role="radio"
+                                            :aria-checked="
+                                                form.method === method.code
+                                            "
+                                            class="flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 py-2.5 text-center text-[13px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                            :class="
+                                                form.method === method.code
+                                                    ? 'border-primary bg-primary/10 font-semibold text-primary'
+                                                    : 'border-border bg-card text-foreground hover:bg-muted dark:bg-white/10'
+                                            "
+                                            :disabled="busy"
+                                            @click="chooseMethod(method)"
+                                        >
+                                            <component
+                                                :is="methodIcon(method)"
+                                                class="size-5"
+                                                aria-hidden="true"
+                                            />
+                                            <span class="line-clamp-2">{{
+                                                method.name
+                                            }}</span>
+                                        </button>
+                                    </template>
                                     <button
-                                        v-for="kind in [
-                                            {
-                                                value: 'cash' as const,
-                                                label: 'Cash',
-                                                count: cashMethods.length,
-                                            },
-                                            {
-                                                value: 'non_cash' as const,
-                                                label: 'Non-cash',
-                                                count: nonCashMethods.length,
-                                            },
-                                        ].filter((k) => k.count)"
-                                        :key="kind.value"
+                                        v-if="billing.can.deferPropose"
                                         type="button"
-                                        role="radio"
-                                        :aria-checked="payKind === kind.value"
-                                        class="min-h-11 flex-1 rounded-full px-4 text-sm lg:min-h-9"
-                                        :class="
-                                            payKind === kind.value
-                                                ? 'bg-card font-semibold text-foreground shadow-card dark:bg-white/12'
-                                                : 'text-foreground'
-                                        "
+                                        class="flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-2xl border border-border bg-card px-2 py-2.5 text-center text-[13px] font-medium text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:bg-white/10"
                                         :disabled="busy"
-                                        @click="choosePayKind(kind.value)"
+                                        data-testid="billing-pay-later-tile"
+                                        @click="openEntry('deferment')"
                                     >
-                                        {{ kind.label }}
-                                    </button>
-                                </div>
-                                <div
-                                    v-if="
-                                        billing.can.pay &&
-                                        payKind === 'non_cash' &&
-                                        nonCashMethods.length > 1
-                                    "
-                                    role="radiogroup"
-                                    aria-label="Non-cash type"
-                                    class="flex flex-wrap gap-1.5"
-                                    data-testid="billing-non-cash-types"
-                                >
-                                    <button
-                                        v-for="method in nonCashMethods"
-                                        :key="method.code"
-                                        type="button"
-                                        role="radio"
-                                        :aria-checked="
-                                            form.method === method.code
-                                        "
-                                        class="min-h-11 rounded-full px-3.5 text-[13px] font-medium lg:min-h-9"
-                                        :class="
-                                            form.method === method.code
-                                                ? 'bg-primary font-semibold text-primary-foreground'
-                                                : 'bg-card text-foreground hover:bg-muted dark:bg-white/10'
-                                        "
-                                        :disabled="busy"
-                                        @click="form.method = method.code"
-                                    >
-                                        {{ method.name }}
+                                        <CalendarClock
+                                            class="size-5"
+                                            aria-hidden="true"
+                                        />
+                                        Pay later<span class="sr-only"
+                                            >: Request pay later</span
+                                        >
                                     </button>
                                 </div>
                                 <Button
@@ -765,16 +800,6 @@ const reverse = (receipt: Receipt) =>
                                         :disabled="busy"
                                         @click="openEntry('panel')"
                                         >Propose Panel responsibility</Button
-                                    >
-                                    <Button
-                                        v-if="billing.can.deferPropose"
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        class="rounded-full"
-                                        :disabled="busy"
-                                        @click="openEntry('deferment')"
-                                        >Request pay later</Button
                                     >
                                 </div>
                             </section>
@@ -1845,6 +1870,7 @@ const reverse = (receipt: Receipt) =>
                     :branch-id="page.props.branchContext?.active?.id ?? 0"
                     :visit-lock-version="billing.visit.lockVersion"
                     :invoice-lock-version="billing.invoice.lockVersion"
+                    :paid-receipt="paidReceipt"
                 />
                 <p class="text-xs text-muted-foreground">
                     Billing never deducts stock. Panel and approved pay later
