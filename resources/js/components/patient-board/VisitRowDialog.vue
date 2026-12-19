@@ -3,7 +3,7 @@
 // buttons and a menu on the row. It holds the row's details (the old chevron details), the journey today, the not-ready
 // flag and every action the row menu offered, as small icon buttons (her pick B), with the row's one main step and Close
 // at the bottom. Every action calls the same route through the same event or link as before.
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import {
     ArrowRightLeft,
     BellRing,
@@ -75,6 +75,14 @@ const emit = defineEmits<{
 }>();
 
 const visitHref = (number: string) => `/visits/${encodeURIComponent(number)}`;
+// The visit page needs visits.view.branch; a Consultation queue holder without it does not get the link.
+const page = usePage();
+const canViewVisit = computed(() =>
+    (
+        (page.props.auth as { permissions?: string[] } | undefined)
+            ?.permissions ?? []
+    ).includes('visits.view.branch'),
+);
 const patientHref = (number: string) =>
     `/patients/${encodeURIComponent(number)}`;
 
@@ -98,9 +106,11 @@ const sameAsMain = (key: string) => {
 
     return main.kind === 'emit'
         ? main.event === key
-        : ({ 'Open dispensary': 'openDispensary', 'Open billing': 'openBilling', 'Open visit': 'visit' }[
-              main.label
-          ] ?? '') === key;
+        : ({
+              'Open dispensary': 'openDispensary',
+              'Open billing': 'openBilling',
+              'Open visit': 'visit',
+          }[main.label] ?? '') === key;
 };
 
 const items = computed<Item[]>(() => {
@@ -123,12 +133,13 @@ const items = computed<Item[]>(() => {
             icon: HeartPulse,
             href: row.triageViewUrl,
         },
-        !sameAsMain('visit') && {
-            key: 'visit',
-            label: 'Visit details',
-            icon: ClipboardList,
-            href: visitHref(row.visitNumber),
-        },
+        canViewVisit.value &&
+            !sameAsMain('visit') && {
+                key: 'visit',
+                label: 'Visit details',
+                icon: ClipboardList,
+                href: visitHref(row.visitNumber),
+            },
     ];
 
     if (!props.viewOnly) {
@@ -139,14 +150,14 @@ const items = computed<Item[]>(() => {
                 icon: Pencil,
                 href: `${visitHref(row.visitNumber)}/edit`,
             },
-            row.can.sendToWaiting &&
+            !!row.can.sendToWaiting &&
                 !sameAsMain('sendToWaiting') && {
                     key: 'sendToWaiting',
                     label: 'Send to Waiting',
                     icon: ArrowRightLeft,
                     event: 'sendToWaiting',
                 },
-            row.can.call &&
+            !!row.can.call &&
                 !sameAsMain('call') && {
                     key: 'call',
                     label: 'Call In',
@@ -177,21 +188,21 @@ const items = computed<Item[]>(() => {
                 icon: Syringe,
                 event: 'callTreatment',
             },
-            row.can.openConsultation &&
+            !!row.can.openConsultation &&
                 !sameAsMain('openConsultation') && {
                     key: 'openConsultation',
                     label: 'Open Consultation',
                     icon: Stethoscope,
                     event: 'openConsultation',
                 },
-            row.can.callDispensary &&
+            !!row.can.callDispensary &&
                 !sameAsMain('callDispensary') && {
                     key: 'callDispensary',
                     label: 'Call to Dispensary',
                     icon: Megaphone,
                     event: 'callDispensary',
                 },
-            row.can.dispense &&
+            !!row.can.dispense &&
                 !sameAsMain('dispense') && {
                     key: 'dispense',
                     label: 'Dispense',
@@ -492,7 +503,9 @@ const showMain = computed(
                             :title="item.title"
                             class="flex w-[76px] flex-col items-center gap-1 rounded-xl py-1 text-center text-[11px] leading-tight font-semibold hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-45"
                             :class="
-                                item.danger ? 'text-destructive' : 'text-foreground'
+                                item.danger
+                                    ? 'text-destructive'
+                                    : 'text-foreground'
                             "
                             :data-action="item.key"
                             @click="item.event && run(item.event)"
@@ -500,7 +513,9 @@ const showMain = computed(
                             <span
                                 class="grid size-10 place-items-center rounded-xl"
                                 :class="
-                                    item.danger ? 'bg-destructive/10' : 'bg-muted'
+                                    item.danger
+                                        ? 'bg-destructive/10'
+                                        : 'bg-muted'
                                 "
                                 ><component
                                     :is="item.icon"
@@ -514,10 +529,7 @@ const showMain = computed(
             </div>
 
             <DialogFooter class="border-t px-5 py-4 sm:justify-end">
-                <Button
-                    variant="outline"
-                    class="rounded-full"
-                    @click="close"
+                <Button variant="outline" class="rounded-full" @click="close"
                     >Close</Button
                 >
                 <template v-if="showMain && main">

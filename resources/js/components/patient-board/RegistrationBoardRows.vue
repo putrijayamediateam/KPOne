@@ -7,12 +7,12 @@
 import { router } from '@inertiajs/vue3';
 import { LoaderCircle } from '@lucide/vue';
 import { ref } from 'vue';
+import WhatsAppLink from '@/components/patient/WhatsAppLink.vue';
 import VisitRowDialog from '@/components/patient-board/VisitRowDialog.vue';
 import type {
     RowEvent,
     RowMainAction,
 } from '@/components/patient-board/VisitRowDialog.vue';
-import WhatsAppLink from '@/components/patient/WhatsAppLink.vue';
 import { doctorDisplayName } from '@/lib/presentation';
 import { waitingTone, waitingToneDescription } from '@/lib/waiting-time';
 import type { PatientBoardRow } from '@/types';
@@ -360,6 +360,7 @@ const triageDotClass = (zone: TriageZone) =>
             :branch-id="branchId"
             :from="from"
             :busy="!!dialogRow && busyKey === dialogRow.key"
+            :view-only="from === 'queue' && dialogRow?.statusTone === 'removed'"
             @action="onDialogAction"
             @readiness-changed="$emit('readinessChanged')"
         />

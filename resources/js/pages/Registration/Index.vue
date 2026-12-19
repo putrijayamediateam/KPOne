@@ -13,10 +13,10 @@ import {
 import InputError from '@/components/InputError.vue';
 import DateRangePicker from '@/components/insights/DateRangePicker.vue';
 import PatientBoard from '@/components/patient-board/PatientBoard.vue';
-import DispensingSubTabs from '@/components/registration/DispensingSubTabs.vue';
 import VisitCancellationDialog from '@/components/patient-board/VisitCancellationDialog.vue';
 import BranchesTodayPanel from '@/components/registration/BranchesTodayPanel.vue';
 import type { BranchesToday } from '@/components/registration/BranchesTodayPanel.vue';
+import DispensingSubTabs from '@/components/registration/DispensingSubTabs.vue';
 import QrIntakeTable from '@/components/registration/QrIntakeTable.vue';
 import { Button } from '@/components/ui/button';
 import { OperationalSelect } from '@/components/ui/select';
@@ -917,7 +917,13 @@ const islandStats = computed(() =>
 const dayTiles = computed(() =>
     islandStats.value.map((item) => ({
         ...item,
-        tone: { all: '', waiting: 'text-info', serving: '', dispensary: '', billing: 'text-success' }[item.tab],
+        tone: {
+            all: '',
+            waiting: 'text-info',
+            serving: '',
+            dispensary: '',
+            billing: 'text-success',
+        }[item.tab],
     })),
 );
 </script>
@@ -1105,7 +1111,10 @@ const dayTiles = computed(() =>
                         >
                     </div>
                     <DispensingSubTabs
-                        v-if="activeTab === 'dispensary' && can('dispensary.view.branch')"
+                        v-if="
+                            activeTab === 'dispensary' &&
+                            can('dispensary.view.branch')
+                        "
                         current="prepare"
                         :prepare-count="tabCounts?.dispensary ?? null"
                     />
@@ -1594,7 +1603,6 @@ const dayTiles = computed(() =>
                     </div>
                 </section>
             </div>
-
         </div>
 
         <VisitCancellationDialog
