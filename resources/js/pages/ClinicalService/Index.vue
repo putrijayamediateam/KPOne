@@ -26,10 +26,9 @@ import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
 import { OperationalSelect } from '@/components/ui/select';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
-import { OperationalTable } from '@/components/ui/table';
-import { openRow } from '@/composables/useRowLink';
 import { JsonRequestError, requestJson } from '@/lib/json-client';
 import { rmToSen } from '@/lib/money';
 
@@ -87,7 +86,7 @@ const props = defineProps<{
 const search = ref(props.filters.search);
 const status = ref(props.filters.status);
 const statusOptions = [
-    { value: '', label: 'All statuses' },
+    { value: '', label: 'All' },
     { value: 'active', label: 'Active' },
     { value: 'inactive', label: 'Inactive' },
 ];
@@ -305,71 +304,52 @@ const toggleDescription = computed(() => {
         </PageHeader>
         <InventoryHubTabs hub="setup" current="service" />
 
-        <section
-            class="flex flex-wrap gap-2 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-3 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
-            aria-label="Summary"
-            data-testid="service-strip"
-        >
-            <span
-                class="inline-flex items-baseline gap-2 rounded-xl bg-gradient-to-r from-[#007aff] to-[#0a84ff] px-4 py-2.5 text-sm text-white"
-                ><span class="text-lg font-semibold tabular-nums">{{
-                    counts.all
-                }}</span
-                >services</span
-            >
-            <span
-                class="inline-flex items-baseline gap-2 rounded-xl bg-card/70 px-4 py-2.5 text-sm"
-                ><span class="text-lg font-semibold tabular-nums">{{
-                    counts.active
-                }}</span
-                >active</span
-            >
-            <span
-                class="inline-flex items-baseline gap-2 rounded-xl bg-card/70 px-4 py-2.5 text-sm"
-                ><span class="text-lg font-semibold tabular-nums">{{
-                    counts.inactive
-                }}</span
-                >inactive</span
-            >
-        </section>
-
+        <!-- Owner, 18 Dec 2026 (prototype parity): the prototype's list on the left and the chosen service on the right. -->
         <div
-            class="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start"
+            class="grid min-w-0 gap-4 lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start"
         >
-            <div class="grid min-w-0 gap-4">
-                <form
-                    class="grid gap-3 sm:flex sm:flex-wrap sm:items-end"
-                    @submit.prevent="visit()"
-                >
-                    <div class="grid w-full gap-2 sm:max-w-xs">
-                        <Label for="service-search">Search</Label>
-                        <Input
-                            id="service-search"
-                            v-model="search"
-                            placeholder="Code or name"
-                            autocomplete="off"
-                        />
-                    </div>
-                    <div class="grid w-full gap-2 sm:max-w-44">
-                        <Label id="service-status-label" for="service-status"
-                            >Status</Label
-                        >
-                        <OperationalSelect
-                            id="service-status"
-                            v-model="status"
-                            label="Status"
-                            labelledby="service-status-label"
-                            :options="statusOptions"
-                        />
-                    </div>
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        type="submit"
-                        class="min-h-11 sm:min-h-8"
-                        >Apply</Button
-                    >
+            <section
+                class="grid min-w-0 content-start gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+                aria-label="Services"
+                data-testid="service-list"
+            >
+                <form class="grid gap-1" @submit.prevent="visit()">
+                    <Label for="service-search" class="sr-only">Search</Label>
+                    <Input
+                        id="service-search"
+                        v-model="search"
+                        placeholder="Search name or code"
+                        autocomplete="off"
+                    />
                 </form>
+                <div
+                    class="relative flex w-fit rounded-full bg-muted p-[3px]"
+                    role="group"
+                    aria-label="Status"
+                >
+                    <SlidingPill />
+                    <button
+                        v-for="option in statusOptions"
+                        :key="option.value"
+                        type="button"
+                        class="relative z-10 rounded-full px-3 py-1 text-xs font-semibold"
+                        :class="
+                            status === option.value
+                                ? 'text-foreground'
+                                : 'text-muted-foreground'
+                        "
+                        :aria-pressed="status === option.value"
+                        @click="
+                            status = option.value;
+                            visit();
+                        "
+                    >
+                        {{ option.label }}
+                    </button>
+                </div>
+                <p class="text-xs text-muted-foreground tabular-nums">
+                    {{ services.total }} of {{ counts.all }} services
+                </p>
 
                 <section
                     class="grid gap-3 lg:hidden"
@@ -455,144 +435,66 @@ const toggleDescription = computed(() => {
                     </article>
                 </section>
 
-                <div class="hidden min-w-0 lg:block">
-                    <OperationalTable
-                        label="Clinical service catalogue"
-                        variant="catalogue"
-                        :columns="setup.canManagePrices ? 6 : 5"
-                        min-width="560px"
-                        :empty="services.data.length === 0"
-                        empty-message="No clinical services match this filter."
+                <div class="hidden min-w-0 gap-0.5 lg:grid">
+                    <EmptyState
+                        v-if="services.data.length === 0"
+                        title="No services match this filter."
+                        description="Change the search or status, or add a service."
+                    />
+                    <button
+                        v-for="row in services.data"
+                        :key="row.publicId"
+                        type="button"
+                        class="flex min-w-0 items-center gap-2.5 rounded-[10px] px-2 py-2 text-left"
+                        :class="
+                            selected?.publicId === row.publicId
+                                ? 'bg-primary/[0.08]'
+                                : 'hover:bg-muted/50'
+                        "
+                        :aria-pressed="selected?.publicId === row.publicId"
+                        data-testid="service-row"
+                        @click="selectedId = row.publicId"
                     >
-                        <template #head>
-                            <tr>
-                                <th class="min-w-32">Code</th>
-                                <th class="min-w-56">Name</th>
-                                <th>Order unit</th>
-                                <th v-if="setup.canManagePrices">Prices</th>
-                                <th>Status</th>
-                                <th class="text-right">Actions</th>
-                            </tr>
-                        </template>
-                        <template #body>
-                            <tr
-                                v-for="row in services.data"
-                                :key="row.publicId"
-                                class="cursor-pointer hover:bg-muted/40"
-                                @click="
-                                    openRow(
-                                        $event,
-                                        () => (selectedId = row.publicId),
-                                    )
-                                "
+                        <span
+                            class="w-[3px] self-stretch rounded-full"
+                            :class="
+                                selected?.publicId === row.publicId
+                                    ? 'bg-primary'
+                                    : 'bg-transparent'
+                            "
+                            aria-hidden="true"
+                        />
+                        <span class="grid min-w-0 flex-1">
+                            <span
+                                class="truncate text-[13.5px]"
                                 :class="
                                     selected?.publicId === row.publicId
-                                        ? 'row-chosen'
+                                        ? 'font-semibold'
                                         : ''
                                 "
+                                >{{ row.displayName }}</span
                             >
-                                <td class="font-medium tabular-nums">
-                                    {{ row.code }}
-                                </td>
-                                <td>
-                                    <button
-                                        type="button"
-                                        class="text-left hover:underline"
-                                        :class="
-                                            selected?.publicId === row.publicId
-                                                ? 'font-semibold'
-                                                : 'font-medium'
-                                        "
-                                        :aria-pressed="
-                                            selected?.publicId === row.publicId
-                                        "
-                                        @click="selectedId = row.publicId"
-                                    >
-                                        {{ row.displayName }}
-                                    </button>
-                                </td>
-                                <td>{{ row.orderUnit }}</td>
-                                <td
-                                    v-if="setup.canManagePrices"
-                                    class="min-w-44"
-                                >
-                                    <div class="grid gap-1">
-                                        <div
-                                            class="flex items-center justify-between gap-3"
-                                        >
-                                            <span class="text-muted-foreground"
-                                                >Self-pay</span
-                                            >
-                                            <span
-                                                class="font-medium whitespace-nowrap tabular-nums"
-                                            >
-                                                {{
-                                                    row.selfPayAmountRm
-                                                        ? `RM ${row.selfPayAmountRm}`
-                                                        : '—'
-                                                }}
-                                            </span>
-                                        </div>
-                                        <div
-                                            class="flex items-center justify-between gap-3"
-                                        >
-                                            <span class="text-muted-foreground"
-                                                >Default Panel</span
-                                            >
-                                            <span
-                                                class="font-medium whitespace-nowrap tabular-nums"
-                                            >
-                                                {{
-                                                    row.panelDefaultAmountRm
-                                                        ? `RM ${row.panelDefaultAmountRm}`
-                                                        : '—'
-                                                }}
-                                            </span>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td class="whitespace-nowrap">
-                                    <StatusBadge
-                                        :status="
-                                            row.isActive ? 'active' : 'inactive'
-                                        "
-                                        :tone="
-                                            row.isActive ? 'success' : 'neutral'
-                                        "
-                                    />
-                                </td>
-                                <td class="text-right">
-                                    <div
-                                        class="flex items-center justify-end gap-1"
-                                    >
-                                        <Button
-                                            size="sm"
-                                            variant="outline"
-                                            :aria-label="`Edit ${row.displayName}`"
-                                            @click="openEdit(row)"
-                                            >Edit</Button
-                                        >
-                                        <Button
-                                            size="sm"
-                                            :variant="
-                                                row.isActive
-                                                    ? 'ghost'
-                                                    : 'secondary'
-                                            "
-                                            :aria-label="`${row.isActive ? 'Deactivate' : 'Activate'} ${row.displayName}`"
-                                            @click="requestToggle(row)"
-                                        >
-                                            {{
-                                                row.isActive
-                                                    ? 'Deactivate'
-                                                    : 'Activate'
-                                            }}
-                                        </Button>
-                                    </div>
-                                </td>
-                            </tr>
-                        </template>
-                    </OperationalTable>
+                            <span
+                                class="truncate text-xs text-muted-foreground tabular-nums"
+                                >{{ row.code }} ·
+                                {{
+                                    row.selfPayAmountRm
+                                        ? `RM ${row.selfPayAmountRm}`
+                                        : row.orderUnit
+                                }}</span
+                            >
+                        </span>
+                        <span
+                            v-if="!row.isActive"
+                            class="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground"
+                            >Inactive</span
+                        >
+                        <span
+                            v-else
+                            class="rounded-full bg-[#f3e8fd] px-2 py-0.5 text-xs font-semibold text-[#7a2fb5] dark:bg-[#7a2fb5]/30 dark:text-[#d9b3ff]"
+                            >Service</span
+                        >
+                    </button>
                 </div>
 
                 <CompactPagination
@@ -602,65 +504,96 @@ const toggleDescription = computed(() => {
                     :total="services.total"
                     @change="(page) => visit({ page })"
                 />
-            </div>
+            </section>
+
             <aside
                 class="grid min-w-0 gap-4"
                 aria-label="Selected service and consultation tariff"
             >
                 <section
                     v-if="selected"
-                    class="grid gap-4 rounded-[14px] bg-card p-4 shadow-card max-xl:hidden"
                     data-testid="service-panel"
+                    class="grid gap-4 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04] max-lg:hidden"
                 >
                     <div
-                        class="-mx-4 -mt-4 rounded-t-[14px] bg-gradient-to-br from-[#007aff] to-[#0a84ff] p-4 text-white [&_p]:text-white/90"
+                        class="flex flex-wrap items-start justify-between gap-3"
                     >
-                        <p class="text-xs text-muted-foreground">
-                            Selected · {{ selected.code }}
-                        </p>
-                        <h2 class="text-lg font-semibold break-words">
-                            {{ selected.displayName }}
-                        </h2>
-                        <p
-                            class="text-[12.5px] break-words text-muted-foreground"
-                        >
-                            {{
-                                [selected.category, selected.orderUnit]
-                                    .filter(Boolean)
-                                    .join(' · ')
-                            }}
-                        </p>
+                        <div class="grid min-w-0 gap-0.5">
+                            <p
+                                class="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"
+                            >
+                                {{ selected.category || 'Service' }}
+                                <StatusBadge
+                                    v-if="!selected.isActive"
+                                    status="inactive"
+                                    tone="neutral"
+                                />
+                            </p>
+                            <h2 class="text-[22px] font-bold break-words">
+                                {{ selected.displayName }}
+                            </h2>
+                            <p class="text-[13px] text-muted-foreground">
+                                Code {{ selected.code }} · per
+                                {{ selected.orderUnit }}
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                :aria-label="`${selected.isActive ? 'Deactivate' : 'Activate'} ${selected.displayName}`"
+                                @click="requestToggle(selected)"
+                                >{{
+                                    selected.isActive
+                                        ? 'Deactivate'
+                                        : 'Activate'
+                                }}</Button
+                            >
+                            <Button
+                                type="button"
+                                size="sm"
+                                :aria-label="`Edit ${selected.displayName}`"
+                                @click="openEdit(selected)"
+                                >Edit</Button
+                            >
+                        </div>
                     </div>
-                    <dl v-if="setup.canManagePrices" class="grid gap-1 text-sm">
-                        <div class="flex items-center justify-between gap-3">
-                            <dt class="text-muted-foreground">Self-pay</dt>
-                            <dd class="font-medium tabular-nums">
+                    <div class="grid gap-2.5 sm:grid-cols-3">
+                        <div
+                            v-if="setup.canManagePrices"
+                            class="rounded-[14px] bg-muted/60 p-3"
+                        >
+                            <p class="text-xl font-bold tabular-nums">
                                 {{
                                     selected.selfPayAmountRm
                                         ? `RM ${selected.selfPayAmountRm}`
-                                        : '—'
+                                        : 'No price'
                                 }}
-                            </dd>
-                        </div>
-                        <div class="flex items-center justify-between gap-3">
-                            <dt class="text-muted-foreground">Default Panel</dt>
-                            <dd class="font-medium tabular-nums">
+                            </p>
+                            <p class="text-xs text-muted-foreground">
+                                Self-pay ·
                                 {{
                                     selected.panelDefaultAmountRm
-                                        ? `RM ${selected.panelDefaultAmountRm}`
-                                        : '—'
+                                        ? `Default Panel RM ${selected.panelDefaultAmountRm}`
+                                        : 'no Panel price'
                                 }}
-                            </dd>
+                            </p>
                         </div>
-                    </dl>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        class="min-h-11"
-                        :aria-label="`Edit ${selected.displayName}`"
-                        @click="openEdit(selected)"
-                        >Edit service</Button
-                    >
+                        <div class="rounded-[14px] bg-muted/60 p-3">
+                            <p class="text-xl font-bold">No stock</p>
+                            <p class="text-xs text-muted-foreground">
+                                Not counted in Inventory
+                            </p>
+                        </div>
+                    </div>
+                </section>
+                <section
+                    v-if="selected"
+                    class="rounded-[18px] bg-muted/60 p-[18px] text-[13px] text-muted-foreground max-lg:hidden"
+                >
+                    The doctor or counter picks this service on the bill the
+                    same way as a medicine. It has no SKU, batch or stock.
                 </section>
                 <ConsultationTariffPanel
                     :tariff="consultationTariff"

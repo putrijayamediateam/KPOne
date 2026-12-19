@@ -24,6 +24,7 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -62,6 +63,8 @@ class MedicineCatalogueController extends Controller
             array_values($medicineRows->pluck('id')->map(fn (mixed $id): int => (int) $id)->all()),
         );
 
+        $stock = $this->stockFor($actor, $branches, array_values($medicineRows->pluck('id')->map(fn (mixed $id): int => (int) $id)->all()));
+
         // Read only: whole-catalogue counts for the summary strip, independent of the search and status filters.
         $counts = MedicineCatalogueItem::query()->where('organisation_id', $actor->organisation_id)
             ->selectRaw('COUNT(*) AS total, COUNT(*) FILTER (WHERE is_active) AS active, COUNT(*) FILTER (WHERE is_controlled) AS controlled')->first();
@@ -98,6 +101,7 @@ class MedicineCatalogueController extends Controller
                     'isControlled' => (bool) $medicine->is_controlled,
                     'allergyGroups' => $medicine->allergyGroupList(),
                     'allergyAliases' => $medicine->allergyAliasList(),
+                    'stock' => $stock[$medicine->id] ?? null,
                 ])->values(),
                 'total' => $paginator->total(),
                 'currentPage' => $paginator->currentPage(),
@@ -109,6 +113,52 @@ class MedicineCatalogueController extends Controller
             ],
             'setup' => $this->setupOptions($request->user(), $branches),
         ]);
+    }
+
+    /**
+     * Owner, 18 Dec 2026 (prototype parity): the selected product shows its SKU code and its batches with stock at the
+     * active branch (the prototype's SKU rows: code, expiry, batch, on hand). Read only; null without stock view.
+     *
+     * @param  list<int>  $medicineIds
+     * @return array<int, array{skuCode: string, unit: string, batches: list<array{batch: string, expiry: string, held: bool, quantity: float}>}>
+     */
+    private function stockFor(User $actor, BranchAccessService $branches, array $medicineIds): array
+    {
+        $branch = $branches->activeBranch($actor);
+        if ($medicineIds === [] || $branch === null || ! $actor->can('inventory.view.branch')) {
+            return [];
+        }
+        $organisationId = (int) $actor->organisation_id;
+        $skus = DB::table('medicine_catalogue_inventory_skus as m')
+            ->join('inventory_skus as s', fn ($join) => $join->on('s.id', '=', 'm.inventory_sku_id')->on('s.organisation_id', '=', 'm.organisation_id'))
+            ->where('m.organisation_id', $organisationId)->where('m.is_active', true)->whereIn('m.medicine_catalogue_item_id', $medicineIds)
+            ->get(['m.medicine_catalogue_item_id as medicine', 's.id', 's.sku_code', 's.stock_unit']);
+        $locationIds = DB::table('inventory_locations')->where('organisation_id', $organisationId)->where('branch_id', $branch->id)
+            ->where('type', '<>', InventoryLocation::TYPE_DISPENSARY_RETURNS)->pluck('id')->all();
+        $balances = $skus->isEmpty() || $locationIds === [] ? collect() : DB::table('inventory_stock_balances as b')
+            ->join('inventory_batches as batch', fn ($join) => $join->on('batch.id', '=', 'b.inventory_batch_id')->on('batch.organisation_id', '=', 'b.organisation_id'))
+            ->where('b.organisation_id', $organisationId)->whereIn('b.inventory_location_id', $locationIds)->where('b.quantity', '>', 0)
+            ->whereIn('b.inventory_sku_id', $skus->pluck('id')->all())
+            ->groupBy('b.inventory_sku_id', 'batch.id', 'batch.batch_number', 'batch.expiry_date', 'batch.status')
+            ->orderBy('batch.expiry_date')->orderBy('batch.batch_number')
+            ->selectRaw('b.inventory_sku_id as sku, batch.batch_number, batch.expiry_date::text as expiry, batch.status, SUM(b.quantity)::float as quantity')
+            ->get()->groupBy('sku');
+
+        $stock = [];
+        foreach ($skus as $sku) {
+            $stock[(int) $sku->medicine] = [
+                'skuCode' => (string) $sku->sku_code,
+                'unit' => (string) $sku->stock_unit,
+                'batches' => $balances->get($sku->id, collect())->map(fn (object $row): array => [
+                    'batch' => (string) $row->batch_number,
+                    'expiry' => (string) $row->expiry,
+                    'held' => $row->status !== 'available',
+                    'quantity' => round((float) $row->quantity, 3),
+                ])->values()->all(),
+            ];
+        }
+
+        return $stock;
     }
 
     /** @return array<string, mixed> */

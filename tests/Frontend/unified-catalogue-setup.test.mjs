@@ -90,9 +90,14 @@ test('Medicine and Clinical Service lists show default catalogue tariffs', () =>
         assert.match(source, /Self-pay/);
         assert.match(source, /Default Panel/);
         assert.match(source, /setup\.canManagePrices/);
-        assert.match(source, /variant="catalogue"/);
-        assert.match(source, /<th v-if="setup\.canManagePrices">Prices<\/th>/);
-        assert.match(source, /<th class="text-right">Actions<\/th>/);
+    }
+    // Prototype parity (owner, 18 Dec 2026): the prototype's list and product card, not a table; the prices sit on
+    // the phone card and on the selected card.
+    for (const source of [medicine, service]) {
+        assert.match(
+            source,
+            /Default Panel RM \$\{selected\.panelDefaultAmountRm\}/,
+        );
     }
 });
 
