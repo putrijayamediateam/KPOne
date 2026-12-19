@@ -3773,7 +3773,7 @@ const exceptionStatusLabels: Record<string, string> = {
                             target="_blank"
                             rel="noopener noreferrer"
                             class="inline-flex min-h-11 items-center gap-1.5 px-3.5 text-[13px] font-medium hover:bg-muted/60 lg:min-h-9"
-                            ><Printer class="size-4" />Print labels<span
+                            ><Printer class="size-4" />Print all labels<span
                                 class="sr-only"
                                 >(opens print preview in a new tab)</span
                             ></a
