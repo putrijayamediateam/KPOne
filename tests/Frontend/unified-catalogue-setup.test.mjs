@@ -91,6 +91,7 @@ test('Medicine and Clinical Service lists show default catalogue tariffs', () =>
         assert.match(source, /Default Panel/);
         assert.match(source, /setup\.canManagePrices/);
     }
+
     // Prototype parity (owner, 18 Dec 2026): the prototype's list and product card, not a table; the prices sit on
     // the phone card and on the selected card.
     for (const source of [medicine, service]) {
