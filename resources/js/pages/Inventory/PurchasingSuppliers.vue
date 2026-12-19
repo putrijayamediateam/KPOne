@@ -152,7 +152,7 @@ const canManageSupplierSettings = computed(() =>
         <InventoryHubTabs hub="purchasing" current="suppliers" />
 
         <section
-            class="flex flex-col gap-2 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-2.5 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
+            class="flex flex-col gap-2 rounded-2xl bg-muted/60 p-2.5"
             aria-label="Find suppliers"
             data-testid="suppliers-hero"
         >
