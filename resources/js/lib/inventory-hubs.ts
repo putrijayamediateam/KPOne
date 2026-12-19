@@ -306,7 +306,7 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
         groups: [
             {
                 key: 'reports',
-                label: 'Inventory reports',
+                label: 'Reports',
                 pages: [
                     // Slice 4 (owner, 18 Dec 2026): the prototype's dashboard, for every stock holder.
                     {
@@ -366,6 +366,13 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
                         anyOf: VIEW,
                         legacy: ['receiving.log'],
                     },
+                ],
+            },
+            // Prototype parity (owner, 18 Dec 2026): Reports has two tabs, Reports (the report list) and Records.
+            {
+                key: 'records',
+                label: 'Records',
+                pages: [
                     {
                         key: 'history',
                         label: 'Records',

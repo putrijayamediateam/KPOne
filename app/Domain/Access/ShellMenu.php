@@ -81,10 +81,12 @@ final class ShellMenu
     private const INVENTORY_MATCH = [
         'Inventory' => ['/inventory/reorder-levels', '/inventory/stock-review', '/inventory/batch-holds', '/inventory/recalls', '/inventory/treatment-usage',
             '/inventory/purchase-orders', '/inventory/rfqs', '/inventory/supplier-returns', '/inventory/supplier-invoices', '/inventory/hand-costs',
-            '/inventory/central-store', '/inventory/branch-replenishment', '/inventory/receiving-log',
-            '/inventory/writeoffs', '/inventory/stock-control', '/inventory/controlled-register',
+            '/inventory/central-store',
+            '/inventory/writeoffs', '/inventory/controlled-register',
             '/inventory/suppliers', '/inventory/supplier-terms'],
-        'Reports' => ['/inventory/payer-mix', '/inventory/stock-value', '/inventory/medicine-sales', '/inventory/stock-health'],
+        // Owner, 19 Dec 2026 (cards): Stock management, Other branches and the Receiving log moved to Reports.
+        'Reports' => ['/inventory/payer-mix', '/inventory/stock-value', '/inventory/medicine-sales', '/inventory/stock-health',
+            '/inventory/stock-control', '/inventory/branch-replenishment', '/inventory/receiving-log'],
         'Product & service' => ['/catalogue/packages', '/clinical-services', '/medicines'],
     ];
 

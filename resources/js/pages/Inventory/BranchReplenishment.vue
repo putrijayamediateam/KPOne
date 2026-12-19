@@ -277,7 +277,7 @@ const generalError = computed(
         data-testid="replenishment-layout"
     >
         <!-- Page 49 (owner pick C, 8 Dec 2026); Menu 2 (15 Dec 2026): a second-row tab of Transfer stock. -->
-        <PageHeader title="Inventory" :description="suggestions.branchName">
+        <PageHeader title="Reports" :description="suggestions.branchName">
         </PageHeader>
         <InventoryHubTabs
             hub="movement"
@@ -288,7 +288,7 @@ const generalError = computed(
         <!-- Page 49 (owner pick B, 9 Dec 2026): one slim blue card holds the branch pills, search, method, the counts
              line and Request these; one line a medicine below, the whole row opens its details. -->
         <section
-            class="flex flex-col gap-2 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-2.5 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
+            class="flex flex-col gap-2 rounded-2xl bg-muted/60 p-2.5"
             aria-label="Summary"
             data-testid="replenishment-hero"
         >

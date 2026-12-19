@@ -58,7 +58,7 @@ const below = (row: BranchRow, target: number) =>
 <template>
     <Head title="Stock management" />
     <main class="flex w-full flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
-        <PageHeader title="Inventory" :description="summary.branchName">
+        <PageHeader title="Reports" :description="summary.branchName">
         </PageHeader>
         <InventoryHubTabs hub="control" current="management" />
 
@@ -76,7 +76,7 @@ const below = (row: BranchRow, target: number) =>
                 <!-- Owner pick B (15 Dec 2026): branches on the left, history on the right. -->
                 <section
                     aria-labelledby="accuracy-heading"
-                    class="grid gap-3 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-3 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
+                    class="grid gap-3 rounded-2xl bg-muted/60 p-3"
                     data-testid="stock-accuracy"
                 >
                     <h2 id="accuracy-heading" class="text-[15px] font-semibold">

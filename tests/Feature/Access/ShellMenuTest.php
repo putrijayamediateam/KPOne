@@ -114,12 +114,14 @@ class ShellMenuTest extends VisitTestCase
         $this->assertSame(['Product & service', 'Inventory', 'Reports'], array_column($inventory['sections'], 'title'));
         $this->assertSame('/inventory', $inventory['sections'][1]['href']);
         $this->assertContains('/inventory/transfers', array_column($inventory['sections'][1]['links'], 'href'));
-        foreach (['/inventory/central-store', '/inventory/receiving-log', '/inventory/rfqs', '/inventory/writeoffs'] as $href) {
+        foreach (['/inventory/central-store', '/inventory/rfqs', '/inventory/writeoffs'] as $href) {
             $this->assertContains($href, $inventory['sections'][1]['match']);
         }
         $this->assertSame(['/inventory/skus'], array_column($inventory['sections'][0]['links'], 'href'));
         $this->assertSame(['/inventory/dashboard', '/inventory/activity'], array_column($inventory['sections'][2]['links'], 'href'));
-        $this->assertSame(['/inventory/payer-mix', '/inventory/stock-value', '/inventory/medicine-sales', '/inventory/stock-health'], $inventory['sections'][2]['match']);
+        // Owner, 19 Dec 2026 (cards): Stock management, Other branches and the Receiving log light Reports.
+        $this->assertSame(['/inventory/payer-mix', '/inventory/stock-value', '/inventory/medicine-sales', '/inventory/stock-health',
+            '/inventory/stock-control', '/inventory/branch-replenishment', '/inventory/receiving-log'], $inventory['sections'][2]['match']);
         $this->assertNull($menu->firstWhere('key', 'product'));
 
         $director = $this->actor('director');
