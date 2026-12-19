@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
+import { Head, router, usePage } from '@inertiajs/vue3';
 import { Info } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import FileChooseButton from '@/components/catalogue/FileChooseButton.vue';
@@ -168,6 +168,12 @@ const record = () => {
         },
     );
 };
+// Owner, 19 Dec 2026 (card, recommended): Add medicine to stock and Readiness left the Setup pills; they open from here.
+const holds = (name: string) =>
+    (
+        (usePage().props.auth as { permissions?: string[] } | undefined)
+            ?.permissions ?? []
+    ).includes(name);
 </script>
 
 <template>
@@ -181,6 +187,23 @@ const record = () => {
             title="Inventory"
             :description="props.import.branchName"
         >
+            <template #actions>
+                <ActionLink
+                    v-if="holds('inventory.references.manage.organisation')"
+                    href="/inventory/setup"
+                    variant="outline"
+                    class="min-h-11 rounded-full lg:min-h-9"
+                    data-testid="opening-add-medicine"
+                    >Add medicine to stock</ActionLink
+                >
+                <ActionLink
+                    href="/inventory/readiness"
+                    variant="outline"
+                    class="min-h-11 rounded-full lg:min-h-9"
+                    data-testid="opening-readiness"
+                    >Readiness</ActionLink
+                >
+            </template>
         </PageHeader>
         <InventoryHubTabs hub="setup" current="opening" />
 

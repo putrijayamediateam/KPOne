@@ -4,11 +4,12 @@
  * terms and price-list size; for people with cost view also the credit limit, this month's spend and the amount owed,
  * worked out on the server from the supplier bills. Adding or changing a supplier stays on the Catalogue's Suppliers page.
  */
-import { Head, router, useForm } from '@inertiajs/vue3';
+import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { Search } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
+import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -124,12 +125,30 @@ const saveLimit = () => {
         },
     );
 };
+// Owner, 19 Dec 2026 (card, recommended): Supplier settings left the Setup pills; it opens from here.
+const canManageSupplierSettings = computed(() =>
+    (
+        (usePage().props.auth as { permissions?: string[] } | undefined)
+            ?.permissions ?? []
+    ).includes('catalogue.settings.manage.organisation'),
+);
 </script>
 
 <template>
     <Head title="Suppliers" />
     <main class="flex w-full flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
-        <PageHeader title="Inventory"> </PageHeader>
+        <PageHeader title="Inventory">
+            <template #actions>
+                <ActionLink
+                    v-if="canManageSupplierSettings"
+                    href="/inventory-services-settings/suppliers"
+                    variant="outline"
+                    class="min-h-11 rounded-full lg:min-h-9"
+                    data-testid="suppliers-settings-link"
+                    >Supplier settings</ActionLink
+                >
+            </template>
+        </PageHeader>
         <InventoryHubTabs hub="purchasing" current="suppliers" />
 
         <section

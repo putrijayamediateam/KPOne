@@ -39,13 +39,18 @@ test('the Inventory page opens with its header, then the Stock hub tabs', () => 
         '/inventory/supplier-terms',
         '/inventory/skus',
         '/inventory/stock-health',
-        '/inventory/readiness',
         '/inventory/hand-costs',
         '/inventory/stock-value',
         '/inventory/medicine-sales',
     ]) {
         assert.ok(hubs.includes(`href: '${href}'`), href);
     }
+
+    // Owner, 19 Dec 2026: Readiness opens from a button on Opening stock.
+    assert.match(
+        read('resources/js/pages/Inventory/OpeningImport.vue'),
+        /href="\/inventory\/readiness"/,
+    );
 
     // UI parity (owner, 18 Dec 2026): the prototype's Stock pills; the other pages stay one click away.
     assert.match(

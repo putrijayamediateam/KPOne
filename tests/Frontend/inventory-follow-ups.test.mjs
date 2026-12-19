@@ -20,10 +20,9 @@ test('Setup holds the supplier and opening-stock pages, Product & service the ca
         'setup',
         'suppliers',
         'terms',
-        'supplier-settings',
+        // Owner, 19 Dec 2026 (card, recommended): the prototype's four Setup pages.
+        'setup-packages',
         'opening',
-        'add',
-        'readiness',
     ]);
     assert.deepEqual(keysBetween('    product: {', '    reports: {'), [
         'product',
