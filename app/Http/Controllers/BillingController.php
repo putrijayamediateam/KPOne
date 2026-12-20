@@ -10,6 +10,7 @@ use App\Domain\Visit\Billing\Models\Payment;
 use App\Domain\Visit\Billing\Services\BillingBuilderService;
 use App\Domain\Visit\Billing\Services\BillingDirectoryService;
 use App\Domain\Visit\Billing\Services\CompleteVisitationService;
+use App\Domain\Visit\Billing\Services\DispensingPanelShare;
 use App\Domain\Visit\Billing\Services\FamilyBillExclusionService;
 use App\Domain\Visit\Billing\Services\FamilyBillPaymentService;
 use App\Domain\Visit\Billing\Services\FamilyBillService;
@@ -89,9 +90,10 @@ class BillingController extends Controller
         return to_route('billing.show', $visit);
     }
 
-    public function finalize(Request $request, Visit $visit, Invoice $invoice, BillingBuilderService $service): RedirectResponse
+    public function finalize(Request $request, Visit $visit, Invoice $invoice, BillingBuilderService $service, DispensingPanelShare $panelShare): RedirectResponse
     {
         $this->stayOnBilling($visit, fn () => $service->finalize($request->user(), $visit, $invoice, $request->only(['expected_branch_id', 'lock_version'])));
+        $panelShare->proposeAfterFinalize($request->user(), $visit, $invoice);
 
         return to_route('billing.show', $visit);
     }

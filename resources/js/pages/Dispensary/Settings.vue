@@ -18,6 +18,8 @@ const props = defineProps<{
     branch: { id: number; name: string };
     settings: {
         doctorCheckRequired: boolean;
+        // Clinic operation (owner, 20 Dec 2026): ask every patient about allergy before Complete, not only OTC.
+        allergyQuestionRequired?: boolean;
         lockVersion: number;
         // CL3: who last turned the switch and when; null until someone has.
         lastChanged?: { by: string | null; at: string } | null;
@@ -69,6 +71,26 @@ const toggle = () => {
             preserveScroll: true,
             onError: (failed) => (errors.value = failed),
             onSuccess: () => (confirmingOff.value = false),
+            onFinish: () => (busy.value = false),
+        },
+    );
+};
+
+const askOn = computed(() => props.settings.allergyQuestionRequired ?? false);
+const toggleAsk = () => {
+    busy.value = true;
+    errors.value = {};
+    router.put(
+        '/dispensary-settings',
+        {
+            expected_branch_id: props.branch.id,
+            allergy_question_required: !askOn.value,
+            lock_version: props.settings.lockVersion,
+            retry_key: crypto.randomUUID(),
+        },
+        {
+            preserveScroll: true,
+            onError: (failed) => (errors.value = failed),
             onFinish: () => (busy.value = false),
         },
     );
@@ -172,6 +194,49 @@ const toggle = () => {
             >
                 Consultation visits only. OTC visits go straight to billing.
             </p>
+        </section>
+        <section
+            class="flex items-start justify-between gap-4 rounded-2xl bg-card p-4 text-sm shadow-card sm:p-5 dark:ring-1 dark:ring-white/5"
+            data-testid="allergy-question-setting"
+        >
+            <div class="min-w-0">
+                <h2 class="text-base font-semibold">Allergy question</h2>
+                <p id="allergy-question-label" class="text-muted-foreground">
+                    Ask the patient about allergy on every case before Complete
+                </p>
+                <p class="mt-1 text-xs text-muted-foreground">
+                    Off: asked on OTC cases only.
+                </p>
+                <InputError :message="errors.allergy_question_required" />
+            </div>
+            <div class="flex shrink-0 items-center gap-2">
+                <button
+                    type="button"
+                    role="switch"
+                    :aria-checked="askOn"
+                    aria-labelledby="allergy-question-label"
+                    :disabled="busy"
+                    class="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60 lg:h-[26px]"
+                    data-testid="allergy-question-switch"
+                    @click="toggleAsk"
+                >
+                    <span
+                        class="flex h-[26px] w-11 items-center rounded-full p-0.5 transition-colors"
+                        :class="askOn ? 'bg-success' : 'bg-muted-foreground/40'"
+                        aria-hidden="true"
+                    >
+                        <span
+                            class="block size-[22px] rounded-full bg-background shadow transition-transform"
+                            :class="
+                                askOn ? 'translate-x-[18px]' : 'translate-x-0'
+                            "
+                        />
+                    </span>
+                </button>
+                <span class="w-7 font-medium" aria-hidden="true">{{
+                    askOn ? 'On' : 'Off'
+                }}</span>
+            </div>
         </section>
         <!-- CL3 (demo DispensarySettings): who last changed the switch. -->
         <dl

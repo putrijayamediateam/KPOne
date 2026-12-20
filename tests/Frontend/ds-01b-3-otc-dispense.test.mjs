@@ -26,11 +26,16 @@ test('an OTC row on the Registration board offers Dispense and posts to the disp
 
 test('the OTC Dispensary page records the patient allergy statement before Complete', () => {
     assert.match(show, /data-testid="otc-allergy"/);
-    assert.match(show, /data-field="otc-allergy-none"/);
-    assert.match(show, /data-field="otc-allergy-has"/);
+    // Clinic operation (20 Dec 2026): the two halves of the switch keep the field hooks.
+    assert.match(show, /field: 'otc-allergy-none'/);
+    assert.match(show, /field: 'otc-allergy-has'/);
+    assert.match(show, /:data-field="option\.field"/);
     assert.match(show, /data-action="confirm-otc-allergy"/);
     assert.match(show, /caseAction\(\s*'otc-allergy'/);
-    assert.match(show, /isOtc && !otcAllergyConfirmed/);
+    // Clinic operation (owner, 20 Dec 2026, from the prototype): the question is asked on every case where the
+    // branch requires it; an OTC case always requires it.
+    assert.match(show, /allergyRequired && !otcAllergyConfirmed/);
+    assert.match(show, /allergyQuestion\?\.required \?\? isOtc\.value/);
     assert.match(show, /OTC · no doctor/);
 });
 

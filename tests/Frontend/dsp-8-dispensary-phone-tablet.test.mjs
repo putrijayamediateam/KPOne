@@ -46,9 +46,10 @@ test('one reprint among several labels reads "was", more read "were"', () => {
 
 test('the OTC allergy card says the check also uses catalogue drug groups (DSP-1b)', () => {
     const text = show.replace(/\s+/g, ' ');
+    // Clinic operation (owner, 20 Dec 2026, from the prototype): the prototype's wording, still naming the drug groups.
     assert.ok(
         text.includes(
-            'compared with medicine names and catalogue drug groups by text only',
+            'The check compares medicine names, drug groups and other names. It can miss an allergy',
         ),
     );
     assert.equal(

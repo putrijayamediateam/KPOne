@@ -29,11 +29,14 @@ class DispensarySettingsController extends Controller
     public function update(Request $request, DispensarySettingsService $settings): RedirectResponse
     {
         try {
-            $row = $settings->setDoctorCheck($request->user(), $request->only(['expected_branch_id', 'doctor_check_required', 'lock_version', 'retry_key']));
+            $row = $settings->setDoctorCheck($request->user(), $request->only(['expected_branch_id', 'doctor_check_required', 'allergy_question_required', 'lock_version', 'retry_key']));
         } catch (ValidationException $exception) {
             throw $exception->redirectTo(route('dispensary-settings.show'));
         }
-        Inertia::flash('toast', ['type' => 'success', 'message' => $row->doctor_check_required ? 'Doctor\'s check turned on for this branch.' : 'Doctor\'s check turned off for this branch.']);
+        $message = $request->has('allergy_question_required')
+            ? ($row->allergy_question_required ? 'The allergy question is now asked on every case at this branch.' : 'The allergy question is now asked on OTC cases only at this branch.')
+            : ($row->doctor_check_required ? 'Doctor\'s check turned on for this branch.' : 'Doctor\'s check turned off for this branch.');
+        Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
 
         return to_route('dispensary-settings.show');
     }

@@ -36,11 +36,7 @@ test('the left column holds the patient and allergies, the centre the editable l
     const right = at('data-testid="dispensary-right"');
     assert.ok(left < main && main < right);
 
-    for (const id of [
-        'dispensary-patient',
-        'otc-allergy',
-        'dispensary-allergies',
-    ]) {
+    for (const id of ['dispensary-patient', 'dispensary-allergies']) {
         assert.ok(
             at(`data-testid="${id}"`) > left &&
                 at(`data-testid="${id}"`) < main,
@@ -62,7 +58,8 @@ test('the left column holds the patient and allergies, the centre the editable l
     }
 
     // Clinic operation (owner, 20 Dec 2026, from the prototype): the call bar opens the centre column.
-    for (const id of ['dispensary-actions', 'dispensary-call']) {
+    // Clinic operation (20 Dec 2026, from the prototype): the allergy question sits under the call bar too.
+    for (const id of ['dispensary-actions', 'dispensary-call', 'otc-allergy']) {
         assert.ok(
             at(`data-testid="${id}"`) > main &&
                 at(`data-testid="${id}"`) < right,

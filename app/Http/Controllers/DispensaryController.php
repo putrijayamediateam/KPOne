@@ -35,6 +35,7 @@ use App\Http\Requests\RemoveDispensaryItemRequest;
 use App\Http\Requests\RemoveDispensaryServiceLineRequest;
 use App\Http\Requests\SearchDispensaryMedicinesRequest;
 use App\Http\Requests\SearchDispensaryServicesRequest;
+use App\Http\Requests\SetDispensaryItemPayerRequest;
 use App\Http\Requests\UpdateDispensaryItemRequest;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -241,6 +242,14 @@ class DispensaryController extends Controller
     {
         $this->stayOnCase($dispensaryCase, fn () => $service->removeItem($request->user(), $dispensaryCase, $item, $request->validated()));
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Medicine removed from the list.']);
+
+        return to_route('dispensary.show', $dispensaryCase);
+    }
+
+    public function setItemPayer(SetDispensaryItemPayerRequest $request, DispensaryCase $dispensaryCase, DispensaryItem $item, DispensaryService $service): RedirectResponse
+    {
+        $this->stayOnCase($dispensaryCase, fn () => $service->setPayer($request->user(), $dispensaryCase, $item, $request->validated()));
+        Inertia::flash('toast', ['type' => 'success', 'message' => $request->validated('payer') === 'panel' ? 'The Panel pays for this medicine now. The change is in the visit log.' : 'The patient pays for this medicine now. The change is in the visit log.']);
 
         return to_route('dispensary.show', $dispensaryCase);
     }

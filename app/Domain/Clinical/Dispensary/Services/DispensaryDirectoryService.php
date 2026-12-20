@@ -10,8 +10,11 @@ use App\Domain\Clinical\Dispensary\Models\DispensaryCase;
 use App\Domain\Clinical\Dispensary\Models\DispensaryHandoff;
 use App\Domain\Clinical\Dispensary\Models\DispensaryItem;
 use App\Domain\Clinical\Dispensary\Models\DispensaryItemBatchAllocation;
+use App\Domain\Clinical\Dispensary\Models\DispensaryLabelPrint;
 use App\Domain\Clinical\Dispensary\Models\DispensaryServiceLine;
+use App\Domain\Clinical\Models\ClinicalEncounter;
 use App\Domain\Clinical\Models\ClinicalServiceCatalogueItem;
+use App\Domain\Clinical\Models\EncounterDiagnosis;
 use App\Domain\Clinical\Models\MedicineCatalogueItem;
 use App\Domain\Clinical\Models\PatientAllergyProfile;
 use App\Domain\Clinical\Models\PatientAllergyRecord;
@@ -24,6 +27,8 @@ use App\Domain\Organisation\Inventory\Services\InventoryAvailabilityService;
 use App\Domain\Organisation\Inventory\Services\PackConversionReader;
 use App\Domain\Organisation\Models\Branch;
 use App\Domain\Patient\Models\Patient;
+use App\Domain\Patient\Models\PatientIdentifier;
+use App\Domain\Patient\Services\PatientIdentityService;
 use App\Domain\Patient\Services\VisitWhatsAppEligibility;
 use App\Domain\Queue\Models\QueueCall;
 use App\Domain\Queue\Models\QueueEntry;
@@ -117,11 +122,14 @@ class DispensaryDirectoryService
         $ownsDispensingCase = $case->status === DispensaryCase::STATUS_DISPENSING && $case->current_handler_user_id === $actor->id;
         $packs = DispensaryPackDisplay::forItems($handoff->items);
 
-        return ['publicId' => $case->public_id, 'status' => $case->status, 'lockVersion' => $case->lock_version, 'receivedAt' => CarbonImmutable::parse($case->received_at)->setTimezone($branch->timezone)->toIso8601String(), 'patient' => ['patientNumber' => $case->visit->patient->patient_number, 'name' => $case->visit->patient->full_name], 'visit' => ['visitNumber' => $case->visit->visit_number], 'doctor' => $case->visit->assignedDoctor?->name, 'allergySafety' => ['allergies' => $profile ? $profile->allergyRecords()->where('status', 'active')->orderBy('id')->get(['allergen_text', 'reaction_text', 'severity'])->map(fn ($a): array => ['allergen' => $a->allergen_text, 'reaction' => $a->reaction_text, 'severity' => $a->severity])->values()->all() : [], 'status' => $profile ? $profile->status : PatientAllergyProfile::STATUS_UNKNOWN, 'profileVersion' => $profile?->lock_version, 'reviewedAt' => $profile?->reviewed_at?->setTimezone($branch->timezone)->toIso8601String(), 'isCurrent' => $profile !== null && $firstItem !== null && $profile->lock_version === $firstItem->allergy_profile_version_validated], 'items' => $handoff->items->map(function (DispensaryItem $item) use ($actor, $case, $activeAllergies, $catalogue, $packs): array {
+        // Clinic operation (20 Dec 2026, from the prototype): each line says whether its label was printed.
+        $printed = DispensaryLabelPrint::query()->where('dispensary_case_id', $case->id)->pluck('dispensary_item_id')->flip()->all();
+
+        return ['publicId' => $case->public_id, 'status' => $case->status, 'lockVersion' => $case->lock_version, 'receivedAt' => CarbonImmutable::parse($case->received_at)->setTimezone($branch->timezone)->toIso8601String(), 'patient' => ['patientNumber' => $case->visit->patient->patient_number, 'name' => $case->visit->patient->full_name], 'visit' => ['visitNumber' => $case->visit->visit_number], 'doctor' => $case->visit->assignedDoctor?->name, 'allergySafety' => ['allergies' => $profile ? $profile->allergyRecords()->where('status', 'active')->orderBy('id')->get(['allergen_text', 'reaction_text', 'severity'])->map(fn ($a): array => ['allergen' => $a->allergen_text, 'reaction' => $a->reaction_text, 'severity' => $a->severity])->values()->all() : [], 'status' => $profile ? $profile->status : PatientAllergyProfile::STATUS_UNKNOWN, 'profileVersion' => $profile?->lock_version, 'reviewedAt' => $profile?->reviewed_at?->setTimezone($branch->timezone)->toIso8601String(), 'isCurrent' => $profile !== null && $firstItem !== null && $profile->lock_version === $firstItem->allergy_profile_version_validated], 'items' => $handoff->items->map(function (DispensaryItem $item) use ($actor, $case, $activeAllergies, $catalogue, $packs, $printed): array {
             $mapping = MedicineCatalogueInventorySku::query()->where('organisation_id', $actor->organisation_id)->where('medicine_catalogue_item_id', $item->medicine_catalogue_item_id)->where('is_active', true)->with('sku')->first();
 
-            return ['publicId' => $item->public_id, 'lockVersion' => $item->lock_version, 'medicinePublicId' => $catalogue->get($item->medicine_catalogue_item_id)?->public_id, 'name' => $item->medicine_name_snapshot, 'code' => $item->medicine_code_snapshot, 'strength' => $item->strength_snapshot, 'dosageForm' => $item->dosage_form_snapshot, 'unit' => $item->unit_snapshot, 'quantityOrdered' => $item->quantity_ordered, 'quantityDispensed' => $item->quantity_dispensed, 'packsDispensed' => $packs[$item->id]['packs'] ?? null, 'packText' => $packs[$item->id]['text'] ?? null, 'packConversion' => $mapping ? $this->packConversion($actor, $mapping->inventory_sku_id) : null, 'status' => $item->status, 'reason' => $item->reason, 'dosage' => $item->effective('dosage'), 'frequency' => $item->effective('frequency'), 'duration' => $item->effective('duration'), 'route' => $item->effective('route'), 'instruction' => $item->effective('administration_instruction'), 'precaution' => $item->effective('precaution'), 'source' => $item->source, 'changeState' => $item->change_state, 'original' => ['quantity' => $item->quantity_ordered, 'dosage' => $item->dosage, 'frequency' => $item->frequency, 'duration' => $item->duration, 'route' => $item->route, 'instruction' => $item->administration_instruction, 'precaution' => $item->precaution], 'sku' => $mapping ? ['publicId' => $mapping->sku->public_id, 'unit' => $mapping->sku->dispensing_unit] : null, 'availability' => $mapping ? $this->availability->forSku($actor, $mapping->inventory_sku_id, $case->branch_id, dispensaryOnly: true) : [], 'allocations' => $item->allocations->map(fn (DispensaryItemBatchAllocation $a): array => $this->allocationProjection($a))->values()->all(), 'exception' => $item->exceptions->whereIn('status', ['awaiting_acknowledgement', 'acknowledged'])->last()?->only(['public_id', 'status', 'proposed_quantity_dispensed']), 'allergyMatches' => $matches = $this->allergyMatchesFor($activeAllergies, [$item->medicine_name_snapshot, ...($catalogue->get($item->medicine_catalogue_item_id)?->allergyMatchTerms() ?? [])]), 'allergyUnconfirmed' => $this->hasUnconfirmedMatch($item, $activeAllergies, $matches)];
-        })->values(), 'services' => DispensaryServiceLine::query()->where('dispensary_handoff_id', $handoff->id)->orderBy('id')->get()->map(fn (DispensaryServiceLine $line): array => ['publicId' => $line->public_id, 'lockVersion' => $line->lock_version, 'name' => $line->service_name_snapshot, 'code' => $line->service_code_snapshot, 'unit' => $line->unit_snapshot, 'quantityOrdered' => $line->quantity_ordered, 'quantityPerformed' => $line->quantity_performed, 'disposition' => $line->disposition, 'instruction' => $line->effectiveInstruction(), 'source' => $line->source, 'changeState' => $line->change_state, 'original' => ['quantity' => $line->doctor_quantity_performed, 'instruction' => $line->clinical_instruction]])->values(), 'caseType' => $case->case_type, 'otc' => $case->case_type === DispensaryCase::TYPE_OTC ? ['allergyStatement' => $handoff->otc_allergy_statement, 'allergyConfirmed' => $handoff->otc_allergy_confirmed_at !== null] : null, 'can' => ['start' => $actor->can('dispensary.start.branch') && $case->status === DispensaryCase::STATUS_PENDING, 'update' => $actor->can('dispensary.update.branch') && $ownsDispensingCase, 'complete' => $actor->can('dispensary.complete.branch') && $ownsDispensingCase, 'addOtcAllergy' => $case->case_type === DispensaryCase::TYPE_OTC && $actor->can('allergies.record_otc.branch') && $ownsDispensingCase, 'return' => $actor->can('dispensary.return_to_doctor.branch') && $case->case_type !== DispensaryCase::TYPE_OTC && in_array($case->status, [DispensaryCase::STATUS_PENDING, DispensaryCase::STATUS_DISPENSING], true)], 'doctorCheck' => $this->doctorCheck($actor, $case, $branch), 'packages' => $this->packages($case, $handoff)];
+            return ['publicId' => $item->public_id, 'lockVersion' => $item->lock_version, 'medicinePublicId' => $catalogue->get($item->medicine_catalogue_item_id)?->public_id, 'name' => $item->medicine_name_snapshot, 'code' => $item->medicine_code_snapshot, 'strength' => $item->strength_snapshot, 'dosageForm' => $item->dosage_form_snapshot, 'unit' => $item->unit_snapshot, 'quantityOrdered' => $item->quantity_ordered, 'quantityDispensed' => $item->quantity_dispensed, 'packsDispensed' => $packs[$item->id]['packs'] ?? null, 'packText' => $packs[$item->id]['text'] ?? null, 'packConversion' => $mapping ? $this->packConversion($actor, $mapping->inventory_sku_id) : null, 'status' => $item->status, 'reason' => $item->reason, 'dosage' => $item->effective('dosage'), 'frequency' => $item->effective('frequency'), 'duration' => $item->effective('duration'), 'route' => $item->effective('route'), 'instruction' => $item->effective('administration_instruction'), 'precaution' => $item->effective('precaution'), 'source' => $item->source, 'changeState' => $item->change_state, 'original' => ['quantity' => $item->quantity_ordered, 'dosage' => $item->dosage, 'frequency' => $item->frequency, 'duration' => $item->duration, 'route' => $item->route, 'instruction' => $item->administration_instruction, 'precaution' => $item->precaution], 'sku' => $mapping ? ['publicId' => $mapping->sku->public_id, 'unit' => $mapping->sku->dispensing_unit] : null, 'availability' => $mapping ? $this->availability->forSku($actor, $mapping->inventory_sku_id, $case->branch_id, dispensaryOnly: true) : [], 'allocations' => $item->allocations->map(fn (DispensaryItemBatchAllocation $a): array => $this->allocationProjection($a))->values()->all(), 'exception' => $item->exceptions->whereIn('status', ['awaiting_acknowledgement', 'acknowledged'])->last()?->only(['public_id', 'status', 'proposed_quantity_dispensed']), 'allergyMatches' => $matches = $this->allergyMatchesFor($activeAllergies, [$item->medicine_name_snapshot, ...($catalogue->get($item->medicine_catalogue_item_id)?->allergyMatchTerms() ?? [])]), 'allergyUnconfirmed' => $this->hasUnconfirmedMatch($item, $activeAllergies, $matches), 'labelPrinted' => isset($printed[$item->id])];
+        })->values(), 'services' => DispensaryServiceLine::query()->where('dispensary_handoff_id', $handoff->id)->orderBy('id')->get()->map(fn (DispensaryServiceLine $line): array => ['publicId' => $line->public_id, 'lockVersion' => $line->lock_version, 'name' => $line->service_name_snapshot, 'code' => $line->service_code_snapshot, 'unit' => $line->unit_snapshot, 'quantityOrdered' => $line->quantity_ordered, 'quantityPerformed' => $line->quantity_performed, 'disposition' => $line->disposition, 'instruction' => $line->effectiveInstruction(), 'source' => $line->source, 'changeState' => $line->change_state, 'original' => ['quantity' => $line->doctor_quantity_performed, 'instruction' => $line->clinical_instruction]])->values(), 'caseType' => $case->case_type, 'otc' => $case->case_type === DispensaryCase::TYPE_OTC ? ['allergyStatement' => $handoff->otc_allergy_statement, 'allergyConfirmed' => $handoff->otc_allergy_confirmed_at !== null] : null, 'allergyQuestion' => ['statement' => $handoff->otc_allergy_statement, 'required' => $case->case_type === DispensaryCase::TYPE_OTC || app(DispensarySettingsService::class)->allergyQuestionRequired($branch)], 'can' => ['start' => $actor->can('dispensary.start.branch') && $case->status === DispensaryCase::STATUS_PENDING, 'update' => $actor->can('dispensary.update.branch') && $ownsDispensingCase, 'complete' => $actor->can('dispensary.complete.branch') && $ownsDispensingCase, 'addOtcAllergy' => $case->case_type === DispensaryCase::TYPE_OTC && $actor->can('allergies.record_otc.branch') && $ownsDispensingCase, 'return' => $actor->can('dispensary.return_to_doctor.branch') && $case->case_type !== DispensaryCase::TYPE_OTC && in_array($case->status, [DispensaryCase::STATUS_PENDING, DispensaryCase::STATUS_DISPENSING], true)], 'doctorCheck' => $this->doctorCheck($actor, $case, $branch), 'packages' => $this->packages($case, $handoff), 'bill' => $this->billPreview($actor, $case, $handoff)];
     }
 
     /**
@@ -205,7 +213,9 @@ class DispensaryDirectoryService
         $visit = $case->visit()->firstOrFail();
         $today = CarbonImmutable::now($branch->timezone)->startOfDay();
         // Read directly: detail() loads the patient without the date of birth.
-        $birth = Patient::query()->whereKey($visit->patient_id)->value('date_of_birth');
+        $patient = Patient::query()->whereKey($visit->patient_id)->first(['id', 'date_of_birth', 'sex', 'mobile_phone']);
+        $birth = $patient?->date_of_birth;
+        $identifier = PatientIdentifier::query()->where('patient_id', $visit->patient_id)->orderBy('id')->first();
         $panel = $visit->coverage_panel_name_snapshot;
         $numbers = app(DispensaryListService::class)->queueNumbers([(int) $visit->id]);
 
@@ -220,12 +230,61 @@ class DispensaryDirectoryService
             'ageYears' => $birth === null ? null : (int) CarbonImmutable::parse((string) $birth, $branch->timezone)->startOfDay()->diffInYears($today, true),
             'coverage' => $visit->coverage_type === 'panel' ? ($panel ? 'Panel · '.$panel : 'Panel') : 'Self-pay',
             'queueNumber' => $numbers[$visit->id] ?? null,
+            // Clinic operation (owner, 20 Dec 2026, from the prototype): the patient panel. Identity and phone are masked
+            // as on the patient directory; the diagnosis shows to the clinical roles and the dispensing staff only.
+            'sex' => $patient?->sex,
+            'identity' => $identifier ? app(PatientIdentityService::class)->maskIdentifier($identifier->identifier_type, $identifier->normalized_value) : null,
+            'phone' => app(PatientIdentityService::class)->maskPhone($patient?->mobile_phone),
+            'memberReference' => $visit->coverage_type === 'panel' ? $visit->coverage_member_reference : null,
+            'visitReason' => $this->visitReasons->summary($visit),
+            'diagnosis' => $this->diagnosisFor($actor, $case),
+            // Owner decision (20 Dec 2026, card A): the dispensing staff see the doctor's clinical note too.
+            'doctorNote' => $this->clinicalAllowed($actor, $case) ? ClinicalEncounter::query()->whereKey($case->clinical_encounter_id)->value('clinical_note') : null,
             'lastCall' => $call === null ? null : [
                 'at' => CarbonImmutable::parse($call->called_at)->setTimezone($branch->timezone)->format('g:i A'),
                 'number' => QueueNumberFormat::format((int) $call->queue_number, (string) $call->queue_series),
                 'room' => $call->room_name,
             ],
         ];
+    }
+
+    /**
+     * Clinic operation (owner, 20 Dec 2026, from the prototype): the bill total and who pays each medicine. Amounts show
+     * only to those who may see bill lines (never the doctor's item prices, PNL-26b); who pays shows to everyone.
+     *
+     * @return array<string, mixed>
+     */
+    private function billPreview(User $actor, DispensaryCase $case, DispensaryHandoff $handoff): array
+    {
+        $preview = app(DispensingBillPreview::class)->forHandoff($case, $handoff);
+        $amounts = $actor->can('billing.view.branch') || $actor->can('billing.lines.view.branch');
+        $ids = DispensaryItem::query()->whereIn('id', array_keys($preview['items']))->pluck('public_id', 'id');
+        $items = [];
+        foreach ($preview['items'] as $id => $line) {
+            $items[(string) $ids[$id]] = [...$line, 'amountSen' => $amounts ? $line['amountSen'] : null];
+        }
+
+        return ['showAmounts' => $amounts, 'totalSen' => $amounts ? $preview['totalSen'] : null, 'panelSen' => $amounts ? $preview['panelSen'] : null,
+            'patientSen' => $amounts ? $preview['patientSen'] : null, 'overLimitSen' => $amounts ? $preview['overLimitSen'] : null,
+            'limitSen' => $amounts ? $preview['limitSen'] : null, 'partial' => $preview['partial'], 'panelName' => $preview['panelName'], 'items' => $items];
+    }
+
+    /** Owner decision (20 Dec 2026, card A): whoever may open the case sees its diagnosis and clinical note. */
+    private function clinicalAllowed(User $actor, DispensaryCase $case): bool
+    {
+        return $case->clinical_encounter_id !== null && ($actor->can('dispensary.view.branch') || $actor->can('encounters.view.own') || $actor->can('consultations.view_readonly.organisation'));
+    }
+
+    /** The doctor's diagnoses for the case's consultation, primary first; null on an OTC case or without the right to see them. */
+    private function diagnosisFor(User $actor, DispensaryCase $case): ?string
+    {
+        if (! $this->clinicalAllowed($actor, $case)) {
+            return null;
+        }
+        $texts = EncounterDiagnosis::query()->where('clinical_encounter_id', $case->clinical_encounter_id)->where('organisation_id', $case->organisation_id)
+            ->orderByDesc('is_primary')->orderBy('position')->pluck('diagnosis_text');
+
+        return $texts->isEmpty() ? null : $texts->implode(', ');
     }
 
     private function viewableBranch(User $actor, DispensaryCase $case): Branch

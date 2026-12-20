@@ -216,6 +216,42 @@ class DispensaryService
     }
 
     /**
+     * Clinic operation (owner, 20 Dec 2026, from the prototype): on a Panel visit the CA changes who pays one medicine.
+     * Moving away from KPJaya's answer (the Panel's medicine list) needs a reason; moving back clears the choice.
+     * Nothing about the bill changes here: the bill is built when dispensing completes, and the Panel share is
+     * proposed there for approval on the Billing page.
+     *
+     * @param  array<string,mixed>  $attributes
+     */
+    public function setPayer(User $actor, DispensaryCase $case, DispensaryItem $item, array $attributes): DispensaryItem
+    {
+        $payer = $attributes['payer'] ?? null;
+        if (! in_array($payer, [DispensingBillPreview::PAYER_PANEL, DispensingBillPreview::PAYER_PATIENT], true)) {
+            throw ValidationException::withMessages(['payer' => 'Choose who pays for this medicine.']);
+        }
+        $reason = trim((string) ($attributes['reason'] ?? ''));
+        $this->caTransaction($actor, $case, $attributes, 'dispensary.update.branch', function ($context) use ($item, $attributes, $payer, $reason): void {
+            [$actor,$branch,$case,$handoff,$items,$visit] = $context;
+            if ($visit->coverage_type !== 'panel') {
+                throw ValidationException::withMessages(['payer' => 'Who pays changes only on a Panel visit.']);
+            }
+            $locked = $this->lockedLine($actor, $case, $handoff, $items, $item, $attributes);
+            $system = app(DispensingBillPreview::class)->forHandoff($case, $handoff)['items'][$locked->id]['systemPayer'] ?? DispensingBillPreview::PAYER_PANEL;
+            if ($payer !== $system && $reason === '') {
+                throw ValidationException::withMessages(['reason' => 'Choose the reason for changing who pays.']);
+            }
+            $locked->forceFill([
+                'payer' => $payer === $system ? null : $payer, 'payer_reason' => $payer === $system ? null : mb_substr($reason, 0, 300),
+                'lock_version' => $locked->lock_version + 1,
+            ])->save();
+            $case->forceFill(['lock_version' => $case->lock_version + 1])->save();
+            $this->audit->record('dispensary.item_payer_changed', $case, ['record_version' => $case->lock_version, 'payer' => $payer, 'kpjaya_answer' => $system], $actor, $branch);
+        });
+
+        return $item->fresh() ?? $item;
+    }
+
+    /**
      * DSP-1 (owner decision 2026-11-05): when the medicine's name or generic name matches one of the
      * patient's active allergy records, the CA must confirm "I have checked with the patient/doctor"
      * for every matched record before the save is accepted. A warning, never a block. The profile and
@@ -562,9 +598,8 @@ class DispensaryService
         return $this->caTransaction($actor, $case, $attributes, 'dispensary.update.branch', function ($context) use ($attributes): void {
             [$actor,$branch,$case,$handoff] = $context;
             $profile = $context[9];
-            if ($case->case_type !== DispensaryCase::TYPE_OTC) {
-                throw ValidationException::withMessages(['case' => 'Allergy confirmation by the CA applies to OTC cases only.']);
-            }
+            // Clinic operation (owner, 20 Dec 2026): the CA asks on a consultation case too (the branch switch decides
+            // whether Complete needs it). The doctor's allergy check stands; this records what the patient said now.
             $this->assertEditable($actor, $case);
             $statement = $attributes['allergy_statement'] ?? null;
             if (! in_array($statement, ['none', 'has_allergy'], true)) {
@@ -572,7 +607,9 @@ class DispensaryService
             }
             // DSP-5: "has an allergy" needs the allergy itself on the patient's profile, so the DSP-1 warning can match it.
             if ($statement === 'has_allergy' && ! ($profile && PatientAllergyRecord::query()->where('patient_allergy_profile_id', $profile->id)->where('status', PatientAllergyRecord::STATUS_ACTIVE)->exists())) {
-                throw ValidationException::withMessages(['allergy_statement' => 'Add the allergy before you confirm.']);
+                throw ValidationException::withMessages(['allergy_statement' => $case->case_type === DispensaryCase::TYPE_OTC
+                    ? 'Add the allergy before you confirm.'
+                    : 'This allergy is not on the patient\'s record. Return to Doctor so the doctor records it and checks the medicines.']);
             }
             $handoff->forceFill(['otc_allergy_statement' => $statement, 'otc_allergy_confirmed_at' => now()->utc()])->save();
             $case->forceFill(['lock_version' => $case->lock_version + 1])->save();
@@ -730,6 +767,9 @@ class DispensaryService
                 $this->assertOtcCompletable($actor, $case, $handoff, $items, $visit, $profile);
             } else {
                 $this->assertCaReady($actor, $case, $handoff, $visit, $queue, $encounter);
+                if ($handoff->otc_allergy_confirmed_at === null && $this->settings()->lockedAllergyQuestionRequired($branch)) {
+                    throw ValidationException::withMessages(['allergy_safety' => 'Ask the patient about allergy and record the answer before completing.']);
+                }
                 // DSP-23 (Hakim): the branch switch is read under lock, so a page opened while the check was off can't skip it.
                 if ($case->doctor_check_required === true || $this->settings()->lockedDoctorCheckRequired($branch)) {
                     $this->needsReload();
