@@ -5,7 +5,9 @@
  * Take RM. It records nothing itself: Take asks the Billing page to confirm the bill (when still a draft) and record
  * the payment with the existing actions, so every rule stays on the server.
  */
+import { Link } from '@inertiajs/vue3';
 import {
+    ArrowLeft,
     Banknote,
     CalendarClock,
     Check,
@@ -147,6 +149,15 @@ const take = () => {
             @interact-outside="busy && $event.preventDefault()"
         >
             <div class="pr-8">
+                <!-- As in the prototype: back to the visit pop-up this payment belongs to. -->
+                <Link
+                    v-if="!busy"
+                    :href="`/visits/${encodeURIComponent(billing.visit.visitNumber)}`"
+                    class="mb-1 inline-flex items-center gap-1 text-[13px] font-medium text-primary hover:underline"
+                    data-testid="dispense-pay-back-to-visit"
+                    ><ArrowLeft class="size-3.5" aria-hidden="true" />Back to
+                    Visit {{ billing.visit.visitNumber }}</Link
+                >
                 <DialogTitle class="text-lg font-bold">
                     Dispense and pay<template v-if="facts?.queueNumber">
                         · {{ facts.queueNumber }}</template
