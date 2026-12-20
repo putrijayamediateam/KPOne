@@ -59,7 +59,7 @@ class DispensaryDirectoryService
         $paginator = $query->latest('received_at')->paginate(25, page: (int) ($criteria['page'] ?? 1));
 
         // The board row shows the visit's queue number, as on every other tab.
-        $numbers = app(DispensaryListService::class)->queueNumbers($paginator->getCollection()->map(fn (DispensaryCase $case): int => (int) $case->visit_id)->all());
+        $numbers = app(DispensaryListService::class)->queueNumbers($paginator->getCollection()->map(fn (DispensaryCase $case): int => (int) $case->visit_id)->values()->all());
 
         return ['data' => $paginator->getCollection()->map(function (DispensaryCase $case) use ($actor, $branch, $numbers): array {
             $visit = $case->visit;
@@ -273,7 +273,7 @@ class DispensaryDirectoryService
 
         return $this->caseFacts($actor, $case) + [
             'allergies' => $this->activeAllergyRecords($profile)->map(fn ($a): string => (string) $a->allergen_text)->values()->all(),
-            'allergyStatus' => $profile?->status ?? PatientAllergyProfile::STATUS_UNKNOWN,
+            'allergyStatus' => $profile->status ?? PatientAllergyProfile::STATUS_UNKNOWN,
             'doctor' => $visit->assignedDoctor()->value('name'),
         ];
     }
