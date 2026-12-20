@@ -21,7 +21,6 @@ import {
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
-import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { formatRinggit, ringgitToSen } from '@/lib/supplier-terms';
 
 type Row = {
@@ -31,6 +30,8 @@ type Row = {
     lockVersion: number;
     paymentTermsDays: number | null;
     priceListItems: number;
+    code: string;
+    leadTime: string | null;
     creditLimitSen?: number | null;
     spendThisMonthSen?: number;
     owedSen?: number;
@@ -78,11 +79,6 @@ const termsText = (days: number | null) =>
         : days === 0
           ? 'Cash on delivery'
           : `${days} days`;
-const rowGrid = computed(() =>
-    props.suppliers.canSeeMoney
-        ? 'grid gap-x-4 gap-y-1 lg:grid-cols-[minmax(180px,1.6fr)_minmax(110px,0.8fr)_minmax(110px,0.9fr)_minmax(110px,0.9fr)_minmax(140px,1fr)_120px] lg:items-center'
-        : 'grid gap-x-4 gap-y-1 lg:grid-cols-[minmax(200px,2fr)_minmax(120px,1fr)_minmax(120px,1fr)] lg:items-center',
-);
 
 // The credit limit: saved through the supplier settings update (supplier management and cost view; the server checks).
 const editing = ref<Row | null>(null);
@@ -137,202 +133,251 @@ const canManageSupplierSettings = computed(() =>
 <template>
     <Head title="Suppliers" />
     <main class="flex w-full flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
-        <PageHeader title="Inventory">
-            <template #actions>
-                <ActionLink
-                    v-if="canManageSupplierSettings"
-                    href="/inventory-services-settings/suppliers"
-                    variant="outline"
-                    class="min-h-11 rounded-full lg:min-h-9"
-                    data-testid="suppliers-settings-link"
-                    >Supplier settings</ActionLink
-                >
-            </template>
-        </PageHeader>
+        <PageHeader title="Inventory" />
         <InventoryHubTabs hub="purchasing" current="suppliers" />
 
+        <!-- UI parity (owner, 20 Dec 2026): the prototype's "Suppliers" card (terms and lead time, Edit terms) and
+             "Supplier settings" card (code, credit limit, + Add new seller). Spend and owed sit beside the credit limit. -->
         <section
-            class="flex flex-col gap-2 rounded-2xl bg-muted/60 p-2.5"
-            aria-label="Find suppliers"
+            class="flex min-w-0 flex-col gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+            aria-label="Suppliers"
             data-testid="suppliers-hero"
         >
-            <form
-                class="flex flex-wrap items-center gap-2"
-                role="search"
-                @submit.prevent="visit()"
-            >
-                <div
-                    class="relative inline-flex max-w-full flex-nowrap items-center gap-0.5 rounded-full bg-muted p-[3px]"
-                    role="group"
-                    aria-label="Show"
-                >
-                    <SlidingPill remember="inventory-purchasing-suppliers" />
-                    <button
-                        v-for="option in showOptions"
-                        :key="option.value"
-                        type="button"
-                        class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-7"
-                        :class="
-                            show === option.value
-                                ? 'font-semibold text-foreground'
-                                : ''
-                        "
-                        :aria-pressed="show === option.value"
-                        @click="pickShow(option.value)"
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                    <h2 class="text-base font-bold">Suppliers</h2>
+                    <p
+                        class="text-xs text-muted-foreground"
+                        data-testid="suppliers-note"
                     >
-                        {{ option.label }}
-                        <span
-                            v-if="suppliers.filters.show === option.value"
-                            class="rounded-full bg-primary px-1.5 text-xs leading-[18px] font-semibold text-primary-foreground tabular-nums"
-                            >{{ suppliers.total }}</span
+                        Payment terms set the due date on each bill. Lead time
+                        feeds the suggested order. Edit terms opens the
+                        supplier's price list, lead times and the names on their
+                        invoices.
+                    </p>
+                </div>
+                <form
+                    class="flex flex-wrap items-center gap-2"
+                    role="search"
+                    @submit.prevent="visit()"
+                >
+                    <label for="suppliers-show" class="sr-only">Show</label>
+                    <select
+                        id="suppliers-show"
+                        v-model="show"
+                        class="h-9 rounded-full border bg-card px-3 text-[13px]"
+                        @change="pickShow(show)"
+                    >
+                        <option
+                            v-for="option in showOptions"
+                            :key="option.value"
+                            :value="option.value"
                         >
-                    </button>
-                </div>
-                <div class="relative min-w-[14rem] flex-1">
-                    <label class="sr-only" for="suppliers-search"
-                        >Search supplier</label
-                    >
-                    <Search
-                        class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
-                        aria-hidden="true"
-                    />
-                    <Input
-                        id="suppliers-search"
-                        v-model="q"
-                        type="search"
-                        maxlength="100"
-                        placeholder="Search supplier"
-                        class="h-11 rounded-full bg-background pl-10 lg:h-8"
-                    />
-                </div>
-                <Button type="submit" class="sr-only">Search</Button>
-            </form>
-            <p
-                class="px-1 text-[12.5px] text-muted-foreground"
-                data-testid="suppliers-note"
-            >
-                <template v-if="suppliers.canSeeMoney"
-                    >Spend is matched or accepted bills dated in
-                    {{ suppliers.month }}. Owed is those bills not yet marked
-                    paid in Bukku, held bills included, across every branch.
-                    KPJaya pays nothing.</template
-                >
-                <template v-else
-                    >Credit limits, spend and amounts owed are shown only to
-                    people who may see cost.</template
-                >
-                Add or change a supplier on the Catalogue's Suppliers page.
-            </p>
-        </section>
-
-        <section
-            class="flex min-w-0 flex-col rounded-2xl bg-card p-2 shadow-card dark:ring-1 dark:ring-white/5"
-            aria-label="Suppliers"
-        >
-            <div
-                :class="rowGrid"
-                class="hidden border-b px-3 py-2 text-[12px] font-medium text-muted-foreground lg:grid"
-                aria-hidden="true"
-            >
-                <span>Supplier</span>
-                <span>Payment terms</span>
-                <span>Price list</span>
-                <template v-if="suppliers.canSeeMoney">
-                    <span>Spend this month</span>
-                    <span>Owed · limit</span>
-                    <span><span class="sr-only">Actions</span></span>
-                </template>
+                            {{ option.label }}
+                        </option>
+                    </select>
+                    <div class="relative">
+                        <label class="sr-only" for="suppliers-search"
+                            >Search supplier</label
+                        >
+                        <Search
+                            class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                            aria-hidden="true"
+                        />
+                        <Input
+                            id="suppliers-search"
+                            v-model="q"
+                            type="search"
+                            maxlength="100"
+                            placeholder="Search supplier"
+                            class="h-9 w-56 rounded-full bg-card pl-9"
+                        />
+                    </div>
+                    <Button type="submit" class="sr-only">Search</Button>
+                </form>
             </div>
             <p
                 v-if="!suppliers.rows.length"
-                class="px-3 py-8 text-center text-sm text-muted-foreground"
+                class="py-6 text-center text-sm text-muted-foreground"
                 data-testid="suppliers-empty"
             >
                 No suppliers match.
             </p>
-            <article
-                v-for="row in suppliers.rows"
-                :key="row.publicId"
-                :class="rowGrid"
-                class="border-b px-3 py-3 text-[13px] last:border-b-0"
-                data-testid="supplier-row"
-            >
-                <div class="min-w-0">
-                    <p class="truncate font-semibold" :title="row.name">
-                        {{ row.name }}
-                    </p>
-                    <p
-                        v-if="!row.active"
-                        class="text-[12px] text-muted-foreground"
-                    >
-                        Inactive
-                    </p>
-                </div>
-                <p>
-                    <span class="text-muted-foreground lg:hidden">Terms: </span
-                    >{{ termsText(row.paymentTermsDays) }}
-                </p>
-                <p class="tabular-nums">
-                    {{ row.priceListItems }}
-                    {{ row.priceListItems === 1 ? 'item' : 'items' }}
-                </p>
-                <template v-if="suppliers.canSeeMoney">
-                    <p class="tabular-nums">
-                        <span class="text-muted-foreground lg:hidden"
-                            >Spend this month: </span
-                        >{{ rm(row.spendThisMonthSen) }}
-                    </p>
-                    <div class="tabular-nums" data-testid="supplier-owed">
-                        <p
-                            :class="
-                                row.overLimit
-                                    ? 'font-semibold text-destructive'
-                                    : ''
-                            "
+            <div v-else class="overflow-x-auto">
+                <table class="w-full text-left text-[13px]">
+                    <thead class="text-xs text-muted-foreground">
+                        <tr class="border-b">
+                            <th class="px-2 py-2 font-medium">Supplier</th>
+                            <th class="px-2 py-2 font-medium">Payment terms</th>
+                            <th class="px-2 py-2 font-medium">Lead time</th>
+                            <th class="px-2 py-2 font-medium">Price list</th>
+                            <th class="px-2 py-2 font-medium">Status</th>
+                            <th class="px-2 py-2">
+                                <span class="sr-only">Actions</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="row in suppliers.rows"
+                            :key="row.publicId"
+                            class="border-b last:border-b-0"
+                            data-testid="supplier-row"
                         >
-                            {{ rm(row.owedSen) }}
-                            <span class="font-normal text-muted-foreground"
-                                >of
+                            <td class="px-2 py-2.5 font-semibold">
+                                {{ row.name }}
+                            </td>
+                            <td class="px-2 py-2.5">
+                                {{ termsText(row.paymentTermsDays) }}
+                            </td>
+                            <td class="px-2 py-2.5">
+                                {{ row.leadTime ?? '—' }}
+                            </td>
+                            <td class="px-2 py-2.5 tabular-nums">
+                                {{ row.priceListItems }}
                                 {{
-                                    row.creditLimitSen === null
-                                        ? 'no limit set'
-                                        : rm(row.creditLimitSen)
-                                }}</span
-                            >
-                        </p>
-                        <p
-                            v-if="row.overLimit"
-                            class="text-[12px] text-destructive"
-                        >
-                            Over the credit limit
-                        </p>
-                        <p
-                            v-if="row.overdueSen"
-                            class="text-[12px] text-destructive"
-                        >
-                            {{ rm(row.overdueSen) }} overdue
-                        </p>
-                    </div>
-                    <div class="lg:text-right">
-                        <Button
-                            v-if="suppliers.canEditLimit"
-                            type="button"
-                            variant="outline"
-                            class="min-h-11 rounded-full px-4 lg:min-h-8"
-                            :aria-label="`Set credit limit for ${row.name}`"
-                            @click="openLimit(row)"
-                            >Credit limit</Button
-                        >
-                    </div>
-                </template>
-            </article>
+                                    row.priceListItems === 1 ? 'item' : 'items'
+                                }}
+                            </td>
+                            <td class="px-2 py-2.5">
+                                {{ row.active ? '' : 'Inactive' }}
+                            </td>
+                            <td class="px-2 py-2.5 text-right">
+                                <ActionLink
+                                    :href="`/inventory/supplier-terms?q=${encodeURIComponent(row.name)}`"
+                                    variant="outline"
+                                    size="sm"
+                                    class="rounded-full border-primary/40 text-primary"
+                                    >Edit terms</ActionLink
+                                >
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
             <CompactPagination
                 v-if="suppliers.lastPage > 1"
-                class="px-3 pt-3"
                 :current-page="suppliers.page"
                 :last-page="suppliers.lastPage"
                 @change="visit"
             />
+        </section>
+
+        <section
+            class="flex min-w-0 flex-col gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+            aria-label="Supplier settings"
+            data-testid="supplier-settings-card"
+        >
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                    <h2 class="text-base font-bold">Supplier settings</h2>
+                    <p class="text-xs text-muted-foreground">
+                        Add a new seller, and set each supplier's credit limit
+                        and contact. Names and codes are used on POs and bills.
+                        <template v-if="suppliers.canSeeMoney"
+                            >Spend is matched or accepted bills dated in
+                            {{ suppliers.month }}. Owed is those bills not yet
+                            marked paid in Bukku, held bills included, across
+                            every branch. KPJaya pays nothing.</template
+                        >
+                        <template v-else
+                            >Credit limits, spend and amounts owed are shown
+                            only to people who may see cost.</template
+                        >
+                    </p>
+                </div>
+                <ActionLink
+                    v-if="canManageSupplierSettings"
+                    href="/inventory-services-settings/suppliers"
+                    variant="default"
+                    class="rounded-full"
+                    data-testid="suppliers-settings-link"
+                    >+ Add new seller</ActionLink
+                >
+            </div>
+            <div v-if="suppliers.rows.length" class="overflow-x-auto">
+                <table class="w-full text-left text-[13px]">
+                    <thead class="text-xs text-muted-foreground">
+                        <tr class="border-b">
+                            <th class="px-2 py-2 font-medium">Code</th>
+                            <th class="px-2 py-2 font-medium">Supplier</th>
+                            <template v-if="suppliers.canSeeMoney">
+                                <th class="px-2 py-2 font-medium">
+                                    Credit limit
+                                </th>
+                                <th class="px-2 py-2 font-medium">
+                                    Spend this month
+                                </th>
+                                <th class="px-2 py-2 font-medium">Owed</th>
+                            </template>
+                            <th class="px-2 py-2">
+                                <span class="sr-only">Actions</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="row in suppliers.rows"
+                            :key="row.publicId"
+                            class="border-b align-top last:border-b-0"
+                        >
+                            <td class="px-2 py-2.5 font-semibold">
+                                {{ row.code }}
+                            </td>
+                            <td class="px-2 py-2.5">{{ row.name }}</td>
+                            <template v-if="suppliers.canSeeMoney">
+                                <td class="px-2 py-2.5 tabular-nums">
+                                    {{
+                                        row.creditLimitSen === null
+                                            ? 'No limit set'
+                                            : rm(row.creditLimitSen)
+                                    }}
+                                </td>
+                                <td class="px-2 py-2.5 tabular-nums">
+                                    {{ rm(row.spendThisMonthSen) }}
+                                </td>
+                                <td
+                                    class="px-2 py-2.5 tabular-nums"
+                                    data-testid="supplier-owed"
+                                >
+                                    <span
+                                        :class="
+                                            row.overLimit
+                                                ? 'font-semibold text-destructive'
+                                                : ''
+                                        "
+                                        >{{ rm(row.owedSen) }}</span
+                                    >
+                                    <p
+                                        v-if="row.overLimit"
+                                        class="text-[12px] text-destructive"
+                                    >
+                                        Over the credit limit
+                                    </p>
+                                    <p
+                                        v-if="row.overdueSen"
+                                        class="text-[12px] text-destructive"
+                                    >
+                                        {{ rm(row.overdueSen) }} overdue
+                                    </p>
+                                </td>
+                            </template>
+                            <td class="px-2 py-2.5 text-right">
+                                <Button
+                                    v-if="suppliers.canEditLimit"
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    class="rounded-full"
+                                    :aria-label="`Set credit limit for ${row.name}`"
+                                    @click="openLimit(row)"
+                                    >Credit limit</Button
+                                >
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         </section>
 
         <Dialog

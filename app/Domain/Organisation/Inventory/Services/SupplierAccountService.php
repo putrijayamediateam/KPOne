@@ -45,13 +45,13 @@ final class SupplierAccountService
             ->when($show === 'active', fn ($q) => $q->where('is_active', true))
             ->when(filled($data['q'] ?? null), fn ($q) => $q->where('name', 'ilike', '%'.addcslashes((string) $data['q'], '%_\\').'%'))
             ->orderBy('name')->orderBy('id')
-            ->paginate(self::PER_PAGE, ['id', 'public_id', 'name', 'is_active', 'lock_version', 'payment_terms_days', 'credit_limit_sen'], 'page', (int) ($data['page'] ?? 1));
+            ->paginate(self::PER_PAGE, ['id', 'public_id', 'code', 'name', 'is_active', 'lock_version', 'payment_terms_days', 'credit_limit_sen'], 'page', (int) ($data['page'] ?? 1));
         /** @var list<stdClass> $rows */
         $rows = $suppliers->items();
         $ids = array_map(fn (stdClass $row): int => (int) $row->id, $rows);
         $items = $ids === [] ? collect() : DB::table('inventory_supplier_sku_terms')->where('organisation_id', $organisationId)
             ->whereIn('inventory_supplier_id', $ids)->where('is_active', true)
-            ->groupBy('inventory_supplier_id')->selectRaw('inventory_supplier_id, count(*) as total')->pluck('total', 'inventory_supplier_id');
+            ->groupBy('inventory_supplier_id')->selectRaw('inventory_supplier_id, count(*) as total, min(lead_time_days) as fastest, max(lead_time_days) as slowest')->get()->keyBy('inventory_supplier_id');
         $money = $cost ? $this->money($organisationId, $branch->timezone, $ids) : [];
 
         return [
@@ -68,7 +68,11 @@ final class SupplierAccountService
                     'active' => (bool) $row->is_active,
                     'lockVersion' => (int) $row->lock_version,
                     'paymentTermsDays' => $row->payment_terms_days === null ? null : (int) $row->payment_terms_days,
-                    'priceListItems' => (int) ($items[$row->id] ?? 0),
+                    'priceListItems' => (int) ($items[$row->id]->total ?? 0),
+                    // UI parity (prototype "Code" and "Lead time"): the lead time from the supplier's active price list rows.
+                    'code' => (string) $row->code,
+                    'leadTime' => isset($items[$row->id]) ? ((int) $items[$row->id]->fastest === (int) $items[$row->id]->slowest
+                        ? $items[$row->id]->fastest.' days' : $items[$row->id]->fastest.' to '.$items[$row->id]->slowest.' days') : null,
                 ];
                 if (! $cost) {
                     return $base;
