@@ -4,7 +4,6 @@ import { computed, ref } from 'vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { PageHeader } from '@/components/ui/page-header';
-import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { StatusBadge } from '@/components/ui/status';
 
 // STK-24: the controlled-drug register, read from the stock ledger. DRAFT pending pharmacist review.
@@ -20,6 +19,11 @@ type Row = {
     lastOutcome: 'matches' | 'differs' | null;
     /** STK-40b: the last check differs and its reason has not been added yet. */
     reasonNeeded: boolean;
+    branch: string;
+    movesSince: number;
+    inSince: string | null;
+    outSince: string | null;
+    lastCheckedBy: string | null;
 };
 
 const props = defineProps<{
@@ -45,10 +49,6 @@ const selected = computed(
         shown.value[0] ??
         null,
 );
-const TILE =
-    'inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-[13px] max-sm:justify-between focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9';
-const BADGE =
-    'rounded-full bg-primary px-1.5 text-xs leading-[18px] font-semibold text-primary-foreground tabular-nums';
 const statusLabel = (row: Row) =>
     row.status === 'no_longer_controlled'
         ? 'No longer marked controlled'
@@ -57,6 +57,28 @@ const statusLabel = (row: Row) =>
           : row.status === 'checked'
             ? 'Checked'
             : `Not checked since ${row.lastCheckedOn}`;
+const trim = (value: string | null) =>
+    value === null ? '' : String(Number(value));
+const movesWords = (row: Row) =>
+    row.movesSince === 0
+        ? 'None'
+        : row.inSince === null
+          ? String(row.movesSince)
+          : `${row.movesSince} (in ${trim(row.inSince)}, out ${trim(row.outSince)})`;
+const lastCheckWords = (row: Row) =>
+    row.lastCheckedOn === null
+        ? 'Never'
+        : [
+              row.lastCheckedOn,
+              row.lastCheckedBy,
+              row.lastOutcome === 'matches'
+                  ? 'matched'
+                  : row.lastOutcome === 'differs'
+                    ? 'differed'
+                    : null,
+          ]
+              .filter(Boolean)
+              .join(' · ');
 const statusTone = (row: Row) =>
     row.status === 'checked'
         ? ('success' as const)
@@ -75,67 +97,92 @@ const statusTone = (row: Row) =>
         >
         </PageHeader>
         <InventoryHubTabs hub="control" current="recalls" sub="register" />
-        <!-- UI parity (owner, 19 Dec 2026): the prototype's "Controlled register" card; each row has its own actions. -->
+        <!-- UI parity (owner, 20 Dec 2026): the prototype's two cards, "Register per medicine and print" and
+             "Controlled register" with Branch, Movements since last check, Last check, Status and Check. -->
         <section
-            class="grid gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+            class="flex flex-wrap items-start justify-between gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+            data-testid="cd-print-card"
+        >
+            <div class="min-w-0 flex-1">
+                <h2 class="text-base font-bold">
+                    Register per medicine and print
+                </h2>
+                <p class="text-xs text-muted-foreground">
+                    Each controlled medicine has its own register page:
+                    movements, balance and earlier checks.
+                </p>
+                <p
+                    class="mt-1 text-xs font-medium text-warning-strong"
+                    data-testid="cd-draft-banner"
+                >
+                    Draft register — pending pharmacist review. Not a statutory
+                    register until a pharmacist approves its format.
+                </p>
+            </div>
+            <div v-if="selected" class="flex flex-wrap gap-2">
+                <ActionLink
+                    :href="`/inventory/controlled-register/${selected.skuPublicId}`"
+                    variant="default"
+                    class="rounded-full"
+                    :aria-label="`Open register for ${selected.medicine}`"
+                    >Open register</ActionLink
+                >
+                <ActionLink
+                    v-if="!selected.blind"
+                    :href="`/inventory/controlled-register/${selected.skuPublicId}/print`"
+                    variant="outline"
+                    class="rounded-full border-primary/40 text-primary"
+                    >Print register</ActionLink
+                >
+            </div>
+        </section>
+        <section
+            class="flex min-w-0 flex-col gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
             data-testid="cd-hero"
         >
-            <h2 class="text-base font-bold">Controlled register</h2>
-            <p
-                class="-mt-2 text-xs text-muted-foreground"
-                data-testid="hub-page-note"
-            >
-                {{
-                    `Controlled medicines at ${register.branchName}, from the stock records.`
-                }}
-            </p>
-            <div class="flex flex-wrap items-center gap-2">
-                <div
-                    role="radiogroup"
-                    aria-label="Show"
-                    class="flex w-fit flex-wrap gap-0.5 rounded-full bg-muted p-[3px] max-sm:w-full max-sm:flex-col max-sm:rounded-[22px]"
-                >
-                    <SlidingPill />
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                    <h2 class="text-base font-bold">Controlled register</h2>
+                    <p
+                        class="text-xs text-muted-foreground"
+                        data-testid="hub-page-note"
+                    >
+                        Every medicine marked controlled appears here by itself.
+                        The balance comes from the stock movements, nobody types
+                        it. A second person checks the shelf.
+                        {{ `Controlled medicines at ${register.branchName}.` }}
+                    </p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <label for="cd-filter" class="sr-only">Show</label>
+                    <select
+                        id="cd-filter"
+                        v-model="filter"
+                        class="h-9 rounded-full border bg-card px-3 text-[13px]"
+                    >
+                        <option value="all">
+                            All controlled medicines ({{
+                                register.rows.length
+                            }})
+                        </option>
+                        <option value="reason">
+                            Difference: reason needed ({{ reasonCount }})
+                        </option>
+                    </select>
                     <button
                         type="button"
-                        role="radio"
-                        :aria-checked="filter === 'all'"
-                        :class="[
-                            TILE,
-                            filter === 'all'
-                                ? 'bg-card font-semibold shadow-card'
-                                : 'text-foreground',
-                        ]"
-                        @click="filter = 'all'"
+                        class="inline-flex min-h-9 items-center rounded-full px-3 text-[13px] font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        :aria-expanded="showAbout"
+                        aria-controls="cd-about"
+                        @click="showAbout = !showAbout"
                     >
-                        All controlled medicines
-                        <span :class="BADGE">{{ register.rows.length }}</span>
-                    </button>
-                    <button
-                        type="button"
-                        role="radio"
-                        :aria-checked="filter === 'reason'"
-                        :class="[
-                            TILE,
-                            filter === 'reason'
-                                ? 'bg-card font-semibold shadow-card'
-                                : 'text-foreground',
-                        ]"
-                        @click="filter = 'reason'"
-                    >
-                        Difference: reason needed
-                        <span :class="BADGE">{{ reasonCount }}</span>
+                        {{
+                            showAbout
+                                ? 'Hide about this page'
+                                : 'About this page'
+                        }}
                     </button>
                 </div>
-                <button
-                    type="button"
-                    class="ml-auto inline-flex min-h-11 items-center rounded-full px-3 text-[13px] font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                    :aria-expanded="showAbout"
-                    aria-controls="cd-about"
-                    @click="showAbout = !showAbout"
-                >
-                    {{ showAbout ? 'Hide about this page' : 'About this page' }}
-                </button>
             </div>
             <div
                 v-show="showAbout"
@@ -159,204 +206,136 @@ const statusTone = (row: Row) =>
                     >Correct stock with a governed count</ActionLink
                 >
             </div>
-        </section>
-        <p
-            class="rounded-xl bg-warning-wash p-3 text-sm font-medium text-warning-strong"
-            data-testid="cd-draft-banner"
-        >
-            Draft register — pending pharmacist review. Not a statutory register
-            until a pharmacist approves its format.
-        </p>
-        <div class="grid items-start gap-4">
-            <div class="min-w-0">
-                <p
-                    v-if="!register.rows.length"
-                    class="rounded-2xl bg-card p-4 text-sm text-muted-foreground shadow-card dark:ring-1 dark:ring-white/5"
-                >
-                    No medicine is marked controlled. A medicine appears here
-                    once it is marked controlled in the Medicine catalogue and
-                    linked to a SKU.
-                </p>
-                <p
-                    v-else-if="!shown.length"
-                    class="rounded-2xl bg-card p-4 text-sm text-muted-foreground shadow-card dark:ring-1 dark:ring-white/5"
-                    data-testid="cd-none-match"
-                >
-                    No medicine needs a reason for a difference.
-                </p>
-                <template v-else>
-                    <ul
-                        class="space-y-2 lg:hidden"
-                        aria-label="Controlled medicines"
-                    >
-                        <li
+            <p
+                v-if="!register.rows.length"
+                class="text-sm text-muted-foreground"
+            >
+                No medicine is marked controlled. A medicine appears here once
+                it is marked controlled in the Medicine catalogue and linked to
+                a SKU.
+            </p>
+            <p
+                v-else-if="!shown.length"
+                class="text-sm text-muted-foreground"
+                data-testid="cd-none-match"
+            >
+                No medicine needs a reason for a difference.
+            </p>
+            <div v-else class="overflow-x-auto">
+                <table class="w-full text-left text-[13px]">
+                    <caption class="sr-only">
+                        Controlled medicines
+                    </caption>
+                    <thead class="text-xs text-muted-foreground">
+                        <tr class="border-b">
+                            <th scope="col" class="px-2 py-2 font-medium">
+                                SKU
+                            </th>
+                            <th scope="col" class="px-2 py-2 font-medium">
+                                Branch
+                            </th>
+                            <th
+                                scope="col"
+                                class="px-2 py-2 text-right font-medium"
+                            >
+                                On hand
+                            </th>
+                            <th scope="col" class="px-2 py-2 font-medium">
+                                Movements since last check
+                            </th>
+                            <th scope="col" class="px-2 py-2 font-medium">
+                                Last check
+                            </th>
+                            <th scope="col" class="px-2 py-2 font-medium">
+                                Status
+                            </th>
+                            <th scope="col" class="px-2 py-2">
+                                <span class="sr-only">Actions</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
                             v-for="row in shown"
                             :key="row.skuPublicId"
-                            class="space-y-2 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+                            class="cursor-pointer border-b align-top last:border-b-0 hover:bg-muted/40"
+                            :class="
+                                selected?.skuPublicId === row.skuPublicId
+                                    ? 'row-chosen'
+                                    : ''
+                            "
+                            @click="selectedSku = row.skuPublicId"
                         >
-                            <div class="min-w-0">
-                                <p class="font-medium break-words">
-                                    {{ row.medicine }}
-                                </p>
-                                <p class="text-xs font-medium text-info">
-                                    Ubat Terkawal/Controlled Medicine
-                                </p>
-                                <p class="text-sm text-muted-foreground">
+                            <td class="px-2 py-2.5">
+                                <button
+                                    type="button"
+                                    class="text-left font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                    :aria-pressed="
+                                        selected?.skuPublicId ===
+                                        row.skuPublicId
+                                    "
+                                    @click.stop="selectedSku = row.skuPublicId"
+                                >
                                     {{ row.skuCode }}
-                                </p>
-                            </div>
-                            <p class="text-sm">
-                                On hand:
-                                <span class="font-medium tabular-nums">{{
+                                </button>
+                                <span
+                                    class="block text-xs text-muted-foreground"
+                                    >{{ row.medicine }}</span
+                                >
+                                <span
+                                    class="block text-xs font-medium text-info"
+                                    >Ubat Terkawal/Controlled Medicine</span
+                                >
+                            </td>
+                            <td class="px-2 py-2.5">{{ row.branch }}</td>
+                            <td
+                                class="px-2 py-2.5 text-right font-semibold whitespace-nowrap tabular-nums"
+                            >
+                                {{
                                     row.blind
                                         ? 'Shown after your count'
                                         : `${row.balance} ${row.stockUnit}`
-                                }}</span>
-                            </p>
-                            <StatusBadge
-                                :status="row.status"
-                                :label="statusLabel(row)"
-                                :tone="statusTone(row)"
-                            />
-                            <StatusBadge
-                                v-if="row.reasonNeeded"
-                                status="reason-needed"
-                                label="Difference: reason needed"
-                                tone="warning"
-                                data-testid="cd-row-reason-needed"
-                            />
-                            <ActionLink
-                                :href="`/inventory/controlled-register/${row.skuPublicId}`"
-                                variant="default"
-                                class="min-h-11 w-full rounded-full"
-                                :aria-label="`Open register for ${row.medicine}`"
-                                >Open register</ActionLink
+                                }}
+                            </td>
+                            <td class="px-2 py-2.5 tabular-nums">
+                                {{ movesWords(row) }}
+                            </td>
+                            <td class="px-2 py-2.5">
+                                {{ lastCheckWords(row) }}
+                            </td>
+                            <td class="px-2 py-2.5">
+                                <div class="flex flex-wrap gap-1">
+                                    <StatusBadge
+                                        :status="row.status"
+                                        :label="statusLabel(row)"
+                                        :tone="statusTone(row)"
+                                    />
+                                    <StatusBadge
+                                        v-if="row.reasonNeeded"
+                                        status="reason-needed"
+                                        label="Difference: reason needed"
+                                        tone="warning"
+                                        data-testid="cd-row-reason-needed"
+                                    />
+                                </div>
+                            </td>
+                            <td
+                                class="px-2 py-2.5 text-right whitespace-nowrap"
                             >
-                        </li>
-                    </ul>
-                    <div
-                        class="hidden overflow-x-auto rounded-2xl bg-card px-2 shadow-card lg:block dark:ring-1 dark:ring-white/5"
-                    >
-                        <table class="w-full text-sm">
-                            <caption class="sr-only">
-                                Controlled medicines
-                            </caption>
-                            <thead class="text-left text-muted-foreground">
-                                <tr>
-                                    <th scope="col" class="p-3 font-medium">
-                                        Medicine
-                                    </th>
-                                    <th scope="col" class="p-3 font-medium">
-                                        SKU
-                                    </th>
-                                    <th
-                                        scope="col"
-                                        class="p-3 text-right font-medium"
-                                    >
-                                        On hand
-                                    </th>
-                                    <th scope="col" class="p-3 font-medium">
-                                        Check
-                                    </th>
-                                    <th scope="col" class="p-3">
-                                        <span class="sr-only">Actions</span>
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr
-                                    v-for="row in shown"
-                                    :key="row.skuPublicId"
-                                    class="cursor-pointer border-t hover:bg-muted/40"
-                                    :class="
-                                        selected?.skuPublicId ===
-                                        row.skuPublicId
-                                            ? 'row-chosen'
-                                            : ''
-                                    "
-                                    @click="selectedSku = row.skuPublicId"
+                                <ActionLink
+                                    :href="`/inventory/controlled-register/${row.skuPublicId}`"
+                                    variant="outline"
+                                    size="sm"
+                                    class="rounded-full border-primary/40 text-primary"
+                                    :aria-label="`Check ${row.medicine}`"
+                                    @click.stop
+                                    >Check</ActionLink
                                 >
-                                    <td class="p-3 font-medium">
-                                        <button
-                                            type="button"
-                                            class="text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                            :class="
-                                                selected?.skuPublicId ===
-                                                row.skuPublicId
-                                                    ? 'font-semibold'
-                                                    : ''
-                                            "
-                                            :aria-pressed="
-                                                selected?.skuPublicId ===
-                                                row.skuPublicId
-                                            "
-                                            @click.stop="
-                                                selectedSku = row.skuPublicId
-                                            "
-                                        >
-                                            {{ row.medicine }}
-                                        </button>
-                                        <span
-                                            class="block text-xs font-medium text-info"
-                                            >Ubat Terkawal/Controlled
-                                            Medicine</span
-                                        >
-                                    </td>
-                                    <td class="p-3 whitespace-nowrap">
-                                        {{ row.skuCode }}
-                                    </td>
-                                    <td
-                                        class="p-3 text-right whitespace-nowrap tabular-nums"
-                                    >
-                                        {{
-                                            row.blind
-                                                ? 'Shown after your count'
-                                                : `${row.balance} ${row.stockUnit}`
-                                        }}
-                                    </td>
-                                    <td class="p-3">
-                                        <div class="flex flex-wrap gap-1">
-                                            <StatusBadge
-                                                :status="row.status"
-                                                :label="statusLabel(row)"
-                                                :tone="statusTone(row)"
-                                            />
-                                            <StatusBadge
-                                                v-if="row.reasonNeeded"
-                                                status="reason-needed"
-                                                label="Difference: reason needed"
-                                                tone="warning"
-                                            />
-                                        </div>
-                                    </td>
-                                    <td
-                                        class="p-3 text-right whitespace-nowrap"
-                                    >
-                                        <ActionLink
-                                            v-if="!row.blind"
-                                            :href="`/inventory/controlled-register/${row.skuPublicId}/print`"
-                                            variant="outline"
-                                            size="sm"
-                                            class="mr-1.5 rounded-full"
-                                            @click.stop
-                                            >Print</ActionLink
-                                        >
-                                        <ActionLink
-                                            :href="`/inventory/controlled-register/${row.skuPublicId}`"
-                                            variant="default"
-                                            size="sm"
-                                            class="rounded-full"
-                                            :aria-label="`Open register for ${row.medicine}`"
-                                            @click.stop
-                                            >Open register</ActionLink
-                                        >
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </template>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
-        </div>
+        </section>
     </main>
 </template>

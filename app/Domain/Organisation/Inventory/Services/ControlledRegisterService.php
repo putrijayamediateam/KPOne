@@ -69,9 +69,11 @@ final class ControlledRegisterService
             ->leftJoin(self::REASON_TABLE.' as r', 'r.controlled_register_check_id', '=', 'c.id')
             ->get(['c.inventory_sku_id', 'c.through_movement_id', 'c.checked_at', 'c.outcome', 'c.checked_by_user_id', 'c.reason', 'r.reason as added_reason'])->keyBy('inventory_sku_id');
 
+        $names = app(InventoryStaffNames::class)->resolver($actor, $checks->pluck('checked_by_user_id'));
+
         return [
             'expectedBranchId' => $branch->id, 'branchName' => $branch->name,
-            'rows' => array_values($skus->map(function (stdClass $sku) use ($ledger, $checks, $branch, $controlled, $actor): array {
+            'rows' => array_values($skus->map(function (stdClass $sku) use ($ledger, $checks, $branch, $controlled, $actor, $names): array {
                 $row = $ledger->get($sku->id);
                 $check = $checks->get($sku->id);
                 $newest = $row === null ? 0 : (int) $row->newest;
@@ -88,7 +90,15 @@ final class ControlledRegisterService
                     default => 'moved_since',
                 };
 
+                // UI parity (prototype "Movements since last check"): how many, and in and out only when the balance shows.
+                $since = $this->movements($actor, $branch)->where('movement.inventory_sku_id', $sku->id)->where('movement.id', '>', $check === null ? 0 : (int) $check->through_movement_id)
+                    ->selectRaw('count(*) as moves, coalesce(sum(greatest('.$this->rowDelta().', 0)), 0) as qty_in, coalesce(sum(greatest(-('.$this->rowDelta().'), 0)), 0) as qty_out',
+                        [...$this->bind($branch), ...$this->bind($branch)])->first();
+
                 return ['skuPublicId' => $sku->public_id, 'medicine' => trim($sku->generic_name.' '.($sku->strength ?? '')), 'skuCode' => $sku->sku_code, 'stockUnit' => $sku->stock_unit,
+                    'branch' => $branch->name, 'movesSince' => (int) ($since->moves ?? 0),
+                    'inSince' => $blind ? null : self::quantity((int) ($since->qty_in ?? 0)), 'outSince' => $blind ? null : self::quantity((int) ($since->qty_out ?? 0)),
+                    'lastCheckedBy' => $check === null ? null : $names((int) $check->checked_by_user_id),
                     'balance' => $blind ? null : self::quantity($row === null ? 0 : (int) $row->balance), 'blind' => $blind, 'status' => $status,
                     'lastCheckedOn' => $check === null ? null : $this->local($branch, (string) $check->checked_at)->format('j M Y'), 'lastOutcome' => $check?->outcome,
                     // STK-40b: the last check differs and its reason has not been added yet.
