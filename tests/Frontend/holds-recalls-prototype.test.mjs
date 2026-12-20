@@ -13,9 +13,11 @@ const controller = read(
 
 test('Safety holds and recalls: held batches, Place safety hold, Start a recall and Release', () => {
     assert.match(holds, /Safety holds and recalls/);
+
     for (const head of ['Product', 'Batch', 'Why', 'Since', 'Status']) {
         assert.match(holds, new RegExp(`>${head}</th>`));
     }
+
     assert.match(holds, /@click="pickOpen = true"/);
     assert.match(holds, /@click="recallCard\?\.openStart\(\)"/);
     assert.match(holds, /@click="show\(row, 'release'\)"/);
@@ -25,6 +27,7 @@ test('Safety holds and recalls: held batches, Place safety hold, Start a recall 
 
 test('Batch holds and recalls: the prototype columns, Hold a batch and Affected bills', () => {
     assert.match(card, /Batch holds and recalls/);
+
     for (const head of [
         'Batch',
         'Reason',
@@ -35,6 +38,7 @@ test('Batch holds and recalls: the prototype columns, Hold a batch and Affected 
     ]) {
         assert.match(card, new RegExp(`>\\s*${head}\\s*</th>`));
     }
+
     assert.match(card, /Hold a batch/);
     assert.match(card, /Affected bills/);
     assert.match(card, /\/inventory\/activity\?/);
