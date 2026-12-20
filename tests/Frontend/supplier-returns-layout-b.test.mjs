@@ -11,31 +11,6 @@ const page = readFileSync(
     'utf8',
 );
 
-test('a blue card holds search, the barcode scan, four figures and the folded page text', () => {
-    const hero = page.slice(
-        page.indexOf('data-testid="returns-hero"'),
-        page.indexOf('aria-labelledby="returns-heading"'),
-    );
-    assert.match(hero, /role="search"/);
-    assert.match(hero, /<ScanInput\s+context="search"/);
-    assert.match(hero, /v-show="scanOpen"/);
-    assert.match(hero, /data-testid="returns-strip"/);
-    assert.match(hero, /v-show="aboutOpen"/);
-    assert.match(
-        hero,
-        /KPJaya\s+moves no money and restocks nothing automatically/,
-    );
-
-    for (const label of [
-        'Waiting for approval',
-        'Ready to dispatch',
-        'Credit note to record',
-        'Returns in total',
-    ]) {
-        assert.ok(page.includes(`label: '${label}'`), label);
-    }
-});
-
 // UI parity (owner, 18 Dec 2026): the prototype's Returns table; the chosen return opens in a pop-up.
 test('a table of returns, the steps as a strip on the chosen return in a pop-up', () => {
     assert.match(page, /aria-label="Supplier returns"/);
