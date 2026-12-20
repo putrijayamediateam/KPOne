@@ -75,7 +75,7 @@ final class DispensingBillPreview
             $system = null;
             if ($panelVisit) {
                 $system = $item !== null && isset($notListed[$item->id]) ? self::PAYER_PATIENT : self::PAYER_PANEL;
-                $payer = $item?->payer ?? $system;
+                $payer = $item->payer ?? $system;
                 $panel += $payer === self::PAYER_PANEL ? ($amount ?? 0) : 0;
             }
             if ($item !== null) {
@@ -133,9 +133,7 @@ final class DispensingBillPreview
     {
         $lines = [];
         foreach ($items as $item) {
-            if ($item->medicine_catalogue_item_id !== null) {
-                $lines[] = ['key' => (string) $item->id, 'medicineId' => (int) $item->medicine_catalogue_item_id, 'quantity' => (string) ($item->quantity_dispensed ?? $item->quantity_ordered)];
-            }
+            $lines[] = ['key' => (string) $item->id, 'medicineId' => (int) $item->medicine_catalogue_item_id, 'quantity' => (string) ($item->quantity_dispensed ?? $item->quantity_ordered)];
         }
         $out = [];
         foreach (app(PanelMedicineWarnings::class)->check($visit, $lines, false) as $warning) {
