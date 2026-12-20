@@ -442,6 +442,19 @@ if (
     payOpen.value = true;
 }
 
+// Owner, 21 Dec 2026 ("why open patient billing at the back?"): right after dispensing, as in the prototype, the
+// pop-up sits straight over the board. The Patient Billing page stays hidden behind it, and closing the pop-up (or
+// the Payment received one after it) goes back to the board. Opened later from "Confirm bill", the page stays.
+const overBoard = ref(payOpen.value);
+const hideBehind = computed(
+    () => overBoard.value && (payOpen.value || completionOpen.value),
+);
+watch(hideBehind, (hide) => {
+    if (!hide && overBoard.value) {
+        router.visit('/registration?tab=billing');
+    }
+});
+
 const takeFromDialog = (choice: { method: string; reference: string }) => {
     // The same payment entry as Record new payment, for the amount due.
     const pay = () => {
@@ -463,6 +476,8 @@ watch(completionOpen, (open) => {
     }
 });
 const payLaterFromDialog = () => {
+    // Pay later is a form on the billing page, so show the page again.
+    overBoard.value = false;
     payOpen.value = false;
     openEntry('deferment');
 };
@@ -525,6 +540,7 @@ const reverse = (receipt: Receipt) =>
     </main>
     <main
         v-else
+        :style="hideBehind ? { visibility: 'hidden' } : undefined"
         class="billing-workspace flex w-full flex-1 flex-col text-sm"
         data-testid="active-billing"
     >
