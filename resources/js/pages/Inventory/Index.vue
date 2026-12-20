@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
-import { Info, Search } from '@lucide/vue';
+import { Download, Eye, Info, Search } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import InventoryReferenceDataPanel from '@/components/inventory/InventoryReferenceDataPanel.vue';
@@ -333,7 +333,7 @@ const statusOptions = [
     { value: 'returns', label: 'Patient returns' },
 ];
 const movementOptions = [
-    { value: '', label: 'All movement types' },
+    { value: '', label: 'All types' },
     { value: 'opening_balance', label: 'Opening balance' },
     { value: 'transfer', label: 'Inventory transfer' },
     { value: 'dispense', label: 'Dispense' },
@@ -402,18 +402,7 @@ const clearFilters = () => {
     <main class="w-full space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
         <!-- Menu 7 (owner pick A, 15 Dec 2026): the movements table with a By column. -->
         <template v-if="onActivity">
-            <PageHeader title="Reports" :description="inventory.branch">
-                <template v-if="canDownload?.activity" #actions>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        class="min-h-11 w-full rounded-full sm:w-auto lg:min-h-9"
-                        data-testid="activity-download"
-                        @click="startDownload('activity')"
-                        >Download CSV</Button
-                    >
-                </template>
-            </PageHeader>
+            <PageHeader title="Reports" :description="inventory.branch" />
             <InventoryHubTabs hub="activity" current="history" />
         </template>
         <!-- Menu 8 (owner, 15 Dec 2026): Setup, the steps to add a medicine to stock, on its own menu. -->
@@ -639,7 +628,49 @@ const clearFilters = () => {
                     />
                     <button type="submit" class="sr-only">Search</button>
                 </div>
-                <p class="text-[13px] text-muted-foreground" role="status">
+                <div
+                    v-if="onActivity"
+                    class="flex flex-wrap items-center justify-between gap-3"
+                >
+                    <p
+                        class="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground"
+                        role="status"
+                        data-testid="records-view-only"
+                    >
+                        <Eye class="size-4" aria-hidden="true" />
+                        <template v-if="loading">Updating…</template>
+                        <template v-else
+                            >View only · {{ inventory.total }}
+                            {{ inventory.total === 1 ? 'line' : 'lines' }},
+                            {{ inventory.branch }}. Times are Malaysia
+                            time.</template
+                        >
+                        <button
+                            v-if="filtersActive"
+                            type="button"
+                            class="ml-1 inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                            :disabled="loading"
+                            @click="clearFilters"
+                        >
+                            Clear all
+                        </button>
+                    </p>
+                    <Button
+                        v-if="canDownload?.activity"
+                        type="button"
+                        variant="outline"
+                        class="min-h-11 rounded-full lg:min-h-9"
+                        data-testid="activity-download"
+                        @click="startDownload('activity')"
+                        ><Download class="size-4" aria-hidden="true" /> Download
+                        CSV</Button
+                    >
+                </div>
+                <p
+                    v-else
+                    class="text-[13px] text-muted-foreground"
+                    role="status"
+                >
                     <template v-if="loading">Updating…</template>
                     <template v-else>
                         Showing {{ inventory.total }}
@@ -736,18 +767,20 @@ const clearFilters = () => {
             <OperationalTable
                 v-else
                 label="Stock Movements"
-                :columns="6"
+                :columns="8"
                 min-width="0px"
                 :loading="loading"
                 class="max-lg:[&_table]:block max-lg:[&_tbody]:block [&_tbody_td]:px-4 [&_tbody_td]:py-3 max-lg:[&_td]:static! max-lg:[&_td]:flex max-lg:[&_td]:w-auto! max-lg:[&_td]:min-w-0! max-lg:[&_td]:basis-full max-lg:[&_td]:items-start max-lg:[&_td]:justify-between max-lg:[&_td]:gap-3 max-lg:[&_td]:px-0! max-lg:[&_td]:py-1.5! max-lg:[&_td]:text-left max-lg:[&_td]:shadow-none! max-lg:[&_td]:before:shrink-0 max-lg:[&_td]:before:text-xs max-lg:[&_td]:before:text-muted-foreground max-lg:[&_td]:before:content-[attr(data-label)] max-lg:[&_td:not([data-label])]:basis-auto! max-lg:[&_td[data-label]+td:not([data-label])]:ml-auto max-lg:[&_thead]:hidden [&_thead_th]:px-4 [&_thead_th]:py-3 [&_thead_th]:text-xs [&_thead_th]:font-medium [&_thead_th]:text-muted-foreground max-lg:[&_tr]:flex max-lg:[&_tr]:flex-wrap max-lg:[&_tr]:items-center max-lg:[&_tr]:px-4 max-lg:[&_tr]:py-2"
             >
                 <template #head
                     ><tr>
-                        <th scope="col">Date / Time</th>
-                        <th scope="col">SKU / Item</th>
-                        <th scope="col">Batch</th>
-                        <th scope="col" class="text-right">Quantity</th>
+                        <th scope="col">Date &amp; time</th>
+                        <th scope="col">Branch</th>
+                        <th scope="col">Product / SKU</th>
+                        <th scope="col">Transaction</th>
                         <th scope="col">Reference</th>
+                        <th scope="col" class="text-right">Qty</th>
+                        <th scope="col" class="text-right">Balance</th>
                         <th scope="col">By</th>
                     </tr></template
                 >
@@ -757,22 +790,16 @@ const clearFilters = () => {
                         :key="`${row.occurredAt}-${row.skuCode}-${row.batchNumber}-${index}`"
                     >
                         <td
-                            data-label="Date / Time"
-                            class="text-xs whitespace-nowrap"
+                            data-label="Date & time"
+                            class="text-[13px] whitespace-nowrap"
                         >
-                            <div class="min-w-0 max-lg:text-right">
-                                <span class="block text-[13px]">{{
-                                    row.occurredAt
-                                }}</span>
-                                <StatusBadge
-                                    class="mt-1"
-                                    :status="String(row.type)"
-                                    :label="String(row.typeLabel)"
-                                />
-                            </div>
+                            {{ row.occurredAt }}
+                        </td>
+                        <td data-label="Branch" class="text-[13px]">
+                            {{ inventory.branch }}
                         </td>
                         <td
-                            data-label="SKU / Item"
+                            data-label="Product / SKU"
                             class="max-w-64 break-words whitespace-normal"
                         >
                             <div class="min-w-0 max-lg:text-right">
@@ -782,7 +809,10 @@ const clearFilters = () => {
                                     >{{ itemParts(row).name }}</span
                                 ><span
                                     class="block text-xs text-muted-foreground"
-                                    >{{ itemParts(row).detail }}</span
+                                    >{{ row.skuCode }} ·
+                                    <span class="font-mono">{{
+                                        row.batchNumber
+                                    }}</span></span
                                 ><span
                                     v-if="row.medicineName == null"
                                     class="block text-xs text-muted-foreground"
@@ -790,15 +820,18 @@ const clearFilters = () => {
                                 >
                             </div>
                         </td>
+                        <td data-label="Transaction" class="whitespace-nowrap">
+                            <StatusBadge
+                                :status="String(row.type)"
+                                :label="String(row.typeLabel)"
+                            />
+                        </td>
                         <td
-                            data-label="Batch"
-                            class="max-w-44 break-words whitespace-normal"
-                            :title="String(row.batchNumber)"
+                            data-label="Reference"
+                            class="max-w-56 break-words whitespace-normal"
                         >
                             <div class="min-w-0 max-lg:text-right">
-                                <span class="block font-mono text-xs">{{
-                                    row.batchNumber
-                                }}</span
+                                <span class="block">{{ row.reference }}</span
                                 ><span
                                     class="block text-xs text-muted-foreground"
                                     >{{ row.direction }}</span
@@ -806,20 +839,16 @@ const clearFilters = () => {
                             </div>
                         </td>
                         <td
-                            data-label="Quantity"
+                            data-label="Qty"
                             class="text-right font-semibold whitespace-nowrap tabular-nums"
                         >
-                            <div class="min-w-0 max-lg:text-right">
-                                {{ row.quantityDisplay }} {{ row.stockUnit }}
-                            </div>
+                            {{ row.quantityDisplay }} {{ row.stockUnit }}
                         </td>
                         <td
-                            data-label="Reference"
-                            class="max-w-56 break-words whitespace-normal"
+                            data-label="Balance"
+                            class="text-right whitespace-nowrap tabular-nums"
                         >
-                            <div class="min-w-0 max-lg:text-right">
-                                {{ row.reference }}
-                            </div>
+                            {{ row.balance ?? '—' }}
                         </td>
                         <td data-label="By" class="max-w-40 break-words">
                             <div class="min-w-0 max-lg:text-right">
@@ -829,6 +858,12 @@ const clearFilters = () => {
                     </tr>
                 </template>
             </OperationalTable>
+            <p
+                v-if="onActivity && inventory.data.length > 0"
+                class="text-[13px] text-muted-foreground"
+            >
+                Balance is per product, after each line.
+            </p>
 
             <CompactPagination
                 v-if="inventory.total > 0"

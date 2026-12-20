@@ -88,6 +88,8 @@ export type InventoryDocument = {
     atRequesting?: boolean;
     atSource?: boolean;
     atDestination?: boolean;
+    /** On the way (owner, 20 Dec 2026): the day the transfer was sent, or null before it leaves. */
+    sentOn?: string | null;
     // CL3: the people on an order (prepared, submitted, approved); transfers carry no names (STK-6).
     people?: Record<string, InventoryDocumentPerson>;
     // CL3: the estimated order total for cost holders; null for everyone else.

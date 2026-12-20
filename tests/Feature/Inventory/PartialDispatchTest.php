@@ -8,6 +8,7 @@ use App\Domain\Organisation\Inventory\Models\StockMovement;
 use App\Domain\Organisation\Inventory\Models\StockRequest;
 use App\Domain\Organisation\Inventory\Services\InventoryOperationsDirectoryService;
 use App\Domain\Organisation\Inventory\Services\StockRequestService as Service;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -80,7 +81,10 @@ class PartialDispatchTest extends VisitTestCase
         $this->assertSame(0, DB::table('inventory_transfer_differences')->where('stock_request_id', $request->id)->count());
 
         // The page carries each line's reason so the receiver sees "Sent 6 of 10 (not enough stock)".
-        $lines = collect(app(InventoryOperationsDirectoryService::class)->directory($f['supervisor'])['stockRequests'])->firstWhere('publicId', $request->public_id)['lines'];
+        $row = collect(app(InventoryOperationsDirectoryService::class)->directory($f['supervisor'])['stockRequests'])->firstWhere('publicId', $request->public_id);
+        $lines = $row['lines'];
+        // On the way (prototype parity): the day it was sent, in the branch's time.
+        $this->assertSame(CarbonImmutable::parse($request->dispatched_at)->setTimezone($this->branch->timezone)->format('j M'), $row['sentOn']);
         $this->assertSame(['not_enough_stock', 'other'], collect($lines)->sortBy('sku')->pluck('dispatchReason')->sort()->values()->all());
     }
 
