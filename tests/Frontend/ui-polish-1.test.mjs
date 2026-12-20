@@ -193,7 +193,8 @@ test('D010 held batch reason renders as English while the original payload remai
         'resources/js/pages/Inventory/BatchHolds.vue',
         props,
     );
-    assert.match(html, /Held: Suspected quality issue/);
+    // Owner, 21 Dec 2026 (prototype): the reason sits in the Why column of the held table.
+    assert.match(html, /Suspected quality issue/);
     assert.doesNotMatch(
         html.replace(/<[^>]*>/g, ''),
         /suspected_quality_issue/,

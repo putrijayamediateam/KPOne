@@ -431,7 +431,7 @@ const clearFilters = () => {
                 :can-adjust="canAdjust"
             >
                 <template #tabs>
-                    <InventoryHubTabs hub="stock" current="list" />
+                    <InventoryHubTabs hub="stock" current="list" own-branch />
                 </template>
             </StockListBoard>
         </template>

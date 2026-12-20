@@ -72,7 +72,7 @@ test('Classic Inventory pages keep their routes', () => {
             ],
         ],
         [
-            'resources/js/pages/Inventory/Recalls.vue',
+            'resources/js/components/inventory/RecallsCard.vue',
             ["'/inventory/recalls'", '`/inventory/recalls/batches?sku='],
         ],
         [

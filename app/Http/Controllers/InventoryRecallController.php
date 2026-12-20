@@ -35,12 +35,12 @@ final class InventoryRecallController extends Controller
         try {
             $service->start($request->user(), $request->only(['expected_branch_id', 'idempotency_key', 'sku_public_id', 'batch_public_ids', 'reason', 'reference', 'note']));
         } catch (ValidationException $e) {
-            throw $e->redirectTo(route('inventory.recalls'));
+            throw $e->redirectTo($this->back($request));
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Recall started. The batches are blocked at every branch.']);
 
-        return to_route('inventory.recalls');
+        return redirect($this->back($request));
     }
 
     public function lift(Request $request, string $recall, InventoryRecallService $service): RedirectResponse
@@ -48,14 +48,20 @@ final class InventoryRecallController extends Controller
         try {
             $service->lift($request->user(), $recall, $request->only(['expected_branch_id', 'lock_version', 'retry_key', 'reason', 'note']));
         } catch (ValidationException $e) {
-            throw $e->redirectTo(route('inventory.recalls'));
+            throw $e->redirectTo($this->back($request));
         } catch (AuthorizationException $e) {
             // The starter is refused on the page with the reason, not a bare 403.
-            throw ValidationException::withMessages(['status' => $e->getMessage()])->redirectTo(route('inventory.recalls'));
+            throw ValidationException::withMessages(['status' => $e->getMessage()])->redirectTo($this->back($request));
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Recall lifted. The batches can be used again unless something else blocks them.']);
 
-        return to_route('inventory.recalls', ['tab' => 'lifted']);
+        return redirect($request->input('from') === 'holds' ? route('inventory.batch-holds', ['recall_tab' => 'lifted']) : route('inventory.recalls', ['tab' => 'lifted']));
+    }
+
+    /** Owner, 21 Dec 2026: recalls also show on the Holds & recalls page, which sends from=holds to come back there. */
+    private function back(Request $request): string
+    {
+        return $request->input('from') === 'holds' ? route('inventory.batch-holds') : route('inventory.recalls');
     }
 }

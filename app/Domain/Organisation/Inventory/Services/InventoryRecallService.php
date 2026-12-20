@@ -194,6 +194,14 @@ final class InventoryRecallService
             ->when(! $wide, fn (Builder $q) => $q->where('l.branch_id', $branch->id))
             ->orderBy('br.name')->orderBy('l.name')->orderBy('b.batch_number')
             ->get(['rb.recall_id', 'br.name as branch', 'l.name as location', 'l.type as location_type', 's.sku_code', 'b.batch_number', 'bal.quantity', 's.stock_unit']);
+        // Owner, 21 Dec 2026 (prototype "Already dispensed"): the bills that already took a recalled batch, in any pack size.
+        $dispensed = DB::table('inventory_recall_batches as rb')->join('inventory_skus as s', 's.inventory_item_id', '=', 'rb.inventory_item_id')
+            ->join('inventory_batches as b', fn ($q) => $q->on('b.inventory_sku_id', '=', 's.id')->on(DB::raw('upper(btrim(b.batch_number))'), '=', 'rb.batch_key'))
+            ->join('dispensary_item_batch_allocations as a', 'a.inventory_batch_id', '=', 'b.id')->join('dispensary_items as di', 'di.id', '=', 'a.dispensary_item_id')
+            ->join('stock_movements as m', 'm.dispensary_item_batch_allocation_id', '=', 'a.id')
+            ->whereIn('rb.recall_id', $ids === [] ? [0] : $ids)
+            ->when(! $wide, fn (Builder $q) => $q->where('a.branch_id', $branch->id))
+            ->groupBy('rb.recall_id')->selectRaw('rb.recall_id, count(distinct di.dispensary_handoff_id) as bills, sum(a.quantity) as quantity')->get()->keyBy('recall_id');
         $people = array_values(array_unique(array_filter(array_merge(array_map(fn (stdClass $r): int => (int) $r->started_by_user_id, $recalls), array_map(fn (stdClass $r): int => (int) $r->lifted_by_user_id, $recalls)))));
         $names = $people === [] ? collect() : $this->staff->visibleUsers($actor)->whereIn('id', $people)->pluck('name', 'id');
         $local = fn (?string $value): ?string => $value === null ? null : CarbonImmutable::parse($value, 'UTC')->setTimezone($branch->timezone)->format('j M Y, g:i A');
@@ -201,8 +209,9 @@ final class InventoryRecallService
         return [
             'expectedBranchId' => $branch->id, 'branchName' => $branch->name, 'tab' => $tab, 'can' => $can, 'allBranches' => $wide,
             'counts' => ['active' => (int) ($counts['active'] ?? 0), 'lifted' => (int) ($counts['lifted'] ?? 0)],
-            'recalls' => ['page' => $page->currentPage(), 'lastPage' => $page->lastPage(), 'total' => $page->total(), 'rows' => array_map(function (stdClass $row) use ($batches, $stock, $names, $local, $actor, $wide): array {
+            'recalls' => ['page' => $page->currentPage(), 'lastPage' => $page->lastPage(), 'total' => $page->total(), 'rows' => array_map(function (stdClass $row) use ($batches, $stock, $names, $local, $actor, $wide, $dispensed): array {
                 $own = collect($batches->get($row->id, []));
+                $took = $dispensed->get($row->id);
 
                 return [
                     'publicId' => $row->public_id, 'medicine' => trim($row->generic_name.' '.($row->strength ?? '')), 'skuCode' => $row->sku_code, 'stockUnit' => $row->stock_unit,
@@ -218,6 +227,7 @@ final class InventoryRecallService
                         'branch' => $s->branch ?? 'Shared store', 'location' => $s->location, 'returns' => $s->location_type === 'dispensary_returns', 'batchNumber' => $s->batch_number,
                         'skuCode' => $s->sku_code, 'stockUnit' => $s->stock_unit, 'quantity' => self::quantity(StockUnitQuantity::scaled((string) $s->quantity, true)),
                     ])->values()->all(),
+                    'dispensed' => ['bills' => (int) ($took->bills ?? 0), 'quantity' => self::quantity(StockUnitQuantity::scaled((string) ($took->quantity ?? '0'), true))],
                 ];
             }, $recalls)],
         ];

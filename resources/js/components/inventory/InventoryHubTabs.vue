@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import InventoryBranchPicker from '@/components/inventory/InventoryBranchPicker.vue';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 
 import {
@@ -24,6 +25,8 @@ const props = defineProps<{
     // Menu 2 (owner, 15 Dec 2026): a solid blue count on a page, e.g. stock requests waiting for this person, keyed by the
     // page's old tab key.
     counts?: Record<string, number>;
+    // The page draws its own branch dropdown (the Stock list board).
+    ownBranch?: boolean;
 }>();
 
 const page = usePage();
@@ -67,6 +70,10 @@ const groupCount = (key: string): number =>
 
 <template>
     <div v-if="place" class="flex min-w-0 flex-col gap-3">
+        <!-- Owner, 21 Dec 2026 (prototype): the branch dropdown sits above the Inventory tabs on every Inventory page. -->
+        <InventoryBranchPicker
+            v-if="place.area === 'inventory' && !ownBranch"
+        />
         <nav
             v-if="mainTabs.length > 0"
             :aria-label="inventoryAreaLabel(place.area)"
