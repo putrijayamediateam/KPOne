@@ -42,5 +42,9 @@ test('Prescribing Options and Suppliers are Catalogue hub tabs with no Price tie
         catalogue,
         /href: '\/inventory-services-settings\/medicine-details'/,
     );
-    assert.match(catalogue, /href: '\/inventory-services-settings\/suppliers'/);
+    // Owner, 19 Dec 2026: Supplier settings opens from a button on the Suppliers page, not a Setup pill.
+    assert.match(
+        read('resources/js/pages/Inventory/PurchasingSuppliers.vue'),
+        /href="\/inventory-services-settings\/suppliers"/,
+    );
 });

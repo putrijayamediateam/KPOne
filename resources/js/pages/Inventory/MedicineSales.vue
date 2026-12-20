@@ -190,7 +190,7 @@ const countCards = computed(() => [
         </PageHeader>
         <InventoryHubTabs hub="sales" current="sales" />
         <section
-            class="flex flex-col gap-3 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
+            class="flex flex-col gap-3 rounded-2xl bg-muted/60 p-4"
             aria-labelledby="sales-totals-heading"
             data-testid="sales-hero"
         >

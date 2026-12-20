@@ -29,7 +29,8 @@ test('the blue card holds the period, the journal download, the policy line and 
     );
     assert.match(
         page,
-        /bg-\[linear-gradient\(160deg,rgba\(0,122,255,0\.16\),rgba\(0,98,204,0\.05\)\)\]/,
+        // Prototype parity (owner, 18 Dec 2026): a grey band in place of the blue hero.
+        /bg-muted\/60/,
     );
     const order = [
         'valuation-period-shortcuts',

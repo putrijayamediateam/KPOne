@@ -9,7 +9,7 @@ const classic = read('resources/js/pages/Inventory/Index.vue');
 
 // Page 44 (owner, 8 Dec 2026: four hubs): the 16 shared links and the three guarded ones are hub tabs now; the Stock
 // page shows its hub's tabs and links to the other hubs.
-test('Classic Inventory home keeps its 16 task links in order', () => {
+test('Classic Inventory home keeps its 13 task links in order', () => {
     const hubs = read('resources/js/lib/inventory-hubs.ts');
     const hrefs = [...hubs.matchAll(/href: '(\/inventory\/[a-z-]+)'/g)].map(
         (m) => m[1],
@@ -44,7 +44,9 @@ test('Classic Inventory home keeps its 16 task links in order', () => {
                 '/inventory/setup',
             ].includes(href),
     );
-    assert.equal(shared.length, 16);
+    // UI parity (owner, 18 Dec 2026): Treatment usage and Recalls left the tab row (Stock adjustment and Holds & recalls reach them).
+    // Owner, 19 Dec 2026: Readiness left the Setup pills (a button on Opening stock opens it).
+    assert.equal(shared.length, 13);
     assert.match(classic, /<InventoryHubTabs hub="stock" current="list" \/>/);
     assert.doesNotMatch(classic, /<InventoryHubLinks/);
 });

@@ -92,32 +92,28 @@ test('DD-04: Pricing shows charge cards on a phone and the table from 768 px', (
     );
 });
 
-test('DD-13: Medicine rows show one Edit button and a named row menu', () => {
-    const tableStart = medicine.indexOf('<OperationalTable');
-    const table = medicine.slice(
-        tableStart,
-        medicine.indexOf('</OperationalTable>'),
+// Prototype parity (owner, 18 Dec 2026): the list on the left only picks a product; Edit, Mark controlled and the
+// named "..." menu sit on the selected product card.
+test('DD-13: the selected medicine card has Edit, Mark controlled and a named menu', () => {
+    const panel = medicine.slice(
+        medicine.indexOf('data-testid="medicine-panel"'),
     );
-    const rowButtons = tags(table, 'Button');
-
-    // Edit plus the "..." trigger; Deactivate, Drug groups and Mark controlled
-    // moved into the menu.
-    assert.equal(rowButtons.length, 2);
+    assert.match(panel, /@click="openEdit\(selected\)"/);
     assert.match(
-        table,
-        /:aria-label="`More actions for \$\{row\.displayName\}`"/,
+        panel,
+        /data-action="toggle-controlled"[\s\S]*?@click="pendingControlled\.row = selected"/,
     );
-    assert.match(table, /<Ellipsis[\s\S]*?aria-hidden="true"/);
+    assert.match(
+        panel,
+        /:aria-label="`More actions for \$\{selected\.displayName\}`"/,
+    );
+    assert.match(panel, /<Ellipsis[\s\S]*?aria-hidden="true"/);
 
-    const menu = table.slice(table.indexOf('<DropdownMenuContent'));
-    assert.match(menu, /@select="requestToggle\(row\)"/);
+    const menu = panel.slice(panel.indexOf('<DropdownMenuContent'));
+    assert.match(menu, /@select="requestToggle\(selected\)"/);
     assert.match(
         menu,
-        /data-action="edit-allergy-groups"[\s\S]*?@select="openGroups\(row\)"/,
-    );
-    assert.match(
-        menu,
-        /data-action="toggle-controlled"[\s\S]*?@select="\s*pendingControlled\.row =\s*row\s*"/,
+        /data-action="edit-allergy-groups"[\s\S]*?@select="openGroups\(selected\)"/,
     );
 });
 
@@ -127,14 +123,11 @@ test('DD-13: Medicine shows cards with prices, status and actions on a phone', (
         /<section\s+class="grid gap-3 lg:hidden"\s+aria-label="Medicine catalogue"\s*>/,
     );
     assert.match(medicine, /data-testid="medicine-card"/);
-    assert.match(
-        medicine,
-        /<div class="hidden min-w-0 lg:block">\s*<OperationalTable/,
-    );
+    assert.match(medicine, /<div class="hidden min-w-0 gap-0\.5 lg:grid">/);
 
     const cards = medicine.slice(
         medicine.indexOf('data-testid="medicine-card"'),
-        medicine.indexOf('<div class="hidden min-w-0 lg:block">'),
+        medicine.indexOf('<div class="hidden min-w-0 gap-0.5 lg:grid">'),
     );
     assert.match(cards, /<dl\s+v-if="setup\.canManagePrices"/);
     assert.match(cards, /Self-pay/);
@@ -164,11 +157,8 @@ test('catalogue filters have connected labels and the lists follow the list widt
             name,
             'Input',
         );
-        assertEveryFieldLabelled(
-            source.slice(0, source.indexOf('</form>')),
-            name,
-            'OperationalSelect',
-        );
+        // Prototype parity (owner, 18 Dec 2026): status is filtered with pills, not a select.
+        assert.match(source, /role="group"\s+aria-label="Status"/);
         // Clean Look stage 3: Medicine and Clinical Service use PageFrame (which sets the page width) instead of their own max-w-7xl wrapper.
         assert.match(source, /<PageFrame width="wide">/);
         // Catalogue tabs (owner request 2026-11-29): the single Add button, with its Plus icon, is the shared menu.
@@ -187,15 +177,14 @@ test('catalogue filters have connected labels and the lists follow the list widt
 
 test('Clinical Service shows cards on a phone with Edit and Activate named per service', () => {
     assert.match(service, /data-testid="service-card"/);
-    assert.match(
-        service,
-        /<div class="hidden min-w-0 lg:block">\s*<OperationalTable/,
-    );
+    // Prototype parity (owner, 18 Dec 2026): a list on the left; Edit sits on the phone card and the selected card.
+    assert.match(service, /<div class="hidden min-w-0 gap-0\.5 lg:grid">/);
     assert.equal(
         (service.match(/:aria-label="`Edit \$\{row\.displayName\}`"/g) ?? [])
             .length,
-        2,
+        1,
     );
+    assert.match(service, /:aria-label="`Edit \$\{selected\.displayName\}`"/);
     assert.match(service, /<EmptyState/);
 });
 

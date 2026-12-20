@@ -27,7 +27,8 @@ test('the blue card holds the group tabs with counts and the period', () => {
     assert.match(page, /data-testid="stock-health-hero"/);
     assert.match(
         page,
-        /bg-\[linear-gradient\(160deg,rgba\(0,122,255,0\.16\),rgba\(0,98,204,0\.05\)\)\]/,
+        // Prototype parity (owner, 18 Dec 2026): a grey band in place of the blue hero.
+        /bg-muted\/60/,
     );
     // Page 45 (owner pick B, 9 Dec 2026, assertion change approved): pill tabs with blue counts replace the tiles.
     assert.match(flat, /count: props\.health\.summary\.noUse/);

@@ -90,7 +90,7 @@ class ShellMenuTest extends VisitTestCase
     public function test_every_menu_page_sits_in_a_named_hub_and_a_hub_opens_its_first_page(): void
     {
         $roles = ['director', 'resident_doctor', 'ca', 'ca_supervisor', 'medical_assistant', 'panel_officer', 'finance_officer', 'business_development', 'marketing', 'hr_manager', 'technical_admin', 'administrator', 'branch_manager', 'account_assistant', 'store_admin', 'locum', 'queue_display'];
-        $named = ['My day', 'Approvals', 'Registration board', 'Check-in requests', 'Patients', 'Consultation queue', 'Dispensary board', 'Dispensary settings', 'Waiting-room display', 'Display settings', 'Billing desk', 'Awaiting billing', 'Collect and close', 'Panel claims', 'Panel setup', 'Products', 'Prices', 'Stock', 'Purchasing', 'Central store', 'Counts', 'Setup', 'Dashboard', 'Time', 'Pay', 'People', 'Notices', 'Conduct', 'Insights', 'Management overview', 'Sales targets', 'Branch reports', 'Inventory reports', 'AI agents', 'Clinic settings', 'Staff and access', 'Money setup', 'Compliance', 'Check-in QR links', 'Website drafts'];
+        $named = ['My day', 'Approvals', 'Registration board', 'Check-in requests', 'Patients', 'Consultation queue', 'Dispensary board', 'Dispensary settings', 'Waiting-room display', 'Display settings', 'Billing desk', 'Awaiting billing', 'Collect and close', 'Panel claims', 'Panel setup', 'Product & service', 'Inventory', 'Reports', 'Dashboard', 'Time', 'Pay', 'People', 'Notices', 'Conduct', 'Insights', 'Management overview', 'Sales targets', 'Branch reports', 'AI agents', 'Clinic settings', 'Staff and access', 'Money setup', 'Compliance', 'Check-in QR links', 'Website drafts'];
         foreach ($roles as $role) {
             $actor = $this->actor($role);
             $this->selectBranch($actor);
@@ -111,22 +111,23 @@ class ShellMenuTest extends VisitTestCase
         $this->selectBranch($store);
         $menu = collect(app(ShellMenu::class)->for($store));
         $inventory = $menu->firstWhere('key', 'inventory');
-        // Inventory build, slice 2 (owner, 18 Dec 2026, from the prototype): five Inventory hubs, the same as the page tabs.
-        $this->assertSame(['Stock', 'Purchasing', 'Central store', 'Counts', 'Setup'], array_column($inventory['sections'], 'title'));
-        $this->assertSame(['/inventory', '/inventory/update-stock'], array_column($inventory['sections'][0]['links'], 'href'));
-        $this->assertSame(['/inventory/transfers', '/inventory/receiving'], array_column($inventory['sections'][2]['links'], 'href'));
-        $this->assertContains('/inventory/central-store', $inventory['sections'][2]['match']);
-        $this->assertContains('/inventory/receiving-log', $inventory['sections'][2]['match']);
-        $this->assertContains('/inventory/rfqs', $inventory['sections'][1]['match']);
-        $this->assertContains('/inventory/writeoffs', $inventory['sections'][3]['match']);
-        // The SKU list (Masterlist) is in Product & service, and the stock reports open on the dashboard (slice 4).
-        $this->assertSame(['/inventory/skus'], array_column($menu->firstWhere('key', 'product')['sections'][0]['links'], 'href'));
-        $reports = collect($menu->firstWhere('key', 'reports')['sections'])->firstWhere('title', 'Inventory reports');
-        $this->assertSame(['/inventory/dashboard', '/inventory/activity'], array_column($reports['links'], 'href'));
-        $this->assertSame(['/inventory/payer-mix', '/inventory/stock-value', '/inventory/medicine-sales', '/inventory/stock-health'], $reports['match']);
+        // Owner, 18 Dec 2026 (3:39pm, from the prototype): Inventory has three menus, Product & service, Inventory and Reports;
+        // Inventory opens the Stock list and lights on every page of its five page tabs.
+        $this->assertSame(['Product & service', 'Inventory', 'Reports'], array_column($inventory['sections'], 'title'));
+        $this->assertSame('/inventory', $inventory['sections'][1]['href']);
+        $this->assertContains('/inventory/transfers', array_column($inventory['sections'][1]['links'], 'href'));
+        foreach (['/inventory/central-store', '/inventory/rfqs', '/inventory/writeoffs'] as $href) {
+            $this->assertContains($href, $inventory['sections'][1]['match']);
+        }
+        $this->assertSame(['/inventory/skus'], array_column($inventory['sections'][0]['links'], 'href'));
+        $this->assertSame(['/inventory/dashboard', '/inventory/activity'], array_column($inventory['sections'][2]['links'], 'href'));
+        // Owner, 19 Dec 2026 (cards): Stock management, Other branches and the Receiving log light Reports.
+        $this->assertSame(['/inventory/payer-mix', '/inventory/stock-value', '/inventory/medicine-sales', '/inventory/stock-health',
+            '/inventory/stock-control', '/inventory/branch-replenishment', '/inventory/receiving-log'], $inventory['sections'][2]['match']);
+        $this->assertNull($menu->firstWhere('key', 'product'));
 
         $director = $this->actor('director');
         $this->selectBranch($director);
-        $this->assertSame(['today', 'front_desk', 'consultation', 'billing', 'product', 'inventory', 'hr', 'reports', 'settings'], array_column(app(ShellMenu::class)->for($director), 'key'));
+        $this->assertSame(['today', 'front_desk', 'consultation', 'billing', 'inventory', 'hr', 'reports', 'settings'], array_column(app(ShellMenu::class)->for($director), 'key'));
     }
 }

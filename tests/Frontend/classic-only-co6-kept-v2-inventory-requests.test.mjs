@@ -24,7 +24,8 @@ test('2b: Classic Inventory operations keep their requests section', () => {
     assert.doesNotMatch(classicPanel, /hideRequests/);
     assert.match(
         classicPanel,
-        /data-testid="transfer-layout"\s*>\s*<h3\s+class="col-span-full text-\[17px\] font-semibold tracking-tight"\s*>\s*Stock requests and transfers\s*<\/h3>/,
+        // UI parity (owner, 19 Dec 2026): On the way shows the prototype's heading; the panel keeps this one elsewhere.
+        /data-testid="transfer-layout"[\s\S]{0,600}<h3\s+v-else\s+class="col-span-full text-\[17px\] font-semibold tracking-tight"\s*>\s*Stock requests and transfers\s*<\/h3>/,
     );
     assert.ok(
         !read('resources/js/pages/Inventory/Index.vue').includes(

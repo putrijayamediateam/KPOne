@@ -50,48 +50,34 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
             {
                 key: 'stock',
                 label: 'Stock',
+                // Owner, 18 Dec 2026 (3:39pm, from the prototype): three Stock tabs. Batch & expiry and Treatment usage
+                // keep their pages and light Stock list; Stock adjustment is the button above the list.
                 pages: [
                     {
                         key: 'list',
                         label: 'Stock list',
                         href: '/inventory',
                         anyOf: VIEW,
-                        legacy: ['stock.list'],
+                        legacy: [
+                            'stock.list',
+                            'stock.review',
+                            'stock.usage',
+                            'movement.update',
+                        ],
                     },
                     {
-                        key: 'review',
-                        label: 'Batch & expiry',
-                        href: '/inventory/stock-review',
+                        key: 'reorder-levels',
+                        label: 'Reorder levels',
+                        href: '/inventory/reorder-levels',
                         anyOf: VIEW,
-                        legacy: ['stock.review'],
+                        legacy: ['stock.reorder-levels'],
                     },
                     {
                         key: 'holds',
-                        label: 'Batch holds',
+                        label: 'Holds & recalls',
                         href: '/inventory/batch-holds',
                         anyOf: VIEW,
-                        legacy: ['stock.holds'],
-                    },
-                    {
-                        key: 'recalls',
-                        label: 'Recalls',
-                        href: '/inventory/recalls',
-                        anyOf: VIEW,
-                        legacy: ['control.recalls'],
-                    },
-                    {
-                        key: 'usage',
-                        label: 'Treatment usage',
-                        href: '/inventory/treatment-usage',
-                        anyOf: VIEW,
-                        legacy: ['stock.usage'],
-                    },
-                    {
-                        key: 'update',
-                        label: 'Stock adjustment',
-                        href: '/inventory/update-stock',
-                        anyOf: VIEW,
-                        legacy: ['movement.update'],
+                        legacy: ['stock.holds', 'control.recalls'],
                     },
                 ],
             },
@@ -111,7 +97,8 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
                         label: 'Purchase orders',
                         href: '/inventory/purchase-orders',
                         anyOf: VIEW,
-                        legacy: ['purchasing.orders'],
+                        // Owner, 18 Dec 2026 (card, option A): Supplier deliveries opens from a PO's Receive button.
+                        legacy: ['purchasing.orders', 'receiving.deliveries'],
                     },
                     {
                         key: 'rfqs',
@@ -161,10 +148,12 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
                 label: 'Central store',
                 staffLabel: 'Incoming',
                 pages: [
+                    // Owner, 19 Dec 2026 (card, option A): the prototype's three pages. Other branches and Receiving log
+                    // moved to Inventory reports; Supplier deliveries opens from Purchase orders.
                     {
                         key: 'central',
                         label: 'Requests from branches',
-                        href: '/inventory/central-store',
+                        href: '/inventory/central-store?tab=requests',
                         anyOf: [
                             WAREHOUSE,
                             'inventory.references.manage.organisation',
@@ -172,32 +161,21 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
                         legacy: ['movement.central'],
                     },
                     {
+                        key: 'send',
+                        label: 'Send to branches',
+                        href: '/inventory/central-store?tab=branches',
+                        anyOf: [
+                            WAREHOUSE,
+                            'inventory.references.manage.organisation',
+                        ],
+                        legacy: ['movement.central-send'],
+                    },
+                    {
                         key: 'transfer',
-                        label: 'Transfers',
+                        label: 'On the way',
                         href: '/inventory/transfers',
                         anyOf: VIEW,
                         legacy: ['movement.transfer'],
-                    },
-                    {
-                        key: 'replenishment',
-                        label: 'Other branches',
-                        href: '/inventory/branch-replenishment',
-                        anyOf: VIEW,
-                        legacy: ['movement.replenishment'],
-                    },
-                    {
-                        key: 'deliveries',
-                        label: 'Supplier deliveries',
-                        href: '/inventory/receiving',
-                        anyOf: VIEW,
-                        legacy: ['receiving.deliveries'],
-                    },
-                    {
-                        key: 'log',
-                        label: 'Receiving log',
-                        href: '/inventory/receiving-log',
-                        anyOf: VIEW,
-                        legacy: ['receiving.log'],
                     },
                 ],
             },
@@ -211,13 +189,6 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
                         href: '/inventory/counts',
                         anyOf: VIEW,
                         legacy: ['control.counts'],
-                    },
-                    {
-                        key: 'management',
-                        label: 'Stock management',
-                        href: '/inventory/stock-control',
-                        anyOf: ['inventory.variances.approve.branch'],
-                        legacy: ['control.management'],
                     },
                     {
                         key: 'register',
@@ -244,42 +215,37 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
                         label: 'Suppliers',
                         href: '/inventory/suppliers',
                         anyOf: VIEW,
-                        legacy: ['purchasing.suppliers'],
+                        // Owner, 19 Dec 2026 (card, recommended): Supplier settings opens from a button on this page.
+                        legacy: ['purchasing.suppliers', 'setup.suppliers'],
                     },
                     {
                         key: 'terms',
-                        label: 'Price list',
+                        label: 'Pack sizes',
                         href: '/inventory/supplier-terms',
                         anyOf: VIEW,
                         legacy: ['purchasing.terms'],
                     },
                     {
-                        key: 'supplier-settings',
-                        label: 'Supplier settings',
-                        href: '/inventory-services-settings/suppliers',
-                        anyOf: ['catalogue.settings.manage.organisation'],
-                        legacy: ['setup.suppliers'],
+                        key: 'setup-packages',
+                        label: 'Packages',
+                        href: '/catalogue/packages',
+                        anyOf: [
+                            'catalogue.packages.manage.organisation',
+                            'prices.publish.organisation',
+                        ],
+                        legacy: [],
                     },
                     {
                         key: 'opening',
                         label: 'Opening stock',
                         href: '/inventory/opening-import',
                         anyOf: ['inventory.opening_balance.branch'],
-                        legacy: ['setup.opening'],
-                    },
-                    {
-                        key: 'add',
-                        label: 'Add medicine to stock',
-                        href: '/inventory/setup',
-                        anyOf: ['inventory.references.manage.organisation'],
-                        legacy: ['setup.add'],
-                    },
-                    {
-                        key: 'readiness',
-                        label: 'Readiness',
-                        href: '/inventory/readiness',
-                        anyOf: VIEW,
-                        legacy: ['setup.readiness'],
+                        // Add medicine to stock and Readiness open from buttons on this page.
+                        legacy: [
+                            'setup.opening',
+                            'setup.add',
+                            'setup.readiness',
+                        ],
                     },
                 ],
             },
@@ -340,7 +306,7 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
         groups: [
             {
                 key: 'reports',
-                label: 'Inventory reports',
+                label: 'Reports',
                 pages: [
                     // Slice 4 (owner, 18 Dec 2026): the prototype's dashboard, for every stock holder.
                     {
@@ -378,6 +344,35 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
                         anyOf: VIEW,
                         legacy: ['sales.health'],
                     },
+                    // Owner, 19 Dec 2026 (card, recommended): moved here from Counts, to match the prototype.
+                    {
+                        key: 'management',
+                        label: 'Stock management',
+                        href: '/inventory/stock-control',
+                        anyOf: ['inventory.variances.approve.branch'],
+                        legacy: ['control.management'],
+                    },
+                    {
+                        key: 'replenishment',
+                        label: 'Other branches',
+                        href: '/inventory/branch-replenishment',
+                        anyOf: VIEW,
+                        legacy: ['movement.replenishment'],
+                    },
+                    {
+                        key: 'log',
+                        label: 'Receiving log',
+                        href: '/inventory/receiving-log',
+                        anyOf: VIEW,
+                        legacy: ['receiving.log'],
+                    },
+                ],
+            },
+            // Prototype parity (owner, 18 Dec 2026): Reports has two tabs, Reports (the report list) and Records.
+            {
+                key: 'records',
+                label: 'Records',
+                pages: [
                     {
                         key: 'history',
                         label: 'Records',
@@ -429,7 +424,10 @@ export function inventoryTabGroups(
     area: InventoryArea,
     permissions: readonly string[],
 ): InventoryTabGroup[] {
-    const staff = !permissions.includes(WAREHOUSE);
+    // Prototype: branch staff see "Incoming"; the Central store team and those who see every branch see "Central store".
+    const staff =
+        !permissions.includes(WAREHOUSE) &&
+        !permissions.includes('inventory.stock.all_branches.view.organisation');
 
     return AREAS[area].groups
         .map((group) => {

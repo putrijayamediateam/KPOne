@@ -19,8 +19,8 @@ import type {
 } from '@/components/inventory/ReportDifferenceSheet.vue';
 import ScanInput from '@/components/inventory/ScanInput.vue';
 import ShelfView from '@/components/inventory/ShelfView.vue';
-import WaitingForYou from '@/components/inventory/WaitingForYou.vue';
-import type { WaitingItem } from '@/components/inventory/WaitingForYou.vue';
+import StockListBoard from '@/components/inventory/StockListBoard.vue';
+import type { StockList } from '@/components/inventory/StockListBoard.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
@@ -83,8 +83,8 @@ type InventoryDirectory = {
 
 const props = defineProps<{
     inventory: InventoryDirectory;
-    // Slice 3 (owner, 18 Dec 2026): the prototype's "Waiting for you" box.
-    waitingForYou?: WaitingItem[];
+    // Owner, 18 Dec 2026 (3:39pm): the prototype's Stock list, on /inventory only.
+    stockList?: StockList | null;
     operations: InventoryOperations;
     receiptMemoryContext: InventoryReceiptMemoryContext;
     referenceData: {
@@ -124,6 +124,22 @@ const props = defineProps<{
     errors?: Record<string, unknown>;
 }>();
 const canReport = computed(() => props.differences?.canReport === true);
+const board = computed(
+    () =>
+        props.stockList != null &&
+        props.inventory.tab === 'stock' &&
+        props.setupPage !== true,
+);
+// Stock adjustment opens the type chooser, which offers only what this person may do.
+const canAdjust = computed(() =>
+    [
+        'count',
+        'writeOff',
+        'recordUsage',
+        'createRequests',
+        'receiveTransfers',
+    ].some((key) => props.operations.permissions[key] === true),
+);
 const reportTarget = ref<DifferenceTarget | null>(null);
 let reportTrigger: HTMLElement | null = null;
 const reportReturnQuery = computed(() => {
@@ -406,6 +422,19 @@ const clearFilters = () => {
             </PageHeader>
             <InventoryHubTabs hub="setup" current="add" />
         </template>
+        <!-- Owner, 18 Dec 2026 (3:39pm): the Stock list as drawn in the prototype. -->
+        <template v-else-if="board && stockList">
+            <PageHeader title="Inventory" />
+            <StockListBoard
+                :list="stockList"
+                :can-take="operations.permissions.count === true"
+                :can-adjust="canAdjust"
+            >
+                <template #tabs>
+                    <InventoryHubTabs hub="stock" current="list" />
+                </template>
+            </StockListBoard>
+        </template>
         <template v-else>
             <PageHeader title="Inventory" :description="inventory.branch">
                 <template v-if="canDownload?.stock" #actions>
@@ -422,16 +451,10 @@ const clearFilters = () => {
             <InventoryHubTabs hub="stock" current="list" />
         </template>
 
-        <WaitingForYou
-            v-if="!onActivity && !onSetup"
-            :items="waitingForYou ?? []"
-            :low-stock="operations.lowStock"
-            :expiring-batches="operations.expiringBatches"
-        />
         <!-- Owner, 8 Dec 2026 (page 44, layout C): one blue card holds the branch's counts, the main buttons and the
              store request reminder; the list below gets the full width. -->
         <section
-            v-if="!onActivity && !onSetup"
+            v-if="!onActivity && !onSetup && !board"
             class="grid gap-4 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
             aria-label="Stock summary"
             data-testid="stock-hero"
@@ -516,7 +539,7 @@ const clearFilters = () => {
             />
         </div>
 
-        <div v-show="section === 'list'" class="space-y-4">
+        <div v-show="section === 'list' && !board" class="space-y-4">
             <form
                 class="space-y-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                 aria-label="Inventory filters"

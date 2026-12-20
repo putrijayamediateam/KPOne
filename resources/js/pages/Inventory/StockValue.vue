@@ -544,7 +544,7 @@ const lossHelp: Record<string, string> = {
         <!-- Page 47 (owner pick B, 9 Dec 2026): one slim blue card holds the period, branch, dates, journal download,
              cost policy and the five figures; the separate filter card is gone. -->
         <section
-            class="flex flex-col gap-2.5 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-3 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
+            class="flex flex-col gap-2.5 rounded-2xl bg-muted/60 p-3"
             aria-label="Stock value summary and period"
             data-testid="valuation-hero"
         >

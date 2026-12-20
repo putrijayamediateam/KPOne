@@ -454,6 +454,8 @@ class InventoryOperationsController extends Controller
             'purchase-orders' => 'inventory.purchase-orders',
             'receiving' => 'inventory.receiving',
             'central-store' => 'inventory.central-store',
+            'reorder-levels' => 'inventory.reorder-levels',
+            'reorder-suggestions' => 'inventory.reorder-suggestions',
             default => 'inventory.index',
         };
     }
