@@ -84,12 +84,17 @@ final class CycleCountService
             $lastCounted[$key] = isset($lastCounted[$key]) && $lastCounted[$key]->lessThan($balanceLast[$id]) ? $lastCounted[$key] : $balanceLast[$id];
         }
         $rows = [];
+        // UI parity (prototype "Cycle counts (ABC)"): per class, the SKUs held here and the next date a count falls due.
+        $summary = ['A' => ['skus' => [], 'next' => null], 'B' => ['skus' => [], 'next' => null], 'C' => ['skus' => [], 'next' => null]];
         foreach ($pairs as $pair) {
             $key = $pair->sku_id.':'.$pair->location_id;
             $class = $classes[(int) $pair->sku_id] ?? 'C';
             $last = isset($never[$key]) ? null : ($lastCounted[$key] ?? null);
             $dueOn = $last?->startOfDay()->addDays(self::INTERVALS[$class]);
             $overdue = $dueOn === null ? null : (int) $dueOn->diffInDays($today, false);
+            $summary[$class]['skus'][(int) $pair->sku_id] = true;
+            $next = $dueOn === null || $dueOn->lessThan($today) ? $today : $dueOn;
+            $summary[$class]['next'] = $summary[$class]['next'] === null || $next->lessThan($summary[$class]['next']) ? $next : $summary[$class]['next'];
             if ($dueOn !== null && $overdue < 0) {
                 continue;
             }
@@ -99,12 +104,24 @@ final class CycleCountService
         // Never counted first, then the most overdue, then A before B before C, then by SKU.
         usort($rows, fn (array $a, array $b): int => [$a['overdueDays'] !== null, -($a['overdueDays'] ?? 0), $a['class'], $a['skuCode'], $a['location']]
             <=> [$b['overdueDays'] !== null, -($b['overdueDays'] ?? 0), $b['class'], $b['skuCode'], $b['location']]);
+        $classSummary = [];
+        $dueByClass = [];
+        foreach ($summary as $class => $entry) {
+            $classSummary[] = ['class' => $class, 'items' => count($entry['skus']), 'everyDays' => self::INTERVALS[$class],
+                'next' => $entry['next'] === null ? null : ($entry['next']->equalTo($today) ? 'Today' : $entry['next']->format('j M'))];
+            $due = array_values(array_filter($rows, fn (array $row): bool => $row['class'] === $class));
+            if ($due !== []) {
+                $names = array_values(array_unique(array_column($due, 'item')));
+                $dueByClass[] = ['class' => $class, 'count' => count($names), 'names' => array_slice($names, 0, 3),
+                    'due' => 'Today', 'open' => count(array_filter($due, fn (array $row): bool => $row['open'])) === count($due)];
+            }
+        }
         $total = count($rows);
         $lastPage = max(1, (int) ceil($total / self::PAGE_SIZE));
         $page = min(max(1, $page), $lastPage);
 
         return ['rows' => array_slice($rows, ($page - 1) * self::PAGE_SIZE, self::PAGE_SIZE), 'total' => $total, 'page' => $page, 'lastPage' => $lastPage,
-            'intervals' => self::INTERVALS, 'lookBackDays' => self::LOOK_BACK_DAYS];
+            'intervals' => self::INTERVALS, 'lookBackDays' => self::LOOK_BACK_DAYS, 'classes' => $classSummary, 'dueByClass' => $dueByClass];
     }
 
     /**

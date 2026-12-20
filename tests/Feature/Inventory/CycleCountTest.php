@@ -121,6 +121,12 @@ final class CycleCountTest extends VisitTestCase
         $row = collect($this->page($viewer)['cycle']['rows'])->firstWhere('skuPublicId', $f['sku']->public_id);
         $this->assertSame(['A', null, null, false], [$row['class'], $row['lastCounted'], $row['overdueDays'], $row['open']]);
         $this->assertSame(['A' => 30, 'B' => 60, 'C' => 90], $this->page($viewer)['cycle']['intervals']);
+        // UI parity (20 Dec 2026): the class summary and the due-by-class lines for the prototype's two cards.
+        $cycle = $this->page($viewer)['cycle'];
+        $a = collect($cycle['classes'])->firstWhere('class', 'A');
+        $this->assertSame([1, 30, 'Today'], [$a['items'], $a['everyDays'], $a['next']]);
+        $due = collect($cycle['dueByClass'])->firstWhere('class', 'A');
+        $this->assertSame([1, 'Today', false], [$due['count'], $due['due'], $due['open']]);
     }
 
     public function test_start_count_opens_one_case_per_batch_once_and_a_recent_count_is_not_due(): void
