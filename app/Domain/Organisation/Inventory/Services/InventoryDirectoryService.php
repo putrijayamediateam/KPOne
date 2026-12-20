@@ -494,13 +494,13 @@ final class InventoryDirectoryService
      * Records (prototype parity, owner 20 Dec 2026): each product's on-hand at this branch after each line, in or out of
      * any of the branch's locations (a move between two of its own locations changes nothing).
      *
-     * @param  array<int, object>  $rows
+     * @param  array<int, \stdClass>  $rows
      * @return array<int, string>
      */
     private function balancesAfter(User $actor, Branch $branch, array $rows): array
     {
-        $ids = array_map(fn (object $row): int => (int) $row->id, $rows);
-        $skuIds = array_values(array_unique(array_map(fn (object $row): int => (int) $row->inventory_sku_id, $rows)));
+        $ids = array_map(fn (\stdClass $row): int => (int) $row->id, $rows);
+        $skuIds = array_values(array_unique(array_map(fn (\stdClass $row): int => (int) $row->inventory_sku_id, $rows)));
         if ($ids === []) {
             return [];
         }

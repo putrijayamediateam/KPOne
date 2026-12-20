@@ -372,9 +372,9 @@ final class CentralStoreService
      *
      * @param  list<Branch>  $branches
      * @param  list<int>  $storeSkuIds
+     * @param  array<int, string>  $storeUsable  usable central store stock by SKU id
      * @return list<array<string, mixed>>
      */
-    /** @param array<int, string> $storeUsable usable central store stock by SKU id */
     private function branchStock(int $organisationId, array $branches, array $storeSkuIds, int $targetDays, array $storeUsable = []): array
     {
         $levels = DB::table('inventory_reorder_levels as r')

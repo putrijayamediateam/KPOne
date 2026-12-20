@@ -170,7 +170,7 @@ final class OpeningImportService
             ->groupBy('l.branch_id')->get()->keyBy('branch_id');
         $name = app(InventoryStaffNames::class)->resolver($actor, $totals->pluck('uploader'));
 
-        return $branches->map(function (Branch $branch) use ($totals, $name, $active): array {
+        return array_values($branches->map(function (Branch $branch) use ($totals, $name, $active): array {
             $row = $totals->get($branch->id);
             $lines = (int) ($row->lines ?? 0);
             $signed = (int) ($row->signed ?? 0);
@@ -181,7 +181,7 @@ final class OpeningImportService
             };
 
             return ['id' => $branch->id, 'name' => $branch->name, 'active' => $branch->id === $active->id, 'lines' => $lines, 'signed' => $signed, 'status' => $status, 'note' => $note];
-        })->values()->all();
+        })->values()->all());
     }
 
     /**

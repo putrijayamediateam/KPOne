@@ -179,6 +179,7 @@ final class MedicineSalesReportService
      * Medicine lines of invoices finalised in the month, still finalised, each cut in its own branch's time zone.
      *
      * @param  list<Branch>  $branches
+     * @param  array{0: string, 1: string}  $range
      * @return list<\stdClass>
      */
     private function lines(int $organisationId, array $branches, array $range): array
@@ -396,6 +397,10 @@ final class MedicineSalesReportService
         return [$first->toDateString(), $first->endOfMonth()->toDateString()];
     }
 
+    /**
+     * @param  list<Branch>  $branches
+     * @param  string|array{0: string, 1: string}  $range
+     */
     private function scoped(int $organisationId, array $branches, string|array $range): Builder
     {
         return DB::table('invoice_lines as l')->join('invoices as i', 'i.id', '=', 'l.invoice_id')->join('dispensary_items as d', 'd.id', '=', 'l.dispensary_item_id')->leftJoin('visits as v', 'v.id', '=', 'i.visit_id')

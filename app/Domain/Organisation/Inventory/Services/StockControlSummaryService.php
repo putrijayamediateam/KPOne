@@ -25,7 +25,10 @@ final class StockControlSummaryService
 
     public function __construct(private BranchAccessService $branches, private InventoryStaffNames $names) {}
 
-    /** @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>|null  $period
+     * @return array<string, mixed>
+     */
     public function page(User $actor, ?array $period = null): array
     {
         $actor = $actor->fresh()?->load(['roles.permissions', 'permissions']);

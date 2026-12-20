@@ -92,6 +92,7 @@ final class PackConversionDirectory
             ->where('c.organisation_id', $viewer->organisation_id)->whereNull('o.id')
             ->orderBy('c.proposed_at')->limit(50)
             ->get(['s.id', 's.sku_code', 's.stock_unit', 's.pack_size', 's.purchase_unit', 'i.generic_name'])->unique('id')->values()->all();
+        /** @var list<stdClass> $skus */
         $blocks = $this->blocks($viewer, $skus, $timezone);
         $rows = [];
         foreach ($skus as $sku) {
