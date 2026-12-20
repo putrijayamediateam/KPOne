@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
-import { Info, Search } from '@lucide/vue';
+import { Search } from '@lucide/vue';
 import { computed, reactive, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
@@ -18,7 +18,6 @@ import {
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
-import { OperationalTabs } from '@/components/ui/tabs';
 import { quantityWithUnit } from '@/lib/inventory-words';
 import { formatDate } from '@/lib/presentation';
 import { trimQuantity } from '@/lib/supplier-terms';
@@ -46,12 +45,14 @@ type BranchCell = {
     below: boolean;
     // Owner, 18 Dec 2026: what tops the branch up to its target days of use.
     topUp?: string;
+    days?: number | null;
 };
 type BranchRow = {
     skuCode: string;
     itemName: string;
     stockUnit: string;
     shortAnywhere: boolean;
+    storeUsable: string;
     branches: BranchCell[];
 };
 type RequestRow = {
@@ -63,6 +64,8 @@ type RequestRow = {
     from: string;
     to: string;
     lineCount: number;
+    items: string;
+    by: string | null;
     href: string;
 };
 type WeekCard = {
@@ -108,38 +111,6 @@ const visit = (query: { tab?: string; page?: number } = {}) =>
         { preserveScroll: true, preserveState: true },
     );
 
-const tabs = computed(() => [
-    {
-        value: 'branches',
-        label: 'Branch stock',
-        count: props.store.branchStock.total,
-    },
-    {
-        value: 'store',
-        label: 'Store stock',
-        count: props.store.storeStock.total,
-    },
-]);
-// Owner, 19 Dec 2026: Requests from branches is its own Central store pill now, so the view switch shows only on Send to
-// branches (Branch stock, the prototype's table, and the store's own stock).
-
-// Page 50: the notes for each view sit behind "About this view".
-const aboutOpen = ref(false);
-const storeNames = computed(() =>
-    props.store.stores.map((s) => s.name).join(', '),
-);
-const aboutText = computed(() => {
-    if (props.store.filters.tab === 'branches') {
-        return `Each branch's usable stock against its reorder level, so the store sees who is short before they ask. "Send" tops a branch up to ${props.store.targetDays ?? 21} days of its own use over the last ${props.store.lookBackDays} days.`;
-    }
-
-    if (props.store.filters.tab === 'requests') {
-        return 'Approve, send and receive stay on the Transfers tab of the Inventory page. A request shows there for its own branch (its 50 newest requests), so switch to that branch to act on it. Requests from a branch that is no longer active are listed under Other branches.';
-    }
-
-    return `Usable stock only. Recalled, expired or quarantined stock is shown apart. A batch held at a branch still counts as usable here, because branch holds don't apply at the store. Cover is at the branches' combined use over the last ${props.store.lookBackDays} days.`;
-});
-
 // Page 50 (owner pick B): "388 tablets", not "388 tablet".
 const quantity = (value: string, unit: string) => quantityWithUnit(value, unit);
 const firstLower = (text: string) =>
@@ -181,6 +152,43 @@ const levelWords = (cell: BranchCell, unit: string): string =>
         ? `${quantity(cell.usable, unit)} · no level`
         : `${trimQuantity(cell.usable)} of level ${trimQuantity(cell.level)}`;
 
+// UI parity (prototype "Send to branches"): whole numbers, "tablets", red when a branch has under two thirds of its target days.
+const whole = (value: string) => trimQuantity(value);
+const plural = (unit: string) =>
+    quantityWithUnit('2', unit).replace(/^2\s*/, '');
+const shortDays = (cell: BranchCell) =>
+    typeof cell.days === 'number' &&
+    cell.days < ((props.store.targetDays ?? 21) * 2) / 3;
+const remaining = (row: BranchRow) => {
+    const sent = row.branches.reduce(
+        (sum, cell) => sum + Number(cell.topUp ?? 0),
+        0,
+    );
+
+    return trimQuantity(
+        String(
+            Math.max(
+                0,
+                Math.round((Number(row.storeUsable) - sent) * 1000) / 1000,
+            ),
+        ),
+    );
+};
+const sendSummary = computed(() =>
+    props.store.branchStock.branches
+        .map((branch) => {
+            const count = props.store.branchStock.rows.filter((row) =>
+                row.branches.some(
+                    (cell) =>
+                        cell.branchId === branch.id &&
+                        Number(cell.topUp ?? 0) > 0,
+                ),
+            ).length;
+
+            return `${branch.name} ${count} ${count === 1 ? 'item' : 'items'}`;
+        })
+        .join(' · '),
+);
 // The request-day sheet: one setting, weekday radios only (revision 2 drops the cut-off time).
 const sheetOpen = ref(false);
 const saving = ref(false);
@@ -237,133 +245,70 @@ const saveDay = () =>
             :sub="store.filters.tab === 'requests' ? 'central' : 'central-send'"
         />
 
-        <!-- Page 50 (owner pick B, 9 Dec 2026): one slim blue card holds the request day, this week per branch, the
-             view pills, the search and About; each view is one line a row. -->
+        <!-- UI parity (owner, 20 Dec 2026): the prototype's "Request day" card. This week per branch stays as one small line. -->
         <section
-            class="flex flex-col gap-2 rounded-2xl bg-muted/60 p-2.5"
+            class="flex flex-wrap items-start justify-between gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
             aria-label="This week"
             data-testid="central-store-hero"
         >
-            <div
-                class="flex flex-wrap items-center gap-x-2 gap-y-1.5 px-1 text-[12.5px]"
-            >
-                <span v-if="storeNames" class="text-muted-foreground"
-                    >{{ storeNames }} ·</span
-                >
-                <span
-                    class="text-[13px] font-semibold"
+            <div class="min-w-0 flex-1">
+                <h2
+                    class="text-base font-bold"
                     data-testid="central-store-request-day"
-                    >Request day: {{ store.requestDay.name }}</span
                 >
-                <Button
-                    v-if="store.canChangeDay"
-                    type="button"
-                    variant="outline"
-                    class="min-h-11 rounded-full bg-card px-3 lg:min-h-7"
-                    data-testid="central-store-change-day"
-                    @click="openSheet"
-                    >Change</Button
-                >
-                <template v-if="store.thisWeek.length">
-                    <span class="text-muted-foreground max-sm:w-full"
-                        ><span class="max-sm:hidden">· </span
-                        >{{ store.thisWeek[0].weekOf }}:</span
-                    >
-                    <ul class="contents" aria-label="Store requests this week">
-                        <li
-                            v-for="(card, index) in store.thisWeek"
-                            :key="card.branchId"
-                            class="inline-flex items-center gap-1.5 max-sm:w-full"
-                            data-testid="central-store-week-card"
-                        >
-                            <span
-                                v-if="index > 0"
-                                class="text-muted-foreground max-sm:hidden"
-                                aria-hidden="true"
-                                >·</span
-                            >
-                            <span
-                                class="size-2 shrink-0 rounded-full"
-                                :class="
-                                    card.tone === 'success'
-                                        ? 'bg-success'
-                                        : card.tone === 'warning'
-                                          ? 'bg-warning'
-                                          : 'bg-muted-foreground/50'
-                                "
-                                aria-hidden="true"
-                            />
-                            <span
-                                ><span class="font-medium">{{
-                                    card.branch
-                                }}</span>
-                                {{ firstLower(weekWords(card))
-                                }}<template v-if="card.rejected"
-                                    >; its latest request was rejected, it can
-                                    send another</template
-                                ></span
-                            >
-                        </li>
-                    </ul>
-                </template>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-                <OperationalTabs
-                    v-if="store.filters.tab !== 'requests'"
-                    :model-value="store.filters.tab"
-                    :tabs="tabs"
-                    label="Central store views"
-                    variant="pill"
-                    wrap
-                    @update:model-value="(tab) => visit({ tab })"
-                />
-                <form
-                    v-if="store.filters.tab !== 'requests'"
-                    class="relative min-w-[14rem] flex-1"
-                    role="search"
-                    @submit.prevent="visit()"
-                >
-                    <label class="sr-only" for="central-store-search"
-                        >Search medicine or SKU</label
-                    >
-                    <Search
-                        class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
-                        aria-hidden="true"
-                    />
-                    <Input
-                        id="central-store-search"
-                        v-model="q"
-                        type="search"
-                        maxlength="100"
-                        placeholder="Search medicine or SKU"
-                        class="h-11 rounded-full bg-background pl-10 lg:h-8"
-                    />
-                    <Button type="submit" class="sr-only">Search</Button>
-                </form>
-                <button
-                    type="button"
-                    class="ms-auto inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[12.5px] whitespace-nowrap text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
-                    :aria-expanded="aboutOpen"
-                    aria-controls="central-store-about"
-                    @click="aboutOpen = !aboutOpen"
-                >
-                    <Info class="size-4" aria-hidden="true" />
-                    {{ aboutOpen ? 'Hide' : 'About this view' }}
-                </button>
-            </div>
-            <section
-                v-show="aboutOpen"
-                id="central-store-about"
-                class="flex flex-col gap-2 rounded-xl bg-card/70 px-4 py-3 text-[12.5px]"
-                aria-label="About this view"
-                data-testid="central-store-about"
-            >
-                <p class="leading-relaxed">{{ aboutText }}</p>
-                <p class="text-muted-foreground">
-                    Stock only: no patient details and no cost. Nothing is
-                    approved, sent or received on this page.
+                    Request day: {{ store.requestDay.name }}
+                </h2>
+                <p class="text-xs text-muted-foreground">
+                    Branches send store requests on
+                    {{ store.requestDay.name }}. A request on another day still
+                    goes through, with a warning. KPJaya reminds the requesters
+                    the day before.
                 </p>
-            </section>
+                <ul
+                    v-if="store.thisWeek.length"
+                    class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs"
+                    aria-label="Store requests this week"
+                >
+                    <li class="text-muted-foreground">
+                        {{ store.thisWeek[0].weekOf }}:
+                    </li>
+                    <li
+                        v-for="card in store.thisWeek"
+                        :key="card.branchId"
+                        class="inline-flex items-center gap-1.5"
+                        data-testid="central-store-week-card"
+                    >
+                        <span
+                            class="size-2 shrink-0 rounded-full"
+                            :class="
+                                card.tone === 'success'
+                                    ? 'bg-success'
+                                    : card.tone === 'warning'
+                                      ? 'bg-warning'
+                                      : 'bg-muted-foreground/50'
+                            "
+                            aria-hidden="true"
+                        />
+                        <span
+                            ><span class="font-medium">{{ card.branch }}</span>
+                            {{ firstLower(weekWords(card))
+                            }}<template v-if="card.rejected"
+                                >; its latest request was rejected, it can send
+                                another</template
+                            ></span
+                        >
+                    </li>
+                </ul>
+            </div>
+            <Button
+                v-if="store.canChangeDay"
+                type="button"
+                variant="outline"
+                class="min-h-11 rounded-full border-primary/40 text-primary lg:min-h-9"
+                data-testid="central-store-change-day"
+                @click="openSheet"
+                >Change day</Button
+            >
         </section>
         <EmptyState
             v-if="store.filters.tab === 'store' && !store.stores.length"
@@ -376,6 +321,25 @@ const saveDay = () =>
             aria-label="Store stock"
             class="flex flex-col gap-2 rounded-2xl bg-card px-3.5 py-2 shadow-card dark:ring-1 dark:ring-white/5"
         >
+            <div
+                class="flex flex-wrap items-start justify-between gap-2 px-1 pt-2"
+            >
+                <div class="min-w-0 flex-1">
+                    <h2 class="text-base font-bold">Central store stock</h2>
+                    <p class="text-xs text-muted-foreground">
+                        Usable stock only. Recalled, expired or quarantined
+                        stock is shown apart. A batch held at a branch still
+                        counts as usable here, because branch holds don't apply
+                        at the store. Cover is at the branches' combined use
+                        over the last {{ store.lookBackDays }} days.
+                    </p>
+                </div>
+                <Link
+                    href="/inventory/central-store?tab=branches"
+                    class="inline-flex min-h-9 items-center rounded-full border px-3.5 text-[13px] font-semibold hover:bg-muted/50"
+                    >Back to Send to branches</Link
+                >
+            </div>
             <ul class="text-sm" aria-label="Store stock">
                 <li
                     v-if="store.storeStock.rows.length === 0"
@@ -440,34 +404,73 @@ const saveDay = () =>
             />
         </section>
 
-        <!-- Branch stock: one line a medicine, each branch against its level; short anywhere first. -->
+        <!-- UI parity (owner, 20 Dec 2026): the prototype's "Send to branches" table: Central store, To each branch with
+             the suggested top-up and the days it already has, Remaining at HQ. -->
         <section
             v-if="store.filters.tab === 'branches'"
-            aria-label="Branch stock"
-            class="flex flex-col gap-2 rounded-2xl bg-card px-3.5 py-2 shadow-card dark:ring-1 dark:ring-white/5"
+            aria-label="Send to branches"
+            class="flex min-w-0 flex-col gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
         >
-            <!-- UI parity (owner, 18 Dec 2026): the prototype's "Send to branches" table, a column per branch. -->
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                    <h2 class="text-base font-bold">Send to branches</h2>
+                    <p class="text-xs text-muted-foreground">
+                        Suggested: bring each branch up to
+                        {{ store.targetDays ?? 21 }} days of stock from its own
+                        use. Store request day: {{ store.requestDay.name }}.
+                    </p>
+                </div>
+                <form class="relative" role="search" @submit.prevent="visit()">
+                    <label class="sr-only" for="central-store-search"
+                        >Search medicine or SKU</label
+                    >
+                    <Search
+                        class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                        aria-hidden="true"
+                    />
+                    <Input
+                        id="central-store-search"
+                        v-model="q"
+                        type="search"
+                        maxlength="100"
+                        placeholder="Search medicine or SKU"
+                        class="h-9 w-56 rounded-full bg-card pl-9"
+                    />
+                    <Button type="submit" class="sr-only">Search</Button>
+                </form>
+            </div>
             <div class="overflow-x-auto">
                 <table
                     class="w-full text-left text-[13px]"
-                    aria-label="Branch stock"
+                    aria-label="Send to branches"
                 >
                     <thead class="text-xs text-muted-foreground">
                         <tr class="border-b">
                             <th class="px-2 py-2 font-medium">Product</th>
+                            <th class="px-2 py-2 text-right font-medium">
+                                <Link
+                                    href="/inventory/central-store?tab=store"
+                                    class="underline-offset-2 hover:underline"
+                                    data-testid="central-store-store-link"
+                                    >Central store</Link
+                                >
+                            </th>
                             <th
                                 v-for="branch in store.branchStock.branches"
                                 :key="branch.id"
-                                class="px-2 py-2 text-right font-medium"
+                                class="px-2 py-2 text-center font-medium"
                             >
-                                {{ branch.name }}
+                                To {{ branch.name }}
+                            </th>
+                            <th class="px-2 py-2 text-right font-medium">
+                                Remaining at HQ
                             </th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr v-if="store.branchStock.rows.length === 0">
                             <td
-                                :colspan="store.branchStock.branches.length + 1"
+                                :colspan="store.branchStock.branches.length + 3"
                                 class="px-2 py-3 text-muted-foreground"
                             >
                                 No stock or reorder levels to show.
@@ -476,44 +479,63 @@ const saveDay = () =>
                         <tr
                             v-for="row in store.branchStock.rows"
                             :key="row.skuCode"
-                            class="border-b last:border-b-0"
+                            class="border-b align-top last:border-b-0"
                         >
                             <td class="px-2 py-2.5">
                                 <div class="font-semibold break-words">
                                     {{ row.itemName }}
                                 </div>
                                 <div class="text-xs text-muted-foreground">
-                                    {{ row.skuCode }} · {{ row.stockUnit }}
+                                    {{ row.skuCode }} ·
+                                    {{ plural(row.stockUnit) }}
                                 </div>
-                                <StatusBadge
-                                    v-if="row.shortAnywhere"
-                                    status="below_level"
-                                    tone="warning"
-                                    label="Below level"
-                                    dot
-                                />
+                            </td>
+                            <td class="px-2 py-2.5 text-right tabular-nums">
+                                {{ whole(row.storeUsable) }}
                             </td>
                             <td
                                 v-for="cell in row.branches"
                                 :key="cell.branchId"
-                                class="px-2 py-2.5 text-right tabular-nums"
-                                :class="
-                                    cell.below
-                                        ? 'font-medium text-warning-strong'
-                                        : ''
-                                "
+                                class="px-2 py-2.5 text-center tabular-nums"
+                                :title="levelWords(cell, row.stockUnit)"
                             >
-                                {{ levelWords(cell, row.stockUnit) }}
-                                <div
-                                    v-if="cell.topUp && Number(cell.topUp) > 0"
-                                    class="text-xs font-semibold text-primary"
+                                <span
+                                    class="inline-flex min-w-20 justify-center rounded-lg border px-3 py-1.5 font-medium"
+                                    >{{ whole(cell.topUp ?? '0') }}</span
                                 >
-                                    send {{ trimQuantity(cell.topUp) }}
+                                <div
+                                    class="text-xs"
+                                    :class="
+                                        shortDays(cell)
+                                            ? 'text-destructive'
+                                            : 'text-muted-foreground'
+                                    "
+                                >
+                                    {{
+                                        cell.days === null ||
+                                        cell.days === undefined
+                                            ? 'no use yet'
+                                            : `has ${cell.days} days`
+                                    }}
                                 </div>
+                            </td>
+                            <td
+                                class="px-2 py-2.5 text-right font-semibold tabular-nums"
+                            >
+                                {{ remaining(row) }}
                             </td>
                         </tr>
                     </tbody>
                 </table>
+            </div>
+            <div
+                class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"
+            >
+                <span>{{ sendSummary }}</span>
+                <span
+                    >To send, approve the branch's request under Requests from
+                    branches, or move stock on Transfer stock.</span
+                >
             </div>
             <CompactPagination
                 v-if="store.branchStock.lastPage > 1"
@@ -524,27 +546,33 @@ const saveDay = () =>
             />
         </section>
 
-        <!-- Requests to the store: grouped by branch, oldest first; the whole row opens the request. -->
+        <!-- UI parity (owner, 20 Dec 2026): the prototype's "Requests from branches" card: Request, Branch, Items, By, Date, Status. -->
         <section
             v-if="store.filters.tab === 'requests'"
-            aria-label="Requests to the store"
-            class="flex flex-col gap-3 rounded-2xl bg-card px-3.5 py-3 shadow-card dark:ring-1 dark:ring-white/5"
+            aria-label="Requests from branches"
+            class="flex min-w-0 flex-col gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
         >
+            <div>
+                <h2 class="text-base font-bold">Requests from branches</h2>
+                <p class="text-xs text-muted-foreground">
+                    Branches ask the Central store for stock. Open a request to
+                    approve, send or receive it on Transfer stock.
+                </p>
+            </div>
             <p
                 v-if="store.requests.length === 0"
-                class="px-1 text-sm text-muted-foreground"
+                class="text-sm text-muted-foreground"
             >
                 No open requests to the store.
             </p>
-            <!-- UI parity (owner, 18 Dec 2026): the prototype's "Requests from branches" table, Open per row. -->
             <div v-else class="overflow-x-auto">
                 <table class="w-full text-left text-[13px]">
                     <thead class="text-xs text-muted-foreground">
                         <tr class="border-b">
                             <th class="px-2 py-2 font-medium">Request</th>
                             <th class="px-2 py-2 font-medium">Branch</th>
-                            <th class="px-2 py-2 font-medium">To</th>
                             <th class="px-2 py-2 font-medium">Items</th>
+                            <th class="px-2 py-2 font-medium">By</th>
                             <th class="px-2 py-2 font-medium">Date</th>
                             <th class="px-2 py-2 font-medium">Status</th>
                             <th class="px-2 py-2">
@@ -560,7 +588,7 @@ const saveDay = () =>
                             <tr
                                 v-for="row in group.rows"
                                 :key="row.publicId"
-                                class="border-b last:border-b-0"
+                                class="border-b align-top last:border-b-0"
                                 data-testid="central-store-request"
                             >
                                 <td
@@ -569,11 +597,13 @@ const saveDay = () =>
                                     {{ row.number }}
                                 </td>
                                 <td class="px-2 py-2.5">{{ group.branch }}</td>
-                                <td class="px-2 py-2.5">{{ row.to }}</td>
-                                <td class="px-2 py-2.5 text-xs tabular-nums">
-                                    {{ row.lineCount }}
-                                    {{ row.lineCount === 1 ? 'line' : 'lines' }}
+                                <td class="px-2 py-2.5 text-xs">
+                                    {{
+                                        row.items ||
+                                        `${row.lineCount} ${row.lineCount === 1 ? 'line' : 'lines'}`
+                                    }}
                                 </td>
+                                <td class="px-2 py-2.5">{{ row.by ?? '—' }}</td>
                                 <td class="px-2 py-2.5 whitespace-nowrap">
                                     {{ row.requestedOn }}
                                 </td>
@@ -598,7 +628,7 @@ const saveDay = () =>
             </div>
             <p
                 v-if="store.requestsMore > 0"
-                class="px-1 text-sm text-muted-foreground"
+                class="text-sm text-muted-foreground"
                 data-testid="central-store-requests-more"
             >
                 Showing the 100 oldest open requests, and
