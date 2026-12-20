@@ -6,6 +6,7 @@ use App\Domain\Clinical\Triage\TriageFormProjection;
 use App\Domain\Clinical\Triage\TriageService;
 use App\Domain\Queue\Services\QueueRowDetailsService;
 use App\Domain\Visit\Models\Visit;
+use App\Domain\Visit\Services\VisitDirectoryService;
 use App\Http\Requests\RecordTriageRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -40,7 +41,9 @@ class TriageController extends Controller
             }
         }
 
-        return Inertia::render('Triage/Show', [...$form, 'patient' => $patient]);
+        // Clinic operation build (owner, 20 Dec 2026): the form opens as a pop-up over the Registration board.
+        return Inertia::render('Triage/Show', [...$form, 'patient' => $patient,
+            'board' => Inertia::defer(fn () => app(VisitDirectoryService::class)->backdropBoard($request->user()))]);
     }
 
     public function store(RecordTriageRequest $request, Visit $visit, TriageService $triage): RedirectResponse
@@ -54,6 +57,7 @@ class TriageController extends Controller
             ? __('Triage saved · :zone zone', ['zone' => ucfirst($row->chosen_zone)])
             : __('Triage readings saved.')]);
 
-        return to_route('registration.index', ['tab' => 'triage']);
+        // Back to the board the pop-up opened over (owner, 20 Dec 2026), not the Triage tab.
+        return to_route('registration.index');
     }
 }

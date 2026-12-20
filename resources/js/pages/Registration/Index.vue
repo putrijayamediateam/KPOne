@@ -284,18 +284,25 @@ const boardRows = computed<PatientBoardRow[]>(() =>
                       ? { label: 'Cancelled', tone: 'cancelled' as const }
                       : visit.queueStatus === 'serving'
                         ? { label: 'Serving Now', tone: 'serving' as const }
-                        : visit.queueStatus === 'waiting'
-                          ? { label: 'Waiting', tone: 'waiting' as const }
-                          : visit.queueStatus === 'removed'
-                            ? {
-                                  label: queuePresentationLabel({
-                                      status: 'removed',
-                                      removalReason: visit.queueRemovalReason,
-                                      visitStatus: visit.status,
-                                  }),
-                                  tone: 'removed' as const,
-                              }
-                            : { label: 'Registered', tone: 'neutral' as const };
+                        : visit.queueStatus === 'waiting' &&
+                            visit.triage?.triaged === false
+                          ? // Owner, 20 Dec 2026: a new consultation goes to Triage first.
+                            { label: 'Triage', tone: 'waiting' as const }
+                          : visit.queueStatus === 'waiting'
+                            ? { label: 'Waiting', tone: 'waiting' as const }
+                            : visit.queueStatus === 'removed'
+                              ? {
+                                    label: queuePresentationLabel({
+                                        status: 'removed',
+                                        removalReason: visit.queueRemovalReason,
+                                        visitStatus: visit.status,
+                                    }),
+                                    tone: 'removed' as const,
+                                }
+                              : {
+                                    label: 'Registered',
+                                    tone: 'neutral' as const,
+                                };
 
         return {
             key: visit.visitNumber,
@@ -304,6 +311,11 @@ const boardRows = computed<PatientBoardRow[]>(() =>
             details: visit.details ?? null,
             callHold: visit.callHold,
             triage: visit.triage,
+            triageUrl:
+                visit.triage?.triaged === false
+                    ? ((visit as typeof visit & { triageUrl?: string | null })
+                          .triageUrl ?? null)
+                    : null,
             patientName: visit.patientName,
             patientNumber: visit.patientNumber,
             visitNumber: visit.visitNumber,

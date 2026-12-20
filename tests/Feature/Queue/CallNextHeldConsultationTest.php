@@ -102,15 +102,16 @@ class CallNextHeldConsultationTest extends ClinicalTestCase
         $this->ownBlock($doctor)->assertOk()->assertExactJson(['callNext' => null]);
     }
 
-    public function test_calling_from_a_held_consultation_goes_to_the_queue_board_and_keeps_the_held_patient_held(): void
+    public function test_calling_from_a_held_consultation_opens_the_new_consultation_and_keeps_the_held_patient_held(): void
     {
         [$doctor, $ca, $held] = $this->heldConsultation();
         $next = $this->consultationVisit($ca, $doctor);
         $this->send($ca, $next);
         $candidate = $this->ownBlock($doctor)->json('callNext.candidate');
 
+        // Owner, 20 Dec 2026: the doctor's own call opens the new patient's consultation (the held one stays held).
         $this->callNext($doctor, $candidate, ['from' => 'consultation', 'from_visit' => $held->visit_number])
-            ->assertRedirect(route('queue.index'))
+            ->assertRedirect(route('encounters.show', $next->visit_number))
             ->assertSessionHasNoErrors();
 
         $this->assertSame(QueueEntry::STATUS_SERVING, $next->queueEntry()->sole()->status);

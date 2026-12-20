@@ -37,6 +37,8 @@ export type PatientBoardRow = {
     triage?: TriageZoneSummary | null;
     /** TRI-1e: the patient's own doctor's read-only triage view, when allowed. */
     triageViewUrl?: string | null;
+    /** The triage form for a waiting consultation with no triage yet (CA and CA Supervisor only). */
+    triageUrl?: string | null;
     // Minutes since the open step started, or since it was marked done.
     treatmentMinutes?: number | null;
     patientName: string;

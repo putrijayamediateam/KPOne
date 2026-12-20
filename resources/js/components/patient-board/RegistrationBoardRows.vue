@@ -51,6 +51,11 @@ const mainAction = (row: PatientBoardRow): RowMainAction => {
         };
     }
 
+    // Owner, 20 Dec 2026: a waiting consultation with no triage yet goes to Triage first.
+    if (row.triageUrl) {
+        return { kind: 'link', label: 'Record triage', href: row.triageUrl };
+    }
+
     if (row.can.call) {
         return {
             kind: 'emit',
