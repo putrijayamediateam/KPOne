@@ -59,6 +59,9 @@ type Row = {
     quantityScaled: number;
     unit: string;
     originalBasis: string;
+    source: string;
+    lastPaidSen: number | null;
+    lastPaid: string | null;
     reversed: boolean;
     canEnter: boolean;
     acceptedId: string | null;
@@ -106,7 +109,6 @@ const stateOptions = [
         hint: 'Checked and counting',
     },
 ];
-const aboutOpen = ref(false);
 const chooseState = (value: string) => {
     state.value = value;
     visit();
@@ -117,10 +119,66 @@ const acceptedCost = (row: Row) =>
     row.history.find((cost) => cost.publicId === row.acceptedId) ?? null;
 const rowState = (row: Row) =>
     waitingCost(row)
-        ? { label: 'Waiting for a check', tone: 'accent' as const }
+        ? { label: 'Waiting for check', tone: 'accent' as const }
         : row.acceptedId
           ? { label: 'Accepted', tone: 'success' as const }
-          : { label: 'Needs a cost', tone: 'warning' as const };
+          : { label: 'No cost yet', tone: 'warning' as const };
+const shownCost = (row: Row) => waitingCost(row) ?? acceptedCost(row);
+// "3.6000" -> "3.60", "0.4550" -> "0.455": at least two decimals, no trailing zeros past them.
+const shortRm = (perUnit: string) => perUnit.replace(/(\.\d\d\d*?)0+$/, '$1');
+const singular = (unit: string) => unit.replace(/s$/, '');
+const versusLast = (row: Row) => {
+    const cost = shownCost(row);
+
+    if (!cost || !row.lastPaidSen) {
+        return null;
+    }
+
+    const change = Math.round(
+        ((Number(cost.perUnit) * 100 - row.lastPaidSen) / row.lastPaidSen) *
+            100,
+    );
+
+    return change === 0 ? 'same' : `${change > 0 ? '+' : ''}${change}%`;
+};
+const month = (when: string | null) =>
+    when?.split(' ')[1]?.replace(',', '') ?? '';
+const historyRows = computed(() => {
+    const bySku = new Map<
+        string,
+        { key: string; sku: string; costs: Cost[] }
+    >();
+
+    for (const row of props.costs.rows) {
+        const line = bySku.get(row.skuCode) ?? {
+            key: row.skuCode,
+            sku: `${row.skuCode} · ${row.item}`,
+            costs: [],
+        };
+        line.costs.push(
+            ...row.history.filter((cost) => cost.status !== 'waiting'),
+        );
+        bySku.set(row.skuCode, line);
+    }
+
+    return [...bySku.values()]
+        .filter((line) => line.costs.length > 0)
+        .map((line) => {
+            const oldest = [...line.costs].reverse();
+
+            return {
+                key: line.key,
+                sku: line.sku,
+                trail: oldest
+                    .map(
+                        (cost) =>
+                            `RM ${shortRm(cost.perUnit)} (${month(cost.decidedAt)})`,
+                    )
+                    .join(' → '),
+                status: statusLabel(oldest[oldest.length - 1]),
+            };
+        });
+});
 const statusLabel = (cost: Cost) =>
     cost.status === 'accepted'
         ? 'Accepted'
@@ -303,99 +361,67 @@ watch(
         <PageHeader class="text-base" title="Inventory"> </PageHeader>
         <InventoryHubTabs hub="purchasing" current="bills" sub="costs" />
 
+        <!-- UI parity (owner, 18-20 Dec 2026): the prototype's "Costs to fill in" card with Source and Last price paid,
+             then the Cost history card. The state filter and search sit small in the card header; the work opens in a pop-up. -->
         <section
-            class="flex flex-col gap-3 rounded-2xl bg-muted/60 p-4"
-            aria-label="Find cost entries"
-            data-testid="hand-costs-hero"
+            class="flex min-w-0 flex-col gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+            data-testid="hand-cost-table"
         >
-            <div
-                class="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4"
-                role="radiogroup"
-                aria-label="Show"
-                data-testid="hand-cost-state-tabs"
-            >
-                <button
-                    v-for="option in stateOptions"
-                    :key="option.value"
-                    type="button"
-                    role="radio"
-                    :aria-checked="state === option.value"
-                    class="flex w-full min-w-0 cursor-pointer flex-col gap-0.5 rounded-xl px-3 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    :class="
-                        state === option.value
-                            ? 'bg-card ring-2 ring-primary/60'
-                            : 'bg-card/70 hover:bg-card'
-                    "
-                    @click="chooseState(option.value)"
-                >
-                    <span
-                        class="flex items-center gap-1.5 font-semibold lg:whitespace-nowrap"
-                        >{{ option.label
-                        }}<span
-                            v-if="state === option.value"
-                            class="rounded-full bg-primary px-1.5 text-xs leading-[18px] font-semibold text-primary-foreground tabular-nums"
-                            data-testid="hand-cost-total"
-                            >{{ costs.total }}</span
-                        ></span
-                    >
-                    <span class="truncate text-xs text-muted-foreground">{{
-                        option.hint
-                    }}</span>
-                </button>
-            </div>
-            <form
-                class="flex flex-wrap items-center gap-2"
-                role="search"
-                @submit.prevent="visit()"
-            >
-                <div class="relative min-w-[14rem] flex-1">
-                    <label for="hand-cost-search" class="sr-only"
-                        >Search item, SKU or batch</label
-                    >
-                    <Search
-                        class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
-                        aria-hidden="true"
-                    />
-                    <Input
-                        id="hand-cost-search"
-                        v-model="q"
-                        type="search"
-                        maxlength="100"
-                        placeholder="Search item, SKU or batch"
-                        class="h-11 rounded-full bg-card pl-10 lg:h-9"
-                    />
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                    <h2 class="text-base font-bold">Costs to fill in</h2>
+                    <p class="text-xs text-muted-foreground">
+                        Stock that came in without a cost (opening stock, or a
+                        delivery with no price). One person types the cost from
+                        the supplier invoice, another person checks it against
+                        that invoice and the last price paid. Only then it
+                        counts in stock value.
+                    </p>
                 </div>
-                <button
-                    class="inline-flex min-h-11 items-center justify-center rounded-full bg-card px-4 text-sm font-medium whitespace-nowrap hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                    type="submit"
+                <form
+                    class="flex flex-wrap items-center gap-2"
+                    role="search"
+                    data-testid="hand-cost-state-tabs"
+                    @submit.prevent="visit()"
                 >
-                    Search
-                </button>
-                <button
-                    type="button"
-                    class="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[13px] whitespace-nowrap text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                    :aria-expanded="aboutOpen"
-                    aria-controls="hand-costs-about"
-                    @click="aboutOpen = !aboutOpen"
-                >
-                    <Info class="size-4" aria-hidden="true" />
-                    {{ aboutOpen ? 'Hide' : 'About this page' }}
-                </button>
-            </form>
-            <div
-                v-show="aboutOpen"
-                id="hand-costs-about"
-                class="space-y-1 rounded-xl bg-card/70 px-4 py-3 text-[12.5px] text-muted-foreground"
-                data-testid="hub-page-note"
-            >
-                <p>
-                    Enter a missing or estimated cost, then have a second person
-                    check it. All branches.
-                </p>
-                <p>
-                    Dates are in branch time ({{ costs.timezone }}). Accepted
-                    history is never edited.
-                </p>
+                    <label for="hand-cost-state" class="sr-only">Show</label>
+                    <select
+                        id="hand-cost-state"
+                        v-model="state"
+                        class="h-9 rounded-full border bg-card px-3 text-[13px]"
+                        @change="chooseState(state)"
+                    >
+                        <option
+                            v-for="option in stateOptions"
+                            :key="option.value"
+                            :value="option.value"
+                        >
+                            {{ option.label }}
+                        </option>
+                    </select>
+                    <span
+                        class="rounded-full bg-primary px-1.5 text-xs leading-[18px] font-semibold text-primary-foreground tabular-nums"
+                        data-testid="hand-cost-total"
+                        >{{ costs.total }}</span
+                    >
+                    <div class="relative">
+                        <label for="hand-cost-search" class="sr-only"
+                            >Search item, SKU or batch</label
+                        >
+                        <Search
+                            class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                            aria-hidden="true"
+                        />
+                        <Input
+                            id="hand-cost-search"
+                            v-model="q"
+                            type="search"
+                            maxlength="100"
+                            placeholder="Search item, SKU or batch"
+                            class="h-9 w-56 rounded-full bg-card pl-9"
+                        />
+                    </div>
+                </form>
             </div>
             <p
                 class="flex gap-2 rounded-xl bg-amber-500/10 px-3 py-2 text-[12.5px] font-medium text-[#8a5a00] dark:text-amber-200"
@@ -403,48 +429,30 @@ watch(
                 <Info class="mt-0.5 size-4 shrink-0" aria-hidden="true" />{{
                     costs.banner
                 }}
+                Dates are in branch time ({{ costs.timezone }}).
             </p>
-        </section>
-
-        <p
-            v-if="costs.rows.length === 0"
-            class="rounded-2xl bg-card p-6 text-muted-foreground shadow-card dark:ring-1 dark:ring-white/5"
-        >
-            Nothing needs a cost.
-        </p>
-
-        <!-- UI parity (owner, 18 Dec 2026): the prototype's "Costs to fill in" card, a table with Open per row; the work opens in a pop-up. -->
-        <section
-            v-else
-            class="flex min-w-0 flex-col gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
-            data-testid="hand-cost-table"
-        >
-            <div>
-                <h2 class="text-base font-bold">Costs to fill in</h2>
-                <p class="text-xs text-muted-foreground">
-                    Stock that came in without a cost (opening stock, or a
-                    delivery with no price). One person types the cost from the
-                    supplier invoice, another person checks it. Only then it
-                    counts in stock value.
-                </p>
-            </div>
-            <div class="overflow-x-auto">
+            <p
+                v-if="costs.rows.length === 0"
+                class="py-4 text-muted-foreground"
+            >
+                Nothing needs a cost.
+            </p>
+            <div v-else class="overflow-x-auto">
                 <table class="w-full text-left text-[13px]">
                     <thead class="text-xs text-muted-foreground">
                         <tr class="border-b">
                             <th class="px-2 py-2 font-medium">SKU</th>
-                            <th class="px-2 py-2 text-right font-medium">
-                                Qty
-                            </th>
-                            <th class="px-2 py-2 font-medium">Received</th>
-                            <th class="px-2 py-2 text-right font-medium">
-                                Cost entered
-                            </th>
+                            <th class="px-2 py-2 font-medium">Qty</th>
+                            <th class="px-2 py-2 font-medium">Source</th>
+                            <th class="px-2 py-2 font-medium">Cost entered</th>
                             <th class="px-2 py-2 font-medium">Invoice</th>
+                            <th class="px-2 py-2 font-medium">
+                                Last price paid
+                            </th>
                             <th class="px-2 py-2 font-medium">Entered by</th>
                             <th class="px-2 py-2 font-medium">Status</th>
                             <th class="px-2 py-2">
-                                <span class="sr-only">Open</span>
+                                <span class="sr-only">Actions</span>
                             </th>
                         </tr>
                     </thead>
@@ -452,48 +460,48 @@ watch(
                         <tr
                             v-for="row in costs.rows"
                             :key="row.publicId"
-                            class="cursor-pointer border-b last:border-b-0 hover:bg-muted/40"
+                            class="cursor-pointer border-b align-top last:border-b-0 hover:bg-muted/40"
                             data-testid="hand-cost-row"
                             @click="openRow($event, () => choose(row))"
                         >
-                            <td class="px-2 py-2.5">
-                                <div class="font-semibold break-words">
-                                    {{ row.item }}
-                                </div>
-                                <div class="text-xs text-muted-foreground">
-                                    <span class="font-mono">{{
-                                        row.skuCode
-                                    }}</span>
-                                    · Batch {{ row.batch }}
+                            <td class="px-2 py-2.5 font-semibold break-words">
+                                {{ row.skuCode }} · {{ row.item }}
+                                <div
+                                    class="text-xs font-normal text-muted-foreground"
+                                >
+                                    Batch {{ row.batch }} · {{ row.date }}
                                 </div>
                             </td>
-                            <td class="px-2 py-2.5 text-right tabular-nums">
+                            <td class="px-2 py-2.5 tabular-nums">
                                 {{ trimQuantity(row.quantity) }} {{ row.unit }}
                             </td>
-                            <td class="px-2 py-2.5">
-                                {{ row.branch }}
-                                <div class="text-xs text-muted-foreground">
-                                    {{ row.date }}
-                                </div>
+                            <td class="px-2 py-2.5 break-words">
+                                {{ row.source }}
                             </td>
-                            <td class="px-2 py-2.5 text-right tabular-nums">
+                            <td class="px-2 py-2.5 tabular-nums">
+                                <template v-if="shownCost(row)">
+                                    RM
+                                    {{ shortRm(shownCost(row)!.perUnit) }} per
+                                    {{ singular(row.unit) }}
+                                    <template v-if="versusLast(row)"
+                                        >({{ versusLast(row) }} vs
+                                        last)</template
+                                    >
+                                </template>
+                                <template v-else>—</template>
+                            </td>
+                            <td class="px-2 py-2.5 break-words">
+                                {{ shownCost(row)?.reference ?? '—' }}
+                            </td>
+                            <td class="px-2 py-2.5 tabular-nums">
                                 {{
-                                    (waitingCost(row) ?? acceptedCost(row))
-                                        ? `RM ${(waitingCost(row) ?? acceptedCost(row))?.total}`
+                                    row.lastPaid
+                                        ? `RM ${row.lastPaid} per ${singular(row.unit)}`
                                         : '—'
                                 }}
                             </td>
-                            <td class="px-2 py-2.5 break-words">
-                                {{
-                                    (waitingCost(row) ?? acceptedCost(row))
-                                        ?.reference ?? '—'
-                                }}
-                            </td>
                             <td class="px-2 py-2.5">
-                                {{
-                                    (waitingCost(row) ?? acceptedCost(row))
-                                        ?.enteredBy ?? '—'
-                                }}
+                                {{ shownCost(row)?.enteredBy ?? '—' }}
                             </td>
                             <td class="px-2 py-2.5">
                                 <StatusBadge
@@ -505,6 +513,34 @@ watch(
                             <td
                                 class="px-2 py-2.5 text-right whitespace-nowrap"
                             >
+                                <template v-if="waitingCost(row)?.canCheck">
+                                    <Button
+                                        size="sm"
+                                        class="mr-1.5 rounded-full"
+                                        data-testid="hand-cost-row-match"
+                                        @click.stop="
+                                            check(
+                                                row,
+                                                waitingCost(row)!,
+                                                'accepted',
+                                            )
+                                        "
+                                        >Matches invoice</Button
+                                    >
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        class="mr-1.5 rounded-full"
+                                        @click.stop="
+                                            check(
+                                                row,
+                                                waitingCost(row)!,
+                                                'rejected',
+                                            )
+                                        "
+                                        >Send back</Button
+                                    >
+                                </template>
                                 <Button
                                     v-if="row.canEnter && !waitingCost(row)"
                                     size="sm"
@@ -529,6 +565,49 @@ watch(
                     </tbody>
                 </table>
             </div>
+        </section>
+
+        <section
+            class="flex min-w-0 flex-col gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+            data-testid="hand-cost-history"
+        >
+            <div>
+                <h2 class="text-base font-bold">Cost history</h2>
+                <p class="text-xs text-muted-foreground">
+                    Every cost entered and checked for a SKU, oldest to newest,
+                    so a jump is easy to see.
+                </p>
+            </div>
+            <p
+                v-if="historyRows.length === 0"
+                class="text-[13px] text-muted-foreground"
+            >
+                No checked costs on this page yet.
+            </p>
+            <table v-else class="w-full text-left text-[13px]">
+                <thead class="text-xs text-muted-foreground">
+                    <tr class="border-b">
+                        <th class="px-2 py-2 font-medium">SKU</th>
+                        <th class="px-2 py-2 font-medium">History</th>
+                        <th class="px-2 py-2 font-medium">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr
+                        v-for="line in historyRows"
+                        :key="line.key"
+                        class="border-b last:border-b-0"
+                    >
+                        <td class="px-2 py-2.5 font-semibold">
+                            {{ line.sku }}
+                        </td>
+                        <td class="px-2 py-2.5 tabular-nums">
+                            {{ line.trail }}
+                        </td>
+                        <td class="px-2 py-2.5">{{ line.status }}</td>
+                    </tr>
+                </tbody>
+            </table>
         </section>
 
         <!-- prettier-ignore -->
