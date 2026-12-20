@@ -61,11 +61,18 @@ test('the left column holds the patient and allergies, the centre the editable l
         );
     }
 
+    // Clinic operation (owner, 20 Dec 2026, from the prototype): the call bar opens the centre column.
+    for (const id of ['dispensary-actions', 'dispensary-call']) {
+        assert.ok(
+            at(`data-testid="${id}"`) > main &&
+                at(`data-testid="${id}"`) < right,
+            id,
+        );
+    }
+
     for (const id of [
         'dispensary-summary',
-        'dispensary-actions',
         'dispensary-verify',
-        'dispensary-call',
         'dispensary-complete-open',
     ]) {
         assert.ok(at(`data-testid="${id}"`) > right, id);

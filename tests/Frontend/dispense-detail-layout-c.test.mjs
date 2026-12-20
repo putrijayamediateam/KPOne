@@ -52,11 +52,17 @@ test('the medicines are numbered and each add form opens only on demand', () => 
 
 // Clinic operation (owner's design B, 20 Dec 2026): Return to Doctor moves up beside the [Scan | Medicine | Service]
 // group; the finish card keeps the call, the [Save all lines | View labels | Print labels] group and the main action.
-test('one finish card holds the call, the lines and labels group and the main action; Return to Doctor sits by the add group', () => {
+// Clinic operation (owner, 20 Dec 2026, from the prototype): the call bar with Start Dispensing sits at the top of the
+// lists; the finish card keeps the lines and labels group and the main action.
+test('the call bar opens the lists; the finish card holds the lines and labels group and the main action; Return to Doctor sits by the add group', () => {
+    assert.match(
+        show,
+        /data-testid="dispensary-main"[\s\S]*?data-testid="dispensary-actions"[\s\S]*?data-testid="dispensary-start"[\s\S]*?data-testid="dispensary-add-group"/,
+    );
     const finish = show.slice(show.indexOf('data-testid="dispensary-finish"'));
     assert.match(
         finish.slice(0, finish.indexOf('data-testid="dispensary-verify"')),
-        /data-testid="dispensary-actions"[\s\S]*?data-testid="dispensary-line-tools"[\s\S]*?data-testid="dispensary-primary"/,
+        /data-testid="dispensary-line-tools"[\s\S]*?data-testid="dispensary-primary"/,
     );
     assert.match(
         show,
