@@ -18,13 +18,10 @@ const code = page.replace(/<!--[\s\S]*?-->|\/\/[^\n]*/g, '');
 test('STK-47: "This week" comes first, then the three views as tabs', () => {
     const body = template(page);
     assert.ok(body.indexOf('This week') < body.indexOf('<OperationalTabs'));
+    // Owner, 19 Dec 2026 (card, option A): Requests is its own Central store pill, so the switch hides on it.
+    assert.match(page, /v-if="store\.filters\.tab !== 'requests'"/);
 
-    for (const label of [
-        "label: 'Store stock'",
-        "label: 'Branch stock'",
-        // Page 50 (owner pick B, 9 Dec 2026, assertion change approved): the tab reads "Requests".
-        "label: 'Requests'",
-    ]) {
+    for (const label of ["label: 'Store stock'", "label: 'Branch stock'"]) {
         assert.ok(page.includes(label), label);
     }
 
@@ -56,7 +53,9 @@ test('STK-47: no cost or value on the page', () => {
 // Page 50 (owner pick B, 9 Dec 2026, assertion change approved): store and branch stock are one line a medicine
 // instead of a 1024 px matrix with cards below; each branch reads "388 of level 350".
 test('STK-47: branch stock is one line a medicine, each branch against its level, and "Below level" in words', () => {
-    assert.match(page, /<ul class="text-sm" aria-label="Branch stock">/);
+    // UI parity (owner, 18 Dec 2026): branch stock is the prototype's "Send to branches" table, a column per branch.
+    assert.match(page, /aria-label="Branch stock"[\s\S]{0,40}>/);
+    assert.match(page, /v-for="branch in store\.branchStock\.branches"/);
     assert.match(page, /<ul class="text-sm" aria-label="Store stock">/);
     assert.match(page, /label="Below level"/);
     assert.match(
@@ -145,7 +144,8 @@ test('STK-60: the reminder shows in info tone with one outline link on Inventory
 test('STK-47: the Central store link shows only to warehouse holders', () => {
     assert.match(
         panel,
-        /v-if="canViewCentralStore"\s+href="\/inventory\/central-store"/,
+        // UI parity (owner, 19 Dec 2026): On the way is itself a Central store pill, so the link hides there.
+        /v-if="canViewCentralStore && !transferTable"\s+href="\/inventory\/central-store"/,
     );
     assert.match(panel, /:id="`stock-request-\$\{row\.publicId\}`"/);
 });

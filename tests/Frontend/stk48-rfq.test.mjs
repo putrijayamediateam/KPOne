@@ -19,13 +19,15 @@ const filledButtons = (source) =>
 
 // STK-48 (owner decision 21): requests for quotation before a purchase order.
 test('STK-48: the list has one filled button, "Start a quote round", and rows say how many quotes are in', () => {
-    assert.match(list, />Start a quote round</);
+    // UI parity (owner, 18 Dec 2026): the list button reads "+ Request quotes", as in the prototype; the dialog keeps its title.
+    assert.match(list, />\+ Request quotes</);
+    assert.match(list, /<DialogTitle>Start a quote round<\/DialogTitle>/);
     assert.match(list, /idempotency_key: start\.key/);
     assert.match(list, /'quote' : 'quotes'\} in/);
-    // The start dialog's own submit is the only other filled button, inside the dialog.
+    // The list has no filled button now (the prototype's outline "+ Request quotes"); the dialog's submit is the filled one.
     assert.equal(
         filledButtons(list.slice(0, list.indexOf('<Dialog'))).length,
-        1,
+        0,
     );
     assert.match(lib, /chosen: 'success'/);
     assert.doesNotMatch(lib, /waiting: 'success'|quotes_in: 'success'/);

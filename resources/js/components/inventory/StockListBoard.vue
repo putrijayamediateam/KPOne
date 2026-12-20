@@ -1,0 +1,507 @@
+<script setup lang="ts">
+import { Link, router } from '@inertiajs/vue3';
+import { ArrowDownUp, ChevronDown, List, Lock, ScanBarcode } from '@lucide/vue';
+import { computed, ref } from 'vue';
+
+/**
+ * Owner, 18 Dec 2026 (3:39pm): the Stock list as drawn in the prototype. A branch dropdown (locked to the person's branch
+ * without the all-branches permission), Stock take and Stock adjustment, four tiles, and one row per medicine that opens
+ * to its batches. Value at cost is sent and shown only to cost holders. Movement opens the medicine's records.
+ */
+export type StockListBatch = {
+    batch: string;
+    expiry: string;
+    held: boolean;
+    quantity: number;
+    split: Array<{ place: string; quantity: number }>;
+    dispenseFirst: boolean;
+};
+export type StockListProduct = {
+    code: string;
+    name: string;
+    form: string;
+    unit: string;
+    onHand: number;
+    perDay: number;
+    daysLeft: number | null;
+    firstExpiry: string | null;
+    batches: StockListBatch[];
+    valueSen?: number | null;
+};
+export type StockList = {
+    branch: string;
+    places: Array<{ value: string; label: string }>;
+    locked: boolean;
+    today: string;
+    canCost: boolean;
+    tiles: {
+        products: number;
+        under14: number;
+        expiringBatches: number;
+        valueSen?: number;
+    };
+    products: StockListProduct[];
+};
+
+const props = defineProps<{
+    list: StockList;
+    canTake: boolean;
+    canAdjust: boolean;
+}>();
+
+const open = ref<string | null>(null);
+const toggle = (code: string): void => {
+    open.value = open.value === code ? null : code;
+};
+
+const placeLabel = computed(
+    () =>
+        props.list.places.find((p) => p.value === props.list.branch)?.label ??
+        '',
+);
+const scopeName = computed(() =>
+    props.list.branch === 'all' ? 'all branches' : placeLabel.value,
+);
+function chooseBranch(event: Event): void {
+    router.get(
+        '/inventory',
+        { branch: (event.target as HTMLSelectElement).value },
+        { preserveScroll: true },
+    );
+}
+
+const MONTHS = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+];
+function monthLabel(date: string | null): string {
+    if (!date) {
+        return '—';
+    }
+
+    const [year, month] = date.split('-');
+
+    return `${MONTHS[Number(month) - 1]} ${year}`;
+}
+// Months from today to the expiry month, as the prototype colours it: red within 3, amber within 6, green after.
+function monthsLeft(date: string): number {
+    const [y, m] = date.split('-').map(Number);
+    const [ty, tm] = props.list.today.split('-').map(Number);
+
+    return (y - ty) * 12 + (m - tm);
+}
+function expiryTone(date: string | null): string {
+    if (!date) {
+        return 'bg-muted text-muted-foreground';
+    }
+
+    const left = monthsLeft(date);
+
+    if (left <= 3) {
+        return 'bg-red-500/10 text-red-700 dark:text-red-300';
+    }
+
+    if (left <= 6) {
+        return 'bg-amber-500/15 text-amber-800 dark:text-amber-300';
+    }
+
+    return 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300';
+}
+function daysTone(days: number | null): string {
+    if (days === null) {
+        return 'text-muted-foreground';
+    }
+
+    if (days < 14) {
+        return 'text-red-700 dark:text-red-400';
+    }
+
+    return days < 30
+        ? 'text-amber-800 dark:text-amber-300'
+        : 'text-emerald-700 dark:text-emerald-400';
+}
+function daysBar(days: number | null): string {
+    if (days === null) {
+        return 'bg-transparent';
+    }
+
+    if (days < 14) {
+        return 'bg-red-600';
+    }
+
+    return days < 30 ? 'bg-amber-700' : 'bg-emerald-600';
+}
+const num = (value: number): string =>
+    value.toLocaleString('en-MY', { maximumFractionDigits: 3 });
+const rm = (sen: number | null | undefined): string =>
+    sen === null || sen === undefined
+        ? '—'
+        : `RM ${(sen / 100).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+function unitLabel(product: StockListProduct): string {
+    const unit = product.unit.toLowerCase();
+
+    return `${num(product.onHand)} ${unit}${product.onHand === 1 || unit.endsWith('s') ? '' : 's'}`;
+}
+function movementHref(code: string, batch?: string): string {
+    const query = new URLSearchParams({ search: code });
+
+    if (batch) {
+        query.set('batch', batch);
+    }
+
+    return `/inventory/activity?${query.toString()}`;
+}
+</script>
+
+<template>
+    <div class="flex min-w-0 flex-col gap-4" data-testid="stock-list-board">
+        <div class="flex flex-wrap items-center gap-2.5">
+            <label class="flex items-center gap-2">
+                <span class="sr-only">Branch</span>
+                <span class="relative inline-flex">
+                    <select
+                        :value="list.branch"
+                        :disabled="list.locked"
+                        class="h-10 min-w-[190px] cursor-pointer appearance-none rounded-full border border-primary/35 bg-card pr-10 pl-4 text-[14px] font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.04),0_2px_8px_rgba(0,122,255,0.12)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default disabled:border-border disabled:bg-muted disabled:shadow-none"
+                        aria-label="Branch"
+                        data-testid="stock-branch"
+                        @change="chooseBranch"
+                    >
+                        <option
+                            v-for="place in list.places"
+                            :key="place.value"
+                            :value="place.value"
+                        >
+                            {{ place.label }}
+                        </option>
+                    </select>
+                    <Lock
+                        v-if="list.locked"
+                        class="pointer-events-none absolute top-1/2 right-3.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+                        aria-hidden="true"
+                    />
+                    <ChevronDown
+                        v-else
+                        class="pointer-events-none absolute top-1/2 right-3.5 size-3.5 -translate-y-1/2 text-primary"
+                        stroke-width="3"
+                        aria-hidden="true"
+                    />
+                </span>
+                <span v-if="list.locked" class="text-xs text-muted-foreground"
+                    >Your branch only</span
+                >
+            </label>
+            <span class="mr-auto" />
+            <Link
+                v-if="canTake"
+                href="/inventory/counts"
+                class="inline-flex min-h-11 items-center gap-2 rounded-full border border-primary/35 bg-card px-4 text-[14px] font-semibold text-primary hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-10"
+                data-testid="stock-take"
+                ><ScanBarcode class="size-4" aria-hidden="true" />Stock
+                take</Link
+            >
+            <Link
+                v-if="canAdjust"
+                href="/inventory/update-stock"
+                class="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-[18px] text-[14px] font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-10"
+                data-testid="stock-adjustment"
+                ><ArrowDownUp class="size-4" aria-hidden="true" />Stock
+                adjustment</Link
+            >
+        </div>
+        <slot name="tabs" />
+        <slot name="waiting" />
+
+        <div
+            class="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3"
+            data-testid="stock-tiles"
+        >
+            <div class="rounded-2xl bg-card px-4 py-3.5 shadow-card">
+                <p class="text-2xl font-bold tabular-nums">
+                    {{ list.tiles.products }}
+                </p>
+                <p class="text-xs text-muted-foreground">Products</p>
+            </div>
+            <div class="rounded-2xl bg-card px-4 py-3.5 shadow-card">
+                <p
+                    class="text-2xl font-bold tabular-nums"
+                    :class="
+                        list.tiles.under14
+                            ? 'text-red-700 dark:text-red-400'
+                            : 'text-emerald-700 dark:text-emerald-400'
+                    "
+                >
+                    {{ list.tiles.under14 }}
+                </p>
+                <p class="text-xs text-muted-foreground">
+                    Under 14 days left, {{ scopeName }}
+                </p>
+            </div>
+            <div class="rounded-2xl bg-card px-4 py-3.5 shadow-card">
+                <p
+                    class="text-2xl font-bold tabular-nums"
+                    :class="
+                        list.tiles.expiringBatches
+                            ? 'text-amber-800 dark:text-amber-300'
+                            : 'text-emerald-700 dark:text-emerald-400'
+                    "
+                >
+                    {{ list.tiles.expiringBatches }}
+                </p>
+                <p class="text-xs text-muted-foreground">
+                    Batches expiring within 3 months
+                </p>
+            </div>
+            <div
+                v-if="list.canCost"
+                class="rounded-2xl bg-card px-4 py-3.5 shadow-card"
+            >
+                <p class="text-2xl font-bold tabular-nums">
+                    {{ rm(list.tiles.valueSen) }}
+                </p>
+                <p class="text-xs text-muted-foreground">Stock value at cost</p>
+            </div>
+        </div>
+
+        <section
+            class="rounded-2xl bg-card px-1.5 pt-1.5 pb-2.5 shadow-card dark:ring-1 dark:ring-white/5"
+            aria-label="Stock list"
+        >
+            <p
+                v-if="list.products.length === 0"
+                class="px-4 py-6 text-[13px] text-muted-foreground"
+            >
+                No stock at {{ scopeName }} yet.
+            </p>
+            <div v-else class="overflow-x-auto">
+                <table class="w-full min-w-[820px] border-collapse text-[13px]">
+                    <thead>
+                        <tr class="text-left text-muted-foreground">
+                            <th class="px-3.5 pt-3 pb-2 font-medium">
+                                Product
+                            </th>
+                            <th class="px-2 pt-3 pb-2 text-right font-medium">
+                                On hand
+                            </th>
+                            <th class="px-2 pt-3 pb-2 text-right font-medium">
+                                Daily usage
+                            </th>
+                            <th
+                                class="w-[170px] px-2 pt-3 pb-2 font-medium"
+                                title="Stock ÷ average use a day, last 90 days"
+                            >
+                                Days left
+                            </th>
+                            <th class="px-2 pt-3 pb-2 font-medium">
+                                First expiry
+                            </th>
+                            <th
+                                v-if="list.canCost"
+                                class="px-2 pt-3 pb-2 font-medium"
+                            >
+                                Value at cost
+                            </th>
+                            <th class="px-3 pt-3 pb-2">
+                                <span class="sr-only">Movement</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template
+                            v-for="product in list.products"
+                            :key="product.code"
+                        >
+                            <tr
+                                class="cursor-pointer border-t border-border hover:bg-black/[0.035] dark:hover:bg-white/5"
+                                :class="
+                                    open === product.code
+                                        ? 'bg-primary/[0.04]'
+                                        : ''
+                                "
+                                :data-testid="`stock-row-${product.code}`"
+                                @click="toggle(product.code)"
+                            >
+                                <td class="px-3.5 py-2.5">
+                                    <button
+                                        type="button"
+                                        class="flex items-center gap-2 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                        :aria-expanded="open === product.code"
+                                        @click.stop="toggle(product.code)"
+                                    >
+                                        <span
+                                            class="w-2.5 text-xs text-muted-foreground"
+                                            aria-hidden="true"
+                                            >{{
+                                                open === product.code
+                                                    ? '▾'
+                                                    : '▸'
+                                            }}</span
+                                        ><span
+                                            ><span
+                                                class="block font-semibold"
+                                                >{{ product.name }}</span
+                                            ><span
+                                                class="block text-xs text-muted-foreground"
+                                                >{{ product.code }} ·
+                                                {{ product.batches.length }}
+                                                {{
+                                                    product.batches.length === 1
+                                                        ? 'batch'
+                                                        : 'batches'
+                                                }}</span
+                                            ></span
+                                        >
+                                    </button>
+                                </td>
+                                <td
+                                    class="px-2 py-2.5 text-right font-semibold whitespace-nowrap tabular-nums"
+                                >
+                                    {{ unitLabel(product) }}
+                                </td>
+                                <td
+                                    class="px-2 py-2.5 text-right text-foreground/80 tabular-nums"
+                                >
+                                    {{
+                                        product.perDay
+                                            ? num(product.perDay)
+                                            : '—'
+                                    }}
+                                </td>
+                                <td class="px-2 py-2.5">
+                                    <div class="flex items-center gap-2">
+                                        <div
+                                            class="h-1.5 flex-1 rounded-full bg-black/[0.07] dark:bg-white/10"
+                                        >
+                                            <div
+                                                class="h-1.5 rounded-full"
+                                                :class="
+                                                    daysBar(product.daysLeft)
+                                                "
+                                                :style="{
+                                                    width: `${Math.min(100, Math.round(((product.daysLeft ?? 0) / 90) * 100))}%`,
+                                                }"
+                                            />
+                                        </div>
+                                        <span
+                                            class="min-w-14 font-semibold tabular-nums"
+                                            :class="daysTone(product.daysLeft)"
+                                            >{{
+                                                product.daysLeft === null
+                                                    ? 'No use'
+                                                    : `${product.daysLeft} days`
+                                            }}</span
+                                        >
+                                    </div>
+                                </td>
+                                <td class="px-2 py-2.5">
+                                    <span
+                                        class="rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap"
+                                        :class="expiryTone(product.firstExpiry)"
+                                        >{{
+                                            monthLabel(product.firstExpiry)
+                                        }}</span
+                                    >
+                                </td>
+                                <td
+                                    v-if="list.canCost"
+                                    class="px-2 py-2.5 whitespace-nowrap tabular-nums"
+                                >
+                                    {{ rm(product.valueSen) }}
+                                </td>
+                                <td class="py-2.5 pr-3 pl-2 text-right">
+                                    <Link
+                                        :href="movementHref(product.code)"
+                                        class="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-primary/35 bg-card px-3 text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                        @click.stop
+                                        ><List
+                                            class="size-3.5"
+                                            aria-hidden="true"
+                                        />Movement</Link
+                                    >
+                                </td>
+                            </tr>
+                            <tr
+                                v-if="open === product.code"
+                                class="bg-primary/[0.04]"
+                            >
+                                <td
+                                    :colspan="list.canCost ? 7 : 6"
+                                    class="pt-0.5 pr-3.5 pb-3 pl-8"
+                                >
+                                    <div
+                                        v-for="batch in product.batches"
+                                        :key="`${batch.batch}-${batch.expiry}`"
+                                        class="mt-1.5 flex flex-wrap items-center gap-3 rounded-xl bg-card px-3 py-2 shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
+                                        :data-testid="`stock-batch-${product.code}-${batch.batch}`"
+                                    >
+                                        <span
+                                            class="min-w-0 flex-[1_1_170px] font-semibold"
+                                            >{{ product.code }}-{{
+                                                batch.expiry.slice(2, 4)
+                                            }}{{ batch.expiry.slice(5, 7) }}
+                                            <span
+                                                v-if="batch.held"
+                                                class="ml-1.5 rounded-full bg-red-700 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-white"
+                                                >On hold, do not dispense</span
+                                            ><span
+                                                v-else-if="batch.dispenseFirst"
+                                                class="ml-1.5 rounded-full bg-primary px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-primary-foreground"
+                                                >Dispense first</span
+                                            ></span
+                                        >
+                                        <span
+                                            class="flex-[0_1_120px] text-foreground/80"
+                                            >Batch {{ batch.batch }}</span
+                                        >
+                                        <span
+                                            class="rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                                            :class="expiryTone(batch.expiry)"
+                                            >{{
+                                                monthLabel(batch.expiry)
+                                            }}</span
+                                        >
+                                        <span
+                                            class="flex-[2_1_160px] text-xs text-muted-foreground"
+                                            >{{
+                                                batch.split
+                                                    .map(
+                                                        (part) =>
+                                                            `${part.place} ${num(part.quantity)}`,
+                                                    )
+                                                    .join(' · ')
+                                            }}</span
+                                        >
+                                        <span
+                                            class="min-w-20 text-right font-semibold tabular-nums"
+                                            >{{ num(batch.quantity) }}</span
+                                        >
+                                        <Link
+                                            :href="
+                                                movementHref(
+                                                    product.code,
+                                                    batch.batch,
+                                                )
+                                            "
+                                            class="inline-flex min-h-8 items-center rounded-full border border-primary/35 bg-card px-2.5 text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                            >Movement</Link
+                                        >
+                                    </div>
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</template>

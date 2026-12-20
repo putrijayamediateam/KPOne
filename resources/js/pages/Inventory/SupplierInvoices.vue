@@ -244,8 +244,15 @@ const current = computed(
         props.invoices.invoices.rows[0] ??
         null,
 );
+// UI parity (owner, 18 Dec 2026): the prototype's Supplier bills table; Open shows the bill in a centred pop-up.
+const billOpen = ref(false);
 const pick = (invoice: Invoice) => {
     selectedId.value = invoice.publicId;
+    recordOpen.value = false;
+    billOpen.value = true;
+};
+const closePopup = () => {
+    billOpen.value = false;
     recordOpen.value = false;
 };
 const lineGrid =
@@ -786,7 +793,7 @@ const decisionError = computed(() =>
         </PageHeader>
         <InventoryHubTabs hub="purchasing" current="bills" />
         <section
-            class="rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
+            class="rounded-2xl bg-muted/60 p-4"
             aria-label="Supplier invoices by status"
             data-testid="bill-hero"
         >
@@ -959,80 +966,122 @@ const decisionError = computed(() =>
         />
 
         <!-- Page review 65 (owner pick 9 Dec 2026, layout B): list | the invoice, with its decision and payment inside it. -->
-        <div
-            v-else
-            class="grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)]"
-        >
-            <aside
-                class="flex w-full min-w-0 flex-col gap-1 rounded-2xl bg-card p-3 shadow-card dark:ring-1 dark:ring-white/5"
+        <div v-else class="flex flex-col gap-4">
+            <section
+                class="flex w-full min-w-0 flex-col gap-2.5 rounded-[18px] bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                 aria-label="Invoices"
             >
-                <h2 class="mx-2 mt-1 mb-1 text-[15px] font-semibold">
-                    Supplier invoices
-                </h2>
+                <h2 class="text-base font-bold">Supplier bills</h2>
                 <p
                     v-if="invoices.invoices.rows.length === 0"
-                    class="mx-2 my-1.5 text-muted-foreground"
+                    class="text-muted-foreground"
                 >
                     No invoices here.
                 </p>
-                <button
-                    v-for="invoice in invoices.invoices.rows"
-                    :key="invoice.publicId"
-                    type="button"
-                    class="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-[14px] px-2.5 py-1.5 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    :class="
-                        !recordOpen && current?.publicId === invoice.publicId
-                            ? 'row-chosen'
-                            : ''
-                    "
-                    :aria-pressed="current?.publicId === invoice.publicId"
-                    :data-testid="`invoice-${invoice.number}`"
-                    @click="pick(invoice)"
-                >
-                    <span class="min-w-0 flex-1">
-                        <span
-                            class="block whitespace-nowrap"
-                            :class="
-                                !recordOpen &&
-                                current?.publicId === invoice.publicId
-                                    ? 'font-semibold'
-                                    : 'font-medium'
-                            "
-                            >{{ invoice.number }}</span
-                        >
-                        <span class="block text-xs text-muted-foreground"
-                            >{{ invoice.supplier
-                            }}<template v-if="invoices.showAmounts">
-                                · {{ money(invoice.totalSen) }}</template
-                            ></span
-                        >
-                        <span class="mt-1 flex flex-wrap gap-1">
-                            <StatusBadge
-                                :status="invoice.status"
-                                :label="statusLabel[invoice.status]"
-                                :tone="statusTone[invoice.status]"
-                            />
-                            <StatusBadge
-                                v-if="dueWords(invoice)"
-                                status="due"
-                                :label="dueWords(invoice)?.text ?? ''"
-                                :tone="dueWords(invoice)?.tone"
-                                dot
-                            />
-                            <StatusBadge
-                                v-if="liveClaim(invoice)"
-                                status="claim"
-                                :label="
-                                    claimStatusLabel[liveClaim(invoice)!.status]
-                                "
-                                tone="warning"
-                                dot
-                                data-testid="claim-chip"
-                            />
-                        </span>
-                    </span>
-                </button>
+                <div v-else class="overflow-x-auto">
+                    <table
+                        class="w-full min-w-[820px] border-collapse text-[13px]"
+                    >
+                        <thead>
+                            <tr
+                                class="border-b border-border text-left text-xs text-muted-foreground"
+                            >
+                                <th class="px-2 py-2 font-medium">Bill</th>
+                                <th class="px-2 py-2 font-medium">PO</th>
+                                <th class="px-2 py-2 font-medium">Supplier</th>
+                                <th
+                                    v-if="invoices.showAmounts"
+                                    class="px-2 py-2 text-right font-medium"
+                                >
+                                    Bill
+                                </th>
+                                <th class="px-2 py-2 font-medium">Check</th>
+                                <th class="px-2 py-2 font-medium">Due</th>
+                                <th class="px-2 py-2">
+                                    <span class="sr-only">Open</span>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="invoice in invoices.invoices.rows"
+                                :key="invoice.publicId"
+                                class="border-b border-border/60 last:border-b-0"
+                                :data-testid="`invoice-${invoice.number}`"
+                            >
+                                <td class="px-2 py-2 whitespace-nowrap">
+                                    <span class="font-semibold">{{
+                                        invoice.number
+                                    }}</span>
+                                    <span
+                                        class="block text-xs text-muted-foreground"
+                                        >{{ invoice.invoiceDate }}</span
+                                    >
+                                </td>
+                                <td class="px-2 py-2 whitespace-nowrap">
+                                    {{ invoice.orderNumber }}
+                                </td>
+                                <td class="px-2 py-2">
+                                    {{ invoice.supplier }}
+                                </td>
+                                <td
+                                    v-if="invoices.showAmounts"
+                                    class="px-2 py-2 text-right whitespace-nowrap tabular-nums"
+                                >
+                                    {{ money(invoice.totalSen) }}
+                                </td>
+                                <td class="px-2 py-2">
+                                    <span class="flex flex-wrap gap-1">
+                                        <StatusBadge
+                                            :status="invoice.status"
+                                            :label="statusLabel[invoice.status]"
+                                            :tone="statusTone[invoice.status]"
+                                        />
+                                        <StatusBadge
+                                            v-if="liveClaim(invoice)"
+                                            status="claim"
+                                            :label="
+                                                claimStatusLabel[
+                                                    liveClaim(invoice)!.status
+                                                ]
+                                            "
+                                            tone="warning"
+                                            dot
+                                            data-testid="claim-chip"
+                                        />
+                                    </span>
+                                </td>
+                                <td class="px-2 py-2">
+                                    <StatusBadge
+                                        v-if="dueWords(invoice)"
+                                        status="due"
+                                        :label="dueWords(invoice)?.text ?? ''"
+                                        :tone="dueWords(invoice)?.tone"
+                                        dot
+                                    />
+                                    <span v-else class="text-muted-foreground"
+                                        >—</span
+                                    >
+                                </td>
+                                <td class="px-2 py-2 text-right">
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        class="min-h-11 rounded-full lg:min-h-8"
+                                        :aria-label="`Open ${invoice.number}`"
+                                        @click="pick(invoice)"
+                                        >Open</Button
+                                    >
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="text-xs text-muted-foreground">
+                    Bill, PO and what was counted are checked together. Payment
+                    happens in Bukku, not in KPJaya.
+                </p>
                 <CompactPagination
                     v-if="invoices.invoices.total > 0"
                     :current-page="invoices.invoices.page"
@@ -1048,8 +1097,11 @@ const decisionError = computed(() =>
                             )
                     "
                 />
-            </aside>
+            </section>
 
+            <!-- UI parity: the bill (or Record an invoice) opens in a centred pop-up; its content keeps its indentation. -->
+            <!-- prettier-ignore -->
+            <div v-show="billOpen || recordOpen" class="fixed inset-0 z-50 overflow-y-auto bg-black/40 p-4 sm:p-8" role="dialog" aria-modal="true" aria-label="Supplier bill" data-testid="bill-popup" @keydown.esc="closePopup" @click.self="closePopup"><div class="mx-auto flex max-w-4xl flex-col gap-2"><div class="flex justify-end"><Button type="button" variant="outline" size="sm" class="min-h-11 rounded-full bg-card lg:min-h-8" @click="closePopup">Close</Button></div>
             <section
                 class="flex min-w-0 flex-col gap-2 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                 :aria-label="recordOpen ? 'Record an invoice' : 'Invoice'"
@@ -1803,6 +1855,7 @@ const decisionError = computed(() =>
                     No invoice is selected.
                 </p>
             </section>
+            </div></div>
         </div>
 
         <OperationalConfirmDialog

@@ -73,7 +73,7 @@ const clear = () => {
 <template>
     <Head title="Receiving log" />
     <main class="w-full space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
-        <PageHeader title="Inventory"> </PageHeader>
+        <PageHeader title="Reports"> </PageHeader>
         <InventoryHubTabs hub="receiving" current="log" />
         <ReceivingCounts :counts="counts" />
 

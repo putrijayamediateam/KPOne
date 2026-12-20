@@ -75,12 +75,14 @@ const statusTone = (row: Row) =>
         >
         </PageHeader>
         <InventoryHubTabs hub="control" current="recalls" sub="register" />
+        <!-- UI parity (owner, 19 Dec 2026): the prototype's "Controlled register" card; each row has its own actions. -->
         <section
-            class="grid gap-3 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
+            class="grid gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
             data-testid="cd-hero"
         >
+            <h2 class="text-base font-bold">Controlled register</h2>
             <p
-                class="text-[13px] text-muted-foreground"
+                class="-mt-2 text-xs text-muted-foreground"
                 data-testid="hub-page-note"
             >
                 {{
@@ -138,7 +140,7 @@ const statusTone = (row: Row) =>
             <div
                 v-show="showAbout"
                 id="cd-about"
-                class="grid gap-3 rounded-xl bg-card/70 p-4"
+                class="grid gap-3 rounded-xl bg-muted/50 p-4"
             >
                 <p class="text-[12.5px] text-muted-foreground">
                     Every movement in or out of this branch is listed with a
@@ -165,7 +167,7 @@ const statusTone = (row: Row) =>
             Draft register — pending pharmacist review. Not a statutory register
             until a pharmacist approves its format.
         </p>
-        <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div class="grid items-start gap-4">
             <div class="min-w-0">
                 <p
                     v-if="!register.rows.length"
@@ -256,6 +258,9 @@ const statusTone = (row: Row) =>
                                     <th scope="col" class="p-3 font-medium">
                                         Check
                                     </th>
+                                    <th scope="col" class="p-3">
+                                        <span class="sr-only">Actions</span>
+                                    </th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -324,63 +329,34 @@ const statusTone = (row: Row) =>
                                             />
                                         </div>
                                     </td>
+                                    <td
+                                        class="p-3 text-right whitespace-nowrap"
+                                    >
+                                        <ActionLink
+                                            v-if="!row.blind"
+                                            :href="`/inventory/controlled-register/${row.skuPublicId}/print`"
+                                            variant="outline"
+                                            size="sm"
+                                            class="mr-1.5 rounded-full"
+                                            @click.stop
+                                            >Print</ActionLink
+                                        >
+                                        <ActionLink
+                                            :href="`/inventory/controlled-register/${row.skuPublicId}`"
+                                            variant="default"
+                                            size="sm"
+                                            class="rounded-full"
+                                            :aria-label="`Open register for ${row.medicine}`"
+                                            @click.stop
+                                            >Open register</ActionLink
+                                        >
+                                    </td>
                                 </tr>
                             </tbody>
                         </table>
                     </div>
                 </template>
             </div>
-            <aside
-                v-if="selected"
-                class="hidden space-y-3 rounded-2xl bg-card p-4 shadow-card lg:sticky lg:top-6 lg:block dark:ring-1 dark:ring-white/5"
-                data-testid="cd-selected"
-            >
-                <div class="space-y-0.5">
-                    <h2 class="text-[15px] font-semibold break-words">
-                        {{ selected.medicine }}
-                    </h2>
-                    <p class="text-xs font-medium text-info">
-                        Ubat Terkawal/Controlled Medicine
-                    </p>
-                    <p class="text-[12.5px] text-muted-foreground">
-                        {{ selected.skuCode }}
-                    </p>
-                </div>
-                <div class="flex flex-wrap gap-1">
-                    <StatusBadge
-                        :status="selected.status"
-                        :label="statusLabel(selected)"
-                        :tone="statusTone(selected)"
-                    />
-                    <StatusBadge
-                        v-if="selected.reasonNeeded"
-                        status="reason-needed"
-                        label="Difference: reason needed"
-                        tone="warning"
-                    />
-                </div>
-                <ActionLink
-                    :href="`/inventory/controlled-register/${selected.skuPublicId}`"
-                    variant="default"
-                    size="default"
-                    class="min-h-11 w-full rounded-full lg:min-h-9"
-                    :aria-label="`Open register for ${selected.medicine}`"
-                    >Open register</ActionLink
-                >
-                <p
-                    v-if="selected.blind"
-                    class="text-[12.5px] text-muted-foreground"
-                >
-                    Print the register after your count.
-                </p>
-                <ActionLink
-                    v-else
-                    :href="`/inventory/controlled-register/${selected.skuPublicId}/print`"
-                    variant="outline"
-                    class="min-h-11 w-full rounded-full border-0 bg-muted hover:bg-muted/70 lg:min-h-9"
-                    >Register print</ActionLink
-                >
-            </aside>
         </div>
     </main>
 </template>

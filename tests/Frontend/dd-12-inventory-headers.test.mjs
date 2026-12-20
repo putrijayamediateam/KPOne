@@ -29,9 +29,7 @@ test('the Inventory page opens with its header, then the Stock hub tabs', () => 
     for (const href of [
         '/inventory/counts',
         '/inventory/writeoffs',
-        '/inventory/treatment-usage',
         '/inventory/batch-holds',
-        '/inventory/recalls',
         '/inventory/controlled-register',
         '/inventory/purchase-requests',
         '/inventory/reorder-suggestions',
@@ -40,15 +38,34 @@ test('the Inventory page opens with its header, then the Stock hub tabs', () => 
         '/inventory/supplier-returns',
         '/inventory/supplier-terms',
         '/inventory/skus',
-        '/inventory/stock-review',
         '/inventory/stock-health',
-        '/inventory/readiness',
         '/inventory/hand-costs',
         '/inventory/stock-value',
         '/inventory/medicine-sales',
     ]) {
         assert.ok(hubs.includes(`href: '${href}'`), href);
     }
+
+    // Owner, 19 Dec 2026: Readiness opens from a button on Opening stock.
+    assert.match(
+        read('resources/js/pages/Inventory/OpeningImport.vue'),
+        /href="\/inventory\/readiness"/,
+    );
+
+    // UI parity (owner, 18 Dec 2026): the prototype's Stock pills; the other pages stay one click away.
+    assert.match(
+        read('resources/js/pages/Inventory/UpdateStock.vue'),
+        /href: '\/inventory\/treatment-usage'/,
+    );
+    assert.match(
+        read('resources/js/components/inventory/HoldsRecallsSwitch.vue'),
+        /href: '\/inventory\/recalls'/,
+    );
+    // Owner, 20 Dec 2026: no Waiting for you box on inventory pages; My day links Stock review.
+    assert.match(
+        read('app/Domain/DepartmentSpace/RoleHomeBranch.php'),
+        /route\('inventory\.stock-review'/,
+    );
 });
 
 test('DD-75: the guarded hub tabs show only to the holders of their route permission', () => {

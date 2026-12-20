@@ -73,20 +73,17 @@ test('Update stock is a Stock page; the Central store tab holds the transfers an
         [...central.matchAll(/label: '([^']+)'/g)].map((m) => m[1]),
         [
             'Central store',
+            // Owner, 19 Dec 2026 (card, option A): the prototype's three pages.
             'Requests from branches',
-            'Transfers',
-            'Other branches',
-            'Supplier deliveries',
-            'Receiving log',
+            'Send to branches',
+            'On the way',
         ],
     );
     assert.match(central, /staffLabel: 'Incoming'/);
+    // UI parity (owner, 18 Dec 2026): Stock adjustment is the Stock list's header button, as in the prototype.
     assert.match(
-        hubs.slice(
-            hubs.indexOf("key: 'stock',"),
-            hubs.indexOf("key: 'purchasing',"),
-        ),
-        /label: 'Stock adjustment',\s+href: '\/inventory\/update-stock'/,
+        read('resources/js/components/inventory/StockListBoard.vue'),
+        /href="\/inventory\/update-stock"/,
     );
     const purchasing = hubs.slice(
         hubs.indexOf("key: 'purchasing',"),

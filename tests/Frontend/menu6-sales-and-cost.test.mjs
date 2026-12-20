@@ -20,6 +20,10 @@ test('Inventory reports has the dashboard, its four sales and cost tabs in order
             'Medicine sales',
             'Self pay vs panel',
             'Not moving',
+            // Owner, 19 Dec 2026: Stock management from Counts; Other branches and Receiving log from the Central store tab.
+            'Stock management',
+            'Other branches',
+            'Receiving log',
             'Records',
         ],
     );

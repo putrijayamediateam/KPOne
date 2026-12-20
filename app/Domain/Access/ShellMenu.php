@@ -41,19 +41,13 @@ final class ShellMenu
             ['Panel claims', ['/panel-claims', '/panel-claims/follow-up', '/panel-invoices', '/panel-remittances', '/panel-payment-corrections']],
             ['Panel setup', ['/checkout-settings', '/panel-price-changes', '/panel-medicine-lists']],
         ]],
-        // Inventory build, slice 2 (owner, 18 Dec 2026, from the prototype and Encik Faiz's 2-menu idea): Product & service
-        // holds the catalogue and prices; Inventory has five hubs, the same as its page tabs (inventory-hubs.ts); the stock
-        // reports moved to Reports.
-        'product' => ['Product & service', 'pill', [
-            ['Products', ['/medicines', '/clinical-services', '/catalogue/packages', '/inventory/skus', '/inventory-services-settings/medicine-details']],
-            ['Prices', ['/pricing', '/pricing/price-check']],
-        ]],
+        // Inventory build, slice 2, then the owner on 18 Dec 2026 (3:39pm, from the prototype): Inventory is one side panel
+        // row with three menus, Product & service (catalogue and prices), Inventory (the five page tabs of inventory-hubs.ts)
+        // and Reports (the stock reports).
         'inventory' => ['Inventory', 'package', [
-            ['Stock', ['/inventory', '/inventory/update-stock']],
-            ['Purchasing', ['/inventory/reorder-suggestions', '/inventory/purchase-requests']],
-            ['Central store', ['/inventory/transfers', '/inventory/receiving']],
-            ['Counts', ['/inventory/counts']],
-            ['Setup', ['/inventory/setup', '/inventory/opening-import', '/inventory/readiness', '/inventory-services-settings/suppliers']],
+            ['Product & service', ['/medicines', '/clinical-services', '/catalogue/packages', '/inventory/skus', '/inventory-services-settings/medicine-details', '/pricing', '/pricing/price-check']],
+            ['Inventory', ['/inventory', '/inventory/update-stock', '/inventory/reorder-suggestions', '/inventory/purchase-requests', '/inventory/transfers', '/inventory/receiving', '/inventory/counts', '/inventory/setup', '/inventory/opening-import', '/inventory/readiness', '/inventory-services-settings/suppliers']],
+            ['Reports', ['/inventory/dashboard', '/inventory/stock-value', '/inventory/medicine-sales', '/inventory/stock-health', '/inventory/activity']],
         ]],
         'hr' => ['HR', 'users', [
             ['Dashboard', ['/hr/dashboard']],
@@ -68,7 +62,6 @@ final class ShellMenu
             ['Management overview', ['/insights/overview']],
             ['Sales targets', ['/sales-targets']],
             ['Branch reports', ['/reports/daily-summary', '/reports/transactions', '/reports/billing-detail', '/reports/panel-summary', '/reports/stock-movement']],
-            ['Inventory reports', ['/inventory/dashboard', '/inventory/stock-value', '/inventory/medicine-sales', '/inventory/stock-health', '/inventory/activity']],
             ['AI agents', ['/agents', '/agents/office', '/agents/daily-summary', '/agents/inbox']],
         ]],
         'settings' => ['Settings', 'settings', [
@@ -86,13 +79,15 @@ final class ShellMenu
     private const BILLING_MATCH = ['Panel claims' => ['/panel-medicines']];
 
     private const INVENTORY_MATCH = [
-        'Stock' => ['/inventory/stock-review', '/inventory/batch-holds', '/inventory/recalls', '/inventory/treatment-usage'],
-        'Purchasing' => ['/inventory/purchase-orders', '/inventory/rfqs', '/inventory/supplier-returns', '/inventory/supplier-invoices', '/inventory/hand-costs'],
-        'Central store' => ['/inventory/central-store', '/inventory/branch-replenishment', '/inventory/receiving-log'],
-        'Counts' => ['/inventory/writeoffs', '/inventory/stock-control', '/inventory/controlled-register'],
-        'Setup' => ['/inventory/suppliers', '/inventory/supplier-terms'],
-        'Inventory reports' => ['/inventory/payer-mix', '/inventory/stock-value', '/inventory/medicine-sales', '/inventory/stock-health'],
-        'Products' => ['/catalogue/packages', '/clinical-services', '/medicines'],
+        'Inventory' => ['/inventory/reorder-levels', '/inventory/stock-review', '/inventory/batch-holds', '/inventory/recalls', '/inventory/treatment-usage',
+            '/inventory/purchase-orders', '/inventory/rfqs', '/inventory/supplier-returns', '/inventory/supplier-invoices', '/inventory/hand-costs',
+            '/inventory/central-store',
+            '/inventory/writeoffs', '/inventory/controlled-register',
+            '/inventory/suppliers', '/inventory/supplier-terms'],
+        // Owner, 19 Dec 2026 (cards): Stock management, Other branches and the Receiving log moved to Reports.
+        'Reports' => ['/inventory/payer-mix', '/inventory/stock-value', '/inventory/medicine-sales', '/inventory/stock-health',
+            '/inventory/stock-control', '/inventory/branch-replenishment', '/inventory/receiving-log'],
+        'Product & service' => ['/catalogue/packages', '/clinical-services', '/medicines'],
     ];
 
     public function __construct(private ClinicManagementNavigation $management, private BranchAccessService $branches) {}
@@ -111,6 +106,9 @@ final class ShellMenu
         // Setup opens the first of its tabs the person may open (inventory-hubs.ts), so its stock steps come before the catalogue
         // links of Clinic Management that share the row.
         if ($this->branches->activeBranch($actor) !== null && $actor->can('inventory.view.branch')) {
+            // Owner, 18 Dec 2026: the Inventory menu opens on the Stock list and Reports on the dashboard, as in the prototype.
+            $links[] = ['title' => 'Stock', 'href' => '/inventory'];
+            $links[] = ['title' => 'Inventory reports', 'href' => '/inventory/dashboard'];
             $links[] = ['title' => 'Setup', 'href' => $actor->can('inventory.references.manage.organisation') ? '/inventory/setup' : ($actor->can('inventory.opening_balance.branch') ? '/inventory/opening-import' : '/inventory/readiness')];
         }
         foreach ($this->management->groupsForMenu($actor) as $group) {
@@ -161,7 +159,7 @@ final class ShellMenu
                 $sections[] = [
                     'title' => $hub,
                     'href' => $placed[$key][$hub][0]['href'],
-                    'match' => in_array($key, ['product', 'inventory', 'reports'], true) ? (self::INVENTORY_MATCH[$hub] ?? []) : (self::BILLING_MATCH[$hub] ?? []),
+                    'match' => $key === 'inventory' ? (self::INVENTORY_MATCH[$hub] ?? []) : (self::BILLING_MATCH[$hub] ?? []),
                     'links' => $placed[$key][$hub],
                 ];
             }

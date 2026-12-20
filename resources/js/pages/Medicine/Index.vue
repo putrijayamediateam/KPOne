@@ -11,6 +11,7 @@ import LocationPicker from '@/components/catalogue/LocationPicker.vue';
 import PanelPricesReadOnly from '@/components/catalogue/PanelPricesReadOnly.vue';
 import type { PanelPriceLine } from '@/components/catalogue/PanelPricesReadOnly.vue';
 import PanelPriceValue from '@/components/catalogue/PanelPriceValue.vue';
+import ProductServiceLinks from '@/components/catalogue/ProductServiceLinks.vue';
 import SupplierPicker from '@/components/catalogue/SupplierPicker.vue';
 import InputError from '@/components/InputError.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
@@ -38,10 +39,9 @@ import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
 import { OperationalSelect } from '@/components/ui/select';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
-import { OperationalTable } from '@/components/ui/table';
-import { openRow } from '@/composables/useRowLink';
 import { JsonRequestError, requestJson } from '@/lib/json-client';
 import { rmToSen } from '@/lib/money';
 
@@ -69,6 +69,16 @@ type MedicineRow = {
     usualQuantity?: string | null;
     selfPayAmountRm: string | null;
     panelDefaultAmountRm: string | null;
+    stock?: {
+        skuCode: string;
+        unit: string;
+        batches: {
+            batch: string;
+            expiry: string;
+            held: boolean;
+            quantity: number;
+        }[];
+    } | null;
 };
 
 type SetupOptions = {
@@ -109,10 +119,45 @@ const props = defineProps<{
 const search = ref(props.filters.search);
 const status = ref(props.filters.status);
 const statusOptions = [
-    { value: '', label: 'All statuses' },
+    { value: '', label: 'All' },
     { value: 'active', label: 'Active' },
     { value: 'inactive', label: 'Inactive' },
 ];
+
+const onHand = (row: MedicineRow) =>
+    (row.stock?.batches ?? []).reduce((sum, batch) => sum + batch.quantity, 0);
+const trimQty = (value: number) =>
+    Number.isInteger(value) ? String(value) : value.toFixed(2);
+// The prototype's second line: SKU count for a medicine; here its SKU's batches, else the Self-pay price.
+const listLine = (row: MedicineRow) =>
+    row.stock
+        ? `${row.stock.batches.length} ${row.stock.batches.length === 1 ? 'batch' : 'batches'}`
+        : row.selfPayAmountRm
+          ? `RM ${row.selfPayAmountRm}`
+          : (row.strengthText ?? row.orderUnit);
+const facts = (row: MedicineRow) =>
+    [
+        { k: 'Generic name', v: row.genericName },
+        { k: 'Strength', v: row.strengthText },
+        { k: 'Dosage form', v: row.dosageForm },
+        { k: 'Order unit', v: row.orderUnit },
+        { k: 'Group', v: row.groupName },
+        { k: 'Indication', v: row.defaultIndication },
+        {
+            k: 'Usual dose',
+            v: [row.defaultDosageAmount, row.defaultDosageUnit]
+                .filter(Boolean)
+                .join(' '),
+        },
+        { k: 'Frequency', v: row.defaultFrequency },
+        { k: 'Duration', v: row.defaultDuration },
+        { k: 'Usual quantity', v: row.usualQuantity },
+        { k: 'Instruction', v: row.defaultInstruction },
+        { k: 'Precaution', v: row.defaultPrecaution },
+        { k: 'Drug groups', v: row.allergyGroups.join(', ') },
+        { k: 'Other names', v: row.allergyAliases.join(', ') },
+        { k: 'Status', v: row.isActive ? 'Active' : 'Inactive' },
+    ].map((fact) => ({ k: fact.k, v: fact.v || '—' }));
 
 const visit = (overrides: Record<string, string | number> = {}) => {
     router.get(
@@ -561,83 +606,60 @@ const toggleDescription = computed(() => {
             description="Create and manage the organisation Medicine catalogue."
         >
             <template #actions>
+                <ProductServiceLinks />
                 <CatalogueAddMenu current="medicine" @add="openCreate" />
             </template>
         </PageHeader>
         <InventoryHubTabs hub="setup" current="medicine" />
 
-        <section
-            class="flex flex-wrap gap-2 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-3 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
-            aria-label="Summary"
-            data-testid="medicine-strip"
-        >
-            <span
-                class="inline-flex items-baseline gap-2 rounded-xl bg-gradient-to-r from-[#007aff] to-[#0a84ff] px-4 py-2.5 text-sm text-white"
-                ><span class="text-lg font-semibold tabular-nums">{{
-                    counts.all
-                }}</span
-                >medicines</span
-            >
-            <span
-                class="inline-flex items-baseline gap-2 rounded-xl bg-card/70 px-4 py-2.5 text-sm"
-                ><span class="text-lg font-semibold tabular-nums">{{
-                    counts.active
-                }}</span
-                >active</span
-            >
-            <span
-                class="inline-flex items-baseline gap-2 rounded-xl bg-card/70 px-4 py-2.5 text-sm"
-                ><span class="text-lg font-semibold tabular-nums">{{
-                    counts.inactive
-                }}</span
-                >inactive</span
-            >
-            <span
-                class="inline-flex items-baseline gap-2 rounded-xl bg-card/70 px-4 py-2.5 text-sm"
-                ><span class="text-lg font-semibold tabular-nums">{{
-                    counts.controlled
-                }}</span
-                >controlled</span
-            >
-        </section>
-
+        <!-- Owner, 18 Dec 2026 (prototype parity): Product & service is the prototype's list on the left and the chosen
+             product on the right (product card, its SKU's batches, details). -->
         <div
-            class="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start"
+            class="grid min-w-0 gap-4 lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start"
         >
-            <div class="grid min-w-0 gap-4">
-                <form
-                    class="grid gap-3 sm:flex sm:flex-wrap sm:items-end"
-                    @submit.prevent="visit()"
-                >
-                    <div class="grid w-full gap-2 sm:max-w-xs">
-                        <Label for="medicine-search">Search</Label>
-                        <Input
-                            id="medicine-search"
-                            v-model="search"
-                            placeholder="Code or name"
-                            autocomplete="off"
-                        />
-                    </div>
-                    <div class="grid w-full gap-2 sm:max-w-44">
-                        <Label id="medicine-status-label" for="medicine-status"
-                            >Status</Label
-                        >
-                        <OperationalSelect
-                            id="medicine-status"
-                            v-model="status"
-                            label="Status"
-                            labelledby="medicine-status-label"
-                            :options="statusOptions"
-                        />
-                    </div>
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        type="submit"
-                        class="min-h-11 sm:min-h-8"
-                        >Apply</Button
-                    >
+            <section
+                class="grid min-w-0 content-start gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+                aria-label="Medicines"
+                data-testid="medicine-list"
+            >
+                <form class="grid gap-1" @submit.prevent="visit()">
+                    <Label for="medicine-search" class="sr-only">Search</Label>
+                    <Input
+                        id="medicine-search"
+                        v-model="search"
+                        placeholder="Search name or code"
+                        autocomplete="off"
+                    />
                 </form>
+                <div
+                    class="relative flex w-fit rounded-full bg-muted p-[3px]"
+                    role="group"
+                    aria-label="Status"
+                >
+                    <SlidingPill />
+                    <button
+                        v-for="option in statusOptions"
+                        :key="option.value"
+                        type="button"
+                        class="relative z-10 rounded-full px-3 py-1 text-xs font-semibold"
+                        :class="
+                            status === option.value
+                                ? 'text-foreground'
+                                : 'text-muted-foreground'
+                        "
+                        :aria-pressed="status === option.value"
+                        @click="
+                            status = option.value;
+                            visit();
+                        "
+                    >
+                        {{ option.label }}
+                    </button>
+                </div>
+                <p class="text-xs text-muted-foreground tabular-nums">
+                    {{ medicines.total }} of {{ counts.all }} medicines ·
+                    {{ counts.controlled }} controlled
+                </p>
 
                 <section
                     class="grid gap-3 lg:hidden"
@@ -697,6 +719,7 @@ const toggleDescription = computed(() => {
                         </p>
                         <p
                             v-if="row.allergyGroups.length"
+                            data-testid="allergy-groups"
                             class="text-xs break-words text-muted-foreground"
                         >
                             Drug groups:
@@ -710,6 +733,7 @@ const toggleDescription = computed(() => {
                         </p>
                         <p
                             v-if="row.allergyAliases.length"
+                            data-testid="allergy-aliases"
                             class="text-xs break-words text-muted-foreground"
                         >
                             Other names:
@@ -819,230 +843,61 @@ const toggleDescription = computed(() => {
                     </article>
                 </section>
 
-                <div class="hidden min-w-0 lg:block">
-                    <OperationalTable
-                        label="Medicine catalogue"
-                        variant="catalogue"
-                        :columns="setup.canManagePrices ? 8 : 7"
-                        min-width="640px"
-                        :empty="medicines.data.length === 0"
-                        empty-message="No medicines match this filter."
+                <div class="hidden min-w-0 gap-0.5 lg:grid">
+                    <EmptyState
+                        v-if="medicines.data.length === 0"
+                        title="No medicines match this filter."
+                        description="Change the search or status, or add a medicine."
+                    />
+                    <button
+                        v-for="row in medicines.data"
+                        :key="row.publicId"
+                        type="button"
+                        class="flex min-w-0 items-center gap-2.5 rounded-[10px] px-2 py-2 text-left"
+                        :class="
+                            selected?.publicId === row.publicId
+                                ? 'bg-primary/[0.08]'
+                                : 'hover:bg-muted/50'
+                        "
+                        :aria-pressed="selected?.publicId === row.publicId"
+                        data-testid="medicine-row"
+                        @click="selectedId = row.publicId"
                     >
-                        <template #head>
-                            <tr>
-                                <th class="min-w-28">Code</th>
-                                <th class="min-w-40">Name</th>
-                                <th class="max-2xl:hidden">Strength</th>
-                                <th class="max-2xl:hidden">Dosage form</th>
-                                <th class="max-2xl:hidden">Order unit</th>
-                                <th v-if="setup.canManagePrices">Prices</th>
-                                <th>Status</th>
-                                <th class="text-right">Actions</th>
-                            </tr>
-                        </template>
-                        <template #body>
-                            <tr
-                                v-for="row in medicines.data"
-                                :key="row.publicId"
-                                class="cursor-pointer hover:bg-muted/40"
-                                @click="
-                                    openRow(
-                                        $event,
-                                        () => (selectedId = row.publicId),
-                                    )
-                                "
+                        <span
+                            class="w-[3px] self-stretch rounded-full"
+                            :class="
+                                selected?.publicId === row.publicId
+                                    ? 'bg-primary'
+                                    : 'bg-transparent'
+                            "
+                            aria-hidden="true"
+                        />
+                        <span class="grid min-w-0 flex-1">
+                            <span
+                                class="truncate text-[13.5px]"
                                 :class="
                                     selected?.publicId === row.publicId
-                                        ? 'row-chosen'
+                                        ? 'font-semibold'
                                         : ''
                                 "
+                                >{{ row.displayName }}</span
                             >
-                                <td
-                                    class="font-medium whitespace-nowrap tabular-nums"
-                                >
-                                    {{ row.code }}
-                                </td>
-                                <td>
-                                    <button
-                                        type="button"
-                                        class="text-left hover:underline"
-                                        :class="
-                                            selected?.publicId === row.publicId
-                                                ? 'font-semibold'
-                                                : 'font-medium'
-                                        "
-                                        :aria-pressed="
-                                            selected?.publicId === row.publicId
-                                        "
-                                        @click="selectedId = row.publicId"
-                                    >
-                                        {{ row.displayName }}
-                                    </button>
-                                    <span
-                                        v-if="row.allergyGroups.length"
-                                        class="mt-0.5 block text-xs text-muted-foreground"
-                                        data-testid="allergy-groups"
-                                        >Drug groups:
-                                        {{ row.allergyGroups.join(', ') }}</span
-                                    >
-                                    <span
-                                        v-if="row.allergyAliases.length"
-                                        class="mt-0.5 block text-xs text-muted-foreground"
-                                        data-testid="allergy-aliases"
-                                        >Other names:
-                                        {{
-                                            row.allergyAliases.join(', ')
-                                        }}</span
-                                    >
-                                </td>
-                                <td class="max-2xl:hidden">
-                                    {{ row.strengthText ?? '—' }}
-                                </td>
-                                <td class="max-2xl:hidden">
-                                    {{ row.dosageForm ?? '—' }}
-                                </td>
-                                <td class="max-2xl:hidden">
-                                    {{ row.orderUnit }}
-                                </td>
-                                <td
-                                    v-if="setup.canManagePrices"
-                                    class="min-w-44"
-                                >
-                                    <div class="grid gap-1">
-                                        <StatusBadge
-                                            v-if="
-                                                !row.selfPayAmountRm &&
-                                                !row.panelDefaultAmountRm
-                                            "
-                                            status="no_price"
-                                            label="No price"
-                                            tone="warning"
-                                            class="justify-self-start"
-                                        />
-                                        <div
-                                            class="flex items-center justify-between gap-3"
-                                        >
-                                            <span class="text-muted-foreground"
-                                                >Self-pay</span
-                                            >
-                                            <span
-                                                class="font-medium whitespace-nowrap tabular-nums"
-                                            >
-                                                {{
-                                                    row.selfPayAmountRm
-                                                        ? `RM ${row.selfPayAmountRm}`
-                                                        : '—'
-                                                }}
-                                            </span>
-                                        </div>
-                                        <div
-                                            class="flex items-center justify-between gap-3"
-                                        >
-                                            <span class="text-muted-foreground"
-                                                >Default Panel</span
-                                            >
-                                            <span
-                                                class="font-medium whitespace-nowrap tabular-nums"
-                                            >
-                                                {{
-                                                    row.panelDefaultAmountRm
-                                                        ? `RM ${row.panelDefaultAmountRm}`
-                                                        : '—'
-                                                }}
-                                            </span>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td class="whitespace-nowrap">
-                                    <StatusBadge
-                                        :status="
-                                            row.isActive ? 'active' : 'inactive'
-                                        "
-                                        :tone="
-                                            row.isActive ? 'success' : 'neutral'
-                                        "
-                                    />
-                                    <Badge
-                                        v-if="row.isControlled"
-                                        variant="outline"
-                                        class="ml-1 border-border bg-card text-foreground"
-                                        data-testid="controlled-badge"
-                                        >Controlled</Badge
-                                    >
-                                </td>
-                                <td class="text-right">
-                                    <div
-                                        class="flex items-center justify-end gap-1"
-                                    >
-                                        <Button
-                                            size="sm"
-                                            variant="outline"
-                                            :aria-label="`Edit ${row.displayName}`"
-                                            @click="openEdit(row)"
-                                            >Edit</Button
-                                        >
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger as-child>
-                                                <Button
-                                                    size="icon"
-                                                    variant="ghost"
-                                                    class="size-8"
-                                                    :aria-label="`More actions for ${row.displayName}`"
-                                                    data-action="medicine-row-menu"
-                                                >
-                                                    <Ellipsis
-                                                        class="size-4"
-                                                        aria-hidden="true"
-                                                    />
-                                                </Button>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent
-                                                align="end"
-                                                class="w-56"
-                                            >
-                                                <DropdownMenuItem
-                                                    @select="requestToggle(row)"
-                                                    >{{
-                                                        row.isActive
-                                                            ? 'Deactivate'
-                                                            : 'Activate'
-                                                    }}</DropdownMenuItem
-                                                >
-                                                <DropdownMenuItem
-                                                    data-action="edit-allergy-groups"
-                                                    :aria-label="`Drug groups for ${row.displayName}`"
-                                                    @select="openGroups(row)"
-                                                    >Drug
-                                                    groups</DropdownMenuItem
-                                                >
-                                                <DropdownMenuItem
-                                                    data-action="edit-allergy-aliases"
-                                                    :aria-label="`Other names for ${row.displayName}`"
-                                                    @select="openAliases(row)"
-                                                    >Other
-                                                    names</DropdownMenuItem
-                                                >
-                                                <DropdownMenuItem
-                                                    data-action="toggle-controlled"
-                                                    :aria-label="`${row.isControlled ? 'Unmark' : 'Mark'} ${row.displayName} as a controlled medicine`"
-                                                    @select="
-                                                        pendingControlled.row =
-                                                            row
-                                                    "
-                                                >
-                                                    {{
-                                                        row.isControlled
-                                                            ? 'Unmark controlled'
-                                                            : 'Mark controlled'
-                                                    }}
-                                                </DropdownMenuItem>
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
-                                    </div>
-                                </td>
-                            </tr>
-                        </template>
-                    </OperationalTable>
+                            <span
+                                class="truncate text-xs text-muted-foreground tabular-nums"
+                                >{{ row.code }} · {{ listLine(row) }}</span
+                            >
+                        </span>
+                        <span
+                            v-if="!row.isActive"
+                            class="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground"
+                            >Inactive</span
+                        >
+                        <span
+                            v-else
+                            class="rounded-full bg-[#e8f0fe] px-2 py-0.5 text-xs font-semibold text-[#1a4fa0] dark:bg-[#1a4fa0]/30 dark:text-[#9fc2ff]"
+                            >Medicine</span
+                        >
+                    </button>
                 </div>
 
                 <CompactPagination
@@ -1052,127 +907,244 @@ const toggleDescription = computed(() => {
                     :total="medicines.total"
                     @change="(page) => visit({ page })"
                 />
-            </div>
+            </section>
+
             <aside
                 v-if="selected"
-                class="grid min-w-0 gap-4 max-xl:hidden"
+                class="grid min-w-0 gap-4 max-lg:hidden"
                 aria-label="Selected medicine"
                 data-testid="medicine-panel"
             >
                 <section
-                    class="grid gap-4 rounded-[14px] bg-card p-4 shadow-card"
+                    class="grid gap-4 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
                 >
                     <div
-                        class="-mx-4 -mt-4 rounded-t-[14px] bg-gradient-to-br from-[#007aff] to-[#0a84ff] p-4 text-white [&_p]:text-white/90"
+                        class="flex flex-wrap items-start justify-between gap-3"
                     >
-                        <p class="text-xs text-muted-foreground">Selected</p>
-                        <h2 class="text-lg font-semibold break-words">
-                            {{ selected.displayName }}
-                        </h2>
-                        <p
-                            class="text-[12.5px] break-words text-muted-foreground"
-                        >
-                            {{
-                                [
-                                    selected.genericName,
-                                    `base stock unit: ${selected.orderUnit}`,
-                                ]
-                                    .filter(Boolean)
-                                    .join(' · ')
-                            }}
-                        </p>
-                    </div>
-                    <div class="grid gap-1">
-                        <p class="text-[12.5px] font-medium">Indication</p>
-                        <p class="text-sm break-words">
-                            {{ selected.defaultIndication || '—' }}
-                        </p>
-                    </div>
-                    <div class="grid gap-2">
-                        <p class="text-[12.5px] font-medium">Drug groups</p>
-                        <div class="flex flex-wrap gap-1.5">
-                            <span
-                                v-for="group in selected.allergyGroups"
-                                :key="group"
-                                class="rounded-full bg-muted px-2.5 py-0.5 text-[12.5px]"
-                                >{{ group }}</span
+                        <div class="grid min-w-0 gap-0.5">
+                            <p
+                                class="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"
                             >
-                            <span
-                                v-if="selected.allergyGroups.length === 0"
-                                class="text-sm text-muted-foreground"
-                                >None</span
-                            >
+                                {{
+                                    [selected.category, selected.dosageForm]
+                                        .filter(Boolean)
+                                        .join(' · ') || 'Medicine'
+                                }}
+                                <Badge
+                                    v-if="selected.isControlled"
+                                    variant="outline"
+                                    class="border-border bg-card text-foreground"
+                                    data-testid="controlled-badge"
+                                    >Controlled</Badge
+                                >
+                                <StatusBadge
+                                    v-if="!selected.isActive"
+                                    status="inactive"
+                                    tone="neutral"
+                                />
+                            </p>
+                            <h2 class="text-[22px] font-bold break-words">
+                                {{ selected.displayName }}
+                            </h2>
+                            <p class="text-[13px] text-muted-foreground">
+                                Code {{ selected.code }} · stock unit
+                                {{ selected.orderUnit }}
+                            </p>
                         </div>
-                        <p class="text-[12.5px] font-medium">Other names</p>
-                        <div class="flex flex-wrap gap-1.5">
-                            <span
-                                v-for="alias in selected.allergyAliases"
-                                :key="alias"
-                                class="rounded-full bg-muted px-2.5 py-0.5 text-[12.5px]"
-                                >{{ alias }}</span
+                        <div class="flex flex-wrap items-center gap-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                data-action="toggle-controlled"
+                                :aria-label="`${selected.isControlled ? 'Unmark' : 'Mark'} ${selected.displayName} as a controlled medicine`"
+                                @click="pendingControlled.row = selected"
+                                >{{
+                                    selected.isControlled
+                                        ? 'Unmark controlled'
+                                        : 'Mark controlled'
+                                }}</Button
                             >
-                            <span
-                                v-if="selected.allergyAliases.length === 0"
-                                class="text-sm text-muted-foreground"
-                                >None</span
+                            <Button
+                                type="button"
+                                size="sm"
+                                :aria-label="`Edit ${selected.displayName}`"
+                                @click="openEdit(selected)"
+                                >Edit</Button
                             >
+                            <DropdownMenu>
+                                <DropdownMenuTrigger as-child>
+                                    <Button
+                                        size="icon"
+                                        variant="ghost"
+                                        class="size-8"
+                                        :aria-label="`More actions for ${selected.displayName}`"
+                                        data-action="medicine-row-menu"
+                                    >
+                                        <Ellipsis
+                                            class="size-4"
+                                            aria-hidden="true"
+                                        />
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" class="w-56">
+                                    <DropdownMenuItem
+                                        @select="requestToggle(selected)"
+                                        >{{
+                                            selected.isActive
+                                                ? 'Deactivate'
+                                                : 'Activate'
+                                        }}</DropdownMenuItem
+                                    >
+                                    <DropdownMenuItem
+                                        data-action="edit-allergy-groups"
+                                        @select="openGroups(selected)"
+                                        >Drug groups</DropdownMenuItem
+                                    >
+                                    <DropdownMenuItem
+                                        data-action="edit-allergy-aliases"
+                                        @select="openAliases(selected)"
+                                        >Other names</DropdownMenuItem
+                                    >
+                                </DropdownMenuContent>
+                            </DropdownMenu>
                         </div>
                     </div>
-                    <div
-                        class="flex items-center justify-between gap-3 rounded-xl bg-card-quiet p-3"
-                    >
-                        <span class="text-sm font-medium"
-                            >Controlled medicine</span
+                    <div class="grid gap-2.5 sm:grid-cols-3">
+                        <div
+                            v-if="setup.canManagePrices"
+                            class="rounded-[14px] bg-muted/60 p-3"
                         >
-                        <span class="text-sm">{{
-                            selected.isControlled ? 'Yes' : 'No'
-                        }}</span>
-                    </div>
-                    <dl v-if="setup.canManagePrices" class="grid gap-1 text-sm">
-                        <div class="flex items-center justify-between gap-3">
-                            <dt class="text-muted-foreground">Self-pay</dt>
-                            <dd class="font-medium tabular-nums">
+                            <p class="text-xl font-bold tabular-nums">
                                 {{
                                     selected.selfPayAmountRm
                                         ? `RM ${selected.selfPayAmountRm}`
-                                        : '—'
+                                        : 'No price'
                                 }}
-                            </dd>
-                        </div>
-                        <div class="flex items-center justify-between gap-3">
-                            <dt class="text-muted-foreground">Default Panel</dt>
-                            <dd class="font-medium tabular-nums">
+                            </p>
+                            <p class="text-xs text-muted-foreground">
+                                Self-pay ·
                                 {{
                                     selected.panelDefaultAmountRm
-                                        ? `RM ${selected.panelDefaultAmountRm}`
-                                        : '—'
+                                        ? `Default Panel RM ${selected.panelDefaultAmountRm}`
+                                        : 'no Panel price'
                                 }}
+                            </p>
+                        </div>
+                        <div
+                            v-if="selected.stock"
+                            class="rounded-[14px] bg-muted/60 p-3"
+                        >
+                            <p class="text-xl font-bold tabular-nums">
+                                {{ selected.stock.batches.length }}
+                            </p>
+                            <p class="text-xs text-muted-foreground">
+                                Batches in stock here
+                            </p>
+                        </div>
+                        <div
+                            v-if="selected.stock"
+                            class="rounded-[14px] bg-muted/60 p-3"
+                        >
+                            <p class="text-xl font-bold tabular-nums">
+                                {{ trimQty(onHand(selected)) }}
+                                {{ selected.stock.unit }}
+                            </p>
+                            <p class="text-xs text-muted-foreground">
+                                On hand at this branch
+                            </p>
+                        </div>
+                    </div>
+                </section>
+
+                <section
+                    v-if="selected.stock"
+                    class="grid gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+                    aria-label="SKU and batches"
+                    data-testid="medicine-skus"
+                >
+                    <div>
+                        <h2 class="text-base font-bold">
+                            SKU {{ selected.stock.skuCode }}
+                        </h2>
+                        <p class="text-xs text-muted-foreground">
+                            Batches with stock at this branch, earliest expiry
+                            first.
+                        </p>
+                    </div>
+                    <table class="w-full text-[13px]">
+                        <thead>
+                            <tr
+                                class="border-b text-left text-xs text-muted-foreground"
+                            >
+                                <th class="py-2 font-medium">Batch</th>
+                                <th class="py-2 font-medium">Expiry</th>
+                                <th class="py-2 text-right font-medium">
+                                    On hand
+                                </th>
+                                <th class="py-2"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="batch in selected.stock.batches"
+                                :key="batch.batch + batch.expiry"
+                                class="border-b last:border-0"
+                            >
+                                <td class="py-2 font-medium">
+                                    {{ batch.batch }}
+                                    <span
+                                        v-if="batch.held"
+                                        class="ml-1 rounded-full bg-[#fff4e5] px-2 py-0.5 text-xs font-semibold text-[#9a5b00] dark:bg-[#9a5b00]/30 dark:text-[#ffc46b]"
+                                        >On hold</span
+                                    >
+                                </td>
+                                <td class="py-2 tabular-nums">
+                                    {{ batch.expiry }}
+                                </td>
+                                <td class="py-2 text-right tabular-nums">
+                                    {{ trimQty(batch.quantity) }}
+                                    {{ selected.stock.unit }}
+                                </td>
+                                <td class="py-2 text-right">
+                                    <a
+                                        :href="`/inventory/activity?search=${encodeURIComponent(selected.stock.skuCode)}&batch=${encodeURIComponent(batch.batch)}`"
+                                        class="inline-flex min-h-8 items-center rounded-full border border-primary/35 bg-card px-3 text-xs font-semibold text-primary hover:bg-primary/10"
+                                        >Movement</a
+                                    >
+                                </td>
+                            </tr>
+                            <tr v-if="selected.stock.batches.length === 0">
+                                <td
+                                    colspan="4"
+                                    class="py-3 text-muted-foreground"
+                                >
+                                    No stock at this branch.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </section>
+
+                <section
+                    class="grid gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+                    aria-label="Details"
+                >
+                    <h2 class="text-base font-bold">Details</h2>
+                    <dl class="grid gap-3 sm:grid-cols-3">
+                        <div
+                            v-for="fact in facts(selected)"
+                            :key="fact.k"
+                            class="grid min-w-0 gap-0.5"
+                        >
+                            <dt class="text-xs text-muted-foreground">
+                                {{ fact.k }}
+                            </dt>
+                            <dd class="text-[13.5px] break-words">
+                                {{ fact.v }}
                             </dd>
                         </div>
                     </dl>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        class="min-h-11"
-                        :aria-label="`Edit ${selected.displayName}`"
-                        @click="openEdit(selected)"
-                        >Edit medicine</Button
-                    >
-                    <div class="flex flex-wrap gap-2">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            @click="openGroups(selected)"
-                            >Drug groups</Button
-                        ><Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            @click="openAliases(selected)"
-                            >Other names</Button
-                        >
-                    </div>
                 </section>
             </aside>
         </div>

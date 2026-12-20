@@ -18,7 +18,8 @@ test('catalogue editors see a Controlled badge and a confirmed mark or unmark ac
     // it stays readable in dark mode without a palette colour.
     assert.match(
         catalogue,
-        /<Badge\s+v-if="row\.isControlled"\s+variant="outline"\s+class="ml-1 border-border bg-card text-foreground"\s+data-testid="controlled-badge"/,
+        // Prototype parity (owner, 18 Dec 2026): the badge sits on the selected product card.
+        /<Badge\s+v-if="selected\.isControlled"\s+variant="outline"\s+class="border-border bg-card text-foreground"\s+data-testid="controlled-badge"/,
         'readable in dark mode',
     );
     assert.ok(

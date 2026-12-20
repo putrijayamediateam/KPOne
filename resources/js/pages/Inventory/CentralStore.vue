@@ -108,26 +108,20 @@ const visit = (query: { tab?: string; page?: number } = {}) =>
         { preserveScroll: true, preserveState: true },
     );
 
-const requestCount = computed(() =>
-    props.store.requests.reduce((sum, group) => sum + group.rows.length, 0),
-);
 const tabs = computed(() => [
-    {
-        value: 'store',
-        label: 'Store stock',
-        count: props.store.storeStock.total,
-    },
     {
         value: 'branches',
         label: 'Branch stock',
         count: props.store.branchStock.total,
     },
     {
-        value: 'requests',
-        label: 'Requests',
-        count: requestCount.value,
+        value: 'store',
+        label: 'Store stock',
+        count: props.store.storeStock.total,
     },
 ]);
+// Owner, 19 Dec 2026: Requests from branches is its own Central store pill now, so the view switch shows only on Send to
+// branches (Branch stock, the prototype's table, and the store's own stock).
 
 // Page 50: the notes for each view sit behind "About this view".
 const aboutOpen = ref(false);
@@ -237,12 +231,16 @@ const saveDay = () =>
     <main class="flex w-full flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
         <!-- Page 50 (owner pick C, 8 Dec 2026); Menu 2 (15 Dec 2026): a second-row tab of Transfer stock. -->
         <PageHeader title="Inventory"> </PageHeader>
-        <InventoryHubTabs hub="movement" current="transfer" sub="central" />
+        <InventoryHubTabs
+            hub="movement"
+            current="transfer"
+            :sub="store.filters.tab === 'requests' ? 'central' : 'central-send'"
+        />
 
         <!-- Page 50 (owner pick B, 9 Dec 2026): one slim blue card holds the request day, this week per branch, the
              view pills, the search and About; each view is one line a row. -->
         <section
-            class="flex flex-col gap-2 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-2.5 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
+            class="flex flex-col gap-2 rounded-2xl bg-muted/60 p-2.5"
             aria-label="This week"
             data-testid="central-store-hero"
         >
@@ -311,6 +309,7 @@ const saveDay = () =>
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <OperationalTabs
+                    v-if="store.filters.tab !== 'requests'"
                     :model-value="store.filters.tab"
                     :tabs="tabs"
                     label="Central store views"
@@ -447,62 +446,75 @@ const saveDay = () =>
             aria-label="Branch stock"
             class="flex flex-col gap-2 rounded-2xl bg-card px-3.5 py-2 shadow-card dark:ring-1 dark:ring-white/5"
         >
-            <ul class="text-sm" aria-label="Branch stock">
-                <li
-                    v-if="store.branchStock.rows.length === 0"
-                    class="px-1 py-2 text-muted-foreground"
+            <!-- UI parity (owner, 18 Dec 2026): the prototype's "Send to branches" table, a column per branch. -->
+            <div class="overflow-x-auto">
+                <table
+                    class="w-full text-left text-[13px]"
+                    aria-label="Branch stock"
                 >
-                    No stock or reorder levels to show.
-                </li>
-                <li
-                    v-for="row in store.branchStock.rows"
-                    :key="row.skuCode"
-                    class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border/60 px-1 py-2.5 last:border-b-0"
-                >
-                    <div class="min-w-0">
-                        <p class="break-words">
-                            <span class="font-medium">{{ row.itemName }}</span
-                            ><span
-                                class="ml-1.5 text-xs text-muted-foreground"
-                                >{{ row.skuCode }}</span
+                    <thead class="text-xs text-muted-foreground">
+                        <tr class="border-b">
+                            <th class="px-2 py-2 font-medium">Product</th>
+                            <th
+                                v-for="branch in store.branchStock.branches"
+                                :key="branch.id"
+                                class="px-2 py-2 text-right font-medium"
                             >
-                        </p>
-                        <p
-                            class="text-[13px] text-muted-foreground tabular-nums"
+                                {{ branch.name }}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-if="store.branchStock.rows.length === 0">
+                            <td
+                                :colspan="store.branchStock.branches.length + 1"
+                                class="px-2 py-3 text-muted-foreground"
+                            >
+                                No stock or reorder levels to show.
+                            </td>
+                        </tr>
+                        <tr
+                            v-for="row in store.branchStock.rows"
+                            :key="row.skuCode"
+                            class="border-b last:border-b-0"
                         >
-                            <template
-                                v-for="(cell, index) in row.branches"
+                            <td class="px-2 py-2.5">
+                                <div class="font-semibold break-words">
+                                    {{ row.itemName }}
+                                </div>
+                                <div class="text-xs text-muted-foreground">
+                                    {{ row.skuCode }} · {{ row.stockUnit }}
+                                </div>
+                                <StatusBadge
+                                    v-if="row.shortAnywhere"
+                                    status="below_level"
+                                    tone="warning"
+                                    label="Below level"
+                                    dot
+                                />
+                            </td>
+                            <td
+                                v-for="cell in row.branches"
                                 :key="cell.branchId"
-                                ><template v-if="index > 0"> · </template
-                                ><span
-                                    :class="
-                                        cell.below
-                                            ? 'font-medium text-warning-strong'
-                                            : ''
-                                    "
-                                    >{{ cell.branch }}
-                                    {{ levelWords(cell, row.stockUnit)
-                                    }}<template
-                                        v-if="
-                                            cell.topUp && Number(cell.topUp) > 0
-                                        "
-                                    >
-                                        · send
-                                        {{ trimQuantity(cell.topUp) }}</template
-                                    ></span
-                                ></template
+                                class="px-2 py-2.5 text-right tabular-nums"
+                                :class="
+                                    cell.below
+                                        ? 'font-medium text-warning-strong'
+                                        : ''
+                                "
                             >
-                        </p>
-                    </div>
-                    <StatusBadge
-                        v-if="row.shortAnywhere"
-                        status="below_level"
-                        tone="warning"
-                        label="Below level"
-                        dot
-                    />
-                </li>
-            </ul>
+                                {{ levelWords(cell, row.stockUnit) }}
+                                <div
+                                    v-if="cell.topUp && Number(cell.topUp) > 0"
+                                    class="text-xs font-semibold text-primary"
+                                >
+                                    send {{ trimQuantity(cell.topUp) }}
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
             <CompactPagination
                 v-if="store.branchStock.lastPage > 1"
                 :current-page="store.branchStock.page"
@@ -524,44 +536,66 @@ const saveDay = () =>
             >
                 No open requests to the store.
             </p>
-            <section
-                v-for="group in store.requests"
-                :key="group.branch"
-                :aria-label="`Requests from ${group.branch}`"
-            >
-                <h3 class="px-1 font-medium">{{ group.branch }}</h3>
-                <ul class="text-sm">
-                    <li
-                        v-for="row in group.rows"
-                        :key="row.publicId"
-                        class="border-b border-border/60 last:border-b-0"
-                        data-testid="central-store-request"
-                    >
-                        <Link
-                            :href="row.href"
-                            class="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg px-1 py-2 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            <!-- UI parity (owner, 18 Dec 2026): the prototype's "Requests from branches" table, Open per row. -->
+            <div v-else class="overflow-x-auto">
+                <table class="w-full text-left text-[13px]">
+                    <thead class="text-xs text-muted-foreground">
+                        <tr class="border-b">
+                            <th class="px-2 py-2 font-medium">Request</th>
+                            <th class="px-2 py-2 font-medium">Branch</th>
+                            <th class="px-2 py-2 font-medium">To</th>
+                            <th class="px-2 py-2 font-medium">Items</th>
+                            <th class="px-2 py-2 font-medium">Date</th>
+                            <th class="px-2 py-2 font-medium">Status</th>
+                            <th class="px-2 py-2">
+                                <span class="sr-only">Open</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template
+                            v-for="group in store.requests"
+                            :key="group.branch"
                         >
-                            <span class="min-w-0"
-                                ><span class="font-medium">{{
-                                    row.number
-                                }}</span>
-                                <span class="text-muted-foreground">
-                                    · {{ row.requestedOn }} · {{ row.from }} to
-                                    {{ row.to }} · {{ row.lineCount }}
-                                    {{
-                                        row.lineCount === 1 ? 'line' : 'lines'
-                                    }}</span
-                                ></span
+                            <tr
+                                v-for="row in group.rows"
+                                :key="row.publicId"
+                                class="border-b last:border-b-0"
+                                data-testid="central-store-request"
                             >
-                            <StatusBadge
-                                :status="row.status"
-                                :tone="statusTone[row.status]"
-                                :label="statusWords[row.status]"
-                            />
-                        </Link>
-                    </li>
-                </ul>
-            </section>
+                                <td
+                                    class="px-2 py-2.5 font-semibold whitespace-nowrap"
+                                >
+                                    {{ row.number }}
+                                </td>
+                                <td class="px-2 py-2.5">{{ group.branch }}</td>
+                                <td class="px-2 py-2.5">{{ row.to }}</td>
+                                <td class="px-2 py-2.5 text-xs tabular-nums">
+                                    {{ row.lineCount }}
+                                    {{ row.lineCount === 1 ? 'line' : 'lines' }}
+                                </td>
+                                <td class="px-2 py-2.5 whitespace-nowrap">
+                                    {{ row.requestedOn }}
+                                </td>
+                                <td class="px-2 py-2.5">
+                                    <StatusBadge
+                                        :status="row.status"
+                                        :tone="statusTone[row.status]"
+                                        :label="statusWords[row.status]"
+                                    />
+                                </td>
+                                <td class="px-2 py-2.5 text-right">
+                                    <Link
+                                        :href="row.href"
+                                        class="inline-flex min-h-9 items-center rounded-full border px-3.5 text-[13px] font-semibold hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                        >Open</Link
+                                    >
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
             <p
                 v-if="store.requestsMore > 0"
                 class="px-1 text-sm text-muted-foreground"

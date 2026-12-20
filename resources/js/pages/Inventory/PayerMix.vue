@@ -188,7 +188,7 @@ const BAR: Record<Payer, string> = {
         <InventoryHubTabs hub="sales" current="payer" />
 
         <form
-            class="flex min-w-0 flex-wrap items-end gap-2 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
+            class="flex min-w-0 flex-wrap items-end gap-2 rounded-2xl bg-muted/60 p-4"
             aria-label="Self pay vs panel filters"
             data-testid="payer-filters"
             @submit.prevent="apply"

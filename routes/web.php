@@ -1144,6 +1144,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('inventory', InventoryController::class)
             ->middleware('permission:inventory.view.branch')->name('inventory.index');
         // Menu 7 (owner, 15 Dec 2026): Activity, the movement history on its own menu (same page, movements list).
+        Route::get('inventory/reorder-levels', [InventoryController::class, 'reorderLevels'])
+            ->middleware('permission:inventory.view.branch')->name('inventory.reorder-levels');
         Route::get('inventory/activity', [InventoryController::class, 'activity'])
             ->middleware('permission:inventory.view.branch')->name('inventory.activity');
         // Menu 8 (owner, 15 Dec 2026): Setup, the steps to add a medicine to stock (the Stock page with only its setup steps).

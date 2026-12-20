@@ -168,6 +168,8 @@ final class ReorderSuggestionService
             'page' => $page,
             'lastPage' => $lastPage,
             'total' => $total,
+            // Owner, 18 Dec 2026 (prototype): the weekly purchase budget bar, only for cost holders.
+            'budget' => $cost ? app(InventoryPlanningSettingsService::class)->budget($actor, $branch->timezone) : null,
         ];
     }
 
