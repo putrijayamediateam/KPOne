@@ -202,7 +202,38 @@ final class DifferenceReportService
         if ($branch === null || ! $actor->can(self::PERMISSION)) {
             return ['rows' => [], 'total' => 0];
         }
-        $base = DB::table('inventory_difference_reports as r')->where('r.organisation_id', $actor->organisation_id)->where('r.branch_id', $branch->id)->where('r.reporter_user_id', $actor->id);
+
+        return $this->reportList($actor, $branch, true);
+    }
+
+    /**
+     * UI parity (owner, 20 Dec 2026): the prototype's "Reported differences" card on Write-offs, every open report at
+     * the active branch for someone who may see the governed stock page. Item, batch and location only, no quantity.
+     *
+     * @return array{rows: list<array<string, mixed>>, total: int}
+     */
+    public function openAtBranch(User $actor): array
+    {
+        $branch = app(BranchAccessService::class)->activeBranch($actor);
+        if ($branch === null || ! $this->branchesOk($actor, $branch)) {
+            return ['rows' => [], 'total' => 0];
+        }
+        $list = $this->reportList($actor, $branch, false);
+        $rows = array_values(array_filter($list['rows'], fn (array $row): bool => $row['state'] === 'stale' || in_array($row['state'], GovernedStockService::OPEN_STATES, true)));
+
+        return ['rows' => $rows, 'total' => count($rows)];
+    }
+
+    private function branchesOk(User $actor, Branch $branch): bool
+    {
+        return $branch->organisation_id === $actor->organisation_id && app(BranchAccessService::class)->hasEffectiveAssignment($actor, $branch);
+    }
+
+    /** @return array{rows: list<array<string, mixed>>, total: int} */
+    private function reportList(User $actor, Branch $branch, bool $mine): array
+    {
+        $base = DB::table('inventory_difference_reports as r')->where('r.organisation_id', $actor->organisation_id)->where('r.branch_id', $branch->id)
+            ->when($mine, fn ($q) => $q->where('r.reporter_user_id', $actor->id));
         $total = (clone $base)->count();
         $latest = DB::table('inventory_governed_actions')->select('case_id')->selectRaw('MAX(lock_version) as version')->groupBy('case_id');
         $rows = (clone $base)->join('inventory_governed_cases as c', 'c.id', '=', 'r.case_id')

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { History, Info, Search } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
@@ -147,7 +147,36 @@ const props = defineProps<{
             }>;
         };
     };
+    differenceReports?: {
+        rows: Array<{
+            id: number;
+            item: string;
+            skuCode: string;
+            batchNumber: string;
+            location: string;
+            observed: string;
+            reportedAt: string;
+        }>;
+        total: number;
+    };
+    patientReturns?: {
+        total: number;
+        rows: Array<{
+            publicId: string;
+            medicine: string;
+            quantity: string;
+            unit: string;
+            recordedAt: string;
+            controlled: boolean;
+        }>;
+    } | null;
 }>();
+const observedWords: Record<string, string> = {
+    fewer: 'Fewer than the screen',
+    more: 'More than the screen',
+    damaged_or_expired: 'Damaged or expired',
+    unsure: 'Not sure',
+};
 const title =
     props.stock.mode === 'count'
         ? 'Stock count (governed)'
@@ -609,6 +638,131 @@ const targetColumns =
             hub="control"
             :current="stock.mode === 'count' ? 'counts' : 'writeoffs'"
         />
+        <!-- UI parity (owner, 20 Dec 2026): the prototype's "Reported differences" and "Patient returns" cards. -->
+        <template v-if="stock.mode === 'writeoff'">
+            <section
+                class="flex min-w-0 flex-col gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+                data-testid="reported-differences"
+            >
+                <div>
+                    <h2 class="text-base font-bold">Reported differences</h2>
+                    <p class="text-xs text-muted-foreground">
+                        Anyone who sees a difference on the shelf reports it
+                        here. It changes no stock; a CA Supervisor, Branch
+                        Manager, Finance or Director looks at it and counts if
+                        needed.
+                    </p>
+                </div>
+                <table
+                    v-if="differenceReports && differenceReports.rows.length"
+                    class="w-full text-left text-[13px]"
+                >
+                    <thead class="text-xs text-muted-foreground">
+                        <tr class="border-b">
+                            <th class="px-2 py-2 font-medium">Product</th>
+                            <th class="px-2 py-2 font-medium">Batch</th>
+                            <th class="px-2 py-2 font-medium">Location</th>
+                            <th class="px-2 py-2 font-medium">What they saw</th>
+                            <th class="px-2 py-2 font-medium">Reported</th>
+                            <th class="px-2 py-2">
+                                <span class="sr-only">Open</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="report in differenceReports.rows"
+                            :key="report.id"
+                            class="border-b last:border-b-0"
+                        >
+                            <td class="px-2 py-2.5 font-semibold">
+                                {{ report.skuCode }} · {{ report.item }}
+                            </td>
+                            <td class="px-2 py-2.5">
+                                {{ report.batchNumber }}
+                            </td>
+                            <td class="px-2 py-2.5">{{ report.location }}</td>
+                            <td class="px-2 py-2.5">
+                                {{
+                                    observedWords[report.observed] ??
+                                    report.observed
+                                }}
+                            </td>
+                            <td class="px-2 py-2.5">{{ report.reportedAt }}</td>
+                            <td class="px-2 py-2.5 text-right">
+                                <Link
+                                    :href="`/inventory/counts?q=${encodeURIComponent(report.skuCode)}`"
+                                    class="inline-flex min-h-9 items-center rounded-full border px-3.5 text-[13px] font-semibold hover:bg-muted/50"
+                                    >Count</Link
+                                >
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+            <section
+                v-if="patientReturns"
+                class="flex min-w-0 flex-col gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+                data-testid="patient-returns"
+            >
+                <div>
+                    <h2 class="text-base font-bold">Patient returns</h2>
+                    <p class="text-xs text-muted-foreground">
+                        Medicine a patient brings back. It never goes back to
+                        stock: it is recorded and disposed (controlled medicine
+                        also goes in the register).
+                    </p>
+                </div>
+                <p
+                    v-if="!patientReturns.rows.length"
+                    class="text-[13px] text-muted-foreground"
+                >
+                    No patient returns wait for a check.
+                </p>
+                <table v-else class="w-full text-left text-[13px]">
+                    <thead class="text-xs text-muted-foreground">
+                        <tr class="border-b">
+                            <th class="px-2 py-2 font-medium">Recorded</th>
+                            <th class="px-2 py-2 font-medium">Product</th>
+                            <th class="px-2 py-2 font-medium">Qty</th>
+                            <th class="px-2 py-2 font-medium">Status</th>
+                            <th class="px-2 py-2">
+                                <span class="sr-only">Open</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="item in patientReturns.rows"
+                            :key="item.publicId"
+                            class="border-b last:border-b-0"
+                        >
+                            <td class="px-2 py-2.5">{{ item.recordedAt }}</td>
+                            <td class="px-2 py-2.5 font-semibold">
+                                {{ item.medicine }}
+                            </td>
+                            <td class="px-2 py-2.5 tabular-nums">
+                                {{ item.quantity }} {{ item.unit }}
+                            </td>
+                            <td class="px-2 py-2.5">
+                                <StatusBadge
+                                    status="to_dispose"
+                                    tone="warning"
+                                    label="To check and dispose"
+                                />
+                            </td>
+                            <td class="px-2 py-2.5 text-right">
+                                <Link
+                                    href="/dispensary/returns-to-check"
+                                    class="inline-flex min-h-9 items-center rounded-full border px-3.5 text-[13px] font-semibold hover:bg-muted/50"
+                                    >Check</Link
+                                >
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+        </template>
         <!-- UI parity (owner, 20 Dec 2026): the prototype's "Cycle counts (ABC)" and "Counts due" cards come first. -->
         <template v-if="stock.mode === 'count' && stock.cycle?.classes">
             <section

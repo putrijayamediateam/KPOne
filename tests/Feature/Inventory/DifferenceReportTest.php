@@ -265,6 +265,12 @@ class DifferenceReportTest extends VisitTestCase
         $this->get(route('inventory.index'))->assertInertia(fn (AssertableInertia $page) => $page
             ->where('inventory.data.0.difference.openCount', true)->where('inventory.data.0.difference.blocked', false)
             ->where('differences.myReports.total', 1)->where('differences.myReports.rows.0.state', 'awaiting_count'));
+        // UI parity (20 Dec 2026): Write-offs lists every open report at the branch for a stock viewer.
+        $this->actingAs($this->actorAt('ca_supervisor'))->get(route('inventory.governed-writeoffs'))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('differenceReports.total', 1)->where('differenceReports.rows.0.observed', 'fewer')->missing('differenceReports.rows.0.roughCount')
+            ->where('patientReturns.total', 0)->where('patientReturns.rows', []));
+        $this->actingAs($this->actorAt('director'))->get(route('inventory.governed-writeoffs'))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('patientReturns', null));
+        $this->actingAs($ca);
         // The stock changes: the report's case goes stale and My reports says so.
         $this->stockChanged($f);
         $this->get(route('inventory.index'))->assertInertia(fn (AssertableInertia $page) => $page
