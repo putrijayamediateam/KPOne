@@ -1,14 +1,11 @@
 <script setup lang="ts">
-import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { Head, router, usePage } from '@inertiajs/vue3';
 import {
-    ArrowRight,
     CheckCircle2,
-    ChevronDown,
     Eye,
     LoaderCircle,
     Megaphone,
     Pencil,
-    Pill,
     Plus,
     Printer,
     RotateCcw,
@@ -19,9 +16,11 @@ import {
 } from '@lucide/vue';
 import { computed, nextTick, reactive, ref, watch } from 'vue';
 import BackLink from '@/components/BackLink.vue';
+import BoardDialogFrame from '@/components/board/BoardDialogFrame.vue';
 import AllergyMatchMark from '@/components/dispensary/AllergyMatchMark.vue';
 import DoctorCheckActions from '@/components/dispensary/DoctorCheckActions.vue';
 import PackQuantityField from '@/components/dispensary/PackQuantityField.vue';
+import PayerChangeDialog from '@/components/dispensary/PayerChangeDialog.vue';
 import SupervisorCheckNote from '@/components/dispensary/SupervisorCheckNote.vue';
 import ScanInput from '@/components/inventory/ScanInput.vue';
 import PanelMedicineWarnings from '@/components/PanelMedicineWarnings.vue';
@@ -64,6 +63,7 @@ import { quantityProblem } from '@/lib/quantity-check';
 import type { Gs1Read, ScannedSku } from '@/lib/scan';
 import AllergyMatchWarning from '@/pages/Dispensary/Partials/AllergyMatchWarning.vue';
 import OtcAllergyRecordForm from '@/pages/Dispensary/Partials/OtcAllergyRecordForm.vue';
+import type RegistrationBoardPage from '@/pages/Registration/Index.vue';
 import type { DispensarySupervisorCheck } from '@/types';
 
 defineOptions({
@@ -133,6 +133,7 @@ type Item = {
     allergyMatches?: AllergyMatch[];
     // DSP-5: matches an allergy recorded after the line was saved; tick and save again before completing.
     allergyUnconfirmed?: boolean;
+    labelPrinted?: boolean;
 };
 type ServiceLine = {
     publicId: string;
@@ -170,6 +171,27 @@ type Page = {
     doctor: string | null;
     caseType?: 'consultation' | 'otc';
     otc?: { allergyStatement: string | null; allergyConfirmed: boolean } | null;
+    // Clinic operation (20 Dec 2026): the allergy question on every case, and the bill while dispensing.
+    allergyQuestion?: { statement: string | null; required: boolean };
+    bill?: {
+        showAmounts: boolean;
+        totalSen: number | null;
+        panelSen: number | null;
+        patientSen: number | null;
+        overLimitSen: number | null;
+        limitSen: number | null;
+        partial: boolean;
+        panelName: string | null;
+        items: Record<
+            string,
+            {
+                amountSen: number | null;
+                payer: 'panel' | 'patient' | null;
+                systemPayer: 'panel' | 'patient' | null;
+                reason: string | null;
+            }
+        >;
+    };
     allergySafety: {
         allergies: Array<{
             allergen: string;
@@ -198,6 +220,13 @@ type Page = {
         ageYears: number | null;
         coverage: string;
         queueNumber: string | null;
+        sex?: string | null;
+        identity?: string | null;
+        phone?: string | null;
+        memberReference?: string | null;
+        visitReason?: string | null;
+        diagnosis?: string | null;
+        doctorNote?: string | null;
         lastCall: { at: string; number: string; room: string | null } | null;
     };
     // DSP-23: null on an OTC case.
@@ -254,7 +283,11 @@ type LineForm = {
     fefoReason: string;
 };
 
-const props = defineProps<{ dispensary: Page }>();
+const props = defineProps<{
+    dispensary: Page;
+    /** The Registration board behind the pop-up (deferred). */
+    board?: InstanceType<typeof RegistrationBoardPage>['$props'] | null;
+}>();
 const busy = ref(false);
 const actionError = ref<string | null>(null);
 const page = usePage();
@@ -1152,6 +1185,29 @@ const openScanAdd = async () => {
         document.getElementById('scan-dispensary-add')?.focus();
     }
 };
+// Clinic operation (owner's design B, 20 Dec 2026): Scan in the top group opens the add form with its scan box.
+// With medicines on the list it opens the check scan (the box against the lines); with none, the scan to add.
+const scanCheckOpen = ref(false);
+const scanFromTop = async () => {
+    if (visibleItems.value.length) {
+        scanCheckOpen.value = !scanCheckOpen.value;
+        await nextTick();
+        document
+            .querySelector<HTMLInputElement>(
+                '[data-testid="dispensary-scan"] input',
+            )
+            ?.focus();
+
+        return;
+    }
+
+    addingMedicine.value = true;
+    await nextTick();
+
+    if (!scanAddOpen.value) {
+        await openScanAdd();
+    }
+};
 const closeScanAdd = () => {
     scanAddOpen.value = false;
     void focusScanAddButton();
@@ -1327,11 +1383,24 @@ const addMedicine = () => {
 // OTC: no doctor reviewed this order, so the CA records what the patient said about allergies first.
 const isOtc = computed(() => props.dispensary.caseType === 'otc');
 // DSP-5: no choice until the CA asks; "has an allergy" needs the allergy itself on the profile first.
+// Clinic operation (owner, 20 Dec 2026): the same question on every case; the branch switch decides if Complete needs it.
+const savedAllergyStatement = () =>
+    props.dispensary.allergyQuestion?.statement ??
+    props.dispensary.otc?.allergyStatement ??
+    null;
 const otcAllergyChoice = ref<'' | 'none' | 'has_allergy'>(
-    props.dispensary.otc?.allergyStatement === 'has_allergy' ||
-        props.dispensary.otc?.allergyStatement === 'none'
-        ? props.dispensary.otc.allergyStatement
+    savedAllergyStatement() === 'has_allergy' ||
+        savedAllergyStatement() === 'none'
+        ? (savedAllergyStatement() as 'none' | 'has_allergy')
         : '',
+);
+watch(savedAllergyStatement, (value) => {
+    if (value === 'none' || value === 'has_allergy') {
+        otcAllergyChoice.value = value;
+    }
+});
+const allergyRequired = computed(
+    () => props.dispensary.allergyQuestion?.required ?? isOtc.value,
 );
 const otcHasRecordedAllergy = computed(
     () => props.dispensary.allergySafety.allergies.length > 0,
@@ -1343,17 +1412,120 @@ const showOtcAllergyForm = computed(
         props.dispensary.can.addOtcAllergy === true &&
         (!otcHasRecordedAllergy.value || otcAddingAnother.value),
 );
-const otcConfirmBlocked = computed(
-    () =>
-        otcAllergyChoice.value === '' ||
-        (otcAllergyChoice.value === 'has_allergy' &&
-            !otcHasRecordedAllergy.value),
-);
 const otcAllergyConfirmed = computed(
-    () => props.dispensary.otc?.allergyConfirmed === true,
+    () =>
+        props.dispensary.otc?.allergyConfirmed === true ||
+        (props.dispensary.allergyQuestion?.statement ?? null) !== null,
 );
 const confirmOtcAllergy = () =>
     caseAction('otc-allergy', { allergy_statement: otcAllergyChoice.value });
+// The prototype's two-part switch: "No allergy" records at once; "Has an allergy" records at once when the allergy is
+// already on the record, otherwise it opens the add form (OTC) or asks to return the case to the doctor.
+const allergyOptions = [
+    {
+        value: 'none' as const,
+        label: '✓ No allergy',
+        title: 'Patient reports no allergy',
+        field: 'otc-allergy-none',
+        on: 'bg-success-wash text-success',
+    },
+    {
+        value: 'has_allergy' as const,
+        label: '⚠ Has an allergy',
+        title: 'Patient reports an allergy',
+        field: 'otc-allergy-has',
+        on: 'bg-destructive/10 text-destructive',
+    },
+];
+const pickAllergy = (value: 'none' | 'has_allergy') => {
+    otcAllergyChoice.value = value;
+
+    if (value === 'none' || otcHasRecordedAllergy.value) {
+        caseAction('otc-allergy', { allergy_statement: value });
+    }
+};
+
+// Clinic operation (owner, 20 Dec 2026, from the prototype): the bill total and who pays each medicine on a Panel visit.
+const rm = (sen: number) =>
+    `RM ${(sen / 100).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const billLine = (item: Item | null) =>
+    item ? props.dispensary.bill?.items[item.publicId] : undefined;
+const payerChip = (item: Item) => {
+    const line = billLine(item);
+
+    if (!line?.payer) {
+        return null;
+    }
+
+    const amount = line.amountSen === null ? '' : ` ${rm(line.amountSen)}`;
+
+    return {
+        text:
+            line.payer === 'panel'
+                ? `${props.dispensary.bill?.panelName ?? 'Panel'} pays${amount}`
+                : `Patient pays${amount}`,
+        panel: line.payer === 'panel',
+        why:
+            line.reason && line.payer !== line.systemPayer
+                ? `Changed by staff: ${line.reason}`
+                : '',
+    };
+};
+const payerFor = ref<Item | null>(null);
+const payerTo = computed(() =>
+    billLine(payerFor.value)?.payer === 'panel' ? 'patient' : 'panel',
+);
+const sendPayer = (item: Item, payer: 'panel' | 'patient', reason = '') => {
+    busy.value = true;
+    actionError.value = null;
+    router.post(
+        `/dispensary/${props.dispensary.publicId}/items/${item.publicId}/payer`,
+        {
+            expected_branch_id: branchId(),
+            case_lock_version: props.dispensary.lockVersion,
+            item_lock_version: item.lockVersion,
+            payer,
+            reason,
+        },
+        {
+            preserveScroll: true,
+            onSuccess: () => (payerFor.value = null),
+            onError: showActionError,
+            onFinish: () => (busy.value = false),
+        },
+    );
+};
+// Back to KPJaya's answer needs no reason; away from it asks for one.
+const togglePayer = (item: Item) => {
+    const line = billLine(item);
+    const to = line?.payer === 'panel' ? 'patient' : 'panel';
+
+    if (to === line?.systemPayer) {
+        sendPayer(item, to);
+    } else {
+        payerFor.value = item;
+    }
+};
+const readyChecks = computed(() => [
+    {
+        label: 'Start Dispensing',
+        ok: props.dispensary.status !== 'pending',
+    },
+    ...(allergyRequired.value
+        ? [
+              {
+                  label: 'Ask the patient about allergy',
+                  ok: otcAllergyConfirmed.value,
+              },
+          ]
+        : []),
+]);
+const confirmLabel = computed(() =>
+    props.dispensary.bill?.showAmounts &&
+    props.dispensary.bill.patientSen !== null
+        ? `Confirm bill and take ${rm(props.dispensary.bill.patientSen)}`
+        : 'Complete Dispensary',
+);
 
 // The CA's own verification, after the doctor's, before stock moves.
 const confirming = ref(false);
@@ -1367,8 +1539,8 @@ const completeBlockedReason = computed(() => {
         return 'Before completing, save the line with the allergy box ticked.';
     }
 
-    if (isOtc.value && !otcAllergyConfirmed.value) {
-        return 'Confirm what the patient reports about allergies, then complete.';
+    if (allergyRequired.value && !otcAllergyConfirmed.value) {
+        return 'Ask the patient about allergy, then complete.';
     }
 
     return '';
@@ -1565,25 +1737,56 @@ const canPrintLine = (item: Item): boolean =>
     !isDirty(item);
 // CL3 (demo PharmacyCase): the patient card's round initials. Name particles (bin, binti, a/l, d/o and the like) are
 // skipped, so "Kavitha d/o Raman" shows KR. Display only.
-const NAME_PARTICLES = new Set([
-    'bin',
-    'binti',
-    'bt',
-    'bte',
-    'a/l',
-    'a/p',
-    's/o',
-    'd/o',
-    '@',
-]);
-const patientInitials = computed(() =>
-    props.dispensary.patient.name
-        .split(/\s+/)
-        .filter((word) => word && !NAME_PARTICLES.has(word.toLowerCase()))
-        .slice(0, 2)
-        .map((word) => word.charAt(0).toUpperCase())
-        .join(''),
+// Clinic operation (owner, 20 Dec 2026, from the prototype): the patient panel's facts, in the prototype's order.
+const sexLabel = computed(
+    () =>
+        ({ female: 'Female', male: 'Male' })[
+            props.dispensary.facts?.sex as 'female' | 'male'
+        ] ?? null,
 );
+const patientFacts = computed(() => {
+    const facts = props.dispensary.facts;
+    const rows: { label: string; value: string; testid?: string }[] = [
+        { label: 'Visit', value: props.dispensary.visit.visitNumber },
+    ];
+
+    if (facts?.queueNumber) {
+        rows.push({ label: 'Queue number', value: facts.queueNumber });
+    }
+
+    if (facts) {
+        rows.push({
+            label: 'Coverage',
+            value: facts.memberReference
+                ? `${facts.coverage} · ${facts.memberReference}`
+                : facts.coverage,
+            testid: 'dispensary-pays',
+        });
+        rows.push({ label: 'Identity', value: facts.identity ?? '·' });
+        rows.push({ label: 'Phone', value: facts.phone ?? '·' });
+    }
+
+    rows.push({
+        label: 'Doctor',
+        value: isOtc.value
+            ? 'OTC · no doctor'
+            : (props.dispensary.doctor ?? 'No doctor'),
+    });
+
+    if (!isOtc.value && facts) {
+        rows.push({ label: 'Diagnosis', value: facts.diagnosis ?? '·' });
+    }
+
+    if (facts) {
+        rows.push({ label: 'Visit reason', value: facts.visitReason ?? '·' });
+    }
+
+    if (!isOtc.value && facts) {
+        rows.push({ label: "Doctor's note", value: facts.doctorNote ?? '·' });
+    }
+
+    return rows;
+});
 // CL3: the "Add" buttons in the card headers bring the existing add form into view and put the cursor in its search.
 // Page review 27 (owner, 8 Dec 2026, C): each add form opens only when its button is pressed (or the case has no
 // medicine yet), so "Add a medicine" and "Add a service" are no longer shown twice.
@@ -1637,6 +1840,12 @@ const exceptionStatusLabels: Record<string, string> = {
 
 <template>
     <Head title="Dispensing" />
+    <BoardDialogFrame
+        :board="board"
+        :close-href="
+            dispensary.viewOnly ? '/queue' : '/registration?tab=dispensary'
+        "
+    />
     <main
         class="w-full px-4 py-5 text-sm lg:px-6 lg:py-6 max-lg:[&_[data-slot=button]]:min-h-11 lg:[&_[data-slot=button]]:min-h-9 max-lg:[&_[data-slot=select-trigger]]:min-h-11 lg:[&_[data-slot=select-trigger]]:min-h-9 max-lg:[&_input:not([type=radio]):not([type=checkbox])]:min-h-11 max-lg:[&_select]:min-h-11 max-lg:[&_textarea]:min-h-11"
     >
@@ -1692,28 +1901,6 @@ const exceptionStatusLabels: Record<string, string> = {
                     :status="dispensary.status"
                     data-testid="dispensary-status"
                 />
-            </template>
-            <template
-                v-if="
-                    visibleItems.length &&
-                    dispensary.canPrintLabels &&
-                    !unsaved.length &&
-                    !unsavedServices.length
-                "
-                #actions
-            >
-                <Button as-child variant="outline" size="sm">
-                    <a
-                        :href="`/dispensary/${dispensary.publicId}/labels`"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                    >
-                        <Printer class="size-4" />Print all labels
-                        <span class="sr-only"
-                            >(opens print preview in a new tab)</span
-                        >
-                    </a>
-                </Button>
             </template>
         </PageHeader>
 
@@ -1811,296 +1998,307 @@ const exceptionStatusLabels: Record<string, string> = {
             {{ visibleItems.length === 1 ? 'medicine' : 'medicines' }}
             · {{ unsaved.length + unsavedServices.length }} not saved
         </p>
-        <div
-            class="grid gap-4 xl:grid-cols-[minmax(0,280px)_minmax(0,1fr)_minmax(0,300px)]"
-        >
-            <aside class="flex flex-col gap-4" data-testid="dispensary-left">
-                <!-- CL3 (demo PharmacyCase): initials, name and KP number on one row, then the facts as divided rows. -->
-                <!-- Page review 27 (owner, 8 Dec 2026, C): the patient in the blue card, as on Visit history. -->
+        <div class="grid gap-4 lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)]">
+            <!-- Clinic operation (owner, 20 Dec 2026, from the prototype): the patient side is one grey panel. -->
+            <aside
+                class="flex flex-col gap-3 self-start rounded-2xl bg-muted/70 p-4 dark:bg-white/5 [&_.shadow-card]:bg-transparent [&_.shadow-card]:bg-none [&_.shadow-card]:p-0 [&_.shadow-card]:shadow-none [&_.shadow-card]:ring-0"
+                data-testid="dispensary-left"
+            >
+                <!-- Clinic operation (owner, 20 Dec 2026, from the prototype): name, one sub line, then each fact as a small label over its value. -->
                 <section
-                    class="rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 text-sm shadow-card dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.30),rgba(0,98,204,0.10))] dark:ring-1 dark:ring-white/5"
+                    class="text-[13px]"
                     aria-label="Patient"
                     data-testid="dispensary-patient"
                 >
-                    <div class="flex items-center gap-3">
-                        <span
-                            class="flex size-11 shrink-0 items-center justify-center rounded-full bg-success-wash font-bold text-success"
-                            aria-hidden="true"
-                            >{{ patientInitials }}</span
-                        >
-                        <div class="min-w-0">
-                            <h2 class="text-base font-semibold break-words">
-                                {{ dispensary.patient.name }}
-                            </h2>
-                            <p class="text-xs text-muted-foreground">
-                                <span class="sr-only">KP number </span
-                                >{{ dispensary.patient.patientNumber
-                                }}<template
-                                    v-if="dispensary.facts?.ageYears != null"
-                                >
-                                    ·
-                                    <span class="sr-only">age </span
-                                    >{{ dispensary.facts.ageYears }} y</template
-                                ><template v-if="dispensary.facts?.queueNumber">
-                                    ·
-                                    <span class="sr-only">Queue number </span
-                                    >{{
-                                        dispensary.facts.queueNumber
-                                    }}</template
-                                >
-                            </p>
-                        </div>
-                    </div>
-                    <dl class="mt-3 grid text-[13px]">
+                    <h2 class="text-[17px] font-bold break-words">
+                        {{ dispensary.patient.name }}
+                    </h2>
+                    <p class="text-muted-foreground">
+                        <span class="sr-only">KP number </span
+                        >{{ dispensary.patient.patientNumber
+                        }}<template v-if="dispensary.facts?.ageYears != null">
+                            · {{ dispensary.facts.ageYears }} years</template
+                        ><template v-if="sexLabel"> · {{ sexLabel }}</template>
+                    </p>
+                    <!-- Clinic operation (owner, 20 Dec 2026, from the prototype): one allergy line, red when the patient has one. -->
+                    <p
+                        class="mt-3 rounded-[10px] px-2.5 py-2 text-[13px] font-bold"
+                        :class="
+                            dispensary.allergySafety.allergies.length
+                                ? 'bg-destructive/10 text-destructive'
+                                : 'bg-success-wash text-success'
+                        "
+                        data-testid="dispensary-allergies"
+                    >
+                        Allergies:
+                        {{
+                            dispensary.allergySafety.allergies.length
+                                ? dispensary.allergySafety.allergies
+                                      .map((allergy) =>
+                                          [
+                                              allergy.allergen,
+                                              allergy.reaction,
+                                              allergy.severity &&
+                                                  `(${formatStatusLabel(allergy.severity)})`,
+                                          ]
+                                              .filter(Boolean)
+                                              .join(' '),
+                                      )
+                                      .join(', ')
+                                : 'None known'
+                        }}
+                    </p>
+                    <dl class="mt-3 flex flex-col gap-2.5">
                         <div
-                            class="flex min-h-9 items-center justify-between gap-3 border-b border-primary/10"
+                            v-for="fact in patientFacts"
+                            :key="fact.label"
+                            :data-testid="fact.testid"
                         >
-                            <dt class="text-muted-foreground">Visit</dt>
-                            <dd class="font-medium">
-                                {{ dispensary.visit.visitNumber }}
-                            </dd>
-                        </div>
-                        <div
-                            class="flex min-h-9 items-center justify-between gap-3"
-                        >
-                            <dt class="text-muted-foreground">Doctor</dt>
-                            <dd class="text-right font-medium">
-                                {{
-                                    isOtc
-                                        ? 'OTC · no doctor'
-                                        : (dispensary.doctor ?? 'No doctor')
-                                }}
-                            </dd>
-                        </div>
-                        <div
-                            v-if="dispensary.facts"
-                            class="flex min-h-9 items-center justify-between gap-3 border-t border-primary/10"
-                            data-testid="dispensary-pays"
-                        >
-                            <dt class="text-muted-foreground">Pays</dt>
-                            <dd class="text-right font-medium">
-                                {{ dispensary.facts.coverage }}
+                            <dt class="text-xs text-muted-foreground">
+                                {{ fact.label }}
+                            </dt>
+                            <dd
+                                class="font-semibold break-words whitespace-pre-line"
+                            >
+                                {{ fact.value }}
                             </dd>
                         </div>
                     </dl>
                 </section>
-                <div
-                    v-if="isOtc"
-                    class="rounded-xl border p-4 text-sm"
-                    :class="
-                        otcAllergyConfirmed
-                            ? 'border-success/25 bg-success-wash'
-                            : 'border-warning/25 bg-warning-wash'
-                    "
-                    data-testid="otc-allergy"
-                >
-                    <p class="font-medium">Ask the patient about allergies</p>
-                    <p class="text-xs text-muted-foreground">
-                        Record what the patient tells you. Saved allergies are
-                        compared with medicine names and catalogue drug groups
-                        by text only, so the check can miss one. Always ask.
-                    </p>
-                    <p
-                        v-if="dispensary.allergySafety.allergies.length"
-                        class="mt-2 text-xs font-medium"
-                    >
-                        Recorded allergies
-                    </p>
-                    <ul
-                        v-if="dispensary.allergySafety.allergies.length"
-                        class="mt-1 flex flex-col gap-1 text-xs"
-                    >
-                        <li
-                            v-for="(allergy, index) in dispensary.allergySafety
-                                .allergies"
-                            :key="index"
-                        >
-                            <strong>{{ allergy.allergen }}</strong>
-                            <span v-if="allergy.reaction">
-                                — {{ allergy.reaction }}</span
-                            >
-                            <span v-if="allergy.severity">
-                                ({{
-                                    formatStatusLabel(allergy.severity)
-                                }})</span
-                            >
-                        </li>
-                    </ul>
-                    <div v-if="dispensary.can.update" class="mt-2">
-                        <fieldset class="flex flex-wrap gap-x-4">
-                            <legend class="sr-only">
-                                What the patient reports about allergies
-                            </legend>
-                            <label class="flex min-h-11 items-center gap-2">
-                                <input
-                                    v-model="otcAllergyChoice"
-                                    type="radio"
-                                    value="none"
-                                    data-field="otc-allergy-none"
-                                />
-                                Patient reports no allergy
-                            </label>
-                            <label class="flex min-h-11 items-center gap-2">
-                                <input
-                                    v-model="otcAllergyChoice"
-                                    type="radio"
-                                    value="has_allergy"
-                                    data-field="otc-allergy-has"
-                                />
-                                Patient reports an allergy
-                            </label>
-                        </fieldset>
-                        <OtcAllergyRecordForm
-                            v-if="showOtcAllergyForm"
-                            :case-public-id="dispensary.publicId"
-                            :branch-id="branchId()"
-                            :case-lock-version="dispensary.lockVersion"
-                            :profile-version="
-                                dispensary.allergySafety.profileVersion
-                            "
-                            :optional="otcHasRecordedAllergy"
-                            @cancel="otcAddingAnother = false"
-                            @saved="otcAddingAnother = false"
-                        />
-                        <Button
-                            v-else-if="
-                                otcAllergyChoice === 'has_allergy' &&
-                                dispensary.can.addOtcAllergy &&
-                                otcHasRecordedAllergy
-                            "
-                            type="button"
-                            variant="outline"
-                            class="mt-2 h-11 w-full sm:h-9 sm:w-auto"
-                            data-action="open-otc-allergy-form"
-                            @click="otcAddingAnother = true"
-                        >
-                            Add another allergy
-                        </Button>
-                        <p
-                            v-if="
-                                otcAllergyChoice === 'has_allergy' &&
-                                !otcHasRecordedAllergy &&
-                                !dispensary.can.addOtcAllergy
-                            "
-                            class="mt-2 text-xs"
-                            data-testid="otc-allergy-readonly"
-                        >
-                            No allergy recorded. You cannot add allergies here;
-                            ask a supervisor to check your access.
-                        </p>
-                        <div class="mt-3 flex flex-wrap items-center gap-3">
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                class="h-11 w-full sm:h-9 sm:w-auto"
-                                :disabled="busy || otcConfirmBlocked"
-                                data-action="confirm-otc-allergy"
-                                @click="confirmOtcAllergy"
-                            >
-                                {{ otcAllergyConfirmed ? 'Update' : 'Confirm' }}
-                            </Button>
-                            <span
-                                v-if="otcAllergyConfirmed"
-                                class="text-xs text-success"
-                                >Recorded</span
-                            >
-                            <span
-                                v-else-if="
-                                    otcAllergyChoice === 'has_allergy' &&
-                                    !otcHasRecordedAllergy
-                                "
-                                class="text-xs text-muted-foreground"
-                                >Add the allergy before you confirm.</span
-                            >
-                            <span
-                                v-else-if="!otcAllergyChoice"
-                                class="text-xs text-muted-foreground"
-                                >Choose what the patient reports, then
-                                confirm.</span
-                            >
-                        </div>
-                    </div>
-                </div>
-                <div
-                    v-else
-                    class="flex flex-col gap-2 rounded-[14px] p-4 text-sm"
-                    :class="
-                        dispensary.allergySafety.allergies.length
-                            ? 'bg-muted text-destructive ring-1 ring-card ring-inset'
-                            : dispensary.allergySafety.isCurrent
-                              ? 'border border-success/25 bg-success-wash'
-                              : 'border border-warning/25 bg-warning-wash'
-                    "
-                    data-testid="dispensary-allergies"
-                >
-                    <!-- CL3 (demo PharmacyCase): the red card is only for a patient with an actual allergy. -->
-                    <h2
-                        class="text-[17px] font-semibold tracking-[-0.01em]"
-                        :class="
-                            dispensary.allergySafety.allergies.length
-                                ? 'text-destructive'
-                                : 'text-foreground'
-                        "
-                    >
-                        Allergies
-                    </h2>
-                    <ul
-                        v-if="dispensary.allergySafety.allergies.length"
-                        class="flex flex-col gap-2"
-                    >
-                        <li
-                            v-for="(allergy, index) in dispensary.allergySafety
-                                .allergies"
-                            :key="index"
-                            class="flex flex-col rounded-xl bg-card/70 px-2.5 py-2"
-                        >
-                            <strong>{{ allergy.allergen }}</strong>
-                            <span v-if="allergy.reaction" class="text-[12.5px]">
-                                {{ allergy.reaction }}</span
-                            >
-                            <span v-if="allergy.severity" class="text-[12.5px]">
-                                ({{ allergy.severity }})</span
-                            >
-                        </li>
-                    </ul>
-                    <div class="flex items-center justify-between gap-3">
-                        <span class="flex items-center gap-2"
-                            ><TriangleAlert
-                                v-if="
-                                    !dispensary.allergySafety.isCurrent ||
-                                    dispensary.allergySafety.allergies.length
-                                "
-                                class="size-4 shrink-0"
-                                :class="
-                                    dispensary.allergySafety.allergies.length
-                                        ? 'text-destructive'
-                                        : 'text-warning-strong'
-                                "
-                                aria-hidden="true"
-                            /><CheckCircle2
-                                v-else
-                                class="size-4 shrink-0 text-success"
-                                aria-hidden="true"
-                            /><span
-                                >Allergy safety:
-                                <strong>{{
-                                    formatStatusLabel(
-                                        dispensary.allergySafety.status,
-                                    )
-                                }}</strong></span
-                            ></span
-                        ><span>{{
-                            dispensary.allergySafety.isCurrent
-                                ? 'Current'
-                                : 'Return to doctor required'
-                        }}</span>
-                    </div>
-                </div>
             </aside>
+            <!-- Clinic operation (owner, 20 Dec 2026, from the prototype): the work side reads as one white card (this
+                 column and the summary under it); its parts are split by thin lines, not cards of their own. -->
             <div
-                class="flex min-w-0 flex-col gap-4"
+                class="flex min-w-0 flex-col gap-4 rounded-t-2xl bg-card p-4 pb-0 dark:ring-1 dark:ring-white/5 [&_.shadow-card]:rounded-none [&_.shadow-card]:border-t [&_.shadow-card]:border-border/60 [&_.shadow-card]:bg-transparent [&_.shadow-card]:px-0 [&_.shadow-card]:pb-0 [&_.shadow-card]:shadow-none [&_.shadow-card]:ring-0"
                 data-testid="dispensary-main"
             >
+                <!-- Clinic operation (owner, 20 Dec 2026, from the prototype): the call, the room and Start Dispensing sit at the top. -->
+                <div
+                    v-if="!dispensary.viewOnly"
+                    class="flex min-w-0 flex-wrap items-center gap-2 rounded-xl bg-muted/60 p-3 text-sm"
+                    data-testid="dispensary-actions"
+                    :class="
+                        !dispensary.tvCall?.canCall &&
+                        !dispensary.can.start &&
+                        'hidden'
+                    "
+                >
+                    <!-- CL3 (Hakim): with Start and Complete below it, the card hides when it has nothing to offer. -->
+                    <h2 class="sr-only">Patient</h2>
+                    <p
+                        v-if="dispensary.can.start"
+                        class="min-w-0 flex-[1_1_200px] text-[13px]"
+                    >
+                        Not started yet. Starting puts your name on it so no one
+                        else prepares it.
+                    </p>
+                    <!-- CL3 (demo PharmacyCase): the latest call of this patient to the dispensary on the TV. -->
+                    <p
+                        v-if="dispensary.facts?.lastCall"
+                        class="basis-full text-xs text-muted-foreground"
+                        data-testid="dispensary-last-call"
+                    >
+                        Called to the dispensary
+                        {{ dispensary.facts.lastCall.at
+                        }}<template v-if="dispensary.facts.lastCall.room">
+                            ({{ dispensary.facts.lastCall.room }})</template
+                        >
+                        · on the TV as
+                        {{ dispensary.facts.lastCall.number }}
+                    </p>
+                    <OperationalSelect
+                        v-if="
+                            dispensary.tvCall?.canCall &&
+                            dispensary.tvCall.rooms.length > 1
+                        "
+                        v-model="callRoomId"
+                        label="Dispensary room"
+                        placeholder="Choose room"
+                        trigger-class="min-h-9 w-48 rounded-full max-lg:min-h-11"
+                        :options="
+                            dispensary.tvCall.rooms.map((room) => ({
+                                value: room.id,
+                                label: room.name,
+                            }))
+                        "
+                    />
+                    <!-- CL3: after a call the same action reads "Call again", as on the Queue board and the consultation (Q-7: staff screens are English). -->
+                    <Button
+                        v-if="
+                            dispensary.tvCall?.canCall &&
+                            dispensary.facts?.lastCall
+                        "
+                        variant="outline"
+                        size="sm"
+                        class="rounded-full"
+                        :disabled="
+                            busy ||
+                            (dispensary.tvCall.rooms.length > 1 &&
+                                callRoomId === '')
+                        "
+                        data-testid="dispensary-call"
+                        @click="callPatient"
+                        ><Megaphone class="size-4" />Call again</Button
+                    >
+                    <Button
+                        v-else-if="dispensary.tvCall?.canCall"
+                        variant="outline"
+                        size="sm"
+                        class="rounded-full border-0 bg-muted hover:bg-muted/70"
+                        :disabled="
+                            busy ||
+                            (dispensary.tvCall.rooms.length > 1 &&
+                                callRoomId === '')
+                        "
+                        data-testid="dispensary-call"
+                        @click="callPatient"
+                        ><Megaphone class="size-4" />Call patient</Button
+                    >
+                    <p
+                        v-if="dispensary.tvCall?.canCall && waitingForCheck"
+                        class="text-xs text-muted-foreground"
+                        data-testid="doctor-check-call-help"
+                    >
+                        Do not hand over the medicine until the doctor has
+                        checked it.
+                    </p>
+                    <Button
+                        v-if="dispensary.can.start"
+                        class="rounded-full px-5 max-sm:w-full sm:ml-auto"
+                        :disabled="busy"
+                        data-testid="dispensary-start"
+                        @click="caseAction('start')"
+                        >Start Dispensing</Button
+                    >
+                </div>
+                <!-- Clinic operation (owner, 20 Dec 2026, from the prototype): the allergy check result, then the question the CA
+                     asks every patient. -->
+                <p
+                    v-if="!isOtc"
+                    class="rounded-[10px] px-2.5 py-2 text-[13px] font-semibold"
+                    :class="
+                        dispensary.allergySafety.isCurrent
+                            ? 'bg-success-wash text-success'
+                            : 'bg-warning-wash text-warning-strong'
+                    "
+                    data-testid="dispensary-allergy-check"
+                >
+                    Allergy check:
+                    {{
+                        dispensary.allergySafety.isCurrent
+                            ? formatStatusLabel(dispensary.allergySafety.status)
+                            : 'Return to doctor required'
+                    }}
+                    <span class="block text-xs font-normal"
+                        >The check compares medicine names, drug groups and
+                        other names. It can miss an allergy, so always read the
+                        full allergy list.</span
+                    >
+                </p>
+                <div
+                    v-if="allergyRequired && !dispensary.viewOnly"
+                    class="flex flex-col gap-2 rounded-xl border border-border px-2.5 py-2"
+                    data-testid="otc-allergy"
+                >
+                    <div
+                        class="flex flex-wrap items-center justify-between gap-2"
+                    >
+                        <span class="text-[13px] font-semibold"
+                            >Ask the patient: any allergy?</span
+                        >
+                        <div
+                            role="group"
+                            aria-label="Allergy answer"
+                            class="inline-flex divide-x divide-border overflow-hidden rounded-full border border-border bg-card"
+                        >
+                            <button
+                                v-for="option in allergyOptions"
+                                :key="option.value"
+                                type="button"
+                                class="min-h-11 px-3.5 text-[13px] font-bold disabled:opacity-60 lg:min-h-8"
+                                :class="
+                                    otcAllergyChoice === option.value
+                                        ? option.on
+                                        : 'text-foreground'
+                                "
+                                :aria-pressed="
+                                    otcAllergyChoice === option.value
+                                "
+                                :title="option.title"
+                                :disabled="busy || !dispensary.can.update"
+                                :data-field="option.field"
+                                @click="pickAllergy(option.value)"
+                            >
+                                {{ option.label }}
+                            </button>
+                        </div>
+                    </div>
+                    <OtcAllergyRecordForm
+                        v-if="showOtcAllergyForm"
+                        :case-public-id="dispensary.publicId"
+                        :branch-id="branchId()"
+                        :case-lock-version="dispensary.lockVersion"
+                        :profile-version="
+                            dispensary.allergySafety.profileVersion
+                        "
+                        :optional="otcHasRecordedAllergy"
+                        @cancel="otcAddingAnother = false"
+                        @saved="otcAddingAnother = false"
+                    />
+                    <Button
+                        v-else-if="
+                            otcAllergyChoice === 'has_allergy' &&
+                            dispensary.can.addOtcAllergy &&
+                            otcHasRecordedAllergy
+                        "
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        class="self-start"
+                        data-action="open-otc-allergy-form"
+                        @click="otcAddingAnother = true"
+                    >
+                        Add another allergy
+                    </Button>
+                    <p
+                        v-if="
+                            otcAllergyChoice === 'has_allergy' &&
+                            !otcHasRecordedAllergy &&
+                            !dispensary.can.addOtcAllergy
+                        "
+                        class="text-xs text-warning-strong"
+                        data-testid="otc-allergy-readonly"
+                    >
+                        {{
+                            isOtc
+                                ? 'No allergy recorded. You cannot add allergies here; ask a supervisor to check your access.'
+                                : "This allergy is not on the patient's record. Return to Doctor so the doctor records it and checks the medicines."
+                        }}
+                    </p>
+                    <p
+                        v-else-if="
+                            otcAllergyChoice === 'has_allergy' &&
+                            otcHasRecordedAllergy &&
+                            !otcAllergyConfirmed
+                        "
+                        class="text-xs"
+                    >
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            :disabled="busy"
+                            data-action="confirm-otc-allergy"
+                            @click="confirmOtcAllergy"
+                            >Confirm</Button
+                        >
+                        Check the lines against the allergy list, then confirm.
+                    </p>
+                    <span
+                        v-if="otcAllergyConfirmed"
+                        class="text-xs text-success"
+                        >Recorded</span
+                    >
+                </div>
                 <p
                     v-if="actionError"
                     role="alert"
@@ -2125,19 +2323,15 @@ const exceptionStatusLabels: Record<string, string> = {
                         not saved yet. Save each item to confirm it, then
                         complete.</span
                     >
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        class="dark:border-muted-foreground"
-                        :disabled="busy"
-                        @click="saveAll"
-                        >Save all lines</Button
-                    >
                 </div>
                 <!-- CL3 (demo PharmacyCase): the scan box is the prominent bar above the medicines, with the checked count. -->
                 <div
-                    v-if="dispensary.can.update && visibleItems.length"
-                    class="rounded-2xl bg-card p-3 shadow-card ring-2 ring-primary/30 dark:ring-primary/40"
+                    v-if="
+                        dispensary.can.update &&
+                        visibleItems.length &&
+                        scanCheckOpen
+                    "
+                    class="rounded-2xl bg-card p-3 ring-2 ring-primary/30 dark:ring-primary/40"
                     data-testid="dispensary-scan-bar"
                 >
                     <ScanInput
@@ -2157,7 +2351,8 @@ const exceptionStatusLabels: Record<string, string> = {
                         class="mt-1 text-xs text-muted-foreground tabular-nums"
                         data-testid="dispensary-scan-count"
                     >
-                        Checked by scan: {{ scanChecked }} of {{ scanTotal }}
+                        Checked by scan: {{ scanChecked }} of
+                        {{ scanTotal }}
                         (not saved)
                     </p>
                 </div>
@@ -2193,21 +2388,59 @@ const exceptionStatusLabels: Record<string, string> = {
                     data-testid="dispensary-medicines"
                 >
                     <!-- CL3 (demo PharmacyCase): the medicines card has its own header with the add action. -->
-                    <div class="flex flex-wrap items-center gap-2 px-4 py-3">
+                    <div class="flex flex-wrap items-center gap-2 pt-3 pb-1">
                         <h2
                             id="dispensary-medicines-heading"
                             class="text-[15px] font-semibold"
                         >
                             Medicines
                         </h2>
-                        <Button
+                        <!-- Clinic operation (owner's design B, 20 Dec 2026): one group to add by scan, medicine or service,
+                             and Return to Doctor in red beside it. -->
+                        <div
                             v-if="dispensary.can.update"
-                            size="sm"
+                            role="group"
+                            aria-label="Add to the list"
+                            class="ml-auto inline-flex items-center divide-x divide-border overflow-hidden rounded-full border border-border bg-card"
+                            data-testid="dispensary-add-group"
+                        >
+                            <button
+                                type="button"
+                                class="inline-flex min-h-11 items-center gap-1.5 px-3.5 text-[13px] font-medium hover:bg-muted/60 disabled:opacity-50 lg:min-h-9"
+                                :disabled="busy"
+                                data-action="jump-scan-add"
+                                @click="scanFromTop"
+                            >
+                                <ScanLine class="size-4" />Scan
+                            </button>
+                            <button
+                                type="button"
+                                class="inline-flex min-h-11 items-center gap-1.5 px-3.5 text-[13px] font-medium hover:bg-muted/60 lg:min-h-9"
+                                data-action="jump-add-medicine"
+                                @click="jumpToAdd('medicine-search')"
+                            >
+                                <Plus class="size-4" />Medicine
+                            </button>
+                            <button
+                                v-if="!isOtc"
+                                type="button"
+                                class="inline-flex min-h-11 items-center gap-1.5 px-3.5 text-[13px] font-medium hover:bg-muted/60 lg:min-h-9"
+                                data-action="jump-add-service"
+                                @click="jumpToAdd('service-search')"
+                            >
+                                <Plus class="size-4" />Service
+                            </button>
+                        </div>
+                        <Button
+                            v-if="dispensary.can.return && !dispensary.viewOnly"
                             variant="outline"
-                            class="ml-auto"
-                            data-action="jump-add-medicine"
-                            @click="jumpToAdd('medicine-search')"
-                            ><Plus class="size-4" />Add a medicine</Button
+                            size="sm"
+                            class="min-h-11 rounded-full border-destructive/40 text-destructive hover:bg-destructive/5 hover:text-destructive lg:min-h-9"
+                            :class="!dispensary.can.update && 'ml-auto'"
+                            :disabled="busy"
+                            @click="caseAction('return-to-doctor')"
+                            ><RotateCcw class="size-4" />Return to
+                            Doctor</Button
                         >
                     </div>
                     <!-- DSP-CARD-1 (owner's demo, 27 Nov): one card per medicine. The direction line, the doctor's order beside
@@ -2215,19 +2448,17 @@ const exceptionStatusLabels: Record<string, string> = {
                     <article
                         v-for="(item, index) in visibleItems"
                         :key="item.publicId"
-                        class="flex flex-col gap-3 p-4"
+                        class="flex flex-col gap-2 py-3"
                         :class="isScanChecked(item) && 'bg-success-wash/60'"
                         :data-testid="`line-${item.publicId}`"
                     >
-                        <div class="flex items-start gap-3">
-                            <span
-                                class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-info-wash text-info"
-                                aria-hidden="true"
-                                ><Pill class="size-4"
-                            /></span>
-                            <div class="min-w-0 flex-1">
-                                <!-- Page review 27 (C): the medicines read as a numbered checklist. -->
-                                <h3 class="text-[15px] font-semibold">
+                        <!-- Clinic operation (owner, 20 Dec 2026, from the prototype): one compact row (the medicine and its
+                             directions, what is given and the batch, the label), then the doctor's order beside what the CA gives. -->
+                        <div
+                            class="grid gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,200px)_auto]"
+                        >
+                            <div class="min-w-0">
+                                <h3 class="font-semibold">
                                     <span
                                         class="mr-1 text-muted-foreground tabular-nums"
                                         >{{ index + 1 }} ·</span
@@ -2237,32 +2468,46 @@ const exceptionStatusLabels: Record<string, string> = {
                                     :warnings="panelCheck.forKey(item.publicId)"
                                     place="row"
                                 />
-                                <p class="text-xs text-muted-foreground">
-                                    {{
-                                        [
-                                            item.strength,
-                                            item.dosageForm,
-                                            item.code,
-                                        ]
-                                            .filter(Boolean)
-                                            .join(' · ')
-                                    }}
-                                </p>
                                 <p
-                                    class="mt-1 text-[13px] break-words"
+                                    class="text-xs break-words text-muted-foreground"
                                     data-testid="direction-line"
                                 >
                                     {{ directionLine(givenDirections(item)) }}
                                 </p>
                             </div>
+                            <div class="min-w-0 text-[13px]">
+                                <p data-testid="given-quantity">
+                                    {{ givenQuantity(item) }}
+                                </p>
+                                <p
+                                    v-if="batchLine(item)"
+                                    class="text-xs text-muted-foreground"
+                                    data-testid="batch-line"
+                                >
+                                    {{ batchLine(item) }}
+                                </p>
+                            </div>
                             <div
-                                class="flex max-w-[45%] flex-wrap justify-end gap-1"
+                                class="flex max-w-[45%] flex-col items-end gap-1 justify-self-end sm:max-w-none"
                             >
-                                <!-- CL3 (Daniel): an unsaved line carries a dot and the words, not only a fainter Save button.
-                                     Page review 27 (inside B): the mark sits at the top right of the card. -->
+                                <span
+                                    class="text-xs font-bold whitespace-nowrap"
+                                    :class="
+                                        item.labelPrinted
+                                            ? 'text-success'
+                                            : 'text-muted-foreground'
+                                    "
+                                    data-testid="line-label-status"
+                                    >{{
+                                        item.labelPrinted
+                                            ? 'Label printed'
+                                            : 'Label not printed'
+                                    }}</span
+                                >
+                                <!-- CL3 (Daniel): an unsaved line carries a dot and the words, not only a fainter Save button. -->
                                 <span
                                     v-if="item.status === 'pending'"
-                                    class="inline-flex items-center gap-1.5 self-start rounded-full bg-warning-wash px-2 py-0.5 text-xs font-medium whitespace-nowrap text-warning-strong"
+                                    class="inline-flex items-center gap-1.5 rounded-full bg-warning-wash px-2 py-0.5 text-xs font-medium whitespace-nowrap text-warning-strong"
                                     data-testid="line-unsaved"
                                 >
                                     <span
@@ -2289,75 +2534,40 @@ const exceptionStatusLabels: Record<string, string> = {
                                 >
                             </div>
                         </div>
-                        <!-- Page review 27 (inside B): the doctor's order, an arrow, then what is given. -->
-                        <div
-                            class="grid gap-2 text-[13px] sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-center sm:pl-12"
+                        <p
+                            class="text-xs"
+                            :class="
+                                differsFromOrder(item)
+                                    ? 'text-warning-strong'
+                                    : 'text-muted-foreground'
+                            "
+                            data-testid="given-box"
                         >
-                            <div
-                                class="h-full rounded-xl bg-card-quiet px-3 py-2"
+                            <template v-if="item.source === 'doctor'"
+                                >Doctor ordered:
+                                {{ displayQuantity(item.quantityOrdered) }}
+                                {{ item.unit }}</template
+                            ><template v-else
+                                >Not ordered. Added by CA</template
                             >
-                                <p class="text-xs text-muted-foreground">
-                                    Doctor ordered
-                                </p>
-                                <p
-                                    v-if="item.source === 'doctor'"
-                                    class="font-semibold"
-                                >
-                                    {{ displayQuantity(item.quantityOrdered) }}
-                                    {{ item.unit }}
-                                </p>
-                                <p
-                                    v-if="item.source === 'doctor'"
-                                    class="text-xs break-words text-muted-foreground"
-                                    data-testid="original-order"
-                                >
-                                    {{ directionLine(item.original) }}
-                                </p>
-                                <p v-else class="text-muted-foreground">
-                                    Not ordered. Added by CA.
-                                </p>
-                            </div>
-                            <ArrowRight
-                                class="hidden size-4 text-muted-foreground sm:block"
-                                aria-hidden="true"
-                            />
-                            <div
-                                class="h-full rounded-xl px-3 py-2"
-                                :class="
+                            ·
+                            {{ dispensary.viewOnly ? 'CA gives' : 'You give' }}:
+                            {{ givenQuantity(item)
+                            }}<template v-if="differsFromOrder(item)">
+                                · differs from the order</template
+                            >
+                            <span
+                                v-if="
+                                    item.source === 'doctor' &&
                                     differsFromOrder(item)
-                                        ? 'bg-warning-wash text-warning-strong [&_.text-muted-foreground]:text-warning-strong/80'
-                                        : 'bg-card-quiet'
                                 "
-                                data-testid="given-box"
+                                class="block"
+                                data-testid="original-order"
+                                >Doctor's directions:
+                                {{ directionLine(item.original) }}</span
                             >
-                                <p class="text-xs text-muted-foreground">
-                                    {{
-                                        dispensary.viewOnly
-                                            ? 'CA gives'
-                                            : 'You give'
-                                    }}<span
-                                        v-if="differsFromOrder(item)"
-                                        class="font-medium"
-                                    >
-                                        · differs from the order</span
-                                    >
-                                </p>
-                                <p
-                                    class="font-semibold"
-                                    data-testid="given-quantity"
-                                >
-                                    {{ givenQuantity(item) }}
-                                </p>
-                                <p
-                                    v-if="item.source === 'doctor'"
-                                    class="text-xs break-words text-muted-foreground"
-                                    data-testid="given-directions"
-                                >
-                                    {{ givenDirectionsText(item) }}
-                                </p>
-                            </div>
-                        </div>
-                        <div class="flex flex-col gap-1 text-xs sm:pl-12">
+                        </p>
+                        <div class="flex flex-col gap-1 text-xs">
                             <p v-if="!item.sku" class="text-warning-strong">
                                 No approved inventory SKU mapping.
                             </p>
@@ -2385,13 +2595,6 @@ const exceptionStatusLabels: Record<string, string> = {
                             >
                                 Every batch here is on hold, so this line cannot
                                 be saved yet.
-                            </p>
-                            <p
-                                v-else-if="batchLine(item)"
-                                class="inline-flex self-start rounded-full bg-muted px-2.5 py-0.5 text-muted-foreground"
-                                data-testid="batch-line"
-                            >
-                                {{ batchLine(item) }}
                             </p>
                             <p
                                 v-if="scanBatch(item)"
@@ -2449,7 +2652,7 @@ const exceptionStatusLabels: Record<string, string> = {
                             v-if="
                                 dispensary.can.update && item.allergyUnconfirmed
                             "
-                            class="text-xs font-medium sm:pl-12"
+                            class="text-xs font-medium"
                             data-testid="allergy-resave-hint"
                         >
                             This medicine matches an allergy recorded after it
@@ -2678,14 +2881,124 @@ const exceptionStatusLabels: Record<string, string> = {
                                     forms[item.publicId]) ||
                                 canPrintLine(item)
                             "
-                            class="flex flex-wrap items-center gap-2 sm:pl-12"
+                            class="flex flex-wrap items-center gap-2"
                         >
+                            <!-- Clinic operation (owner, 20 Dec 2026): who pays this medicine on a Panel visit; tap to switch. -->
+                            <span v-if="payerChip(item)" class="flex flex-col">
+                                <button
+                                    type="button"
+                                    class="min-h-11 rounded-full px-3 text-xs font-bold disabled:opacity-60 lg:min-h-8"
+                                    :class="
+                                        payerChip(item)?.panel
+                                            ? 'bg-info-wash text-info'
+                                            : 'bg-warning-wash text-warning-strong'
+                                    "
+                                    title="Tap to switch who pays"
+                                    :disabled="busy || !dispensary.can.update"
+                                    data-action="switch-payer"
+                                    @click="togglePayer(item)"
+                                >
+                                    {{ payerChip(item)?.text }} ⇄
+                                </button>
+                                <span
+                                    v-if="payerChip(item)?.why"
+                                    class="text-xs text-muted-foreground"
+                                    >{{ payerChip(item)?.why }}</span
+                                >
+                            </span>
+                            <!-- Clinic operation (owner's design B, 20 Dec 2026): [Label | Edit] as one small group, then a red bin;
+                                 the batch is chosen inside Edit. -->
+                            <div
+                                v-if="
+                                    canPrintLine(item) ||
+                                    (dispensary.can.update &&
+                                        forms[item.publicId])
+                                "
+                                role="group"
+                                :aria-label="`Actions for ${item.name}`"
+                                class="inline-flex items-center divide-x divide-border overflow-hidden rounded-full border border-border bg-card [&>*]:min-h-11 [&>*]:rounded-none lg:[&>*]:min-h-8"
+                                data-testid="line-action-group"
+                            >
+                                <Button
+                                    v-if="canPrintLine(item)"
+                                    as-child
+                                    variant="ghost"
+                                    size="sm"
+                                >
+                                    <a
+                                        :href="`/dispensary/${dispensary.publicId}/items/${item.publicId}/label`"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                    >
+                                        <Printer class="size-3.5" />Label
+                                        <span class="sr-only"
+                                            >Print label for
+                                            {{ item.name }} (opens print preview
+                                            in a new tab)</span
+                                        >
+                                    </a>
+                                </Button>
+                                <template
+                                    v-if="
+                                        dispensary.can.update &&
+                                        forms[item.publicId]
+                                    "
+                                >
+                                    <Button
+                                        v-if="!isEditing(item)"
+                                        size="sm"
+                                        variant="ghost"
+                                        :aria-expanded="false"
+                                        :aria-controls="`line-edit-${item.publicId}`"
+                                        data-action="edit-line"
+                                        @click="openCard(item)"
+                                        ><Pencil class="size-4" />Edit<span
+                                            class="sr-only"
+                                        >
+                                            {{ item.name }}</span
+                                        ></Button
+                                    >
+                                    <Button
+                                        v-else-if="isDirty(item)"
+                                        size="sm"
+                                        variant="ghost"
+                                        :disabled="busy"
+                                        data-action="undo-line"
+                                        @click="undoCard(item)"
+                                        ><Undo2 class="size-4" />Undo
+                                        changes</Button
+                                    >
+                                    <Button
+                                        v-else-if="!mustStayOpen(item)"
+                                        size="sm"
+                                        variant="ghost"
+                                        :aria-expanded="true"
+                                        :aria-controls="`line-edit-${item.publicId}`"
+                                        data-action="close-line"
+                                        @click="closeCard(item)"
+                                        >Done editing</Button
+                                    >
+                                </template>
+                            </div>
                             <template
                                 v-if="
                                     dispensary.can.update &&
                                     forms[item.publicId]
                                 "
                             >
+                                <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    class="size-11 rounded-full text-destructive hover:bg-destructive/5 hover:text-destructive lg:size-8"
+                                    :disabled="busy"
+                                    :title="`Remove ${item.name}`"
+                                    data-action="remove-line"
+                                    @click="removeItem(item)"
+                                    ><Trash2 class="size-4" /><span
+                                        class="sr-only"
+                                        >Remove {{ item.name }}</span
+                                    ></Button
+                                >
                                 <!-- Page review 27 (inside B): Save is the filled button, at the end of the row. -->
                                 <Button
                                     size="sm"
@@ -2707,77 +3020,12 @@ const exceptionStatusLabels: Record<string, string> = {
                                         for {{ item.name }}</span
                                     ></Button
                                 >
-                                <Button
-                                    v-if="!isEditing(item)"
-                                    size="sm"
-                                    variant="outline"
-                                    :aria-expanded="false"
-                                    :aria-controls="`line-edit-${item.publicId}`"
-                                    data-action="edit-line"
-                                    @click="openCard(item)"
-                                    ><Pencil class="size-4" />Edit<span
-                                        class="sr-only"
-                                    >
-                                        {{ item.name }}</span
-                                    ></Button
-                                >
-                                <Button
-                                    v-else-if="isDirty(item)"
-                                    size="sm"
-                                    variant="ghost"
-                                    :disabled="busy"
-                                    data-action="undo-line"
-                                    @click="undoCard(item)"
-                                    ><Undo2 class="size-4" />Undo
-                                    changes</Button
-                                >
-                                <Button
-                                    v-else-if="!mustStayOpen(item)"
-                                    size="sm"
-                                    variant="ghost"
-                                    :aria-expanded="true"
-                                    :aria-controls="`line-edit-${item.publicId}`"
-                                    data-action="close-line"
-                                    @click="closeCard(item)"
-                                    >Done editing</Button
-                                >
-                                <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    class="text-destructive"
-                                    :disabled="busy"
-                                    data-action="remove-line"
-                                    @click="removeItem(item)"
-                                    ><Trash2 class="size-4" />Remove<span
-                                        class="sr-only"
-                                    >
-                                        {{ item.name }}</span
-                                    ></Button
-                                >
                             </template>
-                            <Button
-                                v-if="canPrintLine(item)"
-                                as-child
-                                variant="ghost"
-                                size="sm"
-                            >
-                                <a
-                                    :href="`/dispensary/${dispensary.publicId}/items/${item.publicId}/label`"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                >
-                                    <Printer class="size-3.5" />Print label
-                                    <span class="sr-only"
-                                        >for {{ item.name }} (opens print
-                                        preview in a new tab)</span
-                                    >
-                                </a>
-                            </Button>
                         </div>
                     </article>
                     <p
                         v-if="!visibleItems.length"
-                        class="p-3 text-sm text-muted-foreground"
+                        class="py-3 text-sm text-muted-foreground"
                     >
                         {{
                             isOtc
@@ -3169,10 +3417,10 @@ const exceptionStatusLabels: Record<string, string> = {
                             {{ dispensary.labelLimits?.instruction }},
                             precaution {{ dispensary.labelLimits?.precaution }},
                             quantity
-                            {{ dispensary.labelLimits?.quantity }} characters.
-                            Dosage, frequency and instruction share 3 printed
-                            rows. Route is not printed. Printing does not
-                            truncate saved text.
+                            {{ dispensary.labelLimits?.quantity }}
+                            characters. Dosage, frequency and instruction share
+                            3 printed rows. Route is not printed. Printing does
+                            not truncate saved text.
                         </p>
                         <AllergyMatchWarning
                             v-if="matchesFor(chosen).length"
@@ -3214,22 +3462,13 @@ const exceptionStatusLabels: Record<string, string> = {
                 >
                     <!-- CL3 (demo PharmacyCase): the services card header carries its add action too. -->
                     <div
-                        class="flex flex-wrap items-center gap-2 border-b px-4 py-3"
+                        class="flex flex-wrap items-center gap-2 border-b py-3"
                     >
                         <h2 class="text-[15px] font-semibold">Services</h2>
-                        <Button
-                            v-if="dispensary.can.update"
-                            size="sm"
-                            variant="outline"
-                            class="ml-auto"
-                            data-action="jump-add-service"
-                            @click="jumpToAdd('service-search')"
-                            ><Plus class="size-4" />Add a service</Button
-                        >
                     </div>
                     <p
                         v-if="!visibleServices.length"
-                        class="p-3 text-sm text-muted-foreground"
+                        class="py-3 text-sm text-muted-foreground"
                     >
                         No services on this visit.
                     </p>
@@ -3237,7 +3476,7 @@ const exceptionStatusLabels: Record<string, string> = {
                         <article
                             v-for="line in visibleServices"
                             :key="line.publicId"
-                            class="grid gap-4 p-4 xl:grid-cols-[minmax(180px,1fr)_minmax(0,3fr)]"
+                            class="grid gap-4 py-4 xl:grid-cols-[minmax(180px,1fr)_minmax(0,3fr)]"
                             :data-testid="`service-${line.publicId}`"
                         >
                             <div>
@@ -3518,11 +3757,51 @@ const exceptionStatusLabels: Record<string, string> = {
                     </div>
                 </section>
             </div>
-            <aside class="flex flex-col gap-4" data-testid="dispensary-right">
+            <!-- Clinic operation build (owner, 20 Dec 2026, from the prototype): two columns, the patient on the left; the
+                     check and the finish card follow the medicines in the work column. -->
+            <aside
+                class="-mt-4 flex flex-col gap-4 rounded-b-2xl bg-card p-4 pt-0 lg:col-start-2 dark:ring-1 dark:ring-white/5 [&_.shadow-card]:rounded-none [&_.shadow-card]:border-t [&_.shadow-card]:border-border/60 [&_.shadow-card]:bg-transparent [&_.shadow-card]:px-0 [&_.shadow-card]:pb-0 [&_.shadow-card]:shadow-none [&_.shadow-card]:ring-0"
+                data-testid="dispensary-right"
+            >
                 <!-- Page review 27 (owner, 8 Dec 2026, C): "Ready to complete?" with one segment per line, the one place for
                      the saved and scanned counts (the separate "Not saved yet" and "Checked by scan" rows are gone). -->
+                <!-- Clinic operation (owner, 20 Dec 2026, from the prototype): the bill total, then the Panel's share. -->
+                <div
+                    v-if="
+                        dispensary.bill?.showAmounts &&
+                        dispensary.bill.totalSen !== null
+                    "
+                    class="flex flex-col gap-1 border-t border-border pt-2"
+                    data-testid="dispensary-bill-total"
+                >
+                    <p class="flex justify-between text-[15px]">
+                        <span>Bill total</span
+                        ><b class="tabular-nums">{{
+                            rm(dispensary.bill.totalSen)
+                        }}</b>
+                    </p>
+                    <p
+                        v-if="dispensary.bill.panelName"
+                        class="text-[13px] text-foreground/80"
+                    >
+                        {{ dispensary.bill.panelName }} covers
+                        {{ rm(dispensary.bill.panelSen ?? 0)
+                        }}<template v-if="dispensary.bill.limitSen !== null">
+                            (limit {{ rm(dispensary.bill.limitSen) }} a
+                            visit)</template
+                        >. The patient pays
+                        {{ rm(dispensary.bill.patientSen ?? 0) }}.
+                    </p>
+                    <p
+                        v-if="dispensary.bill.partial"
+                        class="text-xs text-muted-foreground"
+                    >
+                        An estimate: a package price or a missing price is
+                        settled when the bill is built.
+                    </p>
+                </div>
                 <section
-                    class="rounded-2xl bg-card p-4 text-sm shadow-card dark:ring-1 dark:ring-white/5"
+                    class="rounded-[10px] bg-muted/60 p-3 text-sm"
                     data-testid="dispensary-summary"
                 >
                     <div class="mb-2 flex items-baseline justify-between gap-2">
@@ -3540,6 +3819,23 @@ const exceptionStatusLabels: Record<string, string> = {
                             class="text-[13px] text-muted-foreground tabular-nums"
                             >{{ savedCount }} /
                             {{ progressSegments.length }}</span
+                        >
+                    </div>
+                    <div
+                        v-if="dispensary.can.update || dispensary.can.start"
+                        class="mb-2 flex flex-wrap gap-1.5"
+                        data-testid="dispensary-ready-checks"
+                    >
+                        <span
+                            v-for="check in readyChecks"
+                            :key="check.label"
+                            class="rounded-full px-2.5 py-0.5 text-xs font-bold"
+                            :class="
+                                check.ok
+                                    ? 'bg-success-wash text-success'
+                                    : 'bg-destructive/10 text-destructive'
+                            "
+                            >{{ check.ok ? '✓' : '✗' }} {{ check.label }}</span
                         >
                     </div>
                     <template
@@ -3571,16 +3867,31 @@ const exceptionStatusLabels: Record<string, string> = {
                             >
                         </p>
                     </template>
-                    <dl
-                        class="mt-2 grid grid-cols-[1fr_auto] [&>dd]:flex [&>dd]:min-h-9 [&>dd]:items-center [&>dd]:justify-end [&>dd]:border-t [&>dd]:border-border/60 [&>dd]:font-medium [&>dd]:tabular-nums [&>dt]:flex [&>dt]:min-h-9 [&>dt]:items-center [&>dt]:border-t [&>dt]:border-border/60 [&>dt]:pr-3"
+                    <!-- Clinic operation (owner, 20 Dec 2026, from the prototype): one sentence instead of the counts. -->
+                    <p
+                        class="mt-2 text-[13px]"
+                        data-testid="dispensary-ready-summary"
                     >
-                        <dt class="text-muted-foreground">Medicines</dt>
-                        <dd>{{ visibleItems.length }}</dd>
-                        <template v-if="!isOtc">
-                            <dt class="text-muted-foreground">Services</dt>
-                            <dd>{{ visibleServices.length }}</dd>
-                        </template>
-                    </dl>
+                        {{ visibleItems.length }} medicine{{
+                            visibleItems.length === 1 ? '' : 's'
+                        }}<template v-if="!isOtc">
+                            and {{ visibleServices.length }} service{{
+                                visibleServices.length === 1 ? '' : 's'
+                            }}</template
+                        >
+                        to give · labels
+                        {{
+                            visibleItems.length &&
+                            visibleItems.every((item) => item.labelPrinted)
+                                ? 'printed'
+                                : 'not printed yet'
+                        }}<template v-if="allergyRequired">
+                            · allergy
+                            {{
+                                otcAllergyConfirmed ? 'asked' : 'not asked yet'
+                            }}</template
+                        >.
+                    </p>
                 </section>
                 <!-- Page review 27 (owner, 8 Dec 2026, C): one finish card holds the patient call, Return to Doctor and the main
                      action. -->
@@ -3588,106 +3899,67 @@ const exceptionStatusLabels: Record<string, string> = {
                     v-if="
                         !dispensary.viewOnly &&
                         (dispensary.tvCall?.canCall ||
-                            dispensary.can.return ||
+                            dispensary.can.update ||
+                            (visibleItems.length &&
+                                dispensary.canPrintLabels) ||
                             dispensary.can.start ||
                             dispensary.can.complete)
                     "
-                    class="flex flex-col gap-3 rounded-2xl bg-card p-4 text-sm shadow-card dark:ring-1 dark:ring-white/5"
+                    class="flex flex-wrap items-end justify-between gap-3 rounded-2xl bg-card p-4 text-sm shadow-card dark:ring-1 dark:ring-white/5"
                     data-testid="dispensary-finish"
                 >
+                    <!-- Clinic operation (owner's design B, 20 Dec 2026): Save, View labels and Print labels as one group on the
+                         left of the main action. -->
                     <div
-                        v-if="!dispensary.viewOnly"
-                        class="flex flex-col gap-2"
-                        data-testid="dispensary-actions"
-                        :class="
-                            !dispensary.tvCall?.canCall &&
-                            !dispensary.can.return &&
-                            'hidden'
+                        v-if="
+                            visibleItems.length &&
+                            (dispensary.can.update || dispensary.canPrintLabels)
                         "
+                        role="group"
+                        aria-label="Lines and labels"
+                        class="inline-flex items-center divide-x divide-border overflow-hidden rounded-full border border-border bg-card"
+                        data-testid="dispensary-line-tools"
                     >
-                        <!-- CL3 (Hakim): with Start and Complete below it, the card hides when it has nothing to offer. -->
-                        <h2
-                            class="text-[17px] font-semibold tracking-[-0.01em]"
-                        >
-                            Patient
-                        </h2>
-                        <!-- CL3 (demo PharmacyCase): the latest call of this patient to the dispensary on the TV. -->
-                        <p
-                            v-if="dispensary.facts?.lastCall"
-                            class="text-xs text-muted-foreground"
-                            data-testid="dispensary-last-call"
-                        >
-                            Called to the dispensary
-                            {{ dispensary.facts.lastCall.at
-                            }}<template v-if="dispensary.facts.lastCall.room">
-                                ({{ dispensary.facts.lastCall.room }})</template
-                            >
-                            · on the TV as
-                            {{ dispensary.facts.lastCall.number }}
-                        </p>
-                        <OperationalSelect
-                            v-if="
-                                dispensary.tvCall?.canCall &&
-                                dispensary.tvCall.rooms.length > 1
-                            "
-                            v-model="callRoomId"
-                            label="Dispensary room"
-                            placeholder="Choose room"
-                            trigger-class="min-h-9 w-full max-lg:min-h-11"
-                            :options="
-                                dispensary.tvCall.rooms.map((room) => ({
-                                    value: room.id,
-                                    label: room.name,
-                                }))
-                            "
-                        />
-                        <!-- CL3: after a call the same action reads "Call again", as on the Queue board and the consultation (Q-7: staff screens are English). -->
-                        <Button
-                            v-if="
-                                dispensary.tvCall?.canCall &&
-                                dispensary.facts?.lastCall
-                            "
-                            variant="outline"
-                            size="sm"
+                        <button
+                            v-if="dispensary.can.update"
+                            type="button"
+                            class="inline-flex min-h-11 items-center px-3.5 text-[13px] font-medium hover:bg-muted/60 disabled:opacity-50 lg:min-h-9"
                             :disabled="
                                 busy ||
-                                (dispensary.tvCall.rooms.length > 1 &&
-                                    callRoomId === '')
+                                (unsaved.length === 0 &&
+                                    unsavedServices.length === 0)
                             "
-                            data-testid="dispensary-call"
-                            @click="callPatient"
-                            ><Megaphone class="size-4" />Call again</Button
+                            data-action="save-all-lines"
+                            @click="saveAll"
                         >
-                        <Button
-                            v-else-if="dispensary.tvCall?.canCall"
-                            variant="outline"
-                            size="sm"
-                            class="rounded-full border-0 bg-muted hover:bg-muted/70"
-                            :disabled="
-                                busy ||
-                                (dispensary.tvCall.rooms.length > 1 &&
-                                    callRoomId === '')
+                            Save all lines
+                        </button>
+                        <a
+                            v-if="dispensary.canPreviewLabels"
+                            :href="`/dispensary/${dispensary.publicId}/labels`"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="inline-flex min-h-11 items-center gap-1.5 px-3.5 text-[13px] font-medium hover:bg-muted/60 lg:min-h-9"
+                            ><Eye class="size-4" />View labels<span
+                                class="sr-only"
+                                >(opens in a new tab)</span
+                            ></a
+                        >
+                        <a
+                            v-if="
+                                visibleItems.length &&
+                                dispensary.canPrintLabels &&
+                                !unsaved.length &&
+                                !unsavedServices.length
                             "
-                            data-testid="dispensary-call"
-                            @click="callPatient"
-                            ><Megaphone class="size-4" />Call patient</Button
-                        >
-                        <p
-                            v-if="dispensary.tvCall?.canCall && waitingForCheck"
-                            class="text-xs text-muted-foreground"
-                            data-testid="doctor-check-call-help"
-                        >
-                            Do not hand over the medicine until the doctor has
-                            checked it.
-                        </p>
-                        <Button
-                            v-if="dispensary.can.return"
-                            variant="outline"
-                            class="rounded-full border-0 bg-muted hover:bg-muted/70"
-                            :disabled="busy"
-                            @click="caseAction('return-to-doctor')"
-                            ><RotateCcw class="size-4" />Return to
-                            Doctor</Button
+                            :href="`/dispensary/${dispensary.publicId}/labels`"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="inline-flex min-h-11 items-center gap-1.5 px-3.5 text-[13px] font-medium hover:bg-muted/60 lg:min-h-9"
+                            ><Printer class="size-4" />Print all labels<span
+                                class="sr-only"
+                                >(opens print preview in a new tab)</span
+                            ></a
                         >
                     </div>
                     <!-- CL3 (demo PharmacyCase): Start or Complete is the one filled button, on its own below the actions card. -->
@@ -3695,39 +3967,32 @@ const exceptionStatusLabels: Record<string, string> = {
                      same button, state and reason. The spacer keeps the end of the page clear of it. -->
                     <div
                         v-if="dispensary.can.start || dispensary.can.complete"
-                        class="flex flex-col gap-2 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-20 max-sm:border-t max-sm:bg-card max-sm:p-3 max-sm:shadow-pop"
+                        class="flex flex-col items-end gap-2 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-20 max-sm:border-t max-sm:bg-card max-sm:p-3 max-sm:shadow-pop sm:ml-auto"
                         data-testid="dispensary-primary"
                     >
                         <Button
-                            v-if="dispensary.can.start"
-                            class="w-full"
-                            :disabled="busy"
-                            @click="caseAction('start')"
-                            >Start Dispensing</Button
-                        >
-                        <Button
                             v-if="dispensary.can.complete"
-                            class="min-h-[52px] w-full rounded-full text-[15px] font-semibold"
+                            class="min-h-11 rounded-full px-6 text-[15px] font-semibold max-sm:w-full"
                             :variant="confirming ? 'outline' : 'default'"
                             :disabled="
                                 busy ||
                                 unsaved.length > 0 ||
                                 unsavedServices.length > 0 ||
-                                (isOtc && !otcAllergyConfirmed)
+                                (allergyRequired && !otcAllergyConfirmed)
                             "
                             data-testid="dispensary-complete-open"
                             @click="confirming = true"
                             ><CheckCircle2 class="size-4" />{{
                                 checkRequired
                                     ? 'Send to doctor for check'
-                                    : 'Complete Dispensary'
+                                    : confirmLabel
                             }}</Button
                         >
                         <p
                             v-if="
                                 dispensary.can.complete && completeBlockedReason
                             "
-                            class="w-full text-xs text-muted-foreground"
+                            class="max-w-80 text-right text-xs text-muted-foreground"
                             data-testid="dispensary-complete-blocked-reason"
                         >
                             {{ completeBlockedReason }}
@@ -3808,92 +4073,6 @@ const exceptionStatusLabels: Record<string, string> = {
                 >
                     You prepared this case, so someone else must check it.
                 </p>
-                <!-- CL3 (demo PharmacyCase): helpful info as three disclosures; About opens by default. -->
-                <section
-                    aria-label="Helpful info"
-                    class="flex flex-col gap-2 text-sm"
-                    data-testid="dispensary-helpful-info"
-                >
-                    <details
-                        open
-                        class="group rounded-2xl bg-card shadow-card dark:ring-1 dark:ring-white/5"
-                    >
-                        <summary
-                            class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 font-semibold"
-                        >
-                            About this page<ChevronDown
-                                class="size-4 text-muted-foreground transition-transform group-open:rotate-180"
-                                aria-hidden="true"
-                            />
-                        </summary>
-                        <p
-                            class="px-4 pb-3 text-[12.5px] text-muted-foreground"
-                        >
-                            One open dispensary case: the doctor's order beside
-                            what you give, scan to check, labels and completion.
-                        </p>
-                    </details>
-                    <details
-                        class="group rounded-2xl bg-card shadow-card dark:ring-1 dark:ring-white/5"
-                    >
-                        <summary
-                            class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 font-semibold"
-                        >
-                            Related pages<ChevronDown
-                                class="size-4 text-muted-foreground transition-transform group-open:rotate-180"
-                                aria-hidden="true"
-                            />
-                        </summary>
-                        <ul class="flex flex-col px-4 pb-3">
-                            <li>
-                                <Link
-                                    href="/dispensary"
-                                    class="inline-flex min-h-8 items-center text-[13px] font-medium text-primary hover:underline max-lg:min-h-11"
-                                    >Dispensary ›</Link
-                                >
-                            </li>
-                            <li
-                                v-if="
-                                    visibleItems.length &&
-                                    (dispensary.canPreviewLabels ||
-                                        dispensary.canPrintLabels)
-                                "
-                            >
-                                <a
-                                    :href="`/dispensary/${dispensary.publicId}/labels`"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    class="inline-flex min-h-8 items-center text-[13px] font-medium text-primary hover:underline max-lg:min-h-11"
-                                    >Drug label ›<span class="sr-only">
-                                        (opens in a new tab)</span
-                                    ></a
-                                >
-                            </li>
-                        </ul>
-                    </details>
-                    <details
-                        class="group rounded-2xl bg-card shadow-card dark:ring-1 dark:ring-white/5"
-                    >
-                        <summary
-                            class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 font-semibold"
-                        >
-                            Good to know<ChevronDown
-                                class="size-4 text-muted-foreground transition-transform group-open:rotate-180"
-                                aria-hidden="true"
-                            />
-                        </summary>
-                        <ul
-                            class="flex list-disc flex-col gap-1 px-4 pb-3 pl-8 text-[12.5px] text-muted-foreground"
-                        >
-                            <li>
-                                The allergy check compares medicine names, drug
-                                groups and other names. It can still miss a
-                                brand name.
-                            </li>
-                            <li>Scan marks are not saved.</li>
-                        </ul>
-                    </details>
-                </section>
                 <div
                     v-if="dispensary.can.start || dispensary.can.complete"
                     class="h-28 sm:hidden"
@@ -3901,5 +4080,15 @@ const exceptionStatusLabels: Record<string, string> = {
                 />
             </aside>
         </div>
+        <PayerChangeDialog
+            :open="payerFor !== null"
+            :medicine="payerFor?.name ?? ''"
+            :panel-name="dispensary.bill?.panelName ?? 'Panel'"
+            :to="payerTo"
+            :system-on-list="billLine(payerFor)?.systemPayer === 'panel'"
+            :busy="busy"
+            @close="payerFor = null"
+            @save="(reason) => payerFor && sendPayer(payerFor, payerTo, reason)"
+        />
     </main>
 </template>

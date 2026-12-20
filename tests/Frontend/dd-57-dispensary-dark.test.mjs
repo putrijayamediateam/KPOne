@@ -27,7 +27,8 @@ test('case warnings use semantic surfaces while the attention panel retains its 
     );
     const show = read('resources/js/pages/Dispensary/Show.vue');
     assert.ok(panel.includes('border-warning/25 bg-warning-wash'));
-    assert.ok(show.includes("'border-warning/25 bg-warning-wash'"));
+    // Clinic operation (owner, 20 Dec 2026, from the prototype): the allergy check line is the warning surface now.
+    assert.ok(show.includes("'bg-warning-wash text-warning-strong'"));
     assert.ok(
         show.includes(
             'border-destructive/25 bg-destructive/10 px-3 py-2 text-sm text-destructive',

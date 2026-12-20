@@ -48,7 +48,8 @@ test('the filters in use are named in one line with Clear all', () => {
     assert.match(board, /@click="resetFilters"/);
 });
 
-test('owner, 7 Dec 2026: the doctor pills sit in Filters, and the helpful info can be closed', () => {
+// Clinic operation (owner, 19 Dec 2026): the side column (helpful info) is gone, so the board is full width.
+test('owner, 7 Dec 2026: the doctor pills sit in Filters, and there is no helpful info column', () => {
     const filters = board.slice(board.indexOf('id="registration-filters"'));
     assert.match(
         filters,
@@ -56,9 +57,6 @@ test('owner, 7 Dec 2026: the doctor pills sit in Filters, and the helpful info c
     );
     assert.match(filters, /aria-label="Doctor"[\s\S]+?<SlidingPill \/>/);
     assert.match(board, /\(form\.doctor_id !== '' \? 1 : 0\)/);
-    assert.match(board, /@click="showPanel = !showPanel"/);
-    assert.match(
-        board,
-        /<aside\s+v-if="showPanel"\s+id="registration-helpful-info"/,
-    );
+    assert.doesNotMatch(board, /showPanel/);
+    assert.doesNotMatch(board, /id="registration-helpful-info"/);
 });

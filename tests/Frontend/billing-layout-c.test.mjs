@@ -33,7 +33,9 @@ test('the blue card holds the patient, the four figures, Due now and the way of 
     assert.match(workspace, /<dl v-if="manage" class="billing-summary-grid/);
 });
 
-test('Cash or Non-cash first; a kind with one method chooses it at once, more than one shows the non-cash types', () => {
+// Clinic operation (owner, 20 Dec 2026, from the prototype): one equal icon tile per payment method (Cash first),
+// and Pay later as the last tile; the methods still come from Settings › Payment methods.
+test('every payment method is one icon tile, Cash first, with Pay later last', () => {
     const script = read('resources/js/components/billing/BillingWorkspace.vue');
     assert.match(
         script,
@@ -41,15 +43,14 @@ test('Cash or Non-cash first; a kind with one method chooses it at once, more th
     );
     assert.match(
         script,
-        /form\.method = methods\.length === 1 \? methods\[0\]\.code : '';/,
+        /const payTiles = computed\(\(\) => \[\s*\.\.\.cashMethods\.value,\s*\.\.\.nonCashMethods\.value,\s*\]\);/,
     );
+    assert.match(hero, /data-testid="billing-pay-tiles"/);
+    assert.match(hero, /v-for="method in payTiles"/);
     assert.match(
         hero,
-        /v-if=" billing\.can\.pay && payKind === 'non_cash' && nonCashMethods\.length > 1 "/,
+        /data-testid="billing-pay-later-tile" @click="openEntry\('deferment'\)"/,
     );
-    assert.match(hero, /aria-label="Non-cash type"/);
-    // A kind with no method set up is not offered.
-    assert.match(hero, /\]\.filter\(\(k\) => k\.count\)/);
 });
 
 test('the next step is the big button in the card: Build invoice, then Confirm bill and take, then Complete', () => {

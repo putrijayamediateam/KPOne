@@ -54,7 +54,7 @@ const frameTabs = computed(() => {
 
     return [
         {
-            label: 'Today',
+            label: 'Registration board',
             href: '/registration',
             active: false,
             count: props.frameCounts?.today ?? null,

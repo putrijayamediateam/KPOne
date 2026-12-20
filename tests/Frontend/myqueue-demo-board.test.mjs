@@ -13,12 +13,14 @@ const shared = read('resources/js/components/patient-board/PatientBoard.vue');
 const page = read('resources/js/pages/Queue/Index.vue');
 const flat = (source) => source.replace(/\s+/g, ' ');
 
-test('only the compact (own-scope) board uses the new layout; Registration keeps its rows and the branch board its table', () => {
+// Clinic operation (owner, 19 Dec 2026): the doctor's queue and the branch board are one board that looks like the
+// Registration board (its rows), scoped to the doctor's own patients for a doctor.
+test('the shared board keeps its three layouts; the Consultation queue uses the Registration rows for every scope', () => {
     assert.match(shared, /<RegistrationBoardRows\s+v-if="layout === 'rows'"/);
     assert.match(shared, /<MyQueueBoardRows\s+v-else-if="compact"/);
     assert.match(shared, /<div v-else class="patient-board @container">/);
-    assert.match(page, /<template v-if="live\.scope === 'own'">/);
-    assert.match(page, /<PatientBoard[^>]*\scompact\s/);
+    assert.doesNotMatch(page, /<template v-if="live\.scope === 'own'">/);
+    assert.match(page, /<PatientBoard[^>]*\slayout="rows"/);
 });
 
 test('the board shows No., Patient, Zone, Reason and Duration with an expand chevron per row', () => {
@@ -98,10 +100,9 @@ test('every row action is kept: Call In, Call again, treatment room, Details, Wh
 });
 
 test('the own-scope page keeps the filters, the sound switch, Call next, paging and the held notes', () => {
-    const own = page.slice(
-        page.indexOf('<template v-if="live.scope === \'own\'">'),
-        page.indexOf('<template v-else>'),
-    );
+    // Clinic operation (owner, 19 Dec 2026): one page for both scopes, so the whole page is checked. The island
+    // (With you now, Up next, Continue consultation) and the helpful info column are gone by the owner's decision.
+    const own = page;
 
     // Page review 17 (owner, 7 Dec 2026, layout C): sliding status pills carry the counts (no count tiles), and the
     // urgency pills apply at once.
@@ -112,10 +113,6 @@ test('the own-scope page keeps the filters, the sound switch, Call next, paging 
 
     for (const text of [
         'variant="segmented"',
-        'With you now',
-        'Up next',
-        'Continue consultation',
-        'Hide helpful info',
         'Urgent first, then by arrival',
         'Live · every 3 seconds',
         '@click="chooseUrgency(option.value)"',
@@ -126,9 +123,12 @@ test('the own-scope page keeps the filters, the sound switch, Call next, paging 
         'data-testid="held-call-next-note"',
         'data-testid="held-resume-note"',
         'Previous carry-over',
-        '<HelpfulInfoPanel',
         '<RedZoneAlertBanner',
     ]) {
         assert.ok(own.includes(text), text);
+    }
+
+    for (const gone of ['With you now', 'Up next', '<HelpfulInfoPanel']) {
+        assert.ok(!own.includes(gone), gone);
     }
 });

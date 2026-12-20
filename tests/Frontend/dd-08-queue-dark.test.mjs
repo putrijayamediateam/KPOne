@@ -35,10 +35,11 @@ test('Cancel Visit on the board uses the menu destructive variant, not a fixed r
 
 test('the "My room today" notice uses the warning tokens when no room is chosen', () => {
     const page = read('resources/js/pages/Queue/Index.vue');
+    // Clinic operation (owner, 19 Dec 2026): the room picker is a select beside the pills and the notice is a line under it; the warning tokens stay.
     const block = page.match(
-        /roomChoice\.currentRoomId === null\s*\?\s*'([^']*)'/,
+        /v-else-if="roomChoice && roomChoice\.currentRoomId === null"\s*class="([^"]*)"/,
     );
     assert.ok(block, 'room choice notice found');
-    // Page review 17 (owner, 7 Dec 2026, layout C): the room is a borderless chip; the warning tokens stay.
-    assert.equal(block[1], 'bg-warning/10 text-warning-strong');
+    assert.match(block[1], /bg-warning\/10/);
+    assert.match(block[1], /text-warning-strong/);
 });

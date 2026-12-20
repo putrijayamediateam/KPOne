@@ -80,7 +80,15 @@ class VisitDirectoryService
             ])
             ->where('organisation_id', $actor->organisation_id)
             ->where('branch_id', $branch->id)
-            ->whereBetween('registered_at', [$from, $to])
+            ->where(function ($day) use ($criteria, $from, $to): void {
+                $day->whereBetween('registered_at', [$from, $to]);
+                // Owner, 21 Dec 2026: on the default "today" board, a visit from an earlier day that is still open stays
+                // listed (marked Carry-over), as the Consultation queue keeps its carry-over. Bounded to 30 days back.
+                if (blank($criteria['date_from'] ?? null) && blank($criteria['date_to'] ?? null)) {
+                    $day->orWhere(fn ($open) => $open->where('status', Visit::STATUS_REGISTERED)
+                        ->whereBetween('registered_at', [$from->copy()->subDays(30), $from]));
+                }
+            })
             ->with([
                 'patient:id,organisation_id,patient_number,full_name,mobile_phone',
                 'assignedDoctor:id,name',
@@ -681,6 +689,8 @@ class VisitDirectoryService
             'visitType' => $visit->visit_type,
             'registeredAt' => $visit->registered_at->setTimezone($branch->timezone)->format('H:i'),
             'registeredAtDate' => $visit->registered_at->setTimezone($branch->timezone)->format('Y-m-d'),
+            'carryOver' => $visit->status === Visit::STATUS_REGISTERED
+                && $visit->registered_at->lt(now()->setTimezone($branch->timezone)->startOfDay()),
             'visitReasonExcerpt' => ($summary = $this->reasons->summary($visit)) ? Str::limit($summary, 80) : null,
             'doctorName' => $visit->assignedDoctor?->name,
             'panelNote' => $visit->coverage_type === 'panel' ? $visit->coverage_panel_note : null,

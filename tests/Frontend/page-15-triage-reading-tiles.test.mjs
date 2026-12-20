@@ -37,7 +37,8 @@ test('the header leads with the patient and uses the one back button', () => {
     assert.match(loose, /<PageHeader :title="visit\.patientName"/);
     assert.match(
         loose,
-        /<BackLink href="\/registration\?tab=triage" label="Triage" \/>/,
+        // Owner, 20 Dec 2026: triage is a pop-up over the Registration board; back goes to the board.
+        /<BackLink href="\/registration" label="Registration board" \/>/,
     );
     assert.doesNotMatch(page, /Back to Triage tab/);
 });

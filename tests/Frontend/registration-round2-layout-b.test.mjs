@@ -8,23 +8,17 @@ const page = readFileSync(
     'utf8',
 );
 
-test('a dark island on the tabs row shows the counter counts as shortcuts and carries Register visit', () => {
-    const island = page.slice(
-        page.indexOf('data-testid="registration-island"'),
-        page.indexOf('</nav>'),
+// Clinic operation (owner, 19 Dec 2026, from the prototype): the island becomes count tiles above the board, each a
+// shortcut to its status tab, and Register visit is the blue button beside the status pills.
+test('count tiles above the board show the counter counts as shortcuts, and Register visit sits beside the pills', () => {
+    const tiles = page.slice(
+        page.indexOf('data-testid="registration-tiles"'),
+        page.indexOf('<BranchesTodayPanel'),
     );
-    // On the view tabs row, at its right end.
-    assert.ok(
-        page.indexOf('<nav') <
-            page.indexOf('data-testid="registration-island"'),
-    );
-    assert.ok(island.length > 0);
-    assert.match(
-        island,
-        /ml-auto[^"]*rounded-\[26px\] bg-\[#1c1c1e\][^"]*dark:bg-\[#2c2c2e\]/,
-    );
-    assert.match(island, /@click="selectOperationalTab\(item\.tab\)"/);
-    assert.match(island, /href="\/registration\/create"/);
+    assert.ok(tiles.length > 0);
+    assert.doesNotMatch(page, /data-testid="registration-island"/);
+    assert.match(tiles, /@click="selectOperationalTab\(item\.tab\)"/);
+    assert.match(page, /href="\/registration\/create"/);
     assert.match(
         page,
         /v-if="canCreate && !onBoard && !\(isQrIntake && qrIntakes\)"/,
@@ -40,9 +34,9 @@ test('a dark island on the tabs row shows the counter counts as shortcuts and ca
     }
 });
 
-test('the counts show once (no Today at a glance), helpful info starts folded and the board fills the screen', () => {
+test('the counts show once (no Today at a glance), there is no helpful info column and the board fills the screen', () => {
     assert.doesNotMatch(page, /Today at a glance/);
-    assert.match(page, /const showPanel = ref\(false\);/);
+    assert.doesNotMatch(page, /showPanel/);
     assert.match(
         page,
         /rounded-2xl bg-card shadow-card xl:min-h-\[calc\(100dvh-/,

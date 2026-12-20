@@ -23,6 +23,12 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ 'update:open': [value: boolean]; completed: [] }>();
 const reason = ref('');
+// The same quick reasons as Visit details; they fill the box and the reason stays free text (server rule unchanged).
+const quickReasons = [
+    'Patient left before consultation',
+    'Registered twice',
+    'Wrong branch',
+];
 const error = ref('');
 const processing = ref(false);
 
@@ -79,6 +85,21 @@ const submit = () => {
                     to current Visit authorization.</DialogDescription
                 >
             </DialogHeader>
+            <div
+                class="flex flex-wrap gap-2"
+                data-testid="cancel-quick-reasons"
+            >
+                <button
+                    v-for="quick in quickReasons"
+                    :key="quick"
+                    type="button"
+                    class="rounded-full border px-3 py-1 text-xs font-medium hover:bg-muted"
+                    :aria-pressed="reason === quick"
+                    @click="reason = quick"
+                >
+                    {{ quick }}
+                </button>
+            </div>
             <label class="grid gap-1 text-sm">
                 Cancellation reason
                 <textarea

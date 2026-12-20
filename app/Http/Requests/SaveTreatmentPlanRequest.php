@@ -50,4 +50,17 @@ class SaveTreatmentPlanRequest extends FormRequest
             'services.*.service_name_snapshot' => ['prohibited'],
         ];
     }
+
+    /** Plain names in the error text ("The frequency field is required."), never "medicines.0.frequency". */
+    public function attributes(): array
+    {
+        return [
+            'medicines.*.quantity_ordered' => 'quantity',
+            'medicines.*.dosage' => 'dose',
+            'medicines.*.frequency' => 'frequency',
+            'medicines.*.duration' => 'duration',
+            'medicines.*.route' => 'route',
+            'services.*.quantity_ordered' => 'quantity',
+        ];
+    }
 }

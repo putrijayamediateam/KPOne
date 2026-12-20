@@ -23,10 +23,10 @@ test('UX-5: desktop consultation-page toasts show at the bottom left', () => {
 
     assert.ok(placement);
     assert.doesNotMatch(placement, /offset|\btop/);
-    // Bottom left is clear because the finish bar sits in the right-hand column (page review 20: two panes).
-    assert.match(
+    // Bottom left is clear: since 20 Dec 2026 Complete consultation is in the hero card, with no sticky bar below.
+    assert.doesNotMatch(
         read('resources/js/pages/Clinical/Show.vue'),
-        /lg:grid-cols-\[minmax\(0,2fr\)_minmax\(0,3fr\)\]/,
+        /sticky bottom-3/,
     );
 });
 

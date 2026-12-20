@@ -7,70 +7,11 @@ const page = readFileSync(
     'utf8',
 );
 
-test('the queue header links to Visits today and the TV settings only for the permissions those pages require', () => {
-    assert.match(
-        page,
-        /permissions\.includes\('visits\.view\.branch'\)\s*\?\s*\{ href: '\/registration', label: 'Visits today' \}/,
-    );
-    assert.match(
-        page,
-        /'queue_display\.manage\.organisation',\s*'queue_display\.manage\.branch'/,
-    );
-    assert.match(
-        page,
-        /href: '\/queue-display-settings', label: 'Waiting-room TV'/,
-    );
-    assert.match(page, /v-if="headerLinks\.length > 0"/);
-});
-
-test('the header links are plain navigation: no request, no state change', () => {
-    const block = page.slice(
-        page.indexOf('const headerLinks'),
-        page.indexOf('const headerLinks') + 700,
-    );
-    assert.doesNotMatch(block, /router\.(post|put|patch|delete)/);
-});
-
-test('behaviour: a role without either permission sees no header links; each link follows its own permission', async () => {
-    const ts = (await import('typescript')).default;
-    const start = page.indexOf('const headerLinks = computed(() => {');
-    const end = page.indexOf('\n});', start) + 4;
-    const body = page.slice(start, end).replace('const headerLinks = ', '');
-    const js = ts.transpileModule(`const fn = ${body}; export default fn;`, {
-        compilerOptions: {
-            module: ts.ModuleKind.ESNext,
-            target: ts.ScriptTarget.ES2022,
-        },
-    }).outputText;
-    const links = async (permissions) => {
-        const run = new Function(
-            'computed',
-            'usePage',
-            `${js.replace('export default fn;', '')}; return fn;`,
-        );
-
-        return run(
-            (getter) => getter,
-            () => ({ props: { auth: { permissions } } }),
-        )();
-    };
-    assert.deepEqual(await links([]), []);
-    assert.deepEqual(await links(['patients.view.organisation']), []);
-    assert.deepEqual(
-        (await links(['visits.view.branch'])).map((l) => l.label),
-        ['Visits today'],
-    );
-    assert.deepEqual(
-        (await links(['queue_display.manage.branch'])).map((l) => l.label),
-        ['Waiting-room TV'],
-    );
-    assert.deepEqual(
-        (
-            await links([
-                'visits.view.branch',
-                'queue_display.manage.organisation',
-            ])
-        ).map((l) => l.label),
-        ['Visits today', 'Waiting-room TV'],
-    );
+// Clinic operation (owner, 19 Dec 2026): the Consultation queue looks like the Registration board, so the header
+// links to Visits today and the Waiting-room TV are gone; both pages stay in the side panel (Registration board,
+// and Settings › Clinic settings for the TV).
+test('the queue header carries no links to Visits today or the TV settings', () => {
+    assert.doesNotMatch(page, /headerLinks/);
+    assert.doesNotMatch(page, /label: 'Visits today'/);
+    assert.doesNotMatch(page, /label: 'Waiting-room TV'/);
 });

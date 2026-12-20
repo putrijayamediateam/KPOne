@@ -2,6 +2,7 @@
 import { Head, router } from '@inertiajs/vue3';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import BackLink from '@/components/BackLink.vue';
+import DispensingSubTabs from '@/components/registration/DispensingSubTabs.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Badge } from '@/components/ui/badge';
 import { PageHeader } from '@/components/ui/page-header';
@@ -159,12 +160,13 @@ const pick = (row: Row) => {
         <PageHeader title="Returns to check" :description="help">
             <template #back>
                 <BackLink
-                    href="/dispensary"
-                    label="Dispensary"
+                    href="/registration?tab=dispensary"
+                    label="Registration board"
                     data-testid="returns-back"
                 />
             </template>
         </PageHeader>
+        <DispensingSubTabs current="returns" />
         <!-- Page review 31 (C): the tabs and the medicine filter on one row. -->
         <div
             class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"

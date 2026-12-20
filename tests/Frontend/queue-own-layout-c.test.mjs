@@ -7,49 +7,28 @@ const page = readFileSync(
     new URL('../../resources/js/pages/Queue/Index.vue', import.meta.url),
     'utf8',
 );
-const own = page.slice(
-    page.indexOf('<template v-if="live.scope === \'own\'">'),
-    page.indexOf('<template v-else>'),
-);
+// Clinic operation build (owner, 19-20 Dec 2026): one layout for both scopes, like the Registration board; the doctor's
+// dark island and the helpful info column are gone.
+const own = page;
 
-test('the island shows who is with the doctor now and who Call next will call', () => {
+test('the doctor sees the board itself: My room today, Call next and the sound beside the status pills, no island', () => {
+    assert.doesNotMatch(page, /data-testid="queue-island"/);
+    assert.doesNotMatch(page, /const withYouNow/);
+    const tools = page.indexOf('data-testid="my-queue-tools"');
+    assert.ok(page.indexOf('data-testid="queue-tab-strip"') < tools);
+    assert.ok(tools < page.indexOf('data-testid="doctor-room-choice"'));
     assert.match(
         page,
-        /const withYouNow = computed\(\(\) =>\s*live\.value\.serving\.filter\(\(row\) => !row\.isHeld\)\.map\(toBoardRow\),?\s*\);/,
-    );
-    assert.match(
-        page,
-        /const upNext = computed\(\(\) => live\.value\.callNext\?\.candidate \?\? null\);/,
-    );
-    const withYou = own.indexOf('data-testid="queue-with-you-now"');
-    const upNext = own.indexOf('data-testid="queue-up-next"');
-    const board = own.indexOf('id="queue-board-card"');
-    assert.ok(withYou > 0 && withYou < upNext && upNext < board);
-    assert.match(
-        own,
-        /v-if="row\.can\.openConsultation"[\s\S]*?@click="openConsultation\(row\)"[\s\S]*?Continue consultation/,
+        /v-if="\s*live\.scope === 'own' &&\s*live\.callNext &&\s*activeTab !== 'held'\s*"[\s\S]*?<CallNextControl/,
     );
     assert.ok(
-        own.indexOf('<CallNextControl') > upNext &&
-            own.indexOf('<CallNextControl') < board,
+        page.indexOf('<CallNextControl') <
+            page.indexOf('id="queue-board-card"'),
     );
 });
 
-test('the helpful info keeps its Show/Hide switch, on the right on wide screens and after the queue on phones', () => {
-    // Redesign round 2 (owner, 9 Dec 2026, Dynamic Island): the left pane is gone; the helpful info opens as a slim
-    // right column beside the full-width queue.
-    assert.match(
-        own,
-        /<Transition name="helpful-panel">\s*<HelpfulInfoPanel\s*v-if="showHelpfulInfo"\s*class="flex min-w-0"/,
-    );
-    assert.match(own, /@click="showHelpfulInfo = !showHelpfulInfo"/);
-    assert.ok(
-        own.indexOf('<HelpfulInfoPanel') > own.indexOf('id="queue-board-card"'),
-    );
-    assert.match(
-        own,
-        /showHelpfulInfo\s*\? 'xl:grid-cols-\[minmax\(0,1fr\)_300px\]/,
-    );
+test('there is no helpful info column', () => {
+    assert.doesNotMatch(page, /HelpfulInfoPanel|showHelpfulInfo/);
 });
 
 test('the urgency pills slide and apply at once; the counts show once, on the status pills', () => {
@@ -67,8 +46,8 @@ test('the urgency pills slide and apply at once; the counts show once, on the st
 
 test('an opened row is soft grey in every cell, on the queue and on Registration', () => {
     for (const path of [
+        // The Registration rows open the visit pop-up instead of a details row (clinic operation build, 20 Dec 2026).
         'resources/js/components/patient-board/MyQueueBoardRows.vue',
-        'resources/js/components/patient-board/RegistrationBoardRows.vue',
     ]) {
         const rows = readFileSync(
             new URL(`../../${path}`, import.meta.url),
@@ -92,7 +71,7 @@ test('an opened row is soft grey in every cell, on the queue and on Registration
     }
 });
 
-test('the Patients page shows Today and Online Check-in Requests only to people who may open them', () => {
+test('the Patients page shows Registration board and Online Check-in Requests only to people who may open them', () => {
     const patients = readFileSync(
         new URL('../../resources/js/pages/Patient/Index.vue', import.meta.url),
         'utf8',
@@ -103,7 +82,7 @@ test('the Patients page shows Today and Online Check-in Requests only to people 
     );
     assert.match(
         patients,
-        /label: 'Today',[\s\S]*?show: permissions\.includes\('visits\.view\.branch'\)/,
+        /label: 'Registration board',[\s\S]*?show: permissions\.includes\('visits\.view\.branch'\)/,
     );
     assert.match(patients, /\]\.filter\(\(tab\) => tab\.show\)/);
 });

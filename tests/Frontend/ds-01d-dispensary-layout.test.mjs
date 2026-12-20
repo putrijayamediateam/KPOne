@@ -7,15 +7,17 @@ const read = (path) =>
 const page = read('resources/js/pages/Dispensary/Show.vue');
 const invoices = read('resources/js/pages/Visits/History.vue');
 
-test('Dispensary retains three regions and uses three columns from xl while Invoices keeps lg', () => {
+// Clinic operation (owner, 19 Dec 2026): Dispensing opens as a pop-up over the board, so it is two columns from lg:
+// the patient on the left, the lists with the summary and finish card under them on the right.
+test('Dispensary retains three regions in two columns from lg while Invoices keeps lg', () => {
     // Page review 25 (owner, 8 Dec 2026, layout C): visit history is two columns now; its bill is a tab.
     assert.ok(
         invoices.includes('lg:grid-cols-[minmax(0,300px)_minmax(0,1fr)]'),
     );
-    assert.ok(
-        page.includes(
-            'xl:grid-cols-[minmax(0,280px)_minmax(0,1fr)_minmax(0,300px)]',
-        ),
+    assert.ok(page.includes('lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)]'));
+    assert.match(
+        page,
+        /lg:col-start-2[^"]*"[^>]*data-testid="dispensary-right"|data-testid="dispensary-right"[^>]*lg:col-start-2/,
     );
 
     for (const id of [
@@ -34,11 +36,7 @@ test('the left column holds the patient and allergies, the centre the editable l
     const right = at('data-testid="dispensary-right"');
     assert.ok(left < main && main < right);
 
-    for (const id of [
-        'dispensary-patient',
-        'otc-allergy',
-        'dispensary-allergies',
-    ]) {
+    for (const id of ['dispensary-patient', 'dispensary-allergies']) {
         assert.ok(
             at(`data-testid="${id}"`) > left &&
                 at(`data-testid="${id}"`) < main,
@@ -59,11 +57,19 @@ test('the left column holds the patient and allergies, the centre the editable l
         );
     }
 
+    // Clinic operation (owner, 20 Dec 2026, from the prototype): the call bar opens the centre column.
+    // Clinic operation (20 Dec 2026, from the prototype): the allergy question sits under the call bar too.
+    for (const id of ['dispensary-actions', 'dispensary-call', 'otc-allergy']) {
+        assert.ok(
+            at(`data-testid="${id}"`) > main &&
+                at(`data-testid="${id}"`) < right,
+            id,
+        );
+    }
+
     for (const id of [
         'dispensary-summary',
-        'dispensary-actions',
         'dispensary-verify',
-        'dispensary-call',
         'dispensary-complete-open',
     ]) {
         assert.ok(at(`data-testid="${id}"`) > right, id);

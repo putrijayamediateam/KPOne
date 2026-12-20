@@ -22,17 +22,15 @@ final class ShellMenu
             ['My day', ['/my-day']],
             ['Approvals', ['/approvals']],
         ]],
+        // Clinic operation build (owner, 19-20 Dec 2026, from the prototype): Front desk and Consultation are one side-panel row
+        // each; Front desk's pages are pill tabs on the pages themselves (FrontDeskTabs). The Dispensary board was the
+        // Registration board's Dispensing tab, so it has no row; Dispensary settings and the waiting-room display moved to
+        // Settings, Clinic settings.
         'front_desk' => ['Front desk', 'clipboard', [
-            ['Registration board', ['/registration']],
-            ['Check-in requests', ['/registration-review']],
-            ['Patients', ['/patients']],
+            ['Registration board', ['/registration', '/registration-review', '/patients']],
         ]],
         'consultation' => ['Consultation', 'stethoscope', [
             ['Consultation queue', ['/queue']],
-            ['Dispensary board', ['/registration?tab=dispensary']],
-            ['Dispensary settings', ['/dispensary-settings']],
-            ['Waiting-room display', ['/queue-display']],
-            ['Display settings', ['/queue-display-settings']],
         ]],
         'billing' => ['Billing and Panel', 'receipt', [
             ['Billing desk', ['/financial-work', '/panel-responsibility']],
@@ -65,7 +63,7 @@ final class ShellMenu
             ['AI agents', ['/agents', '/agents/office', '/agents/daily-summary', '/agents/inbox']],
         ]],
         'settings' => ['Settings', 'settings', [
-            ['Clinic settings', ['/business-details', '/registration-settings', '/consultation-settings', '/consultation-settings/review', '/triage-guideline', '/medical-certificate-templates']],
+            ['Clinic settings', ['/business-details', '/registration-settings', '/consultation-settings', '/consultation-settings/review', '/triage-guideline', '/medical-certificate-templates', '/dispensary-settings', '/queue-display-settings', '/queue-display']],
             ['Staff and access', ['/staff', '/branches', '/access-control', '/audit-logs']],
             ['Money setup', ['/payment-methods', '/billing-approval-limits']],
             ['Compliance', ['/clinic-compliance']],
@@ -76,7 +74,8 @@ final class ShellMenu
 
     /** Inventory hub pages that are not menu rows, so the open hub still lights on them (the pages of inventory-hubs.ts). */
     /** PNL-MED-2: the Medicine lookup is a Panel claims tab with no menu row of its own. */
-    private const BILLING_MATCH = ['Panel claims' => ['/panel-medicines']];
+    // The Dispensing tab's pages (Returns to check, a dispensing case) belong to the Registration board's row.
+    private const BILLING_MATCH = ['Panel claims' => ['/panel-medicines'], 'Registration board' => ['/dispensary']];
 
     private const INVENTORY_MATCH = [
         'Inventory' => ['/inventory/reorder-levels', '/inventory/stock-review', '/inventory/batch-holds', '/inventory/recalls', '/inventory/treatment-usage',
@@ -117,11 +116,8 @@ final class ShellMenu
             }
         }
 
-        // The Dispensary and Awaiting billing boards are tabs of the Registration board, so no Clinic Management row names them:
-        // they get their own hubs, behind the permission of the tab itself.
-        if ($actor->can('visits.view.branch') && $actor->can('dispensary.view.branch')) {
-            $links[] = ['title' => 'Dispensary board', 'href' => route('registration.index', ['tab' => 'dispensary'], absolute: false)];
-        }
+        // The Awaiting billing board is a tab of the Registration board, so no Clinic Management row names it: it gets its own
+        // hub, behind the permission of the tab itself.
         if ($actor->can('visits.view.branch') && $actor->can('billing.view.branch')) {
             $links[] = ['title' => 'Awaiting billing', 'href' => route('registration.index', ['tab' => 'billing'], absolute: false)];
         }

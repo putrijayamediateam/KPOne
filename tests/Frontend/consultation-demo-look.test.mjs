@@ -64,13 +64,13 @@ test('medicines are row cards with name, directions, quantity and a Withdraw but
 
 // Page review 20 (owner, 8 Dec 2026, layout C): no right column. The waiting patients are in the header; the
 // treatment room, documents and past consultations are tabs of the work area; helpful info sits under the patient.
-test('the waiting patients are in the header; Treatment room, Documents and Past consultations are work tabs', () => {
+test('the waiting patients are in the header; Treatment room, Documents and Past consultations are in the right column', () => {
     const header = show.slice(
         show.indexOf('data-testid="consultation-header"'),
         show.indexOf('</header>'),
     );
     assert.ok(header.includes('<WaitingPatientsButton'));
-    const work = show.indexOf('data-testid="consultation-work-card"');
+    const plan = show.indexOf('data-testid="consultation-plan-column"');
 
     for (const id of [
         'consultation-treatment-room',
@@ -78,18 +78,20 @@ test('the waiting patients are in the header; Treatment room, Documents and Past
         'consultation-history-pane',
         'call-treatment',
     ]) {
-        assert.ok(show.indexOf(`data-testid="${id}"`) > work, id);
+        assert.ok(show.indexOf(`data-testid="${id}"`) > plan, id);
     }
 
     const record = show.indexOf('data-testid="consultation-record-column"');
-    assert.ok(show.indexOf('<HelpfulInfoPanel') < record);
-    assert.ok(show.indexOf('data-testid="consultation-past-visits"') < record);
+    assert.ok(show.indexOf('<HelpfulInfoPanel') > record);
+    assert.ok(show.indexOf('<HelpfulInfoPanel') < plan);
+    assert.ok(show.indexOf('data-testid="consultation-past-visits"') > record);
+    assert.ok(show.indexOf('data-testid="consultation-past-visits"') < plan);
     assert.doesNotMatch(show, /data-testid="consultation-my-queue"/);
     assert.match(waiting, /emit\('ownCount', own\)/);
     assert.match(waiting, /total === 1 \? 'patient' : 'patients'/);
 });
 
-test('one header line: title, queue number and Serving chip, with Hide helpful info, Hold and Call again; Complete is in the finish bar', () => {
+test('one header line: title, queue number and Serving chip; the hero card holds Hide helpful info, Hold, Call again and Complete', () => {
     const header = show.slice(
         show.indexOf('data-testid="consultation-header"'),
         show.indexOf('</header>'),
@@ -99,19 +101,26 @@ test('one header line: title, queue number and Serving chip, with Hide helpful i
         'data-testid="consultation-page-title"',
         'clinical.queue.queueNumber',
         'data-testid="consultation-serving-chip"',
-        'Hide helpful info',
-        'On Hold',
-        'Resume Consultation',
-        'data-testid="recall-patient"',
         '<WorkspaceBranchSwitcher',
     ]) {
         assert.ok(header.includes(text), text);
     }
 
-    assert.ok(
-        show.indexOf('data-testid="header-complete-consultation"') >
-            show.indexOf('data-testid="consultation-finish-bar"'),
+    const hero = show.slice(
+        show.indexOf('data-testid="consultation-hero"'),
+        show.indexOf('data-testid="consultation-columns"'),
     );
+
+    for (const text of [
+        'Hide helpful info',
+        'On Hold',
+        'Resume Consultation',
+        'data-testid="recall-patient"',
+        'data-testid="header-complete-consultation"',
+        'data-testid="consultation-finish-bar"',
+    ]) {
+        assert.ok(hero.includes(text), text);
+    }
 });
 
 test('vitals are a left-column card of 2 by 2 tiles, saved with the clinical record', () => {

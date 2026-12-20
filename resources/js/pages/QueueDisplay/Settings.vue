@@ -4,6 +4,7 @@ import { ImagePlus } from '@lucide/vue';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import TvLivePreview from '@/components/queue-display/TvLivePreview.vue';
+import ClinicSettingsTabs from '@/components/settings/ClinicSettingsTabs.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { OperationalSelect } from '@/components/ui/select';
@@ -259,6 +260,9 @@ const removePoster = (posterId: string) => {
             class="flex flex-wrap items-center gap-3 xl:col-span-2"
             data-testid="tv-settings-bar"
         >
+            <div class="basis-full">
+                <ClinicSettingsTabs current="display" />
+            </div>
             <h1 class="text-[17px] font-semibold tracking-[-0.01em]">
                 Waiting-room Display
             </h1>

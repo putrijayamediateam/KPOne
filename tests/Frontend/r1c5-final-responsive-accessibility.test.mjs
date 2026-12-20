@@ -279,6 +279,10 @@ test('Registration detail mounts a contextual closed queue status', async () => 
                 Pencil: passthrough('svg'),
             },
             '@/components/BackLink.vue': { default: passthrough('a') },
+            // Clinic operation (owner, 19 Dec 2026): the visit page opens as a pop-up over the board.
+            '@/components/board/BoardDialogFrame.vue': {
+                default: { render: () => null },
+            },
             '@/components/InputError.vue': { default: passthrough() },
             '@/components/ui/button': { Button: passthrough('button') },
             '@/components/ui/sliding-pill/SlidingPill.vue': {

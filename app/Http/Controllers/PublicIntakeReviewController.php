@@ -34,6 +34,7 @@ class PublicIntakeReviewController extends Controller
             'intake' => $reviews->detail($request->user(), $publicIntake),
             'visitOptions' => $visits->formOptions($request->user()),
             'rejectionCategories' => PublicPatientIntake::REJECTION_CATEGORIES,
+            'board' => Inertia::defer(fn () => $visits->backdropBoard($request->user())),
         ]);
     }
 

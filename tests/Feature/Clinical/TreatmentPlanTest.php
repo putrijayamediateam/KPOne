@@ -167,6 +167,17 @@ class TreatmentPlanTest extends ClinicalTestCase
         $this->assertNull($order->refresh()->duration);
     }
 
+    public function test_a_missing_frequency_is_named_in_plain_words(): void
+    {
+        [$doctor, , $visit, $queue] = $this->servingFixture();
+        $this->startEncounter($doctor, $visit, $queue);
+        $this->reviewNoKnown($doctor, $visit);
+        $row = [...$this->medicinePayload($this->medicineCatalogue($doctor)), 'dosage' => '1 tablet', 'frequency' => ''];
+
+        $this->put(route('encounters.treatment-plan.save', $visit), $this->payload(null, [$row]))
+            ->assertSessionHasErrors(['medicines.0.frequency' => 'The frequency field is required.']);
+    }
+
     public function test_removed_queue_advertises_existing_clinical_entry_only_for_pending_attending_doctor_attention(): void
     {
         [$doctor, $ca, $visit, , $case, $item, $exception] = $this->patientDeclinedFixture();

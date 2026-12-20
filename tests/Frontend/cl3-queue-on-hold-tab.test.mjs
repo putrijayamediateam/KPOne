@@ -34,9 +34,14 @@ test('"visible entries" is singular for one entry', () => {
 });
 
 test('Call next is not offered on the On Hold tab, which says why, and Resume points to the consultation page', () => {
+    // Clinic operation (owner, 19 Dec 2026): the doctor's Call next and the branch board's Call next button sit beside the status pills; both stay off the On Hold tab.
     assert.match(
         page,
-        /<div v-if="activeTab !== 'held'">\s*<CallNextControl\s+v-if="live\.callNext"/,
+        /live\.scope === 'own' &&\s*live\.callNext &&\s*activeTab !== 'held'/,
+    );
+    assert.match(
+        page,
+        /live\.scope === 'branch' &&\s*live\.callNext &&\s*activeTab !== 'held'/,
     );
     assert.match(
         page,

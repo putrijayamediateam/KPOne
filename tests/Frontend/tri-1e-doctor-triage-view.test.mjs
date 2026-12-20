@@ -66,7 +66,12 @@ test('TRI-1e (Daniel): readings show what was measured, and the link is plain te
     assert.match(
         consultation,
         // Page review 20 (owner, 8 Dec 2026): "simple, no border": no underline, a soft tint on hover only.
-        /rounded-full px-3 font-medium text-white transition-colors hover:bg-white\/15 lg:min-h-9" data-testid="consultation-view-triage"/,
+        // Consultation like the prototype (20 Dec 2026): one of the hero card's links.
+        /class="hero-link" data-testid="consultation-view-triage"/,
     );
-    assert.match(consultation, /min-h-11/);
+    assert.match(
+        consultation,
+        /\.hero-link \{ display: inline-flex; min-height: 2\.75rem;/,
+    );
+    assert.doesNotMatch(consultation, /\.hero-link[^}]*underline/);
 });
