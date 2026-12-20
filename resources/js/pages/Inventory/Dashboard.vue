@@ -377,7 +377,9 @@ const pill = (on: boolean): string =>
                 </div>
             </section>
 
-            <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <div
+                class="grid grid-cols-[repeat(auto-fit,minmax(320px,1fr))] gap-3"
+            >
                 <section
                     class="rounded-[14px] border border-border/60 bg-muted/30 p-3"
                     aria-labelledby="top-title"
@@ -536,9 +538,7 @@ const pill = (on: boolean): string =>
                         >Movement</Link
                     >
                 </section>
-            </div>
 
-            <div class="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                 <section
                     class="rounded-[14px] border border-border/60 bg-muted/30 p-3"
                     aria-labelledby="day-title"
@@ -588,7 +588,7 @@ const pill = (on: boolean): string =>
                     aria-labelledby="expiry-title"
                 >
                     <h2 id="expiry-title" class="text-base font-semibold">
-                        Expiry, next 6 months
+                        Stock expiring, next 6 months
                     </h2>
                     <ul class="mt-3 space-y-2" data-testid="dashboard-expiry">
                         <li
@@ -615,39 +615,49 @@ const pill = (on: boolean): string =>
                             >
                         </li>
                     </ul>
+                    <p class="mt-2 text-xs text-muted-foreground">
+                        Red: within 3 months. Amber: 4 to 6 months.
+                    </p>
+                </section>
+
+                <section
+                    v-if="branchRows.length > 1"
+                    class="rounded-[14px] border border-border/60 bg-muted/30 p-3"
+                    aria-labelledby="branches-title"
+                >
+                    <h2 id="branches-title" class="text-base font-semibold">
+                        Branches compared
+                    </h2>
+                    <ul class="mt-3 space-y-2">
+                        <li v-for="row in branchRows" :key="row.branch.id">
+                            <button
+                                type="button"
+                                class="grid w-full grid-cols-[minmax(0,8rem)_minmax(0,1fr)_auto] items-center gap-3 text-left text-[13px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                :title="`Show ${row.branch.name} only`"
+                                @click="
+                                    visit({ branch: String(row.branch.id) })
+                                "
+                            >
+                                <span class="truncate">{{
+                                    row.branch.name
+                                }}</span>
+                                <span class="h-3 rounded-full bg-muted">
+                                    <span
+                                        class="block h-3 rounded-full bg-primary/45"
+                                        :style="{ width: row.width }"
+                                    />
+                                </span>
+                                <span class="tabular-nums">{{
+                                    number(row.units)
+                                }}</span>
+                            </button>
+                        </li>
+                    </ul>
+                    <p class="mt-2 text-xs text-muted-foreground">
+                        Click a branch to see only that branch.
+                    </p>
                 </section>
             </div>
-
-            <section
-                v-if="branchRows.length > 1"
-                class="rounded-[14px] border border-border/60 bg-muted/30 p-3"
-                aria-labelledby="branches-title"
-            >
-                <h2 id="branches-title" class="text-base font-semibold">
-                    Branches compared (units)
-                </h2>
-                <ul class="mt-3 space-y-2">
-                    <li v-for="row in branchRows" :key="row.branch.id">
-                        <button
-                            type="button"
-                            class="grid w-full grid-cols-[minmax(0,8rem)_minmax(0,1fr)_auto] items-center gap-3 text-left text-[13px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                            :title="`Show ${row.branch.name} only`"
-                            @click="visit({ branch: String(row.branch.id) })"
-                        >
-                            <span class="truncate">{{ row.branch.name }}</span>
-                            <span class="h-3 rounded-full bg-muted">
-                                <span
-                                    class="block h-3 rounded-full bg-primary/45"
-                                    :style="{ width: row.width }"
-                                />
-                            </span>
-                            <span class="tabular-nums">{{
-                                number(row.units)
-                            }}</span>
-                        </button>
-                    </li>
-                </ul>
-            </section>
 
             <section
                 class="rounded-[14px] border border-border/60 bg-muted/30 p-3"
@@ -655,11 +665,11 @@ const pill = (on: boolean): string =>
             >
                 <h2 id="matrix-title" class="text-base font-semibold">
                     Product matrix
+                    <span class="text-xs font-normal text-muted-foreground">
+                        units dispensed by branch; darker shading means higher
+                        volume. Select a row to see the product above.
+                    </span>
                 </h2>
-                <p class="text-xs text-muted-foreground">
-                    Units dispensed at each branch. Click a row to see the
-                    product above.
-                </p>
                 <div class="mt-3 max-h-[32rem] overflow-y-auto">
                     <table
                         class="w-full text-[13px]"
