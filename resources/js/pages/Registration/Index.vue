@@ -332,7 +332,9 @@ const boardRows = computed<PatientBoardRow[]>(() =>
             durationLabel: visit.isHeld
                 ? 'On Hold'
                 : visit.dispensaryStatus
-                  ? `${visit.durationMinutes} min here`
+                  ? visit.durationMinutes === null
+                      ? '—'
+                      : `${visit.durationMinutes} min here`
                   : visit.queueStatus === 'serving'
                     ? servingDurationLabel(visit.durationMinutes)
                     : visit.queueStatus === 'waiting'
