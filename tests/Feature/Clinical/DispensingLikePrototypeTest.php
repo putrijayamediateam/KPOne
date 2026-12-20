@@ -7,6 +7,7 @@ use App\Domain\Clinical\Dispensary\Models\DispensaryHandoff;
 use App\Domain\Clinical\Dispensary\Services\DispensaryService;
 use App\Domain\Organisation\Models\BranchDispensarySetting;
 use App\Domain\Visit\Models\Panel;
+use App\Domain\Visit\Services\VisitDirectoryService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -65,6 +66,32 @@ class DispensingLikePrototypeTest extends ClinicalTestCase
             ->has('dispensary.facts.diagnosis')
             ->has('dispensary.bill')
             ->where('dispensary.bill.panelName', null));
+    }
+
+    public function test_the_registration_board_dispensing_tab_shows_the_queue_number(): void
+    {
+        $f = $this->prepared();
+        $this->selectBranch($f['ca'], $f['visit']->branch);
+        $row = app(VisitDirectoryService::class)->search($f['ca'], ['board_status' => 'dispensary'])['data']->firstWhere('visitNumber', $f['visit']->visit_number);
+        $this->assertNotNull($row);
+        $this->assertMatchesRegularExpression('/\\AA-\\d+\\z/', (string) $row['queueNumber']);
+    }
+
+    public function test_the_billing_page_carries_the_dispense_and_pay_patient_panel(): void
+    {
+        $f = $this->prepared();
+        DB::table('clinical_encounters')->where('visit_id', $f['visit']->id)->update(['clinical_note' => 'Synthetic note for the pay pop-up']);
+
+        $this->actingAs($f['ca'])->get(route('billing.show', $f['visit']))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('billing.payFacts.doctorNote', 'Synthetic note for the pay pop-up')
+            ->where('billing.payFacts.queueNumber', fn ($n) => is_string($n) && str_starts_with($n, 'A-'))
+            ->has('billing.payFacts.allergies')
+            ->has('billing.payFacts.doctor'));
+
+        $finance = $this->actor('finance_officer', $f['visit']->branch);
+        $this->selectBranch($finance, $f['visit']->branch);
+        $this->actingAs($finance)->get(route('billing.show', $f['visit']))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('billing.payFacts', null));
     }
 
     public function test_staff_change_who_pays_on_a_panel_visit_with_a_reason_and_it_is_logged(): void

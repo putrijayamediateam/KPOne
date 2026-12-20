@@ -14,6 +14,7 @@ import BackLink from '@/components/BackLink.vue';
 import BillingChargeRows from '@/components/billing/BillingChargeRows.vue';
 import BillingCompletionDialog from '@/components/billing/BillingCompletionDialog.vue';
 import DayCloseNotice from '@/components/billing/DayCloseNotice.vue';
+import DispensePayDialog from '@/components/billing/DispensePayDialog.vue';
 import ForeignPatientNote from '@/components/billing/ForeignPatientNote.vue';
 import HelpfulInfo from '@/components/billing/HelpfulInfo.vue';
 import InvoiceActivityDrawer from '@/components/billing/InvoiceActivityDrawer.vue';
@@ -420,18 +421,65 @@ const paidReceipt = computed(() => {
             : null,
     };
 });
-const confirmBill = () =>
-    post(`${invoiceBase.value}/finalize`, {}, () => {
-        if (props.billing.can.payNext && dueNowText.value !== '0.00') {
-            if (props.billing.methods.length === 1) {
-                form.method = props.billing.methods[0].code;
-            }
+// Clinic operation (owner, 20 Dec 2026, from the prototype): "Dispense and pay" in one pop-up. It opens by itself
+// right after dispensing, and from "Confirm bill and take RM". Take confirms a draft bill first, then records the
+// payment of the amount due with the existing actions.
+const payOpen = ref(false);
+const canDispensePay = computed(
+    () =>
+        !props.manage &&
+        !!props.billing.invoice &&
+        props.billing.invoice.state.due_now > 0 &&
+        props.billing.methods.length > 0 &&
+        (props.billing.can.pay ||
+            (props.billing.can.finalize && props.billing.can.payNext)),
+);
 
-            startPayment();
-        } else {
-            openCompletionWhenPaid();
-        }
-    });
+if (
+    (page.flash as { dispensePay?: boolean } | undefined)?.dispensePay &&
+    canDispensePay.value
+) {
+    payOpen.value = true;
+}
+
+const takeFromDialog = (choice: { method: string; reference: string }) => {
+    // The same payment entry as Record new payment, for the amount due.
+    const pay = () => {
+        form.amount = dueNowText.value;
+        form.method = choice.method;
+        form.reference = choice.reference;
+        payment();
+    };
+
+    if (props.billing.can.finalize) {
+        post(`${invoiceBase.value}/finalize`, {}, pay);
+    } else {
+        pay();
+    }
+};
+watch(completionOpen, (open) => {
+    if (open) {
+        payOpen.value = false;
+    }
+});
+const payLaterFromDialog = () => {
+    payOpen.value = false;
+    openEntry('deferment');
+};
+const confirmBill = () =>
+    canDispensePay.value
+        ? (payOpen.value = true)
+        : post(`${invoiceBase.value}/finalize`, {}, () => {
+              if (props.billing.can.payNext && dueNowText.value !== '0.00') {
+                  if (props.billing.methods.length === 1) {
+                      form.method = props.billing.methods[0].code;
+                  }
+
+                  startPayment();
+              } else {
+                  openCompletionWhenPaid();
+              }
+          });
 const propose = (kind: string) => {
     const sen = toSen(form.responsibility_amount);
 
@@ -725,7 +773,7 @@ const reverse = (receipt: Receipt) =>
                                             :aria-checked="
                                                 form.method === method.code
                                             "
-                                            class="flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 py-2.5 text-center text-[13px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                            class="pay-tile flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 py-2.5 text-center text-[13px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                             :class="
                                                 form.method === method.code
                                                     ? 'border-primary bg-primary/10 font-semibold text-primary'
@@ -747,7 +795,7 @@ const reverse = (receipt: Receipt) =>
                                     <button
                                         v-if="billing.can.deferPropose"
                                         type="button"
-                                        class="flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-2xl border border-border bg-card px-2 py-2.5 text-center text-[13px] font-medium text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:bg-white/10"
+                                        class="pay-tile flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-2xl border border-border bg-card px-2 py-2.5 text-center text-[13px] font-medium text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:bg-white/10"
                                         :disabled="busy"
                                         data-testid="billing-pay-later-tile"
                                         @click="openEntry('deferment')"
@@ -1880,6 +1928,14 @@ const reverse = (receipt: Receipt) =>
         </div>
 
         <div data-testid="billing-inline-forms">
+            <DispensePayDialog
+                v-model:open="payOpen"
+                :billing="billing"
+                :busy="busy"
+                :error="error"
+                @take="takeFromDialog"
+                @pay-later="payLaterFromDialog"
+            />
             <Dialog
                 :open="paymentOpen"
                 @update:open="updateDialog('payment', $event)"
@@ -2243,8 +2299,8 @@ const reverse = (receipt: Receipt) =>
     padding-inline: 0.75rem;
     line-height: 1.25rem;
 }
-.billing-entry :deep(button),
-.billing-workspace :deep(button),
+.billing-entry :deep(button:not(.pay-tile)),
+.billing-workspace :deep(button:not(.pay-tile)),
 .billing-workspace :deep(a[data-slot='button']) {
     min-height: 36px;
     height: 36px;

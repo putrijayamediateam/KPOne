@@ -38,7 +38,8 @@ test('completing dispensing builds the draft through the existing builder, and a
 test('confirming the bill finalises it and then opens the same payment entry; paying in full opens Complete Visitation', () => {
     assert.match(
         workspace,
-        /const confirmBill = \(\) => post\(`\$\{invoiceBase\.value\}\/finalize`, \{\}, \(\) => \{/,
+        // Clinic operation (owner, 20 Dec 2026): when the patient can pay now, Confirm bill opens "Dispense and pay" first.
+        /const confirmBill = \(\) => canDispensePay\.value \? \(payOpen\.value = true\) : post\(`\$\{invoiceBase\.value\}\/finalize`, \{\}, \(\) => \{/,
     );
     assert.match(
         workspace,

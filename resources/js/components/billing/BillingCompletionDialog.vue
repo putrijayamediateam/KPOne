@@ -87,6 +87,7 @@ const submit = () => {
                 : 'This preserves the finalized financial evidence and closes ordinary Visit editing.'
         "
         confirm-label="Complete Visitation"
+        :cancel-label="paidReceipt ? 'Not now' : undefined"
         processing-label="Completing…"
         :processing="processing"
         :error="error"
@@ -94,6 +95,27 @@ const submit = () => {
         @confirm="submit"
     >
         <template #icon><CircleCheckBig class="size-5" /></template>
+        <!-- Clinic operation (owner, 20 Dec 2026, from the prototype): the same steps as Dispense and pay. -->
+        <ol
+            v-if="paidReceipt"
+            class="mb-3 flex flex-wrap items-center gap-2 text-[13px] font-semibold"
+            data-testid="payment-received-steps"
+        >
+            <li class="rounded-full bg-success-wash px-2.5 py-1 text-success">
+                ✓ 1 Dispensed
+            </li>
+            <li aria-hidden="true" class="text-muted-foreground">—</li>
+            <li class="rounded-full bg-success-wash px-2.5 py-1 text-success">
+                ✓ 2 Paid
+            </li>
+            <li aria-hidden="true" class="text-muted-foreground">—</li>
+            <li
+                class="rounded-full bg-primary/10 px-2.5 py-1 text-primary"
+                aria-current="step"
+            >
+                3 Complete
+            </li>
+        </ol>
         <div
             v-if="paidReceipt"
             class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-success-wash px-4 py-3 text-sm"
@@ -114,5 +136,12 @@ const submit = () => {
                 return-to="billing"
             />
         </div>
+        <p
+            v-if="paidReceipt?.printUrl"
+            class="mt-2 text-xs text-muted-foreground"
+        >
+            The first print is labelled ORIGINAL; every later print says COPY. A
+            copy of what was printed is kept.
+        </p>
     </OperationalConfirmDialog>
 </template>

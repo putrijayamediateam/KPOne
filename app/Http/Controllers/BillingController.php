@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Clinical\Dispensary\Services\DispensaryDirectoryService;
 use App\Domain\Organisation\BusinessDetails\BranchLetterheadService;
 use App\Domain\Organisation\BusinessDetails\BusinessDetailAsset;
 use App\Domain\Visit\Billing\Models\Invoice;
@@ -39,6 +40,7 @@ class BillingController extends Controller
     {
         return Inertia::render('Billing/Show', ['billing' => $directory->detail($request->user(), $visit) + [
             'waitingToPay' => $directory->waitingToPay($request->user(), $visit),
+            'payFacts' => app(DispensaryDirectoryService::class)->billingFacts($request->user(), $visit),
         ], 'board' => Inertia::defer(fn () => app(VisitDirectoryService::class)->backdropBoard($request->user())), ]);
     }
 

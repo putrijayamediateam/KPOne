@@ -34,6 +34,7 @@ use App\Domain\Queue\Models\QueueCall;
 use App\Domain\Queue\Models\QueueEntry;
 use App\Domain\Queue\QueueNumberFormat;
 use App\Domain\Visit\Billing\PanelMedicines\PanelMedicineWarnings;
+use App\Domain\Visit\Models\Visit;
 use App\Domain\Visit\Services\VisitReasonService;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -57,13 +58,16 @@ class DispensaryDirectoryService
             ->with(['visit.patient:id,organisation_id,patient_number,full_name,mobile_phone', 'visit.assignedDoctor:id,name', 'visit.reasonAssignments.reason:id,public_id,name', 'handoffs' => fn ($q) => $q->where('status', DispensaryHandoff::STATUS_OPEN)->withCount('items')]);
         $paginator = $query->latest('received_at')->paginate(25, page: (int) ($criteria['page'] ?? 1));
 
-        return ['data' => $paginator->getCollection()->map(function (DispensaryCase $case) use ($actor, $branch): array {
+        // The board row shows the visit's queue number, as on every other tab.
+        $numbers = app(DispensaryListService::class)->queueNumbers($paginator->getCollection()->map(fn (DispensaryCase $case): int => (int) $case->visit_id)->all());
+
+        return ['data' => $paginator->getCollection()->map(function (DispensaryCase $case) use ($actor, $branch, $numbers): array {
             $visit = $case->visit;
             $handoff = $case->handoffs->first();
 
             $receivedAt = CarbonImmutable::parse($case->received_at);
 
-            return ['canWhatsapp' => VisitWhatsAppEligibility::allows($actor, $visit, $branch), 'visitNumber' => $visit->visit_number, 'patientNumber' => $visit->patient->patient_number, 'patientName' => $visit->patient->full_name, 'visitType' => $visit->visit_type, 'registeredAt' => $receivedAt->setTimezone($branch->timezone)->format('H:i'), 'visitReasonExcerpt' => ($summary = $this->visitReasons->summary($visit)) ? Str::limit($summary, 80) : null, 'doctorName' => $visit->assignedDoctor?->name, 'panelNote' => $visit->coverage_type === 'panel' ? $visit->coverage_panel_note : null, 'coverageLabel' => $visit->coverage_type === 'panel' ? $visit->coverage_panel_name_snapshot : 'Self-pay', 'priority' => $visit->priority, 'status' => $visit->status, 'queueNumber' => null, 'queueStatus' => 'removed', 'durationMinutes' => max(0, (int) $receivedAt->diffInMinutes(now()->utc())), 'visitLockVersion' => $visit->lock_version, 'queueLockVersion' => null, 'dispensaryStatus' => $case->status, 'medicineCount' => (int) $handoff->getAttribute('items_count'), 'dispensaryUrl' => route('dispensary.show', $case), 'can' => ['viewPatient' => false, 'update' => false, 'cancel' => false, 'sendToWaiting' => false, 'call' => false, 'openConsultation' => false, 'openDispensary' => true]];
+            return ['canWhatsapp' => VisitWhatsAppEligibility::allows($actor, $visit, $branch), 'visitNumber' => $visit->visit_number, 'patientNumber' => $visit->patient->patient_number, 'patientName' => $visit->patient->full_name, 'visitType' => $visit->visit_type, 'registeredAt' => $receivedAt->setTimezone($branch->timezone)->format('H:i'), 'visitReasonExcerpt' => ($summary = $this->visitReasons->summary($visit)) ? Str::limit($summary, 80) : null, 'doctorName' => $visit->assignedDoctor?->name, 'panelNote' => $visit->coverage_type === 'panel' ? $visit->coverage_panel_note : null, 'coverageLabel' => $visit->coverage_type === 'panel' ? $visit->coverage_panel_name_snapshot : 'Self-pay', 'priority' => $visit->priority, 'status' => $visit->status, 'queueNumber' => $numbers[(int) $visit->id] ?? null, 'queueStatus' => 'removed', 'durationMinutes' => max(0, (int) $receivedAt->diffInMinutes(now()->utc())), 'visitLockVersion' => $visit->lock_version, 'queueLockVersion' => null, 'dispensaryStatus' => $case->status, 'medicineCount' => (int) $handoff->getAttribute('items_count'), 'dispensaryUrl' => route('dispensary.show', $case), 'can' => ['viewPatient' => false, 'update' => false, 'cancel' => false, 'sendToWaiting' => false, 'call' => false, 'openConsultation' => false, 'openDispensary' => true]];
         })->values(), 'total' => $paginator->total(), 'currentPage' => $paginator->currentPage(), 'lastPage' => $paginator->lastPage()];
     }
 
@@ -245,6 +249,32 @@ class DispensaryDirectoryService
                 'number' => QueueNumberFormat::format((int) $call->queue_number, (string) $call->queue_series),
                 'room' => $call->room_name,
             ],
+        ];
+    }
+
+    /**
+     * Clinic operation (owner, 20 Dec 2026, from the prototype): the patient panel of the "Dispense and pay" pop-up on
+     * the Billing page, from the visit's latest dispensing case. Same view check and same facts as the case page, plus
+     * the active allergies and the doctor. Null when the visit has no case or the viewer may not open dispensing.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function billingFacts(User $actor, Visit $visit): ?array
+    {
+        $branch = $this->branches->activeBranch($actor);
+        if (! self::canView($actor) || $branch === null || $visit->branch_id !== $branch->id) {
+            return null;
+        }
+        $case = DispensaryCase::query()->where('organisation_id', $actor->organisation_id)->where('visit_id', $visit->id)->latest('id')->first();
+        if ($case === null) {
+            return null;
+        }
+        $profile = PatientAllergyProfile::query()->where('organisation_id', $actor->organisation_id)->where('patient_id', $visit->patient_id)->first();
+
+        return $this->caseFacts($actor, $case) + [
+            'allergies' => $this->activeAllergyRecords($profile)->map(fn ($a): string => (string) $a->allergen_text)->values()->all(),
+            'allergyStatus' => $profile?->status ?? PatientAllergyProfile::STATUS_UNKNOWN,
+            'doctor' => $visit->assignedDoctor()->value('name'),
         ];
     }
 

@@ -312,6 +312,8 @@ class DispensaryController extends Controller
     {
         $this->stayOnCase($dispensaryCase, fn () => $service->complete($request->user(), $dispensaryCase, $request->validated()));
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Dispensary completed.']);
+        // Clinic operation (owner, 20 Dec 2026, from the prototype): the Billing page opens "Dispense and pay" at once.
+        Inertia::flash('dispensePay', true);
         $this->buildBill($request->user(), $dispensaryCase->visit, $builder);
 
         return $request->user()->can('billing.view.branch') ? to_route('billing.show', $dispensaryCase->visit) : to_route('registration.index');
