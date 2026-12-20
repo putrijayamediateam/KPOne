@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Access\BranchAccessService;
 use App\Domain\Organisation\Inventory\Services\InvoiceNameCheckService;
+use App\Domain\Organisation\Inventory\Services\PackConversionDirectory;
 use App\Domain\Organisation\Inventory\Services\SupplierTermsService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,7 +21,9 @@ final class SupplierTermsController extends Controller
     {
         return Inertia::render('Inventory/SupplierTerms', ['terms' => $service->page($request->user(), $request->query()),
             // STK-65b: names from supplier invoices that wait for the supplier manager.
-            'nameChecks' => app(InvoiceNameCheckService::class)->waiting($request->user())]);
+            'nameChecks' => app(InvoiceNameCheckService::class)->waiting($request->user()),
+            // UI parity (owner, 20 Dec 2026): pack size changes waiting for a check, as on the prototype's Pack sizes page.
+            'packChanges' => app(PackConversionDirectory::class)->waitingList($request->user(), (string) (app(BranchAccessService::class)->activeBranch($request->user())?->timezone ?: config('app.timezone')))]);
     }
 
     public function store(Request $request, SupplierTermsService $service): RedirectResponse
