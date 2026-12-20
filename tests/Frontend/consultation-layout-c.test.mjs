@@ -9,42 +9,54 @@ const show = readFileSync(
     'utf8',
 );
 
-test('the work area is sliding pill tabs whose panels stay mounted (v-show), so unsaved work is never lost', () => {
-    assert.match(
-        show,
-        /<OperationalTabs\s+v-model="workTab"\s+:tabs="workTabs"\s+label="Consultation work"\s+variant="pill"/,
-    );
+test('consultation like the prototype (owner, 20 Dec 2026): no tabs; the note on the left, the plan, documents, treatment room and history on the right, all mounted', () => {
+    assert.doesNotMatch(show, /<OperationalTabs/);
+    assert.doesNotMatch(show, /workTab/);
+    const record = show.indexOf('data-testid="consultation-record-column"');
+    const plan = show.indexOf('data-testid="consultation-plan-column"');
+    assert.ok(record > 0 && plan > record);
+    assert.ok(show.indexOf('data-testid="consultation-record-card"') > record);
+    assert.ok(show.indexOf('data-testid="consultation-record-card"') < plan);
 
-    for (const tab of [
-        'record',
-        'orders',
-        'treatment',
-        'documents',
-        'history',
+    for (const id of [
+        'consultation-treatment-pane',
+        'consultation-documents',
+        'consultation-treatment-room',
+        'consultation-history-pane',
     ]) {
-        assert.match(show, new RegExp(`v-show="workTab === '${tab}'"`), tab);
+        assert.ok(show.indexOf(`data-testid="${id}"`) > plan, id);
     }
 
-    assert.doesNotMatch(show, /v-if="workTab ===/);
+    assert.match(show, /v-show="showHistory"/);
 });
 
-test('the progress line reads saved facts only and each step opens its place', () => {
-    assert.match(show, /data-testid="consultation-progress"/);
+test('the hero card shows the vitals, the triage zone and the wait as tiles, the allergy line and the page links', () => {
+    const hero = show.slice(
+        show.indexOf('data-testid="consultation-hero"'),
+        show.indexOf('data-testid="consultation-columns"'),
+    );
+    assert.match(hero, /v-for="tile in heroTiles"/);
+    assert.match(show, /label: 'Triage zone'/);
+    assert.match(show, /label: 'Waited'/);
+    assert.match(hero, /data-testid="consultation-allergy-line"/);
 
-    for (const key of ['vitals', 'note', 'diagnosis', 'orders', 'allergies']) {
-        assert.match(show, new RegExp(`key: '${key}'`), key);
+    for (const text of [
+        'Record vital signs',
+        'All past consultations',
+        'data-testid="consultation-view-triage"',
+        'View profile',
+        'data-testid="consultation-view-bill"',
+    ]) {
+        assert.ok(hero.includes(text), text);
     }
 
     assert.match(show, /encounterReview\?\.isCurrent === true/);
-    assert.match(
-        show,
-        /:aria-current="\s*step\.key === currentStep\s*\?\s*'step'/,
-    );
 });
 
-test('the finish bar has one summary line, the unsaved list and the only Complete consultation button', () => {
+test('the hero card has the summary line, the unsaved list and the only Complete consultation button', () => {
     const bar = show.slice(
-        show.indexOf('data-testid="consultation-finish-bar"'),
+        show.indexOf('data-testid="consultation-hero"'),
+        show.indexOf('data-testid="consultation-columns"'),
     );
     assert.match(bar, /finishSummary/);
     assert.match(bar, /Not saved yet:/);
@@ -115,13 +127,14 @@ test('owner follow-ups on 8 Dec: Print MC, a soft waiting pill, a plain View tri
     );
 });
 
-test('tab layout C (owner, 8 Dec): the note tab opens with its Save button, diagnoses are cards with an add tile, rooms and documents are cards', () => {
+test('tab layout C (owner, 8 Dec): Save clinical record is in the hero card, diagnoses are cards with an add tile, rooms and documents are cards', () => {
     const loose = show.replace(/\s+/g, ' ');
-    const top = show.indexOf('data-testid="record-top-bar"');
-    assert.ok(top > 0 && top < show.indexOf("'Save clinical record'"));
+    // Save clinical record sits in the hero card and submits the note form by its id.
+    assert.match(show, /<form\s+id="consultation-record-form"/);
+    assert.match(show, /type="submit"\s+form="consultation-record-form"/);
     assert.ok(
         show.indexOf("'Save clinical record'") <
-            show.indexOf('id="clinical-note-heading"'),
+            show.indexOf('data-testid="record-top-bar"'),
     );
     assert.match(
         loose,

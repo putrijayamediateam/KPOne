@@ -17,7 +17,7 @@ const plan = loose(
 test('"Ask Iris" shows only when the server offers it, and only with a note to read', () => {
     assert.match(
         show,
-        /<Button v-if="clinical\.encounter\.canAskIris" type="button"[^>]*:disabled=" irisBusy \|\| !form\.clinical_note\.trim\(\) "[^>]*data-testid="ask-iris"/,
+        /<Button v-if="clinical\.encounter\.canAskIris" type="button"[^>]*:disabled=" ?irisBusy \|\| !form\.clinical_note\.trim\(\) ?"[^>]*data-testid="ask-iris"/,
     );
     assert.match(show, /'Iris is reading the note…' : 'Ask Iris'/);
     assert.match(show, /\/encounter\/iris-suggestions`/);
