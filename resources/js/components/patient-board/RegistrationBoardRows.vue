@@ -299,6 +299,13 @@ const triageDotClass = (zone: TriageZone) =>
                                 >Urgent</span
                             >
                             <span
+                                v-if="row.carryOver"
+                                class="inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300"
+                                data-testid="board-carry-over"
+                                title="Registered on an earlier day and not finished yet"
+                                >Carry-over</span
+                            >
+                            <span
                                 v-if="row.callHold?.active"
                                 class="inline-flex rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-semibold text-destructive"
                                 >Not ready to call</span

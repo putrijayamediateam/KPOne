@@ -316,6 +316,7 @@ const boardRows = computed<PatientBoardRow[]>(() =>
                     ? ((visit as typeof visit & { triageUrl?: string | null })
                           .triageUrl ?? null)
                     : null,
+            carryOver: visit.carryOver ?? false,
             patientName: visit.patientName,
             patientNumber: visit.patientNumber,
             visitNumber: visit.visitNumber,
