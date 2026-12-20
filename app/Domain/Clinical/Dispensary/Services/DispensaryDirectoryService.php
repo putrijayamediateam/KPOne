@@ -59,7 +59,7 @@ class DispensaryDirectoryService
         $paginator = $query->latest('received_at')->paginate(25, page: (int) ($criteria['page'] ?? 1));
 
         // The board row shows the visit's queue number, as on every other tab.
-        $numbers = app(DispensaryListService::class)->queueNumbers($paginator->getCollection()->map(fn (DispensaryCase $case): int => (int) $case->visit_id)->values()->all());
+        $numbers = app(DispensaryListService::class)->queueNumbers(array_values($paginator->getCollection()->map(fn (DispensaryCase $case): int => (int) $case->visit_id)->all()));
 
         return ['data' => $paginator->getCollection()->map(function (DispensaryCase $case) use ($actor, $branch, $numbers): array {
             $visit = $case->visit;
