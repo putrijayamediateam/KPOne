@@ -39,9 +39,10 @@ test('callRoom flows from the visit row to the board row and is optional', () =>
 test('the status is a plain word; the flags beside it keep their colour', () => {
     assert.match(rows, /waiting: 'text-foreground'/);
     assert.match(rows, /held: 'text-warning-strong'/);
+    // Clinic operation (owner, 19 Dec 2026): the status is a soft grey pill in the prototype's Status column.
     assert.match(
         rows,
-        /class="inline-flex items-center text-\[13px\] font-medium"\s*:class="statusClass\(row\.statusTone\)"/,
+        /class="inline-flex rounded-full bg-muted px-2 py-0\.5 text-xs font-semibold"\s*:class="statusClass\(row\.statusTone\)"/,
     );
     assert.match(rows, />Urgent</);
     assert.match(rows, />Not ready to call</);
@@ -62,15 +63,18 @@ test('the wait chip does not repeat Waiting, the row word is sentence case and t
             "row.statusLabel === 'Waiting' ? row.durationLabel.replace(/^Waiting\\s+/, '')",
         ),
     );
-    assert.ok(flat.includes('>{{ durationChip(row)'));
+    // Clinic operation (owner, 19 Dec 2026): the time sits in the Duration column, through stepTime (Done hh:mm once complete).
+    assert.ok(flat.includes(': durationChip(row);'));
+    assert.ok(flat.includes('>{{ stepTime(row)'));
     assert.ok(
         flat.includes("row.statusLabel === 'Serving Now' ? 'Serving now'"),
     );
     assert.ok(flat.includes('>{{ statusWord(row) }}</span'));
-    const note =
-        rows.match(
-            /<span\s+v-if="row\.panelNote"\s+class="([^"]+)"\s+:title="row\.panelNote"/,
-        )?.[1] ?? '';
-    assert.ok(note.split(/\s+/).includes('line-clamp-2'));
-    assert.ok(!note.split(/\s+/).includes('truncate'));
+    // Clinic operation (owner, 19 Dec 2026): the row keeps the coverage chip (the note is its tooltip) and the
+    // visit pop-up shows the whole Panel note.
+    assert.match(rows, /:title="row\.panelNote \?\? row\.coverageLabel"/);
+    assert.match(
+        read('resources/js/components/patient-board/VisitRowDialog.vue'),
+        /v-if="row\.panelNote"/,
+    );
 });

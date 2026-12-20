@@ -10,11 +10,16 @@ const read = (path) =>
         ' ',
     );
 
-test('BIL-30: the doctor card sits below the room picker on the consultation queue', () => {
+// Clinic operation (owner, 19 Dec 2026): the room picker moved into the board's filter card, so the doctor card sits just above it.
+test('BIL-30: the doctor card sits just above the board filter card on the consultation queue', () => {
     const page = read('resources/js/pages/Queue/Index.vue');
+    const filters = page.indexOf('data-testid="queue-filter-card"');
     const room = page.indexOf('data-testid="doctor-room-choice"');
     const card = page.indexOf('<MySalesTarget');
-    assert.ok(room > 0 && card > room, 'card after the room picker');
+    assert.ok(
+        card > 0 && filters > card && room > filters,
+        'card above the filter card that holds the room picker',
+    );
 });
 
 test('BIL-30: the doctor card is one calm line with a thin brand bar and the rest under an outline Details button', () => {

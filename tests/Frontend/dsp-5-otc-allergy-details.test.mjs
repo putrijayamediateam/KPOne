@@ -17,8 +17,11 @@ test('the OTC allergy step asks for the allergy before "has an allergy" can be c
     );
     assert.ok(show.includes('<OtcAllergyRecordForm'));
     assert.ok(show.includes('dispensary.can.addOtcAllergy'));
-    assert.ok(show.includes(':disabled="busy || otcConfirmBlocked"'));
-    assert.ok(show.includes('Add the allergy before you confirm.'));
+    // Clinic operation (owner, 20 Dec 2026, from the prototype): "No allergy" records at once; "Has an allergy"
+    // records only when the allergy is on the record, otherwise the add form opens.
+    assert.ok(
+        show.includes("if (value === 'none' || otcHasRecordedAllergy.value) {"),
+    );
     assert.ok(show.includes('data-action="open-otc-allergy-form"'));
     assert.ok(show.includes('data-testid="otc-allergy-readonly"'));
 });
@@ -60,7 +63,7 @@ test('the form is accessible and fits a phone', () => {
     assert.ok(form.includes('otc-allergy-allergen-error'));
     assert.ok(form.includes('trigger-class="h-11 sm:h-9"'));
     assert.ok(form.includes('h-11 w-full sm:h-9 sm:w-auto'));
-    assert.ok(show.includes('flex min-h-11 items-center gap-2'));
+    assert.ok(show.includes('min-h-11 px-3.5 text-[13px] font-bold'));
 });
 
 test('a line that matches an allergy added later can be ticked and saved again', () => {

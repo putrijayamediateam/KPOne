@@ -29,7 +29,8 @@ const text = (node) =>
 // SMOKE-1 S1-009 to S1-014: every staff page has exactly one h1, and a board may hide it
 // visually with sr-only (design guide sections 4 and 12).
 for (const [path, heading] of [
-    ['resources/js/pages/Registration/Index.vue', 'Registration'],
+    // Clinic operation (owner, 19 Dec 2026): the page takes its menu name, Registration board.
+    ['resources/js/pages/Registration/Index.vue', 'Registration board'],
     ['resources/js/pages/Queue/Index.vue', 'Consultation queue'],
     ['resources/js/pages/QueueDisplay/Screen.vue', 'Queue display'],
 ]) {

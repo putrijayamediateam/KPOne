@@ -360,6 +360,32 @@ class VisitDirectoryTest extends VisitTestCase
         }
     }
 
+    public function test_todays_board_keeps_an_open_visit_from_an_earlier_day_as_carry_over(): void
+    {
+        try {
+            Date::setTestNow('2026-09-20 03:00:00 UTC');
+            $ca = $this->actor();
+            $open = $this->register($ca, $this->patient());
+            $finished = $this->register($ca, $this->patient());
+            $finished->forceFill(['status' => 'cancelled', 'cancelled_at' => now(), 'cancelled_by_user_id' => $ca->id, 'cancellation_reason' => 'Registered twice'])->save();
+
+            Date::setTestNow('2026-09-22 03:00:00 UTC');
+            $today = $this->register($ca, $this->patient());
+
+            $rows = collect($this->actingAs($ca)->postJson(route('registration.search'), [])
+                ->assertOk()->assertJsonPath('total', 2)->json('data'))->keyBy('visitNumber');
+            $this->assertTrue($rows[$open->visit_number]['carryOver']);
+            $this->assertFalse($rows[$today->visit_number]['carryOver']);
+            $this->assertArrayNotHasKey($finished->visit_number, $rows->all());
+
+            // A chosen date shows that day only, as before.
+            $this->actingAs($ca)->postJson(route('registration.search'), ['date_from' => '2026-09-22', 'date_to' => '2026-09-22'])
+                ->assertOk()->assertJsonPath('total', 1)->assertJsonPath('data.0.visitNumber', $today->visit_number);
+        } finally {
+            Date::setTestNow();
+        }
+    }
+
     public function test_server_filters_escape_like_metacharacters_and_accept_exact_patient_number(): void
     {
         $ca = $this->actor();

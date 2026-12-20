@@ -1,0 +1,439 @@
+<script setup lang="ts">
+/**
+ * Clinic operation (owner, 20 Dec 2026, from the prototype): "Dispense and pay" in one pop-up on the Billing page.
+ * The patient panel on the left; on the right what the patient gets, the totals, one tile per payment method and
+ * Take RM. It records nothing itself: Take asks the Billing page to confirm the bill (when still a draft) and record
+ * the payment with the existing actions, so every rule stays on the server.
+ */
+import { Link } from '@inertiajs/vue3';
+import {
+    ArrowLeft,
+    Banknote,
+    CalendarClock,
+    Check,
+    CreditCard,
+    QrCode,
+    Wallet,
+} from '@lucide/vue';
+import { computed, ref, watch } from 'vue';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import type { BillingPage } from '@/types/billing';
+import { myr, toSen } from '@/types/billing';
+
+const props = defineProps<{
+    open: boolean;
+    billing: BillingPage;
+    busy: boolean;
+    error: string;
+}>();
+const emit = defineEmits<{
+    'update:open': [open: boolean];
+    take: [payment: { method: string; reference: string }];
+    payLater: [];
+}>();
+
+const method = ref('');
+const reference = ref('');
+const cashReceived = ref('');
+watch(
+    () => props.open,
+    (open) => {
+        if (open) {
+            const only = props.billing.methods.length === 1;
+            method.value = only ? props.billing.methods[0].code : '';
+            reference.value = '';
+            cashReceived.value = '';
+        }
+    },
+);
+
+const facts = computed(() => props.billing.payFacts ?? null);
+const sexLabel = computed(() =>
+    facts.value?.sex
+        ? (({ female: 'Female', male: 'Male' } as Record<string, string>)[
+              facts.value.sex
+          ] ?? null)
+        : null,
+);
+const rows = computed(() => {
+    const f = facts.value;
+
+    if (!f) {
+        return [];
+    }
+
+    return [
+        { label: 'Queue number', value: f.queueNumber },
+        {
+            label: 'Coverage',
+            value: f.memberReference
+                ? `${f.coverage} · ${f.memberReference}`
+                : f.coverage,
+        },
+        { label: 'Identity', value: f.identity },
+        { label: 'Phone', value: f.phone },
+        { label: 'Doctor', value: f.doctor },
+        { label: 'Diagnosis', value: f.diagnosis },
+        { label: 'Visit reason', value: f.visitReason },
+        { label: "Doctor's note", value: f.doctorNote },
+    ].filter((row) => row.value);
+});
+
+const state = computed(() => props.billing.invoice?.state ?? null);
+const dueSen = computed(() => state.value?.due_now ?? 0);
+const dueText = computed(() => (dueSen.value / 100).toFixed(2));
+const tiles = computed(() => [
+    ...props.billing.methods.filter((m) => m.cash),
+    ...props.billing.methods.filter((m) => !m.cash),
+]);
+const chosen = computed(
+    () => props.billing.methods.find((m) => m.code === method.value) ?? null,
+);
+const iconFor = (m: { cash: boolean; name: string; code: string }) => {
+    const words = `${m.name} ${m.code}`.toLowerCase();
+
+    if (m.cash) {
+        return Banknote;
+    }
+
+    if (/card|debit|credit|visa|master/.test(words)) {
+        return CreditCard;
+    }
+
+    if (/qr|duitnow/.test(words)) {
+        return QrCode;
+    }
+
+    return Wallet;
+};
+// Change is worked out on screen only; the receipt records the amount due.
+const changeSen = computed(() => {
+    const received = toSen(cashReceived.value);
+
+    return received === null ? null : Number(received) - dueSen.value;
+});
+const canTake = computed(
+    () =>
+        !props.busy &&
+        chosen.value !== null &&
+        dueSen.value > 0 &&
+        (!chosen.value.cash ||
+            cashReceived.value === '' ||
+            (changeSen.value !== null && changeSen.value >= 0)),
+);
+const quickCash = computed(() =>
+    [dueText.value, '50.00', '100.00'].filter(
+        (v, i) => i === 0 || Number(v) > dueSen.value / 100,
+    ),
+);
+const take = () => {
+    if (canTake.value) {
+        emit('take', { method: method.value, reference: reference.value });
+    }
+};
+</script>
+
+<template>
+    <Dialog :open="open" @update:open="!busy && emit('update:open', $event)">
+        <DialogContent
+            class="max-h-[92dvh] overflow-y-auto p-5 text-[13px] sm:max-w-[1080px]"
+            :show-close-button="!busy"
+            data-testid="dispense-pay-dialog"
+            @escape-key-down="busy && $event.preventDefault()"
+            @interact-outside="busy && $event.preventDefault()"
+        >
+            <div class="pr-8">
+                <!-- As in the prototype: back to the visit pop-up this payment belongs to. -->
+                <Link
+                    v-if="!busy"
+                    :href="`/visits/${encodeURIComponent(billing.visit.visitNumber)}`"
+                    class="mb-1 inline-flex items-center gap-1 text-[13px] font-medium text-primary hover:underline"
+                    data-testid="dispense-pay-back-to-visit"
+                    ><ArrowLeft class="size-3.5" aria-hidden="true" />Back to
+                    Visit {{ billing.visit.visitNumber }}</Link
+                >
+                <DialogTitle class="text-lg font-bold">
+                    Dispense and pay<template v-if="facts?.queueNumber">
+                        · {{ facts.queueNumber }}</template
+                    >
+                    · {{ billing.patient.name }}
+                </DialogTitle>
+                <DialogDescription class="text-[13px] text-muted-foreground">
+                    {{ billing.patient.patientNumber
+                    }}<template v-if="facts?.ageYears != null">
+                        · {{ facts.ageYears }}</template
+                    ><template v-if="sexLabel">{{
+                        '\u00a0' + sexLabel[0]
+                    }}</template
+                    ><template v-if="facts?.visitReason">
+                        · {{ facts.visitReason }}</template
+                    >
+                </DialogDescription>
+            </div>
+            <div
+                class="grid gap-4"
+                :class="
+                    facts ? 'lg:grid-cols-[minmax(0,240px)_minmax(0,1fr)]' : ''
+                "
+            >
+                <aside
+                    v-if="facts"
+                    class="flex flex-col gap-3 self-start rounded-2xl bg-muted/70 p-4 dark:bg-white/5"
+                    aria-label="Patient"
+                    data-testid="dispense-pay-patient"
+                >
+                    <div>
+                        <h2 class="text-[17px] font-bold break-words">
+                            {{ billing.patient.name }}
+                        </h2>
+                        <p class="text-muted-foreground">
+                            {{ billing.patient.patientNumber
+                            }}<template v-if="facts.ageYears != null">
+                                · {{ facts.ageYears }} years</template
+                            ><template v-if="sexLabel">
+                                · {{ sexLabel }}</template
+                            >
+                        </p>
+                    </div>
+                    <p
+                        class="rounded-[10px] px-2.5 py-2 font-bold"
+                        :class="
+                            facts.allergies.length
+                                ? 'bg-destructive/10 text-destructive'
+                                : 'bg-success-wash text-success'
+                        "
+                    >
+                        Allergies:
+                        {{
+                            facts.allergies.length
+                                ? facts.allergies.join(', ')
+                                : 'None known'
+                        }}
+                    </p>
+                    <dl class="flex flex-col gap-2.5">
+                        <div v-for="row in rows" :key="row.label">
+                            <dt class="text-xs text-muted-foreground">
+                                {{ row.label }}
+                            </dt>
+                            <dd
+                                class="font-semibold break-words whitespace-pre-line"
+                            >
+                                {{ row.value }}
+                            </dd>
+                        </div>
+                    </dl>
+                </aside>
+                <div class="flex min-w-0 flex-col gap-3">
+                    <ol
+                        class="flex items-center gap-2 text-[13px] font-semibold"
+                    >
+                        <li
+                            class="inline-flex items-center gap-1 rounded-full bg-success-wash px-2.5 py-1 text-success"
+                        >
+                            <Check class="size-3.5" aria-hidden="true" />1
+                            Dispensed
+                        </li>
+                        <li aria-hidden="true" class="text-muted-foreground">
+                            —
+                        </li>
+                        <li
+                            class="rounded-full bg-primary/10 px-2.5 py-1 text-primary"
+                            aria-current="step"
+                        >
+                            2 Pay
+                        </li>
+                    </ol>
+                    <section
+                        v-if="billing.invoice"
+                        class="rounded-2xl border p-3"
+                        data-testid="dispense-pay-items"
+                    >
+                        <h3 class="mb-1 text-xs text-muted-foreground">
+                            What the patient gets · check before you take
+                            payment
+                        </h3>
+                        <ul class="divide-y">
+                            <li
+                                v-for="(line, i) in billing.invoice.lines"
+                                :key="i"
+                                class="grid grid-cols-[minmax(0,1fr)_auto_7rem] gap-3 py-2"
+                            >
+                                <span class="font-semibold break-words">{{
+                                    line.name
+                                }}</span>
+                                <span class="text-muted-foreground tabular-nums"
+                                    >{{ Number(line.quantity) }}
+                                    {{
+                                        line.type === 'medicine'
+                                            ? line.unit
+                                            : ''
+                                    }}</span
+                                >
+                                <span
+                                    class="text-right font-semibold tabular-nums"
+                                    >{{ myr(line.totalSen) }}</span
+                                >
+                            </li>
+                        </ul>
+                    </section>
+                    <dl v-if="state" class="grid grid-cols-3 gap-2">
+                        <div
+                            v-for="box in [
+                                { label: 'Bill total', sen: state.total },
+                                { label: 'Panel covers', sen: state.panel },
+                                { label: 'Patient pays', sen: state.due_now },
+                            ]"
+                            :key="box.label"
+                            class="flex flex-col rounded-xl bg-muted/70 p-3 dark:bg-white/5"
+                        >
+                            <dt class="text-xs text-muted-foreground">
+                                {{ box.label }}
+                            </dt>
+                            <dd
+                                class="text-xl font-bold whitespace-nowrap tabular-nums"
+                            >
+                                {{ myr(box.sen) }}
+                            </dd>
+                        </div>
+                    </dl>
+                    <h3 id="dispense-pay-how" class="font-semibold">
+                        How does the patient pay?
+                    </h3>
+                    <div
+                        role="radiogroup"
+                        aria-labelledby="dispense-pay-how"
+                        class="grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-2"
+                        data-testid="dispense-pay-tiles"
+                    >
+                        <button
+                            v-for="m in tiles"
+                            :key="m.code"
+                            type="button"
+                            role="radio"
+                            :aria-checked="method === m.code"
+                            class="flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 py-2.5 text-center font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            :class="
+                                method === m.code
+                                    ? 'border-2 border-primary bg-primary/10 text-primary'
+                                    : 'border-border bg-card hover:bg-muted dark:bg-white/10'
+                            "
+                            :disabled="busy"
+                            @click="method = m.code"
+                        >
+                            <component
+                                :is="iconFor(m)"
+                                class="size-5"
+                                aria-hidden="true"
+                            />
+                            <span class="line-clamp-2">{{ m.name }}</span>
+                        </button>
+                        <button
+                            v-if="billing.can.deferPropose"
+                            type="button"
+                            class="flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-2xl border border-border bg-card px-2 py-2.5 text-center font-medium transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:bg-white/10"
+                            :disabled="busy"
+                            @click="emit('payLater')"
+                        >
+                            <CalendarClock class="size-5" aria-hidden="true" />
+                            Pay later
+                        </button>
+                    </div>
+                    <div
+                        v-if="chosen"
+                        class="rounded-2xl bg-muted/70 p-3 dark:bg-white/5"
+                        data-testid="dispense-pay-detail"
+                    >
+                        <template v-if="chosen.cash">
+                            <div class="flex flex-wrap items-end gap-4">
+                                <label
+                                    class="flex min-w-[12rem] flex-1 flex-col gap-1"
+                                >
+                                    <span class="text-xs text-muted-foreground"
+                                        >Cash received (RM)</span
+                                    >
+                                    <input
+                                        v-model="cashReceived"
+                                        inputmode="decimal"
+                                        class="h-10 rounded-lg border bg-card px-3 text-[15px] tabular-nums"
+                                        :disabled="busy"
+                                    />
+                                </label>
+                                <div class="text-right">
+                                    <p class="text-xs text-muted-foreground">
+                                        Change
+                                    </p>
+                                    <p
+                                        class="text-2xl font-bold tabular-nums"
+                                        :class="
+                                            changeSen !== null && changeSen < 0
+                                                ? 'text-destructive'
+                                                : ''
+                                        "
+                                        data-testid="dispense-pay-change"
+                                    >
+                                        {{
+                                            changeSen === null
+                                                ? '·'
+                                                : changeSen < 0
+                                                  ? `Short ${myr(-changeSen)}`
+                                                  : myr(changeSen)
+                                        }}
+                                    </p>
+                                </div>
+                            </div>
+                            <div class="mt-2 flex flex-wrap gap-2">
+                                <button
+                                    v-for="(v, i) in quickCash"
+                                    :key="v"
+                                    type="button"
+                                    class="rounded-full border bg-card px-3 py-1 font-medium hover:bg-muted"
+                                    @click="cashReceived = v"
+                                >
+                                    {{ i === 0 ? 'Exact' : `RM ${Number(v)}` }}
+                                </button>
+                            </div>
+                        </template>
+                        <label v-else class="flex flex-col gap-1">
+                            <span class="text-xs text-muted-foreground"
+                                >Transaction reference (no card details)</span
+                            >
+                            <input
+                                v-model="reference"
+                                class="h-10 rounded-lg border bg-card px-3"
+                                maxlength="100"
+                                :disabled="busy"
+                            />
+                        </label>
+                    </div>
+                    <p v-if="error" role="alert" class="text-destructive">
+                        {{ error }}
+                    </p>
+                    <div class="flex flex-wrap justify-end gap-2 pt-1">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            class="rounded-full"
+                            :disabled="busy"
+                            @click="emit('update:open', false)"
+                            >Not now</Button
+                        >
+                        <Button
+                            type="button"
+                            class="rounded-full bg-success px-5 text-[15px] font-semibold text-success-foreground hover:bg-success/90"
+                            :disabled="!canTake"
+                            data-testid="dispense-pay-take"
+                            @click="take"
+                            >Take RM {{ dueText }}</Button
+                        >
+                    </div>
+                </div>
+            </div>
+        </DialogContent>
+    </Dialog>
+</template>

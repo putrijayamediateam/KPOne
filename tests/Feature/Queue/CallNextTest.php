@@ -136,11 +136,13 @@ class CallNextTest extends QueueTestCase
         $this->send($ca, $visit);
         $candidate = $this->block($doctor)['candidate'];
 
+        // Owner, 20 Dec 2026: the doctor's own call opens the consultation straight away, as in the prototype.
         $this->callNext($doctor, $doctor->id, $candidate)
-            ->assertRedirect(route('queue.index'))
+            ->assertRedirect(route('encounters.show', $visit->visit_number))
             ->assertSessionHasNoErrors();
 
         $this->assertSame(QueueEntry::STATUS_SERVING, $visit->queueEntry()->sole()->status);
+        $this->assertNotNull($visit->clinicalEncounter()->first());
         $this->assertSame(1, QueueCall::query()->count());
         $audit = AuditLog::query()->where('event', 'queue.called')->sole();
         $this->assertSame($doctor->id, $audit->actor_user_id);

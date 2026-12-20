@@ -91,7 +91,7 @@ class CallNextAuditTest extends ClinicalTestCase
         $nextDoctor = $this->doctor();
         $second = $this->consultationVisit($ca, $nextDoctor);
         $this->send($ca, $second);
-        $this->callNext($nextDoctor)->assertRedirect(route('queue.index'))->assertSessionHasNoErrors();
+        $this->callNext($nextDoctor)->assertRedirect(route('encounters.show', $second->visit_number))->assertSessionHasNoErrors();
 
         $this->assertSame([
             'from_state' => 'waiting',
@@ -110,7 +110,7 @@ class CallNextAuditTest extends ClinicalTestCase
         $this->send($ca, $next);
 
         $this->callNext($doctor, ['from' => 'consultation', 'from_visit' => $held->visit_number])
-            ->assertRedirect(route('queue.index'))->assertSessionHasNoErrors();
+            ->assertRedirect(route('encounters.show', $next->visit_number))->assertSessionHasNoErrors();
 
         $metadata = $this->lastCalledMetadata();
         $this->assertSame('call_next', $metadata['via']);

@@ -45,14 +45,11 @@ test('the row menu offers Show details only where the board already shows the tr
     assert.match(board, /\$emit\('showDetails', row\)/);
     assert.doesNotMatch(board, /QueueRowDetailsDialog/);
 
-    for (const page of ['Queue/Index.vue']) {
-        const source = readFileSync(`resources/js/pages/${page}`, 'utf8');
-        assert.match(source, /<QueueRowDetailsDialog/);
-        assert.match(
-            source,
-            /@show-details="detailsVisit = \$event\.visitNumber"/,
-        );
-    }
+    // Clinic operation (owner, 19 Dec 2026): the Consultation queue uses the Registration board rows, where a row
+    // click opens the visit pop-up (triage inside), so the queue page no longer mounts the side panel.
+    const source = readFileSync('resources/js/pages/Queue/Index.vue', 'utf8');
+    assert.doesNotMatch(source, /<QueueRowDetailsDialog/);
+    assert.match(source, /<PatientBoard[^>]*\slayout="rows"/);
 });
 
 test('the details open as a right-hand side panel from 1280 px and a full-screen sheet below, with allergies kept distinct (Daniel)', () => {

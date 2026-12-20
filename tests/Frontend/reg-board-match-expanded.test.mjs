@@ -12,6 +12,9 @@ const rows = read(
 );
 const index = read('resources/js/pages/Registration/Index.vue');
 const flat = rows.replace(/\s+/g, ' ');
+// Clinic operation (owner, 19 Dec 2026): a row opens the visit pop-up instead of expanding, so the facts live there.
+const dialog = read('resources/js/components/patient-board/VisitRowDialog.vue');
+const dialogFlat = dialog.replace(/\s+/g, ' ');
 
 test('the opened row shows the demo facts', () => {
     for (const label of [
@@ -23,17 +26,18 @@ test('the opened row shows the demo facts', () => {
         'Edit visit',
         'Triage',
     ]) {
-        assert.ok(flat.includes(label), label);
+        assert.ok(dialogFlat.includes(label), label);
     }
 });
 
 test('triage appears only inside the existing triage gate and allergies are not on this screen', () => {
-    assert.ok(flat.includes('<div v-if="row.triage?.triaged">'));
+    assert.match(dialog, /v-if="row\.triage\?\.triaged"/);
     assert.doesNotMatch(rows, /[Aa]llerg/);
+    assert.doesNotMatch(dialog, /[Aa]llerg/);
 });
 
 test('the phone comes masked from the server and the page never builds it from a number', () => {
-    assert.match(rows, /row\.details\?\.phone\s*\?\?\s*'Not recorded'/);
+    assert.match(dialog, /row\.details\?\.phone\s*\?\?\s*'Not recorded'/);
 });
 
 test('the subline says arrived and the time is the branch time the server sent', () => {

@@ -161,6 +161,10 @@ const mountDialog = () => {
                 router: { post: (...args) => calls.push(args) },
             },
             '@lucide/vue': { CircleCheckBig: passthrough('svg') },
+            // Clinic operation (owner, 20 Dec 2026): "Payment received" shows the receipt's Print receipt button.
+            '@/components/billing/IssuePrintButton.vue': {
+                default: passthrough('button'),
+            },
             '@/components/ui/OperationalConfirmDialog.vue': {
                 default: dialogStub,
             },

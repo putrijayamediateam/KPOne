@@ -38,7 +38,8 @@ test('completing dispensing builds the draft through the existing builder, and a
 test('confirming the bill finalises it and then opens the same payment entry; paying in full opens Complete Visitation', () => {
     assert.match(
         workspace,
-        /const confirmBill = \(\) => post\(`\$\{invoiceBase\.value\}\/finalize`, \{\}, \(\) => \{/,
+        // Clinic operation (owner, 20 Dec 2026): when the patient can pay now, Confirm bill opens "Dispense and pay" first.
+        /const confirmBill = \(\) => canDispensePay\.value \? \(payOpen\.value = true\) : post\(`\$\{invoiceBase\.value\}\/finalize`, \{\}, \(\) => \{/,
     );
     assert.match(
         workspace,
@@ -70,13 +71,17 @@ test('a Dispensing row opens its dispensary and an Awaiting billing row opens th
             /const rowWork = \(row: PatientBoardRow\): string \| null => \(row\.can\.openDispensary && row\.dispensaryUrl\) \|\| \(row\.awaitingBilling && row\.billingUrl\) \|\| null;/,
         );
         assert.match(rows, /if \(work\) \{ router\.visit\(work\); return; \}/);
-        assert.match(rows, /router\.visit\(row\.historyUrl\)/);
     }
 
+    assert.match(board, /router\.visit\(row\.historyUrl\)/);
+
+    // Clinic operation (owner, 19 Dec 2026): on the Registration board every other row opens the visit pop-up,
+    // which carries Visit details (the history page).
     assert.match(
         registrationRows,
-        /row\.historyUrl \|\| rowWork\(row\) \? 'cursor-pointer' : ''/,
+        /dialogRow\.value = row; dialogOpen\.value = true;/,
     );
+    assert.match(registrationRows, /class="cursor-pointer border-b/);
     assert.match(
         read('resources/js/pages/Registration/Index.vue'),
         /awaitingBilling: visit\.awaitingBilling,/,

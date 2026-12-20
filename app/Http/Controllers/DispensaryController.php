@@ -19,6 +19,7 @@ use App\Domain\Queue\Display\RoomCallService;
 use App\Domain\Queue\Models\BranchRoom;
 use App\Domain\Visit\Billing\Services\BillingBuilderService;
 use App\Domain\Visit\Models\Visit;
+use App\Domain\Visit\Services\VisitDirectoryService;
 use App\Http\Requests\AcknowledgeDispensaryPartialRequest;
 use App\Http\Requests\AddDispensaryItemRequest;
 use App\Http\Requests\AddDispensaryServiceLineRequest;
@@ -34,6 +35,7 @@ use App\Http\Requests\RemoveDispensaryItemRequest;
 use App\Http\Requests\RemoveDispensaryServiceLineRequest;
 use App\Http\Requests\SearchDispensaryMedicinesRequest;
 use App\Http\Requests\SearchDispensaryServicesRequest;
+use App\Http\Requests\SetDispensaryItemPayerRequest;
 use App\Http\Requests\UpdateDispensaryItemRequest;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -91,7 +93,8 @@ class DispensaryController extends Controller
         // CL3: age, how the visit pays, queue number and the latest TV call, read only and under the same view check.
         $detail['facts'] = $directory->caseFacts($request->user(), $dispensaryCase);
 
-        return Inertia::render('Dispensary/Show', ['dispensary' => $detail]);
+        // Clinic operation build (owner, 20 Dec 2026): dispensing opens as a pop-up over the Registration board.
+        return Inertia::render('Dispensary/Show', ['dispensary' => $detail, 'board' => Inertia::defer(fn () => app(VisitDirectoryService::class)->backdropBoard($request->user()))]);
     }
 
     /**
@@ -243,6 +246,14 @@ class DispensaryController extends Controller
         return to_route('dispensary.show', $dispensaryCase);
     }
 
+    public function setItemPayer(SetDispensaryItemPayerRequest $request, DispensaryCase $dispensaryCase, DispensaryItem $item, DispensaryService $service): RedirectResponse
+    {
+        $this->stayOnCase($dispensaryCase, fn () => $service->setPayer($request->user(), $dispensaryCase, $item, $request->validated()));
+        Inertia::flash('toast', ['type' => 'success', 'message' => $request->validated('payer') === 'panel' ? 'The Panel pays for this medicine now. The change is in the visit log.' : 'The patient pays for this medicine now. The change is in the visit log.']);
+
+        return to_route('dispensary.show', $dispensaryCase);
+    }
+
     public function searchMedicines(SearchDispensaryMedicinesRequest $request, DispensaryCase $dispensaryCase, DispensaryDirectoryService $directory): JsonResponse
     {
         return response()->json(['data' => $directory->searchMedicines($request->user(), $dispensaryCase, $request->validated('query'))]);
@@ -301,6 +312,8 @@ class DispensaryController extends Controller
     {
         $this->stayOnCase($dispensaryCase, fn () => $service->complete($request->user(), $dispensaryCase, $request->validated()));
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Dispensary completed.']);
+        // Clinic operation (owner, 20 Dec 2026, from the prototype): the Billing page opens "Dispense and pay" at once.
+        Inertia::flash('dispensePay', true);
         $this->buildBill($request->user(), $dispensaryCase->visit, $builder);
 
         return $request->user()->can('billing.view.branch') ? to_route('billing.show', $dispensaryCase->visit) : to_route('registration.index');

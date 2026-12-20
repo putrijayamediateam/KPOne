@@ -148,6 +148,22 @@ export type BillingPage = {
     payLaterCollectionsUrl?: string | null;
     familyBillUrl?: string | null;
     /** The branch's Awaiting billing list (read only); null when the viewer may not see that board. */
+    /** Clinic operation (20 Dec 2026): the patient panel of the "Dispense and pay" pop-up; null without a dispensing case. */
+    payFacts?: {
+        ageYears: number | null;
+        sex: string | null;
+        coverage: string;
+        queueNumber: string | null;
+        identity: string | null;
+        phone: string | null;
+        memberReference: string | null;
+        visitReason: string | null;
+        diagnosis: string | null;
+        doctorNote: string | null;
+        allergies: string[];
+        allergyStatus: string;
+        doctor: string | null;
+    } | null;
     waitingToPay?: {
         total: number;
         rows: Array<{

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Clinical\Dispensary\Services\DispensaryDirectoryService;
 use App\Domain\Organisation\BusinessDetails\BranchLetterheadService;
 use App\Domain\Organisation\BusinessDetails\BusinessDetailAsset;
 use App\Domain\Visit\Billing\Models\Invoice;
@@ -10,6 +11,7 @@ use App\Domain\Visit\Billing\Models\Payment;
 use App\Domain\Visit\Billing\Services\BillingBuilderService;
 use App\Domain\Visit\Billing\Services\BillingDirectoryService;
 use App\Domain\Visit\Billing\Services\CompleteVisitationService;
+use App\Domain\Visit\Billing\Services\DispensingPanelShare;
 use App\Domain\Visit\Billing\Services\FamilyBillExclusionService;
 use App\Domain\Visit\Billing\Services\FamilyBillPaymentService;
 use App\Domain\Visit\Billing\Services\FamilyBillService;
@@ -22,6 +24,7 @@ use App\Domain\Visit\Billing\Services\ReceiptCorrectionService;
 use App\Domain\Visit\Billing\Services\RefundService;
 use App\Domain\Visit\Billing\Services\ResponsibilityService;
 use App\Domain\Visit\Models\Visit;
+use App\Domain\Visit\Services\VisitDirectoryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,7 +40,8 @@ class BillingController extends Controller
     {
         return Inertia::render('Billing/Show', ['billing' => $directory->detail($request->user(), $visit) + [
             'waitingToPay' => $directory->waitingToPay($request->user(), $visit),
-        ]]);
+            'payFacts' => app(DispensaryDirectoryService::class)->billingFacts($request->user(), $visit),
+        ], 'board' => Inertia::defer(fn () => app(VisitDirectoryService::class)->backdropBoard($request->user())), ]);
     }
 
     public function outstanding(Request $request, Visit $visit, string $group, OutstandingBillService $service): JsonResponse
@@ -88,9 +92,10 @@ class BillingController extends Controller
         return to_route('billing.show', $visit);
     }
 
-    public function finalize(Request $request, Visit $visit, Invoice $invoice, BillingBuilderService $service): RedirectResponse
+    public function finalize(Request $request, Visit $visit, Invoice $invoice, BillingBuilderService $service, DispensingPanelShare $panelShare): RedirectResponse
     {
         $this->stayOnBilling($visit, fn () => $service->finalize($request->user(), $visit, $invoice, $request->only(['expected_branch_id', 'lock_version'])));
+        $panelShare->proposeAfterFinalize($request->user(), $visit, $invoice);
 
         return to_route('billing.show', $visit);
     }

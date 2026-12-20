@@ -39,11 +39,22 @@ final class DispensarySettingsService
         return (bool) BranchDispensarySetting::query()->where('branch_id', $branch->id)->sharedLock()->value('doctor_check_required');
     }
 
+    /** Clinic operation (owner, 20 Dec 2026): the CA must record the patient's allergy answer before Complete. Read under a shared lock. */
+    public function lockedAllergyQuestionRequired(Branch $branch): bool
+    {
+        return (bool) BranchDispensarySetting::query()->where('branch_id', $branch->id)->sharedLock()->value('allergy_question_required');
+    }
+
+    public function allergyQuestionRequired(Branch $branch): bool
+    {
+        return (bool) BranchDispensarySetting::query()->where('branch_id', $branch->id)->value('allergy_question_required');
+    }
+
     /**
      * CL3 adds lastChanged, read only: who last turned the switch and when (branch time), from the setting row itself.
      * Null until someone has changed it (the starting "off" row has no person).
      *
-     * @return array{doctorCheckRequired: bool, lockVersion: int, lastChanged: array{by: ?string, at: string}|null}
+     * @return array{doctorCheckRequired: bool, allergyQuestionRequired: bool, lockVersion: int, lastChanged: array{by: ?string, at: string}|null}
      */
     public function current(Branch $branch): array
     {
@@ -56,7 +67,7 @@ final class DispensarySettingsService
             ];
         }
 
-        return ['doctorCheckRequired' => (bool) $row?->doctor_check_required, 'lockVersion' => $row ? $row->lock_version : 1, 'lastChanged' => $changed];
+        return ['doctorCheckRequired' => (bool) $row?->doctor_check_required, 'allergyQuestionRequired' => (bool) $row?->allergy_question_required, 'lockVersion' => $row ? $row->lock_version : 1, 'lastChanged' => $changed];
     }
 
     /** @param array<string, mixed> $input */
@@ -64,7 +75,9 @@ final class DispensarySettingsService
     {
         $data = Validator::make($input, [
             'expected_branch_id' => ['required', 'integer'],
-            'doctor_check_required' => ['required', 'boolean'],
+            // One switch per save: the doctor's check (DSP-23) or the allergy question (20 Dec 2026).
+            'doctor_check_required' => ['required_without:allergy_question_required', 'prohibits:allergy_question_required', 'boolean'],
+            'allergy_question_required' => ['required_without:doctor_check_required', 'boolean'],
             'lock_version' => ['required', 'integer', 'min:1'],
             'retry_key' => ['required', 'uuid'],
         ])->validate();
@@ -74,9 +87,10 @@ final class DispensarySettingsService
         if ((int) $data['expected_branch_id'] !== $branch->id) {
             throw ValidationException::withMessages(['expected_branch_id' => 'The active branch changed. Review and retry.']);
         }
-        $on = (bool) $data['doctor_check_required'];
+        $field = array_key_exists('allergy_question_required', $data) ? 'allergy_question_required' : 'doctor_check_required';
+        $on = (bool) $data[$field];
 
-        return DB::transaction(function () use ($actor, $branch, $data, $on): BranchDispensarySetting {
+        return DB::transaction(function () use ($actor, $branch, $data, $on, $field): BranchDispensarySetting {
             $locked = User::query()->whereKey($actor->id)->where('organisation_id', $branch->organisation_id)->lockForUpdate()->firstOrFail();
             $locked->load(['roles.permissions', 'permissions']);
             if (! $locked->is_active || ! $locked->can(self::PERMISSION) || (! $locked->hasRole('director') && ! $this->branches->hasEffectiveAssignment($locked, $branch))) {
@@ -85,24 +99,24 @@ final class DispensarySettingsService
 
             DB::table('branch_dispensary_settings')->insertOrIgnore([
                 'organisation_id' => $branch->organisation_id, 'branch_id' => $branch->id,
-                'doctor_check_required' => false, 'lock_version' => 1, 'created_at' => now(), 'updated_at' => now(),
+                'doctor_check_required' => false, 'allergy_question_required' => false, 'lock_version' => 1, 'created_at' => now(), 'updated_at' => now(),
             ]);
             $row = BranchDispensarySetting::query()->where('branch_id', $branch->id)->lockForUpdate()->firstOrFail();
-            if ($row->last_retry_key === $data['retry_key'] && $row->updated_by_user_id === $locked->id && $row->doctor_check_required === $on) {
+            if ($row->last_retry_key === $data['retry_key'] && $row->updated_by_user_id === $locked->id && $row->{$field} === $on) {
                 return $row;
             }
             if ($row->lock_version !== (int) $data['lock_version']) {
-                throw ValidationException::withMessages(['doctor_check_required' => 'These settings changed. Reload and review the latest state.']);
+                throw ValidationException::withMessages([$field => 'These settings changed. Reload and review the latest state.']);
             }
-            if ($row->doctor_check_required === $on) {
+            if ($row->{$field} === $on) {
                 return $row;
             }
 
             $row->forceFill([
-                'doctor_check_required' => $on, 'lock_version' => $row->lock_version + 1,
+                $field => $on, 'lock_version' => $row->lock_version + 1,
                 'updated_by_user_id' => $locked->id, 'last_retry_key' => $data['retry_key'],
             ])->save();
-            if ($this->audit->record('dispensary.settings_changed', $row, ['doctor_check_required' => $on, 'record_version' => $row->lock_version], $locked, $branch) === null) {
+            if ($this->audit->record('dispensary.settings_changed', $row, [$field => $on, 'record_version' => $row->lock_version], $locked, $branch) === null) {
                 abort(503);
             }
 

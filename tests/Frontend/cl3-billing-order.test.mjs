@@ -24,14 +24,17 @@ test('visit Billing at 390: the blue card first, then the invoice lines, then th
     assert.match(visit, /gap-3 max-lg:order-3/);
 });
 
-test('Cash or Non-cash is chosen first; a non-cash type is a tinted pill and keeps the method handler', () => {
-    assert.match(visit, /@click="choosePayKind\(kind\.value\)"/);
+// Clinic operation (owner, 20 Dec 2026): the chosen tile is light blue with a blue border and keeps the method handler.
+test('a payment tile is light blue with a blue border when chosen and keeps the method handler', () => {
+    assert.match(visit, /@click="chooseMethod\(method\)"/);
     assert.match(
         visit,
-        /data-testid="billing-pay-kind"\s*>\s*<SlidingPill \/>/,
+        /'border-primary bg-primary\/10 font-semibold text-primary'/,
     );
-    assert.match(visit, /'bg-primary font-semibold text-primary-foreground'/);
-    assert.match(visit, /@click="form\.method = method\.code"/);
+    assert.match(
+        read('resources/js/components/billing/BillingWorkspace.vue'),
+        /const chooseMethod = [^{]*\{\s*form\.method = method\.code;/,
+    );
 });
 
 // Page 37 (layout C, owner 2026-12-08): the blue summary card comes first in the source, so it leads at 390 too;

@@ -85,7 +85,7 @@ class TriageScreensTest extends TriageTestCase
         [$ca, $visit] = $this->waitingFixture();
         $this->selectBranch($ca);
         $this->post(route('visits.triage.store', $visit), $this->triageInput($visit, ['temperature_celsius' => '40.00', 'chosen_zone' => 'red']))
-            ->assertRedirect(route('registration.index', ['tab' => 'triage']));
+            ->assertRedirect(route('registration.index'));
         $this->assertSame('red', VisitTriageAssessment::query()->sole()->chosen_zone);
 
         $response = $this->from(route('registration.index'))->post(route('visits.triage.store', $visit), $this->triageInput($visit, ['temperature_celsius' => '39.80', 'chosen_zone' => 'green', 'override_reason_code' => 'device_error_confirmed']));

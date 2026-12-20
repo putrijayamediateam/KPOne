@@ -10,20 +10,21 @@ const safety = readFileSync(
     'resources/js/pages/Clinical/Partials/AllergyProblemPanel.vue',
     'utf8',
 );
-// Page review 20 (owner, 8 Dec 2026, layout C): two panes; the work area is pill tabs with a finish bar.
-test('Consultation uses two panes: the patient, then the work area (note, treatment plan, documents, history) as tabs', () => {
-    assert.ok(show.includes('lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]'));
-    assert.ok(show.includes('xl:grid-cols-[300px_minmax(0,1fr)]'));
+// Consultation like the prototype (owner, 20 Dec 2026): the hero card, then two columns; no tabs.
+test('Consultation like the prototype (20 Dec 2026): the hero card on top, then two columns (note | treatment plan, documents, history)', () => {
+    assert.ok(show.includes('data-testid="consultation-hero"'));
+    assert.ok(show.includes('lg:grid-cols-2'));
     assert.doesNotMatch(show, /workspaceTab/);
     assert.doesNotMatch(show, /data-testid="consultation-right"/);
     const record = show.indexOf('data-testid="consultation-record-column"');
-    const work = show.indexOf('data-testid="consultation-work-card"');
+    const work = show.indexOf('data-testid="consultation-plan-column"');
     assert.ok(work > record);
     assert.ok(show.indexOf('<TreatmentPlanPanel') > work);
     assert.ok(show.indexOf('ref="treatmentPlanPanelRef"') > work);
     assert.ok(show.indexOf('<ClinicalHistoryPanel') > work);
     assert.ok(show.includes('data-testid="consultation-documents"'));
-    assert.ok(show.indexOf('Clinical note') > work);
+    assert.ok(show.indexOf('Clinical note') > record);
+    assert.ok(show.indexOf('Clinical note') < work);
     assert.ok(
         treatment.includes('data-testid="consultation-treatment-actions"'),
     );
@@ -167,13 +168,21 @@ test('Yezza grid aligns patient halves and groups the full record into one card'
         assert.ok(card.includes(label));
     }
 
-    // Demo Consultation (owner, 1 Dec 2026): vitals are their own card in the left column.
+    // Consultation like the prototype (20 Dec 2026): the vitals card (boxes to type in) is in the left column,
+    // opened from "Record vital signs"; Save clinical record is in the hero card.
     assert.ok(
-        show.indexOf('data-testid="consultation-vitals-bar"') <
+        show.indexOf('data-testid="consultation-vitals-bar"') >
             show.indexOf('data-testid="consultation-record-column"'),
     );
 
-    assert.ok(card.includes('Save clinical record'));
+    assert.ok(
+        show
+            .slice(
+                show.indexOf('data-testid="consultation-hero"'),
+                show.indexOf('data-testid="consultation-columns"'),
+            )
+            .includes('Save clinical record'),
+    );
     assert.doesNotMatch(card, />\s*Priority\s*</);
     assert.ok(
         show.includes('title="Structured codes are optional in Phase 2A."'),
@@ -194,7 +203,7 @@ test('Focus mode retains branch/account access and a one-line name while hiding 
     assert.ok(show.includes('aria-label="Open user menu"'));
     assert.ok(
         show.includes(
-            'class="text-xl leading-tight font-semibold break-words"',
+            'class="text-[24px] leading-tight font-semibold break-words text-foreground"',
         ),
     );
     assert.ok(show.includes(':title="clinical.patient.name"'));

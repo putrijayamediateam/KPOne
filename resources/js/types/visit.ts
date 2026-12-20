@@ -61,6 +61,7 @@ export type VisitRow = {
     visitType: VisitType;
     registeredAt: string;
     registeredAtDate: string;
+    carryOver?: boolean;
     visitReasonExcerpt: string | null;
     doctorName: string | null;
     coverageLabel: string;

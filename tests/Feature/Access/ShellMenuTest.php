@@ -33,7 +33,9 @@ class ShellMenuTest extends VisitTestCase
         $this->assertSame('/my-day', $areas[0]['href']);
         $byArea = $this->hrefsByArea($ca);
         $this->assertContains('/registration', $byArea['front_desk']);
-        $this->assertContains('/registration?tab=dispensary', $byArea['consultation']);
+        // Clinic operation build (owner, 19-20 Dec 2026): the Dispensary board is the Registration board's Dispensing tab, so
+        // Consultation keeps only its queue.
+        $this->assertSame(['/queue'], $byArea['consultation']);
         $this->assertContains('/registration?tab=billing', $byArea['billing']);
         $this->assertArrayNotHasKey('hr_admin', $byArea);
         $this->assertNotContains('/hr/payroll', array_merge(...array_values($byArea)));

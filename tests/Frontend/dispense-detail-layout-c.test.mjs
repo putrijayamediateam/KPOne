@@ -22,11 +22,34 @@ test('the CA header has its way back to the Dispensary list again', () => {
     assert.match(show, /<template v-if="dispensary\.backLink" #back>/);
 });
 
-test('the patient sits in the blue card and the cards are soft', () => {
+// Clinic operation (owner, 20 Dec 2026, from the prototype): the patient side is one grey panel: the name, a sub
+// line, the allergy line, then each fact as a small label over its value.
+test('the patient sits in one grey panel and the cards are soft', () => {
     assert.match(
         show,
-        /dark:bg-\[linear-gradient\(160deg,rgba\(0,122,255,0\.30\)[^"]*"\s*aria-label="Patient"/,
+        /rounded-2xl bg-muted\/70 p-4[^"]*"\s*data-testid="dispensary-left"/,
     );
+    assert.match(
+        show,
+        /aria-label="Patient"\s*data-testid="dispensary-patient"/,
+    );
+
+    for (const label of [
+        'Queue number',
+        'Coverage',
+        'Identity',
+        'Phone',
+        'Diagnosis',
+        'Visit reason',
+        "Doctor's note",
+    ]) {
+        assert.ok(
+            show.includes(`label: '${label}'`) ||
+                show.includes(`label: "${label}"`),
+            label,
+        );
+    }
+
     assert.doesNotMatch(show, /rounded-xl border bg-card shadow-card/);
     assert.doesNotMatch(show, /border-2 border-foreground/);
 });
@@ -50,26 +73,45 @@ test('the medicines are numbered and each add form opens only on demand', () => 
     assert.match(show, /addingMedicine\.value = true;/);
 });
 
-test('one finish card holds the call, Return to Doctor and the main action', () => {
+// Clinic operation (owner's design B, 20 Dec 2026): Return to Doctor moves up beside the [Scan | Medicine | Service]
+// group; the finish card keeps the call, the [Save all lines | View labels | Print labels] group and the main action.
+// Clinic operation (owner, 20 Dec 2026, from the prototype): the call bar with Start Dispensing sits at the top of the
+// lists; the finish card keeps the lines and labels group and the main action.
+test('the call bar opens the lists; the finish card holds the lines and labels group and the main action; Return to Doctor sits by the add group', () => {
+    assert.match(
+        show,
+        /data-testid="dispensary-main"[\s\S]*?data-testid="dispensary-actions"[\s\S]*?data-testid="dispensary-start"[\s\S]*?data-testid="dispensary-add-group"/,
+    );
     const finish = show.slice(show.indexOf('data-testid="dispensary-finish"'));
     assert.match(
         finish.slice(0, finish.indexOf('data-testid="dispensary-verify"')),
-        /data-testid="dispensary-actions"[\s\S]*?Return to\s+Doctor[\s\S]*?data-testid="dispensary-primary"/,
+        /data-testid="dispensary-line-tools"[\s\S]*?data-testid="dispensary-primary"/,
+    );
+    assert.match(
+        show,
+        /data-testid="dispensary-add-group"[\s\S]*?Return to\s+Doctor/,
     );
 });
 
 // Page review 27, inside B (owner, 8 Dec 2026): the doctor's order, an arrow, then what is given, amber when it differs.
-test('each medicine shows ordered → given, amber when it differs from the order', () => {
-    assert.match(show, /sm:grid-cols-\[minmax\(0,1fr\)_auto_minmax\(0,1fr\)\]/);
-    assert.match(show, /<ArrowRight[\s\S]*?aria-hidden="true"/);
+// Clinic operation (owner, 20 Dec 2026, from the prototype): one compact row (medicine and directions, what is
+// given and the batch, the label), then "Doctor ordered: … · You give: …", amber when it differs.
+test('each medicine is one compact row, then the order beside what is given, amber when it differs', () => {
     assert.match(
         show,
-        /differsFromOrder\(item\)\s*\?\s*'bg-warning-wash text-warning-strong/,
+        /sm:grid-cols-\[minmax\(0,1fr\)_minmax\(0,200px\)_auto\]/,
     );
+    assert.match(show, /data-testid="line-label-status"/);
+    assert.match(show, /'Label printed'[\s\S]*?'Label not printed'/);
+    assert.match(
+        show,
+        /Doctor ordered:\s*\{\{ displayQuantity\(item\.quantityOrdered\) \}\}/,
+    );
+    assert.match(show, /differsFromOrder\(item\)\s*\?\s*'text-warning-strong'/);
     assert.match(show, /· differs from the order/);
     // A line the CA added was never ordered, so it always differs.
     assert.match(show, /item\.source !== 'doctor' \|\|/);
-    // Save is the filled button at the end of the row; the unsaved mark sits at the top of the card.
+    // Save is the filled button at the end of the row; the unsaved mark sits at the top right of the row.
     assert.match(
         show,
         /class="order-last sm:ml-auto"[\s\S]*?data-action="save-line"/,

@@ -3,12 +3,14 @@ import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { Ban, ListOrdered } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import BackLink from '@/components/BackLink.vue';
+import BoardDialogFrame from '@/components/board/BoardDialogFrame.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { StatusBadge } from '@/components/ui/status';
 import { formatDate, formatDateTime } from '@/lib/presentation';
 import { queuePresentationLabel } from '@/lib/r1c2-presentation';
+import type RegistrationBoardPage from '@/pages/Registration/Index.vue';
 import type { BranchContext, VisitDetail } from '@/types';
 
 defineOptions({
@@ -21,6 +23,8 @@ const props = defineProps<{
     attendanceCopies: { id: number; number: string }[];
     /** Page review (7 Dec 2026): drawn blurred and inert behind Edit visit, without its own page title. */
     backdrop?: boolean;
+    /** The Registration board behind the pop-up (deferred). */
+    board?: InstanceType<typeof RegistrationBoardPage>['$props'] | null;
 }>();
 
 // CL3 follow-up (Daniel): the same labels as the patient form, never the raw stored value.
@@ -309,6 +313,12 @@ const dispensaryStatusLabel: Record<string, string> = {
 
 <template>
     <Head v-if="!backdrop" :title="visit.visitNumber" />
+    <BoardDialogFrame
+        v-if="!backdrop"
+        :board="board"
+        close-href="/registration"
+        width="980px"
+    />
     <main class="flex w-full flex-1 flex-col gap-4 p-4 md:p-6">
         <!-- Clean Look port (demo VisitDetails): title row, a blue visit banner, then the cards. -->
         <div class="flex flex-wrap items-center gap-3">
@@ -592,7 +602,8 @@ const dispensaryStatusLabel: Record<string, string> = {
                                 {{ visit.queue.queueNumber }}
                             </div>
                             <div class="text-xs text-muted-foreground">
-                                {{ formatDate(visit.queue.operationalDate) }} ·
+                                {{ formatDate(visit.queue.operationalDate) }}
+                                ·
                                 <StatusBadge
                                     :status="visit.queue.status"
                                     :label="

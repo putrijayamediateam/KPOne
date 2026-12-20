@@ -89,14 +89,9 @@ test('DARK-1 S1-007: confirmed and unconfirmed OTC allergy states have dark surf
     const panel = nodes.find(
         (node) => attribute(node, 'data-testid') === 'otc-allergy',
     );
-    includes(
-        classes(panel, { otcAllergyConfirmed: true }),
-        'border-success/25 bg-success-wash',
-    );
-    includes(
-        classes(panel, { otcAllergyConfirmed: false }),
-        'border-warning/25 bg-warning-wash',
-    );
+    // Clinic operation (owner, 20 Dec 2026, from the prototype): the question is a plain bordered row; the answer
+    // shows on the pressed half of the switch (green or red tokens, both themes).
+    includes(classes(panel), 'rounded-xl border border-border');
     const recorded = elements(panel).find(
         (node) =>
             node.tag === 'span' &&

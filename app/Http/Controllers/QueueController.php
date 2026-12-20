@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Access\BranchAccessService;
+use App\Domain\Clinical\Services\ClinicalEncounterService;
 use App\Domain\Queue\Display\DoctorRoomService;
 use App\Domain\Queue\Display\RoomCallService;
 use App\Domain\Queue\Models\BranchRoom;
@@ -23,6 +24,7 @@ use App\Domain\Visit\Models\Visit;
 use App\Http\Requests\CallQueueEntryRequest;
 use App\Http\Requests\SearchQueueEntriesRequest;
 use App\Http\Requests\SendToWaitingRequest;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -228,6 +230,24 @@ class QueueController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => $room
             ? __('Called :number to :room.', ['number' => QueueNumberFormat::format($entry->queue_number), 'room' => $room])
             : __('Called :number to the counter.', ['number' => QueueNumberFormat::format($entry->queue_number)])]);
+
+        // Clinic operation build (owner, 20 Dec 2026): the doctor who called their own next patient goes straight to the
+        // consultation page, as in the prototype; anyone calling for another doctor stays on the board.
+        // The consultation is started through the same domain service as "Open consultation", with the fresh lock versions.
+        $visit = Visit::query()->whereKey($entry->visit_id)->first();
+        if ($visit && (int) $visit->assigned_doctor_user_id === (int) $request->user()->id) {
+            try {
+                app(ClinicalEncounterService::class)->start($request->user(), $visit, [
+                    'expected_branch_id' => $visit->branch_id,
+                    'visit_lock_version' => $visit->lock_version,
+                    'queue_lock_version' => $entry->fresh()?->lock_version,
+                ]);
+
+                return to_route('encounters.show', $visit);
+            } catch (ValidationException|AuthorizationException) {
+                // Could not start (for example another open consultation): the call stands and the board explains it.
+            }
+        }
 
         return to_route('queue.index');
     }

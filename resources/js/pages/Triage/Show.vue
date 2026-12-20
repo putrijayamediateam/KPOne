@@ -3,6 +3,7 @@ import { Head, useForm, usePage } from '@inertiajs/vue3';
 import { Check, TriangleAlert } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import BackLink from '@/components/BackLink.vue';
+import BoardDialogFrame from '@/components/board/BoardDialogFrame.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
@@ -19,6 +20,7 @@ import {
     zoneToConfirm,
 } from '@/lib/triage-zone';
 import type { AgeBand, TriageLimit, TriageZone } from '@/lib/triage-zone';
+import type RegistrationBoardPage from '@/pages/Registration/Index.vue';
 
 // TRI-1b: the Classic triage form. The server decides every save; this page shows the CA the zone the approved
 // guideline suggests as the readings are typed, and why a lower zone may not be possible yet (owner rule 1).
@@ -84,6 +86,8 @@ const props = defineProps<{
         memberReference: string | null;
         reason: string | null;
     } | null;
+    /** Clinic operation build (20 Dec 2026): the Registration board behind the pop-up (deferred). */
+    board?: InstanceType<typeof RegistrationBoardPage>['$props'] | null;
 }>();
 
 // max and places only shape typing on this page (owner, 7 Dec 2026): a reading cannot run to thousands, and the cursor
@@ -455,6 +459,11 @@ const submit = () => {
 
 <template>
     <Head title="Triage" />
+    <BoardDialogFrame
+        :board="board"
+        close-href="/registration"
+        width="1080px"
+    />
     <main
         class="flex w-full flex-1 flex-col gap-4 px-4 pt-5 pb-10 sm:px-6 lg:px-8 lg:pt-6"
     >
@@ -463,7 +472,7 @@ const submit = () => {
             :description="`Triage · ${visit.queueNumber ? `${visit.queueNumber} · ` : ''}${visit.patientNumber}${ageSex ? ` · ${ageSex}` : ''}${branchName ? ` · ${branchName}` : ''}`"
         >
             <template #back>
-                <BackLink href="/registration?tab=triage" label="Triage" />
+                <BackLink href="/registration" label="Registration board" />
             </template>
             <!-- Round 2 B (owner, 9 Dec 2026): the suggested zone, the zone to save and Save triage in the dark island. -->
             <template v-if="!readOnly" #actions>

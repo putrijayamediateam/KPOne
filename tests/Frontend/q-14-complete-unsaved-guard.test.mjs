@@ -22,12 +22,12 @@ const between = (source, from, to) =>
         source.indexOf(to, source.indexOf(from)),
     );
 
-test('the panel has no Complete button of its own (page review 20: one button, in the finish bar) and no local way to open the dialog', () => {
+test('the panel has no Complete button of its own (one button, in the hero card since 20 Dec 2026) and no local way to open the dialog', () => {
     assert.match(panel, /defineEmits<\{ 'request-complete': \[\] \}>\(\)/);
     // The confirm dialog keeps its own "Complete Consultation" button; only the opener left the panel.
     assert.doesNotMatch(panel, /emit\('request-complete'\)/);
     assert.match(
-        show.slice(show.indexOf('data-testid="consultation-finish-bar"')),
+        show.slice(show.indexOf('data-testid="consultation-hero"')),
         /data-testid="header-complete-consultation"\s*@click="requestComplete"/,
     );
     assert.ok(!/@click="sendOpen = true"/.test(panel));

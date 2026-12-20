@@ -13,6 +13,8 @@ use LogicException;
 /**
  * @property string|null $quantity_dispensed Exact decimal:3 cast; never floating-point quantity.
  * @property int|null $pack_conversion_id DSP-24: the exact STK-52 conversion version used when dispensed in packs.
+ * @property string|null $payer Clinic operation (20 Dec 2026): staff's choice of who pays on a Panel visit; null keeps KPJaya's answer.
+ * @property string|null $payer_reason Why staff changed who pays.
  * @property int|null $packs_dispensed DSP-24: whole packs (bottles); quantity_dispensed stays the base unit (ml).
  */
 #[Guarded(['*'])]

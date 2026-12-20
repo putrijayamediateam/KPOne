@@ -48,7 +48,13 @@ test('DSP-26: the case page removes the actions card and CA instructions for a v
     assert.match(
         show,
         // Page review 27 (owner, 8 Dec 2026, C): the actions sit in one finish card, still never shown to a viewer.
-        /<section v-if="\s*!dispensary\.viewOnly &&[\s\S]*?data-testid="dispensary-finish" > <div v-if="!dispensary\.viewOnly" class="flex flex-col gap-2" data-testid="dispensary-actions"/,
+        // Clinic operation (owner, 19 Dec 2026): the finish card is one row under the medicines.
+        // Clinic operation (owner, 20 Dec 2026, from the prototype): the call bar moved to the top, still never shown to a viewer.
+        /<section v-if="\s*!dispensary\.viewOnly &&[\s\S]*?data-testid="dispensary-finish"/,
+    );
+    assert.match(
+        show,
+        /<div v-if="!dispensary\.viewOnly" class="flex min-w-0 flex-wrap items-center gap-2 rounded-xl bg-muted\/60 p-3 text-sm" data-testid="dispensary-actions"/,
     );
     assert.match(
         show,

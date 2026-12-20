@@ -1367,7 +1367,7 @@ const footerSummary = computed(() =>
                                     <span
                                         id="doctor-override-label"
                                         class="text-sm font-medium"
-                                        >Why not Auto?</span
+                                        >Reason for choosing a doctor</span
                                     >
                                     <p
                                         v-if="
@@ -1386,7 +1386,7 @@ const footerSummary = computed(() =>
                                         trigger-class="max-lg:min-h-11"
                                         id="doctor-override-reason"
                                         v-model="form.doctor_override_reason"
-                                        label="Why not Auto?"
+                                        label="Reason for choosing a doctor"
                                         :invalid="
                                             !!form.errors.doctor_override_reason
                                         "

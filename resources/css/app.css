@@ -649,3 +649,28 @@ main:focus,
         animation: none !important;
     }
 }
+
+/* Clinic operation build (owner, 20 Dec 2026): a work page opened over its board (BoardDialogFrame). The page's own <main>
+   becomes the pop-up: centred, rounded, above the dimmed and blurred board. */
+#main-content[data-board-dialog] {
+    position: relative;
+}
+#main-content[data-board-dialog] > main {
+    position: relative;
+    z-index: 30;
+    flex: none;
+    width: min(var(--board-dialog-width, 1080px), calc(100% - 32px));
+    margin: 24px auto;
+    border-radius: 22px;
+    background-color: var(--background);
+    box-shadow:
+        0 24px 64px rgb(0 0 0 / 0.18),
+        0 2px 8px rgb(0 0 0 / 0.06);
+}
+@media (width < 640px) {
+    #main-content[data-board-dialog] > main {
+        width: 100%;
+        margin: 0;
+        border-radius: 0;
+    }
+}
