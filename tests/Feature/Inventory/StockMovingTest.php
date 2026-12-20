@@ -10,6 +10,7 @@ use App\Domain\Organisation\Models\Branch;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Tests\Feature\Visit\VisitTestCase;
 use Tests\Support\GovernedStockFixture;
 use Tests\Support\OtcDispensaryFixtures;
@@ -35,7 +36,11 @@ final class StockMovingTest extends VisitTestCase
     /** @return array<string, mixed> */
     private function health(User $actor, array $query = []): array
     {
-        return $this->actingAs($actor)->get(route('inventory.stock-health', $query))->assertOk()->viewData('page')['props']['health'];
+        // Owner, 21 Dec 2026 (card A): the page now shows the prototype's Slow moving list; these rules are read from the
+        // service, which the stock health CSV still uses with every filter.
+        $this->actingAs($actor);
+
+        return app(StockHealthService::class)->page($actor, $query);
     }
 
     /** @return array<string, string|null> sku code => movement label on the page */
@@ -102,7 +107,7 @@ final class StockMovingTest extends VisitTestCase
         $this->assertSame([$a['sku']->sku_code], array_keys($this->labels($viewer, ['move' => 'fast'])));
         $this->assertEqualsCanonicalizing([$c['sku']->sku_code, $idle['sku']->sku_code], array_keys($this->labels($viewer, ['move' => 'slow'])));
         $this->assertSame('fast', $this->health($viewer, ['move' => 'fast'])['filters']['move']);
-        $this->actingAs($viewer)->get(route('inventory.stock-health', ['move' => 'bogus']))->assertSessionHasErrors('move');
+        $this->assertThrows(fn () => $this->health($viewer, ['move' => 'bogus']), ValidationException::class, 'move');
 
         // No cost or value is sent with a row.
         $row = collect($this->health($viewer)['rows'])->firstWhere('skuCode', $a['sku']->sku_code);

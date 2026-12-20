@@ -42,6 +42,10 @@ test('Classic Inventory home keeps its 13 task links in order', () => {
                 '/inventory/dashboard',
                 // Menu 8 (15 Dec 2026): the Setup menu.
                 '/inventory/setup',
+                // Owner, 21 Dec 2026 (card A): the prototype's report pills.
+                '/inventory/service-performance',
+                '/inventory/expiry-risk',
+                '/inventory/journal-summary',
             ].includes(href),
     );
     // UI parity (owner, 18 Dec 2026): Treatment usage and Recalls left the tab row (Stock adjustment and Holds & recalls reach them).

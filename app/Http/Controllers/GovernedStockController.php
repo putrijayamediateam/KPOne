@@ -6,6 +6,7 @@ use App\Domain\Access\BranchAccessService;
 use App\Domain\Organisation\Inventory\Services\CycleCountService;
 use App\Domain\Organisation\Inventory\Services\GovernedStockService;
 use App\Domain\Organisation\Inventory\Services\InventoryReportExportService;
+use App\Domain\Organisation\Inventory\Services\InventoryReportPeriod;
 use App\Domain\Organisation\Inventory\Services\StockControlSummaryService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,7 +30,15 @@ final class GovernedStockController extends Controller
     /** Menu 5 (owner, 15 Dec 2026): the Stock management tab, read only. */
     public function management(Request $request, StockControlSummaryService $summary): Response
     {
-        return Inertia::render('Inventory/StockManagement', ['summary' => $summary->page($request->user())]);
+        // Owner, 21 Dec 2026 (card A): the prototype's period filter, in the active branch's time zone.
+        $zone = (string) (app(BranchAccessService::class)->activeBranch($request->user())?->timezone ?: config('app.timezone'));
+        try {
+            $period = InventoryReportPeriod::from($request->query(), $zone);
+        } catch (ValidationException) {
+            $period = InventoryReportPeriod::from([], $zone);
+        }
+
+        return Inertia::render('Inventory/StockManagement', ['summary' => $summary->page($request->user(), $period), 'period' => $period]);
     }
 
     public function startCycleCount(Request $request, CycleCountService $cycle): RedirectResponse

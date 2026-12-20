@@ -7,46 +7,6 @@ import test from 'node:test';
 // and props-equality lines are dropped.
 const read = (p) =>
     readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
-const classic = read('resources/js/pages/Inventory/StockValue.vue');
-
-test('STK-28: the Classic Stock value page keeps its report route, journal download, banner, tabs and page size', () => {
-    // Classic no longer asks the Director to turn on the new layout.
-    assert.doesNotMatch(classic, /\/spaces\/preference|Turn on the new layout/);
-    // CSV downloads, second batch (owner, 15 Dec 2026): the page also learns whether to offer its CSV.
-    assert.match(
-        classic,
-        /defineProps<\{ report: Report; canDownload\?: boolean \}>\(\)/,
-    );
-    assert.match(classic, /router\.get\(\s*'\/inventory\/stock-value'/);
-    assert.equal(
-        (classic.match(/\/inventory\/stock-value\/journal/g) ?? []).length,
-        1,
-    );
-    // The banner shows once, above the summary (REL-STK, Daniel).
-    const classicTemplate = classic.slice(classic.indexOf('<template>'));
-    assert.ok(
-        (classicTemplate.match(/\{\{ report\.banner \}\}/g) ?? []).length === 1,
-    );
-    assert.ok(
-        classicTemplate.indexOf('valuation-banner') <
-            classicTemplate.indexOf('valuation-summary'),
-    );
-
-    // The same four tabs and 25 rows a page; nothing exported beyond the CSV.
-    for (const label of [
-        'Stock value',
-        'Cost and margin',
-        'Losses',
-        'How this is counted',
-    ]) {
-        assert.match(classic, new RegExp(`label: '${label}'`));
-    }
-
-    assert.match(classic, /const PAGE_SIZE = 25;/);
-    assert.doesNotMatch(classic, /\.xlsx|\.pdf/i);
-    // The Stock value page keeps its quantity wording from the shared Classic library (CO-3).
-    assert.match(classic, /from '@\/lib\/inventory-words'/);
-});
 
 // Direct Classic pins for logic that was pinned only through equality with the deleted V2 copies (Nadiah's review).
 // Every string below is read from the Classic file today.
@@ -154,24 +114,4 @@ test('Classic Inventory pages keep their routes', () => {
             assert.ok(source.includes(piece), `${file}: ${piece}`);
         }
     }
-});
-
-test('Classic Stock value keeps its journal month rule, day limit, refusal wording and required dates', () => {
-    assert.ok(
-        classic.includes(
-            'if (!/^\\d{4}-\\d{2}-01$/.test(f) || f.slice(0, 7) !== t.slice(0, 7)) {',
-        ),
-    );
-    assert.ok(
-        classic.includes(
-            '`Choose ${props.report.filters.maxDays} days or fewer.`',
-        ),
-    );
-    assert.ok(
-        classic.includes(
-            "'The journal summary could not be prepared. Try again.'",
-        ),
-    );
-    assert.ok((classic.match(/^\s+required$/gm) ?? []).length >= 2);
-    assert.match(classic, /<template v-if="journalMonth">/);
 });

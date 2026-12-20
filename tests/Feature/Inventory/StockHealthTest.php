@@ -8,11 +8,13 @@ use App\Domain\Organisation\Inventory\Models\InventoryLocation;
 use App\Domain\Organisation\Inventory\Services\GovernedStockService;
 use App\Domain\Organisation\Inventory\Services\InventoryBatchHoldService;
 use App\Domain\Organisation\Inventory\Services\InventoryMovementService;
+use App\Domain\Organisation\Inventory\Services\StockHealthService;
 use App\Domain\Organisation\Inventory\Services\TreatmentUsageService;
 use App\Domain\Organisation\Models\Branch;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Tests\Feature\Visit\VisitTestCase;
 use Tests\Support\GovernedStockFixture;
 
@@ -37,7 +39,11 @@ final class StockHealthTest extends VisitTestCase
     /** @return array<string, mixed> */
     private function page(User $actor, array $query = []): array
     {
-        return $this->actingAs($actor)->get(route('inventory.stock-health', $query))->assertOk()->viewData('page')['props']['health'];
+        // Owner, 21 Dec 2026 (card A): the page now shows the prototype's Slow moving list; these rules are read from the
+        // service, which the stock health CSV still uses with every filter.
+        $this->actingAs($actor);
+
+        return app(StockHealthService::class)->page($actor, $query);
     }
 
     /** @param array<string, mixed> $f */
@@ -123,7 +129,7 @@ final class StockHealthTest extends VisitTestCase
         // STK-63 (owner, 11 Dec 2026): "too much on hand" always uses the 90-day pace (810 days), whichever period is shown.
         $this->assertSame(['slow' => 1, 'noUse' => 1, 'expiryLoss' => 0], $health['summary']);
         // A period outside the list is refused; search narrows the list.
-        $this->actingAs($ca)->get(route('inventory.stock-health', ['days' => 45]))->assertSessionHasErrors('days');
+        $this->assertThrows(fn () => $this->page($ca, ['days' => 45]), ValidationException::class, 'days');
         $this->assertSame(0, $this->page($ca, ['q' => 'NOTHING-MATCHES'])['total']);
     }
 
@@ -149,7 +155,7 @@ final class StockHealthTest extends VisitTestCase
         $this->assertSame([$unused['sku']->sku_code], array_column($this->page($ca, ['show' => 'no_use'])['rows'], 'skuCode'));
         $this->assertSame(0, $this->page($ca, ['show' => 'expiry_loss'])['total']);
         $this->assertSame([true, false, false], [$slow['rows'][0]['slow'], $slow['rows'][0]['noUse'], $slow['rows'][0]['expiryLoss']]);
-        $this->actingAs($ca)->get(route('inventory.stock-health', ['show' => 'everything']))->assertSessionHasErrors('show');
+        $this->assertThrows(fn () => $this->page($ca, ['show' => 'everything']), ValidationException::class, 'show');
     }
 
     public function test_stk63_too_much_on_hand_is_more_than_90_days_at_the_90_day_pace_in_every_period(): void

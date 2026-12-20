@@ -131,6 +131,7 @@ use App\Http\Controllers\ReorderSuggestionController;
 use App\Http\Controllers\RfqController;
 use App\Http\Controllers\RoomCallController;
 use App\Http\Controllers\SalesTargetController;
+use App\Http\Controllers\ServicePerformanceController;
 use App\Http\Controllers\SkuEditController;
 use App\Http\Controllers\StaffBranchAssignmentController;
 use App\Http\Controllers\StaffController;
@@ -1071,9 +1072,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('inventory/hand-costs', [HandCostController::class, 'store'])->middleware(['permission:inventory.cost.enter.organisation', 'throttle:30,1'])->name('inventory.hand-costs.store');
         Route::post('inventory/hand-costs/{handCost}/decision', [HandCostController::class, 'decide'])->whereUuid('handCost')->middleware(['permission:inventory.cost.check.organisation', 'throttle:30,1'])->name('inventory.hand-costs.decide');
         Route::get('inventory/stock-value/journal', [StockValuationController::class, 'journal'])->middleware(['permission:inventory.valuation.view.organisation', 'sensitive.no-store', 'throttle:10,1'])->name('inventory.stock-value.journal');
+        Route::get('inventory/journal-summary', [StockValuationController::class, 'journalSummary'])->middleware(['permission:inventory.valuation.view.organisation', 'sensitive.no-store', 'throttle:60,1'])->name('inventory.journal-summary');
         Route::get('inventory/stock-value', StockValuationController::class)->middleware(['permission:inventory.valuation.view.organisation', 'sensitive.no-store', 'throttle:60,1'])->name('inventory.stock-value');
         Route::get('inventory/dashboard', InventoryDashboardController::class)->middleware(['permission:inventory.view.branch', 'sensitive.no-store', 'throttle:60,1'])->name('inventory.dashboard');
         Route::get('inventory/medicine-sales', MedicineSalesController::class)->middleware(['permission:inventory.medicine_sales.view.organisation', 'sensitive.no-store', 'throttle:60,1'])->name('inventory.medicine-sales');
+        Route::get('inventory/service-performance', ServicePerformanceController::class)->middleware(['permission:inventory.medicine_sales.view.organisation', 'sensitive.no-store', 'throttle:60,1'])->name('inventory.service-performance');
         Route::get('inventory/payer-mix', MedicineSalesController::class)->middleware(['permission:inventory.medicine_sales.view.organisation', 'sensitive.no-store', 'throttle:60,1'])->name('inventory.payer-mix');
         Route::get('inventory/recalls', [InventoryRecallController::class, 'index'])->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.recalls');
         Route::get('inventory/recalls/batches', [InventoryRecallController::class, 'batches'])->middleware(['permission:inventory.recalls.manage.organisation', 'sensitive.no-store', 'throttle:60,1'])->name('inventory.recalls.batches');
@@ -1107,6 +1110,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('inventory/rfqs/{rfq}/print', [RfqController::class, 'print'])->whereUuid('rfq')->middleware(['permission:inventory.purchase_orders.create.organisation', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.rfqs.print');
         Route::post('inventory/rfqs/{rfq}/{action}', [RfqController::class, 'act'])->whereUuid('rfq')->whereIn('action', ['sent', 'quote', 'choose', 'cancel'])->middleware(['permission:inventory.purchase_orders.create.organisation', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.rfqs.act');
         Route::get('inventory/reorder-suggestions', [ReorderSuggestionController::class, 'index'])->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.reorder-suggestions');
+        Route::get('inventory/expiry-risk', [InventoryStockReviewController::class, 'expiryRisk'])->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.expiry-risk');
         Route::get('inventory/stock-health', [StockHealthController::class, 'index'])->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.stock-health');
         // STK-47 and STK-60: the central store HQ view (read only) and its weekly request day (the one write).
         Route::get('inventory/central-store', [CentralStoreController::class, 'index'])->middleware(['permission:inventory.warehouse.organisation,inventory.references.manage.organisation', 'sensitive.no-store'])->name('inventory.central-store');

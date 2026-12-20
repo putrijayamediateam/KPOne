@@ -5,6 +5,9 @@ namespace App\Http\Controllers;
 use App\Domain\Access\BranchAccessService;
 use App\Domain\Organisation\Inventory\Services\DifferenceReportService;
 use App\Domain\Organisation\Inventory\Services\InventoryStockReviewService;
+use App\Domain\Organisation\Inventory\Services\StockHealthService;
+use App\Domain\Organisation\Inventory\Services\StockUnitQuantity;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -34,6 +37,29 @@ final class InventoryStockReviewController extends Controller
         // STK-45: the Report a difference sheet, for P10 holders only.
         return Inertia::render('Inventory/StockReview', ['review' => $review, 'atRisk' => $service->atRisk($request->user(), $request->query()),
             'differences' => $request->user()->can(DifferenceReportService::PERMISSION) ? ['canReport' => true, 'expectedBranchId' => $review['branchId']] : ['canReport' => false]]);
+    }
+
+    /**
+     * Owner, 21 Dec 2026 (card A, prototype "Expiry risk"): stock expiring within 6 months at the active branch, and
+     * whether it is used up before it expires at the last 90 days' pace. Read only, like the at-risk section above.
+     */
+    public function expiryRisk(Request $request, InventoryStockReviewService $service, StockHealthService $health, BranchAccessService $branches): Response
+    {
+        $atRisk = $service->atRisk($request->user(), $request->only(['at_risk_page']));
+        $branch = $branches->activeBranch($request->user());
+        $zone = (string) ($branch?->timezone ?: config('app.timezone'));
+        $locations = array_values(array_unique(array_map(fn (array $r): int => (int) $r['location_id'], $atRisk['rows'])));
+        $used = $health->used((int) $request->user()->organisation_id, StockHealthService::holdingSince($zone), $locations);
+        $rows = array_map(function (array $r) use ($used): array {
+            $have = StockUnitQuantity::scaled((string) $r['quantity'], true);
+            $usable = intdiv(($used[$r['location_id'].':'.$r['sku_id']] ?? 0) * max(0, (int) $r['daysLeft']), StockHealthService::HOLDING_LOOK_BACK_DAYS);
+
+            return ['sku' => (string) $r['sku_code'], 'item' => (string) $r['item'], 'expiry' => CarbonImmutable::parse((string) $r['expiry'])->format('j M Y'),
+                'quantity' => (string) $r['quantity'], 'unit' => (string) $r['stock_unit'], 'location' => (string) $r['location'],
+                'mayExpire' => $usable >= $have ? null : StockUnitQuantity::format($have - $usable)];
+        }, $atRisk['rows']);
+
+        return Inertia::render('Inventory/ExpiryRisk', ['risk' => ['rows' => $rows, 'page' => $atRisk['page'], 'lastPage' => $atRisk['lastPage'], 'total' => $atRisk['total'], 'scopeLabel' => (string) $branch?->name]]);
     }
 
     public function store(Request $request, string $kind, int $reviewItem, InventoryStockReviewService $service): RedirectResponse

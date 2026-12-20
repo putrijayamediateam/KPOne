@@ -40,7 +40,14 @@ const activeGroup = computed(() =>
     groups.value.find((group) => group.key === place.value?.group),
 );
 // Inventory has main tabs; the other areas have one group, shown as a single row of pills.
-const mainTabs = computed(() => (groups.value.length > 1 ? groups.value : []));
+const isReports = computed(() => place.value?.area === 'reports');
+const mainTabs = computed(() =>
+    groups.value.length > 1 && !isReports.value ? groups.value : [],
+);
+// Owner, 21 Dec 2026 (card A, prototype): Reports | Records is a pill switch, and the reports are a row of round buttons.
+const reportTabs = computed(() =>
+    groups.value.length > 1 && isReports.value ? groups.value : [],
+);
 // Owner, 19 Dec 2026 (card, recommended): Product & service pills are Medicine and Service only, as in the prototype;
 // Package, Masterlist and Prescribing options open from buttons on those pages (ProductServiceLinks).
 const PRODUCT_PILLS = ['medicine', 'service'];
@@ -91,7 +98,52 @@ const groupCount = (key: string): number =>
             >
         </nav>
         <nav
-            v-if="pages.length > 1"
+            v-if="reportTabs.length > 0"
+            aria-label="Inventory reports"
+            class="relative flex w-fit max-w-full min-w-0 flex-nowrap gap-0.5 rounded-full bg-muted p-[3px]"
+            data-testid="inventory-report-tabs"
+        >
+            <SlidingPill remember="inventory-report-tabs" />
+            <Link
+                v-for="group in reportTabs"
+                :key="group.key"
+                :href="group.href"
+                prefetch
+                :aria-current="
+                    group.key === activeGroup?.key ? 'page' : undefined
+                "
+                class="inline-flex min-h-11 shrink-0 items-center rounded-full px-3.5 text-[13px] font-semibold whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
+                :class="
+                    group.key === activeGroup?.key
+                        ? 'bg-card text-foreground shadow-card'
+                        : 'text-muted-foreground hover:text-foreground'
+                "
+                >{{ group.label }}</Link
+            >
+        </nav>
+        <nav
+            v-if="isReports && activeGroup?.key === 'reports'"
+            aria-label="Reports"
+            class="flex flex-wrap gap-1.5"
+            data-testid="inventory-report-pills"
+        >
+            <Link
+                v-for="item in pages"
+                :key="item.key"
+                :href="item.href"
+                prefetch
+                :aria-current="item.key === place.page ? 'page' : undefined"
+                class="inline-flex min-h-11 items-center rounded-full border px-3.5 text-[13px] font-semibold whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                :class="
+                    item.key === place.page
+                        ? 'border-primary bg-primary text-primary-foreground'
+                        : 'border-border bg-card text-foreground hover:bg-muted'
+                "
+                >{{ item.label }}</Link
+            >
+        </nav>
+        <nav
+            v-if="pages.length > 1 && !isReports"
             :aria-label="`${activeGroup?.label ?? ''} pages`"
             class="relative flex w-fit max-w-full min-w-0 [scrollbar-width:none] flex-nowrap gap-0.5 overflow-x-auto overflow-y-hidden rounded-full bg-muted p-[3px]"
             :data-testid="`inventory-hub-${hub}`"

@@ -4,8 +4,10 @@ namespace App\Domain\Organisation\Inventory\Services;
 
 use App\Domain\Access\BranchAccessService;
 use App\Domain\Organisation\Inventory\Models\StockMovement;
+use App\Domain\Organisation\Models\Branch;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -24,7 +26,7 @@ final class StockControlSummaryService
     public function __construct(private BranchAccessService $branches, private InventoryStaffNames $names) {}
 
     /** @return array<string, mixed> */
-    public function page(User $actor): array
+    public function page(User $actor, ?array $period = null): array
     {
         $actor = $actor->fresh()?->load(['roles.permissions', 'permissions']);
         abort_unless($actor && $actor->is_active && $actor->can(GovernedStockService::APPROVE), 403);
@@ -71,6 +73,7 @@ final class StockControlSummaryService
         $out = [StockMovement::TYPE_STOCKTAKE_LOSS, StockMovement::TYPE_ADJUSTMENT_OUT, StockMovement::TYPE_EXPIRY_WRITEOFF, StockMovement::TYPE_STOCK_WRITEOFF];
 
         return [
+            'takes' => $period === null ? [] : $this->takes((int) $actor->organisation_id, collect([$active]), $period['from'], $period['to']),
             'branchId' => $active->id, 'branchName' => $active->name, 'days' => self::DAYS, 'target' => self::TARGET, 'branches' => $rows,
             'history' => $history->map(fn ($row): array => [
                 'id' => (int) $row->id, 'on' => CarbonImmutable::parse($row->created_at)->toIso8601String(), 'kind' => $row->kind, 'reason' => $row->reason,
@@ -79,5 +82,48 @@ final class StockControlSummaryService
                 'proposer' => $name($row->proposer_user_id) ?? 'Staff member', 'approver' => $name($row->actor_user_id) ?? 'Staff member',
             ])->values()->all(),
         ];
+    }
+
+    /**
+     * Owner, 21 Dec 2026 (card A, prototype "Stock take differences"): finished counts grouped as one stock take per
+     * branch and branch-local day, in the period: how many items were counted, how many had a difference and the net
+     * change in stock units (counted minus expected), newest first.
+     *
+     * @param  Collection<int, Branch>  $branches
+     * @return list<array<string, mixed>>
+     */
+    private function takes(int $organisationId, $branches, string $from, string $to): array
+    {
+        $latest = DB::table('inventory_governed_actions')->select('case_id')->selectRaw('MAX(lock_version) as version')->groupBy('case_id');
+        $counted = DB::table('inventory_governed_actions')->whereIn('action', ['counted', 'recounted'])->select('case_id')->selectRaw('MAX(lock_version) as version')->groupBy('case_id');
+        $out = [];
+        foreach ($branches as $branch) {
+            $zone = (string) ($branch->timezone ?: config('app.timezone'));
+            $cases = DB::table('inventory_governed_cases as c')->joinSub($latest, 'latest', 'latest.case_id', '=', 'c.id')
+                ->join('inventory_governed_actions as a', fn ($j) => $j->on('a.case_id', '=', 'c.id')->on('a.lock_version', '=', 'latest.version'))
+                ->leftJoinSub($counted, 'cv', 'cv.case_id', '=', 'c.id')
+                ->leftJoin('inventory_governed_actions as ca', fn ($j) => $j->on('ca.case_id', '=', 'c.id')->on('ca.lock_version', '=', 'cv.version'))
+                ->where('c.organisation_id', $organisationId)->where('c.branch_id', $branch->id)->where('c.kind', 'count')
+                ->whereIn('a.state', ['posted', 'closed_zero'])
+                ->where('a.created_at', '>=', CarbonImmutable::parse($from, $zone)->utc()->toDateTimeString())
+                ->where('a.created_at', '<', CarbonImmutable::parse($to, $zone)->addDay()->utc()->toDateTimeString())
+                ->get(['a.created_at', 'a.state', 'c.expected_quantity', 'ca.quantity as counted']);
+            $days = [];
+            foreach ($cases as $c) {
+                $day = CarbonImmutable::parse((string) $c->created_at, 'UTC')->setTimezone($zone)->toDateString();
+                $d = $days[$day] ?? ['items' => 0, 'diffs' => 0, 'net' => 0];
+                $d['items']++;
+                $d['diffs'] += $c->state === 'posted' ? 1 : 0;
+                $d['net'] += $c->counted === null ? 0 : StockUnitQuantity::scaled((string) $c->counted, true) - StockUnitQuantity::scaled((string) $c->expected_quantity, true);
+                $days[$day] = $d;
+            }
+            foreach ($days as $day => $d) {
+                $out[] = ['ref' => 'ST-'.strtoupper((string) ($branch->code ?? $branch->id)).'-'.str_replace('-', '', $day), 'branch' => (string) $branch->name, 'date' => $day,
+                    'items' => $d['items'], 'diffs' => $d['diffs'], 'net' => StockUnitQuantity::format($d['net'])];
+            }
+        }
+        usort($out, fn (array $a, array $b): int => [$b['date'], $a['branch']] <=> [$a['date'], $b['branch']]);
+
+        return $out;
     }
 }

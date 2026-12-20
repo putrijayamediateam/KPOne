@@ -308,7 +308,7 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
                 key: 'reports',
                 label: 'Reports',
                 pages: [
-                    // Slice 4 (owner, 18 Dec 2026): the prototype's dashboard, for every stock holder.
+                    // Owner, 21 Dec 2026 (card A, "Ikut prototype sebijik"): the prototype's report pills, in its order.
                     {
                         key: 'dashboard',
                         label: 'Dashboard',
@@ -317,37 +317,36 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
                         legacy: ['sales.dashboard'],
                     },
                     {
-                        key: 'value',
-                        label: 'Cost & margin',
-                        href: '/inventory/stock-value',
-                        anyOf: ['inventory.valuation.view.organisation'],
-                        legacy: ['sales.value'],
-                    },
-                    {
                         key: 'sales',
-                        label: 'Medicine sales',
+                        label: 'Product performance',
                         href: '/inventory/medicine-sales',
                         anyOf: ['inventory.medicine_sales.view.organisation'],
                         legacy: ['sales.sales'],
                     },
                     {
-                        key: 'payer',
-                        label: 'Self pay vs panel',
-                        href: '/inventory/payer-mix',
+                        key: 'service',
+                        label: 'Service performance',
+                        href: '/inventory/service-performance',
                         anyOf: ['inventory.medicine_sales.view.organisation'],
-                        legacy: ['sales.payer'],
+                        legacy: ['sales.service'],
+                    },
+                    {
+                        key: 'expiry',
+                        label: 'Expiry risk',
+                        href: '/inventory/expiry-risk',
+                        anyOf: VIEW,
+                        legacy: ['sales.expiry'],
                     },
                     {
                         key: 'health',
-                        label: 'Not moving',
+                        label: 'Slow moving',
                         href: '/inventory/stock-health',
                         anyOf: VIEW,
                         legacy: ['sales.health'],
                     },
-                    // Owner, 19 Dec 2026 (card, recommended): moved here from Counts, to match the prototype.
                     {
                         key: 'management',
-                        label: 'Stock management',
+                        label: 'Stock take differences',
                         href: '/inventory/stock-control',
                         anyOf: ['inventory.variances.approve.branch'],
                         legacy: ['control.management'],
@@ -365,6 +364,27 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
                         href: '/inventory/receiving-log',
                         anyOf: VIEW,
                         legacy: ['receiving.log'],
+                    },
+                    {
+                        key: 'payer',
+                        label: 'Self-pay and Panel split',
+                        href: '/inventory/payer-mix',
+                        anyOf: ['inventory.medicine_sales.view.organisation'],
+                        legacy: ['sales.payer'],
+                    },
+                    {
+                        key: 'value',
+                        label: 'Stock value at cost',
+                        href: '/inventory/stock-value',
+                        anyOf: ['inventory.valuation.view.organisation'],
+                        legacy: ['sales.value'],
+                    },
+                    {
+                        key: 'journal',
+                        label: 'Monthly journal summary',
+                        href: '/inventory/journal-summary',
+                        anyOf: ['inventory.valuation.view.organisation'],
+                        legacy: ['sales.journal'],
                     },
                 ],
             },

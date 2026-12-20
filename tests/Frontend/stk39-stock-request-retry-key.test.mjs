@@ -18,13 +18,5 @@ test('STK-39: every form that creates a stock request sends a retry key and rene
             file,
         );
     }
-
-    const replenishment = read(
-        'resources/js/pages/Inventory/BranchReplenishment.vue',
-    );
-    assert.match(replenishment, /retry_key: sendKey\.value,/);
-    assert.match(
-        replenishment,
-        /sendKey\.value = crypto\.randomUUID\(\);\s*sendOpen\.value = true;/,
-    );
+    // Owner, 21 Dec 2026 (card A): Other branches is a read-only report now; stock is asked for on Transfer stock (above).
 });

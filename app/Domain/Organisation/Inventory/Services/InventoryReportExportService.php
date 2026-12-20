@@ -87,7 +87,7 @@ final class InventoryReportExportService
     private function medicineSales(User $actor, Branch $branch, array $query): array
     {
         // Every medicine of the month, not only the page's top 25; one past the limit so a list too long is refused.
-        $report = app(MedicineSalesReportService::class)->report($actor, $branch, array_intersect_key($query, array_flip(['month', 'branch', 'rank'])), ReportCsv::MAX_ROWS + 1);
+        $report = app(MedicineSalesReportService::class)->report($actor, $branch, array_intersect_key($query, array_flip(['month', 'branch', 'rank', 'from', 'to'])), ReportCsv::MAX_ROWS + 1);
         $rows = array_values(array_map(fn (array $r): array => [
             (string) $r['medicine'], (string) $r['code'], implode('; ', array_map(fn (array $u): string => $u['quantity'].' '.$u['unit'], $r['units'])),
             ReportCsv::money((int) $r['salesSen']), $r['costSen'] === null ? '' : ReportCsv::money((int) $r['costSen']),
@@ -96,7 +96,7 @@ final class InventoryReportExportService
         ], $report['rows']));
 
         return [['Medicine', 'Code', 'Quantity sold', 'Sales (RM)', 'Cost (RM)', 'Profit (RM)', 'Margin (%)', 'Cost', 'Lines below cost', 'Free lines'],
-            $rows, 'Medicine sales ('.$report['scopeLabel'].', '.$report['monthLabel'].'). '.$report['banner'], $report['filters']];
+            $rows, 'Medicine sales ('.$report['scopeLabel'].', '.$report['filters']['from'].' to '.$report['filters']['to'].'). '.$report['banner'], $report['filters']];
     }
 
     /**
