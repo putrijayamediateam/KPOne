@@ -170,6 +170,9 @@ class InventoryController extends Controller
             'operations' => $operationDirectory,
             'receiptMemoryContext' => $this->receiptMemoryContext($request, $actor, $activeBranch),
             'canDownload' => InventoryReportExportService::mayDownload($actor, 'purchase-orders'),
+            // Owner, 21 Dec 2026 (prototype): Receiving reviews, Delivery problems and Corrections after posting above the PO table.
+            'unorderedItems' => app(UnorderedItemService::class)->page($actor),
+            'receiving' => fn () => app(ReceivingReviewService::class)->page($actor, $request->query()),
         ]);
     }
 

@@ -55,7 +55,11 @@ export type UnorderedItemsData = {
 };
 
 const stockUnit = ref('');
-const props = defineProps<{ data: UnorderedItemsData }>();
+const props = defineProps<{
+    data: UnorderedItemsData;
+    // Owner, 21 Dec 2026 (prototype): on Purchase orders the list is the "Receiving reviews" table.
+    variant?: 'po';
+}>();
 
 const reasonLabels: Record<string, string> = {
     needed: 'We need it',
@@ -138,7 +142,102 @@ const errors = (f: { errors: object }) =>
 
 <template>
     <section
-        v-if="data.orders.length > 0 || data.items.length > 0"
+        v-if="variant === 'po'"
+        class="flex min-w-0 flex-col gap-2.5 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+        aria-labelledby="receiving-reviews-title"
+        data-testid="po-receiving-reviews"
+    >
+        <div>
+            <h2 id="receiving-reviews-title" class="text-base font-bold">
+                Receiving reviews
+            </h2>
+            <p class="text-xs text-muted-foreground">
+                Items that came but were not on the PO wait here. Director, CA
+                Supervisor or Finance decides.
+            </p>
+        </div>
+        <p
+            v-if="data.items.length === 0"
+            class="py-2 text-[13px] text-muted-foreground"
+        >
+            Nothing waiting.
+        </p>
+        <div v-else class="overflow-x-auto">
+            <table class="w-full min-w-[680px] border-collapse text-[13px]">
+                <thead>
+                    <tr class="text-left text-xs text-muted-foreground">
+                        <th class="px-2 py-2 font-medium">PO</th>
+                        <th class="px-2 py-2 font-medium">Items received</th>
+                        <th class="px-2 py-2 font-medium">Status</th>
+                        <th class="px-2 py-2 font-medium">
+                            <span class="sr-only">Actions</span>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr
+                        v-for="item in data.items"
+                        :key="item.publicId"
+                        class="border-t border-border align-top"
+                        data-testid="unordered-row"
+                    >
+                        <td class="px-2 py-2.5 font-semibold">
+                            {{ item.orderNumber }}
+                        </td>
+                        <td class="px-2 py-2.5 wrap-anywhere">
+                            {{ item.name }} × {{ item.quantity }}
+                            {{ item.unit }}, not on the PO
+                            <span class="block text-xs text-muted-foreground"
+                                >Batch {{ item.batch }}, expires
+                                {{ item.expiry }} · {{ item.recordedBy }},
+                                {{ item.recordedAt }}</span
+                            >
+                        </td>
+                        <td class="px-2 py-2.5">
+                            <span
+                                class="rounded-full px-2 py-0.5 text-xs font-semibold"
+                                :class="
+                                    item.status === 'waiting'
+                                        ? 'bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
+                                        : 'bg-muted text-muted-foreground'
+                                "
+                                >{{
+                                    item.status === 'waiting'
+                                        ? 'Waiting'
+                                        : statusWords[item.status]
+                                }}</span
+                            >
+                        </td>
+                        <td class="px-2 py-2.5">
+                            <div
+                                v-if="item.canDecide"
+                                class="flex flex-wrap justify-end gap-1.5"
+                            >
+                                <button
+                                    type="button"
+                                    class="inline-flex min-h-9 items-center rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+                                    :data-testid="`add-${item.publicId}`"
+                                    @click="openDecision(item, 'add')"
+                                >
+                                    Keep in stock
+                                </button>
+                                <button
+                                    type="button"
+                                    class="inline-flex min-h-9 items-center rounded-full border border-primary/35 px-3 text-xs font-semibold text-primary hover:bg-primary/10"
+                                    :data-testid="`return-${item.publicId}`"
+                                    @click="openDecision(item, 'return')"
+                                >
+                                    Send back
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <section
+        v-else-if="data.orders.length > 0 || data.items.length > 0"
         class="min-w-0 space-y-2 rounded-2xl bg-card p-4 shadow-card"
         aria-labelledby="unordered-title"
         data-testid="unordered-items"
@@ -229,153 +328,152 @@ const errors = (f: { errors: object }) =>
                 </div>
             </li>
         </ul>
+    </section>
 
-        <Dialog
-            :open="recording !== null"
-            @update:open="(value) => !value && (recording = null)"
-        >
-            <DialogContent class="sm:max-w-md">
-                <DialogHeader>
-                    <DialogTitle>Item not on this list</DialogTitle>
-                    <DialogDescription
-                        >{{ recording?.number }} · {{ recording?.supplier }}.
-                        The item goes into stock on hold. It cannot be used
-                        until a Finance Officer or Director
-                        decides.</DialogDescription
-                    >
-                </DialogHeader>
-                <form class="grid gap-3" @submit.prevent="saveRecord">
-                    <InventorySearchSelect
-                        v-model="form.sku_public_id"
-                        label="Item that came"
-                        :options="[]"
-                        kind="skus"
-                        context="operations"
-                        :expected-branch-id="data.expectedBranchId"
-                        @picked="stockUnit = $event.stockUnit ?? ''"
+    <Dialog
+        :open="recording !== null"
+        @update:open="(value) => !value && (recording = null)"
+    >
+        <DialogContent class="sm:max-w-md">
+            <DialogHeader>
+                <DialogTitle>Item not on this list</DialogTitle>
+                <DialogDescription
+                    >{{ recording?.number }} · {{ recording?.supplier }}. The
+                    item goes into stock on hold. It cannot be used until a
+                    Finance Officer or Director decides.</DialogDescription
+                >
+            </DialogHeader>
+            <form class="grid gap-3" @submit.prevent="saveRecord">
+                <InventorySearchSelect
+                    v-model="form.sku_public_id"
+                    label="Item that came"
+                    :options="[]"
+                    kind="skus"
+                    context="operations"
+                    :expected-branch-id="data.expectedBranchId"
+                    @picked="stockUnit = $event.stockUnit ?? ''"
+                />
+                <InputError :message="errors(form).sku_public_id" />
+                <label class="grid gap-1.5 text-[13px] font-medium"
+                    >Quantity{{ stockUnit ? ` (${stockUnit})` : '' }}
+                    <Input
+                        v-model="form.quantity"
+                        inputmode="decimal"
+                        required
                     />
-                    <InputError :message="errors(form).sku_public_id" />
-                    <label class="grid gap-1.5 text-[13px] font-medium"
-                        >Quantity{{ stockUnit ? ` (${stockUnit})` : '' }}
-                        <Input
-                            v-model="form.quantity"
-                            inputmode="decimal"
-                            required
-                        />
-                    </label>
-                    <InputError :message="errors(form).quantity" />
-                    <label class="grid gap-1.5 text-[13px] font-medium"
-                        >Batch number
-                        <Input
-                            v-model="form.batch_number"
-                            maxlength="100"
-                            required
-                        />
-                    </label>
-                    <label class="grid gap-1.5 text-[13px] font-medium"
-                        >Expiry date
-                        <DateField v-model="form.expiry_date" required />
-                    </label>
-                    <InputError
-                        :message="
-                            errors(form).batch_number ??
-                            errors(form).expiry_date ??
-                            errors(form).lines
-                        "
+                </label>
+                <InputError :message="errors(form).quantity" />
+                <label class="grid gap-1.5 text-[13px] font-medium"
+                    >Batch number
+                    <Input
+                        v-model="form.batch_number"
+                        maxlength="100"
+                        required
                     />
-                    <label class="grid gap-1.5 text-[13px] font-medium"
-                        >Delivery order number
-                        <Input
-                            v-model="form.delivery_reference"
-                            maxlength="120"
-                            required
-                        />
-                    </label>
-                    <InputError
-                        :message="
-                            errors(form).delivery_reference ??
-                            errors(form).purchase_order ??
-                            errors(form).lock_version ??
-                            errors(form).expected_branch_id ??
-                            errors(form).idempotency_key
-                        "
+                </label>
+                <label class="grid gap-1.5 text-[13px] font-medium"
+                    >Expiry date
+                    <DateField v-model="form.expiry_date" required />
+                </label>
+                <InputError
+                    :message="
+                        errors(form).batch_number ??
+                        errors(form).expiry_date ??
+                        errors(form).lines
+                    "
+                />
+                <label class="grid gap-1.5 text-[13px] font-medium"
+                    >Delivery order number
+                    <Input
+                        v-model="form.delivery_reference"
+                        maxlength="120"
+                        required
                     />
-                    <Button
-                        type="submit"
-                        class="min-h-11 rounded-full"
-                        :disabled="form.processing"
-                        >Record on hold</Button
-                    >
-                </form>
-            </DialogContent>
-        </Dialog>
+                </label>
+                <InputError
+                    :message="
+                        errors(form).delivery_reference ??
+                        errors(form).purchase_order ??
+                        errors(form).lock_version ??
+                        errors(form).expected_branch_id ??
+                        errors(form).idempotency_key
+                    "
+                />
+                <Button
+                    type="submit"
+                    class="min-h-11 rounded-full"
+                    :disabled="form.processing"
+                    >Record on hold</Button
+                >
+            </form>
+        </DialogContent>
+    </Dialog>
 
-        <Dialog
-            :open="deciding !== null"
-            @update:open="(value) => !value && (deciding = null)"
-        >
-            <DialogContent class="sm:max-w-md">
-                <DialogHeader>
-                    <DialogTitle>{{
+    <Dialog
+        :open="deciding !== null"
+        @update:open="(value) => !value && (deciding = null)"
+    >
+        <DialogContent class="sm:max-w-md">
+            <DialogHeader>
+                <DialogTitle>{{
+                    deciding?.decision === 'add'
+                        ? 'Add to the order'
+                        : 'Return to the supplier'
+                }}</DialogTitle>
+                <DialogDescription
+                    >{{ deciding?.item.sku }} ·
+                    {{ deciding?.item.quantity }}
+                    {{ deciding?.item.unit }} on
+                    {{ deciding?.item.orderNumber }}.
+                    {{
+                        deciding?.decision === 'add'
+                            ? 'The order gets a new line and the stock can be used.'
+                            : 'The stock leaves the branch. Nothing is paid in KPJaya.'
+                    }}</DialogDescription
+                >
+            </DialogHeader>
+            <form class="grid gap-3" @submit.prevent="saveDecision">
+                <OperationalSelect
+                    v-model="decision.reason"
+                    label="Reason"
+                    placeholder="Pick a reason"
+                    :options="
+                        deciding?.decision === 'add'
+                            ? addReasons
+                            : returnReasons
+                    "
+                />
+                <InputError :message="errors(decision).reason" />
+                <label
+                    v-if="deciding?.decision === 'return'"
+                    class="grid gap-1.5 text-[13px] font-medium"
+                    >Credit note number (optional)
+                    <Input
+                        v-model="decision.credit_note_reference"
+                        maxlength="120"
+                    />
+                </label>
+                <InputError
+                    :message="
+                        errors(decision).credit_note_reference ??
+                        errors(decision).purchase_order ??
+                        errors(decision).quantity ??
+                        errors(decision).lock_version ??
+                        errors(decision).expected_branch_id ??
+                        errors(decision).idempotency_key
+                    "
+                />
+                <Button
+                    type="submit"
+                    class="min-h-11 rounded-full"
+                    :disabled="decision.processing"
+                    >{{
                         deciding?.decision === 'add'
                             ? 'Add to the order'
                             : 'Return to the supplier'
-                    }}</DialogTitle>
-                    <DialogDescription
-                        >{{ deciding?.item.sku }} ·
-                        {{ deciding?.item.quantity }}
-                        {{ deciding?.item.unit }} on
-                        {{ deciding?.item.orderNumber }}.
-                        {{
-                            deciding?.decision === 'add'
-                                ? 'The order gets a new line and the stock can be used.'
-                                : 'The stock leaves the branch. Nothing is paid in KPJaya.'
-                        }}</DialogDescription
-                    >
-                </DialogHeader>
-                <form class="grid gap-3" @submit.prevent="saveDecision">
-                    <OperationalSelect
-                        v-model="decision.reason"
-                        label="Reason"
-                        placeholder="Pick a reason"
-                        :options="
-                            deciding?.decision === 'add'
-                                ? addReasons
-                                : returnReasons
-                        "
-                    />
-                    <InputError :message="errors(decision).reason" />
-                    <label
-                        v-if="deciding?.decision === 'return'"
-                        class="grid gap-1.5 text-[13px] font-medium"
-                        >Credit note number (optional)
-                        <Input
-                            v-model="decision.credit_note_reference"
-                            maxlength="120"
-                        />
-                    </label>
-                    <InputError
-                        :message="
-                            errors(decision).credit_note_reference ??
-                            errors(decision).purchase_order ??
-                            errors(decision).quantity ??
-                            errors(decision).lock_version ??
-                            errors(decision).expected_branch_id ??
-                            errors(decision).idempotency_key
-                        "
-                    />
-                    <Button
-                        type="submit"
-                        class="min-h-11 rounded-full"
-                        :disabled="decision.processing"
-                        >{{
-                            deciding?.decision === 'add'
-                                ? 'Add to the order'
-                                : 'Return to the supplier'
-                        }}</Button
-                    >
-                </form>
-            </DialogContent>
-        </Dialog>
-    </section>
+                    }}</Button
+                >
+            </form>
+        </DialogContent>
+    </Dialog>
 </template>

@@ -61,7 +61,14 @@ type ReviewPage = {
     total: number;
     rows: Review[];
 };
-const props = defineProps<{ branchId: number; nonce: string }>();
+const props = defineProps<{
+    branchId: number;
+    nonce: string;
+    // Owner, 21 Dec 2026 (prototype): on Purchase orders the reviews come with the page and show as two cards,
+    // "Delivery problems" and "Corrections after posting".
+    variant?: 'po';
+    data?: ReviewPage | null;
+}>();
 // TIDY-4: stored values in words.
 const reviewKindLabel = (kind: string) =>
     ({ receipt: 'Receipt', correction: 'Correction' })[kind] ?? kind;
@@ -74,10 +81,12 @@ const lotOutcomeLabel = (outcome: string) =>
 const page = usePage<{ receiving?: ReviewPage }>();
 const loadedForBranch = ref<number | null>(null);
 const reviews = computed(() =>
-    loadedForBranch.value === props.branchId &&
-    page.props.receiving?.branchId === props.branchId
-        ? page.props.receiving
-        : null,
+    props.variant === 'po'
+        ? (props.data ?? null)
+        : loadedForBranch.value === props.branchId &&
+            page.props.receiving?.branchId === props.branchId
+          ? page.props.receiving
+          : null,
 );
 const keys = reactive<Record<string, string>>({});
 const errors = ref<string[]>([]);
@@ -111,21 +120,26 @@ const busy = ref(false);
 // STK-62b: photos of the delivery order, required to post an approved delivery.
 const postPhotos = reactive<Record<string, File[]>>({});
 const load = (number = 1) =>
-    router.get(
-        '/inventory',
-        {
-            ...Object.fromEntries(new URLSearchParams(location.search)),
-            receiving_page: number,
-        },
-        {
-            only: ['receiving'],
-            onSuccess: () => {
-                loadedForBranch.value = props.branchId;
-            },
-            preserveState: true,
-            preserveScroll: true,
-        },
-    );
+    props.variant === 'po'
+        ? router.reload({
+              only: ['receiving'],
+              data: { receiving_page: number },
+          })
+        : router.get(
+              '/inventory',
+              {
+                  ...Object.fromEntries(new URLSearchParams(location.search)),
+                  receiving_page: number,
+              },
+              {
+                  only: ['receiving'],
+                  onSuccess: () => {
+                      loadedForBranch.value = props.branchId;
+                  },
+                  preserveState: true,
+                  preserveScroll: true,
+              },
+          );
 const act = (row: Review, approve: boolean) => {
     keys[row.public_id] ??= crypto.randomUUID();
     busy.value = true;
@@ -162,6 +176,39 @@ const act = (row: Review, approve: boolean) => {
         },
     );
 };
+// The five newest posted receipts, each with "Ask for a correction"; older ones are on the Receiving log.
+const recentReceipts = computed(() =>
+    (reviews.value?.receipts.rows ?? []).slice(0, 5),
+);
+const problemRows = computed(() =>
+    (reviews.value?.rows ?? []).filter((row) => row.kind !== 'correction'),
+);
+const correctionRows = computed(() =>
+    (reviews.value?.rows ?? []).filter((row) => row.kind === 'correction'),
+);
+const statusOf = (row: Review): string =>
+    row.consumption_id
+        ? 'Posted'
+        : row.approval_id
+          ? 'Approved'
+          : 'Waiting for approval';
+const statusTone = (row: Review): string =>
+    row.consumption_id || row.approval_id
+        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+        : 'bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300';
+const whatOf = (row: Review): string =>
+    [
+        row.payload.delivery_reference,
+        row.reason_codes.map(formatInventoryReason).join(', '),
+        ...(row.payload.lines ?? []).flatMap((line) =>
+            line.lots.map(
+                (lot) =>
+                    `${lot.batch_number} × ${lot.quantity} ${lotOutcomeLabel(lot.outcome).toLowerCase()}`,
+            ),
+        ),
+    ]
+        .filter(Boolean)
+        .join(' · ');
 watch(
     () => props.branchId,
     () => {
@@ -179,7 +226,276 @@ watch(
 );
 </script>
 <template>
+    <template v-if="variant === 'po'">
+        <p
+            v-for="error in errors"
+            :key="error"
+            role="alert"
+            class="text-sm text-destructive"
+        >
+            {{ error }}
+        </p>
+        <section
+            class="flex min-w-0 flex-col gap-2.5 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+            aria-labelledby="delivery-problems-title"
+            data-testid="po-delivery-problems"
+        >
+            <div>
+                <h2 id="delivery-problems-title" class="text-base font-bold">
+                    Delivery problems
+                </h2>
+                <p class="text-xs text-muted-foreground">
+                    When receiving, "Problem with this delivery?" records
+                    damaged, short or wrong stock. Items not on the PO go to
+                    Receiving reviews. Another person (Director, CA Supervisor
+                    or Finance) approves the exception before the receipt posts.
+                    One line can have several lots (batch + expiry), up to 20.
+                </p>
+            </div>
+            <p
+                v-if="!problemRows.length"
+                class="py-2 text-[13px] text-muted-foreground"
+            >
+                No delivery problem waiting.
+            </p>
+            <div v-else class="overflow-x-auto">
+                <table class="w-full min-w-[720px] border-collapse text-[13px]">
+                    <thead>
+                        <tr class="text-left text-xs text-muted-foreground">
+                            <th class="px-2 py-2 font-medium">PO</th>
+                            <th class="px-2 py-2 font-medium">What</th>
+                            <th class="px-2 py-2 font-medium">By</th>
+                            <th class="px-2 py-2 font-medium">Status</th>
+                            <th class="px-2 py-2 font-medium">
+                                <span class="sr-only">Actions</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="row in problemRows"
+                            :key="row.public_id"
+                            class="border-t border-border align-top"
+                        >
+                            <td class="px-2 py-2.5 font-semibold">
+                                {{ row.order_number }}
+                            </td>
+                            <td class="px-2 py-2.5 wrap-anywhere">
+                                {{ whatOf(row) }}
+                            </td>
+                            <td class="px-2 py-2.5">
+                                {{ row.receiver_name ?? 'Staff member' }}
+                            </td>
+                            <td class="px-2 py-2.5">
+                                <span
+                                    class="rounded-full px-2 py-0.5 text-xs font-semibold"
+                                    :class="statusTone(row)"
+                                    >{{ statusOf(row) }}</span
+                                >
+                            </td>
+                            <td class="px-2 py-2.5">
+                                <div class="flex flex-col items-end gap-1.5">
+                                    <button
+                                        v-if="row.canApprove"
+                                        type="button"
+                                        class="inline-flex min-h-9 items-center rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                                        :disabled="busy"
+                                        @click="act(row, true)"
+                                    >
+                                        Approve delivery exception
+                                    </button>
+                                    <template v-if="row.canPost">
+                                        <ReceiptPhotoPicker
+                                            :model-value="
+                                                postPhotos[row.public_id] ?? []
+                                            "
+                                            :label="`${row.order_number} delivery order photos`"
+                                            @update:model-value="
+                                                postPhotos[row.public_id] =
+                                                    $event
+                                            "
+                                        />
+                                        <button
+                                            type="button"
+                                            class="inline-flex min-h-9 items-center rounded-full border border-primary/35 px-3 text-xs font-semibold text-primary hover:bg-primary/10 disabled:opacity-50"
+                                            :disabled="busy"
+                                            @click="act(row, false)"
+                                        >
+                                            Post approved delivery
+                                        </button>
+                                    </template>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        <section
+            class="flex min-w-0 flex-col gap-2.5 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+            aria-labelledby="corrections-title"
+            data-testid="po-corrections"
+        >
+            <div>
+                <h2 id="corrections-title" class="text-base font-bold">
+                    Corrections after posting
+                </h2>
+                <p class="text-xs text-muted-foreground">
+                    A posted receipt is never edited. If it was wrong, ask for a
+                    reversing correction; another person approves it and the
+                    stock is reversed with a record.
+                </p>
+            </div>
+            <p
+                v-if="!reviews?.receipts.rows.length && !correctionRows.length"
+                class="py-2 text-[13px] text-muted-foreground"
+            >
+                No posted receipt yet.
+            </p>
+            <div v-else class="overflow-x-auto">
+                <table class="w-full min-w-[720px] border-collapse text-[13px]">
+                    <thead>
+                        <tr class="text-left text-xs text-muted-foreground">
+                            <th class="px-2 py-2 font-medium">Receipt</th>
+                            <th class="px-2 py-2 font-medium">What</th>
+                            <th class="px-2 py-2 font-medium">By</th>
+                            <th class="px-2 py-2 font-medium">Status</th>
+                            <th class="px-2 py-2 font-medium">
+                                <span class="sr-only">Actions</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="row in correctionRows"
+                            :key="row.public_id"
+                            class="border-t border-border align-top"
+                        >
+                            <td class="px-2 py-2.5 font-semibold">
+                                {{ row.order_number }}
+                            </td>
+                            <td class="px-2 py-2.5 wrap-anywhere">
+                                Correction:
+                                {{ formatInventoryReason(row.payload.reason) }}
+                            </td>
+                            <td class="px-2 py-2.5">
+                                {{ row.receiver_name ?? 'Staff member' }}
+                            </td>
+                            <td class="px-2 py-2.5">
+                                <span
+                                    class="rounded-full px-2 py-0.5 text-xs font-semibold"
+                                    :class="statusTone(row)"
+                                    >{{
+                                        row.consumption_id
+                                            ? 'Reversed'
+                                            : statusOf(row)
+                                    }}</span
+                                >
+                            </td>
+                            <td class="px-2 py-2.5 text-right">
+                                <button
+                                    v-if="row.canApprove"
+                                    type="button"
+                                    class="inline-flex min-h-9 items-center rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                                    :disabled="busy"
+                                    @click="act(row, true)"
+                                >
+                                    Approve correction
+                                </button>
+                                <button
+                                    v-if="row.canPost"
+                                    type="button"
+                                    class="inline-flex min-h-9 items-center rounded-full border border-primary/35 px-3 text-xs font-semibold text-primary hover:bg-primary/10 disabled:opacity-50"
+                                    :disabled="busy"
+                                    @click="act(row, false)"
+                                >
+                                    Post reversing correction
+                                </button>
+                            </td>
+                        </tr>
+                        <tr
+                            v-for="receipt in recentReceipts"
+                            :key="receipt.public_id"
+                            class="border-t border-border align-top"
+                        >
+                            <td class="px-2 py-2.5">
+                                <span class="block font-semibold">{{
+                                    receipt.delivery_reference
+                                }}</span>
+                                <span
+                                    class="block text-xs text-muted-foreground"
+                                    >{{ receipt.order_number }}</span
+                                >
+                            </td>
+                            <td class="px-2 py-2.5">
+                                Received {{ receipt.received_at_local }}
+                                <ReceiptPhotoLinks :photos="receipt.photos" />
+                            </td>
+                            <td class="px-2 py-2.5">
+                                {{ receipt.received_by_name ?? 'Staff member' }}
+                            </td>
+                            <td class="px-2 py-2.5 text-xs">
+                                {{
+                                    receipt.correction_id
+                                        ? 'Reversing correction kept'
+                                        : ''
+                                }}
+                            </td>
+                            <td class="px-2 py-2.5">
+                                <div
+                                    v-if="receipt.canCorrect"
+                                    class="flex flex-wrap items-center justify-end gap-1.5"
+                                >
+                                    <select
+                                        v-model="
+                                            correctionReasons[receipt.public_id]
+                                        "
+                                        class="h-9 rounded-[10px] border border-input bg-field-fill px-2 text-xs"
+                                        aria-label="Correction reason"
+                                        @change="
+                                            resetCorrectionKey(
+                                                receipt.public_id,
+                                            )
+                                        "
+                                    >
+                                        <option value="" disabled>
+                                            Choose a reason
+                                        </option>
+                                        <option
+                                            v-for="reason in [
+                                                'duplicate_delivery',
+                                                'incorrect_quantity',
+                                                'incorrect_batch',
+                                                'other_approved',
+                                            ]"
+                                            :key="reason"
+                                            :value="reason"
+                                        >
+                                            {{ formatInventoryReason(reason) }}
+                                        </option>
+                                    </select>
+                                    <button
+                                        type="button"
+                                        class="inline-flex min-h-9 items-center rounded-full border border-primary/35 px-3 text-xs font-semibold text-primary hover:bg-primary/10 disabled:opacity-50"
+                                        :disabled="
+                                            !correctionReasons[
+                                                receipt.public_id
+                                            ]
+                                        "
+                                        @click="requestCorrection(receipt)"
+                                    >
+                                        Ask for a correction
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </template>
     <section
+        v-else
         class="min-w-0 space-y-3 rounded-xl border bg-card p-4 shadow-card"
         aria-label="Receiving exception reviews"
     >
