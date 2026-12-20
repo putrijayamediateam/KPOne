@@ -15,15 +15,11 @@ const template = (source) => source.slice(source.indexOf('<template>'));
 const code = page.replace(/<!--[\s\S]*?-->|\/\/[^\n]*/g, '');
 
 // STK-47 and STK-60 (design note STK-47-60-DESIGN.md revision 2 with Daniel's conditions).
-test('STK-47: "This week" comes first, then the three views as tabs', () => {
+test('STK-47: "This week" sits in the Request day card, before the tables', () => {
     const body = template(page);
-    assert.ok(body.indexOf('This week') < body.indexOf('<OperationalTabs'));
-    // Owner, 19 Dec 2026 (card, option A): Requests is its own Central store pill, so the switch hides on it.
-    assert.match(page, /v-if="store\.filters\.tab !== 'requests'"/);
-
-    for (const label of ["label: 'Store stock'", "label: 'Branch stock'"]) {
-        assert.ok(page.includes(label), label);
-    }
+    // UI parity (owner, 20 Dec 2026): the prototype has no view pills; the store's own stock opens from the Central store column.
+    assert.ok(body.indexOf('This week') < body.indexOf('aria-label="Send to branches"'));
+    assert.match(page, /href="\/inventory\/central-store\?tab=store"/);
 
     assert.match(page, /'Not sent yet'/);
     assert.match(page, /`Sent \$\{card\.sentOn\}/);
@@ -54,10 +50,11 @@ test('STK-47: no cost or value on the page', () => {
 // instead of a 1024 px matrix with cards below; each branch reads "388 of level 350".
 test('STK-47: branch stock is one line a medicine, each branch against its level, and "Below level" in words', () => {
     // UI parity (owner, 18 Dec 2026): branch stock is the prototype's "Send to branches" table, a column per branch.
-    assert.match(page, /aria-label="Branch stock"[\s\S]{0,40}>/);
+    assert.match(page, /aria-label="Send to branches"/);
     assert.match(page, /v-for="branch in store\.branchStock\.branches"/);
     assert.match(page, /<ul class="text-sm" aria-label="Store stock">/);
-    assert.match(page, /label="Below level"/);
+    // UI parity (owner, 20 Dec 2026): the level shows on hover; "has N days" under the suggested number.
+    assert.match(page, /`has \$\{cell\.days\} days`/);
     assert.match(
         page,
         /`\$\{trimQuantity\(cell\.usable\)\} of level \$\{trimQuantity\(cell\.level\)\}`/,
@@ -66,7 +63,7 @@ test('STK-47: branch stock is one line a medicine, each branch against its level
 
 test('STK-47: requests to the store are links only, grouped by branch', () => {
     const requests = page.slice(
-        page.indexOf('aria-label="Requests to the store"'),
+        page.indexOf('aria-label="Requests from branches"'),
     );
     assert.match(requests, /v-for="group in store\.requests"/);
     // Page 50 (owner pick B, 9 Dec 2026, assertion change approved): the whole row opens the request.
@@ -158,6 +155,6 @@ test('STK-47: the 100-request cap says how many more, and store holds are explai
     );
     assert.match(
         page,
-        /A batch held at a branch still counts as usable\s+here, because branch holds don't apply at the store\./,
+        /A batch held at a branch still\s+counts as usable here, because branch holds don't apply\s+at the store\./,
     );
 });

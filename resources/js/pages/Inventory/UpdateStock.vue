@@ -102,6 +102,7 @@ type Choice = {
         | 'receive'
         | 'count_in'
         | 'usage'
+        | 'waste'
         | 'writeoff'
         | 'count'
         | 'report'
@@ -135,7 +136,16 @@ const ALL: (Choice & { allowed: boolean })[] = [
         key: 'usage',
         kind: 'out',
         title: 'Used in the treatment room',
-        hint: 'Stock used on a patient or wasted while preparing it.',
+        hint: 'Stock used on a patient.',
+        href: '/inventory/treatment-usage',
+        icon: Syringe,
+        allowed: props.can.recordUsage,
+    },
+    {
+        key: 'waste',
+        kind: 'out',
+        title: 'Wasted in the treatment room',
+        hint: 'Stock spilt, opened or spoilt while preparing it.',
         href: '/inventory/treatment-usage',
         icon: Syringe,
         allowed: props.can.recordUsage,
@@ -254,6 +264,10 @@ function go(): void {
     // Treatment usage reads `q` as a filter on past entries; its record view searches stock with `stock_q`.
     if (choice.href === '/inventory/treatment-usage') {
         query.set('view', 'stock');
+
+        if (choice.key === 'waste') {
+            query.set('kind', 'waste');
+        }
 
         if (text !== '') {
             query.set('stock_q', text);

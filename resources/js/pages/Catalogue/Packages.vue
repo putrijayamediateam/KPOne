@@ -155,6 +155,18 @@ const saving = computed(() =>
         : null,
 );
 // The price at this branch for the list: the branch's own book, else the clinic-wide book.
+// UI parity: what the items cost one by one, from the first price book that has the package priced.
+const separatePrice = (row: PackageRow): string => {
+    for (const candidate of books.value) {
+        const total = row.prices[candidate.publicId]?.itemsTotalSen;
+
+        if (total !== null && total !== undefined) {
+            return rm(total);
+        }
+    }
+
+    return '—';
+};
 const listPrice = (row: PackageRow): string => {
     for (const candidate of books.value) {
         const current = row.prices[candidate.publicId]?.current;
@@ -500,20 +512,21 @@ const confirmToggle = () => {
                     title="Set up the first package"
                     description="Bundle services and medicines, and choose when doctors are shown it. Then publish its one Self-pay price."
                 />
-                <table v-else class="w-full table-fixed text-sm">
+                <!-- UI parity (owner, 20 Dec 2026): the prototype's Packages table (items, price if bought separately,
+                     package price) and its own "Suggest to doctors when" card below. -->
+                <table v-else class="w-full text-left text-[13px]">
                     <thead>
-                        <tr class="text-left text-xs text-muted-foreground">
-                            <th class="w-28 px-4 py-2 font-medium">Code</th>
+                        <tr class="text-xs text-muted-foreground">
+                            <th class="px-4 py-2 font-medium">Package</th>
+                            <th class="px-2 py-2 font-medium">Items</th>
                             <th class="px-2 py-2 font-medium">
-                                Package and contents
+                                Price if bought separately
                             </th>
-                            <th
-                                class="hidden px-2 py-2 font-medium lg:table-cell"
-                            >
-                                Suggest to doctors when
+                            <th class="px-2 py-2 font-medium">Package price</th>
+                            <th class="px-2 py-2 font-medium">Status</th>
+                            <th class="px-4 py-2">
+                                <span class="sr-only">Actions</span>
                             </th>
-                            <th class="w-28 px-2 py-2 font-medium">Price</th>
-                            <th class="w-24 px-4 py-2 font-medium">Status</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -529,40 +542,94 @@ const confirmToggle = () => {
                             :data-testid="`package-row-${row.code}`"
                             @click="selectedId = row.publicId"
                         >
-                            <td class="px-4 py-3 align-top text-xs">
-                                {{ row.code }}
-                            </td>
-                            <td class="min-w-0 px-2 py-3 align-top">
+                            <td class="px-4 py-3 align-top">
                                 <div class="font-semibold">{{ row.name }}</div>
-                                <div
-                                    class="truncate text-xs text-muted-foreground"
-                                    :title="contentsText(row)"
-                                >
-                                    {{ contentsText(row) }}
-                                </div>
-                                <div
-                                    class="mt-1 text-xs text-muted-foreground lg:hidden"
-                                >
-                                    {{ ruleText(row) }}
+                                <div class="text-xs text-muted-foreground">
+                                    {{ row.code }}
                                 </div>
                             </td>
                             <td
-                                class="hidden px-2 py-3 align-top text-xs lg:table-cell"
+                                class="max-w-[22rem] px-2 py-3 align-top text-xs"
+                                :title="contentsText(row)"
                             >
-                                {{ ruleText(row) }}
+                                {{ contentsText(row) }}
+                            </td>
+                            <td class="px-2 py-3 align-top tabular-nums">
+                                {{ separatePrice(row) }}
                             </td>
                             <td
-                                class="px-2 py-3 align-top text-sm font-semibold tabular-nums"
+                                class="px-2 py-3 align-top font-semibold tabular-nums"
                             >
                                 {{ listPrice(row) }}
                             </td>
-                            <td class="px-4 py-3 align-top">
+                            <td class="px-2 py-3 align-top">
                                 <StatusBadge
                                     :status="
                                         row.isActive ? 'active' : 'archived'
                                     "
                                     :tone="row.isActive ? 'success' : 'neutral'"
                                 />
+                            </td>
+                            <td class="px-4 py-3 text-right align-top">
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    class="rounded-full"
+                                    @click.stop="selectedId = row.publicId"
+                                    >Price</Button
+                                >
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+            <section
+                v-if="packages.length"
+                class="min-w-0 overflow-hidden rounded-2xl bg-card shadow-card xl:col-start-1"
+                aria-label="Suggest to doctors when"
+                data-testid="package-rules"
+            >
+                <div class="px-4 pt-4 pb-2">
+                    <h2 class="text-[15px] font-semibold">
+                        Suggest to doctors when
+                    </h2>
+                    <p class="text-xs text-muted-foreground">
+                        Rules that decide when the Consultation page suggests a
+                        package: age, sex, BMI and diagnoses. Only the attending
+                        doctor sees it.
+                    </p>
+                </div>
+                <table class="w-full text-left text-[13px]">
+                    <thead>
+                        <tr class="text-xs text-muted-foreground">
+                            <th class="px-4 py-2 font-medium">Package</th>
+                            <th class="px-2 py-2 font-medium">Suggest when</th>
+                            <th class="px-4 py-2">
+                                <span class="sr-only">Edit</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="row in packages"
+                            :key="row.publicId"
+                            class="border-t"
+                        >
+                            <td class="px-4 py-3 font-semibold">
+                                {{ row.name }}
+                            </td>
+                            <td class="px-2 py-3 text-xs">
+                                {{ ruleText(row) }}
+                            </td>
+                            <td class="px-4 py-3 text-right">
+                                <Button
+                                    v-if="canManage"
+                                    size="sm"
+                                    variant="outline"
+                                    class="rounded-full"
+                                    @click="openForm(row)"
+                                    >Edit</Button
+                                >
                             </td>
                         </tr>
                     </tbody>
@@ -571,7 +638,7 @@ const confirmToggle = () => {
 
             <aside
                 v-if="selected"
-                class="overflow-hidden rounded-2xl bg-card shadow-card"
+                class="overflow-hidden rounded-2xl bg-card shadow-card xl:col-start-2 xl:row-span-2 xl:row-start-1"
                 aria-label="Selected package"
                 data-testid="package-detail"
             >

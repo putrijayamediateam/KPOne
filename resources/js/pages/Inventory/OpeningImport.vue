@@ -32,6 +32,20 @@ const props = defineProps<{
         columns: string[];
         maxRows: number;
         recorded: number;
+        branches: {
+            id: number;
+            name: string;
+            active: boolean;
+            lines: number;
+            signed: number;
+            status: 'none' | 'signed' | 'wait';
+            note: string;
+        }[];
+        checklist: {
+            unitsToVerify: number;
+            openingsToSign: number;
+            sharedBarcodes: number;
+        };
     };
 }>();
 
@@ -122,6 +136,31 @@ const notice =
     'Synthetic data only. Not a Yezza data migration. Each opening still needs sign-off on Pilot readiness by someone other than you.';
 const steps = ['Choose a file', 'Check every row', 'Record openings'];
 const fileOpen = ref(false);
+// Prototype parity (owner, 20 Dec 2026): the upload steps open from Upload CSV on the active branch's row.
+const uploadOpen = ref(props.import.recorded > 0);
+const statusWords = {
+    signed: ['Signed off', 'bg-success-wash text-success'],
+    wait: ['Waiting for sign-off', 'bg-warning-wash text-warning-strong'],
+    none: ['Not started', 'bg-muted text-muted-foreground'],
+} as const;
+const readinessRows = computed(
+    () =>
+        [
+            [
+                'Barcodes shared by more than one SKU',
+                props.import.checklist.sharedBarcodes,
+            ],
+            [
+                'Opening counts waiting for an independent check',
+                props.import.checklist.openingsToSign,
+            ],
+            [
+                'SKUs whose base unit is not verified',
+                props.import.checklist.unitsToVerify,
+            ],
+        ] as const,
+);
+const whyOpen = ref(false);
 const resultColumns =
     'lg:grid-cols-[56px_minmax(170px,1.6fr)_minmax(150px,1.2fr)_110px_minmax(100px,0.8fr)_minmax(120px,0.8fr)_72px]';
 // Daniel: ask before recording, because recorded openings cannot be edited.
@@ -186,8 +225,28 @@ const holds = (name: string) =>
             class="text-base"
             title="Inventory"
             :description="props.import.branchName"
+        />
+        <InventoryHubTabs hub="setup" current="opening" />
+
+        <section
+            class="flex min-w-0 flex-col gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+            aria-labelledby="opening-branches-heading"
+            data-testid="opening-branches"
         >
-            <template #actions>
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="min-w-0">
+                    <h2
+                        id="opening-branches-heading"
+                        class="text-[17px] font-semibold"
+                    >
+                        Opening stock
+                    </h2>
+                    <p class="text-[13px] text-muted-foreground">
+                        One-off, before a branch goes live: upload the count
+                        sheet (batch, expiry, cost), then another person signs
+                        it off. Batch and expiry cannot change after that.
+                    </p>
+                </div>
                 <ActionLink
                     v-if="holds('inventory.references.manage.organisation')"
                     href="/inventory/setup"
@@ -196,142 +255,265 @@ const holds = (name: string) =>
                     data-testid="opening-add-medicine"
                     >Add medicine to stock</ActionLink
                 >
-                <ActionLink
-                    href="/inventory/readiness"
-                    variant="outline"
-                    class="min-h-11 rounded-full lg:min-h-9"
-                    data-testid="opening-readiness"
-                    >Readiness</ActionLink
+            </div>
+            <table class="w-full text-[13px]">
+                <thead class="text-left text-muted-foreground">
+                    <tr class="border-b border-border/60">
+                        <th class="px-2 py-2 font-medium">Branch</th>
+                        <th class="px-2 py-2 font-medium">Lines</th>
+                        <th class="px-2 py-2 font-medium">Note</th>
+                        <th class="px-2 py-2 font-medium">Status</th>
+                        <th class="px-2 py-2">
+                            <span class="sr-only">Action</span>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr
+                        v-for="branch in props.import.branches"
+                        :key="branch.id"
+                        class="border-b border-border/60 last:border-b-0"
+                    >
+                        <td class="px-2 py-2.5 font-semibold">
+                            {{ branch.name }}
+                        </td>
+                        <td class="px-2 py-2.5 tabular-nums">
+                            {{ branch.lines }}
+                        </td>
+                        <td class="px-2 py-2.5">{{ branch.note }}</td>
+                        <td class="px-2 py-2.5">
+                            <span
+                                class="rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap"
+                                :class="statusWords[branch.status][1]"
+                                >{{ statusWords[branch.status][0] }}</span
+                            >
+                        </td>
+                        <td class="px-2 py-2.5 text-right">
+                            <template v-if="branch.active">
+                                <ActionLink
+                                    v-if="branch.status === 'wait'"
+                                    href="/inventory/readiness"
+                                    class="min-h-11 rounded-full lg:min-h-9"
+                                    data-testid="opening-sign-off"
+                                    >Sign off</ActionLink
+                                >
+                                <Button
+                                    v-else
+                                    type="button"
+                                    class="min-h-11 rounded-full lg:min-h-9"
+                                    :aria-expanded="uploadOpen"
+                                    aria-controls="opening-import-steps"
+                                    data-testid="opening-upload-csv"
+                                    @click="uploadOpen = !uploadOpen"
+                                    >Upload CSV</Button
+                                >
+                            </template>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <section
+                v-show="uploadOpen"
+                id="opening-import-steps"
+                class="flex flex-col gap-3 rounded-2xl bg-muted/60 p-4"
+                aria-label="Import opening stock"
+                data-testid="opening-import-hero"
+            >
+                <ol
+                    class="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3"
+                    data-testid="opening-import-step"
                 >
-            </template>
-        </PageHeader>
-        <InventoryHubTabs hub="setup" current="opening" />
+                    <li
+                        v-for="(label, index) in steps"
+                        :key="label"
+                        class="flex min-h-11 items-center gap-2 rounded-xl px-3 py-2 text-[13px]"
+                        :class="
+                            step === index + 1
+                                ? 'bg-card font-medium ring-2 ring-primary/60'
+                                : 'bg-card/70 text-muted-foreground'
+                        "
+                        :aria-current="step === index + 1 ? 'step' : undefined"
+                    >
+                        <span
+                            class="flex size-6 flex-none items-center justify-center rounded-full text-xs font-semibold"
+                            :class="
+                                step > index + 1 || (done && index === 2)
+                                    ? 'bg-success-wash text-success'
+                                    : 'bg-muted text-foreground'
+                            "
+                            aria-hidden="true"
+                            >{{
+                                step > index + 1 || (done && index === 2)
+                                    ? '✓'
+                                    : index + 1
+                            }}</span
+                        >
+                        {{ label }}
+                    </li>
+                </ol>
+
+                <div
+                    v-if="done"
+                    class="flex flex-wrap items-center gap-3 rounded-xl bg-card/70 px-3 py-2.5"
+                    role="status"
+                    data-testid="opening-import-success"
+                >
+                    <p class="min-w-0 flex-1">
+                        <span class="font-semibold"
+                            >{{ props.import.recorded }} opening
+                            {{ props.import.recorded === 1 ? 'line' : 'lines' }}
+                            recorded.</span
+                        >
+                        Each one now needs sign-off by someone other than you.
+                    </p>
+                    <ActionLink
+                        href="/inventory/readiness"
+                        variant="default"
+                        class="min-h-11 lg:min-h-9"
+                        >Go to Pilot readiness for sign-off</ActionLink
+                    >
+                </div>
+
+                <form
+                    class="flex flex-wrap items-center gap-2"
+                    @submit.prevent="check"
+                >
+                    <div class="w-full min-w-0 sm:w-auto sm:flex-1">
+                        <span id="opening-import-file-label" class="sr-only"
+                            >CSV file</span
+                        >
+                        <FileChooseButton
+                            id="opening-import-file"
+                            accept=".csv,text/csv"
+                            :label="
+                                file ? 'Choose another file' : 'Choose CSV file'
+                            "
+                            :status="file ? file.name : 'No file chosen'"
+                            status-id="opening-import-file-state"
+                            aria-describedby="opening-import-error"
+                            @change="choose"
+                        />
+                    </div>
+                    <Button
+                        as-child
+                        variant="outline"
+                        class="min-h-11 rounded-full lg:min-h-9"
+                        ><a href="/inventory/opening-import/template"
+                            >Download the template</a
+                        ></Button
+                    >
+                    <button
+                        type="button"
+                        class="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[13px] whitespace-nowrap text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                        :aria-expanded="fileOpen"
+                        aria-controls="opening-import-file-rules"
+                        @click="fileOpen = !fileOpen"
+                    >
+                        <Info class="size-4" aria-hidden="true" />
+                        {{ fileOpen ? 'Hide' : 'What the file needs' }}
+                    </button>
+                    <Button
+                        v-if="ready && checked"
+                        type="button"
+                        class="min-h-11 w-full rounded-full sm:w-auto lg:min-h-9"
+                        :disabled="recording || !ready"
+                        data-testid="opening-import-record"
+                        @click="askToRecord"
+                        >Record {{ checked.rows.length }}
+                        {{
+                            checked.rows.length === 1 ? 'opening' : 'openings'
+                        }}</Button
+                    >
+                    <Button
+                        v-else
+                        type="submit"
+                        class="min-h-11 w-full rounded-full sm:w-auto lg:min-h-9"
+                        :disabled="checking || !file"
+                        >{{ checking ? 'Checking…' : 'Check file' }}</Button
+                    >
+                </form>
+                <InputError id="opening-import-error" :message="fileError" />
+                <p
+                    class="text-[13px] text-warning-strong"
+                    data-testid="opening-import-notice"
+                >
+                    {{ notice }}
+                </p>
+            </section>
+        </section>
 
         <section
-            class="flex flex-col gap-3 rounded-2xl bg-muted/60 p-4"
-            aria-label="Import opening stock"
-            data-testid="opening-import-hero"
+            class="flex min-w-0 flex-col gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+            aria-labelledby="opening-readiness-heading"
+            data-testid="opening-readiness"
         >
-            <ol
-                class="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3"
-                data-testid="opening-import-step"
-            >
-                <li
-                    v-for="(label, index) in steps"
-                    :key="label"
-                    class="flex min-h-11 items-center gap-2 rounded-xl px-3 py-2 text-[13px]"
-                    :class="
-                        step === index + 1
-                            ? 'bg-card font-medium ring-2 ring-primary/60'
-                            : 'bg-card/70 text-muted-foreground'
-                    "
-                    :aria-current="step === index + 1 ? 'step' : undefined"
-                >
-                    <span
-                        class="flex size-6 flex-none items-center justify-center rounded-full text-xs font-semibold"
-                        :class="
-                            step > index + 1 || (done && index === 2)
-                                ? 'bg-success-wash text-success'
-                                : 'bg-muted text-foreground'
-                        "
-                        aria-hidden="true"
-                        >{{
-                            step > index + 1 || (done && index === 2)
-                                ? '✓'
-                                : index + 1
-                        }}</span
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="min-w-0">
+                    <h2
+                        id="opening-readiness-heading"
+                        class="text-[17px] font-semibold"
                     >
-                    {{ label }}
-                </li>
-            </ol>
-
-            <div
-                v-if="done"
-                class="flex flex-wrap items-center gap-3 rounded-xl bg-card/70 px-3 py-2.5"
-                role="status"
-                data-testid="opening-import-success"
-            >
-                <p class="min-w-0 flex-1">
-                    <span class="font-semibold"
-                        >{{ props.import.recorded }} opening
-                        {{ props.import.recorded === 1 ? 'line' : 'lines' }}
-                        recorded.</span
-                    >
-                    Each one now needs sign-off by someone other than you.
-                </p>
-                <ActionLink
-                    href="/inventory/readiness"
-                    variant="default"
-                    class="min-h-11 lg:min-h-9"
-                    >Go to Pilot readiness for sign-off</ActionLink
-                >
-            </div>
-
-            <form
-                class="flex flex-wrap items-center gap-2"
-                @submit.prevent="check"
-            >
-                <div class="w-full min-w-0 sm:w-auto sm:flex-1">
-                    <span id="opening-import-file-label" class="sr-only"
-                        >CSV file</span
-                    >
-                    <FileChooseButton
-                        id="opening-import-file"
-                        accept=".csv,text/csv"
-                        :label="
-                            file ? 'Choose another file' : 'Choose CSV file'
-                        "
-                        :status="file ? file.name : 'No file chosen'"
-                        status-id="opening-import-file-state"
-                        aria-describedby="opening-import-error"
-                        @change="choose"
-                    />
+                        Readiness
+                    </h2>
+                    <p class="text-[13px] text-muted-foreground">
+                        Before a branch goes live: things to fix so stock is
+                        right from day one.
+                    </p>
                 </div>
                 <Button
-                    as-child
+                    type="button"
                     variant="outline"
                     class="min-h-11 rounded-full lg:min-h-9"
-                    ><a href="/inventory/opening-import/template"
-                        >Download the template</a
-                    ></Button
+                    :aria-expanded="whyOpen"
+                    aria-controls="opening-readiness-why"
+                    @click="whyOpen = !whyOpen"
+                    >Why this matters</Button
                 >
-                <button
-                    type="button"
-                    class="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[13px] whitespace-nowrap text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                    :aria-expanded="fileOpen"
-                    aria-controls="opening-import-file-rules"
-                    @click="fileOpen = !fileOpen"
-                >
-                    <Info class="size-4" aria-hidden="true" />
-                    {{ fileOpen ? 'Hide' : 'What the file needs' }}
-                </button>
-                <Button
-                    v-if="ready && checked"
-                    type="button"
-                    class="min-h-11 w-full rounded-full sm:w-auto lg:min-h-9"
-                    :disabled="recording || !ready"
-                    data-testid="opening-import-record"
-                    @click="askToRecord"
-                    >Record {{ checked.rows.length }}
-                    {{
-                        checked.rows.length === 1 ? 'opening' : 'openings'
-                    }}</Button
-                >
-                <Button
-                    v-else
-                    type="submit"
-                    class="min-h-11 w-full rounded-full sm:w-auto lg:min-h-9"
-                    :disabled="checking || !file"
-                    >{{ checking ? 'Checking…' : 'Check file' }}</Button
-                >
-            </form>
-            <InputError id="opening-import-error" :message="fileError" />
+            </div>
             <p
-                class="text-[13px] text-warning-strong"
-                data-testid="opening-import-notice"
+                v-show="whyOpen"
+                id="opening-readiness-why"
+                class="text-[13px] text-muted-foreground"
             >
-                {{ notice }}
+                A shared barcode opens the wrong item; an unchecked count or
+                base unit puts the wrong quantity in stock.
             </p>
+            <table class="w-full text-[13px]">
+                <thead class="text-left text-muted-foreground">
+                    <tr class="border-b border-border/60">
+                        <th class="px-2 py-2 font-medium">Check</th>
+                        <th class="px-2 py-2 font-medium">Count</th>
+                        <th class="px-2 py-2 font-medium">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr
+                        v-for="[label, count] in readinessRows"
+                        :key="label"
+                        class="border-b border-border/60 last:border-b-0"
+                    >
+                        <td class="px-2 py-2.5 font-semibold">
+                            <a
+                                href="/inventory/readiness"
+                                class="hover:underline"
+                                >{{ label }}</a
+                            >
+                        </td>
+                        <td class="px-2 py-2.5 tabular-nums">{{ count }}</td>
+                        <td class="px-2 py-2.5">
+                            <span
+                                class="rounded-full px-2 py-0.5 text-xs font-medium"
+                                :class="
+                                    count
+                                        ? 'bg-warning-wash text-warning-strong'
+                                        : 'bg-success-wash text-success'
+                                "
+                                >{{ count ? 'To fix' : 'OK' }}</span
+                            >
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
         </section>
 
         <section

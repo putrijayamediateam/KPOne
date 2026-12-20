@@ -179,6 +179,9 @@ final class CentralStoreTest extends VisitTestCase
         $this->assertSame(['0.000', null, false], [$cells[$this->other->id]['usable'], $cells[$this->other->id]['level'], $cells[$this->other->id]['below']]);
         // Owner, 18 Dec 2026: with no use in the window, nothing is to be sent for the 21-day target.
         $this->assertSame(['0.000', '0.000'], [$cells[$this->branch->id]['topUp'], $cells[$this->other->id]['topUp']]);
+        // UI parity (20 Dec 2026): no use yet means no "has N days"; the store column is a string quantity.
+        $this->assertSame([null, null], [$cells[$this->branch->id]['days'], $cells[$this->other->id]['days']]);
+        $this->assertIsString($rows[0]['storeUsable']);
 
         // A held batch at our branch is not usable there.
         DB::table('inventory_reorder_levels')->where('inventory_location_id', $this->f['location']->id)->update(['reorder_level' => '5.000']);
@@ -449,6 +452,8 @@ final class CentralStoreTest extends VisitTestCase
         $this->assertSame(100, $rows->count());
         $this->assertSame(['SR-SYN-0001', 'SR-SYN-0100'], [$rows->first()['number'], $rows->last()['number']]);
         $this->assertSame(2, $store['requestsMore']);
+        // UI parity (20 Dec 2026): the requester shows as "You" to themselves; no lines means no item text.
+        $this->assertSame(['You', ''], [$rows->first()['by'], $rows->first()['items']]);
 
         // A request from a branch that is no longer active stays visible under "Other branches".
         $theirs = $this->location($this->other, 'Synthetic other dispensary', InventoryLocation::TYPE_DISPENSARY);

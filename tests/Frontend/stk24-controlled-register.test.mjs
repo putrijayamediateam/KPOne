@@ -16,7 +16,7 @@ test('STK-24: every register screen and every printed page carries the draft ban
     for (const name of ['ControlledRegister', 'ControlledRegisterShow']) {
         assert.match(
             read(name),
-            /Draft register — pending pharmacist review\. Not a statutory register\s+until a pharmacist approves its format\./,
+            /Draft register — pending pharmacist review\. Not a statutory\s+register\s+until a pharmacist approves its format\./,
             name,
         );
     }

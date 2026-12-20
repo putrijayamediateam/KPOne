@@ -285,7 +285,7 @@ final class SupplierInvoiceService
         $lines = DB::table('inventory_supplier_invoice_lines as l')->join('inventory_purchase_order_lines as pol', 'pol.id', '=', 'l.purchase_order_line_id')
             ->join('inventory_skus as sku', 'sku.id', '=', 'pol.inventory_sku_id')->join('inventory_items as item', 'item.id', '=', 'sku.inventory_item_id')
             ->whereIn('l.supplier_invoice_id', $ids === [] ? [0] : $ids)->orderBy('l.id')
-            ->get(['l.id', 'l.supplier_invoice_id', 'l.purchase_order_line_id', 'item.generic_name as item', 'sku.sku_code as sku', 'sku.stock_unit', 'l.ordered_quantity', 'l.received_quantity', 'l.invoiced_quantity', 'l.invoiced_total_sen', 'l.expected_total_sen', 'l.price_basis', 'l.result'])
+            ->get(['l.id', 'l.supplier_invoice_id', 'l.purchase_order_line_id', 'item.generic_name as item', 'sku.sku_code as sku', 'sku.stock_unit', 'l.ordered_quantity', 'l.received_quantity', 'l.invoiced_quantity', 'l.invoiced_total_sen', 'l.expected_total_sen', 'l.price_basis', 'l.result', 'pol.estimated_unit_cost_sen'])
             ->groupBy('supplier_invoice_id');
         $onDeliveryNote = $this->deliveryNoteQuantities($lines->flatten()->map(fn (stdClass $line): int => (int) $line->purchase_order_line_id)->all());
         $payments = DB::table('inventory_supplier_invoice_payments')->whereIn('supplier_invoice_id', $ids === [] ? [0] : $ids)->orderBy('recorded_at')->orderBy('id')
@@ -323,7 +323,7 @@ final class SupplierInvoiceService
                 ...$this->dueAndPayment($row, collect($payments->get($row->id, [])), $today, $names, $branch->timezone, $can['record'] || $can['approve']),
                 ...$this->holdLines(collect($holds->get($row->id, [])), $names, $branch->timezone, $can['record'] || $can['approve']),
                 'claims' => $claims[(int) $row->id] ?? [],
-                ...($cost ? ['totalSen' => (int) $row->lines_total_sen] : []),
+                ...($cost ? ['totalSen' => (int) $row->lines_total_sen, ...self::poAndReceived(collect($lines->get($row->id, [])))] : []),
                 'lines' => collect($lines->get($row->id, []))->map(fn (stdClass $line): array => [
                     'lineId' => (int) $line->id, 'item' => $line->item, 'sku' => $line->sku, 'stockUnit' => $line->stock_unit,
                     // Whether the price matched says something about cost, so others see the quantity check only.
@@ -335,6 +335,22 @@ final class SupplierInvoiceService
             ], $invoices)],
             'orders' => $actor->can(self::RECORD) ? $this->invoiceableOrders($actor, $branch) : [],
         ];
+    }
+
+    /**
+     * Owner, 21 Dec 2026 (prototype): the PO and Received amounts beside the bill. PO is the ordered quantity at the PO's
+     * estimated price, Received the expected cost of what was counted; null when a line has no price.
+     *
+     * @param  Collection<int, stdClass>  $lines
+     * @return array{orderSen: int|null, receivedSen: int|null}
+     */
+    private static function poAndReceived(Collection $lines): array
+    {
+        $order = $lines->every(fn (stdClass $l): bool => $l->estimated_unit_cost_sen !== null)
+            ? (int) round($lines->sum(fn (stdClass $l): float => (float) $l->ordered_quantity * (int) $l->estimated_unit_cost_sen)) : null;
+        $received = $lines->every(fn (stdClass $l): bool => $l->expected_total_sen !== null) ? (int) $lines->sum(fn (stdClass $l): int => (int) $l->expected_total_sen) : null;
+
+        return ['orderSen' => $lines->isEmpty() ? null : $order, 'receivedSen' => $lines->isEmpty() ? null : $received];
     }
 
     /**

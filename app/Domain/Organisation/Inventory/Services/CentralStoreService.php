@@ -89,9 +89,9 @@ final class CentralStoreService
 
         $storeRows = $this->storeStock($organisationId, $dateBranch, $stores);
         $targetDays = app(InventoryPlanningSettingsService::class)->current($organisationId)['branchTargetDays'];
-        $branchRows = $this->branchStock($organisationId, $branchList, array_keys($storeRows), $targetDays);
+        $branchRows = $this->branchStock($organisationId, $branchList, array_keys($storeRows), $targetDays, array_map(fn (array $row): string => (string) $row['usable'], $storeRows));
         $storeRows = $this->search(array_values($storeRows), $needle);
-        $open = $this->openRequests($organisationId, $branchList);
+        $open = $this->openRequests($organisationId, $branchList, $actor);
         $branchRows = $this->search($branchRows, $needle);
 
         return [
@@ -372,9 +372,10 @@ final class CentralStoreService
      *
      * @param  list<Branch>  $branches
      * @param  list<int>  $storeSkuIds
+     * @param  array<int, string>  $storeUsable  usable central store stock by SKU id
      * @return list<array<string, mixed>>
      */
-    private function branchStock(int $organisationId, array $branches, array $storeSkuIds, int $targetDays): array
+    private function branchStock(int $organisationId, array $branches, array $storeSkuIds, int $targetDays, array $storeUsable = []): array
     {
         $levels = DB::table('inventory_reorder_levels as r')
             ->join('inventory_locations as l', fn ($j) => $j->on('l.id', '=', 'r.inventory_location_id')->on('l.organisation_id', '=', 'r.organisation_id'))
@@ -429,9 +430,12 @@ final class CentralStoreService
                 $target = intdiv(intdiv(($useBy[(int) $sku->id][$branch->id] ?? 0) * $targetDays, ReorderSuggestionService::LOOK_BACK_DAYS) + 999, 1000) * 1000;
                 $cells[] = ['branchId' => $branch->id, 'branch' => $branch->name, 'usable' => StockUnitQuantity::format($usable),
                     'level' => $level === null ? null : StockUnitQuantity::format($level), 'below' => $below,
-                    'topUp' => StockUnitQuantity::format(max(0, $target - $usable))];
+                    'topUp' => StockUnitQuantity::format(max(0, $target - $usable)),
+                    // UI parity (prototype "has N days"): whole days of the branch's own use its usable stock covers.
+                    'days' => ($useBy[(int) $sku->id][$branch->id] ?? 0) > 0 ? intdiv($usable * ReorderSuggestionService::LOOK_BACK_DAYS, $useBy[(int) $sku->id][$branch->id]) : null];
             }
-            $rows[] = ['skuCode' => (string) $sku->sku_code, 'itemName' => (string) $sku->generic_name, 'stockUnit' => (string) $sku->stock_unit, 'shortAnywhere' => $short, 'branches' => $cells];
+            $rows[] = ['skuCode' => (string) $sku->sku_code, 'itemName' => (string) $sku->generic_name, 'stockUnit' => (string) $sku->stock_unit, 'shortAnywhere' => $short,
+                'storeUsable' => $storeUsable[(int) $sku->id] ?? '0.000', 'branches' => $cells];
         }
         // Short anywhere first, then by SKU code (already in SKU order; usort keeps it with the code tie-break).
         usort($rows, fn (array $a, array $b): int => [$a['shortAnywhere'] ? 0 : 1, $a['skuCode']] <=> [$b['shortAnywhere'] ? 0 : 1, $b['skuCode']]);
@@ -447,7 +451,7 @@ final class CentralStoreService
      * @param  list<Branch>  $branches  the active branches, by name
      * @return array{groups: list<array{branch: string, rows: list<array<string, mixed>>}>, more: int}
      */
-    private function openRequests(int $organisationId, array $branches): array
+    private function openRequests(int $organisationId, array $branches, ?User $viewer = null): array
     {
         $unresolved = fn ($query) => $query->selectRaw('1')->from('inventory_transfer_differences as d')
             ->leftJoin('inventory_transfer_difference_resolutions as res', 'res.difference_id', '=', 'd.id')
@@ -462,8 +466,14 @@ final class CentralStoreService
             ->join('inventory_locations as destination', fn ($j) => $j->on('destination.id', '=', 'request.destination_location_id')->on('destination.organisation_id', '=', 'request.organisation_id'))
             ->orderBy('request.requested_at')->orderBy('request.id')->limit(self::REQUEST_CAP)
             ->selectRaw('request.public_id, request.request_number, request.status, request.requested_at, request.requesting_branch_id, source.name as source_name, destination.name as destination_name,
-                (SELECT COUNT(*) FROM inventory_stock_request_lines line WHERE line.stock_request_id = request.id) as line_count')
+                (SELECT COUNT(*) FROM inventory_stock_request_lines line WHERE line.stock_request_id = request.id) as line_count,
+                request.requested_by_user_id,
+                (SELECT string_agg(item.generic_name || \' × \' || trim_scale(line.requested_quantity::numeric)::text || \' \' || sku.stock_unit, \', \' ORDER BY line.id)
+                    FROM inventory_stock_request_lines line JOIN inventory_skus sku ON sku.id = line.inventory_sku_id JOIN inventory_items item ON item.id = sku.inventory_item_id
+                    WHERE line.stock_request_id = request.id) as items')
             ->get();
+        // UI parity (prototype "Items" and "By" columns); names follow the existing staff visibility rule.
+        $name = $viewer === null ? fn (): ?string => null : app(InventoryStaffNames::class)->resolver($viewer, $rows->pluck('requested_by_user_id'));
         $zones = Branch::query()->where('organisation_id', $organisationId)->get(['id', 'timezone'])->keyBy('id');
         $active = [];
         foreach ($branches as $branch) {
@@ -479,6 +489,7 @@ final class CentralStoreService
                 'publicId' => (string) $row->public_id, 'number' => (string) $row->request_number, 'status' => $status,
                 'requestedOn' => CarbonImmutable::parse((string) $row->requested_at)->setTimezone($zone)->format('D j M Y'),
                 'from' => (string) $row->source_name, 'to' => (string) $row->destination_name, 'lineCount' => (int) $row->line_count,
+                'items' => (string) ($row->items ?? ''), 'by' => $name($row->requested_by_user_id === null ? null : (int) $row->requested_by_user_id),
                 'href' => '/inventory/transfers#stock-request-'.$row->public_id,
             ];
             if (isset($active[$branchId])) {

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Access\BranchAccessService;
+use App\Domain\Organisation\Inventory\Services\InventoryReadinessService;
 use App\Domain\Organisation\Inventory\Services\OpeningImportService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -20,12 +21,15 @@ final class OpeningImportController extends Controller
         $branch = app(BranchAccessService::class)->activeBranch($request->user());
         abort_unless($branch !== null, 403);
         // The same checks as Check and Record: active, CA Supervisor, assigned to the active branch today.
-        $service->context($request->user(), $branch->id);
+        [$actor] = $service->context($request->user(), $branch->id);
 
         return Inertia::render('Inventory/OpeningImport', ['import' => [
             'branchName' => $branch->name, 'expectedBranchId' => $branch->id,
             'columns' => OpeningImportService::COLUMNS, 'maxRows' => OpeningImportService::MAX_ROWS,
             // After Record the page shows how many lines were recorded (a count only, from the redirect).
+            'branches' => $service->branchSummary($actor, $branch),
+            // The Readiness card: the same three checks as Pilot readiness, for the active branch.
+            'checklist' => app(InventoryReadinessService::class)->checklist($actor, $branch),
             'recorded' => max(0, min(OpeningImportService::MAX_ROWS, (int) $request->query('recorded', 0))),
         ]]);
     }

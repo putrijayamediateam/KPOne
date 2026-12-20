@@ -106,6 +106,10 @@ final class PurchasingMenuTest extends VisitTestCase
         $row = collect($this->suppliers($finance)['rows'])->firstWhere('publicId', $f['supplier']->public_id);
         $this->assertSame([30, 250, 250, 0, 200, true], [$row['paymentTermsDays'], $row['spendThisMonthSen'], $row['owedSen'], $row['overdueSen'], $row['creditLimitSen'], $row['overLimit']]);
         $this->assertTrue($this->suppliers($finance)['canEditLimit']);
+        // UI parity (20 Dec 2026): the supplier code, and the lead time from its active price list rows (or none).
+        $this->assertSame($f['supplier']->code, $row['code']);
+        $leads = DB::table('inventory_supplier_sku_terms')->where('inventory_supplier_id', $f['supplier']->id)->where('is_active', true)->pluck('lead_time_days');
+        $this->assertSame($leads->isEmpty() ? null : ($leads->min() === $leads->max() ? $leads->min().' days' : $leads->min().' to '.$leads->max().' days'), $row['leadTime']);
 
         // A CA sees the supplier and terms, never the money.
         $ca = $this->suppliers($this->staff('ca'));

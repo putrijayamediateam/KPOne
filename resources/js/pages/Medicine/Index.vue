@@ -154,9 +154,6 @@ const facts = (row: MedicineRow) =>
         { k: 'Usual quantity', v: row.usualQuantity },
         { k: 'Instruction', v: row.defaultInstruction },
         { k: 'Precaution', v: row.defaultPrecaution },
-        { k: 'Drug groups', v: row.allergyGroups.join(', ') },
-        { k: 'Other names', v: row.allergyAliases.join(', ') },
-        { k: 'Status', v: row.isActive ? 'Active' : 'Inactive' },
     ].map((fact) => ({ k: fact.k, v: fact.v || '—' }));
 
 const visit = (overrides: Record<string, string | number> = {}) => {
@@ -916,14 +913,15 @@ const toggleDescription = computed(() => {
                 data-testid="medicine-panel"
             >
                 <section
-                    class="grid gap-4 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+                    class="grid gap-4 rounded-[18px] bg-info-wash p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+                    data-testid="medicine-hero"
                 >
                     <div
                         class="flex flex-wrap items-start justify-between gap-3"
                     >
                         <div class="grid min-w-0 gap-0.5">
                             <p
-                                class="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"
+                                class="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-primary"
                             >
                                 {{
                                     [selected.category, selected.dosageForm]
@@ -972,48 +970,12 @@ const toggleDescription = computed(() => {
                                 @click="openEdit(selected)"
                                 >Edit</Button
                             >
-                            <DropdownMenu>
-                                <DropdownMenuTrigger as-child>
-                                    <Button
-                                        size="icon"
-                                        variant="ghost"
-                                        class="size-8"
-                                        :aria-label="`More actions for ${selected.displayName}`"
-                                        data-action="medicine-row-menu"
-                                    >
-                                        <Ellipsis
-                                            class="size-4"
-                                            aria-hidden="true"
-                                        />
-                                    </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" class="w-56">
-                                    <DropdownMenuItem
-                                        @select="requestToggle(selected)"
-                                        >{{
-                                            selected.isActive
-                                                ? 'Deactivate'
-                                                : 'Activate'
-                                        }}</DropdownMenuItem
-                                    >
-                                    <DropdownMenuItem
-                                        data-action="edit-allergy-groups"
-                                        @select="openGroups(selected)"
-                                        >Drug groups</DropdownMenuItem
-                                    >
-                                    <DropdownMenuItem
-                                        data-action="edit-allergy-aliases"
-                                        @select="openAliases(selected)"
-                                        >Other names</DropdownMenuItem
-                                    >
-                                </DropdownMenuContent>
-                            </DropdownMenu>
                         </div>
                     </div>
                     <div class="grid gap-2.5 sm:grid-cols-3">
                         <div
                             v-if="setup.canManagePrices"
-                            class="rounded-[14px] bg-muted/60 p-3"
+                            class="rounded-[14px] bg-card/80 p-3"
                         >
                             <p class="text-xl font-bold tabular-nums">
                                 {{
@@ -1033,7 +995,7 @@ const toggleDescription = computed(() => {
                         </div>
                         <div
                             v-if="selected.stock"
-                            class="rounded-[14px] bg-muted/60 p-3"
+                            class="rounded-[14px] bg-card/80 p-3"
                         >
                             <p class="text-xl font-bold tabular-nums">
                                 {{ selected.stock.batches.length }}
@@ -1044,7 +1006,7 @@ const toggleDescription = computed(() => {
                         </div>
                         <div
                             v-if="selected.stock"
-                            class="rounded-[14px] bg-muted/60 p-3"
+                            class="rounded-[14px] bg-card/80 p-3"
                         >
                             <p class="text-xl font-bold tabular-nums">
                                 {{ trimQty(onHand(selected)) }}
@@ -1145,6 +1107,96 @@ const toggleDescription = computed(() => {
                             </dd>
                         </div>
                     </dl>
+                </section>
+
+                <section
+                    class="grid gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+                    aria-labelledby="medicine-status-heading"
+                    data-testid="medicine-status-allergy"
+                >
+                    <div
+                        class="flex flex-wrap items-start justify-between gap-3"
+                    >
+                        <div class="min-w-0 flex-1">
+                            <h2
+                                id="medicine-status-heading"
+                                class="text-base font-bold"
+                            >
+                                Status and allergy check
+                            </h2>
+                            <p class="text-xs text-muted-foreground">
+                                An inactive medicine cannot be put on a new
+                                treatment plan; its history stays. Drug groups
+                                and other names are used for the allergy warning
+                                at the Dispensary.
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                class="rounded-full"
+                                @click="requestToggle(selected)"
+                                >{{
+                                    selected.isActive
+                                        ? 'Deactivate'
+                                        : 'Activate'
+                                }}</Button
+                            >
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                class="rounded-full"
+                                data-action="edit-allergy-groups"
+                                @click="openGroups(selected)"
+                                >Drug groups</Button
+                            >
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                class="rounded-full"
+                                data-action="edit-allergy-aliases"
+                                @click="openAliases(selected)"
+                                >Other names</Button
+                            >
+                        </div>
+                    </div>
+                    <table class="w-full text-[13px]">
+                        <thead>
+                            <tr
+                                class="border-b text-left text-xs text-muted-foreground"
+                            >
+                                <th class="py-2 font-medium">Status</th>
+                                <th class="py-2 font-medium">Drug groups</th>
+                                <th class="py-2 font-medium">Other names</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td class="py-2 font-semibold">
+                                    {{
+                                        selected.isActive
+                                            ? 'Active'
+                                            : 'Inactive'
+                                    }}
+                                </td>
+                                <td class="py-2">
+                                    {{
+                                        selected.allergyGroups.join(', ') || '—'
+                                    }}
+                                </td>
+                                <td class="py-2">
+                                    {{
+                                        selected.allergyAliases.join(', ') ||
+                                        '—'
+                                    }}
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </section>
             </aside>
         </div>

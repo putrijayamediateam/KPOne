@@ -183,29 +183,28 @@ function save(row: Row): void {
             class="flex flex-col gap-2.5 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
             data-testid="reorder-levels-page"
         >
-            <div class="flex items-start justify-between gap-4">
-                <div class="min-w-0 flex-1">
-                    <h2 class="text-base font-bold">Reorder levels</h2>
-                    <p class="text-xs text-muted-foreground">
-                        How many days of stock each product should always have
-                        at a branch. The Central store keeps
-                        {{ levels.centralDays }} days of all branches' use.
-                        Below the level shows in Purchasing and Central store.
-                    </p>
-                </div>
-                <span
-                    class="shrink-0 font-semibold whitespace-nowrap"
+            <div>
+                <h2 class="text-base font-bold">Reorder levels</h2>
+                <p class="text-xs text-muted-foreground">
+                    How many days of stock each product should always have at a
+                    branch. The Central store keeps
+                    {{ levels.centralDays }} days of all branches' use. Below
+                    the level shows in Purchasing and Central store.
+                </p>
+                <p
+                    class="mt-2 text-[13px] font-semibold"
                     :class="
                         levels.below
                             ? 'text-amber-800 dark:text-amber-300'
                             : 'text-emerald-700 dark:text-emerald-400'
                     "
-                    >{{
+                >
+                    {{
                         levels.below
                             ? `${levels.below} ${levels.below === 1 ? 'product' : 'products'} below level somewhere`
                             : 'All above level'
-                    }}</span
-                >
+                    }}
+                </p>
             </div>
             <p
                 v-if="levels.rows.length === 0"

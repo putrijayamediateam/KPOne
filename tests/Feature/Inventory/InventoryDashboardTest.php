@@ -59,8 +59,10 @@ final class InventoryDashboardTest extends VisitTestCase
         $this->travelTo($now);
         $this->dispense($f, '1.000');
 
-        $dashboard = $this->page($this->staff('ca'));
-        $this->assertSame(['period' => '30', 'branch' => 'all', 'metric' => 'units'], $dashboard['filters']);
+        // Owner, 21 Dec 2026 (card A): the shared report period (This month, Last month, Last 30 days, Choose dates).
+        $dashboard = $this->page($this->staff('ca'), ['period' => '30']);
+        $this->assertSame(['branch' => 'all', 'metric' => 'units'], $dashboard['filters']);
+        $this->assertSame('30', $dashboard['period']['key']);
         $this->assertFalse($dashboard['canSales']);
         $this->assertNull($dashboard['bills']);
         $this->assertCount(30, $dashboard['days']);
@@ -74,7 +76,8 @@ final class InventoryDashboardTest extends VisitTestCase
         $this->assertSame(0, $row['sen']);
 
         // The last 7 days leave out the use 20 days ago; a CA cannot ask for sales.
-        $week = $this->page($this->staff('ca'), ['period' => '7', 'metric' => 'sales']);
+        $today = now($this->branch->timezone);
+        $week = $this->page($this->staff('ca'), ['period' => 'pick', 'from' => $today->copy()->subDays(6)->toDateString(), 'to' => $today->toDateString(), 'metric' => 'sales']);
         $this->assertCount(7, $week['days']);
         $this->assertSame([3.0, 'units'], [$week['products'][0]['units'], $week['filters']['metric']]);
         $this->assertSame(6, count($dashboard['expiry']));

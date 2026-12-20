@@ -3,9 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Access\BranchAccessService;
+use App\Domain\Clinical\Dispensary\Services\DispensaryReturnService;
 use App\Domain\Organisation\Inventory\Services\CycleCountService;
+use App\Domain\Organisation\Inventory\Services\DifferenceReportService;
 use App\Domain\Organisation\Inventory\Services\GovernedStockService;
 use App\Domain\Organisation\Inventory\Services\InventoryReportExportService;
+use App\Domain\Organisation\Inventory\Services\InventoryReportPeriod;
 use App\Domain\Organisation\Inventory\Services\StockControlSummaryService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,7 +32,15 @@ final class GovernedStockController extends Controller
     /** Menu 5 (owner, 15 Dec 2026): the Stock management tab, read only. */
     public function management(Request $request, StockControlSummaryService $summary): Response
     {
-        return Inertia::render('Inventory/StockManagement', ['summary' => $summary->page($request->user())]);
+        // Owner, 21 Dec 2026 (card A): the prototype's period filter, in the active branch's time zone.
+        $zone = (string) (app(BranchAccessService::class)->activeBranch($request->user())?->timezone ?: config('app.timezone'));
+        try {
+            $period = InventoryReportPeriod::from($request->query(), $zone);
+        } catch (ValidationException) {
+            $period = InventoryReportPeriod::from([], $zone);
+        }
+
+        return Inertia::render('Inventory/StockManagement', ['summary' => $summary->page($request->user(), $period), 'period' => $period]);
     }
 
     public function startCycleCount(Request $request, CycleCountService $cycle): RedirectResponse
@@ -47,7 +58,18 @@ final class GovernedStockController extends Controller
 
     public function writeoffs(Request $request, GovernedStockService $service): Response
     {
-        return Inertia::render('Inventory/GovernedStock', ['stock' => $service->page($request->user(), 'writeoff', $request->query())]);
+        $stock = $service->page($request->user(), 'writeoff', $request->query());
+        // UI parity (owner, 20 Dec 2026): the prototype's "Reported differences" and "Patient returns" cards. Patient
+        // returns show only to someone who may check them (a CA Supervisor), without the patient's name.
+        $actor = $request->user();
+        $returns = null;
+        if ($actor->can('dispensary.view.branch') && $actor->can(DispensaryReturnService::CHECK) && $actor->hasRole('ca_supervisor')) {
+            $list = app(DispensaryReturnService::class)->waitingList($actor, 1, 'waiting', 'all', false);
+            $returns = ['total' => $list['total'], 'rows' => array_map(fn (array $row): array => ['publicId' => $row['publicId'], 'medicine' => $row['medicine'],
+                'quantity' => $row['quantity'], 'unit' => $row['unit'], 'recordedAt' => $row['recordedAt'], 'controlled' => $row['controlled']], $list['rows'])];
+        }
+
+        return Inertia::render('Inventory/GovernedStock', ['stock' => $stock, 'differenceReports' => app(DifferenceReportService::class)->openAtBranch($actor), 'patientReturns' => $returns]);
     }
 
     public function store(Request $request, string $kind, GovernedStockService $service): RedirectResponse

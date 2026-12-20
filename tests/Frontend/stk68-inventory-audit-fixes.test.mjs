@@ -15,10 +15,11 @@ test('Treatment room use opens the record view searched for the item, not past e
     assert.match(update, /query\.set\('stock_q', text\)/);
 });
 
-test('Other branches hides their stock figures unless the server sends them', () => {
-    assert.match(
+// Owner, 21 Dec 2026 (card A): the prototype's Other branches report shows no other branch's stock figure at all.
+test('Other branches shows no stock figure of another branch', () => {
+    assert.doesNotMatch(
         read('resources/js/pages/Inventory/BranchReplenishment.vue'),
-        /<template v-if="row\.to\.onHand !== null">/,
+        /to\.onHand|onHand:/,
     );
 });
 

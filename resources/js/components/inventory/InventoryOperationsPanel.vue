@@ -811,6 +811,14 @@ const transferRows = computed(() =>
               : true,
     ),
 );
+// On the way (prototype parity): "Item × quantity" per line, as the prototype's Items column.
+const transferItems = (row: DocumentRow) =>
+    row.lines
+        .map(
+            (line) =>
+                `${line.item ?? line.sku} × ${trimQuantity(line.dispatchedQuantity ?? line.requestedQuantity ?? '0')}`,
+        )
+        .join(', ');
 const transferTabs = computed(() => [
     {
         key: 'all' as TransferTab,
@@ -2720,7 +2728,9 @@ const saveReorder = () =>
                 data-testid="transfer-layout"
             >
                 <div v-if="transferTable" class="col-span-full">
-                    <h2 class="text-base font-bold">On the way</h2>
+                    <h2 class="text-base font-bold">
+                        Transfers from Central store
+                    </h2>
                     <p class="text-xs text-muted-foreground">
                         Each branch counts what arrives. Stock is added to the
                         branch only after the count.
@@ -2754,6 +2764,7 @@ const saveReorder = () =>
                     class="col-span-full flex flex-wrap items-center justify-between gap-2"
                 >
                     <div
+                        v-if="!transferTable"
                         class="relative inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full bg-muted p-1"
                         role="group"
                         aria-label="Filter transfers"
@@ -2809,6 +2820,7 @@ const saveReorder = () =>
                                 <th class="px-2 py-2 font-medium">From</th>
                                 <th class="px-2 py-2 font-medium">To</th>
                                 <th class="px-2 py-2 font-medium">Items</th>
+                                <th class="px-2 py-2 font-medium">Sent</th>
                                 <th class="px-2 py-2 font-medium">Status</th>
                                 <th class="px-2 py-2">
                                     <span class="sr-only">Open</span>
@@ -2818,7 +2830,7 @@ const saveReorder = () =>
                         <tbody>
                             <tr v-if="transferRows.length === 0">
                                 <td
-                                    colspan="6"
+                                    colspan="7"
                                     class="px-2 py-3 text-muted-foreground"
                                 >
                                     Nothing on the way.
@@ -2838,13 +2850,11 @@ const saveReorder = () =>
                                 <td class="px-2 py-2.5">
                                     {{ row.destination }}
                                 </td>
-                                <td class="px-2 py-2.5 text-xs tabular-nums">
-                                    {{ row.lines.length }}
-                                    {{
-                                        row.lines.length === 1
-                                            ? 'line'
-                                            : 'lines'
-                                    }}
+                                <td class="px-2 py-2.5 text-xs">
+                                    {{ transferItems(row) }}
+                                </td>
+                                <td class="px-2 py-2.5 whitespace-nowrap">
+                                    {{ row.sentOn ?? '—' }}
                                 </td>
                                 <td class="px-2 py-2.5">
                                     <StatusBadge :status="row.status" />

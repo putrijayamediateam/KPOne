@@ -27,15 +27,16 @@ test('the filter band holds the request day and one tile per branch', () => {
         page,
         /data-testid="central-store-hero"[\s\S]*?central-store-request-day[\s\S]*?central-store-week-card/,
     );
-    // UI parity (owner, 19 Dec 2026): a grey band in place of the blue hero, closer to the prototype.
+    // UI parity (owner, 20 Dec 2026): the prototype's white "Request day" card with Change day.
     assert.match(page, /data-testid="central-store-hero"/);
-    assert.match(page, /bg-muted\/60 p-2\.5/);
+    assert.match(page, /rounded-\[18px\] bg-card p-\[18px\]/);
+    assert.match(page, />Change day</);
 });
 
 test('pill tabs, notes behind About, one empty message, pager only past one page', () => {
-    assert.match(page, /variant="pill"/);
-    assert.match(page, /:aria-expanded="aboutOpen"/);
-    assert.match(page, /stay on the Transfers tab of the Inventory page/);
+    // UI parity (owner, 20 Dec 2026): no view pills or About; the Central store column heading opens the store's own stock.
+    assert.match(page, /href="\/inventory\/central-store\?tab=store"/);
+    assert.match(page, /approve, send or receive it on Transfer stock/);
     assert.match(
         page,
         /v-if="store\.filters\.tab === 'store' && store\.stores\.length"/,

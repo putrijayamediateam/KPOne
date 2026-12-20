@@ -4,6 +4,7 @@ namespace App\Domain\Organisation\Inventory\Services;
 
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use stdClass;
 
 /**
@@ -75,5 +76,34 @@ final class PackConversionDirectory
         }
 
         return $blocks;
+    }
+
+    /**
+     * UI parity (owner, 20 Dec 2026): the prototype's "Pack size changes" card. Every SKU with a pack change waiting for
+     * its check, read through blocks() so the checker still never sees the number they are about to type.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function waitingList(User $viewer, string $timezone): array
+    {
+        $skus = DB::table('inventory_pack_conversions as c')
+            ->leftJoin('inventory_pack_conversion_outcomes as o', 'o.pack_conversion_id', '=', 'c.id')
+            ->join('inventory_skus as s', 's.id', '=', 'c.inventory_sku_id')->join('inventory_items as i', 'i.id', '=', 's.inventory_item_id')
+            ->where('c.organisation_id', $viewer->organisation_id)->whereNull('o.id')
+            ->orderBy('c.proposed_at')->limit(50)
+            ->get(['s.id', 's.sku_code', 's.stock_unit', 's.pack_size', 's.purchase_unit', 'i.generic_name'])->unique('id')->values()->all();
+        /** @var list<stdClass> $skus */
+        $blocks = $this->blocks($viewer, $skus, $timezone);
+        $rows = [];
+        foreach ($skus as $sku) {
+            $block = $blocks[(int) $sku->id];
+            if ($block['waiting'] === null) {
+                continue;
+            }
+            $rows[] = ['skuCode' => (string) $sku->sku_code, 'item' => (string) $sku->generic_name, 'baseUnit' => $block['baseUnit'],
+                'current' => $block['current'], 'waiting' => $block['waiting']];
+        }
+
+        return $rows;
     }
 }

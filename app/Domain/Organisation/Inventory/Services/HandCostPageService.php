@@ -48,6 +48,12 @@ final class HandCostPageService
             ->select(['m.*', 's.sku_code', 's.stock_unit', 'i.generic_name', 'i.strength', 'b.name as branch_name', 'batch.batch_number'])
             ->selectSub(fn ($c) => $c->from('inventory_goods_receipts as r')->join('inventory_receipt_corrections as c', 'c.goods_receipt_id', '=', 'r.id')
                 ->whereColumn('r.public_id', 'm.reference_public_id')->where('m.reference_type', 'inventory_goods_receipt')->selectRaw('count(*)'), 'reversed')
+            // UI parity (owner, 18 Dec 2026): the prototype's Source and Last price paid columns.
+            ->selectSub(fn ($d) => $d->from('inventory_goods_receipts as r')->join('inventory_receipt_delivery_evidence as e', 'e.goods_receipt_id', '=', 'r.id')
+                ->whereColumn('r.public_id', 'm.reference_public_id')->where('m.reference_type', 'inventory_goods_receipt')->limit(1)->select('e.delivery_reference'), 'delivery_reference')
+            ->selectSub(fn ($p) => $p->from('stock_movements as paid')->whereColumn('paid.organisation_id', 'm.organisation_id')->whereColumn('paid.inventory_sku_id', 'm.inventory_sku_id')
+                ->whereColumn('paid.id', '<>', 'm.id')->where('paid.movement_type', StockMovement::TYPE_PURCHASE_RECEIPT)->where('paid.cost_source', 'actual')->whereNotNull('paid.unit_cost_sen')
+                ->orderByDesc('paid.occurred_at')->orderByDesc('paid.id')->limit(1)->select('paid.unit_cost_sen'), 'last_paid_sen')
             ->when($q !== '', fn ($builder) => $builder->where(fn ($search) => $search->where('s.sku_code', 'ilike', '%'.$q.'%')->orWhere('i.generic_name', 'ilike', '%'.$q.'%')->orWhere('batch.batch_number', 'ilike', '%'.$q.'%')))
             ->when($state === 'waiting' || $state === 'accepted', fn ($builder) => $builder->whereExists(fn ($cost) => $cost->from('inventory_hand_costs as h')->whereColumn('h.stock_movement_id', 'm.id')->where('h.status', $state)))
             ->when($state === 'needs_cost', fn ($builder) => $builder->whereNotExists(fn ($cost) => $cost->from('inventory_hand_costs as h')->whereColumn('h.stock_movement_id', 'm.id')->whereIn('h.status', ['waiting', 'accepted'])))
@@ -72,6 +78,10 @@ final class HandCostPageService
                 'batch' => (string) ($row->batch_number ?? 'No batch'), 'branch' => (string) ($row->branch_name ?? 'Organisation store'),
                 'date' => $date($row->occurred_at), 'quantity' => (string) $row->quantity, 'quantityScaled' => $quantity, 'unit' => (string) $row->stock_unit,
                 'originalBasis' => 'Original entry: '.($row->unit_cost_sen === null ? 'No cost recorded' : ($row->cost_source === 'estimate' ? 'Estimate RM '.self::money((int) $row->unit_cost_sen).' each' : 'Pre-STK-10B cost RM '.self::money((int) $row->unit_cost_sen).' each')),
+                'source' => $row->movement_type === StockMovement::TYPE_OPENING ? 'Opening stock, '.($row->branch_name ?? 'Organisation store')
+                    : 'Delivery without a price'.($row->delivery_reference ? ', DO '.$row->delivery_reference : '').', '.($row->branch_name ?? 'Organisation store'),
+                'lastPaidSen' => $row->last_paid_sen === null ? null : (int) $row->last_paid_sen,
+                'lastPaid' => $row->last_paid_sen === null ? null : self::money((int) $row->last_paid_sen),
                 'reversed' => (int) $row->reversed > 0, 'canEnter' => $actor->can(HandCostService::ENTER) && $waiting === null && (int) $row->reversed === 0,
                 'acceptedId' => $accepted?->public_id,
                 'history' => $costs->map(fn (HandCost $h): array => [

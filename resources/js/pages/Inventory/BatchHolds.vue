@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
-import { Info, Search } from '@lucide/vue';
-import { computed, nextTick, ref, watch } from 'vue';
+import { Search } from '@lucide/vue';
+import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
-import HoldsRecallsSwitch from '@/components/inventory/HoldsRecallsSwitch.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
-import { ActionLink } from '@/components/ui/action-link';
+import Recalls from '@/components/inventory/RecallsCard.vue';
 import {
     Dialog,
     DialogContent,
@@ -14,9 +13,15 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { PageHeader } from '@/components/ui/page-header';
-import { openRow } from '@/composables/useRowLink';
 import { formatInventoryReason } from '@/lib/inventory-picker';
 import { formatDate } from '@/lib/presentation';
+
+/**
+ * Owner, 21 Dec 2026 (prototype): Holds & recalls is one page with two cards. "Safety holds and recalls" lists the
+ * batches held at this branch, with Place safety hold (pick a batch, then a reason), Start a recall and Release.
+ * "Batch holds and recalls" is the recall table. Every hold still uses the existing place and release actions, with
+ * their lock version and retry key; a recall still uses the recall start and lift.
+ */
 type Row = {
     public_id: string;
     batch_number: string;
@@ -35,26 +40,29 @@ type Row = {
     canPlace: boolean;
     canRelease: boolean;
 };
+type HoldPage = {
+    branchId: number;
+    branchName: string;
+    q: string;
+    show?: 'all' | 'held';
+    counts?: { all: number; held: number };
+    rows: Row[];
+    page: number;
+    lastPage: number;
+    total: number;
+};
 const props = defineProps<{
-    holds: {
-        branchId: number;
-        branchName: string;
-        q: string;
-        /** CL3: the chosen view and its counts across every page. */
-        show?: 'all' | 'held';
-        counts?: { all: number; held: number };
-        rows: Row[];
-        page: number;
-        lastPage: number;
-        total: number;
-    };
+    holds: HoldPage;
+    held?: HoldPage;
+    recalls?: InstanceType<typeof Recalls>['$props']['recalls'] | null;
 }>();
 const query = ref(props.holds.q);
-const aboutOpen = ref(false);
 const open = ref(false);
+const pickOpen = ref(false);
 const selected = ref<Row | null>(null);
 const action = ref<'place' | 'release'>('place');
 const page = usePage();
+const recallCard = ref<InstanceType<typeof Recalls> | null>(null);
 const form = useForm({
     expected_branch_id: props.holds.branchId,
     lock_version: 0,
@@ -72,7 +80,17 @@ const releaseReasons = [
     'inspection_passed',
     'other_approved',
 ];
-const label = (value: string) => value.replaceAll('_', ' ');
+const heldRows = computed(
+    () => (props.held ?? props.holds).rows.filter((row) => row.reason) ?? [],
+);
+const canPlaceAny = computed(() =>
+    props.holds.rows.some((row) => row.canPlace),
+);
+const placeable = computed(() =>
+    props.holds.rows.filter((row) => !row.reason && row.canPlace),
+);
+const since = (row: Row): string =>
+    row.history?.find((entry) => entry.action === 'place')?.at ?? '';
 const show = (row: Row, next: 'place' | 'release') => {
     selected.value = row;
     action.value = next;
@@ -81,36 +99,15 @@ const show = (row: Row, next: 'place' | 'release') => {
     form.lock_version = row.lock_version;
     form.retry_key = crypto.randomUUID();
     form.reason = '';
+    pickOpen.value = false;
     open.value = true;
 };
-const search = (number = 1, view = props.holds.show ?? 'all') =>
-    router.get('/inventory/batch-holds', {
-        q: query.value,
-        page: number,
-        ...(view === 'held' ? { show: 'held' } : {}),
-    });
-// CL3 (demo "Selected batch"): the batch shown in the side panel, browser state only; the first held batch (or the
-// first row) until another is chosen.
-const focusedId = ref<string | null>(null);
-const focused = computed(
-    () =>
-        props.holds.rows.find((row) => row.public_id === focusedId.value) ??
-        props.holds.rows.find((row) => row.reason) ??
-        props.holds.rows[0] ??
-        null,
-);
-// On a phone the chosen batch's card sits below the list, so bring it into view after a tap.
-const choose = (id: string) => {
-    focusedId.value = id;
-
-    if (!window.matchMedia('(min-width: 1024px)').matches) {
-        nextTick(() =>
-            document
-                .querySelector('[data-testid="selected-batch"]')
-                ?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-        );
-    }
-};
+const search = (number = 1) =>
+    router.get(
+        '/inventory/batch-holds',
+        { q: query.value, page: number },
+        { preserveState: true, preserveScroll: true, only: ['holds'] },
+    );
 const submit = () => {
     if (!selected.value) {
         return;
@@ -131,6 +128,7 @@ watch(
     () => page.props.branchContext?.active?.id,
     () => {
         open.value = false;
+        pickOpen.value = false;
         selected.value = null;
         query.value = '';
         form.reset();
@@ -139,7 +137,7 @@ watch(
 </script>
 
 <template>
-    <Head title="Batch safety holds" />
+    <Head title="Holds and recalls" />
     <main class="w-full space-y-4 px-4 py-4 text-sm sm:px-6 lg:px-8 lg:py-6">
         <PageHeader
             class="text-base"
@@ -148,198 +146,192 @@ watch(
         >
         </PageHeader>
         <InventoryHubTabs hub="stock" current="review" sub="holds" />
-        <HoldsRecallsSwitch current="holds" />
 
         <section
-            class="flex flex-col gap-3 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
-            aria-label="Find batches"
-            data-testid="holds-hero"
+            class="flex flex-col gap-2.5 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+            aria-labelledby="holds-title"
+            data-testid="holds-card"
         >
-            <div
-                v-if="holds.counts"
-                class="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3"
-                role="radiogroup"
-                aria-label="Show"
-                data-testid="holds-tiles"
-            >
-                <button
-                    v-for="tile in [
-                        {
-                            view: 'all',
-                            label: 'All batches',
-                            count: holds.counts.all,
-                            hint: 'Every batch at this branch',
-                        },
-                        {
-                            view: 'held',
-                            label: 'Held',
-                            count: holds.counts.held,
-                            hint: 'Cannot be allocated or dispensed',
-                        },
-                    ] as const"
-                    :key="tile.view"
-                    type="button"
-                    role="radio"
-                    :aria-checked="(holds.show ?? 'all') === tile.view"
-                    class="flex w-full min-w-0 cursor-pointer flex-col gap-0.5 rounded-xl px-3 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    :class="
-                        (holds.show ?? 'all') === tile.view
-                            ? 'bg-card ring-2 ring-primary/60'
-                            : 'bg-card/70 hover:bg-card'
-                    "
-                    @click="search(1, tile.view)"
-                >
-                    <span
-                        class="flex items-center gap-1.5 font-semibold whitespace-nowrap"
-                        >{{ tile.label
-                        }}<span
-                            class="rounded-full bg-primary px-1.5 text-xs leading-[18px] font-semibold text-primary-foreground tabular-nums"
-                            >{{ tile.count }}</span
-                        ></span
-                    >
-                    <span class="truncate text-xs text-muted-foreground">{{
-                        tile.hint
-                    }}</span>
-                </button>
-            </div>
-            <form
-                class="flex flex-wrap items-center gap-2"
-                role="search"
-                @submit.prevent="search()"
-            >
-                <div class="relative min-w-[14rem] flex-1">
-                    <label for="holds-search" class="sr-only"
-                        >Search SKU or batch</label
-                    >
-                    <Search
-                        class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
-                        aria-hidden="true"
-                    />
-                    <input
-                        id="holds-search"
-                        v-model="query"
-                        type="search"
-                        maxlength="100"
-                        placeholder="Search SKU or batch"
-                        class="h-11 w-full rounded-full border-0 bg-card pr-4 pl-10 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:h-9"
-                    />
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                    <h2 id="holds-title" class="text-base font-bold">
+                        Safety holds and recalls
+                    </h2>
+                    <p class="text-xs text-muted-foreground">
+                        A safety hold stops one batch at one branch. A recall
+                        stops a batch at every branch until it is lifted, with a
+                        reason. Held stock cannot be dispensed or transferred.
+                    </p>
                 </div>
-                <button
-                    class="inline-flex min-h-11 items-center justify-center rounded-full bg-card px-4 text-sm font-medium whitespace-nowrap hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                    type="submit"
-                >
-                    Search
-                </button>
-                <button
-                    type="button"
-                    class="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[13px] whitespace-nowrap text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                    :aria-expanded="aboutOpen"
-                    aria-controls="holds-about"
-                    @click="aboutOpen = !aboutOpen"
-                >
-                    <Info class="size-4" aria-hidden="true" />
-                    {{ aboutOpen ? 'Hide' : 'About this page' }}
-                </button>
-            </form>
-            <div
-                v-show="aboutOpen"
-                id="holds-about"
-                class="space-y-1 rounded-xl bg-card/70 px-4 py-3 text-[12.5px] text-muted-foreground"
-                data-testid="hub-page-note"
+                <div class="flex flex-wrap gap-2">
+                    <button
+                        v-if="canPlaceAny"
+                        type="button"
+                        class="inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                        data-testid="hold-place"
+                        @click="pickOpen = true"
+                    >
+                        Place safety hold
+                    </button>
+                    <button
+                        v-if="recalls?.can.start"
+                        type="button"
+                        class="inline-flex min-h-11 items-center rounded-full border border-primary/35 bg-card px-4 text-sm font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                        @click="recallCard?.openStart()"
+                    >
+                        Start a recall
+                    </button>
+                </div>
+            </div>
+            <p
+                v-if="heldRows.length === 0"
+                class="py-3 text-[13px] text-muted-foreground"
             >
-                <p>
-                    {{
-                        'A hold applies to this batch at this branch only. Multi-branch recalls need one hold per branch.'
-                    }}
-                </p>
-                <p>
-                    Place: a CA Supervisor, Finance Officer or Director.
-                    Release: a Finance Officer or Director, never the person who
-                    placed the hold.
-                </p>
-                <p>
-                    Held stock cannot be allocated or dispensed. Placing or
-                    releasing a hold changes no quantity and creates no
-                    movement. A different authorised person must release the
-                    hold. No disposal, patient tracing or notifications.
-                </p>
+                No batch is on a safety hold at {{ holds.branchName }}.
+            </p>
+            <div v-else class="overflow-x-auto">
+                <table
+                    class="w-full min-w-[680px] border-collapse text-[13px]"
+                    aria-label="Batch holds"
+                >
+                    <thead>
+                        <tr class="text-left text-xs text-muted-foreground">
+                            <th class="px-2 py-2 font-medium">Product</th>
+                            <th class="px-2 py-2 font-medium">Batch</th>
+                            <th class="px-2 py-2 font-medium">Why</th>
+                            <th class="px-2 py-2 font-medium">Since</th>
+                            <th class="px-2 py-2 font-medium">Status</th>
+                            <th class="px-2 py-2 font-medium">
+                                <span class="sr-only">Actions</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="row in heldRows"
+                            :key="row.public_id"
+                            class="border-t border-border align-top"
+                        >
+                            <td class="px-2 py-2.5 font-semibold">
+                                {{ row.sku_code }}
+                            </td>
+                            <td class="px-2 py-2.5">
+                                {{ row.batch_number }}
+                                <span
+                                    class="block text-xs text-muted-foreground"
+                                    >Expiry
+                                    {{ formatDate(row.expiry_date) }}</span
+                                >
+                            </td>
+                            <td class="px-2 py-2.5">
+                                {{ formatInventoryReason(row.reason ?? '') }}
+                            </td>
+                            <td class="px-2 py-2.5">{{ since(row) }}</td>
+                            <td class="px-2 py-2.5">
+                                <span
+                                    class="rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300"
+                                    >On hold, this branch</span
+                                >
+                            </td>
+                            <td class="px-2 py-2.5 text-right">
+                                <button
+                                    v-if="row.canRelease"
+                                    type="button"
+                                    class="inline-flex min-h-9 items-center rounded-full border border-primary/35 px-3 text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                    @click="show(row, 'release')"
+                                >
+                                    Release
+                                </button>
+                                <span
+                                    v-else
+                                    class="text-xs text-muted-foreground"
+                                    >Another person releases it.</span
+                                >
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </section>
 
-        <!-- Page review 55 (owner pick 9 Dec 2026, layout B): the list beside the chosen batch and its actions. -->
-        <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-            <section
-                class="flex min-w-0 flex-col gap-2 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
-                aria-label="Batches"
-            >
-                <p class="text-[12.5px] text-muted-foreground">
-                    {{ holds.total }}
-                    {{ holds.total === 1 ? 'batch' : 'batches' }} · 25 per page.
-                    Search includes batches beyond this page.
-                </p>
-                <p
-                    v-if="holds.rows.length === 0"
-                    class="rounded-xl bg-muted/50 p-6 text-center text-sm text-muted-foreground"
-                >
-                    No batches match.
-                </p>
-                <ul v-else aria-label="Batch holds" class="divide-y">
-                    <li
-                        v-for="row in holds.rows"
-                        :key="row.public_id"
-                        class="-mx-2 grid min-h-[52px] cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl px-2.5 py-2.5"
-                        :class="
-                            focused?.public_id === row.public_id
-                                ? 'row-chosen'
-                                : 'hover:bg-muted/40'
-                        "
-                        @click="openRow($event, () => choose(row.public_id))"
+        <Recalls v-if="recalls" ref="recallCard" :recalls="recalls" embedded />
+
+        <Dialog v-model:open="pickOpen">
+            <DialogContent class="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+                <DialogHeader>
+                    <DialogTitle>Place safety hold</DialogTitle>
+                    <DialogDescription
+                        >Pick a batch at {{ holds.branchName }}, then a reason.
+                        No stock quantity will change.</DialogDescription
                     >
-                        <div class="min-w-0">
-                            <h2
-                                class="wrap-anywhere lg:truncate"
-                                :class="
-                                    focused?.public_id === row.public_id
-                                        ? 'font-semibold'
-                                        : 'font-medium'
-                                "
-                            >
-                                <button
-                                    type="button"
-                                    class="rounded-md text-left hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                    :title="`${row.sku_code} · ${row.batch_number}`"
-                                    :aria-pressed="
-                                        focused?.public_id === row.public_id
-                                    "
-                                    @click="choose(row.public_id)"
-                                >
-                                    {{ row.sku_code }} · {{ row.batch_number }}
-                                </button>
-                            </h2>
-                            <p class="text-[12.5px] text-muted-foreground">
-                                Expiry:
-                                <span class="whitespace-nowrap">{{
-                                    formatDate(row.expiry_date)
-                                }}</span>
-                                · Status:
-                                {{ label(row.status) }}
-                            </p>
-                        </div>
-                        <p
-                            v-if="row.reason"
-                            class="rounded-full bg-warning-wash px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-amber-800 dark:text-amber-300"
+                </DialogHeader>
+                <form
+                    class="flex items-center gap-2"
+                    role="search"
+                    @submit.prevent="search()"
+                >
+                    <div class="relative flex-1">
+                        <label for="holds-search" class="sr-only"
+                            >Search SKU or batch</label
                         >
-                            Held: {{ formatInventoryReason(row.reason) }}
-                        </p>
+                        <Search
+                            class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+                            aria-hidden="true"
+                        />
+                        <input
+                            id="holds-search"
+                            v-model="query"
+                            type="search"
+                            maxlength="100"
+                            placeholder="Search SKU or batch"
+                            class="h-11 w-full rounded-full border border-input bg-card pr-4 pl-10 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:h-9"
+                        />
+                    </div>
+                    <button
+                        class="inline-flex min-h-11 items-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent lg:min-h-9"
+                        type="submit"
+                    >
+                        Search
+                    </button>
+                </form>
+                <p
+                    v-if="placeable.length === 0"
+                    class="py-3 text-[13px] text-muted-foreground"
+                >
+                    No batch to hold matches.
+                </p>
+                <ul v-else class="divide-y" aria-label="Batches">
+                    <li
+                        v-for="row in placeable"
+                        :key="row.public_id"
+                        class="flex items-center justify-between gap-3 py-2"
+                    >
+                        <span class="min-w-0">
+                            <span class="block font-medium wrap-anywhere"
+                                >{{ row.sku_code }} ·
+                                {{ row.batch_number }}</span
+                            >
+                            <span class="block text-xs text-muted-foreground"
+                                >Expiry {{ formatDate(row.expiry_date) }}</span
+                            >
+                        </span>
+                        <button
+                            type="button"
+                            class="inline-flex min-h-9 shrink-0 items-center rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            @click="show(row, 'place')"
+                        >
+                            Choose
+                        </button>
                     </li>
                 </ul>
                 <nav
                     v-if="holds.lastPage > 1"
-                    aria-label="Batch hold pages"
-                    class="flex items-center gap-3 border-t border-border/60 pt-3"
+                    aria-label="Batch pages"
+                    class="flex items-center gap-3 pt-2"
                 >
                     <button
-                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent disabled:opacity-50 lg:min-h-9"
+                        type="button"
+                        class="inline-flex min-h-11 items-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent disabled:opacity-50 lg:min-h-9"
                         :disabled="holds.page <= 1"
                         @click="search(holds.page - 1)"
                     >
@@ -347,111 +339,16 @@ watch(
                     ><span class="text-[13px] text-muted-foreground"
                         >{{ holds.page }} / {{ holds.lastPage }}</span
                     ><button
-                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent disabled:opacity-50 lg:min-h-9"
+                        type="button"
+                        class="inline-flex min-h-11 items-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent disabled:opacity-50 lg:min-h-9"
                         :disabled="holds.page >= holds.lastPage"
                         @click="search(holds.page + 1)"
                     >
                         Next
                     </button>
                 </nav>
-            </section>
-
-            <section
-                v-if="focused"
-                class="flex min-w-0 flex-col gap-3 rounded-2xl bg-card p-4 shadow-card lg:sticky lg:top-4 dark:ring-1 dark:ring-white/5"
-                aria-labelledby="selected-batch-heading"
-                data-testid="selected-batch"
-            >
-                <div>
-                    <p class="text-xs text-muted-foreground">Selected batch</p>
-                    <h2
-                        id="selected-batch-heading"
-                        class="text-[15px] font-semibold wrap-anywhere"
-                    >
-                        {{ focused.sku_code }} · {{ focused.batch_number }}
-                    </h2>
-                </div>
-                <p
-                    v-if="focused.reason"
-                    class="self-start rounded-full bg-warning-wash px-2.5 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-300"
-                >
-                    Held: {{ formatInventoryReason(focused.reason) }}
-                </p>
-                <p v-else class="text-[12.5px] text-muted-foreground">
-                    No active branch hold
-                </p>
-                <p class="text-[12.5px] text-muted-foreground">
-                    Expiry {{ formatDate(focused.expiry_date) }} ·
-                    {{ label(focused.status) }}.
-                    {{
-                        focused.reason
-                            ? 'Held stock cannot be dispensed.'
-                            : 'Dispensing uses this batch normally.'
-                    }}
-                </p>
-                <div
-                    v-if="
-                        focused.canPlace || focused.canRelease || focused.reason
-                    "
-                    class="flex flex-wrap items-center gap-2"
-                    data-testid="selected-batch-actions"
-                >
-                    <button
-                        v-if="focused.canPlace"
-                        type="button"
-                        class="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-[22px] text-sm font-semibold whitespace-nowrap text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                        @click="show(focused, 'place')"
-                    >
-                        Place safety hold
-                    </button>
-                    <button
-                        v-if="focused.canRelease"
-                        type="button"
-                        class="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-[22px] text-sm font-semibold whitespace-nowrap text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                        @click="show(focused, 'release')"
-                    >
-                        Release hold
-                    </button>
-                    <p
-                        v-else-if="focused.reason"
-                        class="text-xs text-muted-foreground"
-                    >
-                        A different authorised checker is required for release.
-                    </p>
-                </div>
-                <ul
-                    v-if="focused.history?.length"
-                    class="space-y-1.5 border-t border-border/60 pt-3 text-[12.5px]"
-                    aria-label="Hold history"
-                >
-                    <li v-for="(entry, index) in focused.history" :key="index">
-                        <span class="font-medium">{{
-                            entry.action === 'place' ? 'Placed' : 'Released'
-                        }}</span>
-                        · {{ formatInventoryReason(entry.reason) }}
-                        <span class="block text-muted-foreground"
-                            >{{ entry.by }} · {{ entry.at }}</span
-                        >
-                    </li>
-                </ul>
-                <div
-                    class="flex flex-wrap gap-2 border-t border-border/60 pt-3"
-                >
-                    <ActionLink
-                        href="/inventory/recalls"
-                        variant="outline"
-                        class="min-h-11 rounded-full lg:min-h-9"
-                        >Recalls</ActionLink
-                    >
-                    <ActionLink
-                        href="/inventory/writeoffs"
-                        variant="outline"
-                        class="min-h-11 rounded-full lg:min-h-9"
-                        >Write off stock</ActionLink
-                    >
-                </div>
-            </section>
-        </div>
+            </DialogContent>
+        </Dialog>
         <Dialog v-model:open="open"
             ><DialogContent class="max-h-[90dvh] overflow-y-auto"
                 ><DialogHeader

@@ -12,23 +12,6 @@ const page = readFileSync(
 );
 const flat = page.replace(/\s+/g, ' ');
 
-test('a blue card holds the four status tiles, the payment filter and the folded page text', () => {
-    const hero = page.slice(
-        page.indexOf('data-testid="bill-hero"'),
-        page.indexOf('<EmptyState'),
-    );
-    assert.match(page, /data-testid="bill-hero"/);
-    assert.match(hero, /data-testid="invoice-tile"/);
-    assert.match(hero, /invoices\.counts\[tab\.value\]/);
-    assert.match(hero, /'bg-card ring-2 ring-primary\/60'/);
-    assert.match(hero, /data-testid="pay-filter"/);
-    assert.match(hero, /:aria-expanded="aboutOpen"/);
-    assert.match(hero, /v-show="aboutOpen"/);
-    assert.match(hero, /KPJaya pays nothing/);
-    assert.match(hero, /data-testid="amounts-hidden-note"/);
-});
-
-// UI parity (owner, 18 Dec 2026): the prototype's Supplier bills table; the bill opens in a pop-up.
 test('a table of bills and the bill in a pop-up; no third Decide column', () => {
     assert.match(page, /<h2 class="text-base font-bold">Supplier bills<\/h2>/);
     assert.match(page, /data-testid="bill-popup"/);

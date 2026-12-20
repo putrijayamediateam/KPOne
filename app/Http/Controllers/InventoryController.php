@@ -14,6 +14,7 @@ use App\Domain\Organisation\Inventory\Services\InventoryOperationsDirectoryServi
 use App\Domain\Organisation\Inventory\Services\InventoryPickerService;
 use App\Domain\Organisation\Inventory\Services\InventoryReferenceAdministrationService;
 use App\Domain\Organisation\Inventory\Services\InventoryReportExportService;
+use App\Domain\Organisation\Inventory\Services\InventoryReportPeriod;
 use App\Domain\Organisation\Inventory\Services\MedicineSalesReportService;
 use App\Domain\Organisation\Inventory\Services\PurchaseRequestService;
 use App\Domain\Organisation\Inventory\Services\ReceivingLogService;
@@ -169,6 +170,9 @@ class InventoryController extends Controller
             'operations' => $operationDirectory,
             'receiptMemoryContext' => $this->receiptMemoryContext($request, $actor, $activeBranch),
             'canDownload' => InventoryReportExportService::mayDownload($actor, 'purchase-orders'),
+            // Owner, 21 Dec 2026 (prototype): Receiving reviews, Delivery problems and Corrections after posting above the PO table.
+            'unorderedItems' => app(UnorderedItemService::class)->page($actor),
+            'receiving' => fn () => app(ReceivingReviewService::class)->page($actor, $request->query()),
         ]);
     }
 
@@ -201,9 +205,13 @@ class InventoryController extends Controller
     /** Inventory rebuild, Menu 4: the receiving log, read only. */
     public function receivingLog(Request $request, ReceivingLogService $log): Response
     {
+        // Owner, 21 Dec 2026 (card A): the prototype's period filter sets the dates.
+        $zone = (string) (app(BranchAccessService::class)->activeBranch($request->user())?->timezone ?: config('app.timezone'));
+        $period = InventoryReportPeriod::from($request->query(), $zone);
+
         return Inertia::render('Inventory/ReceivingLog', [
-            'log' => $log->page($request->user(), $request->query()),
-            'counts' => $log->counts($request->user()),
+            'log' => $log->page($request->user(), [...$request->only(['page', 'supplier']), ...($period['key'] === 'pick' ? $request->only(['from', 'to']) : ['from' => $period['from'], 'to' => $period['to']])]),
+            'period' => $period,
         ]);
     }
 

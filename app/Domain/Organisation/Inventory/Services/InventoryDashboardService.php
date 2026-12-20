@@ -21,8 +21,6 @@ use Illuminate\Support\Facades\DB;
  */
 final class InventoryDashboardService
 {
-    public const PERIODS = ['7' => 'Last 7 days', '30' => 'Last 30 days', 'month' => 'This month'];
-
     /** Days of use behind "days left", as Reorder suggestions. */
     public const USE_DAYS = ReorderSuggestionService::LOOK_BACK_DAYS;
 
@@ -45,7 +43,6 @@ final class InventoryDashboardService
         $mine = $this->branches->availableBranches($actor)
             ->filter(fn (Branch $branch): bool => $branch->organisation_id === $organisationId && $this->branches->hasEffectiveAssignment($actor, $branch))
             ->sortBy('name')->values();
-        $period = in_array($query['period'] ?? null, array_map('strval', array_keys(self::PERIODS)), true) ? (string) $query['period'] : '30';
         $branchFilter = (string) ($query['branch'] ?? 'all');
         $scope = $branchFilter === 'all' ? $mine : $mine->where('id', (int) $branchFilter)->values();
         if ($scope->isEmpty()) {
@@ -56,12 +53,11 @@ final class InventoryDashboardService
         $metric = $canSales && ($query['metric'] ?? null) === 'sales' ? 'sales' : 'units';
         $zone = (string) ($active->timezone ?: config('app.timezone'));
         $today = CarbonImmutable::now($zone)->startOfDay();
-        $from = match ($period) {
-            '7' => $today->subDays(6),
-            'month' => $today->startOfMonth(),
-            default => $today->subDays(29),
-        };
-        $until = $today->addDay();
+        // Owner, 21 Dec 2026 (card A): the shared report period (InventoryReportPeriod), This month by default.
+        $period = InventoryReportPeriod::from(array_intersect_key($query, array_flip(['period', 'from', 'to'])), $zone);
+        $from = CarbonImmutable::parse($period['from'], $zone);
+        $last = CarbonImmutable::parse($period['to'], $zone);
+        $until = $last->addDay();
 
         $branchIds = array_values($scope->pluck('id')->map(fn (mixed $id): int => (int) $id)->all());
         $locations = DB::table('inventory_locations')->where('organisation_id', $organisationId)->whereIn('branch_id', $branchIds)
@@ -79,7 +75,7 @@ final class InventoryDashboardService
         $sales = $canSales ? $this->sales($organisationId, $branchIds, $from, $until, $zone) : collect();
         if ($canSales) {
             abort_if($this->audit->record('inventory.dashboard.viewed', null, [
-                'period' => $period, 'scope' => $branchFilter === 'all' ? 'all' : 'branch', 'branch_id' => $branchFilter === 'all' ? null : (int) $branchFilter, 'metric' => $metric,
+                'period' => $period['key'], 'from' => $period['from'], 'to' => $period['to'], 'scope' => $branchFilter === 'all' ? 'all' : 'branch', 'branch_id' => $branchFilter === 'all' ? null : (int) $branchFilter, 'metric' => $metric,
             ], $actor, $active) === null, 503, 'The page could not be recorded, so it was not shown.');
         }
 
@@ -103,13 +99,13 @@ final class InventoryDashboardService
             ->where('s.organisation_id', $organisationId)->whereIn('s.id', $skuIds)->get(['s.id', 's.sku_code', 's.stock_unit', 'i.generic_name'])->keyBy('id');
 
         return [
-            'filters' => ['period' => $period, 'branch' => $branchFilter, 'metric' => $metric],
-            'periods' => array_map(fn (string $key, string $label): array => ['value' => (string) $key, 'label' => $label], array_map('strval', array_keys(self::PERIODS)), array_values(self::PERIODS)),
+            'filters' => ['branch' => $branchFilter, 'metric' => $metric],
+            'period' => ['key' => $period['key'], 'from' => $period['from'], 'to' => $period['to'], 'label' => $period['label']],
             'branches' => array_values($mine->map(fn (Branch $branch): array => ['id' => $branch->id, 'name' => $branch->name])->all()),
             'scopeBranches' => array_values($scope->map(fn (Branch $branch): array => ['id' => $branch->id, 'name' => $branch->name])->all()),
             'canSales' => $canSales,
-            'range' => ['from' => $from->toDateString(), 'to' => $today->toDateString()],
-            'days' => $this->days($from, $today, $dispensed, $sales),
+            'range' => ['from' => $from->toDateString(), 'to' => $last->toDateString()],
+            'days' => $this->days($from, $last, $dispensed, $sales),
             'expiry' => $this->expiryMonths($today, $expiry),
             'products' => $this->products($skus, $locations, $dispensed, $sales, $onHand, $used),
             'bills' => $canSales ? $sales->pluck('invoice')->unique()->count() : null,

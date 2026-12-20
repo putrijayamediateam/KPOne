@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { Head, router, usePage } from '@inertiajs/vue3';
-import { Info } from '@lucide/vue';
 import { computed, nextTick, reactive, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
@@ -12,7 +11,6 @@ import { Input } from '@/components/ui/input';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
-import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
 import type { Claim } from '@/lib/supplier-claims';
@@ -77,6 +75,8 @@ type Invoice = {
     // STK-62b: delivery-order photos of the order's receipts.
     photos?: string[];
     totalSen?: number;
+    orderSen?: number | null;
+    receivedSen?: number | null;
     lines: InvoiceLine[];
     // STK-49: terms and due date frozen when recorded, and the "paid in Bukku" record.
     termsDays: number | null;
@@ -234,7 +234,6 @@ const errors = computed(
 const busy = ref(false);
 // Port (demo SupplierInvoices): Record an invoice opens in the middle card; the list picks the invoice shown there.
 const recordOpen = ref(false);
-const aboutOpen = ref(false);
 const selectedId = ref<string | null>(null);
 const current = computed(
     () =>
@@ -282,6 +281,21 @@ const payFilters: { value: PayFilter; label: string }[] = [
     { value: 'overdue', label: 'Overdue' },
     { value: 'paid', label: 'Paid' },
 ];
+// Owner, 21 Dec 2026 (prototype): the claims not closed on the bills shown, for the Supplier claims card.
+const claimRows = computed(() =>
+    props.invoices.invoices.rows.flatMap((invoice) =>
+        invoice.claims
+            .filter((claim) => claim.status !== 'closed')
+            .map((claim) => ({ invoice, claim })),
+    ),
+);
+const claimReasons: Record<string, string> = {
+    short_delivery: 'Short delivery',
+    damaged: 'Damaged goods',
+    wrong_item: 'Wrong item',
+    over_charged: 'Over-charged',
+    other: 'Other',
+};
 const liveClaim = (invoice: Invoice) =>
     invoice.claims.find((claim) => claim.status !== 'closed') ?? null;
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -792,78 +806,145 @@ const decisionError = computed(() =>
             </template>
         </PageHeader>
         <InventoryHubTabs hub="purchasing" current="bills" />
-        <section
-            class="rounded-2xl bg-muted/60 p-4"
-            aria-label="Supplier invoices by status"
-            data-testid="bill-hero"
-        >
-            <nav
-                v-if="invoices.can.view"
-                aria-label="Invoice status"
-                data-testid="invoice-tabs"
+        <EmptyState
+            v-if="!invoices.can.view"
+            title="You cannot open supplier invoices"
+            description="Supplier invoices are recorded by an Account Assistant or Finance Officer and approved by a Finance Officer."
+            data-testid="no-invoice-access"
+        />
+
+        <!-- Page review 65 (owner pick 9 Dec 2026, layout B): list | the invoice, with its decision and payment inside it. -->
+        <div v-else class="flex flex-col gap-4">
+            <!-- Owner, 21 Dec 2026 (prototype): Supplier claims first, then the bills table with PO, Received and Bill. -->
+            <section
+                class="flex w-full min-w-0 flex-col gap-2.5 rounded-[18px] bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+                aria-labelledby="claims-title"
+                data-testid="claims-card"
             >
-                <ul class="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
-                    <li v-for="tab in tabs" :key="tab.value" class="flex">
-                        <button
-                            type="button"
-                            class="flex w-full min-w-0 flex-col gap-0.5 rounded-xl px-3 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                            :class="
-                                invoices.pay === 'all' &&
-                                tab.value === invoices.tab
-                                    ? 'bg-card ring-2 ring-primary/60'
-                                    : 'bg-card/70 hover:bg-card'
-                            "
-                            :aria-current="
-                                invoices.pay === 'all' &&
-                                tab.value === invoices.tab
-                                    ? 'page'
-                                    : undefined
-                            "
-                            data-testid="invoice-tile"
-                            @click="visit(tab.value)"
-                        >
-                            <span
-                                class="text-xl font-semibold tracking-[-0.02em] tabular-nums sm:text-2xl"
-                                >{{ invoices.counts[tab.value] }}</span
-                            >
-                            <span class="text-xs text-muted-foreground">{{
-                                tab.label
-                            }}</span>
-                        </button>
-                    </li>
-                </ul>
-            </nav>
-            <div v-if="invoices.can.view">
-                <!-- STK-49 (Daniel): the payment filter, a segmented control with counts; a select on a phone. -->
-                <div class="mt-3 lg:max-w-md" data-testid="pay-filter">
-                    <div
-                        role="group"
-                        aria-label="Payment"
-                        class="hidden w-full gap-0.5 rounded-full bg-muted p-0.5 lg:flex"
+                <div>
+                    <h2 id="claims-title" class="text-base font-bold">
+                        Supplier claims
+                    </h2>
+                    <p class="text-xs text-muted-foreground">
+                        A claim to the supplier for short or damaged stock on a
+                        bill (credit note expected). Finance follows it up; it
+                        does not change stock.
+                    </p>
+                </div>
+                <p
+                    v-if="claimRows.length === 0"
+                    class="py-2 text-[13px] text-muted-foreground"
+                >
+                    No open claim on the bills shown.
+                </p>
+                <div v-else class="overflow-x-auto">
+                    <table
+                        class="w-full min-w-[640px] border-collapse text-[13px]"
                     >
-                        <SlidingPill />
-                        <button
-                            v-for="filter in payFilters"
-                            :key="filter.value"
-                            type="button"
-                            class="min-h-9 flex-1 cursor-pointer rounded-full px-2 text-[12.5px] whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                            :class="
-                                invoices.pay === filter.value
-                                    ? 'bg-card font-semibold shadow-card'
-                                    : 'text-foreground/80'
-                            "
-                            :aria-pressed="invoices.pay === filter.value"
-                            @click="visit(invoices.tab, 1, filter.value)"
+                        <thead>
+                            <tr class="text-left text-xs text-muted-foreground">
+                                <th class="px-2 py-2 font-medium">Bill</th>
+                                <th class="px-2 py-2 font-medium">What</th>
+                                <th class="px-2 py-2 font-medium">Opened</th>
+                                <th class="px-2 py-2 font-medium">Status</th>
+                                <th class="px-2 py-2">
+                                    <span class="sr-only">Open</span>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="row in claimRows"
+                                :key="row.claim.publicId"
+                                class="border-t border-border align-top"
+                            >
+                                <td class="px-2 py-2.5 font-semibold">
+                                    {{ row.invoice.number }}
+                                </td>
+                                <td class="px-2 py-2.5">
+                                    {{ claimReasons[row.claim.reason] }}:
+                                    {{
+                                        row.claim.lines
+                                            .map(
+                                                (line) =>
+                                                    `${line.quantity ?? ''} ${line.stockUnit} ${line.item}`,
+                                            )
+                                            .join(', ')
+                                    }}
+                                </td>
+                                <td class="px-2 py-2.5 whitespace-nowrap">
+                                    {{ row.claim.openedOn }}
+                                    <span
+                                        class="block text-xs text-muted-foreground"
+                                        >{{ row.claim.openedBy }}</span
+                                    >
+                                </td>
+                                <td class="px-2 py-2.5">
+                                    <span
+                                        class="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+                                        >{{
+                                            claimStatusLabel[row.claim.status]
+                                        }}</span
+                                    >
+                                </td>
+                                <td class="px-2 py-2.5 text-right">
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        class="min-h-11 rounded-full lg:min-h-8"
+                                        :aria-label="`Open ${row.invoice.number}`"
+                                        @click="pick(row.invoice)"
+                                        >Open</Button
+                                    >
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            <section
+                class="flex w-full min-w-0 flex-col gap-2.5 rounded-[18px] bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+                aria-label="Invoices"
+            >
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="text-base font-bold">Supplier bills</h2>
+                    <div
+                        class="flex flex-wrap items-center gap-2"
+                        data-testid="bill-filters"
+                    >
+                        <label class="sr-only" for="bill-status"
+                            >Invoice status</label
                         >
-                            {{ filter.label }}
-                            {{ invoices.payCounts[filter.value] }}
-                        </button>
-                    </div>
-                    <label class="grid gap-1 text-[13px] font-medium lg:hidden"
-                        >Payment
                         <select
+                            id="bill-status"
+                            :value="invoices.tab"
+                            class="h-9 rounded-full border border-input bg-card px-3 text-[13px]"
+                            data-testid="invoice-tabs"
+                            @change="
+                                (event) =>
+                                    visit(
+                                        (event.target as HTMLSelectElement)
+                                            .value as Tab,
+                                    )
+                            "
+                        >
+                            <option
+                                v-for="tab in tabs"
+                                :key="tab.value"
+                                :value="tab.value"
+                            >
+                                {{ tab.label }} ·
+                                {{ invoices.counts[tab.value] }}
+                            </option>
+                        </select>
+                        <label class="sr-only" for="bill-pay">Payment</label>
+                        <select
+                            id="bill-pay"
                             :value="invoices.pay"
-                            class="h-11 w-full rounded-[10px] border border-input bg-field-fill px-3 text-foreground"
+                            class="h-9 rounded-full border border-input bg-card px-3 text-[13px]"
+                            data-testid="pay-filter"
+                            title="Overdue = unpaid and past the due date."
                             @change="
                                 (event) =>
                                     visit(
@@ -883,95 +964,37 @@ const decisionError = computed(() =>
                                 {{ invoices.payCounts[filter.value] }}
                             </option>
                         </select>
-                    </label>
-                    <p class="mt-1 text-[12px] text-muted-foreground">
-                        Overdue = unpaid and past the due date.
-                    </p>
-                </div>
-                <!-- STK-74: bills with a supplier claim not yet closed. -->
-                <Button
-                    type="button"
-                    variant="outline"
-                    class="mt-2 min-h-11 rounded-full lg:min-h-9"
-                    :class="invoices.claimsOnly ? 'bg-card font-semibold' : ''"
-                    :aria-pressed="invoices.claimsOnly"
-                    data-testid="claims-filter"
-                    @click="visit(invoices.tab, 1, 'all', !invoices.claimsOnly)"
-                    >Open claims {{ invoices.claimCount }}</Button
-                >
-            </div>
-            <p
-                v-if="invoices.can.view && !invoices.showAmounts"
-                class="mt-2 text-[12.5px] text-muted-foreground"
-                data-testid="amounts-hidden-note"
-            >
-                Invoice amounts are shown only to a Director or Finance Officer.
-            </p>
-            <div class="mt-3 flex flex-col items-start gap-2">
-                <button
-                    type="button"
-                    class="inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-[13px] text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
-                    :aria-expanded="aboutOpen"
-                    aria-controls="bill-about"
-                    @click="aboutOpen = !aboutOpen"
-                >
-                    <Info class="size-4" aria-hidden="true" />
-                    {{ aboutOpen ? 'Hide' : 'About this page' }}
-                </button>
-                <div
-                    v-show="aboutOpen"
-                    id="bill-about"
-                    class="grid gap-2 rounded-xl bg-card/70 px-4 py-3 text-[12.5px] text-muted-foreground"
-                    data-testid="hub-page-note"
-                >
-                    <p>
-                        Record the supplier's invoice against its purchase
-                        order. KPJaya compares each line with what was ordered,
-                        what was received and what it cost (three-way match).
-                        Any difference waits for a Finance Officer who did not
-                        record it. <strong>KPJaya pays nothing:</strong> a
-                        matched or accepted invoice is ready to pay outside
-                        KPJaya.
-                    </p>
-                    <p>
-                        Supplier invoices are recorded by an Account Assistant
-                        or Finance Officer and approved by a Finance Officer.
-                        The Director sees them without deciding.
-                    </p>
-                    <p class="flex flex-wrap gap-2">
-                        <Button
-                            as-child
-                            variant="outline"
-                            class="h-11 rounded-full lg:h-9"
-                            ><a href="/inventory/supplier-terms"
-                                >Supplier price list</a
-                            ></Button
+                        <button
+                            type="button"
+                            class="inline-flex h-9 items-center rounded-full border border-input px-3 text-[13px] hover:bg-accent"
+                            :class="
+                                invoices.claimsOnly
+                                    ? 'bg-primary/10 font-semibold text-primary'
+                                    : ''
+                            "
+                            :aria-pressed="invoices.claimsOnly"
+                            data-testid="claims-filter"
+                            @click="
+                                visit(
+                                    invoices.tab,
+                                    1,
+                                    'all',
+                                    !invoices.claimsOnly,
+                                )
+                            "
                         >
-                        <Button
-                            as-child
-                            variant="outline"
-                            class="h-11 rounded-full lg:h-9"
-                            ><a href="/inventory">Purchase orders</a></Button
-                        >
-                    </p>
+                            Open claims {{ invoices.claimCount }}
+                        </button>
+                    </div>
                 </div>
-            </div>
-        </section>
-
-        <EmptyState
-            v-if="!invoices.can.view"
-            title="You cannot open supplier invoices"
-            description="Supplier invoices are recorded by an Account Assistant or Finance Officer and approved by a Finance Officer."
-            data-testid="no-invoice-access"
-        />
-
-        <!-- Page review 65 (owner pick 9 Dec 2026, layout B): list | the invoice, with its decision and payment inside it. -->
-        <div v-else class="flex flex-col gap-4">
-            <section
-                class="flex w-full min-w-0 flex-col gap-2.5 rounded-[18px] bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
-                aria-label="Invoices"
-            >
-                <h2 class="text-base font-bold">Supplier bills</h2>
+                <p
+                    v-if="!invoices.showAmounts"
+                    class="text-[12.5px] text-muted-foreground"
+                    data-testid="amounts-hidden-note"
+                >
+                    Invoice amounts are shown only to a Director or Finance
+                    Officer.
+                </p>
                 <p
                     v-if="invoices.invoices.rows.length === 0"
                     class="text-muted-foreground"
@@ -989,12 +1012,23 @@ const decisionError = computed(() =>
                                 <th class="px-2 py-2 font-medium">Bill</th>
                                 <th class="px-2 py-2 font-medium">PO</th>
                                 <th class="px-2 py-2 font-medium">Supplier</th>
-                                <th
-                                    v-if="invoices.showAmounts"
-                                    class="px-2 py-2 text-right font-medium"
-                                >
-                                    Bill
-                                </th>
+                                <template v-if="invoices.showAmounts">
+                                    <th
+                                        class="px-2 py-2 text-right font-medium"
+                                    >
+                                        PO
+                                    </th>
+                                    <th
+                                        class="px-2 py-2 text-right font-medium"
+                                    >
+                                        Received
+                                    </th>
+                                    <th
+                                        class="px-2 py-2 text-right font-medium"
+                                    >
+                                        Bill
+                                    </th>
+                                </template>
                                 <th class="px-2 py-2 font-medium">Check</th>
                                 <th class="px-2 py-2 font-medium">Due</th>
                                 <th class="px-2 py-2">
@@ -1024,12 +1058,31 @@ const decisionError = computed(() =>
                                 <td class="px-2 py-2">
                                     {{ invoice.supplier }}
                                 </td>
-                                <td
-                                    v-if="invoices.showAmounts"
-                                    class="px-2 py-2 text-right whitespace-nowrap tabular-nums"
-                                >
-                                    {{ money(invoice.totalSen) }}
-                                </td>
+                                <template v-if="invoices.showAmounts">
+                                    <td
+                                        class="px-2 py-2 text-right whitespace-nowrap tabular-nums"
+                                    >
+                                        {{
+                                            invoice.orderSen == null
+                                                ? '—'
+                                                : money(invoice.orderSen)
+                                        }}
+                                    </td>
+                                    <td
+                                        class="px-2 py-2 text-right whitespace-nowrap tabular-nums"
+                                    >
+                                        {{
+                                            invoice.receivedSen == null
+                                                ? '—'
+                                                : money(invoice.receivedSen)
+                                        }}
+                                    </td>
+                                    <td
+                                        class="px-2 py-2 text-right font-semibold whitespace-nowrap tabular-nums"
+                                    >
+                                        {{ money(invoice.totalSen) }}
+                                    </td>
+                                </template>
                                 <td class="px-2 py-2">
                                     <span class="flex flex-wrap gap-1">
                                         <StatusBadge

@@ -118,7 +118,7 @@ final class MedicineSalesReportTest extends VisitTestCase
             $this->assertSame($before, $tables->mapWithKeys(fn (string $t): array => [$t => DB::table($t)->count()])->all());
             $this->assertSame($audits + 1, DB::table('audit_logs')->where('event', 'inventory.medicine_sales.viewed')->count());
             $metadata = json_decode((string) DB::table('audit_logs')->where('event', 'inventory.medicine_sales.viewed')->latest('id')->value('metadata'), true);
-            $this->assertSame(['branch_id', 'month', 'rank', 'scope'], collect($metadata)->keys()->sort()->values()->all());
+            $this->assertSame(['branch_id', 'from', 'month', 'rank', 'scope', 'to'], collect($metadata)->keys()->sort()->values()->all());
         }
     }
 

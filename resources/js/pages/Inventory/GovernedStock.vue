@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { Head, router, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { History, Info, Search } from '@lucide/vue';
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import BackToUpdateStock from '@/components/inventory/BackToUpdateStock.vue';
 import CaseReturnLine from '@/components/inventory/CaseReturnLine.vue';
@@ -9,6 +9,7 @@ import CsvDownloadButton from '@/components/inventory/CsvDownloadButton.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import ReturnCaseDialog from '@/components/inventory/ReturnCaseDialog.vue';
 import ScanInput from '@/components/inventory/ScanInput.vue';
+import { Button } from '@/components/ui/button';
 import {
     Dialog,
     DialogContent,
@@ -131,9 +132,51 @@ const props = defineProps<{
         cycle?: Page<CycleRow> & {
             intervals: Record<'A' | 'B' | 'C', number>;
             lookBackDays: number;
+            classes?: Array<{
+                class: 'A' | 'B' | 'C';
+                items: number;
+                everyDays: number;
+                next: string | null;
+            }>;
+            dueByClass: Array<{
+                class: 'A' | 'B' | 'C';
+                count: number;
+                names: string[];
+                due: string;
+                open: boolean;
+            }>;
         };
     };
+    differenceReports?: {
+        rows: Array<{
+            id: number;
+            item: string;
+            skuCode: string;
+            batchNumber: string;
+            location: string;
+            observed: string;
+            reportedAt: string;
+        }>;
+        total: number;
+    };
+    patientReturns?: {
+        total: number;
+        rows: Array<{
+            publicId: string;
+            medicine: string;
+            quantity: string;
+            unit: string;
+            recordedAt: string;
+            controlled: boolean;
+        }>;
+    } | null;
 }>();
+const observedWords: Record<string, string> = {
+    fewer: 'Fewer than the screen',
+    more: 'More than the screen',
+    damaged_or_expired: 'Damaged or expired',
+    unsure: 'Not sure',
+};
 const title =
     props.stock.mode === 'count'
         ? 'Stock count (governed)'
@@ -209,6 +252,15 @@ function search(page = 1, targets = 1, cycle = props.stock.cycle?.page ?? 1) {
 }
 // STK-23: open STK-5 count cases for every batch of a SKU at a location.
 const starting = ref<string | null>(null);
+// UI parity: "Start count" on a class opens the detailed counts due list, where each item starts its own blind count.
+function showDue() {
+    view.value = 'due';
+    void nextTick(() =>
+        document
+            .getElementById('counts-due-heading')
+            ?.scrollIntoView({ block: 'start' }),
+    );
+}
 function startCount(row: CycleRow) {
     if (starting.value) {
         return;
@@ -586,15 +638,264 @@ const targetColumns =
             hub="control"
             :current="stock.mode === 'count' ? 'counts' : 'writeoffs'"
         />
-        <!-- STK-66b: say who can start a count, so a person who can't is not left looking for a form. -->
-        <p
-            v-if="stock.mode === 'count' && !stock.canPropose"
-            class="rounded-2xl bg-muted px-4 py-3 text-[13.5px] text-muted-foreground"
-            data-testid="count-who"
-        >
-            Only a CA Supervisor or Store Admin can start a count. You can
-            follow the counts here.
-        </p>
+        <!-- UI parity (owner, 20 Dec 2026): the prototype's "Reported differences" and "Patient returns" cards. -->
+        <template v-if="stock.mode === 'writeoff'">
+            <section
+                class="flex min-w-0 flex-col gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+                data-testid="reported-differences"
+            >
+                <div>
+                    <h2 class="text-base font-bold">Reported differences</h2>
+                    <p class="text-xs text-muted-foreground">
+                        Anyone who sees a difference on the shelf reports it
+                        here. It changes no stock; a CA Supervisor, Branch
+                        Manager, Finance or Director looks at it and counts if
+                        needed.
+                    </p>
+                </div>
+                <table
+                    v-if="differenceReports && differenceReports.rows.length"
+                    class="w-full text-left text-[13px]"
+                >
+                    <thead class="text-xs text-muted-foreground">
+                        <tr class="border-b">
+                            <th class="px-2 py-2 font-medium">Product</th>
+                            <th class="px-2 py-2 font-medium">Batch</th>
+                            <th class="px-2 py-2 font-medium">Location</th>
+                            <th class="px-2 py-2 font-medium">What they saw</th>
+                            <th class="px-2 py-2 font-medium">Reported</th>
+                            <th class="px-2 py-2">
+                                <span class="sr-only">Open</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="report in differenceReports.rows"
+                            :key="report.id"
+                            class="border-b last:border-b-0"
+                        >
+                            <td class="px-2 py-2.5 font-semibold">
+                                {{ report.skuCode }} · {{ report.item }}
+                            </td>
+                            <td class="px-2 py-2.5">
+                                {{ report.batchNumber }}
+                            </td>
+                            <td class="px-2 py-2.5">{{ report.location }}</td>
+                            <td class="px-2 py-2.5">
+                                {{
+                                    observedWords[report.observed] ??
+                                    report.observed
+                                }}
+                            </td>
+                            <td class="px-2 py-2.5">{{ report.reportedAt }}</td>
+                            <td class="px-2 py-2.5 text-right">
+                                <Link
+                                    :href="`/inventory/counts?q=${encodeURIComponent(report.skuCode)}`"
+                                    class="inline-flex min-h-9 items-center rounded-full border px-3.5 text-[13px] font-semibold hover:bg-muted/50"
+                                    >Count</Link
+                                >
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+            <section
+                v-if="patientReturns"
+                class="flex min-w-0 flex-col gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+                data-testid="patient-returns"
+            >
+                <div>
+                    <h2 class="text-base font-bold">Patient returns</h2>
+                    <p class="text-xs text-muted-foreground">
+                        Medicine a patient brings back. It never goes back to
+                        stock: it is recorded and disposed (controlled medicine
+                        also goes in the register).
+                    </p>
+                </div>
+                <p
+                    v-if="!patientReturns.rows.length"
+                    class="text-[13px] text-muted-foreground"
+                >
+                    No patient returns wait for a check.
+                </p>
+                <table v-else class="w-full text-left text-[13px]">
+                    <thead class="text-xs text-muted-foreground">
+                        <tr class="border-b">
+                            <th class="px-2 py-2 font-medium">Recorded</th>
+                            <th class="px-2 py-2 font-medium">Product</th>
+                            <th class="px-2 py-2 font-medium">Qty</th>
+                            <th class="px-2 py-2 font-medium">Status</th>
+                            <th class="px-2 py-2">
+                                <span class="sr-only">Open</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="item in patientReturns.rows"
+                            :key="item.publicId"
+                            class="border-b last:border-b-0"
+                        >
+                            <td class="px-2 py-2.5">{{ item.recordedAt }}</td>
+                            <td class="px-2 py-2.5 font-semibold">
+                                {{ item.medicine }}
+                            </td>
+                            <td class="px-2 py-2.5 tabular-nums">
+                                {{ item.quantity }} {{ item.unit }}
+                            </td>
+                            <td class="px-2 py-2.5">
+                                <StatusBadge
+                                    status="to_dispose"
+                                    tone="warning"
+                                    label="To check and dispose"
+                                />
+                            </td>
+                            <td class="px-2 py-2.5 text-right">
+                                <Link
+                                    href="/dispensary/returns-to-check"
+                                    class="inline-flex min-h-9 items-center rounded-full border px-3.5 text-[13px] font-semibold hover:bg-muted/50"
+                                    >Check</Link
+                                >
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+        </template>
+        <!-- UI parity (owner, 20 Dec 2026): the prototype's "Cycle counts (ABC)" and "Counts due" cards come first. -->
+        <template v-if="stock.mode === 'count' && stock.cycle?.classes">
+            <section
+                class="flex min-w-0 flex-col gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+                data-testid="cycle-classes"
+            >
+                <div>
+                    <h2 class="text-base font-bold">Cycle counts (ABC)</h2>
+                    <p class="text-xs text-muted-foreground">
+                        Besides the full stock take: A items (most dispensed)
+                        are counted every {{ stock.cycle.intervals.A }} days, B
+                        every {{ stock.cycle.intervals.B }} days, C every
+                        {{ stock.cycle.intervals.C }} days. Blind count, like
+                        the full stock take.
+                    </p>
+                </div>
+                <table class="w-full text-left text-[13px]">
+                    <thead class="text-xs text-muted-foreground">
+                        <tr class="border-b">
+                            <th class="px-2 py-2 font-medium">Class</th>
+                            <th class="px-2 py-2 font-medium">Items</th>
+                            <th class="px-2 py-2 font-medium">Count every</th>
+                            <th class="px-2 py-2 font-medium">Next</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="line in stock.cycle.classes"
+                            :key="line.class"
+                            class="border-b last:border-b-0"
+                        >
+                            <td class="px-2 py-2.5 font-semibold">
+                                {{ line.class }}
+                            </td>
+                            <td class="px-2 py-2.5">
+                                {{ line.items }}
+                                {{ line.items === 1 ? 'item' : 'items' }}
+                            </td>
+                            <td class="px-2 py-2.5">
+                                {{ line.everyDays }} days
+                            </td>
+                            <td class="px-2 py-2.5">{{ line.next ?? '—' }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+            <section
+                class="flex min-w-0 flex-col gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+                data-testid="counts-due-classes"
+            >
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div class="min-w-0 flex-1">
+                        <h2 class="text-base font-bold">Counts due</h2>
+                        <p class="text-xs text-muted-foreground">
+                            Counts the cycle plan says are due at this branch.
+                            Start count opens the blind count.
+                        </p>
+                        <!-- STK-66b: say who can start a count, so a person who can't is not left looking for a form. -->
+                        <p
+                            v-if="!stock.canPropose"
+                            class="text-xs text-muted-foreground"
+                            data-testid="count-who"
+                        >
+                            Only a CA Supervisor or Store Admin can start a
+                            count. You can follow the counts here.
+                        </p>
+                    </div>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        class="rounded-full border-primary/40 text-primary"
+                        aria-controls="governed-about"
+                        :aria-expanded="aboutOpen"
+                        @click="aboutOpen = !aboutOpen"
+                        >Who does what</Button
+                    >
+                </div>
+                <p
+                    v-if="stock.cycle.dueByClass.length === 0"
+                    class="text-[13px] text-muted-foreground"
+                >
+                    Nothing is due today.
+                </p>
+                <table v-else class="w-full text-left text-[13px]">
+                    <thead class="text-xs text-muted-foreground">
+                        <tr class="border-b">
+                            <th class="px-2 py-2 font-medium">Class</th>
+                            <th class="px-2 py-2 font-medium">Items</th>
+                            <th class="px-2 py-2 font-medium">Due</th>
+                            <th class="px-2 py-2 font-medium">Status</th>
+                            <th class="px-2 py-2">
+                                <span class="sr-only">Actions</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="line in stock.cycle.dueByClass"
+                            :key="line.class"
+                            class="border-b last:border-b-0"
+                        >
+                            <td class="px-2 py-2.5 font-semibold">
+                                {{ line.class }}
+                            </td>
+                            <td class="px-2 py-2.5">
+                                {{
+                                    line.count <= 3
+                                        ? line.names.join(', ')
+                                        : `${line.count} items`
+                                }}
+                            </td>
+                            <td class="px-2 py-2.5">{{ line.due }}</td>
+                            <td class="px-2 py-2.5">
+                                {{ line.open ? 'Counting' : '' }}
+                            </td>
+                            <td class="px-2 py-2.5 text-right">
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    class="rounded-full"
+                                    @click="showDue"
+                                    >{{
+                                        stock.canPropose
+                                            ? 'Start count'
+                                            : 'See items'
+                                    }}</Button
+                                >
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+        </template>
 
         <!-- Page review 54 (layout C): the views as tiles, search and scanning in a blue hero; one line per row below. -->
         <!-- UI parity (owner, 19 Dec 2026): the prototype's white card with its heading, in place of the blue hero. -->
@@ -605,7 +906,7 @@ const targetColumns =
         >
             <div class="lg:col-span-2">
                 <h2 class="text-base font-bold">
-                    {{ stock.mode === 'count' ? 'Stock take' : 'Write-offs' }}
+                    {{ stock.mode === 'count' ? 'Count sheet' : 'Write-offs' }}
                 </h2>
                 <p class="text-xs text-muted-foreground">
                     {{
@@ -1293,7 +1594,7 @@ const targetColumns =
         >
             <div class="space-y-1 px-4 py-3">
                 <h2 id="counts-due-heading" class="text-[15px] font-semibold">
-                    Counts due ({{ stock.cycle.total }})
+                    Items due, one by one ({{ stock.cycle.total }})
                 </h2>
                 <p class="text-[12.5px] text-muted-foreground">
                     Class A is counted every

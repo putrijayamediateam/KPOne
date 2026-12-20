@@ -34,17 +34,11 @@ test('STK-49: the Due line reads in words with a dot, and never shows money', ()
     assert.doesNotMatch(due, /money|Sen\b|RM/);
 });
 
-test('STK-49: the payment filter is a segmented control with counts from 1024 px and a select on a phone', () => {
+// Owner, 21 Dec 2026 (prototype): the payment filter is a small select with counts in the Supplier bills header.
+test('STK-49: the payment filter is a select with counts in the bills header', () => {
     assert.match(page, /data-testid="pay-filter"/);
-    assert.match(
-        page,
-        /class="hidden w-full gap-0\.5 rounded-full bg-muted p-0\.5 lg:flex"/,
-    );
     assert.match(page, /invoices\.payCounts\[filter\.value\]/);
-    assert.match(
-        page,
-        /class="grid gap-1 text-\[13px\] font-medium lg:hidden"/,
-    );
+    assert.match(page, /<select\s+id="bill-pay"/);
     assert.match(flat, /Overdue = unpaid and past the due date\./);
 });
 

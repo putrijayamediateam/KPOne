@@ -62,7 +62,8 @@ final class MedicineSalesReportService
             ? Branch::query()->where('organisation_id', $organisationId)->orderBy('name')->get(['id', 'name', 'timezone'])
             : $branches->where('id', (int) $scope)->values();
 
-        $lines = $this->lines($organisationId, array_values($inScope->all()), $filters['month']);
+        $range = $filters['from'] !== null && $filters['to'] !== null ? [$filters['from'], $filters['to']] : self::monthRange($filters['month']);
+        $lines = $this->lines($organisationId, array_values($inScope->all()), $range);
         // Menu 6 (owner, 15 Dec 2026): who pays, over the last six full months, and a forecast for the next three.
         $history = [];
         foreach (array_reverse(array_slice(array_keys($months), 1, 6)) as $month) {
@@ -75,7 +76,7 @@ final class MedicineSalesReportService
         $belowPages = max(1, (int) ceil(count($below) / self::PAGE));
         // PNL-MED-5: medicines whose cost a unit is above a Panel's price limit, on each Panel's list in force at the end of
         // the month (today for the current month). The clinic loses money on each such Panel claim.
-        $monthEnd = min(CarbonImmutable::parse($filters['month'].'-01', $zone)->endOfMonth()->toDateString(), $now->toDateString());
+        $monthEnd = min($range[1], $now->toDateString());
         $limits = app(PanelMedicineLimits::class)->onDate($organisationId, array_values(array_filter(array_column($computed['medicines'], 'id'))), $monthEnd);
         $aboveLimit = [];
         foreach ($computed['medicines'] as $m) {
@@ -90,12 +91,12 @@ final class MedicineSalesReportService
         $belowPage = min($filters['belowPage'], $belowPages);
 
         abort_if($this->audit->record('inventory.medicine_sales.viewed', null, [
-            'month' => $filters['month'], 'scope' => $scope === 'all' ? 'all' : 'branch', 'branch_id' => $scope === 'all' ? null : (int) $scope, 'rank' => $filters['rank'],
+            'month' => $filters['month'], 'from' => $range[0], 'to' => $range[1], 'scope' => $scope === 'all' ? 'all' : 'branch', 'branch_id' => $scope === 'all' ? null : (int) $scope, 'rank' => $filters['rank'],
         ], $actor, $active) === null, 503, 'The page could not be recorded, so it was not shown.');
 
         return [
             'banner' => StockValuationReportService::BANNER,
-            'filters' => ['month' => $filters['month'], 'branch' => $scope === 'all' ? 'all' : (string) $scope, 'rank' => $filters['rank'], 'belowPage' => $belowPage],
+            'filters' => ['month' => $filters['month'], 'from' => $range[0], 'to' => $range[1], 'branch' => $scope === 'all' ? 'all' : (string) $scope, 'rank' => $filters['rank'], 'belowPage' => $belowPage],
             'months' => array_map(fn (string $value, string $label): array => ['value' => $value, 'label' => $label], array_keys($months), array_values($months)),
             'monthLabel' => $months[$filters['month']],
             'branches' => $branches->map(fn (Branch $b): array => ['id' => (string) $b->id, 'name' => (string) $b->name])->values()->all(),
@@ -114,6 +115,14 @@ final class MedicineSalesReportService
             ),
             'aboveLimit' => array_slice($aboveLimit, 0, self::PAGE),
             'aboveLimitTotal' => count($aboveLimit),
+            // Owner, 21 Dec 2026 (card A): the prototype's "Medicine sales checks" table, over every medicine of the period.
+            'checks' => [
+                'belowLines' => $computed['summary']['belowLines'],
+                'shortfallSen' => array_sum(array_column($below, 'shortfallSen')),
+                'aboveLimit' => count($aboveLimit),
+                'aboveLimitSen' => array_sum(array_map(fn (array $a): int => $a['unitCostSen'] - $a['limitSen'], $aboveLimit)),
+                'freeLines' => $computed['summary']['freeLines'],
+            ],
             'below' => ['rows' => array_slice($below, ($belowPage - 1) * self::PAGE, self::PAGE), 'page' => $belowPage, 'lastPage' => $belowPages, 'total' => count($below)],
         ];
     }
@@ -135,7 +144,7 @@ final class MedicineSalesReportService
      * @param  array<string, mixed>  $query
      * @param  list<int>  $branchIds
      * @param  list<string>  $months
-     * @return array{month: string, branch: string, rank: string, belowPage: int}
+     * @return array{month: string, branch: string, rank: string, belowPage: int, from: ?string, to: ?string}
      */
     private function filters(array $query, array $branchIds, int $active, array $months): array
     {
@@ -144,6 +153,8 @@ final class MedicineSalesReportService
             'branch' => ['nullable', 'string', 'max:20'],
             'rank' => ['nullable', 'string', Rule::in(self::RANKS)],
             'below_page' => ['nullable', 'integer', 'min:1', 'max:10000'],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
         ], [
             'month.in' => 'Choose one of the last '.self::MONTHS.' months.',
             'rank.in' => 'Rank by Sales or Gross profit.',
@@ -158,6 +169,9 @@ final class MedicineSalesReportService
             'branch' => $scope === 'all' ? 'all' : (string) (int) $scope,
             'rank' => (string) ($data['rank'] ?? 'sales'),
             'belowPage' => (int) ($data['below_page'] ?? 1),
+            // Owner, 21 Dec 2026 (card A): the prototype's period filter; From and To (both given) replace the month.
+            'from' => isset($data['from'], $data['to']) ? (string) $data['from'] : null,
+            'to' => isset($data['from'], $data['to']) ? (string) $data['to'] : null,
         ];
     }
 
@@ -165,18 +179,19 @@ final class MedicineSalesReportService
      * Medicine lines of invoices finalised in the month, still finalised, each cut in its own branch's time zone.
      *
      * @param  list<Branch>  $branches
+     * @param  array{0: string, 1: string}  $range
      * @return list<\stdClass>
      */
-    private function lines(int $organisationId, array $branches, string $month): array
+    private function lines(int $organisationId, array $branches, array $range): array
     {
         if ($branches === []) {
             return [];
         }
 
-        $rows = $this->scoped($organisationId, $branches, $month)
+        $rows = $this->scoped($organisationId, $branches, $range)
             ->orderBy('l.id')
             // PKG-4c: an item sold inside a package counts at its share of the package price, not RM 0.00.
-            ->get(['l.id', DB::raw('coalesce(l.package_share_sen, l.line_total_sen) as line_total_sen'), DB::raw('l.catalogue_package_id is not null as in_package'), 'l.dispensary_item_id', 'd.medicine_catalogue_item_id', 'v.coverage_type as payer'])->all();
+            ->get(['l.id', DB::raw('coalesce(l.package_share_sen, l.line_total_sen) as line_total_sen'), DB::raw('l.catalogue_package_id is not null as in_package'), 'l.dispensary_item_id', 'd.medicine_catalogue_item_id', 'v.coverage_type as payer', 'l.invoice_id'])->all();
 
         return array_values($rows);
     }
@@ -225,8 +240,9 @@ final class MedicineSalesReportService
             $id = (int) $line->medicine_catalogue_item_id;
             $c = $byItem[(int) $line->dispensary_item_id] ?? ['milliSen' => 0, 'uncosted' => 0, 'estimate' => false, 'units' => []];
             $sales = (int) $line->line_total_sen;
-            $med = $medicines[$id] ?? ['id' => $id, 'salesSen' => 0, 'costMilliSen' => 0, 'uncosted' => false, 'estimate' => false, 'units' => [], 'belowLines' => 0, 'shortfallMilliSen' => 0, 'freeLines' => 0, 'packageLines' => 0, 'selfPaySen' => 0, 'panelSen' => 0];
+            $med = $medicines[$id] ?? ['id' => $id, 'salesSen' => 0, 'costMilliSen' => 0, 'uncosted' => false, 'estimate' => false, 'units' => [], 'belowLines' => 0, 'shortfallMilliSen' => 0, 'freeLines' => 0, 'packageLines' => 0, 'selfPaySen' => 0, 'panelSen' => 0, 'invoices' => []];
             $med['salesSen'] += $sales;
+            $med['invoices'][(int) ($line->invoice_id ?? 0)] = true;
             $med['packageLines'] += (bool) ($line->in_package ?? false) ? 1 : 0;
             $med['costMilliSen'] += $c['milliSen'];
             // A line with no dispensing movement at all has no cost to show.
@@ -290,6 +306,8 @@ final class MedicineSalesReportService
                 // PNL-MED-5: our cost a unit, only when the cost is complete and every unit dispensed is the same stock unit.
                 'unitCostSen' => $complete && count($units) === 1 && array_sum($units) > 0 ? (int) round($med['costMilliSen'] / array_sum($units)) : null,
                 'packageLines' => $med['packageLines'],
+                // Owner, 21 Dec 2026 (card A): the prototype's Bills column, invoices with this medicine.
+                'bills' => count($med['invoices']),
             ];
             $totals['salesSen'] += $med['salesSen'];
             $totals['belowLines'] += $med['belowLines'];
@@ -371,18 +389,32 @@ final class MedicineSalesReportService
      *
      * @param  list<Branch>  $branches
      */
-    private function scoped(int $organisationId, array $branches, string $month): Builder
+    /** @return array{0: string, 1: string} the first and last day (Y-m-d) of a month (Y-m) */
+    private static function monthRange(string $month): array
+    {
+        $first = CarbonImmutable::parse($month.'-01');
+
+        return [$first->toDateString(), $first->endOfMonth()->toDateString()];
+    }
+
+    /**
+     * @param  list<Branch>  $branches
+     * @param  string|array{0: string, 1: string}  $range
+     */
+    private function scoped(int $organisationId, array $branches, string|array $range): Builder
     {
         return DB::table('invoice_lines as l')->join('invoices as i', 'i.id', '=', 'l.invoice_id')->join('dispensary_items as d', 'd.id', '=', 'l.dispensary_item_id')->leftJoin('visits as v', 'v.id', '=', 'i.visit_id')
             ->where('l.organisation_id', $organisationId)->where('i.organisation_id', $organisationId)
             ->where('l.line_type', 'medicine')->where('i.status', 'finalized')
-            ->where(function ($q) use ($branches, $month): void {
+            ->where(function ($q) use ($branches, $range): void {
+                [$from, $to] = is_array($range) ? $range : self::monthRange($range);
                 foreach ($branches as $branch) {
                     $zone = (string) ($branch->timezone ?: config('app.timezone'));
-                    $start = CarbonImmutable::parse($month.'-01 00:00:00', $zone);
+                    $start = CarbonImmutable::parse($from.' 00:00:00', $zone);
+                    $end = CarbonImmutable::parse($to.' 00:00:00', $zone)->addDay();
                     $q->orWhere(fn ($b) => $b->where('i.branch_id', $branch->id)
                         ->where('i.finalized_at', '>=', $start->utc()->toDateTimeString())
-                        ->where('i.finalized_at', '<', $start->addMonthNoOverflow()->utc()->toDateTimeString()));
+                        ->where('i.finalized_at', '<', $end->utc()->toDateTimeString()));
                 }
             });
     }

@@ -54,7 +54,8 @@ test('Inventory directory keeps readable, separate semantic Quantity and Status 
     assert.match(inventory, /\[&_thead_th\]:px-4/);
     assert.match(inventory, /\[&_thead_th\]:text-xs/);
     assert.match(inventory, /\[&_thead_th\]:font-medium/);
-    assert.match(inventory, /text-right">Quantity/);
+    // Records (prototype parity, owner 20 Dec 2026): the movements column is headed Qty, as in the prototype.
+    assert.match(inventory, /text-right">Qty/);
     assert.match(live, /<th[^>]*scope="col"[^>]*>\s*Status\s*<\/th>/);
     assert.match(live, /row\.quantity/);
     assert.match(inventory, /break-words/);

@@ -19,6 +19,7 @@ import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
+import { StatusBadge } from '@/components/ui/status';
 import { formatRinggit, packLabel, ringgitToSen } from '@/lib/supplier-terms';
 
 type Row = {
@@ -52,6 +53,21 @@ const props = defineProps<{
         total: number;
     };
     nameChecks: NameCheck[];
+    packChanges: Array<{
+        skuCode: string;
+        item: string;
+        baseUnit: string;
+        current: { packUnit: string; basePerPack: number } | null;
+        waiting: {
+            publicId: string;
+            stop: boolean;
+            proposedBy: string;
+            proposedOn: string;
+            canCheck: boolean;
+            packUnit?: string | null;
+            basePerPack?: number | null;
+        };
+    }>;
 }>();
 
 const q = ref(props.terms.filters.q);
@@ -246,6 +262,93 @@ const submitEdit = (row: Row) => {
                 :expected-branch-id="terms.expectedBranchId"
             />
         </div>
+        <!-- UI parity (owner, 20 Dec 2026): the prototype's "Pack size changes" card. Verify opens the SKU, where the
+             checker counts the pack and types the number blind. -->
+        <section
+            class="flex min-w-0 flex-col gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+            data-testid="pack-changes"
+        >
+            <div>
+                <h2 class="text-base font-bold">Pack size changes</h2>
+                <p class="text-xs text-muted-foreground">
+                    When a supplier changes the pack, one person proposes it and
+                    another (Director or Finance) verifies it. It applies to new
+                    orders only.
+                </p>
+            </div>
+            <p
+                v-if="!packChanges.length"
+                class="text-[13px] text-muted-foreground"
+            >
+                No pack size change waits for a check.
+            </p>
+            <table v-else class="w-full text-left text-[13px]">
+                <thead class="text-xs text-muted-foreground">
+                    <tr class="border-b">
+                        <th class="px-2 py-2 font-medium">Product</th>
+                        <th class="px-2 py-2 font-medium">From</th>
+                        <th class="px-2 py-2 font-medium">To</th>
+                        <th class="px-2 py-2 font-medium">Proposed by</th>
+                        <th class="px-2 py-2 font-medium">Status</th>
+                        <th class="px-2 py-2">
+                            <span class="sr-only">Actions</span>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr
+                        v-for="change in packChanges"
+                        :key="change.waiting.publicId"
+                        class="border-b last:border-b-0"
+                    >
+                        <td class="px-2 py-2.5 font-semibold">
+                            {{ change.skuCode }} · {{ change.item }}
+                        </td>
+                        <td class="px-2 py-2.5">
+                            {{
+                                change.current
+                                    ? `${change.current.packUnit} of ${change.current.basePerPack}`
+                                    : 'Not set'
+                            }}
+                        </td>
+                        <td class="px-2 py-2.5">
+                            {{
+                                change.waiting.stop
+                                    ? 'Stop using packs'
+                                    : change.waiting.basePerPack
+                                      ? `${change.waiting.packUnit} of ${change.waiting.basePerPack}`
+                                      : 'Count it to check'
+                            }}
+                        </td>
+                        <td class="px-2 py-2.5">
+                            {{ change.waiting.proposedBy }} ·
+                            {{ change.waiting.proposedOn }}
+                        </td>
+                        <td class="px-2 py-2.5">
+                            <StatusBadge
+                                status="waiting"
+                                tone="warning"
+                                label="Waiting to verify"
+                            />
+                        </td>
+                        <td class="px-2 py-2.5 text-right">
+                            <a
+                                :href="`/inventory/skus?q=${encodeURIComponent(change.skuCode)}`"
+                                class="inline-flex min-h-9 items-center rounded-full px-3.5 text-[13px] font-semibold"
+                                :class="
+                                    change.waiting.canCheck
+                                        ? 'bg-primary text-primary-foreground'
+                                        : 'border'
+                                "
+                                >{{
+                                    change.waiting.canCheck ? 'Verify' : 'Open'
+                                }}</a
+                            >
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
         <section
             class="rounded-2xl bg-muted/60 p-4"
             aria-label="Find price list rows"

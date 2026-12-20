@@ -85,7 +85,9 @@ final class ShellMenu
             '/inventory/suppliers', '/inventory/supplier-terms'],
         // Owner, 19 Dec 2026 (cards): Stock management, Other branches and the Receiving log moved to Reports.
         'Reports' => ['/inventory/payer-mix', '/inventory/stock-value', '/inventory/medicine-sales', '/inventory/stock-health',
-            '/inventory/stock-control', '/inventory/branch-replenishment', '/inventory/receiving-log'],
+            '/inventory/stock-control', '/inventory/branch-replenishment', '/inventory/receiving-log',
+            // Owner, 21 Dec 2026 (card A): the prototype's report pills.
+            '/inventory/service-performance', '/inventory/expiry-risk', '/inventory/journal-summary'],
         'Product & service' => ['/catalogue/packages', '/clinical-services', '/medicines'],
     ];
 

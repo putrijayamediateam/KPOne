@@ -7,6 +7,7 @@ use App\Domain\Organisation\Inventory\Models\InventoryItem;
 use App\Domain\Organisation\Inventory\Models\InventorySku;
 use App\Domain\Organisation\Inventory\Services\InventoryReadinessService;
 use App\Domain\Organisation\Inventory\Services\InventoryStaffNames;
+use App\Domain\Organisation\Inventory\Services\PackConversionDirectory;
 use App\Domain\Organisation\Inventory\Services\PackConversionReader;
 use App\Domain\Organisation\Inventory\Services\PackConversionService;
 use App\Domain\Organisation\Models\Organisation;
@@ -197,6 +198,13 @@ class PackConversionTest extends VisitTestCase
         $third = $this->block($this->actor('administrator'));
         $this->assertSame([60, false, false], [$third['waiting']['basePerPack'], $third['waiting']['canCheck'], $third['waiting']['canWithdraw']]);
         $this->assertSame(55, $third['history'][0]['basePerPack']);
+
+        // UI parity (20 Dec 2026): the Pack sizes page lists the waiting change, still blind for the checker.
+        $list = app(PackConversionDirectory::class)->waitingList($this->checker, 'Asia/Kuala_Lumpur');
+        $this->assertCount(1, $list);
+        $this->assertTrue($list[0]['waiting']['canCheck']);
+        $this->assertArrayNotHasKey('basePerPack', $list[0]['waiting']);
+        $this->assertSame(60, app(PackConversionDirectory::class)->waitingList($this->proposer, 'Asia/Kuala_Lumpur')[0]['waiting']['basePerPack']);
     }
 
     public function test_a_checker_never_receives_the_legacy_pack_fields_while_a_check_waits(): void

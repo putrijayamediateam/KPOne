@@ -217,6 +217,10 @@ final class SupplierInvoiceTest extends VisitTestCase
         $finance = $props($f['finance']);
         $this->assertSame([true, 100000, 100000, 250, 'estimate'], [$finance['showAmounts'], $finance['invoices']['rows'][0]['totalSen'], $finance['invoices']['rows'][0]['lines'][0]['invoicedSen'],
             $finance['invoices']['rows'][0]['lines'][0]['expectedSen'], $finance['invoices']['rows'][0]['lines'][0]['priceBasis']]);
+        // Owner, 21 Dec 2026 (prototype): Received beside the bill, from what was counted; hidden from non-cost holders too.
+        $this->assertSame(250, $finance['invoices']['rows'][0]['receivedSen']);
+        $this->assertArrayHasKey('orderSen', $finance['invoices']['rows'][0]);
+        $this->assertArrayNotHasKey('receivedSen', $mine['invoices']['rows'][0]);
         $this->assertSame($recorder->name, $finance['invoices']['rows'][0]['recordedBy']);
         // A CA sees the page from the Inventory task row but no invoices, and cannot post.
         $ca = $this->staff('ca');

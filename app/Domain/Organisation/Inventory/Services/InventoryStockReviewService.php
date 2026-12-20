@@ -173,7 +173,7 @@ final class InventoryStockReviewService
         $withValue = $actor->can(SupplierTermsService::COST_PERMISSION);
         // Daniel's review: how many batches of the same SKU the whole list holds, shown in each card's heading.
         $batchCounts = (clone $query)->groupBy('sku_id')->selectRaw('sku_id, COUNT(DISTINCT batch_id) as batches')->pluck('batches', 'sku_id')->map(fn ($n): int => (int) $n)->all();
-        $shape = fn (\stdClass $row): array => ['item_id' => (int) $row->item_id, 'sku_code' => $row->sku_code, 'item' => $row->item, 'location' => $row->location,
+        $shape = fn (\stdClass $row): array => ['item_id' => (int) $row->item_id, 'sku_id' => (int) $row->sku_id, 'location_id' => (int) $row->location_id, 'sku_code' => $row->sku_code, 'item' => $row->item, 'location' => $row->location,
             'stock_unit' => $row->stock_unit, 'batch' => $row->batch, 'expiry' => (string) $row->expiry, 'quantity' => (string) $row->quantity,
             'skuBatches' => $batchCounts[(int) $row->sku_id] ?? 1,
             'daysLeft' => (int) CarbonImmutable::parse($today)->diffInDays(CarbonImmutable::parse((string) $row->expiry), false)];

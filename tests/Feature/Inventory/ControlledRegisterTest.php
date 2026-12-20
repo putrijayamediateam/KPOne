@@ -74,6 +74,9 @@ final class ControlledRegisterTest extends VisitTestCase
         // The supervisor who recorded the opening cannot check it, so sees the balance.
         $recorderRow = $this->actingAs($f['proposer'])->get(route('inventory.controlled-register'))->viewData('page')['props']['register']['rows'][0];
         $this->assertSame(['10', false], [$recorderRow['balance'], $recorderRow['blind']]);
+        // UI parity (20 Dec 2026): movements since the last check; in and out only beside a visible balance.
+        $this->assertSame([1, null, null], [$rows[0]['movesSince'], $rows[0]['inSince'], $rows[0]['outSince']]);
+        $this->assertSame([1, '10', '0'], [$recorderRow['movesSince'], $recorderRow['inSince'], $recorderRow['outSince']]);
         $this->assertNotContains($plain['sku']->public_id, array_column($rows, 'skuPublicId'));
 
         // A CA has no register permission; other roles without it are refused too.
@@ -93,6 +96,7 @@ final class ControlledRegisterTest extends VisitTestCase
         $this->receive($f, $f['proposer'], '2.000');
         $row = $this->actingAs($viewer)->get(route('inventory.controlled-register'))->viewData('page')['props']['register']['rows'][0];
         $this->assertSame(['moved_since', '12'], [$row['status'], $row['balance']]);
+        $this->assertSame([1, '2', '0', 'You'], [$row['movesSince'], $row['inSince'], $row['outSince'], $row['lastCheckedBy']]);
     }
 
     public function test_the_register_runs_a_balance_with_in_out_and_moves_between_branch_locations(): void

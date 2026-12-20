@@ -94,7 +94,7 @@ test('DD-04: Pricing shows charge cards on a phone and the table from 768 px', (
 
 // Prototype parity (owner, 18 Dec 2026): the list on the left only picks a product; Edit, Mark controlled and the
 // named "..." menu sit on the selected product card.
-test('DD-13: the selected medicine card has Edit, Mark controlled and a named menu', () => {
+test('DD-13: the selected medicine card has Edit and Mark controlled; status and allergy actions sit on their own card', () => {
     const panel = medicine.slice(
         medicine.indexOf('data-testid="medicine-panel"'),
     );
@@ -103,17 +103,15 @@ test('DD-13: the selected medicine card has Edit, Mark controlled and a named me
         panel,
         /data-action="toggle-controlled"[\s\S]*?@click="pendingControlled\.row = selected"/,
     );
-    assert.match(
-        panel,
-        /:aria-label="`More actions for \$\{selected\.displayName\}`"/,
+    // Prototype parity (owner, 20 Dec 2026): the "..." menu left; Deactivate and Drug groups sit on the
+    // Status and allergy check card, as in the prototype.
+    const card = panel.slice(
+        panel.indexOf('data-testid="medicine-status-allergy"'),
     );
-    assert.match(panel, /<Ellipsis[\s\S]*?aria-hidden="true"/);
-
-    const menu = panel.slice(panel.indexOf('<DropdownMenuContent'));
-    assert.match(menu, /@select="requestToggle\(selected\)"/);
+    assert.match(card, /@click="requestToggle\(selected\)"/);
     assert.match(
-        menu,
-        /data-action="edit-allergy-groups"[\s\S]*?@select="openGroups\(selected\)"/,
+        card,
+        /data-action="edit-allergy-groups"[\s\S]*?@click="openGroups\(selected\)"/,
     );
 });
 

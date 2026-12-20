@@ -419,6 +419,7 @@ final class InventoryDirectoryService
         }
         $results = $query->orderByDesc('movement.occurred_at')->orderByDesc('movement.id')->paginate($perPage, page: $filters['page']);
         $medicineNames = $this->medicineNames($actor, $this->skuIds($results->items()));
+        $balances = $this->balancesAfter($actor, $branch, $results->items());
         $data = [];
         foreach ($results->items() as $row) {
             $values = (array) $row;
@@ -468,6 +469,7 @@ final class InventoryDirectoryService
                         : ($values['source_name'] ? 'From '.$values['source_name'] : ($values['destination_name'] ? 'To '.$values['destination_name'] : 'Inventory')),
                 },
                 'batchNumber' => (string) $values['batch_number'],
+                'balance' => isset($balances[(int) $values['id']]) ? $this->quantity($balances[(int) $values['id']]) : null,
                 'reference' => match ((string) $values['reference_type']) {
                     'dispensary_allocation' => 'Dispensary',
                     'inventory_transfer' => 'Inventory transfer',
@@ -486,6 +488,36 @@ final class InventoryDirectoryService
         }
 
         return $this->page($results, $data);
+    }
+
+    /**
+     * Records (prototype parity, owner 20 Dec 2026): each product's on-hand at this branch after each line, in or out of
+     * any of the branch's locations (a move between two of its own locations changes nothing).
+     *
+     * @param  array<int, \stdClass>  $rows
+     * @return array<int, string>
+     */
+    private function balancesAfter(User $actor, Branch $branch, array $rows): array
+    {
+        $ids = array_map(fn (\stdClass $row): int => (int) $row->id, $rows);
+        $skuIds = array_values(array_unique(array_map(fn (\stdClass $row): int => (int) $row->inventory_sku_id, $rows)));
+        if ($ids === []) {
+            return [];
+        }
+        // Counted back from today's on-hand, so the last line always matches the stock list even where older lines are missing.
+        $onHand = DB::table('inventory_stock_balances as b')->join('inventory_locations as l', 'l.id', '=', 'b.inventory_location_id')
+            ->where('b.organisation_id', $actor->organisation_id)->where('l.branch_id', $branch->id)->whereIn('b.inventory_sku_id', $skuIds)
+            ->groupBy('b.inventory_sku_id')->selectRaw('b.inventory_sku_id, sum(b.quantity) as quantity');
+        $running = DB::table('stock_movements as m')
+            ->leftJoin('inventory_locations as src', 'src.id', '=', 'm.source_location_id')
+            ->leftJoin('inventory_locations as dst', 'dst.id', '=', 'm.destination_location_id')
+            ->leftJoinSub($onHand, 'onhand', 'onhand.inventory_sku_id', '=', 'm.inventory_sku_id')
+            ->where('m.organisation_id', $actor->organisation_id)->whereIn('m.inventory_sku_id', $skuIds)
+            ->where(fn (Builder $here) => $here->where('src.branch_id', $branch->id)->orWhere('dst.branch_id', $branch->id))
+            ->selectRaw('m.id, coalesce(onhand.quantity, 0) - coalesce(sum((case when dst.branch_id = ? then m.quantity else 0 end) - (case when src.branch_id = ? then m.quantity else 0 end)) over (partition by m.inventory_sku_id order by m.occurred_at desc, m.id desc rows between unbounded preceding and 1 preceding), 0) as balance', [$branch->id, $branch->id]);
+
+        return DB::query()->fromSub($running, 'running')->whereIn('id', $ids)->pluck('balance', 'id')
+            ->map(fn (mixed $balance): string => (string) $balance)->all();
     }
 
     private function balanceQuery(User $actor, Branch $branch): Builder

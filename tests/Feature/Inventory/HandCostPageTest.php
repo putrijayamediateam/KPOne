@@ -79,6 +79,7 @@ final class HandCostPageTest extends VisitTestCase
         $this->selectBranch($director);
         $page = app(HandCostPageService::class)->page($director, []);
         $this->assertTrue($page['rows'][0]['history'][0]['canCheck']);
+        $this->assertSame('Opening stock, '.$this->branch->name, $page['rows'][0]['source']);
         $this->assertFalse($page['rows'][0]['canEnter']);
         $this->post(route('inventory.hand-costs.decide', $cost->public_id), $this->decision())->assertRedirect(route('inventory.hand-costs.index'));
         $this->selectBranch($finance);
@@ -115,6 +116,9 @@ final class HandCostPageTest extends VisitTestCase
         $this->assertTrue($page['rows'][0]['reversed']);
         $this->assertFalse($page['rows'][0]['canEnter']);
         $this->assertTrue($page['rows'][0]['history'][0]['canCheck']);
+        $this->assertStringStartsWith('Delivery without a price', $page['rows'][0]['source']);
+        $actualUnit = StockMovement::query()->whereKey($actual['movement']->id)->value('unit_cost_sen');
+        $this->assertSame($actualUnit === null ? null : (int) $actualUnit, $page['rows'][0]['lastPaidSen']);
         $this->assertNotContains($actual['movement']->public_id, array_column(app(HandCostPageService::class)->page($f['director'], [])['rows'], 'publicId'));
         $this->postJson(route('inventory.hand-costs.decide', $cost->public_id), $this->decision())->assertUnprocessable();
         $this->post(route('inventory.hand-costs.decide', $cost->public_id), $this->decision('rejected'))->assertRedirect();

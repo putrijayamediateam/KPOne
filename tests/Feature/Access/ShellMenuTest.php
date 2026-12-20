@@ -123,7 +123,8 @@ class ShellMenuTest extends VisitTestCase
         $this->assertSame(['/inventory/dashboard', '/inventory/activity'], array_column($inventory['sections'][2]['links'], 'href'));
         // Owner, 19 Dec 2026 (cards): Stock management, Other branches and the Receiving log light Reports.
         $this->assertSame(['/inventory/payer-mix', '/inventory/stock-value', '/inventory/medicine-sales', '/inventory/stock-health',
-            '/inventory/stock-control', '/inventory/branch-replenishment', '/inventory/receiving-log'], $inventory['sections'][2]['match']);
+            '/inventory/stock-control', '/inventory/branch-replenishment', '/inventory/receiving-log',
+            '/inventory/service-performance', '/inventory/expiry-risk', '/inventory/journal-summary'], $inventory['sections'][2]['match']);
         $this->assertNull($menu->firstWhere('key', 'product'));
 
         $director = $this->actor('director');

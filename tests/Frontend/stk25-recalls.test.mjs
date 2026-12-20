@@ -3,7 +3,10 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 const page = readFileSync(
-    new URL('../../resources/js/pages/Inventory/Recalls.vue', import.meta.url),
+    new URL(
+        '../../resources/js/components/inventory/RecallsCard.vue',
+        import.meta.url,
+    ),
     'utf8',
 );
 
@@ -18,8 +21,8 @@ test('STK-25: starting a recall sends a retry key and says how many batches it b
     assert.match(page, /const BATCH_CAP = 10;/);
     assert.match(page, /Showing \{\{ visibleOptions\.length \}\} of/);
     assert.match(page, /aria-label="Ticked batches"/);
-    // Active and Lifted as count tiles (page review 56, owner pick 9 Dec 2026; was the shared tabs), and the paired "Write off stock" link.
-    assert.match(page, /role="radiogroup"\s+aria-label="Recall status"/);
+    // Owner, 21 Dec 2026 (prototype): Active and Lifted are one switch under the table; the paired "Write off stock" link.
+    assert.match(page, /data-testid="recall-tab-switch"/);
     assert.match(page, />Write off stock</);
     // The removal buttons need their own permissions; view-only staff see a plain read-only line.
     assert.match(
@@ -43,8 +46,8 @@ test('STK-25: notes carry the no-patient hint and the starter is told someone el
     );
     assert.match(
         page,
-        // CL3: the card is one level deeper, so the sentence wraps one word earlier.
-        /You started this recall, so another person\s+must\s+lift\s+it\./,
+        // Owner, 21 Dec 2026 (prototype): the sentence sits in the table's action cell, so it wraps differently.
+        /You started this recall, so another\s+person\s+must\s+lift\s+it\./,
     );
     assert.match(page, /lock_version: recall\.lockVersion/);
     // A lift sent twice is the same lift; a slow batch list for an earlier SKU is ignored.

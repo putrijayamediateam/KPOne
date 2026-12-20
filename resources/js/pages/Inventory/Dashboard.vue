@@ -8,10 +8,14 @@
  */
 import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import InventoryBranchPicker from '@/components/inventory/InventoryBranchPicker.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
+import InventoryReportCard from '@/components/inventory/InventoryReportCard.vue';
+import type { ReportPeriod } from '@/components/inventory/InventoryReportCard.vue';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
+import { periodQuery } from '@/lib/inventory-report';
 import { formatRinggit } from '@/lib/supplier-terms';
 
 type Product = {
@@ -29,8 +33,10 @@ type Product = {
 
 const props = defineProps<{
     dashboard: {
-        filters: { period: string; branch: string; metric: 'units' | 'sales' };
-        periods: Array<{ value: string; label: string }>;
+        filters: { branch: string; metric: 'units' | 'sales' };
+        period: ReportPeriod;
+        // Owner, 21 Dec 2026: Margin and Stock value at cost, only for people who may see cost.
+        cost: { marginPercent: number | null; stockValueSen: number } | null;
         branches: Array<{ id: number; name: string }>;
         scopeBranches: Array<{ id: number; name: string }>;
         canSales: boolean;
@@ -64,7 +70,7 @@ const monthLabel = (ym: string): string =>
 const visit = (changes: Record<string, string>): void => {
     router.get(
         '/inventory/dashboard',
-        { ...d.value.filters, ...changes },
+        { ...d.value.filters, ...periodQuery(d.value.period), ...changes },
         { preserveScroll: true, preserveState: false },
     );
 };
@@ -84,9 +90,9 @@ const totals = computed(() => ({
         .reduce((sum, month) => sum + month.skus, 0),
 }));
 
+// Owner, 21 Dec 2026 (card A): the prototype's tiles, in its order.
 const tiles = computed(() => [
     { label: 'Units dispensed', value: number(totals.value.units) },
-    { label: 'Products dispensed', value: number(totals.value.moving) },
     ...(d.value.canSales
         ? [
               {
@@ -96,12 +102,38 @@ const tiles = computed(() => [
               { label: 'Medicine sales', value: money(totals.value.sen) },
           ]
         : []),
+    ...(d.value.cost
+        ? [
+              {
+                  label: 'Margin',
+                  value:
+                      d.value.cost.marginPercent === null
+                          ? '—'
+                          : `${Math.round(d.value.cost.marginPercent)}%`,
+                  good: true,
+              },
+              {
+                  label: 'Stock value at cost',
+                  value: money(d.value.cost.stockValueSen),
+              },
+          ]
+        : []),
     {
         label: 'SKUs expiring within 3 months',
         value: number(totals.value.expiringSkus),
         warn: totals.value.expiringSkus > 0,
     },
 ]);
+const branchOptions = computed(() => [
+    { value: 'all', label: 'All branches' },
+    ...d.value.branches.map((b) => ({ value: String(b.id), label: b.name })),
+]);
+const scopeLabel = computed(() =>
+    d.value.filters.branch === 'all'
+        ? 'All branches'
+        : (d.value.branches.find((b) => String(b.id) === d.value.filters.branch)
+              ?.name ?? ''),
+);
 
 const width = (part: number, max: number): string =>
     part > 0
@@ -258,9 +290,24 @@ const pill = (on: boolean): string =>
 
 <template>
     <Head title="Inventory dashboard" />
-    <main class="flex w-full flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
-        <PageHeader title="Reports">
-            <template #actions>
+    <main class="w-full space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
+        <PageHeader title="Reports" />
+        <InventoryBranchPicker
+            :options="branchOptions"
+            :value="d.filters.branch"
+            :keep="{ ...periodQuery(d.period), metric: d.filters.metric }"
+        />
+        <InventoryHubTabs hub="sales" current="dashboard" />
+        <InventoryReportCard
+            title="Dashboard"
+            :scope="scopeLabel"
+            :period="d.period"
+            :keep="{ branch: d.filters.branch, metric: d.filters.metric }"
+            :cols="[]"
+            :rows="[]"
+            bare
+        >
+            <template #download>
                 <Button
                     type="button"
                     variant="outline"
@@ -270,525 +317,524 @@ const pill = (on: boolean): string =>
                     >Download CSV</Button
                 >
             </template>
-        </PageHeader>
-        <InventoryHubTabs hub="sales" current="dashboard" />
-
-        <section
-            class="flex flex-wrap items-center gap-3"
-            aria-label="Dashboard filters"
-        >
-            <div
-                class="relative flex gap-0.5 rounded-full bg-muted p-[3px]"
-                role="group"
-                aria-label="Period"
-            >
-                <SlidingPill />
-                <button
-                    v-for="option in d.periods"
-                    :key="option.value"
-                    type="button"
-                    class="min-h-11 rounded-full px-3.5 text-[13px] font-medium lg:min-h-8"
-                    :class="pill(option.value === d.filters.period)"
-                    :aria-pressed="option.value === d.filters.period"
-                    @click="visit({ period: option.value })"
-                >
-                    {{ option.label }}
-                </button>
-            </div>
-            <label v-if="d.branches.length > 1" class="text-sm">
-                <span class="sr-only">Branch</span>
-                <select
-                    :value="d.filters.branch"
-                    class="h-11 rounded-full border border-primary/40 bg-card px-4 font-semibold shadow-card lg:h-9"
-                    data-testid="dashboard-branch"
-                    @change="
-                        visit({
-                            branch: ($event.target as HTMLSelectElement).value,
-                        })
-                    "
-                >
-                    <option value="all">All branches</option>
-                    <option
-                        v-for="branch in d.branches"
-                        :key="branch.id"
-                        :value="String(branch.id)"
-                    >
-                        {{ branch.name }}
-                    </option>
-                </select>
-            </label>
-            <div
-                v-if="d.canSales"
-                class="relative flex gap-0.5 rounded-full bg-muted p-[3px]"
-                role="group"
-                aria-label="Show"
-            >
-                <SlidingPill />
-                <button
-                    v-for="option in [
-                        { value: 'units', label: 'Units' },
-                        { value: 'sales', label: 'Sales (RM)' },
-                    ]"
-                    :key="option.value"
-                    type="button"
-                    class="min-h-11 rounded-full px-3.5 text-[13px] font-medium lg:min-h-8"
-                    :class="pill(option.value === d.filters.metric)"
-                    :aria-pressed="option.value === d.filters.metric"
-                    @click="visit({ metric: option.value })"
-                >
-                    {{ option.label }}
-                </button>
-            </div>
-            <p class="text-xs text-muted-foreground">
-                {{ shortDate(d.range.from) }} to {{ shortDate(d.range.to) }}
-            </p>
-        </section>
-
-        <section
-            class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5"
-            aria-label="Key figures"
-            data-testid="dashboard-tiles"
-        >
-            <div
-                v-for="tile in tiles"
-                :key="tile.label"
-                class="rounded-2xl bg-card px-4 py-3 shadow-card dark:ring-1 dark:ring-white/5"
-            >
-                <p
-                    class="text-2xl font-semibold tabular-nums"
-                    :class="
-                        'warn' in tile && tile.warn
-                            ? 'text-amber-700 dark:text-amber-400'
-                            : ''
-                    "
-                >
-                    {{ tile.value }}
-                </p>
-                <p class="text-xs text-muted-foreground">{{ tile.label }}</p>
-            </div>
-        </section>
-
-        <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <section
-                class="rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
-                aria-labelledby="top-title"
+                class="flex flex-wrap items-center gap-2.5"
+                aria-label="Dashboard filters"
             >
-                <h2 id="top-title" class="text-base font-semibold">
-                    Top products by {{ sales ? 'sales' : 'units' }}
-                </h2>
-                <p
-                    v-if="top.length === 0"
-                    class="mt-3 text-sm text-muted-foreground"
+                <div
+                    v-if="d.canSales"
+                    class="relative flex gap-0.5 rounded-full bg-muted p-[3px]"
+                    role="group"
+                    aria-label="Show"
                 >
-                    Nothing was dispensed in this period.
+                    <SlidingPill />
+                    <button
+                        v-for="option in [
+                            { value: 'units', label: 'Units' },
+                            { value: 'sales', label: 'Sales (RM)' },
+                        ]"
+                        :key="option.value"
+                        type="button"
+                        class="min-h-11 rounded-full px-3 text-xs font-semibold lg:min-h-8"
+                        :class="pill(option.value === d.filters.metric)"
+                        :aria-pressed="option.value === d.filters.metric"
+                        @click="visit({ metric: option.value })"
+                    >
+                        {{ option.label }}
+                    </button>
+                </div>
+                <p class="text-xs text-muted-foreground">
+                    Select a bar or row to view product details. Figures follow
+                    the branch filter above.
                 </p>
-                <ul v-else class="mt-3 space-y-2" data-testid="dashboard-top">
-                    <li v-for="row in top" :key="row.p.code">
-                        <button
-                            type="button"
-                            class="grid w-full grid-cols-[minmax(0,10rem)_minmax(0,1fr)_auto] items-center gap-3 rounded-lg text-left text-[13px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                            :title="`${row.p.name}: ${show(row.p.units, row.p.sen)}`"
-                            @click="pick(row.p.code)"
+            </section>
+
+            <section
+                class="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2.5"
+                aria-label="Key figures"
+                data-testid="dashboard-tiles"
+            >
+                <div
+                    v-for="tile in tiles"
+                    :key="tile.label"
+                    class="rounded-[14px] border border-border/60 bg-muted/30 px-3.5 py-3"
+                >
+                    <p
+                        class="text-2xl font-semibold tabular-nums"
+                        :class="
+                            'warn' in tile && tile.warn
+                                ? 'text-amber-700 dark:text-amber-400'
+                                : 'good' in tile
+                                  ? 'text-emerald-700 dark:text-emerald-400'
+                                  : ''
+                        "
+                    >
+                        {{ tile.value }}
+                    </p>
+                    <p class="text-xs text-muted-foreground">
+                        {{ tile.label }}
+                    </p>
+                </div>
+            </section>
+
+            <div
+                class="grid grid-cols-[repeat(auto-fit,minmax(320px,1fr))] gap-3"
+            >
+                <section
+                    class="rounded-[14px] border border-border/60 bg-muted/30 p-3"
+                    aria-labelledby="top-title"
+                >
+                    <h2 id="top-title" class="text-base font-semibold">
+                        Top products by {{ sales ? 'sales' : 'units' }}
+                    </h2>
+                    <p
+                        v-if="top.length === 0"
+                        class="mt-3 text-sm text-muted-foreground"
+                    >
+                        Nothing was dispensed in this period.
+                    </p>
+                    <ul
+                        v-else
+                        class="mt-3 space-y-2"
+                        data-testid="dashboard-top"
+                    >
+                        <li v-for="row in top" :key="row.p.code">
+                            <button
+                                type="button"
+                                class="grid w-full grid-cols-[minmax(0,10rem)_minmax(0,1fr)_auto] items-center gap-3 rounded-lg text-left text-[13px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                :title="`${row.p.name}: ${show(row.p.units, row.p.sen)}`"
+                                @click="pick(row.p.code)"
+                            >
+                                <span
+                                    class="truncate"
+                                    :class="
+                                        card?.code === row.p.code
+                                            ? 'font-semibold'
+                                            : ''
+                                    "
+                                    >{{ row.p.name }}</span
+                                >
+                                <span class="h-3 rounded-full bg-muted">
+                                    <span
+                                        class="block h-3 rounded-full"
+                                        :class="
+                                            card?.code === row.p.code
+                                                ? 'bg-primary'
+                                                : 'bg-primary/45'
+                                        "
+                                        :style="{ width: row.width }"
+                                    />
+                                </span>
+                                <span class="tabular-nums">{{
+                                    show(row.p.units, row.p.sen)
+                                }}</span>
+                            </button>
+                        </li>
+                    </ul>
+                </section>
+
+                <section
+                    v-if="card"
+                    class="rounded-[14px] border border-border/60 bg-muted/30 p-3"
+                    aria-labelledby="card-title"
+                    data-testid="dashboard-card"
+                >
+                    <div
+                        class="flex flex-wrap items-baseline justify-between gap-2"
+                    >
+                        <h2 id="card-title" class="text-base font-semibold">
+                            {{ card.name }}
+                        </h2>
+                        <span class="text-xs text-muted-foreground">{{
+                            card.code
+                        }}</span>
+                    </div>
+                    <dl
+                        class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[13px] sm:grid-cols-3"
+                    >
+                        <div>
+                            <dt class="text-xs text-muted-foreground">
+                                Dispensed
+                            </dt>
+                            <dd class="font-medium tabular-nums">
+                                {{ number(card.units) }} {{ card.unit }}
+                            </dd>
+                        </div>
+                        <div v-if="d.canSales">
+                            <dt class="text-xs text-muted-foreground">Sales</dt>
+                            <dd class="font-medium tabular-nums">
+                                {{ money(card.sen) }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs text-muted-foreground">
+                                On hand
+                            </dt>
+                            <dd class="font-medium tabular-nums">
+                                {{ number(card.onHand) }} {{ card.unit }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs text-muted-foreground">
+                                Days left
+                            </dt>
+                            <dd
+                                class="font-medium tabular-nums"
+                                :class="daysTone(card.daysLeft)"
+                            >
+                                {{
+                                    card.daysLeft === null
+                                        ? '—'
+                                        : `${card.daysLeft} days`
+                                }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs text-muted-foreground">
+                                Next expiry
+                            </dt>
+                            <dd class="font-medium">
+                                {{
+                                    card.nextExpiry
+                                        ? shortDate(card.nextExpiry)
+                                        : '—'
+                                }}
+                            </dd>
+                        </div>
+                    </dl>
+                    <h3 class="mt-4 text-xs text-muted-foreground">
+                        On hand by branch
+                    </h3>
+                    <ul class="mt-1.5 space-y-1.5">
+                        <li
+                            v-for="branch in d.scopeBranches"
+                            :key="branch.id"
+                            class="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)_auto] items-center gap-3 text-[13px]"
+                        >
+                            <span class="truncate">{{ branch.name }}</span>
+                            <span class="h-2.5 rounded-full bg-muted">
+                                <span
+                                    class="block h-2.5 rounded-full bg-primary/45"
+                                    :style="{
+                                        width: width(
+                                            card.onHandByBranch[
+                                                String(branch.id)
+                                            ] ?? 0,
+                                            cardMax,
+                                        ),
+                                    }"
+                                />
+                            </span>
+                            <span class="tabular-nums">{{
+                                number(
+                                    card.onHandByBranch[String(branch.id)] ?? 0,
+                                )
+                            }}</span>
+                        </li>
+                    </ul>
+                    <Link
+                        :href="`/inventory/activity?search=${encodeURIComponent(card.code)}`"
+                        class="mt-4 inline-flex min-h-11 items-center text-[13px] font-medium text-primary lg:min-h-8"
+                        >Movement</Link
+                    >
+                </section>
+
+                <section
+                    class="rounded-[14px] border border-border/60 bg-muted/30 p-3"
+                    aria-labelledby="day-title"
+                >
+                    <h2 id="day-title" class="text-base font-semibold">
+                        {{ sales ? 'Sales' : 'Units' }} by day
+                    </h2>
+                    <p
+                        v-if="peak && dayValue(peak) > 0"
+                        class="text-xs text-muted-foreground"
+                    >
+                        Highest on {{ shortDate(peak.date) }},
+                        {{ show(peak.units, peak.sen) }}
+                    </p>
+                    <div
+                        class="mt-3 flex h-40 items-end gap-[3px]"
+                        data-testid="dashboard-days"
+                    >
+                        <div
+                            v-for="day in d.days"
+                            :key="day.date"
+                            class="flex min-w-0 flex-1 flex-col items-center justify-end gap-1"
+                            :title="`${shortDate(day.date)}: ${show(day.units, day.sen)}`"
                         >
                             <span
-                                class="truncate"
+                                class="w-full rounded-t"
                                 :class="
-                                    card?.code === row.p.code
-                                        ? 'font-semibold'
-                                        : ''
+                                    day === peak && dayValue(day) > 0
+                                        ? 'bg-primary'
+                                        : 'bg-primary/45'
                                 "
-                                >{{ row.p.name }}</span
+                                :style="{
+                                    height: `${Math.max(2, Math.round((dayValue(day) / dayMax) * 130))}px`,
+                                }"
+                            />
+                            <span
+                                v-if="d.days.length <= 10"
+                                class="text-xs text-muted-foreground"
+                                >{{ shortDate(day.date) }}</span
                             >
+                        </div>
+                    </div>
+                </section>
+
+                <section
+                    class="rounded-[14px] border border-border/60 bg-muted/30 p-3"
+                    aria-labelledby="expiry-title"
+                >
+                    <h2 id="expiry-title" class="text-base font-semibold">
+                        Stock expiring, next 6 months
+                    </h2>
+                    <ul class="mt-3 space-y-2" data-testid="dashboard-expiry">
+                        <li
+                            v-for="(month, index) in d.expiry"
+                            :key="month.month"
+                            class="grid grid-cols-[5rem_minmax(0,1fr)_auto] items-center gap-3 text-[13px]"
+                        >
+                            <span>{{ monthLabel(month.month) }}</span>
                             <span class="h-3 rounded-full bg-muted">
                                 <span
                                     class="block h-3 rounded-full"
                                     :class="
-                                        card?.code === row.p.code
-                                            ? 'bg-primary'
-                                            : 'bg-primary/45'
+                                        index < 3
+                                            ? 'bg-red-600'
+                                            : 'bg-amber-500'
                                     "
-                                    :style="{ width: row.width }"
+                                    :style="{
+                                        width: width(month.units, expiryMax),
+                                    }"
                                 />
                             </span>
-                            <span class="tabular-nums">{{
-                                show(row.p.units, row.p.sen)
-                            }}</span>
-                        </button>
-                    </li>
-                </ul>
-            </section>
+                            <span class="tabular-nums"
+                                >{{ number(month.units) }} units</span
+                            >
+                        </li>
+                    </ul>
+                    <p class="mt-2 text-xs text-muted-foreground">
+                        Red: within 3 months. Amber: 4 to 6 months.
+                    </p>
+                </section>
 
-            <section
-                v-if="card"
-                class="rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
-                aria-labelledby="card-title"
-                data-testid="dashboard-card"
-            >
-                <div
-                    class="flex flex-wrap items-baseline justify-between gap-2"
+                <section
+                    v-if="branchRows.length > 1"
+                    class="rounded-[14px] border border-border/60 bg-muted/30 p-3"
+                    aria-labelledby="branches-title"
                 >
-                    <h2 id="card-title" class="text-base font-semibold">
-                        {{ card.name }}
+                    <h2 id="branches-title" class="text-base font-semibold">
+                        Branches compared
                     </h2>
-                    <span class="text-xs text-muted-foreground">{{
-                        card.code
-                    }}</span>
-                </div>
-                <dl
-                    class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[13px] sm:grid-cols-3"
-                >
-                    <div>
-                        <dt class="text-xs text-muted-foreground">Dispensed</dt>
-                        <dd class="font-medium tabular-nums">
-                            {{ number(card.units) }} {{ card.unit }}
-                        </dd>
-                    </div>
-                    <div v-if="d.canSales">
-                        <dt class="text-xs text-muted-foreground">Sales</dt>
-                        <dd class="font-medium tabular-nums">
-                            {{ money(card.sen) }}
-                        </dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs text-muted-foreground">On hand</dt>
-                        <dd class="font-medium tabular-nums">
-                            {{ number(card.onHand) }} {{ card.unit }}
-                        </dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs text-muted-foreground">Days left</dt>
-                        <dd
-                            class="font-medium tabular-nums"
-                            :class="daysTone(card.daysLeft)"
-                        >
-                            {{
-                                card.daysLeft === null
-                                    ? '—'
-                                    : `${card.daysLeft} days`
-                            }}
-                        </dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs text-muted-foreground">
-                            Next expiry
-                        </dt>
-                        <dd class="font-medium">
-                            {{
-                                card.nextExpiry
-                                    ? shortDate(card.nextExpiry)
-                                    : '—'
-                            }}
-                        </dd>
-                    </div>
-                </dl>
-                <h3 class="mt-4 text-xs text-muted-foreground">
-                    On hand by branch
-                </h3>
-                <ul class="mt-1.5 space-y-1.5">
-                    <li
-                        v-for="branch in d.scopeBranches"
-                        :key="branch.id"
-                        class="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)_auto] items-center gap-3 text-[13px]"
-                    >
-                        <span class="truncate">{{ branch.name }}</span>
-                        <span class="h-2.5 rounded-full bg-muted">
-                            <span
-                                class="block h-2.5 rounded-full bg-primary/45"
-                                :style="{
-                                    width: width(
-                                        card.onHandByBranch[
-                                            String(branch.id)
-                                        ] ?? 0,
-                                        cardMax,
-                                    ),
-                                }"
-                            />
-                        </span>
-                        <span class="tabular-nums">{{
-                            number(card.onHandByBranch[String(branch.id)] ?? 0)
-                        }}</span>
-                    </li>
-                </ul>
-                <Link
-                    :href="`/inventory/activity?search=${encodeURIComponent(card.code)}`"
-                    class="mt-4 inline-flex min-h-11 items-center text-[13px] font-medium text-primary lg:min-h-8"
-                    >Movement</Link
-                >
-            </section>
-        </div>
-
-        <div class="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-            <section
-                class="rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
-                aria-labelledby="day-title"
-            >
-                <h2 id="day-title" class="text-base font-semibold">
-                    {{ sales ? 'Sales' : 'Units' }} by day
-                </h2>
-                <p
-                    v-if="peak && dayValue(peak) > 0"
-                    class="text-xs text-muted-foreground"
-                >
-                    Highest on {{ shortDate(peak.date) }},
-                    {{ show(peak.units, peak.sen) }}
-                </p>
-                <div
-                    class="mt-3 flex h-40 items-end gap-[3px]"
-                    data-testid="dashboard-days"
-                >
-                    <div
-                        v-for="day in d.days"
-                        :key="day.date"
-                        class="flex min-w-0 flex-1 flex-col items-center justify-end gap-1"
-                        :title="`${shortDate(day.date)}: ${show(day.units, day.sen)}`"
-                    >
-                        <span
-                            class="w-full rounded-t"
-                            :class="
-                                day === peak && dayValue(day) > 0
-                                    ? 'bg-primary'
-                                    : 'bg-primary/45'
-                            "
-                            :style="{
-                                height: `${Math.max(2, Math.round((dayValue(day) / dayMax) * 130))}px`,
-                            }"
-                        />
-                        <span
-                            v-if="d.days.length <= 10"
-                            class="text-xs text-muted-foreground"
-                            >{{ shortDate(day.date) }}</span
-                        >
-                    </div>
-                </div>
-            </section>
-
-            <section
-                class="rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
-                aria-labelledby="expiry-title"
-            >
-                <h2 id="expiry-title" class="text-base font-semibold">
-                    Expiry, next 6 months
-                </h2>
-                <ul class="mt-3 space-y-2" data-testid="dashboard-expiry">
-                    <li
-                        v-for="(month, index) in d.expiry"
-                        :key="month.month"
-                        class="grid grid-cols-[5rem_minmax(0,1fr)_auto] items-center gap-3 text-[13px]"
-                    >
-                        <span>{{ monthLabel(month.month) }}</span>
-                        <span class="h-3 rounded-full bg-muted">
-                            <span
-                                class="block h-3 rounded-full"
-                                :class="
-                                    index < 3 ? 'bg-red-600' : 'bg-amber-500'
+                    <ul class="mt-3 space-y-2">
+                        <li v-for="row in branchRows" :key="row.branch.id">
+                            <button
+                                type="button"
+                                class="grid w-full grid-cols-[minmax(0,8rem)_minmax(0,1fr)_auto] items-center gap-3 text-left text-[13px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                :title="`Show ${row.branch.name} only`"
+                                @click="
+                                    visit({ branch: String(row.branch.id) })
                                 "
-                                :style="{
-                                    width: width(month.units, expiryMax),
-                                }"
-                            />
-                        </span>
-                        <span class="tabular-nums"
-                            >{{ number(month.units) }} units</span
-                        >
-                    </li>
-                </ul>
-            </section>
-        </div>
-
-        <section
-            v-if="branchRows.length > 1"
-            class="rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
-            aria-labelledby="branches-title"
-        >
-            <h2 id="branches-title" class="text-base font-semibold">
-                Branches compared (units)
-            </h2>
-            <ul class="mt-3 space-y-2">
-                <li v-for="row in branchRows" :key="row.branch.id">
-                    <button
-                        type="button"
-                        class="grid w-full grid-cols-[minmax(0,8rem)_minmax(0,1fr)_auto] items-center gap-3 text-left text-[13px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                        :title="`Show ${row.branch.name} only`"
-                        @click="visit({ branch: String(row.branch.id) })"
-                    >
-                        <span class="truncate">{{ row.branch.name }}</span>
-                        <span class="h-3 rounded-full bg-muted">
-                            <span
-                                class="block h-3 rounded-full bg-primary/45"
-                                :style="{ width: row.width }"
-                            />
-                        </span>
-                        <span class="tabular-nums">{{
-                            number(row.units)
-                        }}</span>
-                    </button>
-                </li>
-            </ul>
-        </section>
-
-        <section
-            class="rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
-            aria-labelledby="matrix-title"
-        >
-            <h2 id="matrix-title" class="text-base font-semibold">
-                Product matrix
-            </h2>
-            <p class="text-xs text-muted-foreground">
-                Units dispensed at each branch. Click a row to see the product
-                above.
-            </p>
-            <div class="mt-3 max-h-[32rem] overflow-y-auto">
-                <table
-                    class="w-full text-[13px]"
-                    data-testid="dashboard-matrix"
-                >
-                    <thead
-                        class="sticky top-0 bg-card text-left text-xs text-muted-foreground"
-                    >
-                        <tr>
-                            <th scope="col" class="py-2 pr-2">
-                                <button
-                                    type="button"
-                                    :class="
-                                        sortBy === 'name' ? 'text-primary' : ''
-                                    "
-                                    @click="sortBy = 'name'"
-                                >
-                                    Product
-                                </button>
-                            </th>
-                            <th
-                                v-for="branch in d.scopeBranches"
-                                :key="branch.id"
-                                scope="col"
-                                class="px-1 py-2 text-center"
                             >
-                                {{ branch.name }}
-                            </th>
-                            <th scope="col" class="px-2 py-2 text-right">
-                                <button
-                                    type="button"
-                                    :class="
-                                        sortBy === 'total' ? 'text-primary' : ''
-                                    "
-                                    @click="sortBy = 'total'"
-                                >
-                                    Total
-                                </button>
-                            </th>
-                            <th
-                                v-if="d.canSales"
-                                scope="col"
-                                class="px-2 py-2 text-right"
-                            >
-                                Sales
-                            </th>
-                            <th scope="col" class="px-2 py-2 text-right">
-                                <button
-                                    type="button"
-                                    :class="
-                                        sortBy === 'onHand'
-                                            ? 'text-primary'
-                                            : ''
-                                    "
-                                    @click="sortBy = 'onHand'"
-                                >
-                                    On hand
-                                </button>
-                            </th>
-                            <th scope="col" class="px-2 py-2 text-right">
-                                <button
-                                    type="button"
-                                    :class="
-                                        sortBy === 'days' ? 'text-primary' : ''
-                                    "
-                                    @click="sortBy = 'days'"
-                                >
-                                    Days left
-                                </button>
-                            </th>
-                            <th scope="col" class="px-2 py-2">Speed</th>
-                            <th scope="col" class="py-2 pl-2">Next expiry</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="p in matrix"
-                            :key="p.code"
-                            class="cursor-pointer border-t border-border"
-                            :class="card?.code === p.code ? 'bg-primary/5' : ''"
-                            @click="pick(p.code)"
-                        >
-                            <td
-                                class="max-w-[16rem] truncate py-2 pr-2"
-                                :title="p.name"
-                            >
-                                <button
-                                    type="button"
-                                    class="truncate text-left font-medium"
-                                    @click.stop="pick(p.code)"
-                                >
-                                    {{ p.name }}
-                                </button>
-                            </td>
-                            <td
-                                v-for="branch in d.scopeBranches"
-                                :key="branch.id"
-                                class="px-1 py-1 text-center tabular-nums"
-                            >
-                                <span
-                                    class="block rounded-md px-1 py-1"
-                                    :style="
-                                        heat(
-                                            p.unitsByBranch[
-                                                String(branch.id)
-                                            ] ?? 0,
-                                        )
-                                    "
-                                    :title="`${p.name} at ${branch.name}: ${number(p.unitsByBranch[String(branch.id)] ?? 0)} units`"
-                                    >{{
-                                        number(
-                                            p.unitsByBranch[
-                                                String(branch.id)
-                                            ] ?? 0,
-                                        )
-                                    }}</span
-                                >
-                            </td>
-                            <td class="px-2 py-2 text-right tabular-nums">
-                                {{ number(p.units) }}
-                            </td>
-                            <td
-                                v-if="d.canSales"
-                                class="px-2 py-2 text-right tabular-nums"
-                            >
-                                {{ money(p.sen) }}
-                            </td>
-                            <td class="px-2 py-2 text-right tabular-nums">
-                                {{ number(p.onHand) }}
-                            </td>
-                            <td
-                                class="px-2 py-2 text-right tabular-nums"
-                                :class="daysTone(p.daysLeft)"
-                            >
-                                {{ p.daysLeft === null ? '—' : p.daysLeft }}
-                            </td>
-                            <td class="px-2 py-2">
-                                <span
-                                    class="rounded-full px-2 py-0.5 text-xs font-medium"
-                                    :class="speed(p).tone"
-                                    >{{ speed(p).label }}</span
-                                >
-                            </td>
-                            <td class="py-2 pl-2">
-                                {{
-                                    p.nextExpiry ? shortDate(p.nextExpiry) : '—'
-                                }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                                <span class="truncate">{{
+                                    row.branch.name
+                                }}</span>
+                                <span class="h-3 rounded-full bg-muted">
+                                    <span
+                                        class="block h-3 rounded-full bg-primary/45"
+                                        :style="{ width: row.width }"
+                                    />
+                                </span>
+                                <span class="tabular-nums">{{
+                                    number(row.units)
+                                }}</span>
+                            </button>
+                        </li>
+                    </ul>
+                    <p class="mt-2 text-xs text-muted-foreground">
+                        Click a branch to see only that branch.
+                    </p>
+                </section>
             </div>
-        </section>
+
+            <section
+                class="rounded-[14px] border border-border/60 bg-muted/30 p-3"
+                aria-labelledby="matrix-title"
+            >
+                <h2 id="matrix-title" class="text-base font-semibold">
+                    Product matrix
+                    <span class="text-xs font-normal text-muted-foreground">
+                        units dispensed by branch; darker shading means higher
+                        volume. Select a row to see the product above.
+                    </span>
+                </h2>
+                <div class="mt-3 max-h-[32rem] overflow-y-auto">
+                    <table
+                        class="w-full text-[13px]"
+                        data-testid="dashboard-matrix"
+                    >
+                        <thead
+                            class="sticky top-0 bg-card text-left text-xs text-muted-foreground"
+                        >
+                            <tr>
+                                <th scope="col" class="py-2 pr-2">
+                                    <button
+                                        type="button"
+                                        :class="
+                                            sortBy === 'name'
+                                                ? 'text-primary'
+                                                : ''
+                                        "
+                                        @click="sortBy = 'name'"
+                                    >
+                                        Product
+                                    </button>
+                                </th>
+                                <th
+                                    v-for="branch in d.scopeBranches"
+                                    :key="branch.id"
+                                    scope="col"
+                                    class="px-1 py-2 text-center"
+                                >
+                                    {{ branch.name }}
+                                </th>
+                                <th scope="col" class="px-2 py-2 text-right">
+                                    <button
+                                        type="button"
+                                        :class="
+                                            sortBy === 'total'
+                                                ? 'text-primary'
+                                                : ''
+                                        "
+                                        @click="sortBy = 'total'"
+                                    >
+                                        Total
+                                    </button>
+                                </th>
+                                <th
+                                    v-if="d.canSales"
+                                    scope="col"
+                                    class="px-2 py-2 text-right"
+                                >
+                                    Sales
+                                </th>
+                                <th scope="col" class="px-2 py-2 text-right">
+                                    <button
+                                        type="button"
+                                        :class="
+                                            sortBy === 'onHand'
+                                                ? 'text-primary'
+                                                : ''
+                                        "
+                                        @click="sortBy = 'onHand'"
+                                    >
+                                        On hand
+                                    </button>
+                                </th>
+                                <th scope="col" class="px-2 py-2 text-right">
+                                    <button
+                                        type="button"
+                                        :class="
+                                            sortBy === 'days'
+                                                ? 'text-primary'
+                                                : ''
+                                        "
+                                        @click="sortBy = 'days'"
+                                    >
+                                        Days left
+                                    </button>
+                                </th>
+                                <th scope="col" class="px-2 py-2">Speed</th>
+                                <th scope="col" class="py-2 pl-2">
+                                    Next expiry
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="p in matrix"
+                                :key="p.code"
+                                class="cursor-pointer border-t border-border"
+                                :class="
+                                    card?.code === p.code ? 'bg-primary/5' : ''
+                                "
+                                @click="pick(p.code)"
+                            >
+                                <td
+                                    class="max-w-[16rem] truncate py-2 pr-2"
+                                    :title="p.name"
+                                >
+                                    <button
+                                        type="button"
+                                        class="truncate text-left font-medium"
+                                        @click.stop="pick(p.code)"
+                                    >
+                                        {{ p.name }}
+                                    </button>
+                                </td>
+                                <td
+                                    v-for="branch in d.scopeBranches"
+                                    :key="branch.id"
+                                    class="px-1 py-1 text-center tabular-nums"
+                                >
+                                    <span
+                                        class="block rounded-md px-1 py-1"
+                                        :style="
+                                            heat(
+                                                p.unitsByBranch[
+                                                    String(branch.id)
+                                                ] ?? 0,
+                                            )
+                                        "
+                                        :title="`${p.name} at ${branch.name}: ${number(p.unitsByBranch[String(branch.id)] ?? 0)} units`"
+                                        >{{
+                                            number(
+                                                p.unitsByBranch[
+                                                    String(branch.id)
+                                                ] ?? 0,
+                                            )
+                                        }}</span
+                                    >
+                                </td>
+                                <td class="px-2 py-2 text-right tabular-nums">
+                                    {{ number(p.units) }}
+                                </td>
+                                <td
+                                    v-if="d.canSales"
+                                    class="px-2 py-2 text-right tabular-nums"
+                                >
+                                    {{ money(p.sen) }}
+                                </td>
+                                <td class="px-2 py-2 text-right tabular-nums">
+                                    {{ number(p.onHand) }}
+                                </td>
+                                <td
+                                    class="px-2 py-2 text-right tabular-nums"
+                                    :class="daysTone(p.daysLeft)"
+                                >
+                                    {{ p.daysLeft === null ? '—' : p.daysLeft }}
+                                </td>
+                                <td class="px-2 py-2">
+                                    <span
+                                        class="rounded-full px-2 py-0.5 text-xs font-medium"
+                                        :class="speed(p).tone"
+                                        >{{ speed(p).label }}</span
+                                    >
+                                </td>
+                                <td class="py-2 pl-2">
+                                    {{
+                                        p.nextExpiry
+                                            ? shortDate(p.nextExpiry)
+                                            : '—'
+                                    }}
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </InventoryReportCard>
     </main>
 </template>

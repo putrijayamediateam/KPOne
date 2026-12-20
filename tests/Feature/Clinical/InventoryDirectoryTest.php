@@ -231,6 +231,7 @@ class InventoryDirectoryTest extends ClinicalTestCase
             ->has('inventory.data', 1)
             ->where('inventory.data.0.typeLabel', 'Opening Balance')
             ->where('inventory.data.0.quantityDisplay', '+1000')
+            ->where('inventory.data.0.balance', '1000')
             ->where('inventory.data.0.direction', 'To Synthetic Cheras Dispensary')
             ->where('inventory.data.0.reference', 'Opening balance'));
 
@@ -380,6 +381,8 @@ class InventoryDirectoryTest extends ClinicalTestCase
             ->has('inventory.data', 1)
             ->where('inventory.data.0.typeLabel', 'Dispense')
             ->where('inventory.data.0.quantityDisplay', '-10')
+            // Records (prototype parity): the product's branch balance after this line.
+            ->where('inventory.data.0.balance', '990')
             ->where('inventory.data.0.direction', 'From Synthetic Cheras Dispensary'));
 
         $this->assertDatabaseHas('inventory_stock_balances', [
