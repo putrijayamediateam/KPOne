@@ -80,11 +80,16 @@ class VisitDirectoryService
             ])
             ->where('organisation_id', $actor->organisation_id)
             ->where('branch_id', $branch->id)
-            ->where(function ($day) use ($criteria, $from, $to): void {
+            ->where(function ($day) use ($branch, $criteria, $from, $to): void {
                 $day->whereBetween('registered_at', [$from, $to]);
                 // Owner, 21 Dec 2026: on the default "today" board, a visit from an earlier day that is still open stays
                 // listed (marked Carry-over), as the Consultation queue keeps its carry-over. Bounded to 30 days back.
-                if (blank($criteria['date_from'] ?? null) && blank($criteria['date_to'] ?? null)) {
+                // The board page loads with no dates, then sends today's date and carry_over with every search.
+                $noDates = blank($criteria['date_from'] ?? null) && blank($criteria['date_to'] ?? null);
+                $boardToday = filter_var($criteria['carry_over'] ?? false, FILTER_VALIDATE_BOOLEAN)
+                    && $from->eq(now()->setTimezone($branch->timezone)->startOfDay())
+                    && $to->eq(now()->setTimezone($branch->timezone)->endOfDay());
+                if ($noDates || $boardToday) {
                     $day->orWhere(fn ($open) => $open->where('status', Visit::STATUS_REGISTERED)
                         ->whereBetween('registered_at', [$from->copy()->subDays(30), $from]));
                 }
@@ -705,7 +710,11 @@ class VisitDirectoryService
             'holdStartedAt' => $activeHold?->held_at->toIso8601String(),
             'durationMinutes' => $durationMinutes,
             'visitLockVersion' => $visit->lock_version,
-            'billingUrl' => $canBilling ? route('billing.show', $visit) : null,
+            // Owner, 21 Dec 2026 (card A, as in the prototype): from the board, an open visit's bill opens as the pay
+            // pop-up over the board (?pay=1); a completed visit opens its Billing page as before.
+            'billingUrl' => $canBilling
+                ? route('billing.show', $visit->status === Visit::STATUS_COMPLETED ? $visit : [$visit, 'pay' => 1])
+                : null,
             'dispensaryStatus' => $openCase?->status,
             'dispensaryUrl' => $openCase && DispensaryDirectoryService::canView($actor) ? route('dispensary.show', $openCase->public_id) : null,
             // TRI-1b: the triage form, for CA and CA Supervisor while the consultation is Waiting.

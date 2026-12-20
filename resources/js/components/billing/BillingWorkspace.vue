@@ -435,17 +435,24 @@ const canDispensePay = computed(
             (props.billing.can.finalize && props.billing.can.payNext)),
 );
 
+// Owner, 21 Dec 2026 (card A): "Take payment" on the board opens the same pop-up over the board (?pay=1), as in the
+// prototype. With nothing left to pay, the Complete Visitation question opens over the board instead.
+const payFromBoard = /[?&]pay=1(&|$)/.test(page.url ?? '');
+
 if (
-    (page.flash as { dispensePay?: boolean } | undefined)?.dispensePay &&
+    ((page.flash as { dispensePay?: boolean } | undefined)?.dispensePay ||
+        payFromBoard) &&
     canDispensePay.value
 ) {
     payOpen.value = true;
+} else if (payFromBoard) {
+    openCompletionWhenPaid();
 }
 
 // Owner, 21 Dec 2026 ("why open patient billing at the back?"): right after dispensing, as in the prototype, the
 // pop-up sits straight over the board. The Patient Billing page stays hidden behind it, and closing the pop-up (or
-// the Payment received one after it) goes back to the board. Opened later from "Confirm bill", the page stays.
-const overBoard = ref(payOpen.value);
+// the Payment received one after it) goes back to the board. Opened from "Confirm bill" on the page, the page stays.
+const overBoard = ref(payOpen.value || completionOpen.value);
 const hideBehind = computed(
     () => overBoard.value && (payOpen.value || completionOpen.value),
 );

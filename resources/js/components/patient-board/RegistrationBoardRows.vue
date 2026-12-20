@@ -98,7 +98,12 @@ const mainAction = (row: PatientBoardRow): RowMainAction => {
     }
 
     if (row.can.openBilling && row.billingUrl) {
-        return { kind: 'link', label: 'Open billing', href: row.billingUrl };
+        // Owner, 21 Dec 2026 (card A): an open visit's billing link opens the pay pop-up over the board.
+        return {
+            kind: 'link',
+            label: row.awaitingBilling ? 'Take payment' : 'Open billing',
+            href: row.billingUrl,
+        };
     }
 
     return {

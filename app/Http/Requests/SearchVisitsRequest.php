@@ -26,6 +26,7 @@ class SearchVisitsRequest extends FormRequest
             'date_from' => ['nullable', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date_format:Y-m-d'],
             'page' => ['nullable', 'integer', 'min:1'],
+            'carry_over' => ['nullable', 'boolean'],
         ];
     }
 

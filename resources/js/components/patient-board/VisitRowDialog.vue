@@ -229,7 +229,8 @@ const items = computed<Item[]>(() => {
                     key: 'openBilling',
                     label: 'Open Billing',
                     icon: Receipt,
-                    href: row.billingUrl,
+                    // The Patient Billing page itself; "Take payment" is the pop-up over the board (?pay=1).
+                    href: row.billingUrl.replace(/[?&]pay=1$/, ''),
                 },
             row.can.cancel && {
                 key: 'cancel',

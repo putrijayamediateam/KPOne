@@ -93,7 +93,7 @@ class OtcDispensaryRoutesTest extends VisitTestCase
         $this->assertNull($row['dispensaryUrl']);
         $this->assertFalse($row['can']['dispense']);
         $this->assertTrue($row['can']['openBilling']);
-        $this->assertSame(route('billing.show', $f['visit']), $row['billingUrl']);
+        $this->assertSame(route('billing.show', [$f['visit'], 'pay' => 1]), $row['billingUrl']);
         $this->assertTrue($row['awaitingBilling']);
         $this->assertSame(1, DB::table('dispensary_cases')->where('case_type', 'otc')->count());
     }
