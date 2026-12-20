@@ -97,6 +97,12 @@ const open = ref(false);
 const label = ref('');
 const endpoint = ref('');
 const operation = ref<'record' | 'reverse'>('record');
+// Stock adjustment's "Wasted in the treatment room" (prototype parity, owner 20 Dec 2026) opens the form on Wasted.
+const startKind: UsageKind =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('kind') === 'waste'
+        ? 'waste'
+        : 'usage';
 const form = useForm({
     expected_branch_id: props.usage.branchId,
     retry_key: '',
@@ -135,6 +141,7 @@ function search(page = 1, stockPage = 1) {
             page,
             stock_page: stockPage,
             view: view.value,
+            kind: startKind === 'waste' ? 'waste' : undefined,
         },
         { preserveScroll: true },
     );
@@ -147,7 +154,7 @@ function showRecord(row: StockRow) {
     form.location_id = row.location_id;
     form.batch_id = row.batch_id;
     form.unit = row.stock_unit;
-    form.kind = 'usage';
+    form.kind = startKind;
     form.reason = firstReason(props.usage.reasons, form.kind);
     label.value = `${row.item_name} · ${row.sku_code} · batch ${row.batch_number} (expires ${formatDate(row.expiry_date)}) · ${row.location} · on hand ${trimQuantity(row.on_hand)} ${row.stock_unit}`;
     operation.value = 'record';
