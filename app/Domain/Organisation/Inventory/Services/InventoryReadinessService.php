@@ -6,6 +6,7 @@ use App\Domain\Access\BranchAccessService;
 use App\Domain\Audit\AuditRecorder;
 use App\Domain\Organisation\Inventory\Models\InventorySku;
 use App\Domain\Organisation\Inventory\Models\StockMovement;
+use App\Domain\Organisation\Models\Branch;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -114,17 +115,7 @@ final class InventoryReadinessService
             return [...(array) $row, 'mapped' => $map !== null && (int) $map->maximum_paths === 1, 'ambiguous' => $map !== null && (int) $map->maximum_paths > 1, 'opening_count' => (int) ($opening->recorded ?? 0), 'signed_count' => (int) ($opening->verified ?? 0)];
         })->all();
 
-        // CL3 (demo checklist): the three checks KPJaya records, counted across every page (the lists below page by 25).
-        $checklist = [
-            'skus' => DB::table('inventory_skus')->where('organisation_id', $actor->organisation_id)->where('is_active', true)->count(),
-            'unitsToVerify' => DB::table('inventory_skus as sku')->where('sku.organisation_id', $actor->organisation_id)->where('sku.is_active', true)
-                ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('inventory_unit_contracts as unit')->whereColumn('unit.inventory_sku_id', 'sku.id'))->count(),
-            'openingsToSign' => DB::table('stock_movements as m')->join('inventory_locations as l', 'l.id', '=', 'm.destination_location_id')->join('inventory_skus as sku', 'sku.id', '=', 'm.inventory_sku_id')
-                ->leftJoin('inventory_opening_verifications as v', 'v.stock_movement_id', '=', 'm.id')->where('m.organisation_id', $actor->organisation_id)->where('l.branch_id', $branch->id)
-                ->where('sku.is_active', true)->where('m.movement_type', StockMovement::TYPE_OPENING)->whereNull('v.id')->count(),
-            'sharedBarcodes' => DB::query()->fromSub(DB::table('inventory_skus')->where('organisation_id', $actor->organisation_id)->whereNotNull('barcode')->whereRaw("trim(barcode) <> ''")
-                ->selectRaw('upper(trim(barcode)) as normalised')->groupByRaw('upper(trim(barcode))')->havingRaw('count(*) > 1'), 'shared')->count(),
-        ];
+        $checklist = $this->checklist($actor, $branch);
 
         return ['branchId' => $branch->id, 'branchName' => $branch->name, 'rows' => $rows, 'checklist' => $checklist, 'q' => $data['q'] ?? '', 'page' => $page->currentPage(), 'lastPage' => $page->lastPage(), 'total' => $page->total(), 'pending' => collect($pending->items())->map(fn ($row): array => [...(array) $row, 'canVerify' => $actor->can(self::VERIFY) && $row->actor_user_id !== $actor->id])->values()->all(), 'pendingLimited' => $pending->total() > 25, 'openingPage' => $pending->currentPage(), 'openingLastPage' => $pending->lastPage(), 'canVerifyUnits' => $actor->can(InventoryReferenceAdministrationService::PERMISSION),
             'sharedBarcodes' => app(InventoryCodeLookupService::class)->sharedCodes($actor->organisation_id),
@@ -137,6 +128,26 @@ final class InventoryReadinessService
                 ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('inventory_pack_conversion_outcomes as o')->whereColumn('o.pack_conversion_id', 'c.id')))
                 ->clone()->orderBy('s.sku_code')->limit(50)->pluck('s.sku_code')->map(fn ($code): string => (string) $code)->all(),
             'packConversionsWaitingTotal' => $waitingConversions->count()];
+    }
+
+    /**
+     * CL3: the three checks KPJaya records for the branch, counted across every page; also on the Opening stock tab.
+     *
+     * @return array{skus: int, unitsToVerify: int, openingsToSign: int, sharedBarcodes: int}
+     */
+    public function checklist(User $actor, Branch $branch): array
+    {
+        return [
+            'skus' => DB::table('inventory_skus')->where('organisation_id', $actor->organisation_id)->where('is_active', true)->count(),
+            'unitsToVerify' => DB::table('inventory_skus as sku')->where('sku.organisation_id', $actor->organisation_id)->where('sku.is_active', true)
+                ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('inventory_unit_contracts as unit')->whereColumn('unit.inventory_sku_id', 'sku.id'))->count(),
+            'openingsToSign' => DB::table('stock_movements as m')->join('inventory_locations as l', 'l.id', '=', 'm.destination_location_id')->join('inventory_skus as sku', 'sku.id', '=', 'm.inventory_sku_id')
+                ->leftJoin('inventory_opening_verifications as v', 'v.stock_movement_id', '=', 'm.id')->where('m.organisation_id', $actor->organisation_id)->where('l.branch_id', $branch->id)
+                ->where('sku.is_active', true)->where('m.movement_type', StockMovement::TYPE_OPENING)->whereNull('v.id')->count(),
+            'sharedBarcodes' => DB::query()->fromSub(DB::table('inventory_skus')->where('organisation_id', $actor->organisation_id)->whereNotNull('barcode')->whereRaw("trim(barcode) <> ''")
+                ->selectRaw('upper(trim(barcode)) as normalised')->groupByRaw('upper(trim(barcode))')->havingRaw('count(*) > 1'), 'shared')->count(),
+        ];
+
     }
 
     /**

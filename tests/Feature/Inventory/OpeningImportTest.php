@@ -105,6 +105,15 @@ final class OpeningImportTest extends VisitTestCase
         } catch (HttpException $exception) {
             $this->assertSame(403, $exception->getStatusCode());
         }
+
+        // Prototype parity: the page lists the branch with its lines waiting for another person, and the Readiness counts.
+        $lines = DB::table('stock_movements as m')->join('inventory_locations as l', 'l.id', '=', 'm.destination_location_id')
+            ->where('l.branch_id', $this->branch->id)->where('m.movement_type', 'opening_balance')->count();
+        $this->actingAs($this->supervisor)->get(route('inventory.opening-import'))->assertOk()
+            ->assertInertia(fn ($page) => $page->where('import.branches.0.name', $this->branch->name)->where('import.branches.0.active', true)
+                ->where('import.branches.0.lines', $lines)->where('import.branches.0.signed', 0)->where('import.branches.0.status', 'wait')
+                ->where('import.branches.0.note', "Uploaded by You, {$lines} waiting for sign-off by another person")
+                ->where('import.checklist.openingsToSign', $lines));
     }
 
     public function test_every_problem_is_shown_on_its_row_and_nothing_is_recorded(): void

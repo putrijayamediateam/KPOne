@@ -154,6 +154,37 @@ final class OpeningImportService
     }
 
     /**
+     * Prototype parity (owner, 20 Dec 2026): one line per branch the person can open, with its opening lines
+     * and how many another person has signed off. Counts and names only; no stock values.
+     *
+     * @return list<array{id: int, name: string, active: bool, lines: int, signed: int, status: string, note: string}>
+     */
+    public function branchSummary(User $actor, Branch $active): array
+    {
+        $branches = app(BranchAccessService::class)->availableBranches($actor);
+        $totals = DB::table('stock_movements as m')->join('inventory_locations as l', 'l.id', '=', 'm.destination_location_id')
+            ->leftJoin('inventory_opening_verifications as v', 'v.stock_movement_id', '=', 'm.id')
+            ->where('m.organisation_id', $actor->organisation_id)->where('m.movement_type', StockMovement::TYPE_OPENING)
+            ->whereIn('l.branch_id', $branches->pluck('id'))
+            ->selectRaw('l.branch_id, count(*) as lines, count(v.id) as signed, max(v.created_at) as last_signed, max(case when v.id is null then m.actor_user_id end) as uploader')
+            ->groupBy('l.branch_id')->get()->keyBy('branch_id');
+        $name = app(InventoryStaffNames::class)->resolver($actor, $totals->pluck('uploader'));
+
+        return $branches->map(function (Branch $branch) use ($totals, $name, $active): array {
+            $row = $totals->get($branch->id);
+            $lines = (int) ($row->lines ?? 0);
+            $signed = (int) ($row->signed ?? 0);
+            [$status, $note] = match (true) {
+                $lines === 0 => ['none', 'Not started'],
+                $signed === $lines => ['signed', 'Signed off '.CarbonImmutable::parse($row->last_signed)->setTimezone($branch->timezone)->format('j M')],
+                default => ['wait', 'Uploaded by '.($name($row->uploader) ?? 'Staff member').', '.($lines - $signed).' waiting for sign-off by another person'],
+            };
+
+            return ['id' => $branch->id, 'name' => $branch->name, 'active' => $branch->id === $active->id, 'lines' => $lines, 'signed' => $signed, 'status' => $status, 'note' => $note];
+        })->values()->all();
+    }
+
+    /**
      * Reads the CSV in memory. Refuses anything that is not a small UTF-8 text file with exactly the expected header.
      *
      * @return array{0: string, 1: list<array<string, string>>}
