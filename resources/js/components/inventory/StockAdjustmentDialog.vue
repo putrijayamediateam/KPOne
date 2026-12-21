@@ -32,6 +32,15 @@ type Batch = {
     location: string;
     place: string;
 };
+type ReturnCase = {
+    publicId: string;
+    patientName: string;
+    patientNumber: string;
+    visitNumber: string;
+    completedOn: string | null;
+    medicineCount: number;
+    caseUrl: string;
+};
 type Options = {
     branchId: number;
     branchName: string;
@@ -47,6 +56,7 @@ type Options = {
         boolean
     >;
     batches: Batch[];
+    cases: ReturnCase[];
 };
 type Kind = 'in' | 'out' | 'transfer';
 type Reason = {
@@ -82,7 +92,7 @@ const REASONS: Reason[] = [
         label: 'Returned by patient',
         kind: 'in',
         allowed: (c) => c.recordReturn,
-        href: '/dispensary?tab=done',
+        href: '/dispensary',
     },
     {
         label: 'Expired',
@@ -152,6 +162,11 @@ const quantity = ref('');
 const reference = ref('');
 const errors = ref<string[]>([]);
 const saving = ref(false);
+// Returned by patient (owner pick A): find the patient's completed case here and open it to record the return.
+const patientQuery = ref('');
+const cases = ref<ReturnCase[]>([]);
+const casesSearched = ref(false);
+const chosenCase = ref<ReturnCase | null>(null);
 
 const allowed = computed(() =>
     options.value
@@ -183,10 +198,19 @@ const skuOptions = computed(() =>
     skuId.value === '' ? [] : [{ value: skuId.value, label: skuLabel.value }],
 );
 const isWriteoff = computed(() => reason.value?.writeoff !== undefined);
+const isPatientReturn = computed(
+    () => reason.value?.label === 'Returned by patient',
+);
 const preview = computed(() => {
     const kind = TYPES.find((t) => t.key === type.value)?.label ?? '';
     const what = reason.value ? ` · ${reason.value.label}` : '';
-    const where = place.value ? ` · ${place.value}` : '';
+    const where = isPatientReturn.value
+        ? chosenCase.value
+            ? ` · ${chosenCase.value.patientName}`
+            : ' · pick the patient'
+        : place.value
+          ? ` · ${place.value}`
+          : '';
     const qty =
         isWriteoff.value && quantity.value
             ? ` · ${quantity.value} ${batch.value?.unit ?? ''}`
@@ -197,11 +221,13 @@ const preview = computed(() => {
     return `${kind}${what}${where}${qty}`;
 });
 const saveLabel = computed(() =>
-    isWriteoff.value
-        ? 'Save write-off'
-        : reason.value
-          ? `Continue to ${reason.value.label === 'Delivery or other' ? 'receiving' : 'the next step'}`
-          : 'Save',
+    isPatientReturn.value
+        ? 'Open case to record return'
+        : isWriteoff.value
+          ? 'Save write-off'
+          : reason.value
+            ? `Continue to ${reason.value.label === 'Delivery or other' ? 'receiving' : 'the next step'}`
+            : 'Save',
 );
 
 async function load(sku: string | number): Promise<void> {
@@ -238,6 +264,10 @@ watch(open, (now) => {
     }
 
     errors.value = [];
+    patientQuery.value = '';
+    cases.value = [];
+    casesSearched.value = false;
+    chosenCase.value = null;
     quantity.value = '';
     reference.value = '';
     skuId.value = props.sku?.publicId ?? '';
@@ -250,6 +280,32 @@ watch(place, () => {
         balanceId.value = placeBatches.value[0]?.balanceId ?? '';
     }
 });
+
+async function searchCases(): Promise<void> {
+    const term = patientQuery.value.trim();
+    chosenCase.value = null;
+
+    if (term.length < 2) {
+        errors.value = [
+            'Type at least 2 letters of the name or the KP number.',
+        ];
+
+        return;
+    }
+
+    errors.value = [];
+
+    try {
+        cases.value = (
+            await requestJson<Options>(
+                `/inventory/stock-adjustment?patient=${encodeURIComponent(term)}`,
+            )
+        ).cases;
+        casesSearched.value = true;
+    } catch {
+        errors.value = ['The search could not load. Try again.'];
+    }
+}
 
 function pickType(next: Kind): void {
     type.value = next;
@@ -272,6 +328,19 @@ function save(): void {
         return;
     }
 
+    if (isPatientReturn.value) {
+        if (!chosenCase.value) {
+            errors.value = ['Search the patient, then pick the visit.'];
+
+            return;
+        }
+
+        open.value = false;
+        router.visit(chosenCase.value.caseUrl);
+
+        return;
+    }
+
     if (!chosen.writeoff) {
         const query = new URLSearchParams();
 
@@ -285,7 +354,7 @@ function save(): void {
             if (skuCode.value) {
                 query.set('stock_q', skuCode.value);
             }
-        } else if (skuCode.value && !chosen.href?.startsWith('/dispensary')) {
+        } else if (skuCode.value) {
             query.set('q', skuCode.value);
         }
 
@@ -419,7 +488,79 @@ function save(): void {
                             {{ r.label }}
                         </button>
                     </div>
-                    <div class="grid gap-2 rounded-[18px] bg-muted/60 p-3.5">
+                    <div
+                        v-if="isPatientReturn"
+                        class="grid gap-2 rounded-[18px] bg-muted/60 p-3.5"
+                        data-testid="patient-return-search"
+                    >
+                        <form
+                            class="flex items-end gap-2"
+                            @submit.prevent="searchCases"
+                        >
+                            <label
+                                class="grid flex-1 gap-1 text-[13px] text-muted-foreground"
+                                ><span>Patient</span
+                                ><Input
+                                    v-model="patientQuery"
+                                    maxlength="80"
+                                    placeholder="Name, KP number or visit number"
+                            /></label>
+                            <Button type="submit" variant="outline"
+                                >Search</Button
+                            >
+                        </form>
+                        <p
+                            v-if="casesSearched && cases.length === 0"
+                            class="px-1 text-[13px] text-muted-foreground"
+                        >
+                            No completed visit in the last 90 days matches.
+                        </p>
+                        <div
+                            v-if="cases.length"
+                            class="grid gap-1.5"
+                            role="group"
+                            aria-label="Visits"
+                        >
+                            <button
+                                v-for="c in cases"
+                                :key="c.publicId"
+                                type="button"
+                                class="flex items-center justify-between gap-3 rounded-2xl border bg-card px-3.5 py-2.5 text-left text-sm"
+                                :class="
+                                    chosenCase?.publicId === c.publicId
+                                        ? 'border-primary/40 ring-2 ring-primary/30'
+                                        : 'border-transparent'
+                                "
+                                :aria-pressed="
+                                    chosenCase?.publicId === c.publicId
+                                "
+                                @click="chosenCase = c"
+                            >
+                                <span class="grid"
+                                    ><span class="font-semibold">{{
+                                        c.patientName
+                                    }}</span
+                                    ><span class="text-xs text-muted-foreground"
+                                        >{{ c.patientNumber }} ·
+                                        {{ c.visitNumber }}</span
+                                    ></span
+                                >
+                                <span
+                                    class="shrink-0 text-right text-xs text-muted-foreground"
+                                    >{{ c.completedOn }}<br />{{
+                                        c.medicineCount
+                                    }}
+                                    medicine{{
+                                        c.medicineCount === 1 ? '' : 's'
+                                    }}</span
+                                >
+                            </button>
+                        </div>
+                    </div>
+                    <div
+                        v-else
+                        class="grid gap-2 rounded-[18px] bg-muted/60 p-3.5"
+                    >
                         <InventorySearchSelect
                             :model-value="skuId"
                             label="Product"
@@ -513,9 +654,9 @@ function save(): void {
                         v-else-if="reason?.label === 'Returned by patient'"
                         class="px-1 text-xs text-muted-foreground"
                     >
-                        Next: Dispensary, Done. Search the patient, open the
-                        case and press Record return. A returned medicine never
-                        goes back into stock; a CA Supervisor checks it there.
+                        Next: the visit's dispensary case opens; press Record
+                        return there. A returned medicine never goes back into
+                        stock; a CA Supervisor checks it there.
                     </p>
                     <p
                         v-else-if="reason"

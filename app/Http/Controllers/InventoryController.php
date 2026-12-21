@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Domain\Access\BranchAccessService;
 use App\Domain\Approvals\ApprovalInbox;
+use App\Domain\Clinical\Dispensary\Services\DispensaryListService;
 use App\Domain\Organisation\Inventory\Models\InventorySku;
 use App\Domain\Organisation\Inventory\Services\CentralStoreService;
 use App\Domain\Organisation\Inventory\Services\DifferenceReportService;
@@ -284,14 +285,20 @@ class InventoryController extends Controller
      * Run test (owner, 21 Dec 2026, prototype "Stock adjustment" pop-up): what this person may record, by the same rules
      * as Update stock, and with ?sku= the batches of that SKU they may write off. JSON, read only.
      */
-    public function stockAdjustment(Request $request, InventoryOperationsDirectoryService $operations, BranchAccessService $branches, GovernedStockService $governed): JsonResponse
+    public function stockAdjustment(Request $request, InventoryOperationsDirectoryService $operations, BranchAccessService $branches, GovernedStockService $governed, DispensaryListService $dispensary): JsonResponse
     {
         $actor = $request->user();
         $directory = $operations->directory($actor);
         $branch = $branches->activeBranch($actor);
         abort_unless($branch && $branch->id === $directory['expectedBranchId'], 404);
-        $data = $request->validate(['sku' => ['nullable', 'uuid']]);
+        $data = $request->validate(['sku' => ['nullable', 'uuid'], 'patient' => ['nullable', 'string', 'max:80']]);
         $permissions = $directory['permissions'];
+        $recordReturn = $actor->can('dispensary.update.branch');
+        // Returned by patient (owner pick A, 21 Dec): the completed cases of the last 90 days that match, to open one and record the return.
+        $cases = $recordReturn && mb_strlen(trim($data['patient'] ?? '')) >= 2
+            ? array_map(fn (array $row): array => array_intersect_key($row, array_flip(['publicId', 'patientName', 'patientNumber', 'visitNumber', 'completedOn', 'medicineCount', 'caseUrl'])),
+                $dispensary->page($actor, DispensaryListService::TAB_DONE, 1, $data['patient'])['rows'])
+            : [];
 
         return response()->json([
             'branchId' => $branch->id,
@@ -303,10 +310,11 @@ class InventoryController extends Controller
                 'receive' => $permissions['receiveTransfers'],
                 'receiveOrders' => $actor->can('inventory.receiving.branch'),
                 'returns' => $actor->can('inventory.supplier_returns.request.branch'),
-                'recordReturn' => $actor->can('dispensary.update.branch'),
+                'recordReturn' => $recordReturn,
                 'transfer' => $permissions['createRequests'] || $permissions['dispatchTransfers'],
             ],
             'batches' => isset($data['sku']) ? $governed->adjustableBatches($actor, $branch, $data['sku']) : [],
+            'cases' => $cases,
         ]);
     }
 

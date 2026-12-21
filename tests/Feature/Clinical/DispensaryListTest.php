@@ -262,6 +262,18 @@ class DispensaryListTest extends ClinicalTestCase
         $this->listAs($done['ca'], ['tab' => 'done', 'search' => $number])->assertInertia(fn (Assert $page) => $page->has('list.rows', 0));
     }
 
+    public function test_the_stock_adjustment_pop_up_finds_the_patients_case_to_record_a_return(): void
+    {
+        $done = $this->prepared();
+        $this->completeCase($done);
+        $number = $done['visit']->patient->patient_number;
+
+        $json = $this->actingAs($done['ca'])->getJson(route('inventory.stock-adjustment', ['patient' => $number]))->assertOk()->json();
+        $this->assertTrue($json['can']['recordReturn']);
+        $this->assertSame([[$done['case']->public_id, route('dispensary.show', $done['case'])]], array_map(fn (array $c): array => [$c['publicId'], $c['caseUrl']], $json['cases']));
+        $this->assertSame([], $this->actingAs($done['ca'])->getJson(route('inventory.stock-adjustment', ['patient' => 'zz-no-such']))->json('cases'));
+    }
+
     public function test_search_finds_by_name_kp_number_and_visit_number(): void
     {
         $f = $this->prepared();

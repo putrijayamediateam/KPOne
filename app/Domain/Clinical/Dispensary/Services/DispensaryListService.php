@@ -121,6 +121,7 @@ final class DispensaryListService
                     'receivedAt' => $received->setTimezone($branch->timezone)->format('g:i A'),
                     'waitingMinutes' => $completed === null ? max(0, (int) $received->diffInMinutes($now)) : null,
                     'completedAt' => $completed?->setTimezone($branch->timezone)->format('g:i A'),
+                    'completedOn' => $completed?->setTimezone($branch->timezone)->format('j M Y'),
                     'caseUrl' => route('dispensary.show', $case),
                     // A finished case's labels: the CA reprints from the preview; the doctor's preview is view only.
                     'labelUrl' => $labels ? route('dispensary.labels', $case) : null,
