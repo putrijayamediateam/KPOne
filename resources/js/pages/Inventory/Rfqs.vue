@@ -376,8 +376,10 @@ const submitStart = () => {
         />
 
         <Dialog v-model:open="startOpen">
+            <!-- Run test fix (21 Dec 2026): a stray click outside, such as on a choice list, no longer closes the form and loses it. -->
             <DialogContent
                 class="max-h-[90vh] overflow-x-hidden overflow-y-auto sm:max-w-2xl"
+                @interact-outside="(event: Event) => event.preventDefault()"
             >
                 <DialogHeader>
                     <DialogTitle>Start a quote round</DialogTitle>

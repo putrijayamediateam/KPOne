@@ -53,7 +53,7 @@ test('Medicine setup joins catalogue identity, linked inventory, tariffs, and op
     );
     assert.match(
         read('resources/js/components/catalogue/CatalogueOptionPicker.vue'),
-        /@blur="closeOptions"/,
+        /@blur="onBlur"/,
     );
 });
 

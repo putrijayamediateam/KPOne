@@ -783,6 +783,21 @@ const openPurchaseOrder = (prefill: InventoryPrefill) => {
 defineExpose({ openStoreRequest });
 
 onMounted(() => {
+    // Run test fix (21 Dec 2026): ?po=<number> (from the Receiving log or a new draft) opens that order.
+    const wanted =
+        props.poTable && typeof window !== 'undefined'
+            ? new URLSearchParams(window.location.search).get('po')
+            : null;
+    const found = wanted
+        ? props.operations.purchaseOrders.find(
+              (row) => row.number === wanted || row.publicId === wanted,
+          )
+        : undefined;
+
+    if (found) {
+        openPurchaseOrderRow(found.publicId);
+    }
+
     if (props.prefill && props.returnTo === 'purchase-orders') {
         openPurchaseOrder(props.prefill);
     } else if (props.prefill && props.returnTo === 'transfers') {
@@ -1291,7 +1306,7 @@ const confirmPurchaseOrderReceipt = (row: DocumentRow) =>
     requestConfirmation({
         title: `Post receipt for ${row.number}?`,
         description:
-            'This posts an append-only purchase receipt and increases stock at the destination location.',
+            'This adds the received stock to the delivery location. A posted receipt cannot be changed.',
         confirmLabel: 'Post receipt',
         action: () => receivePurchaseOrder(row),
     });
@@ -1468,11 +1483,8 @@ const saveReorder = () =>
         </div>
 
         <div
-            v-if="
-                operations.permissions.manageSuppliers &&
-                returnTo !== 'receiving'
-            "
-            v-show="shows('receive') && !poTable"
+            v-if="operations.permissions.manageSuppliers"
+            v-show="shows('receive') && !poTable && returnTo !== 'receiving'"
             class="rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
         >
             <h3 class="font-semibold">Suppliers</h3>
@@ -1719,6 +1731,47 @@ const saveReorder = () =>
                                 <td
                                     class="px-2 py-2 text-right whitespace-nowrap"
                                 >
+                                    <!-- Run test fix (owner, 21 Dec 2026): the prototype acts in the row, not only after Open. -->
+                                    <template
+                                        v-if="canPurchase(row, 'approve')"
+                                    >
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            class="mr-1.5 min-h-11 rounded-full lg:min-h-8"
+                                            data-testid="po-row-send-back"
+                                            @click="openSendBack(row)"
+                                            >Send back</Button
+                                        >
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            class="mr-1.5 min-h-11 rounded-full lg:min-h-8"
+                                            data-testid="po-row-approve"
+                                            @click="
+                                                confirmPurchaseOrderTransition(
+                                                    row,
+                                                    'approve',
+                                                )
+                                            "
+                                            >Approve and order</Button
+                                        >
+                                    </template>
+                                    <Button
+                                        v-else-if="canPurchase(row, 'submit')"
+                                        type="button"
+                                        size="sm"
+                                        class="mr-1.5 min-h-11 rounded-full lg:min-h-8"
+                                        data-testid="po-row-submit"
+                                        @click="
+                                            transitionPurchaseOrder(
+                                                row,
+                                                'submit',
+                                            )
+                                        "
+                                        >Submit</Button
+                                    >
                                     <!-- Owner, 19 Dec 2026 (card, option A): Supplier deliveries opens from here. -->
                                     <ActionLink
                                         v-if="
@@ -1732,7 +1785,7 @@ const saveReorder = () =>
                                         variant="default"
                                         class="mr-1.5 min-h-11 rounded-full lg:min-h-8"
                                         data-testid="po-receive"
-                                        >Receive</ActionLink
+                                        >Receive and count</ActionLink
                                     >
                                     <Button
                                         type="button"

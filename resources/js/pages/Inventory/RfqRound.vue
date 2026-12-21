@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, reactive, ref } from 'vue';
 import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
@@ -18,13 +18,6 @@ import { Input } from '@/components/ui/input';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
-import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { StatusBadge } from '@/components/ui/status';
 import { Textarea } from '@/components/ui/textarea';
@@ -778,7 +771,12 @@ const canCancelRfq = (r: Rfq) =>
                                     v-if="r.order"
                                     class="text-xs text-muted-foreground"
                                 >
-                                    Draft order {{ r.order.number }}
+                                    Draft order
+                                    <Link
+                                        :href="`/inventory/purchase-orders?po=${encodeURIComponent(r.order.number)}`"
+                                        class="font-medium text-primary hover:underline"
+                                        >{{ r.order.number }}</Link
+                                    >
                                 </p>
                                 <div class="flex flex-wrap items-center gap-2">
                                     <ActionLink
@@ -975,7 +973,12 @@ const canCancelRfq = (r: Rfq) =>
                     tone="neutral"
                 />
                 <p v-if="r.order" class="text-xs text-muted-foreground">
-                    Draft order {{ r.order.number }}
+                    Draft order
+                    <Link
+                        :href="`/inventory/purchase-orders?po=${encodeURIComponent(r.order.number)}`"
+                        class="font-medium text-primary hover:underline"
+                        >{{ r.order.number }}</Link
+                    >
                 </p>
                 <div
                     class="flex flex-col gap-2 [&>*]:min-h-11 [&>*]:rounded-full"
@@ -1022,21 +1025,23 @@ const canCancelRfq = (r: Rfq) =>
         </div>
 
         <!-- Record quote. -->
-        <Sheet
+        <Dialog
             :open="quoting !== null"
             @update:open="(v: boolean) => !v && (quoting = null)"
         >
-            <SheetContent
-                class="w-full gap-0 overflow-y-auto sm:max-w-lg"
+            <DialogContent
+                class="max-h-[90vh] gap-0 overflow-y-auto p-0 sm:max-w-lg"
                 data-testid="rfq-quote-sheet"
             >
-                <SheetHeader class="px-4 pt-5 pr-12 pb-3">
-                    <SheetTitle>Quote from {{ quoting?.supplier }}</SheetTitle>
-                    <SheetDescription
-                        >This records the supplier's answer. KPJaya does not
-                        send or receive anything.</SheetDescription
+                <DialogHeader class="px-4 pt-5 pr-12 pb-3">
+                    <DialogTitle
+                        >Quote from {{ quoting?.supplier }}</DialogTitle
                     >
-                </SheetHeader>
+                    <DialogDescription
+                        >This records the supplier's answer. KPJaya does not
+                        send or receive anything.</DialogDescription
+                    >
+                </DialogHeader>
                 <form
                     v-if="quoting"
                     id="rfq-quote-form"
@@ -1273,8 +1278,8 @@ const canCancelRfq = (r: Rfq) =>
                         >Save quote</Button
                     >
                 </div>
-            </SheetContent>
-        </Sheet>
+            </DialogContent>
+        </Dialog>
 
         <!-- Choose. -->
         <Dialog

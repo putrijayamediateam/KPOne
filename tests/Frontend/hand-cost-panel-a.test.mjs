@@ -11,7 +11,7 @@ const page = readFileSync(
     'utf8',
 );
 const start = page.indexOf('data-testid="hand-cost-sheet"');
-const sheet = page.slice(start, page.indexOf('</Sheet>', start));
+const sheet = page.slice(start, page.indexOf('</Dialog>', start));
 
 test('the cost panel opens with a blue preview of what goes for checking', () => {
     assert.match(sheet, /data-testid="hand-cost-preview"/);

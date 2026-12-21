@@ -347,7 +347,7 @@ function showCase(row: Case, action: string) {
     form.unit = row.stock_unit;
     label.value = row.blind
         ? `${row.sku_code} · ${row.batch_number} · Count what is there; the expected quantity is not shown`
-        : `${row.sku_code} · ${row.batch_number} · Snapshot ${row.expected_quantity} ${row.stock_unit}`;
+        : `${row.sku_code} · ${row.batch_number} · Snapshot ${trimQuantity(row.expected_quantity ?? '')} ${row.stock_unit}`;
     operation.value = action;
 
     if (action === 'reversal') {
@@ -1328,14 +1328,14 @@ const targetColumns =
                                     "
                                     @click="showCase(row, 'approved')"
                                 >
-                                    Approve and post</button
+                                    Approve</button
                                 ><button
                                     v-if="row.canReturn"
                                     class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
                                     data-testid="case-return"
                                     @click="returning = row"
                                 >
-                                    Return</button
+                                    Reject</button
                                 ><button
                                     v-if="row.canReverse"
                                     class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
@@ -1515,14 +1515,14 @@ const targetColumns =
                                     class="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-3 text-sm font-medium whitespace-nowrap text-primary-foreground hover:bg-primary/85 lg:min-h-9"
                                     @click="showCase(row, 'approved')"
                                 >
-                                    Approve and post</button
+                                    Approve</button
                                 ><button
                                     v-if="row.canReturn"
                                     class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
                                     data-testid="case-return"
                                     @click="returning = row"
                                 >
-                                    Return</button
+                                    Reject</button
                                 ><button
                                     v-if="row.canReverse"
                                     class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
@@ -1923,9 +1923,9 @@ const targetColumns =
                                   : 'Record physical count'
                     }}</DialogTitle
                     ><DialogDescription
-                        >Saved evidence is append-only. A changed snapshot is
-                        refused. Approval posts atomically; the original
-                        evidence is never edited.</DialogDescription
+                        >What you save cannot be changed later. If the stock
+                        moved since the snapshot, the save is refused and
+                        nothing is posted.</DialogDescription
                     ></DialogHeader
                 >
                 <form class="space-y-4" @submit.prevent="submit">
@@ -1949,7 +1949,7 @@ const targetColumns =
                     /></label>
                     <template v-if="operation === 'writeoff'"
                         ><label class="block"
-                            >Controlled reason<select
+                            >Reason<select
                                 v-model="form.reason"
                                 class="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3"
                             >
@@ -1984,7 +1984,7 @@ const targetColumns =
                     />
                     <Button
                         v-if="
-                            form.errors.snapshot &&
+                            (form.errors as Record<string, string>).snapshot &&
                             (operation === 'counted' ||
                                 operation === 'recounted')
                         "

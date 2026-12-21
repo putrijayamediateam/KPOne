@@ -153,7 +153,7 @@ test('the picker is one search-as-you-type combobox: ARIA roles, keyboard, debou
     assert.match(template, /@keydown\.down\.prevent="move\(1\)"/);
     assert.match(template, /@keydown\.up\.prevent="move\(-1\)"/);
     assert.match(template, /@keydown\.enter\.prevent="onEnter"/);
-    assert.match(template, /@keydown\.esc="close\(\)"/);
+    assert.match(template, /@keydown\.esc="onEsc"/);
     assert.ok(template.indexOf('<Input') < template.indexOf('role="listbox"'));
     assert.match(template, /Showing 25 of many: keep typing to narrow/);
     // Requests wait for a pause in typing, use the one picker URL, and stale answers are dropped.

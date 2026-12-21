@@ -739,18 +739,20 @@ const holds = (name: string) =>
                 <DialogHeader>
                     <DialogTitle>Sign off opening stock</DialogTitle>
                     <DialogDescription
-                        >{{ import.branchName }}. Check each line against the
-                        shelf. The person who recorded a line cannot sign it
+                        >{{ props.import.branchName }}. Check each line against
+                        the shelf. The person who recorded a line cannot sign it
                         off.</DialogDescription
                     >
                 </DialogHeader>
                 <p
-                    v-if="import.checklist.unitsToVerify > 0"
+                    v-if="props.import.checklist.unitsToVerify > 0"
                     class="rounded-xl bg-warning/10 px-3 py-2 text-[13px]"
                 >
-                    {{ import.checklist.unitsToVerify }} stock
+                    {{ props.import.checklist.unitsToVerify }} stock
                     {{
-                        import.checklist.unitsToVerify === 1 ? 'unit' : 'units'
+                        props.import.checklist.unitsToVerify === 1
+                            ? 'unit'
+                            : 'units'
                     }}
                     must be verified before their openings can be signed off.
                     <a
@@ -761,14 +763,14 @@ const holds = (name: string) =>
                 </p>
                 <InputError :message="signError" />
                 <p
-                    v-if="import.pendingOpenings.length === 0"
+                    v-if="props.import.pendingOpenings.length === 0"
                     class="text-sm text-muted-foreground"
                 >
                     Nothing is waiting for sign-off.
                 </p>
                 <ul v-else class="divide-y text-[13px]">
                     <li
-                        v-for="row in import.pendingOpenings"
+                        v-for="row in props.import.pendingOpenings"
                         :key="row.publicId"
                         class="flex flex-wrap items-center justify-between gap-2 py-2"
                         data-testid="opening-sign-line"
