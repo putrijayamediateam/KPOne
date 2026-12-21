@@ -3,6 +3,7 @@
 namespace Tests\Feature\Queue;
 
 use App\Domain\Audit\Models\AuditLog;
+use App\Domain\Clinical\Triage\VisitTriageAssessment;
 use App\Domain\Queue\Models\QueueRedZoneClaim;
 use App\Domain\Visit\Models\Visit;
 use App\Models\User;
@@ -28,14 +29,14 @@ class RedZoneAlertTest extends TriageTestCase
     }
 
     /** @return array{User, User, Visit} CA, the assigned doctor and a waiting red patient */
-    private function red(string $zone = 'red'): array
+    private function red(string $zone = 'red', bool $tell = false): array
     {
         $this->approvedGuideline();
         $ca = $this->actor('ca');
         $assigned = $this->doctor();
         $visit = $this->consultationVisit($ca, $assigned);
         $this->send($ca, $visit);
-        $this->triage($ca, $visit->refresh(), ['chosen_zone' => $zone]);
+        $this->triage($ca, $visit->refresh(), ['chosen_zone' => $zone, 'tell_doctor' => $tell]);
 
         return [$ca, $assigned, $visit->refresh()];
     }
@@ -62,7 +63,7 @@ class RedZoneAlertTest extends TriageTestCase
         foreach ([$other, $assigned, $ca] as $viewer) {
             $rows = $this->alerts($viewer);
             $this->assertCount(1, $rows);
-            $this->assertSame(['canTake', 'mine', 'queueNumber', 'takenBy', 'visitNumber', 'waitingMinutes'], collect($rows[0])->keys()->sort()->values()->all());
+            $this->assertSame(['canTake', 'mine', 'queueNumber', 'takenBy', 'told', 'visitNumber', 'waitingMinutes'], collect($rows[0])->keys()->sort()->values()->all());
             $this->assertNull($rows[0]['takenBy']);
         }
         $this->assertTrue($this->alerts($other)[0]['canTake']);
@@ -84,6 +85,18 @@ class RedZoneAlertTest extends TriageTestCase
             'idempotency_key' => (string) Str::uuid(),
         ])->assertRedirect();
         $this->assertSame([], $this->alerts($assigned));
+    }
+
+    public function test_tell_the_doctor_now_alerts_without_a_red_zone(): void
+    {
+        [$ca, $assigned, $visit] = $this->red('green', true);
+        $rows = $this->alerts($assigned);
+        $this->assertCount(1, $rows);
+        $this->assertTrue($rows[0]['told']);
+        $this->assertTrue(VisitTriageAssessment::query()->where('visit_id', $visit->id)->value('tell_doctor'));
+
+        [, $doctor, $red] = $this->red();
+        $this->assertFalse(collect($this->alerts($doctor))->firstWhere('visitNumber', $red->visit_number)['told']);
     }
 
     public function test_other_roles_and_branches_get_no_alerts(): void

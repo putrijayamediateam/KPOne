@@ -208,15 +208,14 @@ test("Daniel's review: the zone selector, the Held box, reading notes, outline b
         /\s+/g,
         ' ',
     );
-    // Clinic operation build (owner, 21 Dec 2026): the zone pill became the Zone to save select; a dot still marks
-    // a crossed reading's zone.
-    assert.match(show, /zoneDot\(crossedZone\(f\.key\)!\)/);
+    // Rebuild page 4 (owner, 22 Dec 2026): plain reading boxes as in the prototype, no dot or note under them.
+    assert.doesNotMatch(show, /zoneDot\(crossedZone\(f\.key\)!\)/);
     assert.match(show, /Held at \{\{ zoneLabel\(offered\.zone\) \}\}/);
     assert.match(show, /<TriangleAlert/);
     assert.match(show, /not allowed until the/);
-    assert.match(show, /Retake: this reading crossed a limit earlier/);
-    // Page review 15 (owner, 7 Dec 2026): the thick yellow outline became a yellow tint, with no border lines.
-    assert.match(show, /yellow: 'bg-warning-wash text-warning-strong'/);
+    assert.match(show, /Retake a reading that crossed a limit/);
+    // Rebuild page 4 (owner, 22 Dec 2026): the prototype's yellow card colours.
+    assert.match(show, /yellow: 'bg-\[#fff4dc\] text-\[#7a4f00\]/);
     const board = read('resources/js/pages/Registration/Index.vue').replace(
         /\s+/g,
         ' ',

@@ -16,6 +16,8 @@ type Alert = {
     takenBy: string | null;
     mine: boolean;
     canTake: boolean;
+    /** Triage ticked "Tell the doctor now" without a red zone. */
+    told?: boolean;
 };
 
 const props = defineProps<{ branchId: number; fromVisit?: string }>();
@@ -137,7 +139,8 @@ onBeforeUnmount(() => {
                     alert.queueNumber
                 }}</span>
                 <span class="text-muted-foreground">
-                    Red zone, waiting
+                    {{ alert.told ? 'Triage asks for a doctor' : 'Red zone' }},
+                    waiting
                     {{ alert.waitingMinutes < 1 ? '<1' : alert.waitingMinutes }}
                     min
                 </span>

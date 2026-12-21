@@ -63,5 +63,8 @@ onBeforeUnmount(() => {
     >
         <RegistrationBoard v-if="board" v-bind="board" backdrop />
     </div>
-    <div aria-hidden="true" class="fixed inset-0 z-20 bg-black/30"></div>
+    <div
+        aria-hidden="true"
+        class="fixed inset-0 z-50 bg-black/[0.28] backdrop-blur-[4px]"
+    ></div>
 </template>

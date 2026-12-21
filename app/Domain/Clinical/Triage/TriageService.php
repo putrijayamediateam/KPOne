@@ -155,6 +155,7 @@ class TriageService
                 'suggested_zone' => $suggested,
                 'chosen_zone' => $chosen,
                 'override_reason_code' => $data['override_reason_code'],
+                'tell_doctor' => $data['tell_doctor'],
                 'recorded_by_user_id' => $actor->id,
                 'recorded_at' => $now,
                 'idempotency_key' => $data['idempotency_key'],
@@ -177,6 +178,7 @@ class TriageService
                 'red_flag_codes' => $data['red_flag_codes'],
                 'yellow_sign_codes' => $data['yellow_sign_codes'],
                 'priority_raised' => $raised,
+                'tell_doctor' => $data['tell_doctor'],
             ], $actor, $branch, $actor->organisation_id) === null, 503, 'Unable to record the audit. Try again.');
 
             return $row->refresh();
@@ -191,7 +193,7 @@ class TriageService
 
     /**
      * @param  array<string, mixed>  $input
-     * @return array{visit_lock_version:int, queue_lock_version:int, expected_latest_triage_id:int|null, expected_guideline_version_id:int|null, systolic_bp:int|null, diastolic_bp:int|null, pulse_bpm:int|null, temperature_celsius:string|null, spo2_percent:string|null, weight_kg:string|null, height_cm:string|null, red_flag_codes:list<string>, yellow_sign_codes:list<string>, chosen_zone:string|null, override_reason_code:string|null, idempotency_key:string}
+     * @return array{visit_lock_version:int, queue_lock_version:int, expected_latest_triage_id:int|null, expected_guideline_version_id:int|null, systolic_bp:int|null, diastolic_bp:int|null, pulse_bpm:int|null, temperature_celsius:string|null, spo2_percent:string|null, weight_kg:string|null, height_cm:string|null, red_flag_codes:list<string>, yellow_sign_codes:list<string>, chosen_zone:string|null, override_reason_code:string|null, tell_doctor:bool, idempotency_key:string}
      */
     private function validate(array $input): array
     {
@@ -214,6 +216,7 @@ class TriageService
             'yellow_sign_codes.*' => $code,
             'chosen_zone' => ['nullable', Rule::in(array_keys(TriageZoneRules::ZONES))],
             'override_reason_code' => ['nullable', Rule::in([...array_keys(self::LOWER_REASONS), ...array_keys(self::HIGHER_REASONS)])],
+            'tell_doctor' => ['sometimes', 'boolean'],
             'idempotency_key' => ['required', 'uuid'],
         ], [
             'systolic_bp.required_with' => 'Enter both systolic and diastolic blood pressure, or leave both blank.',
@@ -240,6 +243,7 @@ class TriageService
             'yellow_sign_codes' => array_values($data['yellow_sign_codes']),
             'chosen_zone' => $data['chosen_zone'] ?? null,
             'override_reason_code' => $data['override_reason_code'] ?? null,
+            'tell_doctor' => (bool) ($data['tell_doctor'] ?? false),
             'idempotency_key' => $data['idempotency_key'],
         ];
     }
