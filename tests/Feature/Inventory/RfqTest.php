@@ -127,7 +127,7 @@ final class RfqTest extends VisitTestCase
         $this->assertCount(3, $rfqs);
         $this->assertSame(array_map(fn ($s) => $s->id, $f['suppliers']), $rfqs->pluck('supplier_id')->map(fn ($id) => (int) $id)->all());
         foreach ($rfqs as $rfq) {
-            $this->assertMatchesRegularExpression('/^RFQ-\d{6}-[A-Z0-9]{8}$/', $rfq->rfq_number);
+            $this->assertMatchesRegularExpression('/^RFQ-\d{4}-\d{3}$/', $rfq->rfq_number);
             $this->assertSame('draft', $rfq->status);
         }
         $this->assertSame(2, DB::table('inventory_rfq_round_lines')->where('rfq_round_id', $round->id)->count());
