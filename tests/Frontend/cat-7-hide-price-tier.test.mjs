@@ -23,6 +23,7 @@ const catalogue = hubs;
 test('Prescribing Options and Suppliers are Catalogue hub tabs with no Price tier item', () => {
     // Owner, 21 Dec 2026 (card A): Prescribing options is a Clinic settings tab.
     assert.match(page, /<ClinicSettingsTabs current="options" \/>/);
+
     for (const [source, key] of [
         [page, 'options'],
         [suppliers, 'suppliers'],
@@ -33,6 +34,7 @@ test('Prescribing Options and Suppliers are Catalogue hub tabs with no Price tie
                 new RegExp(`<InventoryHubTabs hub="setup" current="${key}" />`),
             );
         }
+
         assert.doesNotMatch(source, /<InventoryHubLinks/);
         assert.doesNotMatch(source, /Price tier/);
         assert.doesNotMatch(
