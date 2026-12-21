@@ -780,7 +780,11 @@ main:focus,
         }
 
         /* Search: a magnifier on the left, unless the page draws its own (it then sets its own pl-*). */
-        input[type='search'].border:not(.border-0, [class*='pl-']) {
+        input[type='search'].border:not(
+                .border-0,
+                [class*='pl-'],
+                :has(+ button)
+            ) {
             padding-left: 2.6rem !important;
             background-image: url("data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' viewBox='0 0 24 24' fill='none' stroke='%238a8a93' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m16 16 4 4'/%3E%3C/svg%3E") !important;
             background-repeat: no-repeat !important;
@@ -790,9 +794,17 @@ main:focus,
 
         /* The label sits just above the field (owner, 21 Dec: not on the edge): one line, its text lined up with the value below. A stacked label
            (in a grid, a column or a plain block) followed by a field, or by a wrapper whose first field is one. */
-        :where(:not(.flex, .inline-flex), .flex-col)
+        :where(
+                :not(
+                    .flex,
+                    .inline-flex,
+                    [class*=':flex'],
+                    [class*=':inline-flex']
+                ),
+                .flex-col
+            )
             > :is(label, span, p):not(
-                .sr-only,
+                [class*='sr-only'],
                 .font-normal,
                 :has(input, select, textarea, button)
             ):has(
@@ -841,15 +853,23 @@ main:focus,
             color: var(--foreground) !important;
         }
         /* The same when the field sits in a wrapper (a date box, a code and number pair). */
-        :where(:not(.flex, .inline-flex), .flex-col):has(
-            > :is(label, span, p):not(.sr-only, .font-normal)
+        :where(
+            :not(
+                .flex,
+                .inline-flex,
+                [class*=':flex'],
+                [class*=':inline-flex']
+            ),
+            .flex-col
+        ):has(
+            > :is(label, span, p):not([class*='sr-only'], .font-normal)
                 + div
                 > :first-child:is(
                     input,
                     select,
                     [data-slot='select-trigger']
                 ).border,
-            > :is(label, span, p):not(.sr-only, .font-normal)
+            > :is(label, span, p):not([class*='sr-only'], .font-normal)
                 + div
                 > :first-child
                 > :first-child:is(
@@ -861,8 +881,16 @@ main:focus,
             row-gap: 0 !important;
         }
         /* The parent keeps no gap between the label and its field; the field is 48 px, its text lined up with the label. */
-        :where(:not(.flex, .inline-flex), .flex-col):has(
-            > :is(label, span, p):not(.sr-only, .font-normal)
+        :where(
+            :not(
+                .flex,
+                .inline-flex,
+                [class*=':flex'],
+                [class*=':inline-flex']
+            ),
+            .flex-col
+        ):has(
+            > :is(label, span, p):not([class*='sr-only'], .font-normal)
                 + :is(
                     input,
                     select,
@@ -873,8 +901,16 @@ main:focus,
             row-gap: 0 !important;
         }
         /* A wrapper's fields (a date box, a code and number pair) get the same 48 px. */
-        :where(:not(.flex, .inline-flex), .flex-col)
-            > :is(label, span, p):not(.sr-only, .font-normal)
+        :where(
+                :not(
+                    .flex,
+                    .inline-flex,
+                    [class*=':flex'],
+                    [class*=':inline-flex']
+                ),
+                .flex-col
+            )
+            > :is(label, span, p):not([class*='sr-only'], .font-normal)
             + div:has(
                 > :first-child:is(
                         input,
@@ -891,14 +927,30 @@ main:focus,
             height: 3rem !important;
             min-height: 3rem !important;
         }
-        :where(:not(.flex, .inline-flex), .flex-col)
-            > :is(label, span, p):not(.sr-only, .font-normal)
+        :where(
+                :not(
+                    .flex,
+                    .inline-flex,
+                    [class*=':flex'],
+                    [class*=':inline-flex']
+                ),
+                .flex-col
+            )
+            > :is(label, span, p):not([class*='sr-only'], .font-normal)
             + div:has(> :first-child > :first-child:is(input, select).border)
             > :first-child {
             height: 3rem !important;
         }
-        :where(:not(.flex, .inline-flex), .flex-col)
-            > :is(label, span, p):not(.sr-only, .font-normal)
+        :where(
+                :not(
+                    .flex,
+                    .inline-flex,
+                    [class*=':flex'],
+                    [class*=':inline-flex']
+                ),
+                .flex-col
+            )
+            > :is(label, span, p):not([class*='sr-only'], .font-normal)
             + :is(
                 input:not(
                     [type='checkbox'],
@@ -914,8 +966,16 @@ main:focus,
             height: 3rem !important;
             min-height: 3rem !important;
         }
-        :where(:not(.flex, .inline-flex), .flex-col)
-            > :is(label, span, p):not(.sr-only, .font-normal)
+        :where(
+                :not(
+                    .flex,
+                    .inline-flex,
+                    [class*=':flex'],
+                    [class*=':inline-flex']
+                ),
+                .flex-col
+            )
+            > :is(label, span, p):not([class*='sr-only'], .font-normal)
             + :is(
                 input,
                 select,
@@ -929,8 +989,16 @@ main:focus,
             padding-top: 0.75rem !important;
         }
         /* Help and error text under a floated field line up with the label. */
-        :where(:not(.flex, .inline-flex), .flex-col)
-            > :is(label, span, p):not(.sr-only, .font-normal)
+        :where(
+                :not(
+                    .flex,
+                    .inline-flex,
+                    [class*=':flex'],
+                    [class*=':inline-flex']
+                ),
+                .flex-col
+            )
+            > :is(label, span, p):not([class*='sr-only'], .font-normal)
             + :is(
                 input,
                 select,
