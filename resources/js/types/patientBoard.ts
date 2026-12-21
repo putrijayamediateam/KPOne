@@ -45,6 +45,10 @@ export type PatientBoardRow = {
     treatmentMinutes?: number | null;
     patientName: string;
     patientNumber: string;
+    /** Prototype row line: age in years and the sex initial, e.g. "45 M". */
+    patientAgeSex?: string | null;
+    /** Minutes at the open step (registration board); null when unknown. */
+    stepMinutes?: number | null;
     visitNumber: string;
     queueNumber: string | null;
     arrivedDate: string;
