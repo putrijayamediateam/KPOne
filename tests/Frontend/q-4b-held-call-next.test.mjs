@@ -9,26 +9,14 @@ const show = read('resources/js/pages/Clinical/Show.vue');
 const held = read('resources/js/components/queue/HeldCallNext.vue');
 const control = read('resources/js/components/queue/CallNextControl.vue');
 
-test('the consultation page offers Call next only inside the held notice, for the doctor’s own queue', () => {
+// Prototype (owner, 21 Dec 2026): the consultation page no longer offers Call next (the doctor calls from the queue
+// board); the held line stays and HeldCallNext is kept for the board.
+test('the consultation page has no Call next; the held line stays', () => {
     assert.match(
         show,
-        /v-if="clinical\.hold\.isHeld"\s*role="status"\s*class="flex flex-col gap-3 rounded-lg border border-warning\/25 bg-warning\/10 p-3 text-sm text-warning-strong sm:flex-row sm:items-center sm:justify-between"\s*data-testid="held-notice"/,
+        /v-if="clinical\.hold\.isHeld"[\s\S]*?data-testid="held-notice"/,
     );
-    assert.match(
-        show,
-        /<div\s*v-if="canCallNextWhileHeld"\s*class="shrink-0 sm:max-w-sm \[&_#call-next-reason\]:text-warning-strong"\s*>\s*<HeldCallNext\s*:branch-id="clinical\.branch\.id"\s*:visit-number="clinical\.visit\.visitNumber"[\s\S]*?@available="callNextAvailable = \$event"/,
-    );
-    assert.match(
-        show,
-        /permissions\.includes\('queue\.call\.own'\) &&\s*!page\.props\.auth\.permissions\.includes\('queue\.view\.branch'\)/,
-    );
-    // Offered in words only while it can be pressed, never beside "You are already seeing a patient".
-    assert.match(
-        show,
-        /<template\s*v-if="\s*callNextAvailable &&[^"]*"\s*>\s*You can call your next patient\s+meanwhile\.\s*<\/template/,
-    );
-    // Never in the crowded top bar, and never a second copy of the control.
-    assert.equal(show.match(/<HeldCallNext/g)?.length, 1);
+    assert.doesNotMatch(show, /<HeldCallNext/);
     assert.doesNotMatch(show, /<CallNextControl/);
 });
 
@@ -55,18 +43,7 @@ test('the held control reads the doctor’s own block from the server and keeps 
     );
 });
 
-test('Mira: actions wait while a call is sent, and the sentence never promises what is unavailable', () => {
-    assert.match(show, /@processing="callNextProcessing = \$event"/);
-    assert.equal(
-        show.match(
-            /:disabled="(?:hold|recall)Processing \|\| callNextProcessing"/g,
-        )?.length,
-        4,
-    );
-    assert.match(
-        show,
-        /v-if="\s*callNextAvailable &&\s*!holdProcessing &&\s*!recallProcessing\s*"/,
-    );
+test('Mira: the sentence never promises what is unavailable', () => {
     // A failed read turns the offer off; a superseded read waits for the newer one.
     assert.match(held, /emit\('available', false\);\s*throw error;/);
     assert.match(

@@ -12,14 +12,9 @@ const service = read('app/Domain/Queue/Services/QueueWaitingCountService.php');
 const routes = read('routes/web.php');
 
 test('waiting counts sit beside recall while the existing consultation controls remain', () => {
-    assert.match(
-        page,
-        /<WaitingPatientsButton[\s\S]*?:branch-id="clinical.branch.id"/,
-    );
-    assert.ok(
-        page.indexOf('<WaitingPatientsButton') >
-            page.indexOf('data-testid="consultation-my-queue"'),
-    );
+    // Prototype (owner, 21 Dec 2026): the consultation page keeps the board's title only; the waiting patients are
+    // on the queue board the back link returns to.
+    assert.doesNotMatch(page, /<WaitingPatientsButton/);
 
     for (const label of [
         'Call again',
@@ -35,7 +30,6 @@ test('waiting counts sit beside recall while the existing consultation controls 
         read('resources/js/components/clinical/DiagnosisPresetPicker.vue'),
         /Choose preset/,
     );
-    assert.match(page, /:can-view-branch="[\s\S]*?queue.view.branch/);
 });
 
 test('dropdown exposes count scopes and an existing queue link without patient rows', () => {

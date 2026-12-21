@@ -41,7 +41,7 @@ test('DD-36: the back link uses a theme token, so it reads in dark mode', () => 
     // Owner, 21 Dec 2026: the prototype's written link, in the primary token.
     assert.match(
         show,
-        /href="\/queue"\s+class="self-start text-\[13px\] font-bold text-primary hover:underline"/,
+        /href="\/queue"\s+class="mt-1 self-start text-\[13px\] font-bold text-primary hover:underline"/,
     );
     assert.doesNotMatch(show, /text-emerald-800/);
 });

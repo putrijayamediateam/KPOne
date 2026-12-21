@@ -65,10 +65,10 @@ const dueText = computed(() =>
 </script>
 
 <template>
-    <section class="mt-4" data-testid="consultation-follow-up">
+    <section class="mt-3" data-testid="consultation-follow-up">
         <span
             id="consultation-follow-up-label"
-            class="mb-1.5 block text-[15px] font-semibold"
+            class="mb-1.5 block text-[13px] font-semibold"
             >Follow-up</span
         >
         <OperationalSelect

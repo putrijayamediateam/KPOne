@@ -154,9 +154,9 @@ test('the queue page shows the control only when the server sends a block, and t
         1,
     );
     assert.match(page, /:refresh="refreshBoard"/);
-    // Q-4b (owner approval 2026-11-06): the consultation page offers Call next only while held, through HeldCallNext.
-    assert.match(
+    // Prototype (owner, 21 Dec 2026): the consultation page has no Call next; the doctor calls from the board.
+    assert.doesNotMatch(
         read('resources/js/pages/Clinical/Show.vue'),
-        /v-if="clinical\.hold\.isHeld"[\s\S]*?<HeldCallNext/,
+        /<HeldCallNext|<CallNextControl/,
     );
 });
