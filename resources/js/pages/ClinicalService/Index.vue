@@ -174,7 +174,22 @@ const openCreate = () => {
     form.expected_branch_id = props.setup.activeBranchId
         ? String(props.setup.activeBranchId)
         : '';
-    dialogOpen.value = true;
+    // Run test (owner, 21 Dec 2026): a new service is added in the prototype's short pop-up.
+    newOpen.value = true;
+};
+const newOpen = ref(false);
+const newErrors = computed(() =>
+    Object.values(form.errors).filter(
+        (message): message is string => !!message,
+    ),
+);
+const focusNewName = (event: Event) => {
+    event.preventDefault();
+    document.getElementById('new-service-name')?.focus();
+};
+const submitNew = () => {
+    form.code = form.code.trim().toUpperCase();
+    submit();
 };
 const openEdit = async (row: ServiceRow) => {
     editing.value = row;
@@ -248,6 +263,7 @@ const submit = () => {
             preserveScroll: true,
             onSuccess: () => {
                 dialogOpen.value = false;
+                newOpen.value = false;
                 form.transform((data) => data);
             },
         });
@@ -617,25 +633,21 @@ const toggleDescription = computed(() => {
             </aside>
         </div>
 
-        <Dialog v-model:open="dialogOpen">
+        <Dialog v-model:open="newOpen">
             <DialogContent
-                class="max-h-[calc(100dvh-1rem)] overflow-y-auto p-4 sm:max-w-6xl sm:p-6"
+                class="max-h-[calc(100dvh-1rem)] overflow-y-auto p-4 sm:max-w-2xl sm:p-6"
+                data-testid="new-service-dialog"
+                @open-auto-focus="focusNewName"
             >
                 <DialogHeader>
-                    <DialogTitle>{{
-                        editing
-                            ? 'Edit clinical service'
-                            : 'New product or service'
-                    }}</DialogTitle>
-                    <DialogDescription>
-                        {{
-                            editing
-                                ? 'Update this Clinical service catalogue entry.'
-                                : 'Complete the sections below on this page. The service details and its default and Panel tariffs are saved together.'
-                        }}
-                    </DialogDescription>
+                    <DialogTitle>New product or service</DialogTitle>
+                    <DialogDescription
+                        >Medicines get batches after saving. Services have no
+                        stock.</DialogDescription
+                    >
+                </DialogHeader>
+                <form class="grid gap-4" @submit.prevent="submitNew">
                     <div
-                        v-if="!editing"
                         class="relative inline-flex w-fit rounded-full bg-muted p-1 text-sm"
                         role="group"
                         aria-label="Kind"
@@ -652,6 +664,98 @@ const toggleDescription = computed(() => {
                             >Service</span
                         >
                     </div>
+                    <ul
+                        v-if="newErrors.length"
+                        class="rounded-xl bg-destructive/10 px-3 py-2 text-[13px] text-destructive"
+                        role="alert"
+                    >
+                        <li v-for="message in newErrors" :key="message">
+                            {{ message }}
+                        </li>
+                    </ul>
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <label class="grid gap-1 text-xs"
+                            >Name<Input
+                                id="new-service-name"
+                                v-model="form.display_name"
+                                maxlength="500"
+                                placeholder="e.g. Wound dressing"
+                        /></label>
+                        <label class="grid gap-1 text-xs"
+                            >Code<Input
+                                v-model="form.code"
+                                maxlength="100"
+                                placeholder="e.g. DRESS-S"
+                        /></label>
+                        <label
+                            v-if="setup.canPublishPrices"
+                            class="grid gap-1 text-xs"
+                            >Self-pay price (RM)<Input
+                                v-model="form.prices.self_pay_rm"
+                                inputmode="decimal"
+                                placeholder="0.00"
+                        /></label>
+                        <div class="grid gap-1 text-xs">
+                            <label for="new-service-category">Category</label>
+                            <OperationalSelect
+                                id="new-service-category"
+                                v-model="form.category"
+                                label="Category"
+                                placeholder="No category"
+                                :options="categoryOptions"
+                            />
+                        </div>
+                        <label class="grid gap-1 text-xs"
+                            >Charged per<Input
+                                v-model="form.order_unit"
+                                maxlength="100"
+                                placeholder="e.g. session"
+                        /></label>
+                    </div>
+                    <section class="grid gap-1 rounded-[18px] bg-muted/50 p-4">
+                        <h3 class="text-sm font-bold">Panel price</h3>
+                        <p class="text-xs text-muted-foreground">
+                            Each Panel's own price comes from its approved Panel
+                            price list.
+                        </p>
+                    </section>
+                    <div class="flex justify-end gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            class="rounded-full"
+                            :disabled="form.processing"
+                            @click="newOpen = false"
+                            >Cancel</Button
+                        >
+                        <Button
+                            type="submit"
+                            class="rounded-full"
+                            :disabled="form.processing"
+                            >Add to the list</Button
+                        >
+                    </div>
+                </form>
+            </DialogContent>
+        </Dialog>
+
+        <Dialog v-model:open="dialogOpen">
+            <DialogContent
+                class="max-h-[calc(100dvh-1rem)] overflow-y-auto p-4 sm:max-w-6xl sm:p-6"
+            >
+                <DialogHeader>
+                    <DialogTitle>{{
+                        editing
+                            ? 'Edit clinical service'
+                            : 'Add clinical service'
+                    }}</DialogTitle>
+                    <DialogDescription>
+                        {{
+                            editing
+                                ? 'Update this Clinical service catalogue entry.'
+                                : 'Complete the sections below on this page. The service details and its default and Panel tariffs are saved together.'
+                        }}
+                    </DialogDescription>
                     <p
                         v-if="editLoading"
                         class="text-sm text-muted-foreground"

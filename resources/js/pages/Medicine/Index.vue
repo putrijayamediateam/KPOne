@@ -342,6 +342,11 @@ const dispensingUnits = optionList([
 const newErrors = computed(() =>
     Object.values(form.errors as Record<string, string>).filter(Boolean),
 );
+// The pop-up opens on the name box, not the Service pill.
+const focusNewName = (event: Event) => {
+    event.preventDefault();
+    document.getElementById('new-name')?.focus();
+};
 const submitNew = () => {
     form.code = form.code.trim().toUpperCase();
     form.order_unit = form.sku.stock_unit;
@@ -1902,6 +1907,7 @@ const toggleDescription = computed(() => {
             <DialogContent
                 class="max-h-[calc(100dvh-1rem)] overflow-y-auto p-4 sm:max-w-3xl sm:p-6"
                 data-testid="new-product-dialog"
+                @open-auto-focus="focusNewName"
             >
                 <DialogHeader>
                     <DialogTitle>New product or service</DialogTitle>
@@ -1940,6 +1946,7 @@ const toggleDescription = computed(() => {
                     <div class="grid gap-3 sm:grid-cols-2">
                         <label class="grid gap-1 text-xs"
                             >Name<Input
+                                id="new-name"
                                 v-model="form.display_name"
                                 maxlength="500"
                                 placeholder="e.g. Paracetamol 500mg tablet"
@@ -1967,7 +1974,7 @@ const toggleDescription = computed(() => {
                                 placeholder="e.g. 500 mg"
                         /></label>
                         <div class="grid gap-1 text-xs">
-                            <Label for="new-form">Form</Label>
+                            <label for="new-form">Form</label>
                             <OperationalSelect
                                 id="new-form"
                                 v-model="form.dosage_form"
@@ -1977,7 +1984,7 @@ const toggleDescription = computed(() => {
                             />
                         </div>
                         <div class="grid gap-1 text-xs">
-                            <Label for="new-unit">Stock unit</Label>
+                            <label for="new-unit">Stock unit</label>
                             <OperationalSelect
                                 id="new-unit"
                                 v-model="form.sku.stock_unit"
@@ -1986,7 +1993,7 @@ const toggleDescription = computed(() => {
                             />
                         </div>
                         <div class="grid gap-1 text-xs">
-                            <Label for="new-pack">Pack unit</Label>
+                            <label for="new-pack">Pack unit</label>
                             <OperationalSelect
                                 id="new-pack"
                                 v-model="form.sku.purchase_unit"
@@ -2024,7 +2031,7 @@ const toggleDescription = computed(() => {
                                     placeholder="e.g. Penicillins"
                             /></label>
                             <div class="grid gap-1 text-xs">
-                                <Label for="new-route">Route</Label>
+                                <label for="new-route">Route</label>
                                 <OperationalSelect
                                     id="new-route"
                                     v-model="form.route"
@@ -2110,7 +2117,7 @@ const toggleDescription = computed(() => {
                                     placeholder="e.g. 20"
                             /></label>
                             <div class="grid gap-1 text-xs">
-                                <Label for="new-disp">Dispensing unit</Label>
+                                <label for="new-disp">Dispensing unit</label>
                                 <OperationalSelect
                                     id="new-disp"
                                     v-model="form.sku.dispensing_unit"
