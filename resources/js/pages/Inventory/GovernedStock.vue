@@ -848,116 +848,6 @@ const targetColumns =
                 </table>
             </section>
         </template>
-        <!-- Run test (owner, 21 Dec 2026): the prototype's Stock take cards per branch and its Past stock takes table. -->
-        <template v-if="stock.mode === 'count' && stock.takes">
-            <div
-                class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
-                data-testid="stock-take-schedule"
-            >
-                <div
-                    v-for="card in stock.takes.schedule"
-                    :key="card.branchId"
-                    class="flex flex-col gap-1.5 rounded-[18px] bg-card px-4 py-3.5 shadow-card ring-1 ring-foreground/[0.04]"
-                >
-                    <p class="font-bold">{{ card.branch }}</p>
-                    <p class="text-xs text-muted-foreground">
-                        {{ card.frequency }} ·
-                        {{
-                            card.last
-                                ? `last ${formatDate(card.last)}`
-                                : 'not done yet'
-                        }}
-                    </p>
-                    <span
-                        class="self-start rounded-full px-2.5 py-0.5 text-xs font-semibold"
-                        :class="takeChip(card.state)"
-                        >{{
-                            card.state === 'overdue'
-                                ? `Overdue since ${formatDate(card.next)}`
-                                : card.state === 'today'
-                                  ? 'Due today'
-                                  : `Next ${formatDate(card.next)}`
-                        }}</span
-                    >
-                    <Button
-                        v-if="stock.canPropose && card.active"
-                        size="sm"
-                        variant="outline"
-                        class="mt-1 rounded-full border-primary/35 text-primary"
-                        :disabled="starting !== null"
-                        @click="startTake"
-                        >Start stock take</Button
-                    >
-                </div>
-            </div>
-            <section
-                class="flex min-w-0 flex-col gap-2 rounded-[18px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
-                data-testid="past-stock-takes"
-            >
-                <h2 class="text-base font-bold">Past stock takes</h2>
-                <p
-                    v-if="stock.takes.past.length === 0"
-                    class="text-sm text-muted-foreground"
-                >
-                    No finished stock take yet.
-                </p>
-                <div v-else class="overflow-x-auto">
-                    <table class="w-full text-left text-[13px]">
-                        <thead class="text-xs text-muted-foreground">
-                            <tr class="border-b">
-                                <th class="px-2 py-2 font-medium">
-                                    Stock take
-                                </th>
-                                <th class="px-2 py-2 font-medium">Branch</th>
-                                <th class="px-2 py-2 font-medium">Date</th>
-                                <th class="px-2 py-2 text-right font-medium">
-                                    Items counted
-                                </th>
-                                <th class="px-2 py-2 text-right font-medium">
-                                    With a difference
-                                </th>
-                                <th class="px-2 py-2 text-right font-medium">
-                                    Net change
-                                </th>
-                                <th class="px-2 py-2 font-medium">
-                                    Counted by
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr
-                                v-for="take in stock.takes.past"
-                                :key="take.ref"
-                                class="border-b last:border-b-0"
-                            >
-                                <td class="px-2 py-2.5 font-semibold">
-                                    {{ take.ref }}
-                                </td>
-                                <td class="px-2 py-2.5">{{ take.branch }}</td>
-                                <td class="px-2 py-2.5">
-                                    {{ formatDate(take.date) }}
-                                </td>
-                                <td class="px-2 py-2.5 text-right">
-                                    {{ take.items }}
-                                </td>
-                                <td class="px-2 py-2.5 text-right">
-                                    {{ take.diffs }}
-                                </td>
-                                <td
-                                    class="px-2 py-2.5 text-right font-bold"
-                                    :class="netInk(take.net)"
-                                >
-                                    {{ netLabel(take.net) }}
-                                </td>
-                                <td class="px-2 py-2.5 text-muted-foreground">
-                                    {{ take.by || '—' }}
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </section>
-        </template>
         <!-- UI parity (owner, 20 Dec 2026): the prototype's "Cycle counts (ABC)" and "Counts due" cards come first. -->
         <template v-if="stock.mode === 'count' && stock.cycle?.classes">
             <section
@@ -1097,6 +987,116 @@ const targetColumns =
             </section>
         </template>
 
+        <!-- Run test (owner, 21 Dec 2026): the prototype's Stock take cards per branch and its Past stock takes table, after the cycle count cards. -->
+        <template v-if="stock.mode === 'count' && stock.takes">
+            <div
+                class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+                data-testid="stock-take-schedule"
+            >
+                <div
+                    v-for="card in stock.takes.schedule"
+                    :key="card.branchId"
+                    class="flex flex-col gap-1.5 rounded-[18px] bg-card px-4 py-3.5 shadow-card ring-1 ring-foreground/[0.04]"
+                >
+                    <p class="font-bold">{{ card.branch }}</p>
+                    <p class="text-xs text-muted-foreground">
+                        {{ card.frequency }} ·
+                        {{
+                            card.last
+                                ? `last ${formatDate(card.last)}`
+                                : 'not done yet'
+                        }}
+                    </p>
+                    <span
+                        class="self-start rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                        :class="takeChip(card.state)"
+                        >{{
+                            card.state === 'overdue'
+                                ? `Overdue since ${formatDate(card.next)}`
+                                : card.state === 'today'
+                                  ? 'Due today'
+                                  : `Next ${formatDate(card.next)}`
+                        }}</span
+                    >
+                    <Button
+                        v-if="stock.canPropose && card.active"
+                        size="sm"
+                        variant="outline"
+                        class="mt-1 rounded-full border-primary/35 text-primary"
+                        :disabled="starting !== null"
+                        @click="startTake"
+                        >Start stock take</Button
+                    >
+                </div>
+            </div>
+            <section
+                class="flex min-w-0 flex-col gap-2 rounded-[18px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
+                data-testid="past-stock-takes"
+            >
+                <h2 class="text-base font-bold">Past stock takes</h2>
+                <p
+                    v-if="stock.takes.past.length === 0"
+                    class="text-sm text-muted-foreground"
+                >
+                    No finished stock take yet.
+                </p>
+                <div v-else class="overflow-x-auto">
+                    <table class="w-full text-left text-[13px]">
+                        <thead class="text-xs text-muted-foreground">
+                            <tr class="border-b">
+                                <th class="px-2 py-2 font-medium">
+                                    Stock take
+                                </th>
+                                <th class="px-2 py-2 font-medium">Branch</th>
+                                <th class="px-2 py-2 font-medium">Date</th>
+                                <th class="px-2 py-2 text-right font-medium">
+                                    Items counted
+                                </th>
+                                <th class="px-2 py-2 text-right font-medium">
+                                    With a difference
+                                </th>
+                                <th class="px-2 py-2 text-right font-medium">
+                                    Net change
+                                </th>
+                                <th class="px-2 py-2 font-medium">
+                                    Counted by
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="take in stock.takes.past"
+                                :key="take.ref"
+                                class="border-b last:border-b-0"
+                            >
+                                <td class="px-2 py-2.5 font-semibold">
+                                    {{ take.ref }}
+                                </td>
+                                <td class="px-2 py-2.5">{{ take.branch }}</td>
+                                <td class="px-2 py-2.5">
+                                    {{ formatDate(take.date) }}
+                                </td>
+                                <td class="px-2 py-2.5 text-right">
+                                    {{ take.items }}
+                                </td>
+                                <td class="px-2 py-2.5 text-right">
+                                    {{ take.diffs }}
+                                </td>
+                                <td
+                                    class="px-2 py-2.5 text-right font-bold"
+                                    :class="netInk(take.net)"
+                                >
+                                    {{ netLabel(take.net) }}
+                                </td>
+                                <td class="px-2 py-2.5 text-muted-foreground">
+                                    {{ take.by || '—' }}
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </template>
         <!-- Page review 54 (layout C): the views as tiles, search and scanning in a blue hero; one line per row below. -->
         <!-- UI parity (owner, 19 Dec 2026): the prototype's white card with its heading, in place of the blue hero. -->
         <section

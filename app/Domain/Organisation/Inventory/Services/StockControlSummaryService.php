@@ -151,8 +151,14 @@ final class StockControlSummaryService
                 $d['net'] += $c->counted === null ? 0 : StockUnitQuantity::scaled((string) $c->counted, true) - StockUnitQuantity::scaled((string) $c->expected_quantity, true);
                 $days[$day] = $d;
             }
+            ksort($days);
+            $seq = [];
             foreach ($days as $day => $d) {
-                $out[] = ['ref' => 'ST-'.strtoupper((string) ($branch->code ?? $branch->id)).'-'.str_replace('-', '', $day), 'branch' => (string) $branch->name, 'date' => $day,
+                // Like the prototype, ST-2612-CHR-02: the branch's second stock take of December 2026.
+                // shortcut: counted within the period asked for; a period starting mid-month numbers from there.
+                $month = substr(str_replace('-', '', $day), 2, 4);
+                $seq[$month] = ($seq[$month] ?? 0) + 1;
+                $out[] = ['ref' => 'ST-'.$month.'-'.strtoupper((string) ($branch->code ?? $branch->id)).'-'.str_pad((string) $seq[$month], 2, '0', STR_PAD_LEFT), 'branch' => (string) $branch->name, 'date' => $day,
                     'items' => $d['items'], 'diffs' => $d['diffs'], 'net' => StockUnitQuantity::format($d['net']), 'by' => implode(', ', array_keys($d['by']))];
             }
         }
