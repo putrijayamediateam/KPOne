@@ -602,7 +602,6 @@ const toggleDescription = computed(() => {
                 <ProductServiceLinks />
             </template>
         </PageHeader>
-        <InventoryHubTabs hub="setup" current="medicine" />
 
         <!-- Owner, 18 Dec 2026 (prototype parity): Product & service is the prototype's list on the left and the chosen
              product on the right (product card, its SKU's batches, details). -->
@@ -623,30 +622,34 @@ const toggleDescription = computed(() => {
                         autocomplete="off"
                     />
                 </form>
-                <div
-                    class="relative flex w-fit rounded-full bg-muted p-[3px]"
-                    role="group"
-                    aria-label="Status"
-                >
-                    <SlidingPill />
-                    <button
-                        v-for="option in statusOptions"
-                        :key="option.value"
-                        type="button"
-                        class="relative z-10 rounded-full px-3 py-1 text-xs font-semibold"
-                        :class="
-                            status === option.value
-                                ? 'text-foreground'
-                                : 'text-muted-foreground'
-                        "
-                        :aria-pressed="status === option.value"
-                        @click="
-                            status = option.value;
-                            visit();
-                        "
+                <!-- Owner, 21 Dec 2026: Medicine and Service are tabs inside the list, where the prototype has them. -->
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <InventoryHubTabs hub="setup" current="medicine" />
+                    <div
+                        class="relative flex w-fit rounded-full bg-muted p-[3px]"
+                        role="group"
+                        aria-label="Status"
                     >
-                        {{ option.label }}
-                    </button>
+                        <SlidingPill />
+                        <button
+                            v-for="option in statusOptions"
+                            :key="option.value"
+                            type="button"
+                            class="relative z-10 rounded-full px-3 py-1 text-xs font-semibold"
+                            :class="
+                                status === option.value
+                                    ? 'text-foreground'
+                                    : 'text-muted-foreground'
+                            "
+                            :aria-pressed="status === option.value"
+                            @click="
+                                status = option.value;
+                                visit();
+                            "
+                        >
+                            {{ option.label }}
+                        </button>
+                    </div>
                 </div>
                 <div class="flex items-center justify-between gap-2">
                     <p class="text-xs text-muted-foreground tabular-nums">
