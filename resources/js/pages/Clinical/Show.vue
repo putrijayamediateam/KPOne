@@ -973,7 +973,10 @@ const safetyTabs = computed(() => {
 });
 // Diagnosis design A: one-tap chips, and the last visit's primary diagnosis for follow-ups and refills.
 const lastVisitDiagnosis = computed(
-    () => props.clinical.history[0]?.primaryDiagnosis ?? null,
+    // The newest earlier visit that has a diagnosis (a visit without one, for example a quick refill, is skipped).
+    () =>
+        props.clinical.history.find((visit) => visit.primaryDiagnosis)
+            ?.primaryDiagnosis ?? null,
 );
 const hasDiagnosis = (text: string) =>
     form.diagnoses.some(
