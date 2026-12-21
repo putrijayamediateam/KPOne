@@ -47,7 +47,7 @@ final class GovernedStockController extends Controller
     {
         try {
             $opened = $request->has('class')
-                ? $cycle->startClass($request->user(), $request->only(['expected_branch_id', 'retry_key', 'class']))
+                ? $cycle->startClass($request->user(), $request->only(['expected_branch_id', 'retry_key', 'class', 'central']))
                 : $cycle->start($request->user(), $request->only(['expected_branch_id', 'retry_key', 'sku_public_id', 'location_public_id']));
         } catch (ValidationException $e) {
             throw $e->redirectTo(route('inventory.governed-counts'));
@@ -78,9 +78,14 @@ final class GovernedStockController extends Controller
     {
         $destination = $kind === 'count' ? 'inventory.governed-counts' : 'inventory.governed-writeoffs';
         try {
-            $service->propose($request->user(), $kind, $request->all());
+            $id = $service->propose($request->user(), $kind, $request->all());
         } catch (ValidationException $e) {
             throw $e->redirectTo(route($destination));
+        }
+        if ($kind === 'writeoff') {
+            // Prototype wording (owner, 21 Dec 2026).
+            $number = GovernedStockService::writeoffNumbers((int) $request->user()->organisation_id, [$id])[$id] ?? 'Write-off';
+            Inertia::flash('toast', ['type' => 'success', 'message' => "Write-off {$number} waits for another person to approve. Stock leaves only after approval."]);
         }
 
         return to_route($destination);

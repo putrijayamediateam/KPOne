@@ -423,6 +423,7 @@ const clearFilters = () => {
                 :can-take="operations.permissions.count === true"
                 :can-adjust="canAdjust"
                 :can-download="canDownload?.activity === true"
+                :expected-branch-id="operations.expectedBranchId"
             >
                 <template #tabs>
                     <InventoryHubTabs hub="stock" current="list" own-branch />

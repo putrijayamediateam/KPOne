@@ -110,6 +110,15 @@ final class StockControlSummaryService
             return ['branchId' => (int) $branch->id, 'branch' => (string) $branch->name, 'frequency' => 'Weekly, Monday', 'last' => $last,
                 'next' => $next->toDateString(), 'state' => $state, 'active' => $active !== null && (int) $active->id === (int) $branch->id];
         })->values()->all();
+        // Owner, 21 Dec 2026 ("central store pun ialah cawangan"): the central store gets its own card, counted monthly on
+        // the last Friday like the prototype, for those who may count it.
+        if (GovernedStockService::mayUseCentral($actor) && $actor->can(InventoryControlService::STOCKTAKE_PERMISSION)) {
+            $last = collect($past)->firstWhere('central', true)['date'] ?? null;
+            $next = $last === null ? $today->lastOfMonth(CarbonImmutable::FRIDAY) : CarbonImmutable::parse($last)->addMonthNoOverflow()->lastOfMonth(CarbonImmutable::FRIDAY);
+            $state = $next->lessThan($today) ? 'overdue' : ($next->equalTo($today) ? 'today' : 'upcoming');
+            array_unshift($schedule, ['branchId' => null, 'branch' => 'Central store (HQ)', 'frequency' => 'Monthly, last Friday', 'last' => $last,
+                'next' => $next->toDateString(), 'state' => $state, 'active' => false, 'central' => true]);
+        }
 
         return ['schedule' => $schedule, 'past' => array_slice($past, 0, 20)];
     }
@@ -127,13 +136,21 @@ final class StockControlSummaryService
         $latest = DB::table('inventory_governed_actions')->select('case_id')->selectRaw('MAX(lock_version) as version')->groupBy('case_id');
         $counted = DB::table('inventory_governed_actions')->whereIn('action', ['counted', 'recounted'])->select('case_id')->selectRaw('MAX(lock_version) as version')->groupBy('case_id');
         $out = [];
-        foreach ($branches as $branch) {
+        // Each branch's own counts, then the central store's (its locations have no branch; filed under any of these branches).
+        $groups = $branches->map(fn ($b): array => ['branch' => $b, 'name' => (string) $b->name, 'code' => strtoupper((string) ($b->code ?? $b->id)), 'ids' => [(int) $b->id], 'central' => false])->values()->all();
+        if ($branches->isNotEmpty()) {
+            $groups[] = ['branch' => $branches->first(), 'name' => 'Central store (HQ)', 'code' => 'HQ', 'ids' => $branches->pluck('id')->map(fn (mixed $id): int => (int) $id)->all(), 'central' => true];
+        }
+        foreach ($groups as $group) {
+            $branch = $group['branch'];
             $zone = (string) ($branch->timezone ?: config('app.timezone'));
             $cases = DB::table('inventory_governed_cases as c')->joinSub($latest, 'latest', 'latest.case_id', '=', 'c.id')
                 ->join('inventory_governed_actions as a', fn ($j) => $j->on('a.case_id', '=', 'c.id')->on('a.lock_version', '=', 'latest.version'))
                 ->leftJoinSub($counted, 'cv', 'cv.case_id', '=', 'c.id')
                 ->leftJoin('inventory_governed_actions as ca', fn ($j) => $j->on('ca.case_id', '=', 'c.id')->on('ca.lock_version', '=', 'cv.version'))
-                ->where('c.organisation_id', $organisationId)->where('c.branch_id', $branch->id)->where('c.kind', 'count')
+                ->join('inventory_locations as l', 'l.id', '=', 'c.inventory_location_id')
+                ->where('c.organisation_id', $organisationId)->whereIn('c.branch_id', $group['ids'])->where('c.kind', 'count')
+                ->when($group['central'], fn ($q) => $q->whereNull('l.branch_id'), fn ($q) => $q->whereNotNull('l.branch_id'))
                 ->whereIn('a.state', ['posted', 'closed_zero'])
                 ->where('a.created_at', '>=', CarbonImmutable::parse($from, $zone)->utc()->toDateTimeString())
                 ->where('a.created_at', '<', CarbonImmutable::parse($to, $zone)->addDay()->utc()->toDateTimeString())
@@ -158,7 +175,7 @@ final class StockControlSummaryService
                 // shortcut: counted within the period asked for; a period starting mid-month numbers from there.
                 $month = substr(str_replace('-', '', $day), 2, 4);
                 $seq[$month] = ($seq[$month] ?? 0) + 1;
-                $out[] = ['ref' => 'ST-'.$month.'-'.strtoupper((string) ($branch->code ?? $branch->id)).'-'.str_pad((string) $seq[$month], 2, '0', STR_PAD_LEFT), 'branch' => (string) $branch->name, 'date' => $day,
+                $out[] = ['ref' => 'ST-'.$month.'-'.$group['code'].'-'.str_pad((string) $seq[$month], 2, '0', STR_PAD_LEFT), 'branch' => $group['name'], 'central' => $group['central'], 'date' => $day,
                     'items' => $d['items'], 'diffs' => $d['diffs'], 'net' => StockUnitQuantity::format($d['net']), 'by' => implode(', ', array_keys($d['by']))];
             }
         }

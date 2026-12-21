@@ -82,6 +82,7 @@ type MedicineRow = {
             held: boolean;
             quantity: number;
         }[];
+        averageCostMilliSen?: number | null;
     } | null;
 };
 
@@ -149,6 +150,22 @@ const statusOptions = [
 
 const onHand = (row: MedicineRow) =>
     (row.stock?.batches ?? []).reduce((sum, batch) => sum + batch.quantity, 0);
+// Run test (owner, 21 Dec 2026): the prototype's "Average cost per tablet" and "Margin on Self-pay" tiles (cost viewers only).
+const averageCostRm = (row: MedicineRow) => {
+    const milli = row.stock?.averageCostMilliSen;
+
+    return milli === null || milli === undefined
+        ? null
+        : (milli / 100000).toFixed(milli < 1000 ? 4 : 2);
+};
+const marginPercent = (row: MedicineRow) => {
+    const milli = row.stock?.averageCostMilliSen;
+    const price = Number(row.selfPayAmountRm ?? 0);
+
+    return milli === null || milli === undefined || !(price > 0)
+        ? null
+        : Math.round(((price - milli / 100000) / price) * 100);
+};
 const trimQty = (value: number) =>
     Number.isInteger(value) ? String(value) : value.toFixed(2);
 // The prototype's second line: SKU count for a medicine; here its SKU's batches, else the Self-pay price.
@@ -1086,7 +1103,14 @@ const toggleDescription = computed(() => {
                             >
                         </div>
                     </div>
-                    <div class="grid gap-2.5 sm:grid-cols-3">
+                    <div
+                        class="grid gap-2.5"
+                        :class="
+                            averageCostRm(selected) !== null
+                                ? 'sm:grid-cols-2 lg:grid-cols-4'
+                                : 'sm:grid-cols-2'
+                        "
+                    >
                         <div
                             v-if="setup.canManagePrices"
                             class="rounded-[14px] bg-card/80 p-3"
@@ -1107,17 +1131,7 @@ const toggleDescription = computed(() => {
                                 }}
                             </p>
                         </div>
-                        <div
-                            v-if="selected.stock"
-                            class="rounded-[14px] bg-card/80 p-3"
-                        >
-                            <p class="text-xl font-bold tabular-nums">
-                                {{ selected.stock.batches.length }}
-                            </p>
-                            <p class="text-xs text-muted-foreground">
-                                Batches in stock here
-                            </p>
-                        </div>
+                        <!-- Run test (owner, 21 Dec 2026): one stock tile, so the card has the prototype's four tiles. -->
                         <div
                             v-if="selected.stock"
                             class="rounded-[14px] bg-card/80 p-3"
@@ -1127,7 +1141,37 @@ const toggleDescription = computed(() => {
                                 {{ selected.stock.unit }}
                             </p>
                             <p class="text-xs text-muted-foreground">
-                                On hand at this branch
+                                On hand here ·
+                                {{ selected.stock.batches.length }}
+                                {{
+                                    selected.stock.batches.length === 1
+                                        ? 'batch'
+                                        : 'batches'
+                                }}
+                            </p>
+                        </div>
+                        <div
+                            v-if="averageCostRm(selected) !== null"
+                            class="rounded-[14px] bg-card/80 p-3"
+                            data-testid="medicine-average-cost"
+                        >
+                            <p class="text-xl font-bold tabular-nums">
+                                RM {{ averageCostRm(selected) }}
+                            </p>
+                            <p class="text-xs text-muted-foreground">
+                                Average cost per {{ selected.stock?.unit }}
+                            </p>
+                        </div>
+                        <div
+                            v-if="marginPercent(selected) !== null"
+                            class="rounded-[14px] bg-card/80 p-3"
+                            data-testid="medicine-margin"
+                        >
+                            <p class="text-xl font-bold tabular-nums">
+                                {{ marginPercent(selected) }}%
+                            </p>
+                            <p class="text-xs text-muted-foreground">
+                                Margin on Self-pay
                             </p>
                         </div>
                     </div>

@@ -7,6 +7,7 @@ use App\Domain\Approvals\ApprovalInbox;
 use App\Domain\Organisation\Inventory\Models\InventorySku;
 use App\Domain\Organisation\Inventory\Services\CentralStoreService;
 use App\Domain\Organisation\Inventory\Services\DifferenceReportService;
+use App\Domain\Organisation\Inventory\Services\GovernedStockService;
 use App\Domain\Organisation\Inventory\Services\HandCostPageService;
 use App\Domain\Organisation\Inventory\Services\InventoryControlService;
 use App\Domain\Organisation\Inventory\Services\InventoryDirectoryService;
@@ -276,6 +277,35 @@ class InventoryController extends Controller
                 'receive' => $operationDirectory['permissions']['receiveTransfers'],
                 'transfer' => $operationDirectory['permissions']['createRequests'] || $operationDirectory['permissions']['dispatchTransfers'],
             ],
+        ]);
+    }
+
+    /**
+     * Run test (owner, 21 Dec 2026, prototype "Stock adjustment" pop-up): what this person may record, by the same rules
+     * as Update stock, and with ?sku= the batches of that SKU they may write off. JSON, read only.
+     */
+    public function stockAdjustment(Request $request, InventoryOperationsDirectoryService $operations, BranchAccessService $branches, GovernedStockService $governed): JsonResponse
+    {
+        $actor = $request->user();
+        $directory = $operations->directory($actor);
+        $branch = $branches->activeBranch($actor);
+        abort_unless($branch && $branch->id === $directory['expectedBranchId'], 404);
+        $data = $request->validate(['sku' => ['nullable', 'uuid']]);
+        $permissions = $directory['permissions'];
+
+        return response()->json([
+            'branchId' => $branch->id,
+            'branchName' => $branch->name,
+            'can' => [
+                'recordUsage' => $permissions['recordUsage'],
+                'writeOff' => $permissions['writeOff'] || $actor->can(InventoryControlService::CENTRAL_ADJUST_PERMISSION),
+                'count' => $permissions['count'],
+                'receive' => $permissions['receiveTransfers'],
+                'receiveOrders' => $actor->can('inventory.receiving.branch'),
+                'returns' => $actor->can('inventory.supplier_returns.request.branch'),
+                'transfer' => $permissions['createRequests'] || $permissions['dispatchTransfers'],
+            ],
+            'batches' => isset($data['sku']) ? $governed->adjustableBatches($actor, $branch, $data['sku']) : [],
         ]);
     }
 

@@ -11,6 +11,8 @@ use App\Domain\Organisation\Inventory\Models\InventorySku;
 use App\Domain\Organisation\Inventory\Models\InventorySupplier;
 use App\Domain\Organisation\Inventory\Models\MedicineCatalogueInventorySku;
 use App\Domain\Organisation\Inventory\Services\InventoryReferenceAdministrationService;
+use App\Domain\Organisation\Inventory\Services\SupplierTermsService;
+use App\Domain\Organisation\Inventory\Services\WeightedAverageCostService;
 use App\Domain\Visit\Billing\Models\ChargeDefinition;
 use App\Domain\Visit\Billing\Models\PriceBook;
 use App\Domain\Visit\Billing\Models\PriceEntry;
@@ -145,6 +147,16 @@ class MedicineCatalogueController extends Controller
             ->selectRaw('b.inventory_sku_id as sku, batch.batch_number, batch.expiry_date::text as expiry, batch.status, SUM(b.quantity)::float as quantity')
             ->get()->groupBy('sku');
 
+        // Run test (owner, 21 Dec 2026, prototype tiles "Average cost per tablet" and "Margin on Self-pay"): the weighted
+        // average cost at this branch, only for those who may see cost.
+        $average = [];
+        if ($skus->isNotEmpty() && $actor->can(SupplierTermsService::COST_PERMISSION)) {
+            foreach (app(WeightedAverageCostService::class)->replay($organisationId, null, $skus->pluck('id')->map(fn (mixed $id): int => (int) $id)->all())['positions'] as $position) {
+                if ((int) $position['branch_key'] === (int) $branch->id) {
+                    $average[(int) $position['sku_id']] = WeightedAverageCostService::average($position);
+                }
+            }
+        }
         $stock = [];
         foreach ($skus as $sku) {
             $stock[(int) $sku->medicine] = [
@@ -159,6 +171,8 @@ class MedicineCatalogueController extends Controller
                     'held' => $row->status !== 'available',
                     'quantity' => round((float) $row->quantity, 3),
                 ])->values()->all(),
+                // Thousandths of a sen per stock unit; null with no costed stock here or no cost permission.
+                'averageCostMilliSen' => $average[(int) $sku->id] ?? null,
             ];
         }
 

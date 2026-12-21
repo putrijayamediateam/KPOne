@@ -196,6 +196,34 @@ final class CycleCountTest extends VisitTestCase
         $this->assertSame(['upcoming', $takes['past'][0]['date']], [$card['state'], $card['last']]);
     }
 
+    public function test_the_central_store_is_counted_like_a_branch_with_its_own_card_and_past_takes(): void
+    {
+        // Owner, 21 Dec 2026: "central store pun ialah cawangan".
+        $branchStock = (new GovernedStockFixture($this->branch))->build('10.000');
+        $central = (new GovernedStockFixture($this->branch))->build('5.000');
+        DB::table('inventory_locations')->where('id', $central['location']->id)->update(['branch_id' => null]);
+        $admin = $this->actorAt('store_admin');
+        $card = collect($this->page($admin)['takes']['schedule'])->firstWhere('central', true);
+        $this->assertSame(['Central store (HQ)', 'Monthly, last Friday', null], [$card['branch'], $card['frequency'], $card['last']]);
+        // A branch counter without the central store permission gets no central card and cannot start one.
+        $this->assertNull(collect($this->page($this->actorAt('ca'))['takes']['schedule'])->firstWhere('central', true));
+
+        $input = ['expected_branch_id' => $this->branch->id, 'retry_key' => (string) Str::uuid(), 'class' => 'all', 'central' => true];
+        $this->actingAs($admin)->post(route('inventory.governed-counts.cycle'), $input)->assertInertiaFlash('toast', ['type' => 'success', 'message' => '1 batch is ready to count.']);
+        // Only the central store batch is counted, never the branch's own.
+        $this->assertSame(0, DB::table('inventory_governed_cases')->where('inventory_sku_id', $branchStock['sku']->id)->count());
+        $id = (int) DB::table('inventory_governed_cases')->where('inventory_sku_id', $central['sku']->id)->where('kind', 'count')->sole()->id;
+        $this->actingAs($admin)->post(route('inventory.governed-counts.cycle'), [...$input, 'retry_key' => (string) Str::uuid()])
+            ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'A count is already open for every batch here.']);
+        app(GovernedStockService::class)->act($admin, $id, 'counted', $this->command(1, '5.000'));
+
+        $takes = $this->page($admin)['takes'];
+        $this->assertSame(['Central store (HQ)', true, 1], [$takes['past'][0]['branch'], $takes['past'][0]['central'], $takes['past'][0]['items']]);
+        $this->assertMatchesRegularExpression('/^ST-\d{4}-HQ-01$/', $takes['past'][0]['ref']);
+        $this->assertSame($takes['past'][0]['date'], collect($takes['schedule'])->firstWhere('central', true)['last']);
+        $this->actingAs($this->actorAt('ca'))->post(route('inventory.governed-counts.cycle'), [...$input, 'retry_key' => (string) Str::uuid()])->assertForbidden();
+    }
+
     private function countToZero(User $counter, int $balanceId): void
     {
         $service = app(GovernedStockService::class);
