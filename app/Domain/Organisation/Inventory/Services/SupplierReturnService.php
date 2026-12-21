@@ -86,7 +86,7 @@ final class SupplierReturnService
             }
             $id = DB::table('inventory_supplier_returns')->insertGetId([
                 'public_id' => (string) Str::uuid(), 'organisation_id' => $actor->organisation_id, 'branch_id' => $branch->id,
-                'return_number' => 'SRN-'.now()->utc()->format('Ym').'-'.Str::upper(Str::random(8)), 'supplier_id' => $candidate->supplier_id,
+                'return_number' => InventoryNumbers::next('SRN', $actor->organisation_id), 'supplier_id' => $candidate->supplier_id,
                 'goods_receipt_id' => $candidate->goods_receipt_id, 'receipt_lot_id' => $lot->id, 'inventory_sku_id' => $sku->id, 'inventory_batch_id' => $batch->id,
                 'inventory_location_id' => $location->id, 'base_unit' => $sku->stock_unit, 'quantity' => StockUnitQuantity::format($quantity),
                 'reason' => $data['reason'], 'supplier_reference' => $data['supplier_reference'] === '' ? null : $data['supplier_reference'],
@@ -261,14 +261,14 @@ final class SupplierReturnService
 
             $groupId = DB::table('inventory_supplier_return_groups')->insertGetId([
                 'public_id' => (string) Str::uuid(), 'organisation_id' => $actor->organisation_id, 'branch_id' => $branch->id,
-                'group_number' => 'SRG-'.now()->utc()->format('Ym').'-'.Str::upper(Str::random(8)), 'supplier_id' => $first->supplier_id,
+                'group_number' => InventoryNumbers::next('SRG', $actor->organisation_id), 'supplier_id' => $first->supplier_id,
                 'goods_receipt_id' => (int) $data['goods_receipt_id'], 'requester_user_id' => $actor->id,
                 'retry_key' => $data['retry_key'], 'payload_hash' => $hash, 'created_at' => now()->utc(),
             ]);
             foreach ($planned as $i => [$lot, $sku, $batch, $quantity, $reason]) {
                 $id = DB::table('inventory_supplier_returns')->insertGetId([
                     'public_id' => (string) Str::uuid(), 'organisation_id' => $actor->organisation_id, 'branch_id' => $branch->id,
-                    'return_number' => 'SRN-'.now()->utc()->format('Ym').'-'.Str::upper(Str::random(8)), 'supplier_id' => $first->supplier_id,
+                    'return_number' => InventoryNumbers::next('SRN', $actor->organisation_id), 'supplier_id' => $first->supplier_id,
                     'goods_receipt_id' => (int) $data['goods_receipt_id'], 'receipt_lot_id' => $lot->id, 'inventory_sku_id' => $sku->id, 'inventory_batch_id' => $batch->id,
                     'inventory_location_id' => $location->id, 'base_unit' => $sku->stock_unit, 'quantity' => StockUnitQuantity::format($quantity),
                     'reason' => $reason, 'supplier_reference' => $data['supplier_reference'] === '' ? null : $data['supplier_reference'],

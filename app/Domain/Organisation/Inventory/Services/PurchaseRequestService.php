@@ -101,7 +101,7 @@ final class PurchaseRequestService
             }
             $publicId = (string) Str::uuid();
             $id = DB::table('inventory_purchase_requests')->insertGetId([
-                'public_id' => $publicId, 'request_number' => 'PR-'.now()->utc()->format('Ym').'-'.Str::upper(Str::random(6)), 'organisation_id' => $actor->organisation_id,
+                'public_id' => $publicId, 'request_number' => InventoryNumbers::next('PR', $actor->organisation_id), 'organisation_id' => $actor->organisation_id,
                 'branch_id' => $branch->id, 'destination_location_id' => $location->id, 'preferred_supplier_id' => $supplierId, 'status' => 'waiting',
                 'requested_by_user_id' => $actor->id, 'requested_at' => now()->utc(), 'lock_version' => 1, 'idempotency_key' => $key, 'request_hash' => $hash,
                 'ai_proposal_id' => $aiProposalId,

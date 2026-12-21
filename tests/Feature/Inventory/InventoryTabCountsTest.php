@@ -5,6 +5,7 @@ namespace Tests\Feature\Inventory;
 use App\Domain\Organisation\Inventory\Models\InventoryLocation;
 use App\Domain\Organisation\Inventory\Models\PurchaseOrder;
 use App\Domain\Organisation\Inventory\Models\StockRequest;
+use App\Domain\Organisation\Inventory\Services\InventoryNumbers;
 use App\Domain\Organisation\Inventory\Services\InventoryReferenceAdministrationService;
 use App\Domain\Organisation\Inventory\Services\InventoryTabCounts;
 use App\Domain\Organisation\Inventory\Services\SupplierAdministrationService;
@@ -65,6 +66,24 @@ class InventoryTabCountsTest extends VisitTestCase
         $counts = app(InventoryTabCounts::class)->for($director);
         $this->assertSame(1, $counts['orders'] ?? 0, 'the order the Director raised and the other branch order do not count');
         $this->assertSame(1, app(InventoryTabCounts::class)->for($finance)['orders'] ?? 0, 'the Finance Officer sees the Director\'s order, not their own');
+    }
+
+    public function test_running_numbers_follow_the_month_series_and_skip_old_random_numbers(): void
+    {
+        $supervisor = $this->actor('ca_supervisor');
+        $this->selectBranch($supervisor);
+        $here = $this->location($supervisor, $this->branch, 'TAB-NUM');
+        $finance = $this->actor('finance_officer');
+        $this->selectBranch($finance);
+        $supplier = app(SupplierAdministrationService::class)->create($finance, ['code' => 'SYN-NUM', 'name' => 'Synthetic Number Supplier', 'contact_name' => 'Synthetic Contact', 'business_email' => 'num@supplier.test', 'business_phone' => '+60 3 5555 0103']);
+        $stem = 'PO-'.now('Asia/Kuala_Lumpur')->format('ym').'-';
+        $this->order($finance, $here, $supplier->id, PurchaseOrder::STATUS_DRAFT, 1);
+        DB::table('inventory_purchase_orders')->where('order_number', 'PO-TAB-1')->update(['order_number' => 'PO-202612-8QCECULB']);
+        $this->assertSame($stem.'001', DB::transaction(fn (): string => InventoryNumbers::next('PO', $this->organisation->id)));
+        $this->order($finance, $here, $supplier->id, PurchaseOrder::STATUS_DRAFT, 2);
+        DB::table('inventory_purchase_orders')->where('order_number', 'PO-TAB-2')->update(['order_number' => $stem.'009']);
+        $this->assertSame($stem.'010', DB::transaction(fn (): string => InventoryNumbers::next('PO', $this->organisation->id)));
+        $this->assertSame('SUP-001', DB::transaction(fn (): string => InventoryNumbers::nextSupplierCode($this->organisation->id)));
     }
 
     public function test_stock_requests_count_at_the_right_end_and_the_page_carries_the_numbers(): void
