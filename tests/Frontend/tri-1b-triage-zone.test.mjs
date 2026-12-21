@@ -168,7 +168,8 @@ test('the triage form keeps the retry key on a refusal, renews it on success and
     );
     assert.match(show, /\/visits\/\$\{props\.visit\.visitNumber\}\/triage/);
     assert.doesNotMatch(show, /dateOfBirth|date_of_birth/);
-    assert.match(show, /aria-pressed/);
+    // Clinic operation build (owner, 21 Dec 2026): Zone to save is a select, as in the prototype.
+    assert.match(show, /<OperationalSelect id="triage-zone"/);
 });
 
 test('the guideline page uses fixed heading ids and shows the two-person rule', () => {
@@ -202,8 +203,9 @@ test("Daniel's review: the zone selector, the Held box, reading notes, outline b
         /\s+/g,
         ' ',
     );
-    assert.match(show, /<Check v-if="form\.chosen_zone === zone"/);
-    assert.match(show, /zoneDot\(zone\)/);
+    // Clinic operation build (owner, 21 Dec 2026): the zone pill became the Zone to save select; a dot still marks
+    // a crossed reading's zone.
+    assert.match(show, /zoneDot\(crossedZone\(f\.key\)!\)/);
     assert.match(show, /Held at \{\{ zoneLabel\(offered\.zone\) \}\}/);
     assert.match(show, /<TriangleAlert/);
     assert.match(show, /not allowed until the/);
