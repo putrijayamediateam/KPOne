@@ -218,8 +218,9 @@ final class StockListService
             ->when($batch, fn ($only) => $only->where('m.inventory_batch_id', $batch->id))
             ->where(fn ($touch) => $touch->whereIn('m.source_location_id', $locationIds)->orWhereIn('m.destination_location_id', $locationIds))
             ->orderByDesc('m.occurred_at')->orderByDesc('m.id')->limit(self::MOVEMENT_LIMIT)
-            ->get(['m.id', 'm.movement_type', 'm.quantity', 'm.reference_type', 'm.occurred_at', 'm.source_location_id', 'm.destination_location_id',
-                'b.batch_number', 'b.expiry_date', 'actor.name as actor_name']);
+            ->get(['m.id', 'm.movement_type', 'm.quantity', 'm.reference_type', 'm.reference_public_id', 'm.dispensary_item_batch_allocation_id', 'm.occurred_at',
+                'm.source_location_id', 'm.destination_location_id', 'b.batch_number', 'b.expiry_date', 'actor.name as actor_name']);
+        $documents = $this->documents($actor, $lines->all());
 
         $monthStart = CarbonImmutable::now($zone)->startOfMonth();
         $in = 0.0;
@@ -241,8 +242,10 @@ final class StockListService
                 'date' => $at->format('j M Y, g:i A'),
                 'place' => $from !== null && $to !== null && $from !== $to ? $from.' → '.$to : (string) ($to ?? $from),
                 'what' => InventoryDirectoryService::MOVEMENT_LABELS[(string) $line->movement_type] ?? str((string) $line->movement_type)->replace('_', ' ')->title()->toString(),
-                'batch' => 'Batch '.$line->batch_number.' · exp '.CarbonImmutable::parse((string) $line->expiry_date)->format('M Y'),
-                'reference' => InventoryDirectoryService::REFERENCE_LABELS[(string) $line->reference_type] ?? 'Inventory movement',
+                // Owner, 21 Dec 2026: the SKU code (product code + expiry YYMM, as on the Stock list) already says the expiry.
+                'batch' => $sku->sku_code.'-'.CarbonImmutable::parse((string) $line->expiry_date)->format('ym').' · Batch '.$line->batch_number,
+                'reference' => $documents[(int) $line->id]['number'] ?? InventoryDirectoryService::REFERENCE_LABELS[(string) $line->reference_type] ?? 'Inventory movement',
+                'referenceHref' => $documents[(int) $line->id]['href'] ?? null,
                 'quantity' => $change > 0 ? '+'.$this->amount($change) : ($change < 0 ? '−'.$this->amount(-$change) : '↔ '.$quantity),
                 'balance' => $this->amount($balance),
                 'by' => $line->actor_name !== null ? (string) $line->actor_name : 'System',
@@ -267,8 +270,8 @@ final class StockListService
         return [
             'code' => (string) $sku->sku_code,
             'batch' => $batch?->batch_number,
-            'title' => $batch ? (string) $sku->sku_code.' · '.$batch->batch_number : $name,
-            'sub' => ($batch ? $name.' · exp '.CarbonImmutable::parse((string) $batch->expiry_date)->format('M Y') : 'All batches of '.$sku->sku_code).' · '.($chosen === 'all' ? 'all branches' : ($places[$chosen] ?? '')),
+            'title' => $batch ? $sku->sku_code.'-'.CarbonImmutable::parse((string) $batch->expiry_date)->format('ym') : $name,
+            'sub' => ($batch ? $name.' · Batch '.$batch->batch_number : 'All batches of '.$sku->sku_code).' · '.($chosen === 'all' ? 'all branches' : ($places[$chosen] ?? '')),
             'unit' => $unit,
             'branch' => $chosen,
             'monthStart' => $monthStart->format('j M'),
@@ -303,6 +306,61 @@ final class StockListService
 
             return ['filename' => Str::slug($ledger['code'].' '.($ledger['batch'] ?? '').' '.$ledger['branch']).'-movement.csv', 'csv' => $csv];
         });
+    }
+
+    /**
+     * Owner, 21 Dec 2026 ("nak no invoice dan linknya"): the document number behind each line, as the prototype shows it:
+     * the patient's invoice for a dispense (linked to the visit's invoice page for people who may open it), the purchase
+     * order for a goods receipt, the request number for a store request and the stock take number for a count.
+     *
+     * @param  list<\stdClass>  $lines
+     * @return array<int, array{number:string,href:?string}>
+     */
+    private function documents(User $actor, array $lines): array
+    {
+        $organisationId = (int) $actor->organisation_id;
+        $byType = fn (string $type): array => array_values(array_unique(array_map(fn (\stdClass $line): string => (string) $line->reference_public_id,
+            array_filter($lines, fn (\stdClass $line): bool => $line->reference_type === $type))));
+        $numbers = [];
+        foreach ([
+            'inventory_goods_receipt' => DB::table('inventory_goods_receipts as r')->join('inventory_purchase_orders as po', fn ($join) => $join->on('po.id', '=', 'r.purchase_order_id')->on('po.organisation_id', '=', 'r.organisation_id'))
+                ->where('r.organisation_id', $organisationId)->whereIn('r.public_id', $byType('inventory_goods_receipt'))->pluck('po.order_number', 'r.public_id'),
+            'inventory_stock_request' => DB::table('inventory_stock_requests')->where('organisation_id', $organisationId)->whereIn('public_id', $byType('inventory_stock_request'))->pluck('request_number', 'public_id'),
+            'inventory_stocktake' => DB::table('inventory_stocktakes')->where('organisation_id', $organisationId)->whereIn('public_id', $byType('inventory_stocktake'))->pluck('stocktake_number', 'public_id'),
+        ] as $type => $found) {
+            foreach ($found as $publicId => $number) {
+                $numbers[$type.':'.$publicId] = (string) $number;
+            }
+        }
+
+        $allocations = array_values(array_filter(array_map(fn (\stdClass $line): ?int => $line->dispensary_item_batch_allocation_id === null ? null : (int) $line->dispensary_item_batch_allocation_id, $lines)));
+        $invoices = $allocations === [] ? collect() : DB::table('dispensary_item_batch_allocations as a')
+            ->join('dispensary_items as i', fn ($join) => $join->on('i.id', '=', 'a.dispensary_item_id')->on('i.organisation_id', '=', 'a.organisation_id'))
+            ->join('dispensary_handoffs as h', fn ($join) => $join->on('h.id', '=', 'i.dispensary_handoff_id')->on('h.organisation_id', '=', 'i.organisation_id'))
+            ->join('dispensary_cases as c', fn ($join) => $join->on('c.id', '=', 'h.dispensary_case_id')->on('c.organisation_id', '=', 'h.organisation_id'))
+            ->join('visits as v', fn ($join) => $join->on('v.id', '=', 'c.visit_id')->on('v.organisation_id', '=', 'c.organisation_id'))
+            ->where('a.organisation_id', $organisationId)->whereIn('a.id', $allocations)
+            ->selectRaw('a.id, v.visit_number, (select inv.invoice_number from invoices inv where inv.visit_id = c.visit_id and inv.organisation_id = c.organisation_id and inv.invoice_number is not null order by inv.id desc limit 1) as invoice_number')
+            ->get()->keyBy('id');
+        $canOpen = $actor->can('visits.history.view.branch');
+
+        $documents = [];
+        foreach ($lines as $line) {
+            if ($line->dispensary_item_batch_allocation_id !== null) {
+                $invoice = $invoices->get((int) $line->dispensary_item_batch_allocation_id);
+                if ($invoice !== null && $invoice->invoice_number !== null) {
+                    $documents[(int) $line->id] = ['number' => (string) $invoice->invoice_number, 'href' => $canOpen ? '/visits/'.rawurlencode((string) $invoice->visit_number).'/invoice' : null];
+                }
+
+                continue;
+            }
+            $number = $numbers[$line->reference_type.':'.$line->reference_public_id] ?? null;
+            if ($number !== null) {
+                $documents[(int) $line->id] = ['number' => $number, 'href' => null];
+            }
+        }
+
+        return $documents;
     }
 
     private function amount(float $value): string

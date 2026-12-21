@@ -31,6 +31,7 @@ type Ledger = {
         what: string;
         batch: string;
         reference: string;
+        referenceHref: string | null;
         quantity: string;
         balance: string;
         by: string;
@@ -283,14 +284,24 @@ const tone = (quantity: string): string =>
                                     >{{ row.batch }}</span
                                 >
                             </td>
-                            <td class="px-2 py-2">{{ row.reference }}</td>
+                            <td class="px-2 py-2">
+                                <Link
+                                    v-if="row.referenceHref"
+                                    :href="row.referenceHref"
+                                    class="font-medium text-primary underline underline-offset-2 hover:text-primary/80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                    >{{ row.reference }}</Link
+                                >
+                                <template v-else>{{ row.reference }}</template>
+                            </td>
                             <td
                                 class="px-2 py-2 text-right font-semibold whitespace-nowrap tabular-nums"
                                 :class="tone(row.quantity)"
                             >
                                 {{ row.quantity }}
                             </td>
-                            <td class="px-2 py-2 text-right tabular-nums">
+                            <td
+                                class="px-2 py-2 text-right font-semibold tabular-nums"
+                            >
                                 {{ row.balance }}
                             </td>
                             <td class="px-2 py-2">{{ row.by }}</td>
@@ -311,7 +322,8 @@ const tone = (quantity: string): string =>
                 class="flex flex-wrap items-center gap-2.5 border-t border-border px-5 py-3"
             >
                 <span class="mr-auto text-xs text-muted-foreground"
-                    >Newest first. Balance is after each line.{{
+                    >Newest first. Balance is after each line. Click an invoice
+                    number to open the bill.{{
                         ledger?.more ? ' Older lines are in Records.' : ''
                     }}</span
                 >
