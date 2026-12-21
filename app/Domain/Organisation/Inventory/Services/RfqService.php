@@ -149,7 +149,7 @@ final class RfqService
             $rfqIds = [];
             foreach ($suppliers as $supplier) {
                 $rfqIds[] = DB::table('inventory_rfqs')->insertGetId([
-                    'public_id' => (string) Str::uuid(), 'rfq_number' => 'RFQ-'.now()->utc()->format('Ym').'-'.Str::upper(Str::random(8)), 'organisation_id' => $actor->organisation_id,
+                    'public_id' => (string) Str::uuid(), 'rfq_number' => InventoryNumbers::next('RFQ', $actor->organisation_id), 'organisation_id' => $actor->organisation_id,
                     'rfq_round_id' => $roundId, 'supplier_id' => (int) $supplierRows[$supplier]->id, 'status' => 'draft', 'lock_version' => 1,
                 ]);
             }

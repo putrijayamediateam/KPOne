@@ -11,6 +11,8 @@ use App\Domain\Organisation\Inventory\Models\InventorySku;
 use App\Domain\Organisation\Inventory\Models\InventorySupplier;
 use App\Domain\Organisation\Inventory\Models\MedicineCatalogueInventorySku;
 use App\Domain\Organisation\Inventory\Services\InventoryReferenceAdministrationService;
+use App\Domain\Organisation\Inventory\Services\SupplierTermsService;
+use App\Domain\Organisation\Inventory\Services\WeightedAverageCostService;
 use App\Domain\Visit\Billing\Models\ChargeDefinition;
 use App\Domain\Visit\Billing\Models\PriceBook;
 use App\Domain\Visit\Billing\Models\PriceEntry;
@@ -25,6 +27,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -120,7 +123,7 @@ class MedicineCatalogueController extends Controller
      * active branch (the prototype's SKU rows: code, expiry, batch, on hand). Read only; null without stock view.
      *
      * @param  list<int>  $medicineIds
-     * @return array<int, array{skuCode: string, unit: string, batches: list<array{batch: string, expiry: string, held: bool, quantity: float}>}>
+     * @return array<int, array{skuCode: string, unit: string, pack: string|null, batches: list<array{batch: string, expiry: string, held: bool, quantity: float}>}>
      */
     private function stockFor(User $actor, BranchAccessService $branches, array $medicineIds): array
     {
@@ -132,7 +135,7 @@ class MedicineCatalogueController extends Controller
         $skus = DB::table('medicine_catalogue_inventory_skus as m')
             ->join('inventory_skus as s', fn ($join) => $join->on('s.id', '=', 'm.inventory_sku_id')->on('s.organisation_id', '=', 'm.organisation_id'))
             ->where('m.organisation_id', $organisationId)->where('m.is_active', true)->whereIn('m.medicine_catalogue_item_id', $medicineIds)
-            ->get(['m.medicine_catalogue_item_id as medicine', 's.id', 's.sku_code', 's.stock_unit']);
+            ->get(['m.medicine_catalogue_item_id as medicine', 's.id', 's.sku_code', 's.stock_unit', 's.pack_size', 's.purchase_unit']);
         $locationIds = DB::table('inventory_locations')->where('organisation_id', $organisationId)->where('branch_id', $branch->id)
             ->where('type', '<>', InventoryLocation::TYPE_DISPENSARY_RETURNS)->pluck('id')->all();
         $balances = $skus->isEmpty() || $locationIds === [] ? collect() : DB::table('inventory_stock_balances as b')
@@ -144,17 +147,32 @@ class MedicineCatalogueController extends Controller
             ->selectRaw('b.inventory_sku_id as sku, batch.batch_number, batch.expiry_date::text as expiry, batch.status, SUM(b.quantity)::float as quantity')
             ->get()->groupBy('sku');
 
+        // Run test (owner, 21 Dec 2026, prototype tiles "Average cost per tablet" and "Margin on Self-pay"): the weighted
+        // average cost at this branch, only for those who may see cost.
+        $average = [];
+        if ($skus->isNotEmpty() && $actor->can(SupplierTermsService::COST_PERMISSION)) {
+            foreach (app(WeightedAverageCostService::class)->replay($organisationId, null, array_values($skus->pluck('id')->map(fn (mixed $id): int => (int) $id)->all()))['positions'] as $position) {
+                if ((int) $position['branch_key'] === (int) $branch->id) {
+                    $average[(int) $position['sku_id']] = WeightedAverageCostService::average($position);
+                }
+            }
+        }
         $stock = [];
         foreach ($skus as $sku) {
             $stock[(int) $sku->medicine] = [
                 'skuCode' => (string) $sku->sku_code,
                 'unit' => (string) $sku->stock_unit,
+                // Run test (owner, 21 Dec 2026): the prototype's header line "box of 100 tablets".
+                'pack' => ($size = rtrim(rtrim((string) $sku->pack_size, '0'), '.')) === '1' ? null
+                    : "{$sku->purchase_unit} of {$size} ".Str::plural((string) $sku->stock_unit, 2),
                 'batches' => $balances->get($sku->id, collect())->map(fn ($row): array => [
                     'batch' => (string) $row->batch_number,
                     'expiry' => (string) $row->expiry,
                     'held' => $row->status !== 'available',
                     'quantity' => round((float) $row->quantity, 3),
                 ])->values()->all(),
+                // Thousandths of a sen per stock unit; null with no costed stock here or no cost permission.
+                'averageCostMilliSen' => $average[(int) $sku->id] ?? null,
             ];
         }
 
@@ -359,8 +377,11 @@ class MedicineCatalogueController extends Controller
 
     public function store(MedicineCatalogueStoreRequest $request, UnifiedCatalogueSetupService $service): RedirectResponse
     {
-        $service->createMedicine($request->user(), $request->validated());
+        $medicine = $service->createMedicine($request->user(), $request->validated());
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Medicine created.')]);
+
+        // Run test (owner, 21 Dec 2026): like the prototype, the list opens on the new medicine.
+        Inertia::flash('selectedMedicine', $medicine->public_id);
 
         return to_route('medicines.index');
     }

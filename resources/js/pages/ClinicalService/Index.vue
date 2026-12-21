@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { router, useForm } from '@inertiajs/vue3';
+import { Link, router, useForm } from '@inertiajs/vue3';
 import { computed, onMounted, reactive, ref } from 'vue';
 import CatalogueAddMenu from '@/components/catalogue/CatalogueAddMenu.vue';
 import CatalogueFormSectionHeading from '@/components/catalogue/CatalogueFormSectionHeading.vue';
@@ -141,6 +141,7 @@ const form = useForm({
 });
 // CAT-11: a fixed list of categories. A category saved before the list stays as its own option, so editing other
 // fields of an older service never changes it.
+const showTariff = ref(false);
 const categoryOptions = computed(() => {
     const options = [
         { value: '', label: 'No category' },
@@ -173,7 +174,22 @@ const openCreate = () => {
     form.expected_branch_id = props.setup.activeBranchId
         ? String(props.setup.activeBranchId)
         : '';
-    dialogOpen.value = true;
+    // Run test (owner, 21 Dec 2026): a new service is added in the prototype's short pop-up.
+    newOpen.value = true;
+};
+const newOpen = ref(false);
+const newErrors = computed(() =>
+    Object.values(form.errors).filter(
+        (message): message is string => !!message,
+    ),
+);
+const focusNewName = (event: Event) => {
+    event.preventDefault();
+    document.getElementById('new-service-name')?.focus();
+};
+const submitNew = () => {
+    form.code = form.code.trim().toUpperCase();
+    submit();
 };
 const openEdit = async (row: ServiceRow) => {
     editing.value = row;
@@ -247,6 +263,7 @@ const submit = () => {
             preserveScroll: true,
             onSuccess: () => {
                 dialogOpen.value = false;
+                newOpen.value = false;
                 form.transform((data) => data);
             },
         });
@@ -594,7 +611,18 @@ const toggleDescription = computed(() => {
                     The doctor or counter picks this service on the bill the
                     same way as a medicine. It has no SKU, batch or stock.
                 </section>
+                <!-- Run test (owner, 21 Dec 2026): the prototype has no tariff box under every service; it shows on a
+                     Consultation service and stays one click away from the others. -->
+                <button
+                    v-if="selected?.category !== 'Consultation' && !showTariff"
+                    type="button"
+                    class="self-start text-sm font-semibold text-primary hover:underline"
+                    @click="showTariff = true"
+                >
+                    Consultation fee
+                </button>
                 <ConsultationTariffPanel
+                    v-else
                     :tariff="consultationTariff"
                     :can-manage-prices="setup.canManagePrices"
                     :can-publish-prices="setup.canPublishPrices"
@@ -604,6 +632,116 @@ const toggleDescription = computed(() => {
                 />
             </aside>
         </div>
+
+        <Dialog v-model:open="newOpen">
+            <DialogContent
+                class="max-h-[calc(100dvh-1rem)] overflow-y-auto p-4 sm:max-w-2xl sm:p-6"
+                data-testid="new-service-dialog"
+                @open-auto-focus="focusNewName"
+            >
+                <DialogHeader>
+                    <DialogTitle>New product or service</DialogTitle>
+                    <DialogDescription
+                        >Medicines get batches after saving. Services have no
+                        stock.</DialogDescription
+                    >
+                </DialogHeader>
+                <form class="grid gap-4" @submit.prevent="submitNew">
+                    <div
+                        class="relative inline-flex w-fit rounded-full bg-muted p-1 text-sm"
+                        role="group"
+                        aria-label="Kind"
+                    >
+                        <SlidingPill />
+                        <Link
+                            href="/medicines?add=1"
+                            class="rounded-full px-4 py-1.5 text-muted-foreground hover:text-foreground"
+                            >Medicine</Link
+                        >
+                        <span
+                            class="rounded-full bg-background px-4 py-1.5 font-semibold shadow-sm"
+                            aria-current="true"
+                            >Service</span
+                        >
+                    </div>
+                    <ul
+                        v-if="newErrors.length"
+                        class="rounded-xl bg-destructive/10 px-3 py-2 text-[13px] text-destructive"
+                        role="alert"
+                    >
+                        <li v-for="message in newErrors" :key="message">
+                            {{ message }}
+                        </li>
+                    </ul>
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <label class="grid gap-1 text-xs"
+                            ><span>Name</span
+                            ><Input
+                                id="new-service-name"
+                                v-model="form.display_name"
+                                maxlength="500"
+                                placeholder="e.g. Wound dressing"
+                        /></label>
+                        <label class="grid gap-1 text-xs"
+                            ><span>Code</span
+                            ><Input
+                                v-model="form.code"
+                                maxlength="100"
+                                placeholder="e.g. DRESS-S"
+                        /></label>
+                        <label
+                            v-if="setup.canPublishPrices"
+                            class="grid gap-1 text-xs"
+                            ><span>Self-pay price (RM)</span
+                            ><Input
+                                v-model="form.prices.self_pay_rm"
+                                inputmode="decimal"
+                                placeholder="0.00"
+                        /></label>
+                        <div class="grid gap-1 text-xs">
+                            <label for="new-service-category">Category</label>
+                            <OperationalSelect
+                                id="new-service-category"
+                                v-model="form.category"
+                                label="Category"
+                                placeholder="No category"
+                                :options="categoryOptions"
+                            />
+                        </div>
+                        <label class="grid gap-1 text-xs"
+                            ><span>Charged per</span
+                            ><Input
+                                v-model="form.order_unit"
+                                maxlength="100"
+                                placeholder="e.g. session"
+                        /></label>
+                    </div>
+                    <section class="grid gap-1 rounded-[18px] bg-muted/50 p-4">
+                        <h3 class="text-sm font-bold">Panel price</h3>
+                        <p class="text-xs text-muted-foreground">
+                            Each Panel's own price comes from its approved Panel
+                            price list.
+                        </p>
+                    </section>
+                    <div class="flex justify-end gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            class="rounded-full"
+                            :disabled="form.processing"
+                            @click="newOpen = false"
+                            >Cancel</Button
+                        >
+                        <Button
+                            type="submit"
+                            class="rounded-full"
+                            :disabled="form.processing"
+                            >Add to the list</Button
+                        >
+                    </div>
+                </form>
+            </DialogContent>
+        </Dialog>
 
         <Dialog v-model:open="dialogOpen">
             <DialogContent

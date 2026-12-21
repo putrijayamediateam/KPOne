@@ -68,7 +68,7 @@ test('each order line says what is outstanding or was not delivered', () => {
     assert.match(panel, /Closed short:/);
     assert.match(panel, /Closed short by \{\{ row\.closedBy \}\} on/);
     assert.match(panel, /\? 'Closed short'/);
-    assert.match(panel, /partially_received: 'Partially received'/);
+    assert.match(panel, /partially_received: 'Part received'/);
     assert.match(
         panel,
         /class="min-h-11 lg:min-h-9"\s+@click="openShortClose\(row\)"/,

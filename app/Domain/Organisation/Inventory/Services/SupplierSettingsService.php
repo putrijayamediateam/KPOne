@@ -64,7 +64,7 @@ final class SupplierSettingsService
             $supplier = new InventorySupplier;
             $supplier->forceFill([
                 'public_id' => (string) Str::uuid(), 'organisation_id' => $actor->organisation_id,
-                'code' => 'SUP-'.Str::upper((string) Str::uuid()), 'name' => $name,
+                'code' => InventoryNumbers::nextSupplierCode($actor->organisation_id), 'name' => $name,
                 'contact_name' => $contacts[0]['name'] ?? null, 'business_phone' => $contacts[0]['phone'] ?? null,
                 'is_active' => true, 'lock_version' => 1,
             ])->save();

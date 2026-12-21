@@ -69,7 +69,7 @@ const accuracy = computed(() =>
 <template>
     <Head title="Stock take differences" />
     <main class="w-full space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
-        <PageHeader title="Reports" />
+        <PageHeader title="Reports" hide-branch />
         <InventoryBranchPicker />
         <InventoryHubTabs hub="control" current="management" />
         <InventoryReportCard

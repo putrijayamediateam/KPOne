@@ -11,6 +11,7 @@ use App\Domain\Organisation\Inventory\Models\InventorySku;
 use App\Domain\Organisation\Inventory\Models\StockMovement;
 use App\Domain\Organisation\Models\Branch;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Crypt;
@@ -106,9 +107,10 @@ final class GovernedStockService
     /** @param array<string,mixed> $input */
     public function act(User $actor, int $caseId, string $action, array $input): int
     {
-        abort_unless(in_array($action, ['counted', 'recounted', 'approved', 'returned'], true), 404);
+        abort_unless(in_array($action, ['counted', 'recounted', 'approved', 'returned', 'stale'], true), 404);
         $decides = in_array($action, ['approved', 'returned'], true);
-        $data = Validator::make($input, ['expected_branch_id' => ['required', 'integer'], 'lock_version' => ['required', 'integer', 'min:1'], 'retry_key' => ['required', 'uuid'], 'quantity' => [$decides ? 'prohibited' : 'required'], 'unit' => [$decides ? 'prohibited' : 'required', 'string', 'max:100'],
+        $noQuantity = $decides || $action === 'stale';
+        $data = Validator::make($input, ['expected_branch_id' => ['required', 'integer'], 'lock_version' => ['required', 'integer', 'min:1'], 'retry_key' => ['required', 'uuid'], 'quantity' => [$noQuantity ? 'prohibited' : 'required'], 'unit' => [$noQuantity ? 'prohibited' : 'required', 'string', 'max:100'],
             'return_reason' => [$action === 'returned' ? 'required' : 'prohibited', Rule::in(self::RETURN_REASONS)],
             'return_note' => [$action === 'returned' && ($input['return_reason'] ?? null) === 'other' ? 'required' : 'prohibited', 'string', 'max:200', 'not_regex:/[\p{Cc}\p{Cf}<>]/u'], 'batch_public_id' => ['prohibited'], 'sku_public_id' => ['prohibited'], 'location_public_id' => ['prohibited'], 'sku_id' => ['prohibited'], 'inventory_batch_id' => ['prohibited'], 'inventory_sku_id' => ['prohibited'], 'location_id' => ['prohibited'], 'batch_id' => ['prohibited'], 'balance_id' => ['prohibited'], 'lines' => ['prohibited']])->validate();
         $authority = app(InventoryAuthorityService::class);
@@ -126,6 +128,20 @@ final class GovernedStockService
             $previous = DB::table('inventory_governed_actions')->where('case_id', $caseId)->orderByDesc('lock_version')->first();
             if ($previous === null || $previous->lock_version !== (int) $data['lock_version']) {
                 $this->refuse('lock_version', 'This case changed. Reload before continuing.');
+            }
+            if ($action === 'stale') {
+                // Run test fix (21 Dec 2026): a count whose snapshot no longer matches the stock can never be counted, and it
+                // blocks a new count of that batch. A counter closes it as "stock changed"; nothing moves in stock.
+                if ($case->kind !== 'count' || ! in_array($previous->state, ['awaiting_count', 'awaiting_recount'], true)) {
+                    $this->refuse('state', 'Only an open count can be closed this way.');
+                }
+                $balance = DB::table('inventory_stock_balances')->where('id', $case->balance_id)->lockForUpdate()->first(['lock_version', 'quantity']);
+                if ($balance !== null && $balance->lock_version === $case->expected_balance_version && $balance->quantity === $case->expected_quantity) {
+                    $this->refuse('snapshot', 'The stock has not changed since the snapshot. Count it instead.');
+                }
+                $this->append($actor, $branch, $caseId, 'returned', 'returned', $previous->lock_version + 1, $data['retry_key'], $hash, null, null, 'stock_changed');
+
+                return $caseId;
             }
             if ($action === 'returned') {
                 // STK-61: Return moves no stock, so it needs no stock lock and works on a stale snapshot too.
@@ -348,6 +364,7 @@ final class GovernedStockService
         $peopleIds = collect([...$p->pluck('proposer_user_id')->all(), ...$histories->flatten()->pluck('actor_user_id')->all(), ...$returns->pluck('actor_user_id')->all()])->filter()->map(fn ($id): int => (int) $id)->unique()->values()->all();
         $visibleNames = app(StaffAccessService::class)->visibleUsers($actor)->whereIn('id', $peopleIds)->pluck('name', 'id');
         $personName = fn (mixed $id): ?string => $id === null || (int) $id <= 0 ? null : ((int) $id === $actor->id ? 'You' : (string) ($visibleNames[(int) $id] ?? 'Staff member'));
+        $numbers = self::writeoffNumbers((int) $actor->organisation_id, $p->pluck('id')->map(fn (mixed $id): int => (int) $id)->all());
         $rows = [];
         foreach ($p->items() as $row) {
             $history = $histories->get($row->id, collect());
@@ -380,7 +397,8 @@ final class GovernedStockService
                 'reason' => $return->return_reason, 'by' => $personName($return->actor_user_id), 'at' => $return->created_at,
                 ...($return->return_note_encrypted !== null && ($actor->id === (int) $row->proposer_user_id || $actor->can(self::APPROVE)) ? ['note' => Crypt::decryptString($return->return_note_encrypted)] : []),
             ];
-            $rows[] = [...$values, 'people' => $people, 'returned' => $returned,
+            $rows[] = [...$values, 'people' => $people, 'returned' => $returned, 'number' => $numbers[(int) $row->id] ?? null, 'recordedAt' => CarbonImmutable::parse((string) $row->created_at, 'UTC')->toIso8601String(),
+                'place' => $row->location_branch_id === null ? 'Central store (HQ)' : $branch->name,
                 'canReturn' => $mayDecide && ! in_array($actor->id, $excluded, true),
                 'decideHint' => $mayDecide && in_array($actor->id, $excluded, true) ? ($counted ? 'You counted this case, so someone else decides.' : 'You proposed or reported this case, so someone else decides.') : null, 'blind' => $row->kind === 'count' && in_array($row->state, ['awaiting_count', 'awaiting_recount'], true), 'history' => $historyRows, 'reports' => $reportRows, 'canCount' => $actor->can(InventoryControlService::STOCKTAKE_PERMISSION) && in_array($row->state, ['awaiting_count', 'awaiting_recount'], true) && ($row->state !== 'awaiting_recount' || $history->firstWhere('action', 'counted')?->actor_user_id !== $actor->id) && ! in_array($actor->id, $reporters, true), 'canApprove' => $actor->can(self::APPROVE) && $row->state === 'awaiting_approval' && ! in_array($actor->id, $excluded, true), 'canReverse' => ($actor->can(InventoryControlService::ADJUST_PERMISSION) || ($row->location_branch_id === null && $actor->can(InventoryControlService::CENTRAL_ADJUST_PERMISSION))) && $row->state === 'posted' && $row->kind !== 'reversal' && ! in_array($row->id, $reversed, true)];
         }
@@ -396,6 +414,52 @@ final class GovernedStockService
         $t = $targets->orderBy('s.sku_code')->orderBy('b.expiry_date')->orderBy('r.id')->paginate(25, [...($mode === 'count' ? [] : ['r.quantity']), 'r.id', 'r.lock_version', 's.sku_code', 'i.generic_name as item', 's.stock_unit', 'b.batch_number', 'b.expiry_date', 'l.name as location'], 'targets_page', (int) ($data['targets_page'] ?? 1));
 
         return ['branchId' => $branch->id, 'branchName' => $branch->name, 'mode' => $mode, 'q' => $data['q'] ?? '', 'state' => $data['state'] ?? '', 'legacyLimit' => self::LEGACY_LIMIT, 'canPropose' => $mode === 'count' ? $actor->can(InventoryControlService::STOCKTAKE_PERMISSION) : ($actor->can(InventoryControlService::ADJUST_PERMISSION) || $actor->can(InventoryControlService::CENTRAL_ADJUST_PERMISSION)), 'cases' => ['rows' => $rows, 'total' => $p->total(), 'page' => $p->currentPage(), 'lastPage' => $p->lastPage()], 'targets' => ['rows' => $t->items(), 'total' => $t->total(), 'page' => $t->currentPage(), 'lastPage' => $t->lastPage()]];
+    }
+
+    /**
+     * Run test (owner, 21 Dec 2026, prototype "Stock adjustment" pop-up): the batches of one SKU that this person may
+     * write off, by the same place rule as the write-off targets (their branch, and the central store for those who may
+     * adjust it). Read only.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function adjustableBatches(User $actor, Branch $branch, string $skuPublicId): array
+    {
+        $adjust = $actor->can(InventoryControlService::ADJUST_PERMISSION);
+        $central = self::mayUseCentral($actor) && ($adjust || $actor->can(InventoryControlService::CENTRAL_ADJUST_PERMISSION));
+        if (! $adjust && ! $central) {
+            return [];
+        }
+
+        return DB::table('inventory_stock_balances as r')->join('inventory_locations as l', 'l.id', '=', 'r.inventory_location_id')->join('inventory_skus as s', 's.id', '=', 'r.inventory_sku_id')
+            ->join('inventory_batches as b', 'b.id', '=', 'r.inventory_batch_id')
+            ->where('r.organisation_id', $actor->organisation_id)->where('s.public_id', strtolower($skuPublicId))->where('l.is_active', true)->where('s.is_active', true)->where('r.quantity', '>', 0)
+            ->where(fn ($q) => $q->when($adjust, fn ($w) => $w->where('l.branch_id', $branch->id))->when($central, fn ($w) => $w->orWhereNull('l.branch_id')))
+            ->orderByRaw('l.branch_id IS NULL')->orderBy('b.expiry_date')->orderBy('r.id')
+            ->get(['r.id', 'r.lock_version', 'r.quantity', 's.stock_unit', 'b.batch_number', 'b.expiry_date', 'l.name as location', 'l.branch_id'])
+            ->map(fn (object $row): array => ['balanceId' => (int) $row->id, 'balanceVersion' => (int) $row->lock_version, 'quantity' => (string) $row->quantity, 'unit' => (string) $row->stock_unit,
+                'batch' => (string) $row->batch_number, 'expiry' => (string) $row->expiry_date, 'location' => (string) $row->location,
+                'place' => $row->branch_id === null ? 'Central store (HQ)' : (string) $branch->name])->values()->all();
+    }
+
+    /**
+     * Run test (owner, 21 Dec 2026): the prototype's write-off number, WO-2612-004, the organisation's fourth write-off
+     * of December 2026 (Kuala Lumpur months). Display only; nothing is stored.
+     *
+     * @param  array<int, int>  $caseIds
+     * @return array<int, string>
+     */
+    public static function writeoffNumbers(int $organisationId, array $caseIds): array
+    {
+        if ($caseIds === []) {
+            return [];
+        }
+        $month = "to_char(created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kuala_Lumpur', 'YYMM')";
+        $ranked = DB::table('inventory_governed_cases')->where('organisation_id', $organisationId)->where('kind', 'writeoff')
+            ->selectRaw("id, {$month} as month, ROW_NUMBER() OVER (PARTITION BY {$month} ORDER BY id) as seq");
+
+        return DB::query()->fromSub($ranked, 'w')->whereIn('id', $caseIds)->get()
+            ->mapWithKeys(fn (object $row): array => [(int) $row->id => 'WO-'.$row->month.'-'.str_pad((string) $row->seq, 3, '0', STR_PAD_LEFT)])->all();
     }
 
     private function search(Builder $query, string $text): void

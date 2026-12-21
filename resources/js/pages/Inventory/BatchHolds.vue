@@ -366,7 +366,7 @@ watch(
                 >
                 <form class="space-y-4" @submit.prevent="submit">
                     <label class="grid gap-2"
-                        ><span>Controlled reason</span
+                        ><span>Reason</span
                         ><select
                             v-model="form.reason"
                             required

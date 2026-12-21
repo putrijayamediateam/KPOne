@@ -121,7 +121,7 @@ final class StockRequestService
             $request->forceFill([
                 'public_id' => (string) Str::uuid(), 'organisation_id' => $lockedActor->organisation_id, 'requesting_branch_id' => $branch->id,
                 'source_location_id' => $source->id, 'destination_location_id' => $destination->id,
-                'request_number' => 'SR-'.now()->utc()->format('Ym').'-'.Str::upper(Str::random(8)), 'status' => StockRequest::STATUS_REQUESTED,
+                'request_number' => InventoryNumbers::next('SR', $lockedActor->organisation_id), 'status' => StockRequest::STATUS_REQUESTED,
                 'lock_version' => 1, 'requested_by_user_id' => $lockedActor->id, 'requested_at' => now()->utc(),
                 'retry_key' => $retryKey, 'payload_hash' => $hash, 'ai_proposal_id' => $aiProposalId,
             ])->save();

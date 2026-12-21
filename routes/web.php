@@ -1069,7 +1069,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('inventory/difference-reports', [DifferenceReportController::class, 'store'])->middleware(['permission:inventory.differences.report.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.difference-reports.store');
         Route::post('inventory/counts/cycle', [GovernedStockController::class, 'startCycleCount'])->middleware(['permission:inventory.stocktake.branch', 'sensitive.no-store', 'throttle:30,1'])->name('inventory.governed-counts.cycle');
         Route::post('inventory/governed/{kind}', [GovernedStockController::class, 'store'])->whereIn('kind', ['count', 'writeoff', 'reversal'])->middleware(['sensitive.no-store', 'throttle:30,1'])->name('inventory.governed.store');
-        Route::post('inventory/governed/{governedCase}/{action}', [GovernedStockController::class, 'act'])->whereNumber('governedCase')->whereIn('action', ['counted', 'recounted', 'approved', 'returned'])->middleware(['sensitive.no-store', 'throttle:30,1'])->name('inventory.governed.act');
+        Route::post('inventory/governed/{governedCase}/{action}', [GovernedStockController::class, 'act'])->whereNumber('governedCase')->whereIn('action', ['counted', 'recounted', 'approved', 'returned', 'stale'])->middleware(['sensitive.no-store', 'throttle:30,1'])->name('inventory.governed.act');
         Route::get('inventory/controlled-register', [ControlledRegisterController::class, 'index'])->middleware(['permission:inventory.controlled_register.view.branch', 'sensitive.no-store'])->name('inventory.controlled-register');
         Route::get('inventory/controlled-register/{sku}', [ControlledRegisterController::class, 'show'])->whereUuid('sku')->middleware(['permission:inventory.controlled_register.view.branch', 'sensitive.no-store'])->name('inventory.controlled-register.show');
         Route::get('inventory/controlled-register/{sku}/print', [ControlledRegisterController::class, 'print'])->whereUuid('sku')->middleware(['permission:inventory.controlled_register.view.branch', 'sensitive.no-store'])->name('inventory.controlled-register.print');
@@ -1190,6 +1190,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->middleware(['permission:inventory.view.branch', 'sensitive.no-store', 'throttle:120,1'])->name('inventory.purchasing.activity');
         Route::get('inventory/update-stock', [InventoryController::class, 'updateStock'])
             ->middleware('permission:inventory.view.branch')->name('inventory.update-stock');
+        // Run test (owner, 21 Dec 2026): the prototype's Stock adjustment pop-up reads what this person may do, and the batches of one SKU.
+        Route::get('inventory/stock-adjustment', [InventoryController::class, 'stockAdjustment'])
+            ->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.stock-adjustment');
         Route::get('visits/{visit}/referrals', [ReferralController::class, 'index'])->middleware(['permission:referrals.view.own', 'sensitive.no-store'])->name('referrals.index');
         Route::get('visits/{visit}/referrals/source', [ReferralController::class, 'source'])->middleware(['permission:referrals.issue.own', 'sensitive.no-store', 'throttle:20,1'])->name('referrals.source');
         Route::post('visits/{visit}/referrals/preview', [ReferralController::class, 'preview'])->middleware(['permission:referrals.issue.own', 'sensitive.no-store', 'throttle:20,1'])->name('referrals.preview');

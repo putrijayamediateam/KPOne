@@ -953,7 +953,35 @@ watch(
                                         }}</span
                                     >
                                 </td>
-                                <td class="px-2 py-2 text-right">
+                                <td
+                                    class="px-2 py-2 text-right whitespace-nowrap"
+                                >
+                                    <!-- Run test fix (owner, 21 Dec 2026): the prototype decides in the row. -->
+                                    <template v-if="row.canDecide">
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            class="mr-1.5 min-h-11 rounded-full lg:min-h-8"
+                                            @click="showAction(row, 'rejected')"
+                                            >Reject</Button
+                                        >
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            class="mr-1.5 min-h-11 rounded-full lg:min-h-8"
+                                            @click="showAction(row, 'approved')"
+                                            >Approve</Button
+                                        >
+                                    </template>
+                                    <Button
+                                        v-else-if="row.canDispatch"
+                                        type="button"
+                                        size="sm"
+                                        class="mr-1.5 min-h-11 rounded-full lg:min-h-8"
+                                        @click="showAction(row, 'dispatched')"
+                                        >Dispatch</Button
+                                    >
                                     <Button
                                         type="button"
                                         size="sm"

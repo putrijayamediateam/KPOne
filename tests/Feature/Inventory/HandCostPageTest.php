@@ -116,7 +116,7 @@ final class HandCostPageTest extends VisitTestCase
         $this->assertTrue($page['rows'][0]['reversed']);
         $this->assertFalse($page['rows'][0]['canEnter']);
         $this->assertTrue($page['rows'][0]['history'][0]['canCheck']);
-        $this->assertStringStartsWith('Delivery without a price', $page['rows'][0]['source']);
+        $this->assertStringStartsWith('Delivery at the PO estimate only', $page['rows'][0]['source']);
         $actualUnit = StockMovement::query()->whereKey($actual['movement']->id)->value('unit_cost_sen');
         $this->assertSame($actualUnit === null ? null : (int) $actualUnit, $page['rows'][0]['lastPaidSen']);
         $this->assertNotContains($actual['movement']->public_id, array_column(app(HandCostPageService::class)->page($f['director'], [])['rows'], 'publicId'));

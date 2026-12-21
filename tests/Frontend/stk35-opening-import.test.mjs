@@ -15,7 +15,7 @@ test('STK-35: the page says what it is and is not', () => {
     );
     assert.match(
         page,
-        /needs sign-off on Pilot readiness by someone other than you\./,
+        /needs sign-off \(Sign off on this card\) by someone other than you\./,
     );
     assert.match(page, /Nothing is recorded until\s+every\s+row is OK\./);
 });
@@ -55,7 +55,7 @@ test('STK-35 (Daniel): shared file button, a confirm before recording, Problem o
     );
     assert.match(page, /processing-label="Recording…"/);
     assert.match(page, />Problem<\/span/);
-    assert.match(page, /Go to Pilot readiness for sign-off/);
+    assert.match(page, /data-testid="opening-sign-dialog"/);
     const readiness = read('resources/js/pages/Inventory/Readiness.vue');
     assert.match(
         readiness,

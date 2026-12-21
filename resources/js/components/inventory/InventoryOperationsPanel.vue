@@ -484,10 +484,11 @@ const purchaseOrderStatusLabel = (row: DocumentRow) =>
         ? 'Closed short'
         : ({
               draft: 'Draft',
-              submitted: 'Submitted',
-              approved: 'Approved',
-              partially_received: 'Partially received',
-              fully_received: 'Fully received',
+              // Run test (owner, 21 Dec 2026): the prototype's words on the chip.
+              submitted: 'Waiting for approval',
+              approved: 'Ordered, not received',
+              partially_received: 'Part received',
+              fully_received: 'Received',
               closed: 'Closed',
               cancelled: 'Cancelled',
           }[row.status] ?? undefined);
@@ -612,7 +613,11 @@ const openPurchaseOrderRow = (publicId: string) => {
 const poItems = (row: DocumentRow) =>
     row.lines
         .slice(0, 2)
-        .map((line) => line.item ?? line.sku)
+        // Run test (owner, 21 Dec 2026): the prototype says the quantity too, "Salbutamol Syrup 60mL × 24 bottles".
+        .map(
+            (line) =>
+                `${line.item ?? line.sku}${line.orderedQuantity ? ` × ${lineQuantity(line.orderedQuantity, line.stockUnit)}` : ''}`,
+        )
         .join(', ') +
     (row.lines.length > 2 ? ` +${row.lines.length - 2} more` : '');
 // The order's journey: each step is done once the status has passed it; the first step not done is the current one.
@@ -783,6 +788,21 @@ const openPurchaseOrder = (prefill: InventoryPrefill) => {
 defineExpose({ openStoreRequest });
 
 onMounted(() => {
+    // Run test fix (21 Dec 2026): ?po=<number> (from the Receiving log or a new draft) opens that order.
+    const wanted =
+        props.poTable && typeof window !== 'undefined'
+            ? new URLSearchParams(window.location.search).get('po')
+            : null;
+    const found = wanted
+        ? props.operations.purchaseOrders.find(
+              (row) => row.number === wanted || row.publicId === wanted,
+          )
+        : undefined;
+
+    if (found) {
+        openPurchaseOrderRow(found.publicId);
+    }
+
     if (props.prefill && props.returnTo === 'purchase-orders') {
         openPurchaseOrder(props.prefill);
     } else if (props.prefill && props.returnTo === 'transfers') {
@@ -1291,7 +1311,7 @@ const confirmPurchaseOrderReceipt = (row: DocumentRow) =>
     requestConfirmation({
         title: `Post receipt for ${row.number}?`,
         description:
-            'This posts an append-only purchase receipt and increases stock at the destination location.',
+            'This adds the received stock to the delivery location. A posted receipt cannot be changed.',
         confirmLabel: 'Post receipt',
         action: () => receivePurchaseOrder(row),
     });
@@ -1469,7 +1489,7 @@ const saveReorder = () =>
 
         <div
             v-if="operations.permissions.manageSuppliers"
-            v-show="shows('receive') && !poTable"
+            v-show="shows('receive') && !poTable && returnTo !== 'receiving'"
             class="rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
         >
             <h3 class="font-semibold">Suppliers</h3>
@@ -1517,7 +1537,7 @@ const saveReorder = () =>
         </div>
 
         <section
-            v-if="budget && !poTable"
+            v-if="budget && !poTable && returnTo !== 'receiving'"
             v-show="shows('receive')"
             class="flex flex-wrap items-center justify-between gap-3 rounded-[22px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
             data-testid="po-weekly-budget"
@@ -1605,8 +1625,13 @@ const saveReorder = () =>
                     <h3 v-else class="text-[17px] font-semibold tracking-tight">
                         Purchase orders and receiving
                     </h3>
+                    <!-- Run test fix (owner, 21 Dec 2026): receiving shows deliveries only; ordering, quotes, suppliers and
+                         the weekly budget card stay on Purchasing (the owner asked for the budget card to go, 18 Dec). -->
                     <div
-                        v-if="operations.permissions.createPurchaseOrders"
+                        v-if="
+                            operations.permissions.createPurchaseOrders &&
+                            returnTo !== 'receiving'
+                        "
                         class="flex flex-wrap gap-2"
                     >
                         <!-- STK-48: optional quotes first; a purchase order can still be raised without one. -->
@@ -1711,9 +1736,52 @@ const saveReorder = () =>
                                 <td
                                     class="px-2 py-2 text-right whitespace-nowrap"
                                 >
+                                    <!-- Run test fix (owner, 21 Dec 2026): the prototype acts in the row, not only after Open. -->
+                                    <template
+                                        v-if="canPurchase(row, 'approve')"
+                                    >
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            class="mr-1.5 min-h-11 rounded-full lg:min-h-8"
+                                            data-testid="po-row-send-back"
+                                            @click="openSendBack(row)"
+                                            >Send back</Button
+                                        >
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            class="mr-1.5 min-h-11 rounded-full lg:min-h-8"
+                                            data-testid="po-row-approve"
+                                            @click="
+                                                confirmPurchaseOrderTransition(
+                                                    row,
+                                                    'approve',
+                                                )
+                                            "
+                                            >Approve and order</Button
+                                        >
+                                    </template>
+                                    <Button
+                                        v-else-if="canPurchase(row, 'submit')"
+                                        type="button"
+                                        size="sm"
+                                        class="mr-1.5 min-h-11 rounded-full lg:min-h-8"
+                                        data-testid="po-row-submit"
+                                        @click="
+                                            transitionPurchaseOrder(
+                                                row,
+                                                'submit',
+                                            )
+                                        "
+                                        >Submit</Button
+                                    >
                                     <!-- Owner, 19 Dec 2026 (card, option A): Supplier deliveries opens from here. -->
                                     <ActionLink
                                         v-if="
+                                            operations.permissions
+                                                .receiveGoods &&
                                             [
                                                 'approved',
                                                 'partially_received',
@@ -1724,18 +1792,18 @@ const saveReorder = () =>
                                         variant="default"
                                         class="mr-1.5 min-h-11 rounded-full lg:min-h-8"
                                         data-testid="po-receive"
-                                        >Receive</ActionLink
+                                        >Receive and count</ActionLink
                                     >
                                     <Button
                                         type="button"
                                         size="sm"
                                         variant="outline"
                                         class="min-h-11 rounded-full lg:min-h-8"
-                                        :aria-label="`Open ${row.number}`"
+                                        :aria-label="`View ${row.number}`"
                                         @click="
                                             openPurchaseOrderRow(row.publicId)
                                         "
-                                        >Open</Button
+                                        >View</Button
                                     >
                                 </td>
                             </tr>

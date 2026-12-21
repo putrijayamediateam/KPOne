@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { Download, Eye, Info, Search } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
@@ -423,6 +423,7 @@ const clearFilters = () => {
                 :can-take="operations.permissions.count === true"
                 :can-adjust="canAdjust"
                 :can-download="canDownload?.activity === true"
+                :expected-branch-id="operations.expectedBranchId"
             >
                 <template #tabs>
                     <InventoryHubTabs hub="stock" current="list" own-branch />
@@ -840,7 +841,14 @@ const clearFilters = () => {
                             class="max-w-56 break-words whitespace-normal"
                         >
                             <div class="min-w-0 max-lg:text-right">
-                                <span class="block">{{ row.reference }}</span
+                                <Link
+                                    v-if="row.referenceHref"
+                                    :href="String(row.referenceHref)"
+                                    class="block font-semibold text-primary hover:underline"
+                                    >{{ row.reference }}</Link
+                                ><span v-else class="block">{{
+                                    row.reference
+                                }}</span
                                 ><span
                                     class="block text-xs text-muted-foreground"
                                     >{{ row.direction }}</span

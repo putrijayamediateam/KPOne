@@ -411,7 +411,7 @@ final class InventoryDirectoryService
     private function movements(User $actor, Branch $branch, array $filters, ?int $locationId, int $perPage = self::PER_PAGE): array
     {
         $query = InventoryMovementProjection::query($actor->organisation_id, $branch->id)
-            ->select(['movement.id', 'movement.movement_type', 'movement.quantity', 'movement.reference_type', 'movement.occurred_at',
+            ->select(['movement.id', 'movement.movement_type', 'movement.quantity', 'movement.reference_type', 'movement.reference_public_id', 'movement.dispensary_item_batch_allocation_id', 'movement.occurred_at',
                 's.id as inventory_sku_id', 's.sku_code', 's.stock_unit', 'i.generic_name', 'i.brand_name', 'i.strength', 'i.dosage_form',
                 'batch.batch_number', 'source.name as source_name', 'destination.name as destination_name', 'actor.name as actor_name']);
         // Menu 7 (owner, 15 Dec 2026): who made each movement, as the prototype's Activity shows it.
@@ -435,6 +435,9 @@ final class InventoryDirectoryService
         $results = $query->orderByDesc('movement.occurred_at')->orderByDesc('movement.id')->paginate($perPage, page: $filters['page']);
         $medicineNames = $this->medicineNames($actor, $this->skuIds($results->items()));
         $balances = $this->balancesAfter($actor, $branch, $results->items());
+        /** @var array<int, \stdClass> $lines */
+        $lines = $results->items();
+        $documents = app(StockListService::class)->documents($actor, $lines);
         $data = [];
         foreach ($results->items() as $row) {
             $values = (array) $row;
@@ -485,7 +488,8 @@ final class InventoryDirectoryService
                 },
                 'batchNumber' => (string) $values['batch_number'],
                 'balance' => isset($balances[(int) $values['id']]) ? $this->quantity($balances[(int) $values['id']]) : null,
-                'reference' => self::REFERENCE_LABELS[(string) $values['reference_type']] ?? 'Inventory movement',
+                'reference' => $documents[(int) $values['id']]['number'] ?? self::REFERENCE_LABELS[(string) $values['reference_type']] ?? 'Inventory movement',
+                'referenceHref' => $documents[(int) $values['id']]['href'] ?? null,
             ];
         }
 

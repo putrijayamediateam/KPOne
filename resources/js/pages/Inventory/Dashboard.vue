@@ -291,7 +291,7 @@ const pill = (on: boolean): string =>
 <template>
     <Head title="Inventory dashboard" />
     <main class="w-full space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
-        <PageHeader title="Reports" />
+        <PageHeader title="Reports" hide-branch />
         <InventoryBranchPicker
             :options="branchOptions"
             :value="d.filters.branch"

@@ -394,7 +394,7 @@ watch(
                         <label
                             v-if="entry.outcome !== 'accepted'"
                             class="col-span-full grid min-w-0 gap-1 text-xs font-medium"
-                            ><span>Controlled reason</span
+                            ><span>Reason</span
                             ><select
                                 v-model="entry.reason"
                                 required

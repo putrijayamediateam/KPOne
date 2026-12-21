@@ -6,6 +6,8 @@ use App\Domain\Organisation\Inventory\Models\StockMovement;
 use App\Domain\Organisation\Models\Branch;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -39,20 +41,22 @@ final class CycleCountService
      *
      * @return array<string, mixed>
      */
-    public function due(User $actor, Branch $branch, int $page): array
+    public function due(User $actor, Branch $branch, int $page, bool $central = false): array
     {
         $today = CarbonImmutable::now($branch->timezone)->startOfDay();
-        $stocked = $this->stockedBalances($actor, $branch);
+        $stocked = $this->stockedBalances($actor, $branch, $central);
         $pairs = DB::table('inventory_stock_balances as b')->join('inventory_locations as l', 'l.id', '=', 'b.inventory_location_id')
             ->join('inventory_skus as s', 's.id', '=', 'b.inventory_sku_id')->join('inventory_items as i', 'i.id', '=', 's.inventory_item_id')
-            ->where('b.organisation_id', $actor->organisation_id)->where('l.branch_id', $branch->id)->where('l.is_active', true)->where('s.is_active', true)->where('i.is_active', true)
+            ->where('b.organisation_id', $actor->organisation_id)->where(fn ($q) => self::place($q, $branch, $central))->where('l.is_active', true)->where('s.is_active', true)->where('i.is_active', true)
             ->where('b.quantity', '>', 0)
             ->groupBy('s.id', 's.public_id', 's.sku_code', 'i.generic_name', 'l.id', 'l.public_id', 'l.name')
             ->get(['s.id as sku_id', 's.public_id as sku_public_id', 's.sku_code', 'i.generic_name as item', 'l.id as location_id', 'l.public_id as location_public_id', 'l.name as location']);
-        $classes = $this->classes($actor, $branch);
+        // The central store dispenses nothing, so its items have no dispensing class: C, apart from controlled medicines.
+        $classes = $central ? array_map(fn (): string => 'A', $this->controlledSkus($actor)) : $this->classes($actor, $branch);
         // Per batch (balance): when it was last counted, and whether a count is open on it now.
         $balanceIds = array_keys($stocked);
-        $branchCases = DB::table('inventory_governed_cases')->where('organisation_id', $actor->organisation_id)->where('branch_id', $branch->id)->where('kind', 'count')
+        // A central store count is filed under the counter's branch (any branch), so it is found by its batches alone.
+        $branchCases = DB::table('inventory_governed_cases')->where('organisation_id', $actor->organisation_id)->when(! $central, fn ($q) => $q->where('branch_id', $branch->id))->where('kind', 'count')
             ->whereIn('balance_id', $balanceIds === [] ? [0] : $balanceIds)->select('id');
         $latest = DB::table('inventory_governed_actions')->whereIn('case_id', $branchCases)->select('case_id')->selectRaw('MAX(lock_version) as version')->groupBy('case_id');
         $cases = DB::table('inventory_governed_cases as c')->joinSub($latest, 'latest', 'latest.case_id', '=', 'c.id')
@@ -132,14 +136,26 @@ final class CycleCountService
      */
     public function classes(User $actor, Branch $branch): array
     {
-        $classes = $this->movementClasses($actor, $branch);
-        $controlled = DB::table('medicine_catalogue_inventory_skus as map')->join('medicine_catalogue_items as m', 'm.id', '=', 'map.medicine_catalogue_item_id')
-            ->where('map.organisation_id', $actor->organisation_id)->where('map.is_active', true)->where('m.is_controlled', true)->pluck('map.inventory_sku_id');
-        foreach ($controlled as $skuId) {
-            $classes[(int) $skuId] = 'A';
-        }
+        return array_replace($this->movementClasses($actor, $branch), array_map(fn (): string => 'A', $this->controlledSkus($actor)));
+    }
 
-        return $classes;
+    /** @return array<int, bool> controlled SKU id => true */
+    private function controlledSkus(User $actor): array
+    {
+        return DB::table('medicine_catalogue_inventory_skus as map')->join('medicine_catalogue_items as m', 'm.id', '=', 'map.medicine_catalogue_item_id')
+            ->where('map.organisation_id', $actor->organisation_id)->where('map.is_active', true)->where('m.is_controlled', true)->pluck('map.inventory_sku_id')
+            ->mapWithKeys(fn (mixed $id): array => [(int) $id => true])->all();
+    }
+
+    /**
+     * Owner, 21 Dec 2026 ("central store pun ialah cawangan"): the central store is counted like a branch. Its locations
+     * have no branch, so $central picks them instead of the branch's own.
+     *
+     * @param  Builder  $query
+     */
+    private static function place($query, Branch $branch, bool $central): void
+    {
+        $central ? $query->whereNull('l.branch_id') : $query->where('l.branch_id', $branch->id);
     }
 
     /**
@@ -165,11 +181,11 @@ final class CycleCountService
      *
      * @return array<int, string>
      */
-    private function stockedBalances(User $actor, Branch $branch): array
+    private function stockedBalances(User $actor, Branch $branch, bool $central = false): array
     {
         return DB::table('inventory_stock_balances as b')->join('inventory_locations as l', 'l.id', '=', 'b.inventory_location_id')
             ->join('inventory_skus as s', 's.id', '=', 'b.inventory_sku_id')->join('inventory_items as i', 'i.id', '=', 's.inventory_item_id')
-            ->where('b.organisation_id', $actor->organisation_id)->where('l.branch_id', $branch->id)->where('l.is_active', true)->where('s.is_active', true)->where('i.is_active', true)
+            ->where('b.organisation_id', $actor->organisation_id)->where(fn ($q) => self::place($q, $branch, $central))->where('l.is_active', true)->where('s.is_active', true)->where('i.is_active', true)
             ->where('b.quantity', '>', 0)->get(['b.id', 'b.inventory_sku_id', 'b.inventory_location_id'])
             ->mapWithKeys(fn (object $row): array => [(int) $row->id => $row->inventory_sku_id.':'.$row->inventory_location_id])->all();
     }
@@ -203,7 +219,7 @@ final class CycleCountService
      */
     public function start(User $actor, array $input): int
     {
-        $data = Validator::make($input, ['expected_branch_id' => ['required', 'integer'], 'retry_key' => ['required', 'uuid'], 'sku_public_id' => ['required', 'uuid'], 'location_public_id' => ['required', 'uuid']])->validate();
+        $data = Validator::make($input, ['expected_branch_id' => ['required', 'integer'], 'retry_key' => ['required', 'uuid'], 'sku_public_id' => ['required', 'uuid'], 'location_public_id' => ['required', 'uuid'], 'central' => ['sometimes', 'boolean']])->validate();
         $branch = app(InventoryAuthorityService::class)->activeBranch($actor, $data);
 
         try {
@@ -212,6 +228,37 @@ final class CycleCountService
             // The page shows one message for this action.
             throw ValidationException::withMessages(['cycle' => collect($e->errors())->flatten()->first() ?? 'The count could not be started. Reload and try again.']);
         }
+    }
+
+    /**
+     * Start every due count of one ABC class at the branch (the class row's "Start count"): each item and location
+     * goes through start() with a key derived from the page's key, so a retried press opens nothing twice.
+     *
+     * @param  array<string, mixed>  $input
+     */
+    public function startClass(User $actor, array $input): int
+    {
+        $data = Validator::make($input, ['expected_branch_id' => ['required', 'integer'], 'retry_key' => ['required', 'uuid'], 'class' => ['required', 'in:A,B,C,all'], 'central' => ['sometimes', 'boolean']])->validate();
+        $branch = app(InventoryAuthorityService::class)->activeBranch($actor, $data);
+        $central = (bool) ($data['central'] ?? false);
+        if ($central && ! GovernedStockService::mayUseCentral($actor)) {
+            throw new AuthorizationException('You may not count the central store.');
+        }
+        $opened = 0;
+        $page = 1;
+        do {
+            $due = $this->due($actor, $branch, $page, $central);
+            foreach ($due['rows'] as $row) {
+                // 'all' is the full stock take: every stocked item at the branch, whatever its class.
+                if (($data['class'] !== 'all' && $row['class'] !== $data['class']) || $row['open']) {
+                    continue;
+                }
+                $opened += $this->start($actor, ['expected_branch_id' => $branch->id, 'sku_public_id' => $row['skuPublicId'], 'location_public_id' => $row['locationPublicId'], 'central' => $central,
+                    'retry_key' => Uuid::uuid5((string) $data['retry_key'], 'pair:'.$row['skuPublicId'].':'.$row['locationPublicId'])->toString()]);
+            }
+        } while ($page++ < $due['lastPage']);
+
+        return $opened;
     }
 
     /** @param array<string, mixed> $data */
@@ -227,7 +274,7 @@ final class CycleCountService
             // Only the SKU row is locked (not its item), as STK-5 does.
             $sku = $skuId === null ? null : DB::table('inventory_skus')->where('id', $skuId)->lockForUpdate()->first(['id', 'stock_unit']);
             $candidates = $sku === null ? collect() : DB::table('inventory_stock_balances as b')->join('inventory_locations as l', 'l.id', '=', 'b.inventory_location_id')
-                ->where('b.organisation_id', $actor->organisation_id)->where('b.inventory_sku_id', $sku->id)->where('l.branch_id', $branch->id)->where('l.is_active', true)
+                ->where('b.organisation_id', $actor->organisation_id)->where('b.inventory_sku_id', $sku->id)->where(fn ($q) => self::place($q, $branch, (bool) ($data['central'] ?? false)))->where('l.is_active', true)
                 ->where('l.public_id', strtolower((string) $data['location_public_id']))->where('b.quantity', '>', 0)->get(['b.id', 'b.inventory_batch_id']);
             // Batches, then balances, each in id order and on its own table: STK-5's order (SKU, batch, balance).
             DB::table('inventory_batches')->whereIn('id', $candidates->pluck('inventory_batch_id')->unique()->all() ?: [0])->orderBy('id')->lockForUpdate()->get(['id']);

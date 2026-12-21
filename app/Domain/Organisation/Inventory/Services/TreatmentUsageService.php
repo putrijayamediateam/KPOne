@@ -104,7 +104,7 @@ final class TreatmentUsageService
             $movement = app(InventoryMovementService::class)->recordTreatmentUsage($actor, $location, $sku, $batch, $quantity, $type, $publicId);
             $id = DB::table('inventory_treatment_usages')->insertGetId([
                 'public_id' => $publicId, 'organisation_id' => $actor->organisation_id, 'branch_id' => $branch->id,
-                'usage_number' => 'TRU-'.now()->utc()->format('Ym').'-'.Str::upper(Str::random(10)), 'kind' => $data['kind'], 'reason' => $data['reason'],
+                'usage_number' => InventoryNumbers::next('TRU', $actor->organisation_id), 'kind' => $data['kind'], 'reason' => $data['reason'],
                 'branch_room_id' => $roomId, 'inventory_location_id' => $location->id, 'inventory_sku_id' => $sku->id, 'inventory_batch_id' => $batch->id,
                 'base_unit' => $sku->stock_unit, 'quantity' => $quantity, 'movement_id' => $movement->id, 'recorder_user_id' => $actor->id,
                 'retry_key' => $data['retry_key'], 'payload_hash' => $hash, 'created_at' => now()->utc(),

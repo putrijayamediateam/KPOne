@@ -9,7 +9,7 @@ const page = readFileSync(
 );
 const sheet = page.slice(
     page.indexOf('data-testid="rfq-quote-sheet"'),
-    page.indexOf('</Sheet>', page.indexOf('data-testid="rfq-quote-sheet"')),
+    page.indexOf('</Dialog>', page.indexOf('data-testid="rfq-quote-sheet"')),
 );
 
 test('the quote panel opens with a blue live preview worked out on screen', () => {

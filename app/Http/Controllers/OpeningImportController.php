@@ -30,6 +30,7 @@ final class OpeningImportController extends Controller
             'branches' => $service->branchSummary($actor, $branch),
             // The Readiness card: the same three checks as Pilot readiness, for the active branch.
             'checklist' => app(InventoryReadinessService::class)->checklist($actor, $branch),
+            'pendingOpenings' => app(InventoryReadinessService::class)->pendingOpenings($request->user(), $branch),
             'recorded' => max(0, min(OpeningImportService::MAX_ROWS, (int) $request->query('recorded', 0))),
         ]]);
     }
