@@ -101,7 +101,7 @@ const submit = () => {
                 </button>
             </div>
             <label class="grid gap-1 text-sm">
-                Cancellation reason
+                <span>Cancellation reason</span>
                 <textarea
                     v-model="reason"
                     maxlength="500"

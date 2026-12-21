@@ -257,7 +257,7 @@ const decide = () => {
                         v-if="refund.canReject !== false"
                         class="grid gap-1 text-xs font-medium"
                     >
-                        Reason (needed to reject)
+                        <span>Reason (needed to reject)</span>
                         <select
                             :value="rejectReason[refund.publicId] ?? ''"
                             @change="
@@ -346,7 +346,7 @@ const decide = () => {
                     v-if="receipt.kind === 'after_completion'"
                     class="grid gap-1 text-xs font-medium"
                 >
-                    Amount given back (RM)
+                    <span>Amount given back (RM)</span>
                     <input
                         v-model="form(receipt.publicId).amount"
                         inputmode="decimal"
@@ -370,7 +370,7 @@ const decide = () => {
                     >
                 </label>
                 <label class="grid gap-1 text-xs font-medium">
-                    Given back by
+                    <span>Given back by</span>
                     <select
                         v-model="form(receipt.publicId).method"
                         class="h-11 rounded-md border border-input bg-background px-2 text-sm sm:h-9"
@@ -387,7 +387,7 @@ const decide = () => {
                     </select>
                 </label>
                 <label class="grid gap-1 text-xs font-medium">
-                    Reason
+                    <span>Reason</span>
                     <select
                         v-model="form(receipt.publicId).reason"
                         class="h-11 rounded-md border border-input bg-background px-2 text-sm sm:h-9"

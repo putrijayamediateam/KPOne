@@ -207,7 +207,8 @@ const submit = () => {
                 <template v-if="!reverse">
                     <div class="grid grid-cols-2 gap-3">
                         <label class="space-y-1"
-                            >Adjustment<select
+                            ><span>Adjustment</span
+                            ><select
                                 v-model="form.direction"
                                 class="h-10 w-full rounded-md border bg-background px-2"
                             >
@@ -218,7 +219,8 @@ const submit = () => {
                             </select></label
                         >
                         <label class="space-y-1"
-                            >Calculation<select
+                            ><span>Calculation</span
+                            ><select
                                 v-model="form.type"
                                 class="h-10 w-full rounded-md border bg-background px-2"
                             >
@@ -230,11 +232,12 @@ const submit = () => {
                         >
                     </div>
                     <label class="block space-y-1"
-                        >{{
+                        ><span>{{
                             form.type === 'fixed'
                                 ? 'Amount (RM)'
                                 : 'Percentage (%)'
-                        }}<input
+                        }}</span
+                        ><input
                             v-model="form.value"
                             inputmode="decimal"
                             class="h-10 w-full rounded-md border bg-background px-3"
@@ -291,7 +294,8 @@ const submit = () => {
                     </div>
                 </template>
                 <label class="block space-y-1"
-                    >Reason (required)<textarea
+                    ><span>Reason (required)</span
+                    ><textarea
                         v-model="form.reason"
                         required
                         maxlength="500"

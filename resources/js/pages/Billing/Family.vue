@@ -485,7 +485,7 @@ const anchorBillingUrl = computed(
                         <label
                             class="text-[13px] font-medium"
                             for="family-amount"
-                            >Amount received (RM)
+                            ><span>Amount received (RM)</span>
                             <input
                                 id="family-amount"
                                 v-model="form.amount"
@@ -540,7 +540,7 @@ const anchorBillingUrl = computed(
                             v-if="method?.requiresReference"
                             class="text-[13px] font-medium"
                             for="family-reference"
-                            >Reference
+                            ><span>Reference</span>
                             <input
                                 id="family-reference"
                                 v-model="form.reference"

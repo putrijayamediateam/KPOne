@@ -385,7 +385,7 @@ const confirmDeactivate = () => {
                     @submit.prevent="create"
                 >
                     <label class="grid gap-1 text-xs">
-                        Code
+                        <span>Code</span>
                         <Input
                             id="payment-method-code"
                             v-model="createForm.code"
@@ -396,7 +396,7 @@ const confirmDeactivate = () => {
                         <InputError :message="createForm.errors.code" />
                     </label>
                     <label class="grid gap-1 text-xs">
-                        Name
+                        <span>Name</span>
                         <Input
                             v-model="createForm.name"
                             autocomplete="off"
@@ -405,7 +405,7 @@ const confirmDeactivate = () => {
                         <InputError :message="createForm.errors.name" />
                     </label>
                     <label class="grid gap-1 text-xs md:col-span-2">
-                        Description (optional)
+                        <span>Description (optional)</span>
                         <Input
                             v-model="createForm.description"
                             autocomplete="off"
@@ -423,7 +423,7 @@ const confirmDeactivate = () => {
                         Requires a transaction reference
                     </label>
                     <label class="grid gap-1 text-xs">
-                        Display order
+                        <span>Display order</span>
                         <Input
                             v-model.number="createForm.sort_order"
                             type="number"
@@ -564,12 +564,12 @@ const confirmDeactivate = () => {
                 </p>
                 <form class="mt-4 grid gap-3" @submit.prevent="saveEdit">
                     <label class="grid gap-1 text-xs">
-                        Name
+                        <span>Name</span>
                         <Input v-model="editForm.name" maxlength="100" />
                         <InputError :message="editForm.errors.name" />
                     </label>
                     <label class="grid gap-1 text-xs">
-                        Description (optional)
+                        <span>Description (optional)</span>
                         <Input v-model="editForm.description" maxlength="500" />
                         <InputError :message="editForm.errors.description" />
                     </label>
@@ -583,7 +583,7 @@ const confirmDeactivate = () => {
                         Requires a transaction reference
                     </label>
                     <label class="grid gap-1 text-xs">
-                        Display order
+                        <span>Display order</span>
                         <Input
                             v-model.number="editForm.sort_order"
                             type="number"

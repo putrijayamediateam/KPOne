@@ -134,12 +134,12 @@ const submit = () => {
                 class="grid gap-3 rounded-md bg-muted/30 p-3 sm:grid-cols-2"
             >
                 <label class="grid gap-1 text-xs">
-                    Charge code
+                    <span>Charge code</span>
                     <Input v-model="form.code" maxlength="64" required />
                     <InputError :message="form.errors.code" />
                 </label>
                 <label class="grid gap-1 text-xs">
-                    Charge name
+                    <span>Charge name</span>
                     <Input
                         v-model="form.display_name"
                         maxlength="500"

@@ -713,7 +713,8 @@ const iconClass =
                         </p>
                         <div v-show="section === 'photos'" class="space-y-4">
                             <label class="block text-sm"
-                                >Cover image (optional)<select
+                                ><span>Cover image (optional)</span
+                                ><select
                                     v-model="form.content.cover_public_id"
                                     :disabled="!page.canSelectMedia"
                                     :class="inputClass"
@@ -851,7 +852,8 @@ const iconClass =
                                 >
                                     <label
                                         class="min-w-0 flex-1 basis-60 text-sm"
-                                        >Choose poster image<select
+                                        ><span>Choose poster image</span
+                                        ><select
                                             v-model="galleryCandidate"
                                             :disabled="!page.canSelectMedia"
                                             :class="inputClass"

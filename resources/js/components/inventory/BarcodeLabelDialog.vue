@@ -163,7 +163,7 @@ const print = (): void => {
                 </p>
             </figure>
             <label class="grid gap-1 text-sm">
-                Copies to print
+                <span>Copies to print</span>
                 <Input
                     v-model="copies"
                     inputmode="numeric"

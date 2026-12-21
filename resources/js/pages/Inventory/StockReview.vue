@@ -729,7 +729,8 @@ watch(
                         {{ selected?.sku_code }} · {{ selected?.location }}
                     </p>
                     <label class="block"
-                        >Outcome<select
+                        ><span>Outcome</span
+                        ><select
                             v-model="form.outcome"
                             class="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-2"
                         >
@@ -743,7 +744,8 @@ watch(
                         </select></label
                     ><InputError :message="form.errors.outcome" /><label
                         class="block"
-                        >Review by<DateField
+                        ><span>Review by</span
+                        ><DateField
                             v-model="form.review_by"
                             :min="review.today"
                     /></label>

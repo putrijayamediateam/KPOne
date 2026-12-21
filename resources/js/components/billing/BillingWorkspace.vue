@@ -1892,7 +1892,8 @@ const reverse = (receipt: Receipt) =>
                         accounting correction.
                     </p>
                     <label class="block"
-                        >Reason<textarea
+                        ><span>Reason</span
+                        ><textarea
                             v-model="form.reason"
                             class="billing-input"
                             maxlength="500"
@@ -2021,7 +2022,8 @@ const reverse = (receipt: Receipt) =>
                             is recorded separately.
                         </p>
                         <label class="block"
-                            >Amount received (MYR)<input
+                            ><span>Amount received (MYR)</span
+                            ><input
                                 v-model="form.amount"
                                 inputmode="decimal"
                                 class="billing-input"
@@ -2055,7 +2057,8 @@ const reverse = (receipt: Receipt) =>
                             placeholder="Select method"
                         />
                         <label class="block"
-                            >Transaction reference (no card details)<input
+                            ><span>Transaction reference (no card details)</span
+                            ><input
                                 v-model="form.reference"
                                 class="billing-input"
                                 maxlength="100"
@@ -2161,8 +2164,10 @@ const reverse = (receipt: Receipt) =>
                             </ol>
                         </details>
                         <label class="block"
-                            >Amount the Panel or pay later will cover
-                            (MYR)<input
+                            ><span
+                                >Amount the Panel or pay later will cover
+                                (MYR)</span
+                            ><input
                                 v-model="form.responsibility_amount"
                                 inputmode="decimal"
                                 class="billing-input"
@@ -2178,7 +2183,8 @@ const reverse = (receipt: Receipt) =>
                             Use amount due (RM {{ dueNowText }})
                         </Button>
                         <label class="block"
-                            >Reason / verification evidence<textarea
+                            ><span>Reason / verification evidence</span
+                            ><textarea
                                 v-model="form.reason"
                                 maxlength="500"
                                 class="billing-input"
@@ -2203,7 +2209,8 @@ const reverse = (receipt: Receipt) =>
                                 placeholder="Select Panel"
                             />
                             <label class="block"
-                                >Member reference (if required)<input
+                                ><span>Member reference (if required)</span
+                                ><input
                                     v-model="form.member_reference"
                                     class="billing-input"
                                     maxlength="100" /></label
@@ -2228,8 +2235,8 @@ const reverse = (receipt: Receipt) =>
                                 needs approval and is not a cash receipt.
                             </p>
                             <label class="mt-2 block"
-                                >Pay later due date<DateField
-                                    v-model="form.due_date" /></label
+                                ><span>Pay later due date</span
+                                ><DateField v-model="form.due_date" /></label
                             ><Button
                                 variant="secondary"
                                 size="sm"
@@ -2275,7 +2282,8 @@ const reverse = (receipt: Receipt) =>
                         {{ error }}
                     </p>
                     <label
-                        >Reason<textarea
+                        ><span>Reason</span
+                        ><textarea
                             v-model="form.reason"
                             maxlength="500"
                             class="billing-input"

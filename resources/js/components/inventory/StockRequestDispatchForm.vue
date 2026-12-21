@@ -170,7 +170,7 @@ const send = () => {
                 <label
                     v-if="choices[line.publicId].mode === 'change'"
                     class="grid gap-1 text-sm"
-                    >Quantity to send
+                    ><span>Quantity to send</span>
                     <input
                         v-model="choices[line.publicId].quantity"
                         inputmode="decimal"

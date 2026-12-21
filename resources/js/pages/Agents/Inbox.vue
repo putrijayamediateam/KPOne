@@ -412,7 +412,7 @@ const pageLink = (page: number) =>
                     </p>
                     <template v-if="offer.edits">
                         <label class="grid gap-1">
-                            Quantity to send
+                            <span>Quantity to send</span>
                             <input
                                 v-model="editQuantity"
                                 type="text"
@@ -428,7 +428,7 @@ const pageLink = (page: number) =>
                             </span>
                         </label>
                         <label class="grid gap-1">
-                            Sending location
+                            <span>Sending location</span>
                             <select
                                 v-model="editSource"
                                 class="h-9 rounded-md border bg-background px-2"
@@ -444,7 +444,7 @@ const pageLink = (page: number) =>
                             </select>
                         </label>
                         <label class="grid gap-1">
-                            Receiving location
+                            <span>Receiving location</span>
                             <select
                                 v-model="editDestination"
                                 class="h-9 rounded-md border bg-background px-2"
@@ -463,7 +463,9 @@ const pageLink = (page: number) =>
                 </template>
             </fieldset>
             <label class="grid gap-1 text-sm">
-                {{ needsReason ? 'Reason (required)' : 'Reason (optional)' }}
+                <span>{{
+                    needsReason ? 'Reason (required)' : 'Reason (optional)'
+                }}</span>
                 <Textarea
                     v-model="reason"
                     maxlength="500"

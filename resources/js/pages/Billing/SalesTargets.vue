@@ -510,7 +510,7 @@ const submit = () => {
                 </DialogHeader>
                 <form class="grid gap-3" @submit.prevent="submit">
                     <label class="grid gap-1 text-sm"
-                        >Target (RM)
+                        ><span>Target (RM)</span>
                         <Input
                             v-model="form.amount"
                             inputmode="decimal"
@@ -521,11 +521,11 @@ const submit = () => {
                     </label>
                     <InputError :message="form.errors.amount" />
                     <label v-if="changing" class="grid gap-1 text-sm"
-                        >{{
+                        ><span>{{
                             clearing
                                 ? 'Why is it cleared?'
                                 : 'Why is it changed?'
-                        }}
+                        }}</span>
                         <textarea
                             v-model="form.reason"
                             maxlength="200"

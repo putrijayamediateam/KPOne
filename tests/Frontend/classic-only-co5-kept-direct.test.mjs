@@ -36,7 +36,7 @@ test('Classic billing dialogs import no V2 code and keep their post, labels and 
         adjustment.replace(/\s+/g, ' '),
         /:disabled=" busy \|\| \(above && \(!controls\?\.override \|\| !form\.confirmed\)\) "/,
     );
-    assert.match(adjustment, />Reason \(required\)<textarea/);
+    assert.match(adjustment, /><span>Reason \(required\)<\/span\s*><textarea/);
     assert.match(adjustment, /An authorised override holder is required\./);
 });
 

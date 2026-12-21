@@ -808,7 +808,8 @@ onUnmounted(stop);
                                 <label
                                     v-show="section === 'about'"
                                     class="block text-sm"
-                                    >Employment type<select
+                                    ><span>Employment type</span
+                                    ><select
                                         v-model="form.content.employment_type"
                                         :class="inputClass"
                                     >
@@ -824,7 +825,8 @@ onUnmounted(stop);
                                 <label
                                     v-show="section === 'apply'"
                                     class="block max-w-xs text-sm"
-                                    >Closing date (optional)<DateField
+                                    ><span>Closing date (optional)</span
+                                    ><DateField
                                         :model-value="
                                             String(
                                                 form.content.closing_date ?? '',
@@ -927,8 +929,10 @@ onUnmounted(stop);
                                     </div>
                                 </fieldset>
                                 <label v-if="doctor" class="block text-sm"
-                                    >Portrait (optional; the photo needs the
-                                    doctor's consent)<select
+                                    ><span
+                                        >Portrait (optional; the photo needs the
+                                        doctor's consent)</span
+                                    ><select
                                         v-model="form.portrait_public_id"
                                         :class="inputClass"
                                     >
@@ -956,8 +960,10 @@ onUnmounted(stop);
                                     there</Link
                                 >
                                 <label class="block max-w-xs text-sm"
-                                    >Order on the website (lower shows
-                                    first)<input
+                                    ><span
+                                        >Order on the website (lower shows
+                                        first)</span
+                                    ><input
                                         v-model.number="form.content.sort_order"
                                         type="number"
                                         min="-100000"

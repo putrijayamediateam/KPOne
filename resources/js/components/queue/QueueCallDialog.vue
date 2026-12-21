@@ -136,8 +136,10 @@ const submit = () => {
             v-if="row?.callHold?.active"
             class="mt-4 grid gap-2 text-sm"
         >
-            Not ready to call: {{ row.callHold.reason }}. Confirm a reason to
-            call anyway.
+            <span
+                >Not ready to call: {{ row.callHold.reason }}. Confirm a reason
+                to call anyway.</span
+            >
             <select
                 v-model="overrideReason"
                 class="min-h-11 w-full rounded-md border bg-background px-3"

@@ -139,7 +139,7 @@ function pick(): void {
             <template v-if="picking">
                 <label
                     class="flex items-center gap-1.5 text-xs text-muted-foreground"
-                    >From
+                    ><span>From</span>
                     <input
                         v-model="from"
                         type="date"
@@ -148,7 +148,7 @@ function pick(): void {
                 /></label>
                 <label
                     class="flex items-center gap-1.5 text-xs text-muted-foreground"
-                    >To
+                    ><span>To</span>
                     <input
                         v-model="to"
                         type="date"

@@ -204,7 +204,7 @@ const submit = (action: 'start' | 'done' | 'cancel') => {
             </DialogHeader>
             <!-- Q-2c (Yasmin): the next step can start while a finished one waits for the doctor. -->
             <label v-if="!state || state === 'done'" class="grid gap-2"
-                >Treatment step *
+                ><span>Treatment step *</span>
                 <select
                     v-model="stepCode"
                     required
@@ -256,7 +256,7 @@ const submit = (action: 'start' | 'done' | 'cancel') => {
                         }}
                     </p>
                     <label class="grid gap-2 text-sm"
-                        >Reason *
+                        ><span>Reason *</span>
                         <select
                             v-model="cancelReason"
                             required

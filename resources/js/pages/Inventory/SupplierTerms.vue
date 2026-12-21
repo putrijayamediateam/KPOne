@@ -622,7 +622,7 @@ const submitEdit = (row: Row) => {
                     </template>
                     <label
                         class="grid min-w-0 gap-1 text-[12.5px] font-semibold"
-                        >Pack (required)
+                        ><span>Pack (required)</span>
                         <Input
                             v-model="f.pack_description"
                             maxlength="60"
@@ -633,7 +633,7 @@ const submitEdit = (row: Row) => {
                     </label>
                     <label
                         class="grid min-w-0 gap-1 text-[12.5px] font-semibold"
-                        >Stock units in one pack (required)
+                        ><span>Stock units in one pack (required)</span>
                         <Input
                             v-model="f.pack_quantity"
                             inputmode="decimal"
@@ -644,7 +644,7 @@ const submitEdit = (row: Row) => {
                     <label
                         v-if="terms.canSeeCost"
                         class="grid min-w-0 gap-1 text-[12.5px] font-semibold"
-                        >Price for one pack (RM, optional)
+                        ><span>Price for one pack (RM, optional)</span>
                         <Input
                             v-model="f.pack_price_rm"
                             inputmode="decimal"
@@ -660,7 +660,7 @@ const submitEdit = (row: Row) => {
                     </label>
                     <label
                         class="grid min-w-0 gap-1 text-[12.5px] font-semibold"
-                        >Lead time in days (required)
+                        ><span>Lead time in days (required)</span>
                         <Input
                             v-model="f.lead_time_days"
                             inputmode="numeric"
@@ -670,7 +670,7 @@ const submitEdit = (row: Row) => {
                     </label>
                     <label
                         class="grid min-w-0 gap-1 text-[12.5px] font-semibold"
-                        >Minimum order in packs (optional)
+                        ><span>Minimum order in packs (optional)</span>
                         <Input
                             v-model="f.minimum_order_packs"
                             inputmode="numeric"
@@ -679,7 +679,7 @@ const submitEdit = (row: Row) => {
                     </label>
                     <label
                         class="grid min-w-0 gap-1 text-[12.5px] font-semibold"
-                        >Name on this supplier's invoice (optional)
+                        ><span>Name on this supplier's invoice (optional)</span>
                         <Input
                             v-model="f.supplier_invoice_name"
                             maxlength="120"

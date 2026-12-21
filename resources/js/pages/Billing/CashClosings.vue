@@ -399,7 +399,7 @@ const helpTips = [
                         class="grid min-w-0 flex-1 gap-1 text-xs font-medium text-muted-foreground"
                         for="cash-date"
                     >
-                        Another date
+                        <span>Another date</span>
                         <DateField
                             id="cash-date"
                             v-model="selectedDate.value"
@@ -735,7 +735,7 @@ const helpTips = [
                         }}</span>
                     </p>
                     <label class="grid gap-1 text-sm font-medium" for="counted">
-                        Counted cash takings (RM)
+                        <span>Counted cash takings (RM)</span>
                         <Input
                             id="counted"
                             v-model="form.counted_cash"
@@ -765,7 +765,7 @@ const helpTips = [
                         class="grid gap-1 text-sm font-medium"
                         for="variance-reason"
                     >
-                        Reason for the difference
+                        <span>Reason for the difference</span>
                         <select
                             id="variance-reason"
                             v-model="form.variance_reason_code"
@@ -889,7 +889,7 @@ const helpTips = [
                         class="grid gap-1 text-sm font-medium"
                         :for="`return-${returning.publicId}`"
                     >
-                        Reason for recount (needed to return)
+                        <span>Reason for recount (needed to return)</span>
                         <Input
                             :id="`return-${returning.publicId}`"
                             v-model="returnReasons[returning.publicId]"
