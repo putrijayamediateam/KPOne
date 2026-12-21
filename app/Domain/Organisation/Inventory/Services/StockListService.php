@@ -220,7 +220,9 @@ final class StockListService
             ->orderByDesc('m.occurred_at')->orderByDesc('m.id')->limit(self::MOVEMENT_LIMIT)
             ->get(['m.id', 'm.movement_type', 'm.quantity', 'm.reference_type', 'm.reference_public_id', 'm.dispensary_item_batch_allocation_id', 'm.occurred_at',
                 'm.source_location_id', 'm.destination_location_id', 'b.batch_number', 'b.expiry_date', 'actor.name as actor_name']);
-        $documents = $this->documents($actor, $lines->all());
+        /** @var array<int, \stdClass> $found */
+        $found = $lines->all();
+        $documents = $this->documents($actor, $found);
 
         $monthStart = CarbonImmutable::now($zone)->startOfMonth();
         $in = 0.0;
@@ -315,7 +317,7 @@ final class StockListService
      * the patient's invoice for a dispense (linked to the visit's invoice page for people who may open it), the purchase
      * order for a goods receipt, the request number for a store request and the stock take number for a count.
      *
-     * @param  list<\stdClass>  $lines
+     * @param  array<int, \stdClass>  $lines
      * @return array<int, array{number:string,href:?string}>
      */
     private function documents(User $actor, array $lines): array
