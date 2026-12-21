@@ -106,9 +106,10 @@ final class GovernedStockService
     /** @param array<string,mixed> $input */
     public function act(User $actor, int $caseId, string $action, array $input): int
     {
-        abort_unless(in_array($action, ['counted', 'recounted', 'approved', 'returned'], true), 404);
+        abort_unless(in_array($action, ['counted', 'recounted', 'approved', 'returned', 'stale'], true), 404);
         $decides = in_array($action, ['approved', 'returned'], true);
-        $data = Validator::make($input, ['expected_branch_id' => ['required', 'integer'], 'lock_version' => ['required', 'integer', 'min:1'], 'retry_key' => ['required', 'uuid'], 'quantity' => [$decides ? 'prohibited' : 'required'], 'unit' => [$decides ? 'prohibited' : 'required', 'string', 'max:100'],
+        $noQuantity = $decides || $action === 'stale';
+        $data = Validator::make($input, ['expected_branch_id' => ['required', 'integer'], 'lock_version' => ['required', 'integer', 'min:1'], 'retry_key' => ['required', 'uuid'], 'quantity' => [$noQuantity ? 'prohibited' : 'required'], 'unit' => [$noQuantity ? 'prohibited' : 'required', 'string', 'max:100'],
             'return_reason' => [$action === 'returned' ? 'required' : 'prohibited', Rule::in(self::RETURN_REASONS)],
             'return_note' => [$action === 'returned' && ($input['return_reason'] ?? null) === 'other' ? 'required' : 'prohibited', 'string', 'max:200', 'not_regex:/[\p{Cc}\p{Cf}<>]/u'], 'batch_public_id' => ['prohibited'], 'sku_public_id' => ['prohibited'], 'location_public_id' => ['prohibited'], 'sku_id' => ['prohibited'], 'inventory_batch_id' => ['prohibited'], 'inventory_sku_id' => ['prohibited'], 'location_id' => ['prohibited'], 'batch_id' => ['prohibited'], 'balance_id' => ['prohibited'], 'lines' => ['prohibited']])->validate();
         $authority = app(InventoryAuthorityService::class);
@@ -126,6 +127,20 @@ final class GovernedStockService
             $previous = DB::table('inventory_governed_actions')->where('case_id', $caseId)->orderByDesc('lock_version')->first();
             if ($previous === null || $previous->lock_version !== (int) $data['lock_version']) {
                 $this->refuse('lock_version', 'This case changed. Reload before continuing.');
+            }
+            if ($action === 'stale') {
+                // Run test fix (21 Dec 2026): a count whose snapshot no longer matches the stock can never be counted, and it
+                // blocks a new count of that batch. A counter closes it as "stock changed"; nothing moves in stock.
+                if ($case->kind !== 'count' || ! in_array($previous->state, ['awaiting_count', 'awaiting_recount'], true)) {
+                    $this->refuse('state', 'Only an open count can be closed this way.');
+                }
+                $balance = DB::table('inventory_stock_balances')->where('id', $case->balance_id)->lockForUpdate()->first(['lock_version', 'quantity']);
+                if ($balance !== null && $balance->lock_version === $case->expected_balance_version && $balance->quantity === $case->expected_quantity) {
+                    $this->refuse('snapshot', 'The stock has not changed since the snapshot. Count it instead.');
+                }
+                $this->append($actor, $branch, $caseId, 'returned', 'returned', $previous->lock_version + 1, $data['retry_key'], $hash, null, null, 'stock_changed');
+
+                return $caseId;
             }
             if ($action === 'returned') {
                 // STK-61: Return moves no stock, so it needs no stock lock and works on a stale snapshot too.

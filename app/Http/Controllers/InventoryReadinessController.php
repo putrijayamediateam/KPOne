@@ -29,8 +29,9 @@ class InventoryReadinessController extends Controller
 
     public function verify(Request $request, string $kind, string $key, InventoryReadinessService $service): RedirectResponse
     {
-        $service->verify($request->user(), $kind, $key, $request->all());
+        $service->verify($request->user(), $kind, $key, $request->except('from'));
 
-        return to_route('inventory.readiness');
+        // The Opening stock card signs off in a pop-up and stays on its page.
+        return $request->input('from') === 'opening' ? to_route('inventory.opening-import') : to_route('inventory.readiness');
     }
 }

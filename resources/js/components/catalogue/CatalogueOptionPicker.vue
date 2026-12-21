@@ -175,6 +175,31 @@ const closeOptions = () => {
     activeIndex.value = -1;
 };
 
+// Leaving the field with typed text keeps it: an exact saved match is chosen,
+// otherwise the person is told to press Enter to add it (no silent add).
+const onBlur = async () => {
+    closeOptions();
+
+    if (!normalizedQuery.value) {
+        return;
+    }
+
+    if (timer) {
+        clearTimeout(timer);
+        timer = undefined;
+        await search();
+        open.value = false;
+    }
+
+    if (exactMatch.value) {
+        if (exactMatch.value.value !== props.modelValue) {
+            select(exactMatch.value);
+        }
+    } else if (canAdd.value) {
+        errorMessage.value = `"${query.value.trim()}" is not saved yet. Press Enter in the box to add it, or pick one from the list.`;
+    }
+};
+
 const add = async () => {
     if (!canAdd.value || adding.value) {
         return;
@@ -258,7 +283,7 @@ const onKeydown = (event: KeyboardEvent) => {
                 :disabled="disabled"
                 autocomplete="off"
                 class="h-9 w-full rounded-md border border-input bg-background px-3 pr-10 text-sm shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                @blur="closeOptions"
+                @blur="onBlur"
                 @keydown="onKeydown"
             />
             <button

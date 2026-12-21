@@ -1468,7 +1468,10 @@ const saveReorder = () =>
         </div>
 
         <div
-            v-if="operations.permissions.manageSuppliers"
+            v-if="
+                operations.permissions.manageSuppliers &&
+                returnTo !== 'receiving'
+            "
             v-show="shows('receive') && !poTable"
             class="rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
         >
@@ -1517,7 +1520,7 @@ const saveReorder = () =>
         </div>
 
         <section
-            v-if="budget && !poTable"
+            v-if="budget && !poTable && returnTo !== 'receiving'"
             v-show="shows('receive')"
             class="flex flex-wrap items-center justify-between gap-3 rounded-[22px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
             data-testid="po-weekly-budget"
@@ -1605,8 +1608,13 @@ const saveReorder = () =>
                     <h3 v-else class="text-[17px] font-semibold tracking-tight">
                         Purchase orders and receiving
                     </h3>
+                    <!-- Run test fix (owner, 21 Dec 2026): receiving shows deliveries only; ordering, quotes, suppliers and
+                         the weekly budget card stay on Purchasing (the owner asked for the budget card to go, 18 Dec). -->
                     <div
-                        v-if="operations.permissions.createPurchaseOrders"
+                        v-if="
+                            operations.permissions.createPurchaseOrders &&
+                            returnTo !== 'receiving'
+                        "
                         class="flex flex-wrap gap-2"
                     >
                         <!-- STK-48: optional quotes first; a purchase order can still be raised without one. -->

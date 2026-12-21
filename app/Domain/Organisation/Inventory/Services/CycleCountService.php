@@ -214,6 +214,32 @@ final class CycleCountService
         }
     }
 
+    /**
+     * Start every due count of one ABC class at the branch (the class row's "Start count"): each item and location
+     * goes through start() with a key derived from the page's key, so a retried press opens nothing twice.
+     *
+     * @param  array<string, mixed>  $input
+     */
+    public function startClass(User $actor, array $input): int
+    {
+        $data = Validator::make($input, ['expected_branch_id' => ['required', 'integer'], 'retry_key' => ['required', 'uuid'], 'class' => ['required', 'in:A,B,C']])->validate();
+        $branch = app(InventoryAuthorityService::class)->activeBranch($actor, $data);
+        $opened = 0;
+        $page = 1;
+        do {
+            $due = $this->due($actor, $branch, $page);
+            foreach ($due['rows'] as $row) {
+                if ($row['class'] !== $data['class'] || $row['open']) {
+                    continue;
+                }
+                $opened += $this->start($actor, ['expected_branch_id' => $branch->id, 'sku_public_id' => $row['skuPublicId'], 'location_public_id' => $row['locationPublicId'],
+                    'retry_key' => Uuid::uuid5((string) $data['retry_key'], 'pair:'.$row['skuPublicId'].':'.$row['locationPublicId'])->toString()]);
+            }
+        } while ($page++ < $due['lastPage']);
+
+        return $opened;
+    }
+
     /** @param array<string, mixed> $data */
     private function startLocked(User $actor, Branch $branch, array $data): int
     {

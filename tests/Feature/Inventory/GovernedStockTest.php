@@ -269,6 +269,29 @@ class GovernedStockTest extends VisitTestCase
         $this->assertStringNotContainsString('SYN-DISPOSAL-PRIVATE', DB::table('audit_logs')->get()->toJson());
     }
 
+    public function test_a_count_with_a_stale_snapshot_closes_as_stock_changed_and_a_fresh_one_does_not(): void
+    {
+        $f = $this->f();
+        $s = app(Service::class);
+        $id = $s->propose($f['proposer'], 'count', $this->proposal($f));
+        try {
+            $s->act($f['proposer'], $id, 'stale', $this->command(1));
+            $this->fail('Fresh snapshot closed');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('snapshot', $e->errors());
+        }
+        DB::table('inventory_stock_balances')->where('id', $f['balance']->id)->update(['quantity' => '9.000', 'lock_version' => $f['balance']->lock_version + 1]);
+        $this->actingAs($f['proposer'])->post(route('inventory.governed.act', [$id, 'stale']), $this->command(1))->assertRedirect(route('inventory.governed-counts'));
+        $last = DB::table('inventory_governed_actions')->where('case_id', $id)->orderByDesc('lock_version')->first();
+        $this->assertSame(['returned', 'returned', 'stock_changed'], [$last->action, $last->state, $last->return_reason]);
+        $this->assertSame('9.000', (string) DB::table('inventory_stock_balances')->where('id', $f['balance']->id)->value('quantity'));
+        // The database refuses the same close on a count whose snapshot still matches.
+        $fresh = $s->propose($f['proposer'], 'count', $this->proposal($f, ['balance_version' => $f['balance']->lock_version + 1]));
+        $this->expectException(QueryException::class);
+        DB::table('inventory_governed_actions')->insert(['organisation_id' => $f['proposer']->organisation_id, 'case_id' => $fresh, 'actor_user_id' => $f['proposer']->id, 'action' => 'returned', 'state' => 'returned',
+            'lock_version' => 2, 'retry_key' => (string) Str::uuid(), 'payload_hash' => str_repeat('a', 64), 'return_reason' => 'stock_changed', 'created_at' => now()]);
+    }
+
     public function test_stale_snapshot_versions_new_batch_keys_and_unit_precision_refused(): void
     {
         $f = $this->f();

@@ -161,6 +161,20 @@ final class CycleCountTest extends VisitTestCase
         $this->actingAs($this->actorAt('finance_officer'))->post(route('inventory.governed-counts.cycle'), [...$input, 'retry_key' => (string) Str::uuid()])->assertForbidden();
     }
 
+    public function test_the_class_row_start_count_opens_every_due_item_of_that_class_once(): void
+    {
+        $f = (new GovernedStockFixture($this->branch))->build('10.000');
+        $counter = $this->actorAt('ca_supervisor');
+        $row = collect($this->page($counter)['cycle']['rows'])->firstWhere('skuPublicId', $f['sku']->public_id);
+        $input = ['expected_branch_id' => $this->branch->id, 'retry_key' => (string) Str::uuid(), 'class' => $row['class']];
+
+        $this->actingAs($counter)->post(route('inventory.governed-counts.cycle'), $input)->assertRedirect(route('inventory.governed-counts'));
+        $this->assertSame(1, DB::table('inventory_governed_cases')->where('inventory_sku_id', $f['sku']->id)->where('kind', 'count')->count());
+        $this->actingAs($counter)->post(route('inventory.governed-counts.cycle'), $input)->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'A count is already open for every batch here.']);
+        $this->assertSame(1, DB::table('inventory_governed_cases')->where('inventory_sku_id', $f['sku']->id)->count());
+        $this->actingAs($this->actorAt('finance_officer'))->post(route('inventory.governed-counts.cycle'), [...$input, 'retry_key' => (string) Str::uuid()])->assertForbidden();
+    }
+
     private function countToZero(User $counter, int $balanceId): void
     {
         $service = app(GovernedStockService::class);

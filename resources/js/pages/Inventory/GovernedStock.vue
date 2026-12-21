@@ -261,6 +261,27 @@ function showDue() {
             ?.scrollIntoView({ block: 'start' }),
     );
 }
+// Run test fix (owner, 21 Dec 2026): the class row's Start count opens the blind count for every due item of that class.
+function startClass(cls: string) {
+    if (starting.value) {
+        return;
+    }
+
+    starting.value = `class:${cls}`;
+    router.post(
+        '/inventory/counts/cycle',
+        {
+            expected_branch_id: props.stock.branchId,
+            retry_key: crypto.randomUUID(),
+            class: cls,
+        },
+        {
+            preserveScroll: true,
+            onFinish: () => (starting.value = null),
+            onSuccess: () => showDue(),
+        },
+    );
+}
 function startCount(row: CycleRow) {
     if (starting.value) {
         return;
@@ -396,6 +417,24 @@ function submit() {
             open.value = false;
         },
     });
+}
+// Run test fix (21 Dec 2026): a count whose stock moved after the snapshot is closed as "stock changed", then started again.
+function closeStale() {
+    router.post(
+        endpoint.value.replace(/\/(counted|recounted)$/, '/stale'),
+        {
+            expected_branch_id: form.expected_branch_id,
+            lock_version: form.lock_version,
+            retry_key: crypto.randomUUID(),
+        },
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                open.value = false;
+                showDue();
+            },
+        },
+    );
 }
 const page = usePage();
 watch(
@@ -884,9 +923,14 @@ const targetColumns =
                                     size="sm"
                                     variant="outline"
                                     class="rounded-full"
-                                    @click="showDue"
+                                    :disabled="starting !== null"
+                                    @click="
+                                        stock.canPropose && !line.open
+                                            ? startClass(line.class)
+                                            : showDue()
+                                    "
                                     >{{
-                                        stock.canPropose
+                                        stock.canPropose && !line.open
                                             ? 'Start count'
                                             : 'See items'
                                     }}</Button
@@ -1938,6 +1982,20 @@ const targetColumns =
                         :key="field"
                         :message="message"
                     />
+                    <Button
+                        v-if="
+                            form.errors.snapshot &&
+                            (operation === 'counted' ||
+                                operation === 'recounted')
+                        "
+                        type="button"
+                        variant="outline"
+                        class="rounded-full"
+                        data-testid="close-stale-count"
+                        :disabled="form.processing"
+                        @click="closeStale"
+                        >Close this count and take a new snapshot</Button
+                    >
                     <div class="flex flex-wrap gap-2">
                         <button
                             type="button"

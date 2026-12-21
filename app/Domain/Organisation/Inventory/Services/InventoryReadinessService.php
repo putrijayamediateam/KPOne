@@ -135,6 +135,22 @@ final class InventoryReadinessService
      *
      * @return array{skus: int, unitsToVerify: int, openingsToSign: int, sharedBarcodes: int}
      */
+    /**
+     * Run test fix (owner, 21 Dec 2026): the openings waiting for sign-off at the branch, oldest first, for the
+     * Sign off pop-up on the Opening stock card (the prototype signs off there, not on a separate page).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function pendingOpenings(User $actor, Branch $branch, int $limit = 50): array
+    {
+        return DB::table('stock_movements as m')->join('inventory_locations as l', 'l.id', '=', 'm.destination_location_id')->leftJoin('inventory_opening_verifications as v', 'v.stock_movement_id', '=', 'm.id')
+            ->join('inventory_batches as b', 'b.id', '=', 'm.inventory_batch_id')->join('inventory_skus as s', 's.id', '=', 'm.inventory_sku_id')
+            ->where('m.organisation_id', $actor->organisation_id)->where('l.branch_id', $branch->id)->where('m.movement_type', StockMovement::TYPE_OPENING)->whereNull('v.id')
+            ->orderBy('m.id')->limit($limit)->get(['m.public_id', 'm.quantity', 'm.actor_user_id', 's.sku_code', 's.stock_unit', 'l.code as location_code', 'b.batch_number', 'b.expiry_date'])
+            ->map(fn ($row): array => ['publicId' => $row->public_id, 'sku' => $row->sku_code, 'unit' => $row->stock_unit, 'quantity' => $row->quantity, 'location' => $row->location_code,
+                'batch' => $row->batch_number, 'expiry' => $row->expiry_date, 'canVerify' => $actor->can(self::VERIFY) && (int) $row->actor_user_id !== $actor->id])->values()->all();
+    }
+
     public function checklist(User $actor, Branch $branch): array
     {
         return [

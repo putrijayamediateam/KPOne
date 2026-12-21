@@ -1375,7 +1375,7 @@ const canCancelRfq = (r: Rfq) =>
         <OperationalConfirmDialog
             :open="converting"
             title="Make a draft purchase order?"
-            :description="`A draft order for ${chosen?.supplier ?? 'the chosen supplier'} with the quoted prices as estimates. The other quotes close as Not chosen. Submit the order from Inventory > Operations.`"
+            :description="`A draft order for ${chosen?.supplier ?? 'the chosen supplier'} with the quoted prices as estimates. The other quotes close as Not chosen. Submit the order from Inventory › Purchasing › Purchase orders.`"
             confirm-label="Make purchase order"
             processing-label="Making the order…"
             :processing="busy"

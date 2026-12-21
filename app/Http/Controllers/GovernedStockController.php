@@ -46,7 +46,9 @@ final class GovernedStockController extends Controller
     public function startCycleCount(Request $request, CycleCountService $cycle): RedirectResponse
     {
         try {
-            $opened = $cycle->start($request->user(), $request->only(['expected_branch_id', 'retry_key', 'sku_public_id', 'location_public_id']));
+            $opened = $request->has('class')
+                ? $cycle->startClass($request->user(), $request->only(['expected_branch_id', 'retry_key', 'class']))
+                : $cycle->start($request->user(), $request->only(['expected_branch_id', 'retry_key', 'sku_public_id', 'location_public_id']));
         } catch (ValidationException $e) {
             throw $e->redirectTo(route('inventory.governed-counts'));
         }

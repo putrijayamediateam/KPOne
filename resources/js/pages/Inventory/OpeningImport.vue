@@ -7,6 +7,13 @@ import InputError from '@/components/InputError.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageHeader } from '@/components/ui/page-header';
 import { formatDate } from '@/lib/presentation';
@@ -46,8 +53,58 @@ const props = defineProps<{
             openingsToSign: number;
             sharedBarcodes: number;
         };
+        pendingOpenings: {
+            publicId: string;
+            sku: string;
+            unit: string;
+            quantity: string;
+            location: string;
+            batch: string;
+            expiry: string | null;
+            canVerify: boolean;
+        }[];
     };
 }>();
+
+// Run test fix (owner, 21 Dec 2026): Sign off happens in a pop-up on this card, as in the prototype, not on a separate page.
+const signOpen = ref(false);
+const signing = ref<string | null>(null);
+const signKeys: Record<string, string> = {};
+const signOff = (publicId: string, onDone?: () => void) => {
+    signing.value = publicId;
+    router.post(
+        `/inventory/readiness/opening/${publicId}`,
+        {
+            expected_branch_id: props.import.expectedBranchId,
+            lock_version: 0,
+            retry_key: (signKeys[publicId] ??= crypto.randomUUID()),
+            from: 'opening',
+        },
+        {
+            preserveScroll: true,
+            preserveState: true,
+            onFinish: () => {
+                signing.value = null;
+            },
+            onSuccess: () => onDone?.(),
+        },
+    );
+};
+const signError = computed(
+    () =>
+        (usePage().props.errors as Record<string, string> | undefined)
+            ?.default ?? '',
+);
+const signable = computed(() =>
+    props.import.pendingOpenings.filter((row) => row.canVerify),
+);
+const signAll = () => {
+    const next = signable.value[0];
+
+    if (next) {
+        signOff(next.publicId, () => signAll());
+    }
+};
 
 // The file stays in this browser tab: it is checked, then sent again to record. KPJaya never stores it.
 const file = ref<File | null>(null);
@@ -133,7 +190,7 @@ const step = computed(() =>
     done.value || ready.value ? 3 : file.value ? 2 : 1,
 );
 const notice =
-    'Synthetic data only. Not a Yezza data migration. Each opening still needs sign-off on Pilot readiness by someone other than you.';
+    'Synthetic data only. Not a Yezza data migration. Each opening still needs sign-off (Sign off on this card) by someone other than you.';
 const steps = ['Choose a file', 'Check every row', 'Record openings'];
 const fileOpen = ref(false);
 // Prototype parity (owner, 20 Dec 2026): the upload steps open from Upload CSV on the active branch's row.
@@ -291,12 +348,13 @@ const holds = (name: string) =>
                         </td>
                         <td class="px-2 py-2.5 text-right">
                             <template v-if="branch.active">
-                                <ActionLink
+                                <Button
                                     v-if="branch.status === 'wait'"
-                                    href="/inventory/readiness"
+                                    type="button"
                                     class="min-h-11 rounded-full lg:min-h-9"
                                     data-testid="opening-sign-off"
-                                    >Sign off</ActionLink
+                                    @click="signOpen = true"
+                                    >Sign off</Button
                                 >
                                 <Button
                                     v-else
@@ -367,11 +425,11 @@ const holds = (name: string) =>
                         >
                         Each one now needs sign-off by someone other than you.
                     </p>
-                    <ActionLink
-                        href="/inventory/readiness"
-                        variant="default"
-                        class="min-h-11 lg:min-h-9"
-                        >Go to Pilot readiness for sign-off</ActionLink
+                    <Button
+                        type="button"
+                        class="min-h-11 rounded-full lg:min-h-9"
+                        @click="signOpen = true"
+                        >Sign off</Button
                     >
                 </div>
 
@@ -673,5 +731,82 @@ const holds = (name: string) =>
             :processing="recording"
             @confirm="record"
         />
+        <Dialog v-model:open="signOpen">
+            <DialogContent
+                class="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
+                data-testid="opening-sign-dialog"
+            >
+                <DialogHeader>
+                    <DialogTitle>Sign off opening stock</DialogTitle>
+                    <DialogDescription
+                        >{{ import.branchName }}. Check each line against the
+                        shelf. The person who recorded a line cannot sign it
+                        off.</DialogDescription
+                    >
+                </DialogHeader>
+                <p
+                    v-if="import.checklist.unitsToVerify > 0"
+                    class="rounded-xl bg-warning/10 px-3 py-2 text-[13px]"
+                >
+                    {{ import.checklist.unitsToVerify }} stock
+                    {{
+                        import.checklist.unitsToVerify === 1 ? 'unit' : 'units'
+                    }}
+                    must be verified before their openings can be signed off.
+                    <a
+                        href="/inventory/readiness"
+                        class="font-medium text-primary underline"
+                        >Verify units</a
+                    >
+                </p>
+                <InputError :message="signError" />
+                <p
+                    v-if="import.pendingOpenings.length === 0"
+                    class="text-sm text-muted-foreground"
+                >
+                    Nothing is waiting for sign-off.
+                </p>
+                <ul v-else class="divide-y text-[13px]">
+                    <li
+                        v-for="row in import.pendingOpenings"
+                        :key="row.publicId"
+                        class="flex flex-wrap items-center justify-between gap-2 py-2"
+                        data-testid="opening-sign-line"
+                    >
+                        <span class="min-w-0 flex-1">
+                            <span class="font-semibold">{{ row.sku }}</span>
+                            · {{ row.location }} · batch {{ row.batch }} ·
+                            expires {{ formatDate(row.expiry) }} ·
+                            <span class="font-medium tabular-nums"
+                                >{{ trimQuantity(row.quantity) }}
+                                {{ row.unit }}</span
+                            >
+                        </span>
+                        <Button
+                            v-if="row.canVerify"
+                            size="sm"
+                            variant="outline"
+                            class="rounded-full"
+                            :disabled="signing !== null"
+                            @click="signOff(row.publicId)"
+                            >Sign off</Button
+                        >
+                        <span v-else class="text-xs text-muted-foreground"
+                            >Another person signs this off</span
+                        >
+                    </li>
+                </ul>
+                <div class="flex justify-end">
+                    <Button
+                        v-if="signable.length > 1"
+                        type="button"
+                        class="rounded-full"
+                        :disabled="signing !== null"
+                        @click="signAll"
+                        >Sign off all {{ signable.length }}</Button
+                    >
+                </div>
+            </DialogContent>
+        </Dialog>
     </main>
 </template>
