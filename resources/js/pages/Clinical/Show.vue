@@ -1832,38 +1832,28 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                             No earlier consultations recorded.
                         </p>
                         <ul v-else class="mt-2 divide-y">
+                            <!-- Prototype (owner, 21 Dec 2026): one line per visit: date · doctor · diagnosis · BP. -->
                             <li
                                 v-for="visit in pastVisits"
                                 :key="visit.viewUrl"
-                                class="flex items-baseline gap-3 py-2 text-[13px]"
+                                class="py-1.5 text-[13px] break-words"
                             >
-                                <span
-                                    class="shrink-0 text-muted-foreground tabular-nums"
-                                    >{{
-                                        formatDate(
-                                            visit.startedAt,
-                                            clinical.branch.timezone,
-                                        )
-                                    }}</span
+                                <strong class="font-semibold tabular-nums">{{
+                                    formatDate(
+                                        visit.startedAt,
+                                        clinical.branch.timezone,
+                                    )
+                                }}</strong>
+                                · {{ visit.attendingClinician }} ·
+                                {{
+                                    visit.primaryDiagnosis ??
+                                    visit.visitReason ??
+                                    'No reason recorded'
+                                }}<template v-if="visit.bloodPressure">
+                                    · BP {{ visit.bloodPressure.systolic }}/{{
+                                        visit.bloodPressure.diastolic
+                                    }}</template
                                 >
-                                <span class="min-w-0 break-words">
-                                    <span class="block font-medium">{{
-                                        visit.primaryDiagnosis ??
-                                        visit.visitReason ??
-                                        'No reason recorded'
-                                    }}</span>
-                                    <span class="block text-muted-foreground">{{
-                                        visit.attendingClinician
-                                    }}</span>
-                                    <span
-                                        v-if="visit.bloodPressure"
-                                        class="block whitespace-nowrap text-muted-foreground tabular-nums"
-                                        >BP
-                                        {{ visit.bloodPressure.systolic }}/{{
-                                            visit.bloodPressure.diastolic
-                                        }}</span
-                                    >
-                                </span>
                             </li>
                         </ul>
                         <div
