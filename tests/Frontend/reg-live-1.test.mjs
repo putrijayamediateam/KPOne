@@ -521,6 +521,7 @@ test('REG-LIVE-1 preserves applied search, filters, tab and page without applyin
     assert.equal(body.date_from, body.date_to);
     assert.deepEqual(Object.keys(body).sort(), [
         'board_status',
+        'carry_over',
         'coverage_type',
         'date_from',
         'date_to',

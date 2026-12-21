@@ -381,6 +381,12 @@ class VisitDirectoryTest extends VisitTestCase
             // A chosen date shows that day only, as before.
             $this->actingAs($ca)->postJson(route('registration.search'), ['date_from' => '2026-09-22', 'date_to' => '2026-09-22'])
                 ->assertOk()->assertJsonPath('total', 1)->assertJsonPath('data.0.visitNumber', $today->visit_number);
+
+            // The board itself sends today's date and carry_over with every search: Carry-over stays when you change tab.
+            $this->actingAs($ca)->postJson(route('registration.search'), ['date_from' => '2026-09-22', 'date_to' => '2026-09-22', 'board_status' => 'billing', 'carry_over' => true])
+                ->assertOk()->assertJsonPath('total', 0);
+            $this->actingAs($ca)->postJson(route('registration.search'), ['date_from' => '2026-09-22', 'date_to' => '2026-09-22', 'board_status' => 'all', 'carry_over' => true])
+                ->assertOk()->assertJsonPath('total', 2);
         } finally {
             Date::setTestNow();
         }

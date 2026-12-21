@@ -189,6 +189,8 @@ const form = reactive({
     board_status: (activeTab.value === 'triage' ? 'triage' : 'all') as BoardTab,
     date_from: today,
     date_to: today,
+    // Owner, 21 Dec 2026: on today's board, open visits from earlier days stay listed as Carry-over.
+    carry_over: true,
 });
 const csrf = () =>
     document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')

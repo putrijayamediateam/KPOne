@@ -185,7 +185,8 @@ class BillingDirectoryService
                 'visitNumber' => (string) $row['visitNumber'],
                 'queueNumber' => $row['queueNumber'],
                 'patient' => SpaceDisplay::shortName((string) $row['patientName']),
-                'billingUrl' => $row['billingUrl'],
+                // The Billing page itself; the board's ?pay=1 (pay pop-up over the board) does not apply here.
+                'billingUrl' => is_string($row['billingUrl']) ? preg_replace('/\?pay=1$/', '', $row['billingUrl']) : null,
                 'current' => $row['visitNumber'] === $current->visit_number,
             ], array_slice($rows, 0, 10)),
         ];
