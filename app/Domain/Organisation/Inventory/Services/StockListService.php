@@ -179,7 +179,7 @@ final class StockListService
             ->where(fn ($place) => $place->whereIn('branch_id', $branchIds)->when(in_array('central', $scope, true), fn ($central) => $central->orWhereNull('branch_id')))
             ->pluck('branch_id', 'id')->map(fn (mixed $branchId): string => $branchId === null ? 'central' : 'b'.$branchId)->all();
 
-        return ['zone' => (string) ($active->timezone ?: config('app.timezone')), 'wide' => $wide, 'places' => $places, 'chosen' => $chosen, 'scope' => array_values($scope), 'locations' => $locations];
+        return ['zone' => (string) ($active->timezone ?: config('app.timezone')), 'wide' => $wide, 'places' => $places, 'chosen' => $chosen, 'scope' => $scope, 'locations' => $locations];
     }
 
     /**
@@ -292,16 +292,18 @@ final class StockListService
     {
         abort_unless($actor->can(InventoryDirectoryService::ACTIVITY_EXPORT_PERMISSION), 403);
         $ledger = $this->movement($actor, $query);
+        /** @var list<array<string, mixed>> $rows */
+        $rows = $ledger['rows'];
 
-        return DB::transaction(function () use ($actor, $ledger): array {
+        return DB::transaction(function () use ($actor, $ledger, $rows): array {
             $branch = $this->branches->activeBranch($actor);
             $csv = ReportCsv::encode(
                 ['Date and time', 'Place', 'Transaction', 'Batch', 'Reference', 'Quantity', 'Balance', 'By'],
-                array_map(fn (array $row): array => [$row['date'], $row['place'], $row['what'], $row['batch'], $row['reference'], ltrim(str_replace('−', '-', $row['quantity']), '+'), $row['balance'], $row['by']], $ledger['rows']),
+                array_map(fn (array $row): array => [(string) $row['date'], (string) $row['place'], (string) $row['what'], (string) $row['batch'], (string) $row['reference'], ltrim(str_replace('−', '-', (string) $row['quantity']), '+'), (string) $row['balance'], (string) $row['by']], $rows),
                 [['Movement'], ['Medicine', $ledger['title']], ['Where', $ledger['sub']], ['Unit', $ledger['unit']]],
             );
             app(AuditRecorder::class)->record('inventory.movement.exported', null, [
-                'sku_code' => $ledger['code'], 'batch' => $ledger['batch'] !== null, 'place' => $ledger['branch'], 'row_count' => count($ledger['rows']),
+                'sku_code' => $ledger['code'], 'batch' => $ledger['batch'] !== null, 'place' => $ledger['branch'], 'row_count' => count($rows),
             ], $actor, $branch);
 
             return ['filename' => Str::slug($ledger['code'].' '.($ledger['batch'] ?? '').' '.$ledger['branch']).'-movement.csv', 'csv' => $csv];
