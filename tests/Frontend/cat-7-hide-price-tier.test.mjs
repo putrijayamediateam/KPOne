@@ -21,14 +21,18 @@ const hubs = read('resources/js/lib/inventory-hubs.ts');
 const catalogue = hubs;
 
 test('Prescribing Options and Suppliers are Catalogue hub tabs with no Price tier item', () => {
+    // Owner, 21 Dec 2026 (card A): Prescribing options is a Clinic settings tab.
+    assert.match(page, /<ClinicSettingsTabs current="options" \/>/);
     for (const [source, key] of [
         [page, 'options'],
         [suppliers, 'suppliers'],
     ]) {
-        assert.match(
-            source,
-            new RegExp(`<InventoryHubTabs hub="setup" current="${key}" />`),
-        );
+        if (key === 'suppliers') {
+            assert.match(
+                source,
+                new RegExp(`<InventoryHubTabs hub="setup" current="${key}" />`),
+            );
+        }
         assert.doesNotMatch(source, /<InventoryHubLinks/);
         assert.doesNotMatch(source, /Price tier/);
         assert.doesNotMatch(
@@ -39,7 +43,7 @@ test('Prescribing Options and Suppliers are Catalogue hub tabs with no Price tie
 
     assert.doesNotMatch(catalogue, /Price tier/);
     assert.match(
-        catalogue,
+        read('resources/js/components/settings/ClinicSettingsTabs.vue'),
         /href: '\/inventory-services-settings\/medicine-details'/,
     );
     // Owner, 19 Dec 2026: Supplier settings opens from a button on the Suppliers page, not a Setup pill.

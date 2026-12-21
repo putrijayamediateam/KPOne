@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { router, useForm } from '@inertiajs/vue3';
+import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { Ellipsis } from '@lucide/vue';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { toast } from 'vue-sonner';
@@ -11,10 +11,12 @@ import LocationPicker from '@/components/catalogue/LocationPicker.vue';
 import PanelPricesReadOnly from '@/components/catalogue/PanelPricesReadOnly.vue';
 import type { PanelPriceLine } from '@/components/catalogue/PanelPricesReadOnly.vue';
 import PanelPriceValue from '@/components/catalogue/PanelPriceValue.vue';
-import ProductServiceLinks from '@/components/catalogue/ProductServiceLinks.vue';
 import SupplierPicker from '@/components/catalogue/SupplierPicker.vue';
 import InputError from '@/components/InputError.vue';
+import BarcodeLabelDialog from '@/components/inventory/BarcodeLabelDialog.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
+import StockMovementDialog from '@/components/inventory/StockMovementDialog.vue';
+import type { MovementTarget } from '@/components/inventory/StockMovementDialog.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
@@ -115,6 +117,25 @@ const props = defineProps<{
     filters: { search: string; status: string };
     setup: SetupOptions;
 }>();
+
+// Owner, 21 Dec 2026 (card A): the Masterlist lives on the medicine's SKU card (Barcode label, Edit SKU), and Movement
+// opens the same pop-up as the Stock list, for this branch.
+const shared = usePage();
+const heldPermissions = computed<string[]>(
+    () =>
+        (shared.props.auth as { permissions?: string[] } | undefined)
+            ?.permissions ?? [],
+);
+const activeBranch = computed(
+    () =>
+        (
+            shared.props.branchContext as {
+                active?: { id: number; name: string } | null;
+            } | null
+        )?.active ?? null,
+);
+const movement = ref<MovementTarget | null>(null);
+const labelFor = ref<{ skuCode: string; name: string } | null>(null);
 
 const search = ref(props.filters.search);
 const status = ref(props.filters.status);
@@ -598,9 +619,6 @@ const toggleDescription = computed(() => {
 <template>
     <PageFrame width="wide">
         <PageHeader class="text-base" title="Product & service" hide-branch>
-            <template #actions>
-                <ProductServiceLinks />
-            </template>
         </PageHeader>
 
         <!-- Owner, 18 Dec 2026 (prototype parity): Product & service is the prototype's list on the left and the chosen
@@ -1026,14 +1044,40 @@ const toggleDescription = computed(() => {
                     aria-label="SKU and batches"
                     data-testid="medicine-skus"
                 >
-                    <div>
-                        <h2 class="text-base font-bold">
-                            SKU {{ selected.stock.skuCode }}
-                        </h2>
-                        <p class="text-xs text-muted-foreground">
-                            Batches with stock at this branch, earliest expiry
-                            first.
-                        </p>
+                    <div
+                        class="flex flex-wrap items-start justify-between gap-2"
+                    >
+                        <div>
+                            <h2 class="text-base font-bold">
+                                SKU {{ selected.stock.skuCode }}
+                            </h2>
+                            <p class="text-xs text-muted-foreground">
+                                Batches with stock at this branch, earliest
+                                expiry first.
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button
+                                type="button"
+                                class="inline-flex min-h-8 items-center rounded-full border border-primary/35 bg-card px-3 text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                data-testid="medicine-sku-label"
+                                @click="
+                                    labelFor = {
+                                        skuCode: selected.stock.skuCode,
+                                        name: selected.displayName,
+                                    }
+                                "
+                            >
+                                Barcode label
+                            </button>
+                            <Link
+                                v-if="setup.canManageInventory"
+                                :href="`/inventory/skus?q=${encodeURIComponent(selected.stock.skuCode)}`"
+                                class="inline-flex min-h-8 items-center rounded-full border border-primary/35 bg-card px-3 text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                data-testid="medicine-sku-edit"
+                                >Edit SKU</Link
+                            >
+                        </div>
                     </div>
                     <table class="w-full text-[13px]">
                         <thead>
@@ -1070,11 +1114,18 @@ const toggleDescription = computed(() => {
                                     {{ selected.stock.unit }}
                                 </td>
                                 <td class="py-2 text-right">
-                                    <a
-                                        :href="`/inventory/activity?search=${encodeURIComponent(selected.stock.skuCode)}&batch=${encodeURIComponent(batch.batch)}`"
-                                        class="inline-flex min-h-8 items-center rounded-full border border-primary/35 bg-card px-3 text-xs font-semibold text-primary hover:bg-primary/10"
-                                        >Movement</a
+                                    <button
+                                        type="button"
+                                        class="inline-flex min-h-8 items-center rounded-full border border-primary/35 bg-card px-3 text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                        @click="
+                                            movement = {
+                                                code: selected.stock.skuCode,
+                                                batch: batch.batch,
+                                            }
+                                        "
                                     >
+                                        Movement
+                                    </button>
                                 </td>
                             </tr>
                             <tr v-if="selected.stock.batches.length === 0">
@@ -1904,5 +1955,20 @@ const toggleDescription = computed(() => {
             "
             @confirm="confirmControlled"
         />
+        <StockMovementDialog
+            v-if="activeBranch"
+            :target="movement"
+            :branch="`b${activeBranch.id}`"
+            :places="[
+                { value: `b${activeBranch.id}`, label: activeBranch.name },
+            ]"
+            locked
+            :can-adjust="false"
+            :can-download="
+                heldPermissions.includes('inventory.activity.export.branch')
+            "
+            @close="movement = null"
+        />
+        <BarcodeLabelDialog :sku="labelFor" @close="labelFor = null" />
     </PageFrame>
 </template>

@@ -50,7 +50,8 @@ test('Classic Inventory home keeps its 13 task links in order', () => {
     );
     // UI parity (owner, 18 Dec 2026): Treatment usage and Recalls left the tab row (Stock adjustment and Holds & recalls reach them).
     // Owner, 19 Dec 2026: Readiness left the Setup pills (a button on Opening stock opens it).
-    assert.equal(shared.length, 13);
+    // Owner, 21 Dec 2026 (card A): the Masterlist left the tabs (it opens from a medicine's SKU card).
+    assert.equal(shared.length, 12);
     assert.match(classic, /<InventoryHubTabs hub="stock" current="list" \/>/);
     assert.doesNotMatch(classic, /<InventoryHubLinks/);
 });

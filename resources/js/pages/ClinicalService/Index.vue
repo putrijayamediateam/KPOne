@@ -8,7 +8,6 @@ import ConsultationTariffPanel from '@/components/catalogue/ConsultationTariffPa
 import PanelPricesReadOnly from '@/components/catalogue/PanelPricesReadOnly.vue';
 import type { PanelPriceLine } from '@/components/catalogue/PanelPricesReadOnly.vue';
 import PanelPriceValue from '@/components/catalogue/PanelPriceValue.vue';
-import ProductServiceLinks from '@/components/catalogue/ProductServiceLinks.vue';
 import InputError from '@/components/InputError.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Button } from '@/components/ui/button';
@@ -295,9 +294,6 @@ const toggleDescription = computed(() => {
 <template>
     <PageFrame width="wide">
         <PageHeader class="text-base" title="Product & service" hide-branch>
-            <template #actions>
-                <ProductServiceLinks />
-            </template>
         </PageHeader>
 
         <!-- Owner, 18 Dec 2026 (prototype parity): the prototype's list on the left and the chosen service on the right. -->

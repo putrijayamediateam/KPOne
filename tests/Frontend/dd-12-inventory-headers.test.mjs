@@ -37,7 +37,7 @@ test('the Inventory page opens with its header, then the Stock hub tabs', () => 
         '/inventory/supplier-invoices',
         '/inventory/supplier-returns',
         '/inventory/supplier-terms',
-        '/inventory/skus',
+        // Owner, 21 Dec 2026 (card A): /inventory/skus opens from a medicine's SKU card, not a tab.
         '/inventory/stock-health',
         '/inventory/hand-costs',
         '/inventory/stock-value',

@@ -20,17 +20,15 @@ test('Setup holds the supplier and opening-stock pages, Product & service the ca
         'setup',
         'suppliers',
         'terms',
-        // Owner, 19 Dec 2026 (card, recommended): the prototype's four Setup pages.
-        'setup-packages',
+        // Owner, 21 Dec 2026 (card A): Package lives only in Product & service.
         'opening',
     ]);
     assert.deepEqual(keysBetween('    product: {', '    reports: {'), [
         'product',
         'medicine',
         'service',
+        // Owner, 21 Dec 2026 (card A): Masterlist opens from a medicine's SKU card; Prescribing options is in Settings.
         'packages',
-        'skus',
-        'options',
     ]);
     assert.doesNotMatch(hubs, /\bcatalogue: \{/);
 });

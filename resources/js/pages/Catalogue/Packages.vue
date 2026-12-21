@@ -476,21 +476,7 @@ const confirmToggle = () => {
 
 <template>
     <PageFrame width="wide">
-        <PageHeader
-            class="text-base"
-            title="Product & service"
-            description="Packages: a set of services and medicines with one price, suggested to doctors."
-        >
-            <template #actions>
-                <Button
-                    v-if="canManage"
-                    data-testid="package-new"
-                    @click="openForm(null)"
-                    >+ New package</Button
-                >
-            </template>
-        </PageHeader>
-        <InventoryHubTabs hub="setup" current="packages" />
+        <PageHeader class="text-base" title="Product & service" hide-branch />
 
         <div
             class="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start"
@@ -499,12 +485,26 @@ const confirmToggle = () => {
                 class="min-w-0 overflow-hidden rounded-2xl bg-card shadow-card"
                 aria-label="Packages"
             >
-                <div class="flex flex-wrap items-baseline gap-2 px-4 pt-4 pb-2">
-                    <h2 class="text-[15px] font-semibold">Packages</h2>
-                    <span class="text-sm text-muted-foreground"
-                        >{{ activeCount }} active · Self-pay only · no extra
-                        discount</span
+                <!-- Owner, 21 Dec 2026 (card A): Package is the third tab beside Medicine and Service, inside the list. -->
+                <div class="grid gap-2 px-4 pt-4 pb-2">
+                    <InventoryHubTabs hub="setup" current="packages" />
+                    <div
+                        class="flex flex-wrap items-center justify-between gap-2"
                     >
+                        <span class="text-xs text-muted-foreground"
+                            >{{ activeCount }} active · Self-pay only · no extra
+                            discount</span
+                        >
+                        <button
+                            v-if="canManage"
+                            data-testid="package-new"
+                            type="button"
+                            class="inline-flex min-h-9 items-center gap-1 rounded-md px-1 text-[13px] font-semibold text-primary hover:text-primary/80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            @click="openForm(null)"
+                        >
+                            + New package
+                        </button>
+                    </div>
                 </div>
                 <EmptyState
                     v-if="packages.length === 0"
