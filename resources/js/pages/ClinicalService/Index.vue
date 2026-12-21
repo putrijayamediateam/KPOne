@@ -294,14 +294,9 @@ const toggleDescription = computed(() => {
 
 <template>
     <PageFrame width="wide">
-        <PageHeader
-            class="text-base"
-            title="Product & service"
-            description="Create and manage clinical services available for ordering on a Treatment Plan."
-        >
+        <PageHeader class="text-base" title="Product & service" hide-branch>
             <template #actions>
                 <ProductServiceLinks />
-                <CatalogueAddMenu current="service" @add="openCreate" />
             </template>
         </PageHeader>
         <InventoryHubTabs hub="setup" current="service" />
@@ -349,9 +344,12 @@ const toggleDescription = computed(() => {
                         {{ option.label }}
                     </button>
                 </div>
-                <p class="text-xs text-muted-foreground tabular-nums">
-                    {{ services.total }} of {{ counts.all }} services
-                </p>
+                <div class="flex items-center justify-between gap-2">
+                    <p class="text-xs text-muted-foreground tabular-nums">
+                        {{ services.total }} of {{ counts.all }} services
+                    </p>
+                    <CatalogueAddMenu current="service" @add="openCreate" />
+                </div>
 
                 <section
                     class="grid gap-3 lg:hidden"
