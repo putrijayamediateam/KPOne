@@ -457,6 +457,7 @@ const lineWord = (n: number) => (n === 1 ? '1 line' : `${n} lines`);
         <PageHeader
             class="text-base"
             title="Inventory"
+            hide-branch
             :description="requests.branchName"
         >
             <template #actions>

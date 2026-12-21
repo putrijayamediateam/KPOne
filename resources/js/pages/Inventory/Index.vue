@@ -407,17 +407,22 @@ const clearFilters = () => {
         </template>
         <!-- Menu 8 (owner, 15 Dec 2026): Setup, the steps to add a medicine to stock, on its own menu. -->
         <template v-else-if="onSetup">
-            <PageHeader title="Inventory" :description="inventory.branch">
+            <PageHeader
+                title="Inventory"
+                hide-branch
+                :description="inventory.branch"
+            >
             </PageHeader>
             <InventoryHubTabs hub="setup" current="add" />
         </template>
         <!-- Owner, 18 Dec 2026 (3:39pm): the Stock list as drawn in the prototype. -->
         <template v-else-if="board && stockList">
-            <PageHeader title="Inventory" />
+            <PageHeader title="Inventory" hide-branch />
             <StockListBoard
                 :list="stockList"
                 :can-take="operations.permissions.count === true"
                 :can-adjust="canAdjust"
+                :can-download="canDownload?.activity === true"
             >
                 <template #tabs>
                     <InventoryHubTabs hub="stock" current="list" own-branch />
@@ -425,7 +430,11 @@ const clearFilters = () => {
             </StockListBoard>
         </template>
         <template v-else>
-            <PageHeader title="Inventory" :description="inventory.branch">
+            <PageHeader
+                title="Inventory"
+                hide-branch
+                :description="inventory.branch"
+            >
                 <template v-if="canDownload?.stock" #actions>
                     <Button
                         type="button"

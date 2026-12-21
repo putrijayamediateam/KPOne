@@ -142,6 +142,7 @@ watch(
         <PageHeader
             class="text-base"
             title="Inventory"
+            hide-branch
             :description="holds.branchName"
         >
         </PageHeader>

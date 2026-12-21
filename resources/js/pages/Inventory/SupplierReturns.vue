@@ -520,6 +520,7 @@ watch(
         <PageHeader
             class="text-base"
             title="Inventory"
+            hide-branch
             :description="returns.branchName"
         >
         </PageHeader>

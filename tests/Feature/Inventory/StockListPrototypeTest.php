@@ -154,4 +154,40 @@ final class StockListPrototypeTest extends VisitTestCase
         $this->assertFalse($ca['canEdit']);
         $this->assertSame([], $ca['rows'][0]['editable']);
     }
+
+    public function test_movement_pop_up_lists_one_medicine_with_tiles_and_balance_after_each_line(): void
+    {
+        $ca = $this->staff('ca');
+        app(TreatmentUsageService::class)->record($ca, ['expected_branch_id' => $this->branch->id, 'retry_key' => (string) Str::uuid(),
+            'location_id' => $this->f['location']->id, 'batch_id' => $this->f['batch']->id, 'unit' => $this->f['sku']->stock_unit, 'quantity' => '9.000', 'kind' => 'usage', 'reason' => 'wound_care']);
+        // Stock in the Central store is outside a CA's branch and never counts here.
+        $this->balance($this->store, $this->batch(now($this->branch->timezone)->addYear()->toDateString()), '70.000');
+
+        $ledger = $this->actingAs($ca)->getJson(route('inventory.movement', ['code' => $this->f['sku']->sku_code, 'branch' => 'central']))->assertOk()->json();
+        $this->assertSame('b'.$this->branch->id, $ledger['branch']);
+        $this->assertSame('11', $ledger['tiles']['now']);
+        $this->assertSame('9', $ledger['tiles']['out']);
+        $usage = $ledger['rows'][0];
+        $this->assertSame(['Treatment Room Use', '−9', '11', $ca->name], [$usage['what'], $usage['quantity'], $usage['balance'], $usage['by']]);
+        $this->assertSame($this->branch->name, $usage['place']);
+
+        // One batch only, and an unknown medicine is not found.
+        $batch = $this->actingAs($ca)->getJson(route('inventory.movement', ['code' => $this->f['sku']->sku_code, 'batch' => $this->f['batch']->batch_number]))->assertOk()->json();
+        $this->assertSame($this->f['batch']->batch_number, $batch['batch']);
+        $this->actingAs($ca)->getJson(route('inventory.movement', ['code' => 'NOPE-404']))->assertNotFound();
+    }
+
+    public function test_movement_csv_needs_the_activity_download_permission_and_is_audited(): void
+    {
+        $query = ['code' => $this->f['sku']->sku_code];
+        $director = $this->staff('director');
+        $this->assertTrue($director->can('inventory.activity.export.branch'));
+        $this->actingAs($director)->get(route('inventory.movement.download', $query))->assertOk()->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
+        $this->assertDatabaseHas('audit_logs', ['event' => 'inventory.movement.exported', 'actor_user_id' => $director->id]);
+
+        $ca = $this->staff('ca');
+        if (! $ca->can('inventory.activity.export.branch')) {
+            $this->actingAs($ca)->get(route('inventory.movement.download', $query))->assertForbidden();
+        }
+    }
 }

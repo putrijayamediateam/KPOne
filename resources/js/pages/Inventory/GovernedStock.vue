@@ -628,6 +628,7 @@ const targetColumns =
         <PageHeader
             class="text-base"
             title="Inventory"
+            hide-branch
             :description="stock.branchName"
         >
             <template v-if="canDownload && stock.mode === 'count'" #actions>

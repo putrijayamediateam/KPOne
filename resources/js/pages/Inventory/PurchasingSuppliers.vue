@@ -133,7 +133,7 @@ const canManageSupplierSettings = computed(() =>
 <template>
     <Head title="Suppliers" />
     <main class="flex w-full flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
-        <PageHeader title="Inventory" />
+        <PageHeader title="Inventory" hide-branch />
         <InventoryHubTabs hub="purchasing" current="suppliers" />
 
         <!-- UI parity (owner, 20 Dec 2026): the prototype's "Suppliers" card (terms and lead time, Edit terms) and

@@ -13,7 +13,7 @@ const page = readFileSync(
 // Page 50 (owner pick C, 8 Dec 2026).
 // Menu 2 (15 Dec 2026): the Central store is a second-row tab of Transfer stock.
 test('Central store is a tab of Transfer stock in the Stock movement hub', () => {
-    assert.match(page, /<PageHeader title="Inventory">/); // Slice 2 (owner, 18 Dec 2026): the prototype's page title.
+    assert.match(page, /<PageHeader title="Inventory" hide-branch>/); // Slice 2 (owner, 18 Dec 2026): the prototype's page title.
     assert.match(
         page,
         // Owner, 19 Dec 2026 (card, option A): Requests from branches and Send to branches are two Central store pills.

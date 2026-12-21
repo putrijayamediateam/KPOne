@@ -224,6 +224,7 @@ const holds = (name: string) =>
         <PageHeader
             class="text-base"
             title="Inventory"
+            hide-branch
             :description="props.import.branchName"
         />
         <InventoryHubTabs hub="setup" current="opening" />
