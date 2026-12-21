@@ -135,7 +135,11 @@ const act = (row: Row, action: 'contacted' | 'no_show' | 'reopen') => {
             lock_version: row.lockVersion,
             expected_branch_id: branchId.value,
         },
-        { preserveScroll: true, onFinish: () => (busy.value = null) },
+        {
+            preserveScroll: true,
+            preserveState: true,
+            onFinish: () => (busy.value = null),
+        },
     );
 };
 const dueClass = (tone: Row['dueTone']) =>

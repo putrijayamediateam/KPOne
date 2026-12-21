@@ -155,7 +155,7 @@ class FollowUpService
             ->with(['patient', 'visit.reasonAssignments.reason', 'visit.patient', 'setBy:id,name', 'statusChangedBy:id,name'])
             ->orderByDesc('due_on')->limit(300)->get();
         $later = $this->laterVisits($followUps);
-        $rows = $followUps->map(function (VisitFollowUp $f) use ($actor, $branch, $today, $later): array {
+        $rows = array_values($followUps->map(function (VisitFollowUp $f) use ($actor, $branch, $today, $later): array {
             $next = $later[$f->id] ?? null;
             $tab = $next ? 'came' : ['open' => 'todo', 'contacted' => 'wait', 'no_show' => 'no'][$f->status];
             $diff = (int) $today->diffInDays($f->due_on->copy()->startOfDay(), false);
@@ -181,7 +181,7 @@ class FollowUpService
                 'cameVisit' => $next,
                 'canWhatsapp' => VisitWhatsAppEligibility::allows($actor, $f->visit, $branch),
             ];
-        })->sortBy('dueOn')->values()->all();
+        })->sortBy('dueOn')->all());
         $counts = ['todo' => 0, 'wait' => 0, 'came' => 0, 'no' => 0];
         foreach ($rows as $row) {
             $counts[$row['tab']]++;

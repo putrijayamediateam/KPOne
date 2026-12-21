@@ -34,7 +34,7 @@ class FollowUpController extends Controller
             default => 'Back in To contact.',
         }]);
 
-        return back();
+        return redirect()->route('follow-ups.index');
     }
 
     public function set(Request $request, Visit $visit, FollowUpService $followUps): RedirectResponse
@@ -44,6 +44,6 @@ class FollowUpController extends Controller
             ? "Follow-up set for {$result->due_on->format('j M')}. The front desk sees it on Follow-ups due."
             : 'No follow-up for this visit.']);
 
-        return back();
+        return redirect()->route('encounters.show', $visit);
     }
 }
