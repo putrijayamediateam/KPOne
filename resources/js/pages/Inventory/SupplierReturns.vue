@@ -1155,7 +1155,8 @@ watch(
                 <div class="flex flex-wrap items-end gap-2">
                     <label
                         class="grid min-w-0 basis-full gap-1 text-sm sm:flex-1 sm:basis-auto"
-                        >Delivery<select
+                        ><span>Delivery</span
+                        ><select
                             v-model="selectedDelivery"
                             class="min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-2 text-foreground"
                             data-testid="group-delivery"
@@ -1218,7 +1219,8 @@ watch(
                             ></label
                         >
                         <label class="grid gap-2 text-[13px] font-medium"
-                            >Quantity ({{ lot.stock_unit }})<input
+                            ><span>Quantity ({{ lot.stock_unit }})</span
+                            ><input
                                 v-model="drafts[lot.id].quantity"
                                 inputmode="decimal"
                                 :disabled="!drafts[lot.id].include"
@@ -1238,7 +1240,8 @@ watch(
                                 ]"
                         /></label>
                         <label class="grid gap-2 text-[13px] font-medium"
-                            >Reason<select
+                            ><span>Reason</span
+                            ><select
                                 v-model="drafts[lot.id].reason"
                                 :disabled="!drafts[lot.id].include"
                                 class="min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-2 text-foreground disabled:opacity-50"
@@ -1262,7 +1265,8 @@ watch(
                         />
                     </fieldset>
                     <label class="block text-sm"
-                        >Supplier return authorisation (optional)<input
+                        ><span>Supplier return authorisation (optional)</span
+                        ><input
                             v-model="groupForm.supplier_reference"
                             maxlength="100"
                             class="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3 text-foreground"
@@ -1411,7 +1415,8 @@ watch(
                     </div>
                     <template v-if="operation === 'request'">
                         <label class="block text-sm"
-                            >Quantity ({{ form.unit }})<input
+                            ><span>Quantity ({{ form.unit }})</span
+                            ><input
                                 v-model="form.quantity"
                                 inputmode="decimal"
                                 required
@@ -1419,7 +1424,8 @@ watch(
                         /></label>
                         <InputError :message="form.errors.quantity" />
                         <label class="block text-sm"
-                            >Reason<select
+                            ><span>Reason</span
+                            ><select
                                 v-model="form.reason"
                                 class="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-2 text-foreground"
                             >
@@ -1437,7 +1443,9 @@ watch(
                         >
                         <InputError :message="form.errors.reason" />
                         <label class="block text-sm"
-                            >Supplier return authorisation (optional)<input
+                            ><span
+                                >Supplier return authorisation (optional)</span
+                            ><input
                                 v-model="form.supplier_reference"
                                 maxlength="100"
                                 class="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3 text-foreground"
@@ -1446,7 +1454,8 @@ watch(
                     </template>
                     <template v-else-if="operation === 'rejected'">
                         <label class="block text-sm"
-                            >Why are you rejecting it?<select
+                            ><span>Why are you rejecting it?</span
+                            ><select
                                 v-model="form.reason_code"
                                 class="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-2 text-foreground"
                                 aria-describedby="reject-reason-hint"
@@ -1482,11 +1491,12 @@ watch(
                         "
                     >
                         <label class="block text-sm"
-                            >{{
+                            ><span>{{
                                 operation === 'dispatched'
                                     ? 'Return delivery note or courier reference'
                                     : 'Supplier credit-note reference'
-                            }}<input
+                            }}</span
+                            ><input
                                 v-model="form.reference"
                                 maxlength="200"
                                 required
@@ -1495,8 +1505,10 @@ watch(
                         <InputError :message="form.errors.reference" />
                         <template v-if="operation === 'credit_recorded'">
                             <label class="block text-sm"
-                                >Credit amount in RM (optional, reference
-                                only)<input
+                                ><span
+                                    >Credit amount in RM (optional, reference
+                                    only)</span
+                                ><input
                                     v-model="form.credit_amount_rm"
                                     inputmode="decimal"
                                     class="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3 text-foreground"

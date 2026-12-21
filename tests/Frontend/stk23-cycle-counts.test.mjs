@@ -14,7 +14,10 @@ test('the count page lists counts due by class and starts a count', () => {
     assert.match(page, /data-testid="counts-due"/);
     // UI parity (owner, 20 Dec 2026): "Counts due" is the prototype card by class; the item list below is renamed.
     assert.match(page, />Counts due</);
-    assert.match(page, /Items due, one by one \(\{\{ stock\.cycle\.total \}\}\)/);
+    assert.match(
+        page,
+        /Items due, one by one \(\{\{ stock\.cycle\.total \}\}\)/,
+    );
     // CL3: the narrower side column wraps the same sentence differently.
     assert.match(page, /controlled\s+medicines\s+are\s+always\s+A\./);
     assert.match(page, /'\/inventory\/counts\/cycle'/);

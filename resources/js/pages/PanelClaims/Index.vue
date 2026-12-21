@@ -1145,21 +1145,21 @@ const visitTypeLabel = (value: string) =>
             >
                 <template v-if="invoiceMode">
                     <label class="text-xs font-medium text-muted-foreground">
-                        Invoice number
+                        <span>Invoice number</span>
                         <input
                             v-model="draft.invoiceNo"
                             class="mt-1 block h-9 w-32 rounded-md border bg-background px-2 text-sm"
                         />
                     </label>
                     <label class="text-xs font-medium text-muted-foreground">
-                        Name
+                        <span>Name</span>
                         <input
                             v-model="draft.name"
                             class="mt-1 block h-9 w-40 rounded-md border bg-background px-2 text-sm"
                         />
                     </label>
                     <label class="text-xs font-medium text-muted-foreground">
-                        Doctor
+                        <span>Doctor</span>
                         <input
                             v-model="draft.doctor"
                             class="mt-1 block h-9 w-36 rounded-md border bg-background px-2 text-sm"
@@ -1218,7 +1218,7 @@ const visitTypeLabel = (value: string) =>
                         <label
                             class="text-xs font-medium text-muted-foreground"
                         >
-                            Diagnosis
+                            <span>Diagnosis</span>
                             <input
                                 v-model="draft.diagnosis"
                                 class="mt-1 block h-9 w-40 rounded-md border bg-background px-2 text-sm"
@@ -1227,7 +1227,7 @@ const visitTypeLabel = (value: string) =>
                         <label
                             class="text-xs font-medium text-muted-foreground"
                         >
-                            Treatment
+                            <span>Treatment</span>
                             <input
                                 v-model="draft.treatment"
                                 class="mt-1 block h-9 w-40 rounded-md border bg-background px-2 text-sm"
@@ -1256,7 +1256,7 @@ const visitTypeLabel = (value: string) =>
                         </span>
                     </label>
                     <label class="text-xs font-medium text-muted-foreground">
-                        Claim number
+                        <span>Claim number</span>
                         <input
                             v-model="draft.claimNo"
                             inputmode="numeric"
@@ -1264,7 +1264,7 @@ const visitTypeLabel = (value: string) =>
                         />
                     </label>
                     <label class="text-xs font-medium text-muted-foreground">
-                        Name
+                        <span>Name</span>
                         <input
                             v-model="draft.name"
                             class="mt-1 block h-9 w-40 rounded-md border bg-background px-2 text-sm"
@@ -1330,7 +1330,7 @@ const visitTypeLabel = (value: string) =>
                         <label
                             class="text-xs font-medium text-muted-foreground"
                         >
-                            Submitted date
+                            <span>Submitted date</span>
                             <DateField
                                 v-model="bulk.submittedDate"
                                 :min="minSubmittedDate || undefined"
@@ -1341,7 +1341,7 @@ const visitTypeLabel = (value: string) =>
                         <label
                             class="min-w-0 flex-[1_1_16rem] text-xs font-medium text-muted-foreground"
                         >
-                            Remarks (optional)
+                            <span>Remarks (optional)</span>
                             <input
                                 v-model="bulk.remarks"
                                 maxlength="500"

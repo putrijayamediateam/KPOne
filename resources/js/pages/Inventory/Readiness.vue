@@ -678,7 +678,7 @@ watch(
                         <label
                             :for="`barcode-${sku.public_id}`"
                             class="min-w-0 flex-1 basis-56 text-sm"
-                            >Barcode for {{ sku.sku_code }}
+                            ><span>Barcode for {{ sku.sku_code }}</span>
                             <Input
                                 :id="`barcode-${sku.public_id}`"
                                 :model-value="

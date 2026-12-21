@@ -206,11 +206,11 @@ const dayLabel = (value: string) =>
                 />
             </label>
             <label class="grid min-w-0 gap-1 text-[13px] font-medium">
-                Visit date from
+                <span>Visit date from</span>
                 <DateField v-model="form.from" />
             </label>
             <label class="grid min-w-0 gap-1 text-[13px] font-medium">
-                Visit date to
+                <span>Visit date to</span>
                 <DateField v-model="form.to" />
             </label>
             <div class="flex flex-wrap items-end gap-2 md:col-span-4">
@@ -237,15 +237,15 @@ const dayLabel = (value: string) =>
                 class="grid grid-cols-1 gap-3 border-t border-border/60 pt-3 sm:grid-cols-2 md:col-span-4 lg:grid-cols-5"
             >
                 <label class="grid min-w-0 gap-1 text-[13px] font-medium">
-                    Time from
+                    <span>Time from</span>
                     <Input v-model="form.timeFrom" type="time" />
                 </label>
                 <label class="grid min-w-0 gap-1 text-[13px] font-medium">
-                    Time to
+                    <span>Time to</span>
                     <Input v-model="form.timeTo" type="time" />
                 </label>
                 <label class="grid min-w-0 gap-1 text-[13px] font-medium">
-                    Doctor
+                    <span>Doctor</span>
                     <Input v-model="form.doctor" maxlength="100" />
                 </label>
                 <label class="grid min-w-0 gap-1 text-[13px] font-medium">
@@ -262,7 +262,7 @@ const dayLabel = (value: string) =>
                     v-if="can.clinicalFilters"
                     class="grid min-w-0 gap-1 text-[13px] font-medium"
                 >
-                    Treatment
+                    <span>Treatment</span>
                     <Input v-model="form.treatment" maxlength="100" />
                 </label>
                 <div class="flex items-end sm:col-span-2 lg:col-span-5">

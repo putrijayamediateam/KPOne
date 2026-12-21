@@ -1291,7 +1291,7 @@ const toggleDescription = computed(() => {
                         />
                         <div class="grid gap-3 md:grid-cols-2">
                             <label class="grid gap-1 text-xs">
-                                Catalogue code
+                                <span>Catalogue code</span>
                                 <Input
                                     v-model="form.code"
                                     autocomplete="off"
@@ -1300,7 +1300,7 @@ const toggleDescription = computed(() => {
                                 <InputError :message="form.errors.code" />
                             </label>
                             <label class="grid gap-1 text-xs">
-                                Display name
+                                <span>Display name</span>
                                 <Input
                                     v-model="form.display_name"
                                     autocomplete="off"
@@ -1311,7 +1311,7 @@ const toggleDescription = computed(() => {
                                 />
                             </label>
                             <label class="grid gap-1 text-xs">
-                                Generic name
+                                <span>Generic name</span>
                                 <Input
                                     v-model="form.generic_name"
                                     autocomplete="off"
@@ -1334,7 +1334,7 @@ const toggleDescription = computed(() => {
                                 :error="form.errors.group_name"
                             />
                             <label class="grid gap-1 text-xs">
-                                Strength
+                                <span>Strength</span>
                                 <Input
                                     v-model="form.strength_text"
                                     autocomplete="off"
@@ -1369,7 +1369,7 @@ const toggleDescription = computed(() => {
                                 :error="form.errors.manufacturer"
                             />
                             <label class="grid gap-1 text-xs">
-                                MAL number
+                                <span>MAL number</span>
                                 <Input
                                     v-model="form.mal_number"
                                     autocomplete="off"
@@ -1390,7 +1390,8 @@ const toggleDescription = computed(() => {
                         />
                         <div class="grid gap-3 md:grid-cols-2">
                             <label class="grid gap-1 text-xs"
-                                >Default dose amount<Input
+                                ><span>Default dose amount</span
+                                ><Input
                                     v-model="form.default_dosage_amount"
                                     type="number"
                                     min="0"
@@ -1437,7 +1438,8 @@ const toggleDescription = computed(() => {
                                 :error="form.errors.default_indication"
                             />
                             <label class="grid gap-1 text-xs"
-                                >Usual quantity<Input
+                                ><span>Usual quantity</span
+                                ><Input
                                     v-model="form.usual_quantity"
                                     type="number"
                                     step="any"
@@ -1482,20 +1484,23 @@ const toggleDescription = computed(() => {
                             class="grid gap-3 md:grid-cols-2"
                         >
                             <label class="grid gap-1 text-xs"
-                                >SKU code<Input
+                                ><span>SKU code</span
+                                ><Input
                                     v-model="form.sku.sku_code"
                                     placeholder="Defaults to catalogue code"
                                     maxlength="64" /><InputError
                                     :message="form.errors['sku.sku_code']"
                             /></label>
                             <label class="grid gap-1 text-xs"
-                                >Barcode<Input
+                                ><span>Barcode</span
+                                ><Input
                                     v-model="form.sku.barcode"
                                     maxlength="100" /><InputError
                                     :message="form.errors['sku.barcode']"
                             /></label>
                             <label class="grid gap-1 text-xs"
-                                >Pack size<Input
+                                ><span>Pack size</span
+                                ><Input
                                     v-model="form.sku.pack_size"
                                     type="number"
                                     min="0.001"
@@ -1521,7 +1526,8 @@ const toggleDescription = computed(() => {
                                 :error="form.errors['sku.dispensing_unit']"
                             />
                             <label class="grid gap-1 text-xs"
-                                >Unit conversion<Input
+                                ><span>Unit conversion</span
+                                ><Input
                                     v-model="form.sku.unit_conversion"
                                     type="number"
                                     min="0.001"
@@ -1694,7 +1700,8 @@ const toggleDescription = computed(() => {
                                 />
                             </div>
                             <label class="grid gap-1 text-xs"
-                                >Quantity<Input
+                                ><span>Quantity</span
+                                ><Input
                                     v-model="stock.quantity"
                                     type="number"
                                     min="0"
@@ -1706,7 +1713,8 @@ const toggleDescription = computed(() => {
                                     "
                             /></label>
                             <label class="grid gap-1 text-xs"
-                                >Purchase unit cost (RM)<Input
+                                ><span>Purchase unit cost (RM)</span
+                                ><Input
                                     v-model="stock.unit_cost_rm"
                                     type="number"
                                     min="0"
@@ -1746,7 +1754,8 @@ const toggleDescription = computed(() => {
                             class="grid gap-3 md:grid-cols-2"
                         >
                             <label class="grid gap-1 text-xs"
-                                >Batch number<Input
+                                ><span>Batch number</span
+                                ><Input
                                     v-model="form.batch.batch_number"
                                     maxlength="100" /><InputError
                                     :message="
@@ -1754,7 +1763,8 @@ const toggleDescription = computed(() => {
                                     "
                             /></label>
                             <label class="grid gap-1 text-xs"
-                                >Expiry date<DateField
+                                ><span>Expiry date</span
+                                ><DateField
                                     v-model="
                                         form.batch.expiry_date
                                     " /><InputError

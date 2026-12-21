@@ -433,7 +433,8 @@ const inputClass =
                                         >
                                             <label
                                                 class="flex min-w-0 flex-col gap-1 text-xs whitespace-nowrap text-muted-foreground sm:flex-row sm:items-center sm:gap-2"
-                                                >Opens<input
+                                                ><span>Opens</span
+                                                ><input
                                                     v-model="
                                                         form.content
                                                             .opening_hours[day]
@@ -452,7 +453,8 @@ const inputClass =
                                                     ]" /></label
                                             ><label
                                                 class="flex min-w-0 flex-col gap-1 text-xs whitespace-nowrap text-muted-foreground sm:flex-row sm:items-center sm:gap-2"
-                                                >Closes<input
+                                                ><span>Closes</span
+                                                ><input
                                                     v-model="
                                                         form.content
                                                             .opening_hours[day]
@@ -630,7 +632,8 @@ const inputClass =
                                 <label
                                     v-if="part.value === 'photo'"
                                     class="block text-sm"
-                                    >Main photo (optional)<select
+                                    ><span>Main photo (optional)</span
+                                    ><select
                                         v-model="form.hero_asset_public_id"
                                         :class="inputClass"
                                     >

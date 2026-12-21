@@ -423,9 +423,13 @@ const stepServerError = computed(() =>
                 </label>
             </fieldset>
             <label class="grid gap-1.5 text-[13px] font-medium" for="claim-note"
-                >Note{{
-                    opening.reason === 'other' ? ' (required)' : ' (optional)'
-                }}
+                ><span
+                    >Note{{
+                        opening.reason === 'other'
+                            ? ' (required)'
+                            : ' (optional)'
+                    }}</span
+                >
                 <Input
                     id="claim-note"
                     v-model="opening.note"
@@ -462,7 +466,7 @@ const stepServerError = computed(() =>
                         class="grid grid-cols-2 gap-2"
                     >
                         <label class="grid gap-1 text-[12.5px]"
-                            >Quantity ({{ line.stockUnit }})
+                            ><span>Quantity ({{ line.stockUnit }})</span>
                             <Input
                                 v-model="opening.lines[line.lineId].quantity"
                                 inputmode="decimal"
@@ -471,7 +475,7 @@ const stepServerError = computed(() =>
                         <label
                             v-if="showAmounts"
                             class="grid gap-1 text-[12.5px]"
-                            >Amount (RM)
+                            ><span>Amount (RM)</span>
                             <Input
                                 v-model="opening.lines[line.lineId].amount"
                                 inputmode="decimal"
@@ -483,7 +487,7 @@ const stepServerError = computed(() =>
             <label
                 class="grid gap-1.5 text-[13px] font-medium"
                 for="claim-amount"
-                >Amount claimed (RM, required)
+                ><span>Amount claimed (RM, required)</span>
                 <Input
                     id="claim-amount"
                     v-model="opening.claimed"
@@ -540,7 +544,7 @@ const stepServerError = computed(() =>
                 <label
                     class="grid gap-1.5 text-[13px] font-medium"
                     for="claim-cn-ref"
-                    >Credit note number (required)
+                    ><span>Credit note number (required)</span>
                     <Input
                         id="claim-cn-ref"
                         v-model="stepping.reference"
@@ -551,7 +555,7 @@ const stepServerError = computed(() =>
                 <label
                     class="grid gap-1.5 text-[13px] font-medium"
                     for="claim-cn-amount"
-                    >Credit note amount (RM, required)
+                    ><span>Credit note amount (RM, required)</span>
                     <Input
                         id="claim-cn-amount"
                         v-model="stepping.amount"

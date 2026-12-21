@@ -234,7 +234,10 @@ test('the Ready dialog offers a Panel note only to a Panel visit the CA may edit
         dialog,
         /call_hold_id: props\.row\.callHold\?\.id, \.\.\.note, \}/,
     );
-    assert.match(dialog, /<label v-if="canNote"[^>]*>Panel note \(optional\)/);
+    assert.match(
+        dialog,
+        /<label v-if="canNote"[^>]*><span>Panel note \(optional\)<\/span>/,
+    );
 });
 
 test('Register visit offers the not-ready tick box only for a consultation the CA may flag, and sends it with the form', () => {

@@ -420,7 +420,7 @@ const saveProblem = () => {
                     @submit.prevent="saveAllergy"
                 >
                     <label class="text-sm sm:col-span-2">
-                        Allergen
+                        <span>Allergen</span>
                         <input
                             v-model="allergyForm.allergen_text"
                             maxlength="500"
@@ -449,7 +449,7 @@ const saveProblem = () => {
                         />
                     </label>
                     <label class="text-sm sm:col-span-2">
-                        Reaction
+                        <span>Reaction</span>
                         <textarea
                             v-model="allergyForm.reaction_text"
                             maxlength="1000"
@@ -712,7 +712,7 @@ const saveProblem = () => {
                     @submit.prevent="saveProblem"
                 >
                     <label class="text-sm sm:col-span-2">
-                        Condition
+                        <span>Condition</span>
                         <input
                             v-model="problemForm.condition_text"
                             maxlength="500"
@@ -721,7 +721,7 @@ const saveProblem = () => {
                         />
                     </label>
                     <label class="text-sm">
-                        Condition code
+                        <span>Condition code</span>
                         <input
                             v-model="problemForm.condition_code"
                             maxlength="50"
@@ -729,7 +729,7 @@ const saveProblem = () => {
                         />
                     </label>
                     <label class="text-sm">
-                        Code system
+                        <span>Code system</span>
                         <input
                             v-model="problemForm.code_system"
                             maxlength="50"
@@ -737,7 +737,7 @@ const saveProblem = () => {
                         />
                     </label>
                     <label class="text-sm">
-                        Onset date
+                        <span>Onset date</span>
                         <DateField v-model="problemForm.onset_date" />
                     </label>
                     <p

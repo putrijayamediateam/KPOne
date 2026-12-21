@@ -333,7 +333,7 @@ const record = () => {
                     />
                 </div>
                 <label class="grid min-w-0 gap-1 text-[13px] font-medium">
-                    Amount received (RM)
+                    <span>Amount received (RM)</span>
                     <Input
                         v-model="form.amount"
                         inputmode="decimal"
@@ -343,7 +343,7 @@ const record = () => {
                     />
                 </label>
                 <label class="grid min-w-0 gap-1 text-[13px] font-medium">
-                    Date received
+                    <span>Date received</span>
                     <DateField
                         v-model="form.receivedDate"
                         :max="branch.today"
@@ -351,7 +351,7 @@ const record = () => {
                     />
                 </label>
                 <label class="grid min-w-0 gap-1 text-[13px] font-medium">
-                    Payment reference (optional)
+                    <span>Payment reference (optional)</span>
                     <Input
                         v-model="form.reference"
                         maxlength="100"
@@ -471,7 +471,7 @@ const record = () => {
                                 class="grid gap-1 text-xs font-medium text-muted-foreground"
                                 data-testid="split-card-payment-label"
                             >
-                                This payment (RM)
+                                <span>This payment (RM)</span>
                                 <input
                                     v-model="parts[claim.publicId]"
                                     inputmode="decimal"

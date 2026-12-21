@@ -1893,11 +1893,12 @@ const targetColumns =
                             )
                         "
                         class="block"
-                        >{{
+                        ><span>{{
                             operation === 'writeoff'
                                 ? 'Write-off quantity'
                                 : 'Physical quantity counted'
-                        }}<input
+                        }}</span
+                        ><input
                             v-model="form.quantity"
                             inputmode="decimal"
                             maxlength="16"
@@ -1905,7 +1906,8 @@ const targetColumns =
                     /></label>
                     <template v-if="operation === 'writeoff'"
                         ><label class="block"
-                            >Controlled reason<select
+                            ><span>Controlled reason</span
+                            ><select
                                 v-model="form.reason"
                                 class="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3"
                             >
@@ -1923,7 +1925,8 @@ const targetColumns =
                                 </option>
                             </select></label
                         ><label class="block"
-                            >Disposal document or log reference<input
+                            ><span>Disposal document or log reference</span
+                            ><input
                                 v-model="form.disposal_reference"
                                 maxlength="200"
                                 class="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3"

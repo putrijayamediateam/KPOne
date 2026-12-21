@@ -2693,7 +2693,8 @@ const exceptionStatusLabels: Record<string, string> = {
                                 data-field="quantity"
                             />
                             <label class="lg:col-span-3"
-                                >Dosage<input
+                                ><span>Dosage</span
+                                ><input
                                     v-model="forms[item.publicId].dosage"
                                     :class="inputClass"
                                     maxlength="500"
@@ -2705,7 +2706,8 @@ const exceptionStatusLabels: Record<string, string> = {
                                 ></label
                             >
                             <label class="lg:col-span-2"
-                                >Frequency<input
+                                ><span>Frequency</span
+                                ><input
                                     v-model="forms[item.publicId].frequency"
                                     :class="inputClass"
                                     maxlength="500"
@@ -2719,7 +2721,8 @@ const exceptionStatusLabels: Record<string, string> = {
                                 ></label
                             >
                             <label
-                                >Duration<input
+                                ><span>Duration</span
+                                ><input
                                     v-model="forms[item.publicId].duration"
                                     :class="inputClass"
                                     maxlength="500"
@@ -2731,7 +2734,8 @@ const exceptionStatusLabels: Record<string, string> = {
                                 ></label
                             >
                             <label
-                                >Route<input
+                                ><span>Route</span
+                                ><input
                                     v-model="forms[item.publicId].route"
                                     :class="inputClass"
                                     maxlength="500"
@@ -2742,7 +2746,8 @@ const exceptionStatusLabels: Record<string, string> = {
                                 ></label
                             >
                             <label class="sm:col-span-2"
-                                >Instruction<input
+                                ><span>Instruction</span
+                                ><input
                                     v-model="forms[item.publicId].instruction"
                                     :class="inputClass"
                                     maxlength="2000"
@@ -2756,7 +2761,8 @@ const exceptionStatusLabels: Record<string, string> = {
                                 ></label
                             >
                             <label class="sm:col-span-2"
-                                >Precaution<input
+                                ><span>Precaution</span
+                                ><input
                                     v-model="forms[item.publicId].precaution"
                                     :class="inputClass"
                                     maxlength="2000"
@@ -2770,7 +2776,8 @@ const exceptionStatusLabels: Record<string, string> = {
                                 ></label
                             >
                             <label class="sm:col-span-full"
-                                >Batch<select
+                                ><span>Batch</span
+                                ><select
                                     v-model.number="
                                         forms[item.publicId].availabilityIndex
                                     "
@@ -2847,7 +2854,10 @@ const exceptionStatusLabels: Record<string, string> = {
                                 }}
                             </p>
                             <label class="grid gap-2 sm:col-span-2"
-                                >FEFO exception reason (later batch only)<select
+                                ><span
+                                    >FEFO exception reason (later batch
+                                    only)</span
+                                ><select
                                     v-model="forms[item.publicId].fefoReason"
                                     :class="inputClass"
                                 >
@@ -3243,7 +3253,8 @@ const exceptionStatusLabels: Record<string, string> = {
                             data-field="add-quantity"
                         />
                         <label class="lg:col-span-3"
-                            >Dosage<input
+                            ><span>Dosage</span
+                            ><input
                                 v-model="addForm.dosage"
                                 :class="inputClass"
                                 maxlength="500"
@@ -3255,7 +3266,8 @@ const exceptionStatusLabels: Record<string, string> = {
                             ></label
                         >
                         <label class="lg:col-span-2"
-                            >Frequency<input
+                            ><span>Frequency</span
+                            ><input
                                 v-model="addForm.frequency"
                                 :class="inputClass"
                                 maxlength="500"
@@ -3267,7 +3279,8 @@ const exceptionStatusLabels: Record<string, string> = {
                             ></label
                         >
                         <label
-                            >Duration<input
+                            ><span>Duration</span
+                            ><input
                                 v-model="addForm.duration"
                                 :class="inputClass"
                                 maxlength="500"
@@ -3278,7 +3291,8 @@ const exceptionStatusLabels: Record<string, string> = {
                             ></label
                         >
                         <label
-                            >Route<input
+                            ><span>Route</span
+                            ><input
                                 v-model="addForm.route"
                                 :class="inputClass"
                                 maxlength="500"
@@ -3288,7 +3302,8 @@ const exceptionStatusLabels: Record<string, string> = {
                             ></label
                         >
                         <label class="sm:col-span-2"
-                            >Instruction<input
+                            ><span>Instruction</span
+                            ><input
                                 v-model="addForm.instruction"
                                 :class="inputClass"
                                 maxlength="2000"
@@ -3299,7 +3314,8 @@ const exceptionStatusLabels: Record<string, string> = {
                             ></label
                         >
                         <label class="sm:col-span-2"
-                            >Precaution<input
+                            ><span>Precaution</span
+                            ><input
                                 v-model="addForm.precaution"
                                 :class="inputClass"
                                 maxlength="2000"
@@ -3310,7 +3326,8 @@ const exceptionStatusLabels: Record<string, string> = {
                             ></label
                         >
                         <label class="sm:col-span-full"
-                            >Batch<select
+                            ><span>Batch</span
+                            ><select
                                 v-model.number="addForm.availabilityIndex"
                                 :class="[
                                     inputClass,
@@ -3381,7 +3398,9 @@ const exceptionStatusLabels: Record<string, string> = {
                             }}
                         </p>
                         <label class="grid gap-2 sm:col-span-full"
-                            >FEFO exception reason (later batch only)<select
+                            ><span
+                                >FEFO exception reason (later batch only)</span
+                            ><select
                                 v-model="addForm.fefoReason"
                                 :class="inputClass"
                             >
@@ -3530,7 +3549,8 @@ const exceptionStatusLabels: Record<string, string> = {
                                 class="grid gap-3 text-[13px] sm:grid-cols-2 lg:grid-cols-4 [&_input]:font-normal [&_label:not(:has(input[type=checkbox],input[type=radio]))]:font-semibold [&_select]:font-normal [&_textarea]:font-normal"
                             >
                                 <label
-                                    >Performed ({{ line.unit }})<input
+                                    ><span>Performed ({{ line.unit }})</span
+                                    ><input
                                         v-model="
                                             serviceForms[line.publicId].quantity
                                         "
@@ -3564,7 +3584,8 @@ const exceptionStatusLabels: Record<string, string> = {
                                     ></label
                                 >
                                 <label class="sm:col-span-2 lg:col-span-3"
-                                    >Instruction<input
+                                    ><span>Instruction</span
+                                    ><input
                                         v-model="
                                             serviceForms[line.publicId]
                                                 .instruction
@@ -3715,7 +3736,9 @@ const exceptionStatusLabels: Record<string, string> = {
                                 {{ chosenService.name }}
                             </p>
                             <label
-                                >Performed ({{ chosenService.unit }})<input
+                                ><span
+                                    >Performed ({{ chosenService.unit }})</span
+                                ><input
                                     v-model="serviceAdd.quantity"
                                     :class="inputClass"
                                     inputmode="decimal"
@@ -3731,7 +3754,8 @@ const exceptionStatusLabels: Record<string, string> = {
                                 ></label
                             >
                             <label class="sm:col-span-2 lg:col-span-3"
-                                >Instruction<input
+                                ><span>Instruction</span
+                                ><input
                                     v-model="serviceAdd.instruction"
                                     :class="inputClass"
                                     maxlength="2000"

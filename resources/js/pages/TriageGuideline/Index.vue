@@ -1118,7 +1118,7 @@ const cardClass =
                                         v-for="c in CARD_COLUMNS"
                                         :key="c.label"
                                         class="grid gap-1 text-xs text-muted-foreground"
-                                        >{{ c.label }}
+                                        ><span>{{ c.label }}</span>
                                         <input
                                             v-model="
                                                 entry.limits[

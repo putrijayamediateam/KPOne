@@ -20,7 +20,7 @@ test('each address field sits inside a visible label and keeps its accessible na
         ['country', 'Country'],
     ]) {
         const block = new RegExp(
-            `<label\\s+class="grid min-w-0 gap-1 text-\\[13px\\] font-medium(?: sm:col-span-2)?"\\s*>\\s*${label}\\s*<Input\\s+v-model="form\\.${field}"[^>]*aria-label="${label}"`,
+            `<label\\s+class="grid min-w-0 gap-1 text-\\[13px\\] font-medium(?: sm:col-span-2)?"\\s*>\\s*<span>${label}</span>\\s*<Input\\s+v-model="form\\.${field}"[^>]*aria-label="${label}"`,
         );
         assert.match(form, block, `${label} has a visible label`);
         assert.match(form, new RegExp(`form\\.errors\\.${field}`));
@@ -35,7 +35,7 @@ test('Frequency, Time and Day each sit inside a visible label (native controls k
         assert.match(
             form,
             new RegExp(
-                `<label\\s+class="grid min-w-0 content-start gap-1 text-\\[13px\\] font-medium"\\s*>\\s*${label}\\s*<(select|Input)\\b[\\s\\S]*?aria-label="${label}"`,
+                `<label\\s+class="grid min-w-0 content-start gap-1 text-\\[13px\\] font-medium"\\s*>\\s*<span>${label}</span>\\s*<(select|Input)\\b[\\s\\S]*?aria-label="${label}"`,
             ),
             `${label} has a visible label`,
         );

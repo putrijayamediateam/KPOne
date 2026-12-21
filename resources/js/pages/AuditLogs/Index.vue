@@ -174,15 +174,15 @@ const formatTime = (value: string) =>
             >
                 <label
                     class="grid min-w-0 gap-1.5 text-[13px] font-medium text-muted-foreground max-sm:w-full"
-                    >From<DateField v-model="form.from"
+                    ><span>From</span><DateField v-model="form.from"
                 /></label>
                 <label
                     class="grid min-w-0 gap-1.5 text-[13px] font-medium text-muted-foreground max-sm:w-full"
-                    >To<DateField v-model="form.to"
+                    ><span>To</span><DateField v-model="form.to"
                 /></label>
                 <label
                     class="grid min-w-0 flex-[1_1_200px] gap-1.5 text-[13px] font-medium text-muted-foreground max-sm:w-full"
-                    >Event starts with
+                    ><span>Event starts with</span>
                     <Input
                         v-model="form.event"
                         placeholder="billing."
@@ -191,7 +191,7 @@ const formatTime = (value: string) =>
                 /></label>
                 <label
                     class="grid min-w-0 gap-1.5 text-[13px] font-medium text-muted-foreground max-sm:w-full sm:w-28"
-                    >Actor #
+                    ><span>Actor #</span>
                     <Input
                         v-model="form.actor"
                         inputmode="numeric"

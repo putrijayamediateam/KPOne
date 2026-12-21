@@ -40,7 +40,9 @@ test('each identifier box on Patient create is a shrinkable one-column grid on p
         create,
         // Page review (4 Dec 2026): the IC row sits inside Identity, so it has no box of its own.
         // Redesign round 2 B (owner OK 9 Dec 2026): a compact ID-type, country and number row fits the half-width column.
-        /class="grid grid-cols-1 gap-3 sm:grid-cols-\[auto_7\.25rem_minmax\(0,1fr\)\]"/,
+        // Input fields restyle (21 Dec 2026, waiting for the owner's OK): the ID type takes its own row so the
+        // country and number labels fit on one line on the field's edge.
+        /class="grid grid-cols-1 gap-3 sm:grid-cols-\[10\.5rem_minmax\(0,1fr\)\]"/,
     );
     assert.match(
         create,

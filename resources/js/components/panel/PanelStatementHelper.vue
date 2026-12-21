@@ -318,7 +318,10 @@ const useTicked = () =>
                     class="grid min-w-0 flex-1 gap-1 text-xs"
                     for="statement-file"
                 >
-                    Statement file (CSV, up to 1 MB, {{ maxRows }} rows)
+                    <span
+                        >Statement file (CSV, up to 1 MB,
+                        {{ maxRows }} rows)</span
+                    >
                     <input
                         id="statement-file"
                         ref="fileInput"
@@ -363,7 +366,7 @@ const useTicked = () =>
                         class="grid min-w-0 gap-1 text-xs"
                         :for="`statement-col-${column.key}`"
                     >
-                        {{ column.label }}
+                        <span>{{ column.label }}</span>
                         <select
                             :id="`statement-col-${column.key}`"
                             :value="

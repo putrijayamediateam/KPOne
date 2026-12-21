@@ -318,9 +318,11 @@ const withdraw = () =>
                 @submit.prevent="submitCheck"
             >
                 <label v-if="!block.waiting.stop" class="grid max-w-sm gap-1"
-                    >How many {{ unit }} are in one pack? Count them yourself
-                    and type the number. Count the physical pack; do not copy
-                    the legacy pack fields.
+                    ><span
+                        >How many {{ unit }} are in one pack? Count them
+                        yourself and type the number. Count the physical pack;
+                        do not copy the legacy pack fields.</span
+                    >
                     <Input
                         v-model="check.checked_base_per_pack"
                         class="h-11 lg:h-9"
@@ -375,7 +377,7 @@ const withdraw = () =>
             @submit.prevent="propose"
         >
             <label class="grid min-w-0 gap-2 text-[13px] font-medium"
-                >Pack unit
+                ><span>Pack unit</span>
                 <Input
                     v-model="proposal.pack_unit"
                     class="h-11 lg:h-9"
@@ -385,7 +387,7 @@ const withdraw = () =>
                 <InputError :message="proposal.errors.pack_unit" />
             </label>
             <label class="grid min-w-0 gap-2 text-[13px] font-medium"
-                >How many {{ unit }} in one {{ packWord }}?
+                ><span>How many {{ unit }} in one {{ packWord }}?</span>
                 <Input
                     v-model="proposal.base_per_pack"
                     class="h-11 lg:h-9"
@@ -485,7 +487,7 @@ const withdraw = () =>
             @confirm="submitRefusal"
         >
             <label class="grid gap-2 text-[13px] font-medium"
-                >Reason
+                ><span>Reason</span>
                 <select
                     v-model="refusal.reason"
                     class="h-11 rounded-[10px] border border-input bg-field-fill px-3 text-foreground"

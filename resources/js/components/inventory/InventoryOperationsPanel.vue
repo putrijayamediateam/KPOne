@@ -2060,8 +2060,8 @@ const saveReorder = () =>
                             >
                         </div>
                         <label class="grid gap-1 text-sm md:col-span-2"
-                            >Delivery note or supplier invoice reference
-                            (required)
+                            ><span>Delivery note or supplier invoice reference
+                            (required)</span>
                             <Input
                                 v-model="deliveryReferences[row.publicId]"
                                 required
@@ -2173,20 +2173,20 @@ const saveReorder = () =>
                                 >
                             </legend>
                             <label class="grid min-w-0 gap-1 text-xs"
-                                >Batch number (required)
+                                ><span>Batch number (required)</span>
                                 <Input
                                     v-model="receipt[line.publicId].batchNumber"
                                     :aria-label="`${line.sku} received batch number`"
                             /></label>
                             <label class="grid min-w-0 gap-1 text-xs"
-                                >Expiry date (required)
+                                ><span>Expiry date (required)</span>
                                 <DateField
                                     v-model="receipt[line.publicId].expiryDate"
                                     :aria-label="`${line.sku} expiry date`"
                             /></label>
                             <label class="grid min-w-0 gap-1 text-xs"
-                                >On the delivery order ({{ line.stockUnit }},
-                                optional)
+                                ><span>On the delivery order ({{ line.stockUnit }},
+                                optional)</span>
                                 <Input
                                     v-model="
                                         receipt[line.publicId]
@@ -2196,8 +2196,8 @@ const saveReorder = () =>
                                     inputmode="decimal"
                             /></label>
                             <label class="grid min-w-0 gap-1 text-xs"
-                                >Quantity this receipt ({{ line.stockUnit }},
-                                required)
+                                ><span>Quantity this receipt ({{ line.stockUnit }},
+                                required)</span>
                                 <Input
                                     v-model="receipt[line.publicId].quantity"
                                     :aria-label="`${line.sku} quantity this receipt`"
@@ -2205,7 +2205,7 @@ const saveReorder = () =>
                             /></label>
                             <div class="grid min-w-0 gap-1">
                                 <label class="grid min-w-0 gap-1 text-xs"
-                                    >Total paid for this batch (RM, optional)
+                                    ><span>Total paid for this batch (RM, optional)</span>
                                     <Input
                                         v-model="
                                             receipt[line.publicId].costTotalRm
@@ -3275,7 +3275,7 @@ const saveReorder = () =>
                         :expected-branch-id="operations.expectedBranchId"
                     />
                     <label class="grid gap-1 text-sm"
-                        >Reorder level
+                        ><span>Reorder level</span>
                         <Input
                             v-model="reorder.level"
                             inputmode="decimal"
@@ -3283,7 +3283,7 @@ const saveReorder = () =>
                         />
                     </label>
                     <label class="grid gap-1 text-sm"
-                        >Maximum (optional)
+                        ><span>Maximum (optional)</span>
                         <Input
                             v-model="reorder.max"
                             inputmode="decimal"

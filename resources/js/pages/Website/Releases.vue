@@ -573,7 +573,9 @@ onUnmounted(remove);
                     </p>
                     <template v-if="page.detail.state === 'prepared'"
                         ><label class="block text-sm"
-                            >Type {{ page.detail.number }} to approve<input
+                            ><span
+                                >Type {{ page.detail.number }} to approve</span
+                            ><input
                                 v-model="form.confirmation"
                                 maxlength="30"
                                 :class="[fieldClass, 'rounded-full']" /></label
@@ -597,8 +599,10 @@ onUnmounted(remove);
                             ['prepared', 'approved'].includes(page.detail.state)
                         "
                         ><label class="block text-sm"
-                            >Reason for refusal or withdrawal
-                            (required)<textarea
+                            ><span
+                                >Reason for refusal or withdrawal
+                                (required)</span
+                            ><textarea
                                 v-model="form.reason"
                                 maxlength="300"
                                 rows="3"

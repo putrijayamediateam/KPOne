@@ -136,7 +136,7 @@ const errors = () => form.errors as Record<string, string | undefined>;
                 </DialogHeader>
                 <form class="grid gap-3" @submit.prevent="save">
                     <label class="grid gap-1.5 text-[13px] font-medium"
-                        >Number of boxes or parcels
+                        ><span>Number of boxes or parcels</span>
                         <Input
                             v-model="form.boxes"
                             type="number"
@@ -148,7 +148,7 @@ const errors = () => form.errors as Record<string, string | undefined>;
                     </label>
                     <InputError :message="errors().boxes" />
                     <label class="grid gap-1.5 text-[13px] font-medium"
-                        >Note (optional)
+                        ><span>Note (optional)</span>
                         <Input
                             v-model="form.note"
                             maxlength="200"

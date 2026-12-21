@@ -135,7 +135,9 @@ const saveStart = () => {
                 @submit.prevent="saveStart"
             >
                 <label class="grid gap-1 text-xs font-medium">
-                    {{ startDate.startsOn ? 'Change to' : 'Start date' }}
+                    <span>{{
+                        startDate.startsOn ? 'Change to' : 'Start date'
+                    }}</span>
                     <DateField
                         v-model="startInput"
                         required

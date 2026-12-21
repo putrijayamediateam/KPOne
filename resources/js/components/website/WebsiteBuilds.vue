@@ -78,7 +78,8 @@ const build = () => {
         </p>
         <form class="space-y-3" @submit.prevent="build">
             <label class="block text-sm"
-                >Approved output plan<select
+                ><span>Approved output plan</span
+                ><select
                     v-model="selected"
                     :disabled="!builds.available || form.processing"
                     class="mt-1 block w-full min-w-0 rounded border bg-background p-2"

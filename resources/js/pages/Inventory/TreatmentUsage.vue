@@ -703,7 +703,8 @@ function openStock(event: MouseEvent, row: StockRow) {
                         </fieldset>
                         <InputError :message="form.errors.kind" />
                         <label class="block text-sm"
-                            >Reason<select
+                            ><span>Reason</span
+                            ><select
                                 v-model="form.reason"
                                 class="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-2"
                             >
@@ -719,7 +720,8 @@ function openStock(event: MouseEvent, row: StockRow) {
                         >
                         <InputError :message="form.errors.reason" />
                         <label class="block text-sm"
-                            >Quantity ({{ form.unit }})<input
+                            ><span>Quantity ({{ form.unit }})</span
+                            ><input
                                 v-model="form.quantity"
                                 inputmode="decimal"
                                 required
@@ -754,7 +756,8 @@ function openStock(event: MouseEvent, row: StockRow) {
                     </template>
                     <template v-else>
                         <label class="block text-sm"
-                            >Why are you reversing it?<select
+                            ><span>Why are you reversing it?</span
+                            ><select
                                 v-model="form.reversal_reason"
                                 class="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-2"
                             >

@@ -219,14 +219,16 @@ const fieldClass =
                     </div>
                     <div class="grid items-start gap-3 sm:grid-cols-2">
                         <label class="block text-sm"
-                            >Start date<DateField
+                            ><span>Start date</span
+                            ><DateField
                                 v-model="form.start_date"
                                 required
                                 :max="certificates.today" /><InputError
                                 :message="form.errors.start_date"
                         /></label>
                         <label class="block text-sm"
-                            >End date<DateField
+                            ><span>End date</span
+                            ><DateField
                                 v-model="form.end_date"
                                 required
                                 :min="form.start_date" /><InputError
@@ -239,7 +241,8 @@ const fieldClass =
                         dates are recorded by the server.
                     </p>
                     <label class="block text-sm"
-                        >Reason to print (optional, 200 characters)<textarea
+                        ><span>Reason to print (optional, 200 characters)</span
+                        ><textarea
                             v-model="form.reason"
                             maxlength="200"
                             rows="2"

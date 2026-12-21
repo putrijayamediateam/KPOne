@@ -40,7 +40,7 @@ test('Each card shows a visible "This payment (RM)" label around its box', () =>
     );
     assert.match(
         cards,
-        /<label[^>]*data-testid="split-card-payment-label"\s*>\s*This payment \(RM\)\s*<input/,
+        /<label[^>]*data-testid="split-card-payment-label"\s*>\s*<span>This payment \(RM\)<\/span>\s*<input/,
     );
     assert.match(
         cards,

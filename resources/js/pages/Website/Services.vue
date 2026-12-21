@@ -800,8 +800,8 @@ const areaClass =
                                     v-for="(limit, key) in wordLimits"
                                     :key="key"
                                     class="block text-sm"
-                                    >{{ label(String(key))
-                                    }}<textarea
+                                    ><span>{{ label(String(key)) }}</span
+                                    ><textarea
                                         v-if="
                                             key === 'short_summary' ||
                                             key === 'short_description'
@@ -836,11 +836,12 @@ const areaClass =
                                     ></label
                                 >
                                 <label class="block text-sm"
-                                    >{{
+                                    ><span>{{
                                         category
                                             ? 'Parent category (optional for a root)'
                                             : 'Category'
-                                    }}<select
+                                    }}</span
+                                    ><select
                                         v-model="form.content.parent_public_id"
                                         :class="inputClass"
                                     >
@@ -877,14 +878,14 @@ const areaClass =
                                         class="min-w-0 space-y-3 rounded-2xl bg-muted/50 p-3"
                                     >
                                         <label class="block text-sm"
-                                            >Heading {{ index + 1
-                                            }}<input
+                                            ><span>Heading {{ index + 1 }}</span
+                                            ><input
                                                 v-model="item.heading"
                                                 maxlength="100"
                                                 :class="inputClass" /></label
                                         ><label class="block text-sm"
-                                            >Body {{ index + 1
-                                            }}<textarea
+                                            ><span>Body {{ index + 1 }}</span
+                                            ><textarea
                                                 v-model="item.body"
                                                 maxlength="1500"
                                                 rows="5"
@@ -1003,7 +1004,8 @@ const areaClass =
                                 <label
                                     v-if="page.canSelectMedia"
                                     class="block text-sm"
-                                    >Cover image (optional)<select
+                                    ><span>Cover image (optional)</span
+                                    ><select
                                         v-model="form.content.cover_public_id"
                                         :class="inputClass"
                                     >
@@ -1033,7 +1035,8 @@ const areaClass =
                                     >
                                         <label
                                             class="min-w-0 flex-1 basis-56 text-sm"
-                                            >Choose gallery image<select
+                                            ><span>Choose gallery image</span
+                                            ><select
                                                 v-model="galleryCandidate"
                                                 :class="inputClass"
                                             >
@@ -1121,8 +1124,10 @@ const areaClass =
                                     there</Link
                                 >
                                 <label class="block max-w-xs text-sm"
-                                    >Order on the website (lower shows
-                                    first)<input
+                                    ><span
+                                        >Order on the website (lower shows
+                                        first)</span
+                                    ><input
                                         v-model.number="form.content.sort_order"
                                         type="number"
                                         min="-100000"
@@ -1164,8 +1169,8 @@ const areaClass =
                                     v-for="(limit, key) in searchLimits"
                                     :key="key"
                                     class="block text-sm"
-                                    >{{ label(String(key))
-                                    }}<input
+                                    ><span>{{ label(String(key)) }}</span
+                                    ><input
                                         :name="String(key)"
                                         :value="String(form.content[key] ?? '')"
                                         :maxlength="limit"

@@ -474,7 +474,7 @@ const removePoster = (posterId: string) => {
                         <InputError :message="roomForm.errors.kind" />
                     </div>
                     <label class="grid gap-2 text-[13px] font-medium">
-                        Name shown on the TV
+                        <span>Name shown on the TV</span>
                         <Input
                             v-model="roomForm.name"
                             maxlength="60"
@@ -484,7 +484,7 @@ const removePoster = (posterId: string) => {
                         <InputError :message="roomForm.errors.name" />
                     </label>
                     <label class="grid gap-2 text-[13px] font-medium">
-                        Order
+                        <span>Order</span>
                         <Input
                             v-model.number="roomForm.sort_order"
                             type="number"
@@ -638,7 +638,10 @@ const removePoster = (posterId: string) => {
                     @submit.prevent="saveSettings"
                 >
                     <label class="grid gap-2 text-[13px] font-medium">
-                        Scrolling text (shown at the bottom of the TV)
+                        <span
+                            >Scrolling text (shown at the bottom of the
+                            TV)</span
+                        >
                         <Input
                             v-model="settingsForm.ticker_text"
                             maxlength="500"
@@ -649,7 +652,7 @@ const removePoster = (posterId: string) => {
                         />
                     </label>
                     <label class="grid gap-2 text-[13px] font-medium">
-                        YouTube video link (plays muted on a loop)
+                        <span>YouTube video link (plays muted on a loop)</span>
                         <Input
                             v-model="settingsForm.youtube_url"
                             maxlength="300"
@@ -661,7 +664,7 @@ const removePoster = (posterId: string) => {
                         />
                     </label>
                     <label class="grid max-w-xs gap-2 text-[13px] font-medium">
-                        Seconds per poster
+                        <span>Seconds per poster</span>
                         <Input
                             v-model.number="settingsForm.poster_seconds"
                             type="number"

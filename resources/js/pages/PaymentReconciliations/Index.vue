@@ -340,7 +340,7 @@ const recordClose = () => {
                             class="grid w-44 gap-1 text-[12.5px] text-muted-foreground"
                             for="report-date"
                         >
-                            Change day
+                            <span>Change day</span>
                             <DateField
                                 id="report-date"
                                 v-model="form.business_date"
@@ -799,7 +799,7 @@ const recordClose = () => {
                         class="grid gap-1 text-sm font-medium"
                         for="payment-method"
                     >
-                        Payment method
+                        <span>Payment method</span>
                         <select
                             id="payment-method"
                             v-model="form.payment_method_id"
@@ -833,7 +833,7 @@ const recordClose = () => {
                             class="grid gap-1 text-sm font-medium"
                             for="sales-count"
                         >
-                            Approved sales transactions
+                            <span>Approved sales transactions</span>
                             <Input
                                 id="sales-count"
                                 v-model="form.terminal_sales_count"
@@ -850,7 +850,7 @@ const recordClose = () => {
                             class="grid gap-1 text-sm font-medium"
                             for="sales-total"
                         >
-                            Approved sales total (RM)
+                            <span>Approved sales total (RM)</span>
                             <Input
                                 id="sales-total"
                                 v-model="form.terminal_sales_total"
@@ -871,7 +871,7 @@ const recordClose = () => {
                             class="grid gap-1 text-sm font-medium"
                             for="refund-count"
                         >
-                            Terminal refunds (count)
+                            <span>Terminal refunds (count)</span>
                             <Input
                                 id="refund-count"
                                 v-model="form.terminal_refunds_count"
@@ -888,7 +888,7 @@ const recordClose = () => {
                             class="grid gap-1 text-sm font-medium"
                             for="refund-total"
                         >
-                            Terminal refunds (RM)
+                            <span>Terminal refunds (RM)</span>
                             <Input
                                 id="refund-total"
                                 v-model="form.terminal_refunds_total"
@@ -903,7 +903,7 @@ const recordClose = () => {
                             class="grid gap-1 text-sm font-medium"
                             for="void-count"
                         >
-                            Voided transactions (count)
+                            <span>Voided transactions (count)</span>
                             <Input
                                 id="void-count"
                                 v-model="form.terminal_voids_count"
@@ -920,7 +920,7 @@ const recordClose = () => {
                             class="grid gap-1 text-sm font-medium"
                             for="void-total"
                         >
-                            Voided transactions (RM)
+                            <span>Voided transactions (RM)</span>
                             <Input
                                 id="void-total"
                                 v-model="form.terminal_voids_total"
@@ -1015,7 +1015,7 @@ const recordClose = () => {
                         class="grid gap-1 text-sm font-medium"
                         for="variance-reason"
                     >
-                        Explain the difference (required)
+                        <span>Explain the difference (required)</span>
                         <textarea
                             id="variance-reason"
                             v-model="form.variance_reason"
@@ -1029,7 +1029,7 @@ const recordClose = () => {
                         class="grid gap-1 text-sm font-medium"
                         for="close-notes"
                     >
-                        Notes (optional)
+                        <span>Notes (optional)</span>
                         <textarea
                             id="close-notes"
                             v-model="form.notes"

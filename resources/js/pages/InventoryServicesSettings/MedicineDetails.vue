@@ -555,7 +555,8 @@ const labelError = (index: number) =>
                             v-for="(_, index) in addForm.labels"
                             :key="index"
                             class="grid gap-2 text-sm"
-                            >{{ title }} name<input
+                            ><span>{{ title }} name</span
+                            ><input
                                 v-model="addForm.labels[index]"
                                 required
                                 maxlength="200"
@@ -627,7 +628,8 @@ const labelError = (index: number) =>
             >
             <form class="grid gap-4" @submit.prevent="rename">
                 <label class="grid gap-2 text-sm"
-                    >{{ title }} name<input
+                    ><span>{{ title }} name</span
+                    ><input
                         v-model="renameForm.label"
                         required
                         maxlength="200"

@@ -155,7 +155,7 @@ const submit = () => {
                 {{ row.callHold.reason }}
             </p>
             <label v-if="canNote" class="grid gap-2"
-                >Panel note (optional)
+                ><span>Panel note (optional)</span>
                 <textarea
                     v-model="panelNote"
                     maxlength="500"
@@ -169,7 +169,7 @@ const submit = () => {
                 >
             </label>
             <label v-else class="grid gap-2"
-                >Reason
+                ><span>Reason</span>
                 <select
                     v-model="reason"
                     class="min-h-11 w-full rounded-md border bg-background px-3"

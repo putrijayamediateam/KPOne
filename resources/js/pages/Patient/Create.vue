@@ -405,9 +405,11 @@ const submit = () => {
                             <div
                                 v-for="(identifier, index) in form.identifiers"
                                 :key="index"
-                                class="grid grid-cols-1 gap-3 sm:grid-cols-[auto_7.25rem_minmax(0,1fr)]"
+                                class="grid grid-cols-1 gap-3 sm:grid-cols-[10.5rem_minmax(0,1fr)]"
                             >
-                                <div class="grid content-start gap-2">
+                                <div
+                                    class="grid content-start gap-2 sm:col-span-2"
+                                >
                                     <span
                                         :id="
                                             'patient-identifier-type-label-' +
@@ -423,7 +425,7 @@ const submit = () => {
                                             'patient-identifier-type-label-' +
                                             index
                                         "
-                                        class="relative inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full bg-muted p-1"
+                                        class="relative inline-flex max-w-full flex-wrap items-center gap-0.5 justify-self-start rounded-full bg-muted p-1"
                                     >
                                         <SlidingPill />
                                         <button

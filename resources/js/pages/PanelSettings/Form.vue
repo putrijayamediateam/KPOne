@@ -218,7 +218,7 @@ const submit = () => {
                         <label
                             class="grid min-w-0 gap-1 text-[13px] font-medium"
                         >
-                            Panel name
+                            <span>Panel name</span>
                             <Input
                                 v-model="form.name"
                                 maxlength="255"
@@ -229,7 +229,7 @@ const submit = () => {
                         <label
                             class="grid min-w-0 gap-1 text-[13px] font-medium"
                         >
-                            Panel code
+                            <span>Panel code</span>
                             <Input
                                 v-model="form.code"
                                 maxlength="80"
@@ -248,7 +248,7 @@ const submit = () => {
                         <label
                             class="grid min-w-0 gap-1 text-[13px] font-medium"
                         >
-                            Company name
+                            <span>Company name</span>
                             <Input
                                 v-model="form.company_name"
                                 maxlength="255"
@@ -258,7 +258,7 @@ const submit = () => {
                         <label
                             class="grid min-w-0 gap-1 text-[13px] font-medium"
                         >
-                            SSM number
+                            <span>SSM number</span>
                             <Input
                                 v-model="form.company_registration_number"
                                 inputmode="numeric"
@@ -278,7 +278,7 @@ const submit = () => {
                         </label>
                     </div>
                     <label class="grid min-w-0 gap-1 text-[13px] font-medium">
-                        Person in charge
+                        <span>Person in charge</span>
                         <Input
                             v-model="form.person_in_charge"
                             maxlength="255"
@@ -302,14 +302,14 @@ const submit = () => {
                         <label
                             class="grid min-w-0 gap-1 text-[13px] font-medium"
                         >
-                            Phone number
+                            <span>Phone number</span>
                             <Input v-model="form.phone" maxlength="32" />
                             <InputError :message="form.errors.phone" />
                         </label>
                         <label
                             class="grid min-w-0 gap-1 text-[13px] font-medium"
                         >
-                            Email
+                            <span>Email</span>
                             <Input
                                 v-model="form.email"
                                 type="email"
@@ -325,7 +325,7 @@ const submit = () => {
                         <label
                             class="grid min-w-0 gap-1 text-[13px] font-medium sm:col-span-2"
                         >
-                            Address line 1
+                            <span>Address line 1</span>
                             <Input
                                 v-model="form.address_line_1"
                                 maxlength="255"
@@ -336,7 +336,7 @@ const submit = () => {
                         <label
                             class="grid min-w-0 gap-1 text-[13px] font-medium sm:col-span-2"
                         >
-                            Address line 2
+                            <span>Address line 2</span>
                             <Input
                                 v-model="form.address_line_2"
                                 maxlength="255"
@@ -347,7 +347,7 @@ const submit = () => {
                         <label
                             class="grid min-w-0 gap-1 text-[13px] font-medium"
                         >
-                            Postcode
+                            <span>Postcode</span>
                             <Input
                                 v-model="form.postcode"
                                 maxlength="16"
@@ -358,7 +358,7 @@ const submit = () => {
                         <label
                             class="grid min-w-0 gap-1 text-[13px] font-medium"
                         >
-                            City
+                            <span>City</span>
                             <Input
                                 v-model="form.city"
                                 maxlength="100"
@@ -369,7 +369,7 @@ const submit = () => {
                         <label
                             class="grid min-w-0 gap-1 text-[13px] font-medium"
                         >
-                            State
+                            <span>State</span>
                             <Input
                                 v-model="form.state"
                                 maxlength="100"
@@ -380,7 +380,7 @@ const submit = () => {
                         <label
                             class="grid min-w-0 gap-1 text-[13px] font-medium"
                         >
-                            Country
+                            <span>Country</span>
                             <Input
                                 v-model="form.country"
                                 maxlength="100"
@@ -434,7 +434,7 @@ const submit = () => {
                         v-if="form.verification_mode === 'url'"
                         class="grid min-w-0 gap-1 text-[13px] font-medium"
                     >
-                        Verification link
+                        <span>Verification link</span>
                         <Input
                             v-model="form.verification_url"
                             type="url"
@@ -447,7 +447,7 @@ const submit = () => {
                         v-else
                         class="grid min-w-0 gap-1 text-[13px] font-medium"
                     >
-                        Manual remark
+                        <span>Manual remark</span>
                         <Input
                             v-model="form.verification_remark"
                             maxlength="500"
@@ -522,7 +522,7 @@ const submit = () => {
                             <label
                                 class="grid min-w-0 content-start gap-1 text-[13px] font-medium"
                             >
-                                Frequency
+                                <span>Frequency</span>
                                 <select
                                     v-model="form.claim_due_rule"
                                     :class="selectClass"
@@ -537,7 +537,7 @@ const submit = () => {
                             <label
                                 class="grid min-w-0 content-start gap-1 text-[13px] font-medium"
                             >
-                                Time
+                                <span>Time</span>
                                 <Input
                                     v-model="form.claim_due_time"
                                     type="time"
@@ -551,7 +551,7 @@ const submit = () => {
                             <label
                                 class="grid min-w-0 content-start gap-1 text-[13px] font-medium"
                             >
-                                Day
+                                <span>Day</span>
                                 <select
                                     v-model="form.claim_due_offset"
                                     :class="selectClass"
@@ -624,7 +624,7 @@ const submit = () => {
                         <label
                             class="grid min-w-0 gap-1 text-[13px] font-medium"
                         >
-                            Limit per visit (RM)
+                            <span>Limit per visit (RM)</span>
                             <Input
                                 v-model="form.visit_limit"
                                 inputmode="decimal"
@@ -641,7 +641,7 @@ const submit = () => {
                         <label
                             class="grid min-w-0 gap-1 text-[13px] font-medium"
                         >
-                            TIN (tax number) for e-invoice
+                            <span>TIN (tax number) for e-invoice</span>
                             <Input
                                 v-model="form.income_tax_number"
                                 maxlength="20"
