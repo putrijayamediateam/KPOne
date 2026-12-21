@@ -54,7 +54,13 @@ const reportTabs = computed(() =>
 // Owner, 21 Dec 2026 (card A): Product & service pills are Medicine, Service and Package; the Masterlist opens from the
 // SKU on a medicine and Prescribing options sit in Settings › Clinic settings.
 const pages = computed(() => activeGroup.value?.pages ?? []);
-const count = (key: string): number => props.counts?.[key] ?? 0;
+// Run-test fixes (owner, 21 Dec 2026, prototype): every Inventory page gets the work numbers from the server; a page may
+// still pass a fresher number of its own.
+const allCounts = computed<Record<string, number>>(() => ({
+    ...((page.props.inventoryCounts as Record<string, number> | null) ?? {}),
+    ...(props.counts ?? {}),
+}));
+const count = (key: string): number => allCounts.value[key] ?? 0;
 const groupCount = (key: string): number =>
     (groups.value.find((group) => group.key === key)?.pages ?? []).reduce(
         (total, item) => total + count(item.key),
