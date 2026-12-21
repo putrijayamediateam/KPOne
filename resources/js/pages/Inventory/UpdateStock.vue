@@ -309,7 +309,8 @@ const quantity = (value: string, unit: string) =>
 <template>
     <Head title="Stock adjustment" />
     <main class="w-full space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
-        <PageHeader title="Inventory" :description="branchName"> </PageHeader>
+        <PageHeader title="Inventory" hide-branch :description="branchName">
+        </PageHeader>
         <InventoryHubTabs
             hub="movement"
             current="update"

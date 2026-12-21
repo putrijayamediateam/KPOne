@@ -770,6 +770,7 @@ const decisionError = computed(() =>
         <PageHeader
             class="text-base"
             title="Inventory"
+            hide-branch
             :description="invoices.branchName"
         >
             <template #actions>

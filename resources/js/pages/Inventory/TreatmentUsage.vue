@@ -279,6 +279,7 @@ function openStock(event: MouseEvent, row: StockRow) {
         <PageHeader
             class="text-base"
             title="Inventory"
+            hide-branch
             :description="usage.branchName"
         >
         </PageHeader>

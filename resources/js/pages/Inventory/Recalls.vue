@@ -16,6 +16,7 @@ defineProps<{
         <PageHeader
             class="text-base"
             title="Inventory"
+            hide-branch
             :description="recalls.branchName"
         />
         <InventoryHubTabs hub="control" current="recalls" />

@@ -278,8 +278,7 @@ const otherWays = computed(() =>
     <Head title="Suggested order" />
     <main class="flex w-full flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
         <!-- UI parity (owner, 18 Dec 2026): the prototype's Purchasing › Suggested order card. -->
-        <PageHeader title="Inventory" :description="suggestions.branchName">
-        </PageHeader>
+        <PageHeader title="Inventory" hide-branch> </PageHeader>
         <InventoryHubTabs hub="purchasing" current="reorder" />
 
         <section

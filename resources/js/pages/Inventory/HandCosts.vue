@@ -358,7 +358,8 @@ watch(
     <main
         class="flex w-full flex-col gap-4 px-4 py-4 text-sm sm:px-6 lg:px-8 lg:py-6"
     >
-        <PageHeader class="text-base" title="Inventory"> </PageHeader>
+        <PageHeader class="text-base" title="Inventory" hide-branch>
+        </PageHeader>
         <InventoryHubTabs hub="purchasing" current="bills" sub="costs" />
 
         <!-- UI parity (owner, 18-20 Dec 2026): the prototype's "Costs to fill in" card with Source and Last price paid,

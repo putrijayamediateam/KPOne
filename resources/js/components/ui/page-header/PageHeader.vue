@@ -6,6 +6,8 @@ const props = defineProps<{
     title: string;
     description?: string;
     eyebrow?: string;
+    // Owner, 21 Dec 2026: pages with their own branch dropdown (Inventory) leave out the branch line.
+    hideBranch?: boolean;
 }>();
 
 // Clean Look: with no top bar, the active branch always shows under the page title (a wrong-branch action is a safety risk).
@@ -21,6 +23,7 @@ const description = computed(() =>
 const showBranchLine = computed(
     () =>
         branchName.value !== null &&
+        !props.hideBranch &&
         !(
             props.description !== branchName.value &&
             props.description?.includes(branchName.value)

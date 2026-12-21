@@ -242,6 +242,7 @@ const submitEdit = (row: Row) => {
         <PageHeader
             class="text-base"
             title="Inventory"
+            hide-branch
             :description="terms.branchName"
         >
             <template #actions>

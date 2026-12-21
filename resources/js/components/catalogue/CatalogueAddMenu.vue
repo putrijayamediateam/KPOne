@@ -2,7 +2,6 @@
 import { router, usePage } from '@inertiajs/vue3';
 import { ChevronDown, Plus } from '@lucide/vue';
 import { computed } from 'vue';
-import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -53,10 +52,15 @@ const choose = (key: 'medicine' | 'service', href: string) => {
 <template>
     <DropdownMenu>
         <DropdownMenuTrigger as-child>
-            <Button size="sm" data-testid="catalogue-add">
-                <Plus class="size-4" aria-hidden="true" /> Add
-                <ChevronDown class="size-4" aria-hidden="true" />
-            </Button>
+            <!-- Owner, 21 Dec 2026 (prototype): "+ New" sits above the list, as a plain blue text button. -->
+            <button
+                type="button"
+                class="inline-flex min-h-9 items-center gap-1 rounded-md px-1 text-[13px] font-semibold text-primary hover:text-primary/80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                data-testid="catalogue-add"
+            >
+                <Plus class="size-3.5" aria-hidden="true" />New
+                <ChevronDown class="size-3.5" aria-hidden="true" />
+            </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" class="w-44">
             <DropdownMenuItem

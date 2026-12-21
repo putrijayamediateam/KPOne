@@ -47,6 +47,36 @@ class InventoryController extends Controller
         return $this->__invoke($request, $directory, $operations, $branches);
     }
 
+    /** Owner, 21 Dec 2026: the Stock list's Movement pop-up, as JSON. */
+    public function movement(Request $request, StockListService $stockList): JsonResponse
+    {
+        return response()->json($stockList->movement($request->user(), $this->movementQuery($request)));
+    }
+
+    public function movementDownload(Request $request, StockListService $stockList): HttpResponse
+    {
+        $file = $stockList->movementCsv($request->user(), $this->movementQuery($request));
+
+        return response($file['csv'], 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="'.$file['filename'].'"',
+            'Cache-Control' => 'no-store, private',
+        ]);
+    }
+
+    /** @return array{code:string,batch:?string,branch:?string} */
+    private function movementQuery(Request $request): array
+    {
+        /** @var array{code:string,batch?:?string,branch?:?string} $data */
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:100'],
+            'batch' => ['nullable', 'string', 'max:100'],
+            'branch' => ['nullable', 'string', 'max:20'],
+        ]);
+
+        return ['code' => $data['code'], 'batch' => $data['batch'] ?? null, 'branch' => $data['branch'] ?? null];
+    }
+
     /** Menu 8 (owner, 15 Dec 2026): Setup is the Stock page showing only its setup steps, on its own menu. */
     public function setup(Request $request, InventoryDirectoryService $directory, InventoryOperationsDirectoryService $operations, BranchAccessService $branches): Response
     {

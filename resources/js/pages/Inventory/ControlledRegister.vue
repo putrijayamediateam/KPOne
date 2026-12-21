@@ -93,6 +93,7 @@ const statusTone = (row: Row) =>
         <PageHeader
             class="text-base"
             title="Inventory"
+            hide-branch
             :description="register.branchName"
         >
         </PageHeader>
