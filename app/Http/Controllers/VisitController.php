@@ -8,6 +8,7 @@ use App\Domain\Visit\Services\VisitAdministrationService;
 use App\Domain\Visit\Services\VisitDirectoryService;
 use App\Http\Requests\CancelVisitRequest;
 use App\Http\Requests\UpdateVisitRequest;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -34,10 +35,26 @@ class VisitController extends Controller
 
     public function update(UpdateVisitRequest $request, Visit $visit, VisitAdministrationService $administration): RedirectResponse
     {
-        $administration->update($visit, $request->validated(), $request->user());
+        $data = $request->validated();
+        unset($data['from']);
+        $administration->update($visit, $data, $request->user());
+        if ($request->input('from') === 'board') {
+            Inertia::flash('toast', ['type' => 'success', 'message' => 'Saved. Queue number kept. The change is in the visit log.']);
+
+            return back();
+        }
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Visit updated.')]);
 
         return to_route('visits.show', $visit);
+    }
+
+    /** Rebuild page 3: what the visit pop-up's ✎ boxes need to save one change through the same update. */
+    public function quickEdit(Request $request, Visit $visit, VisitDirectoryService $directory): JsonResponse
+    {
+        return response()->json([
+            'visit' => $directory->detail($request->user(), $visit),
+            'options' => $directory->editOptions($request->user(), $visit),
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function cancel(CancelVisitRequest $request, Visit $visit, VisitAdministrationService $administration): RedirectResponse

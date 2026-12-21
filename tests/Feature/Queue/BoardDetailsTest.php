@@ -31,7 +31,8 @@ class BoardDetailsTest extends QueueTestCase
             $this->assertSame(['Registered', 'Triage done', 'Called by doctor', 'Dispensing', 'Bill ready', 'Paid, completed'], array_column($details['journey'], 'what'));
             $this->assertSame('11:00 AM', $details['journey'][0]['at']);
             $this->assertNull($details['journey'][1]['at']);
-            $this->assertSame('••••6789', $details['phone']); // the synthetic number ends in 6789
+            // Rebuild page 3 (owner, 22 Dec 2026): the whole number in the national form for someone who may open the patient.
+            $this->assertSame('012-345 6789', $details['phone']);
             $this->assertNull($details['memberReference']); // self-pay
             $this->assertSame([
                 ['at' => '11:00', 'what' => 'Registered'],

@@ -10,6 +10,7 @@ use App\Domain\Patient\Models\PublicPatientIntake;
 use App\Domain\Patient\Services\PublicPatientIntakeService;
 use App\Domain\Queue\Display\QueueDisplayFeedService;
 use App\Domain\Queue\Models\QueueEntry;
+use App\Domain\Queue\Readiness\CallHold;
 use App\Domain\Queue\Readiness\CallHoldPermissions as P;
 use App\Domain\Queue\Readiness\CallHoldProjection;
 use App\Domain\Queue\Readiness\CallHoldService;
@@ -94,6 +95,23 @@ class CallReadinessTest extends QueueTestCase
         $this->assertStringNotContainsString($visit->patient->full_name, $audit->metadata);
         $this->selectBranch($doctor);
         $this->assertSame('serving', app(QueueEntryService::class)->call($doctor, $visit, $call)->status);
+    }
+
+    public function test_another_reason_replaces_the_active_flag_in_one_step(): void
+    {
+        // Rebuild page 3 (owner, 22 Dec 2026): the pop-up's select changes the reason; the old flag is cleared, a new one set.
+        $ca = $this->actor('ca');
+        $visit = $this->consultationVisit($ca, $this->doctor());
+        $queue = $this->send($ca, $visit);
+        $flag = $this->set($ca, $visit, $queue);
+        $this->invalid(fn () => app(CallHoldService::class)->change($ca, $visit, $this->input($queue, ['reason_code' => 'other_administrative']), false), 'already marked');
+        $this->invalid(fn () => app(CallHoldService::class)->change($ca, $visit, $this->input($queue, ['reason_code' => 'other_administrative', 'replace_call_hold_id' => $flag['id'], 'lock_version' => $flag['lockVersion'] + 1]), false), 'The flag has changed');
+        $this->invalid(fn () => app(CallHoldService::class)->change($ca, $visit, $this->input($queue, ['reason_code' => 'awaiting_panel_confirmation', 'replace_call_hold_id' => $flag['id'], 'lock_version' => $flag['lockVersion']]), false), 'for that reason');
+        $new = app(CallHoldService::class)->change($ca, $visit, $this->input($queue, ['reason_code' => 'other_administrative', 'replace_call_hold_id' => $flag['id'], 'lock_version' => $flag['lockVersion']]), false);
+        $this->assertNotSame($flag['id'], $new['id']);
+        $this->assertSame('cleared', CallHold::query()->findOrFail($flag['id'])->state);
+        $this->assertSame('other_administrative', CallHold::query()->findOrFail($new['id'])->reason_code);
+        $this->assertSame(1, CallHold::query()->whereNull('closed_at')->count());
     }
 
     public function test_clearing_can_save_the_panel_note_with_version_check_retry_and_values_free_audit(): void

@@ -23,6 +23,7 @@ use App\Domain\Queue\Models\QueueEntry;
 use App\Domain\Queue\Policies\QueueEntryPolicy;
 use App\Domain\Queue\QueueNumberFormat;
 use App\Domain\Queue\Readiness\CallHoldProjection;
+use App\Domain\Shared\PrintedPhone;
 use App\Domain\Visit\Assignment\DoctorAssignmentService;
 use App\Domain\Visit\Models\Panel;
 use App\Domain\Visit\Models\Visit;
@@ -72,7 +73,7 @@ class VisitDirectoryService
                 'visit_reason',
                 'assigned_doctor_user_id',
                 'coverage_type',
-                'coverage_panel_name_snapshot', 'coverage_panel_note', 'coverage_member_reference',
+                'coverage_panel_name_snapshot', 'coverage_panel_note', 'coverage_member_reference', 'visit_note',
                 'registered_at',
                 'status',
                 'lock_version',
@@ -163,8 +164,11 @@ class VisitDirectoryService
         // Rebuild page 3: the triage recorder (CA, CA Supervisor) also sees when triage was done on visits past Waiting.
         $triageRecorder = $actor->can(TriagePermissions::RECORD_BRANCH);
         if ($triageRecorder) {
-            $triagedIds = $paginator->getCollection()->filter(fn (Visit $visit): bool => $visit->visit_type === 'consultation')
-                ->map(fn (Visit $visit): int => $visit->id)->values()->all();
+            // Waiting visits are already covered by the zone above; only add those past Waiting (no extra query when none).
+            $triagedIds = array_values(array_unique([...$triagedIds, ...$paginator->getCollection()
+                ->filter(fn (Visit $visit): bool => $visit->visit_type === 'consultation'
+                    && ($visit->status !== Visit::STATUS_REGISTERED || ($visit->queueEntry !== null && $visit->queueEntry->status !== QueueEntry::STATUS_WAITING)))
+                ->map(fn (Visit $visit): int => $visit->id)->values()->all()]));
         }
         $triageTimes = $triagedIds === [] ? collect() : VisitTriageAssessment::query()
             ->from('visit_triage_assessments as t')
@@ -198,7 +202,7 @@ class VisitDirectoryService
                         ...$this->row($actor, $visit, $branch, $eligibleDoctorIds, $actionHints, $checkouts->get($visit->id), $cases->get($visit->id) ?? collect(), $queueHints),
                         'callRoom' => $visit->assigned_doctor_user_id !== null && $visit->queueEntry?->status === QueueEntry::STATUS_WAITING
                             ? ($roomNames[(int) $visit->assigned_doctor_user_id] ?? null) : null,
-                        'details' => $this->expandedDetails($visit, $branch, $triageTimes->get($visit->id)?->recorded_at, $checkouts->get($visit->id), $cases->get($visit->id) ?? collect(), $triageRecorder || isset($triageZones[$visit->id])),
+                        'details' => $this->expandedDetails($visit, $branch, $triageTimes->get($visit->id)?->recorded_at, $checkouts->get($visit->id), $cases->get($visit->id) ?? collect(), $triageRecorder || isset($triageZones[$visit->id]), Gate::forUser($actor)->allows('view', $visit->patient)),
                     ];
                 })
                 ->values(),
@@ -220,7 +224,7 @@ class VisitDirectoryService
      * @param  Collection<int, DispensaryCase>  $cases
      * @return array{phone: string|null, memberReference: string|null, timeline: list<array{at: string, what: string}>, journey: list<array{what: string, at: string|null, minutes: int|null}>}
      */
-    private function expandedDetails(Visit $visit, Branch $branch, mixed $triageAt, ?ConsultationCheckout $checkout = null, ?Collection $cases = null, bool $triageVisible = false): array
+    private function expandedDetails(Visit $visit, Branch $branch, mixed $triageAt, ?ConsultationCheckout $checkout = null, ?Collection $cases = null, bool $triageVisible = false, bool $showPhone = false): array
     {
         $steps = [['Registered', $visit->registered_at]];
         $entry = $visit->queueEntry;
@@ -240,7 +244,9 @@ class VisitDirectoryService
             ->sortBy(fn (array $step) => CarbonImmutable::parse($step[1])->getTimestamp())->values();
 
         return [
-            'phone' => app(PatientIdentityService::class)->maskPhone($visit->patient->mobile_phone),
+            // Rebuild page 3 (owner, 22 Dec 2026): the whole number, as the prototype shows, for anyone who may open the
+            // patient's record (where the number is shown anyway); masked for everyone else.
+            'phone' => $showPhone ? PrintedPhone::format($visit->patient->mobile_phone) : app(PatientIdentityService::class)->maskPhone($visit->patient->mobile_phone),
             'memberReference' => $visit->coverage_type === 'panel' ? $visit->coverage_member_reference : null,
             'timeline' => array_values($steps->map(fn (array $step): array => [
                 'at' => CarbonImmutable::parse($step[1])->setTimezone($branch->timezone)->format('H:i'),
@@ -465,6 +471,7 @@ class VisitDirectoryService
             'priority' => $visit->priority,
             'visitReason' => $visit->visit_reason,
             'visitReasons' => $this->reasons->presentation($visit),
+            'visitNote' => $visit->visit_note,
             'doctor' => $visit->assignedDoctor?->only(['id', 'name']),
             'coverage' => [
                 'type' => $visit->coverage_type,
@@ -759,6 +766,7 @@ class VisitDirectoryService
             'carryOver' => $visit->status === Visit::STATUS_REGISTERED
                 && $visit->registered_at->lt(now()->setTimezone($branch->timezone)->startOfDay()),
             'visitReasonExcerpt' => ($summary = $this->reasons->summary($visit)) ? Str::limit($summary, 80) : null,
+            'visitNote' => $visit->visit_note,
             'doctorName' => $visit->assignedDoctor?->name,
             'panelNote' => $visit->coverage_type === 'panel' ? $visit->coverage_panel_note : null,
             'coverageLabel' => $visit->coverage_type === 'panel'

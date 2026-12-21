@@ -22,10 +22,11 @@ test('the main action names the room and falls back to Call in', () => {
     );
 });
 
-test('a visit with nothing else to do reads Open visit', () => {
+test('a visit with nothing else to do has no main button, only Close (prototype)', () => {
+    // Rebuild page 3 (owner, 22 Dec 2026): was "Open visit"; Visit details stays an icon.
     assert.match(
         rows,
-        /kind: 'link',\s+label: 'Open visit',\s+href: visitHref\(row\.visitNumber\),/,
+        /no next step for this person leaves only Close[\s\S]*?return null;\n\};/,
     );
     assert.doesNotMatch(rows, /'View visit'/);
 });

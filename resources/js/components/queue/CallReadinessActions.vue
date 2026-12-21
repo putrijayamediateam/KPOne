@@ -78,6 +78,9 @@ const pick = (event: Event) => {
 
     if (props.row.callHold?.active) {
         if (value !== '') {
+            // Another reason replaces the active flag in one step.
+            submit(value);
+
             return;
         }
 
@@ -97,14 +100,14 @@ const pick = (event: Event) => {
 
     submit();
 };
-const submit = () => {
+const submit = (replaceWith?: string) => {
     if (busy.value) {
         return;
     }
 
-    const clear = props.row.callHold?.active;
+    const clear = props.row.callHold?.active && !replaceWith;
 
-    if (!clear && !reason.value) {
+    if (!clear && !replaceWith && !reason.value) {
         error.value = 'Select a reason.';
 
         return;
@@ -135,7 +138,13 @@ const submit = () => {
                           call_hold_id: props.row.callHold?.id,
                           ...note,
                       }
-                    : { reason_code: reason.value }),
+                    : replaceWith
+                      ? {
+                            reason_code: replaceWith,
+                            replace_call_hold_id: props.row.callHold?.id,
+                            lock_version: props.row.callHold?.lockVersion,
+                        }
+                      : { reason_code: reason.value }),
                 idempotency_key: key,
                 from: props.from,
             },
@@ -173,14 +182,9 @@ const submit = () => {
             @change="pick"
         >
             <option value="">Ready to call</option>
-            <template v-if="row.callHold?.active">
-                <option :value="activeCode">{{ row.callHold.reason }}</option>
-            </template>
-            <template v-else>
-                <option v-for="item in reasons" :key="item[0]" :value="item[0]">
-                    {{ item[1] }}
-                </option>
-            </template>
+            <option v-for="item in reasons" :key="item[0]" :value="item[0]">
+                {{ item[1] }}
+            </option>
         </select>
         <span
             v-if="error && !open"
@@ -264,7 +268,7 @@ const submit = () => {
                     type="button"
                     class="min-h-11"
                     :disabled="busy"
-                    @click="submit"
+                    @click="submit()"
                     >Confirm</Button
                 >
             </DialogFooter>

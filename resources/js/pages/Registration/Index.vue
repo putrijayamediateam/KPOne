@@ -317,6 +317,7 @@ const boardRows = computed<PatientBoardRow[]>(() =>
             patientNumber: visit.patientNumber,
             patientAgeSex: visit.patientAgeSex ?? null,
             visitType: visit.visitType,
+            visitNote: visit.visitNote ?? null,
             stepMinutes: visit.isHeld ? null : visit.durationMinutes,
             visitNumber: visit.visitNumber,
             queueNumber: visit.queueNumber,
@@ -421,7 +422,8 @@ const recordSearchFailure = (automatic: boolean, message: string) => {
         clearBoard();
     }
 };
-const search = async (page = 1, automatic = false) => {
+// `force`: the visit pop-up saved a change and stays open, so the open dialog must not hold the refresh back.
+const search = async (page = 1, automatic = false, force = false) => {
     if (disposed) {
         return;
     }
@@ -432,8 +434,7 @@ const search = async (page = 1, automatic = false) => {
             document.hidden ||
             pollingStopped ||
             isQrIntake.value ||
-            requestController ||
-            pollProtected())
+            (!force && (requestController || pollProtected())))
     ) {
         schedulePoll();
 
@@ -483,7 +484,7 @@ const search = async (page = 1, automatic = false) => {
             return;
         }
 
-        if (disposed || (automatic && pollProtected())) {
+        if (disposed || (automatic && !force && pollProtected())) {
             return;
         }
 
@@ -577,12 +578,12 @@ const resetFilters = () => {
     void search(1);
 };
 const source = (row: PatientBoardRow) => row.source as VisitRow;
-const refreshAppliedBoard = () => {
+const refreshAppliedBoard = (force = false) => {
     pollFailures = 0;
     pollingStopped = false;
     // Wait for dialogs and busy controls to close; the existing automatic search
     // keeps the applied filters/page and checks typing, menus and stale responses.
-    void nextTick(() => search(currentPage.value, true));
+    void nextTick(() => search(currentPage.value, true, force));
 };
 const runMutation = (
     row: PatientBoardRow,
@@ -1358,6 +1359,7 @@ const clearAll = () => resetFilters();
                 "
                 @send-to-waiting="sendToWaiting"
                 @readiness-changed="refreshAppliedBoard"
+                @visit-saved="refreshAppliedBoard(true)"
                 @call="callIn"
                 @open-consultation="openConsultation"
                 @dispense="dispenseOtc"

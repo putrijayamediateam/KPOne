@@ -5,24 +5,20 @@
 // at the bottom. Every action calls the same route through the same event or link as before.
 // Rebuild page 3 (owner, 21 Dec 2026, "same as the prototype"): the prototype's chips, tiles (✎ opens Edit visit, as the
 // real app saves the whole form at once), "Journey today" with minutes, the not-ready select and its icon row.
-import { Link, usePage } from '@inertiajs/vue3';
+import { Link, router, usePage } from '@inertiajs/vue3';
 import {
     Eye,
     Flag,
     House,
     Info,
-    Pencil,
     Phone,
-    Pill,
     Receipt,
-    Stethoscope,
     Undo2,
     UserRound,
     XCircle,
 } from '@lucide/vue';
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import type { Component } from 'vue';
-import WhatsAppLink from '@/components/patient/WhatsAppLink.vue';
 import CallReadinessActions from '@/components/queue/CallReadinessActions.vue';
 import {
     Dialog,
@@ -31,8 +27,12 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { OperationalSelect } from '@/components/ui/select';
+import VisitReasonPicker from '@/components/visit/VisitReasonPicker.vue';
+import type { VisitReasonOption } from '@/components/visit/VisitReasonPicker.vue';
+import { requestJson } from '@/lib/json-client';
 import { doctorDisplayName } from '@/lib/presentation';
-import type { PatientBoardRow } from '@/types';
+import type { PatientBoardRow, VisitDetail, VisitOptions } from '@/types';
 import { statusChip } from './boardChips';
 
 export type RowEvent =
@@ -70,6 +70,8 @@ const emit = defineEmits<{
     'update:open': [value: boolean];
     action: [event: RowEvent];
     readinessChanged: [];
+    // Rebuild page 3: a box or the not-ready select saved while the pop-up stays open; the board refreshes at once.
+    saved: [];
 }>();
 
 const visitHref = (number: string) => `/visits/${encodeURIComponent(number)}`;
@@ -173,37 +175,12 @@ const items = computed<Item[]>(() => {
                 event: 'callTreatment',
             },
         act &&
-            !!row.can.openConsultation &&
-            !sameAsMain('openConsultation') && {
-                key: 'openConsultation',
-                label: 'Open Consultation',
-                icon: Stethoscope,
-                event: 'openConsultation',
-            },
-        act &&
             !!row.can.callDispensary &&
             !sameAsMain('callDispensary') && {
                 key: 'callDispensary',
                 label: 'Call to Dispensary',
                 icon: Phone,
                 event: 'callDispensary',
-            },
-        act &&
-            !!row.can.dispense &&
-            !sameAsMain('dispense') && {
-                key: 'dispense',
-                label: 'Dispense',
-                icon: Pill,
-                event: 'dispense',
-            },
-        act &&
-            !!row.can.openDispensary &&
-            !!row.dispensaryUrl &&
-            !sameAsMain('openDispensary') && {
-                key: 'openDispensary',
-                label: 'Open Dispensary',
-                icon: Pill,
-                href: row.dispensaryUrl,
             },
         !!row.triageViewUrl && {
             key: 'triage',
@@ -225,28 +202,11 @@ const items = computed<Item[]>(() => {
                 href: visitHref(row.visitNumber),
             },
         act &&
-            !!row.can.update && {
-                key: 'edit',
-                label: 'Edit visit',
-                icon: Pencil,
-                href: `${visitHref(row.visitNumber)}/edit`,
-            },
-        act &&
             !!row.historyUrl && {
                 key: 'invoices',
                 label: 'Invoices',
                 icon: Receipt,
                 href: row.historyUrl,
-            },
-        act &&
-            !!row.can.openBilling &&
-            !!row.billingUrl &&
-            !sameAsMain('openBilling') && {
-                key: 'openBilling',
-                label: 'Open Billing',
-                icon: Receipt,
-                // The Patient Billing page itself; "Take payment" is the pop-up over the board (?pay=1).
-                href: row.billingUrl.replace(/[?&]pay=1$/, ''),
             },
     ];
 
@@ -306,9 +266,207 @@ const duration = computed(() => {
         : `${total} min`;
 });
 const canEdit = computed(() => !props.viewOnly && !!props.row?.can.update);
-const editHref = computed(() =>
-    props.row ? `${visitHref(props.row.visitNumber)}/edit` : '',
+// Rebuild page 3 (owner, 22 Dec 2026, "buat semua"): ✎ changes one box right here, as in the prototype. It loads the
+// visit's editable values once and saves through the same Edit visit update (lock version, audit), back to the board.
+type QuickEdit = { visit: VisitDetail; options: VisitOptions };
+type Editing = {
+    key: string;
+    val: string;
+    ref: string;
+    reasons: string[];
+    selected: VisitReasonOption[];
+    err: string;
+};
+const quick = ref<QuickEdit | null>(null);
+const editing = ref<Editing | null>(null);
+const saving = ref(false);
+watch(
+    () => [props.row?.visitNumber, props.open],
+    () => {
+        quick.value = null;
+        editing.value = null;
+    },
 );
+const editOptions = computed<Array<{ value: string; label: string }>>(() => {
+    const q = quick.value;
+    const key = editing.value?.key;
+
+    if (!q || !key) {
+        return [];
+    }
+
+    if (key === 'Visit type') {
+        return [
+            { value: 'consultation', label: 'Consultation' },
+            { value: 'otc', label: 'Medicine only (OTC)' },
+        ];
+    }
+
+    if (key === 'Coverage') {
+        return [
+            { value: 'self_pay', label: 'Self-pay' },
+            ...q.options.panels.map((panel) => ({
+                value: String(panel.id),
+                label: `Panel · ${panel.name}`,
+            })),
+        ];
+    }
+
+    if (key === 'Doctor and room') {
+        const doctors = [...q.options.doctors];
+
+        if (
+            q.visit.doctor &&
+            !doctors.some((d) => d.id === q.visit.doctor?.id)
+        ) {
+            doctors.push(q.visit.doctor);
+        }
+
+        return doctors.map((doctor) => ({
+            value: String(doctor.id),
+            label: doctorDisplayName(doctor.name) ?? doctor.name,
+        }));
+    }
+
+    return [];
+});
+const startEdit = async (key: string) => {
+    const row = props.row;
+
+    if (!row || saving.value) {
+        return;
+    }
+
+    try {
+        quick.value ??= await requestJson<QuickEdit>(
+            `${visitHref(row.visitNumber)}/quick-edit`,
+        );
+    } catch {
+        editing.value = {
+            key,
+            val: '',
+            ref: '',
+            reasons: [],
+            selected: [],
+            err: 'This visit cannot be changed now. Reload the page.',
+        };
+
+        return;
+    }
+
+    const v = quick.value.visit;
+    editing.value = {
+        key,
+        val:
+            {
+                'Visit type': v.visitType,
+                Coverage:
+                    v.coverage.type === 'panel'
+                        ? String(v.coverage.panelId ?? '')
+                        : 'self_pay',
+                'Doctor and room': String(v.doctor?.id ?? ''),
+                'Visit notes': v.visitNote ?? '',
+            }[key] ?? '',
+        ref: v.coverage.memberReference ?? '',
+        reasons: v.visitReasons.structured.map((reason) => reason.publicId),
+        selected: v.visitReasons.structured.map((reason) => ({
+            publicId: reason.publicId,
+            name: reason.label,
+        })),
+        err: '',
+    };
+};
+const saveEdit = () => {
+    const q = quick.value;
+    const e = editing.value;
+    const row = props.row;
+
+    if (!q || !e || !row || saving.value) {
+        return;
+    }
+
+    const v = q.visit;
+    const coverageType =
+        e.key === 'Coverage'
+            ? e.val === 'self_pay'
+                ? 'self_pay'
+                : 'panel'
+            : v.coverage.type;
+    const panelId =
+        e.key === 'Coverage'
+            ? e.val === 'self_pay'
+                ? ''
+                : Number(e.val)
+            : (v.coverage.panelId ?? '');
+    const reference =
+        e.key === 'Coverage'
+            ? e.ref.trim()
+            : (v.coverage.memberReference ?? '');
+
+    if (coverageType === 'panel' && e.key === 'Coverage' && !reference) {
+        e.err = 'Type the member or staff reference first.';
+
+        return;
+    }
+
+    const panelChanged =
+        coverageType !== v.coverage.type ||
+        panelId !== (v.coverage.panelId ?? '');
+    saving.value = true;
+    router.patch(
+        visitHref(row.visitNumber),
+        {
+            expected_branch_id: props.branchId ?? 0,
+            lock_version: v.lockVersion,
+            queue_lock_version: v.queue?.lockVersion ?? null,
+            visit_type: e.key === 'Visit type' ? e.val : v.visitType,
+            assigned_doctor_user_id:
+                e.key === 'Doctor and room'
+                    ? Number(e.val) || ''
+                    : (v.doctor?.id ?? ''),
+            ...(v.visitReasons.structured.length
+                ? {
+                      visit_reason_public_ids:
+                          e.key === 'Visit reasons'
+                              ? e.reasons
+                              : v.visitReasons.structured.map(
+                                    (reason) => reason.publicId,
+                                ),
+                  }
+                : {}),
+            priority: v.priority,
+            coverage_type: coverageType,
+            panel_id: coverageType === 'panel' ? panelId : '',
+            coverage_member_reference:
+                coverageType === 'panel' ? reference : '',
+            coverage_panel_note: panelChanged
+                ? ''
+                : (v.coverage.panelNote ?? ''),
+            panel_note_panel_id: coverageType === 'panel' ? panelId : '',
+            panel_note_idempotency_key: crypto.randomUUID(),
+            ...(e.key === 'Visit notes' ? { visit_note: e.val } : {}),
+            from: 'board',
+        },
+        {
+            preserveScroll: true,
+            preserveState: true,
+            onError: (errors) => {
+                if (editing.value) {
+                    editing.value.err =
+                        Object.values(errors)[0] ?? 'The change was not saved.';
+                }
+            },
+            onSuccess: () => {
+                editing.value = null;
+                quick.value = null;
+                emit('saved');
+            },
+            onFinish: () => {
+                saving.value = false;
+            },
+        },
+    );
+};
 const tiles = computed(() => {
     const row = props.row;
 
@@ -345,9 +503,10 @@ const tiles = computed(() => {
             v: [doctorDisplayName(row.doctorName) || 'Auto', row.callRoom]
                 .filter(Boolean)
                 .join(' · '),
-            pen: row.statusTone === 'waiting',
+            pen: row.statusTone === 'waiting' || row.statusLabel === 'Triage',
         },
         { k: 'Visit reasons', v: row.visitNotes || '·', pen: true },
+        { k: 'Visit notes', v: row.visitNote || '·', pen: true },
         { k: 'Phone', v: row.details?.phone ?? 'Not recorded', pen: false },
     ];
 });
@@ -387,12 +546,6 @@ const showMain = computed(
                         class="flex flex-wrap items-center gap-2 text-[13px] text-[#6e6e73] dark:text-muted-foreground"
                     >
                         <span>{{ subline }}</span>
-                        <WhatsAppLink
-                            :can-whatsapp="row.canWhatsapp"
-                            :route-key="row.visitNumber"
-                            context="visit"
-                            compact
-                        />
                     </DialogDescription>
                 </div>
                 <button
@@ -452,7 +605,12 @@ const showMain = computed(
                     <div
                         v-for="tile in tiles"
                         :key="tile.k"
-                        class="rounded-xl bg-[#f5f5f7] px-2.5 py-2 dark:bg-white/5"
+                        class="rounded-xl border px-2.5 py-2"
+                        :class="
+                            editing?.key === tile.k
+                                ? 'border-[#007aff] bg-card'
+                                : 'border-transparent bg-[#f5f5f7] dark:bg-white/5'
+                        "
                     >
                         <div class="flex items-center gap-1">
                             <dt
@@ -460,16 +618,86 @@ const showMain = computed(
                             >
                                 {{ tile.k }}
                             </dt>
-                            <Link
-                                v-if="tile.pen && canEdit"
-                                :href="editHref"
+                            <button
+                                v-if="
+                                    tile.pen &&
+                                    canEdit &&
+                                    editing?.key !== tile.k
+                                "
+                                type="button"
                                 :aria-label="`Change ${tile.k}`"
                                 :title="`Change ${tile.k}`"
                                 class="grid size-6 place-items-center rounded-full border border-black/[0.12] bg-white text-[13px] leading-none text-[#006ae0] dark:border-white/20 dark:bg-card"
-                                >✎</Link
+                                @click="startEdit(tile.k)"
                             >
+                                ✎
+                            </button>
                         </div>
-                        <dd class="text-[13px] font-semibold break-words">
+                        <dd
+                            v-if="editing?.key === tile.k"
+                            class="mt-1 flex flex-col gap-1.5"
+                        >
+                            <OperationalSelect
+                                v-if="editOptions.length"
+                                v-model="editing.val"
+                                :label="tile.k"
+                                :options="editOptions"
+                                trigger-class="border-0 !h-[34px] !rounded-[10px] !border-[1px] border-solid !border-[#c7c7cc] bg-card dark:!border-white/20"
+                            />
+                            <VisitReasonPicker
+                                v-else-if="tile.k === 'Visit reasons'"
+                                v-model="editing.reasons"
+                                v-model:selected="editing.selected"
+                            />
+                            <input
+                                v-else-if="quick"
+                                v-model="editing.val"
+                                :aria-label="tile.k"
+                                maxlength="500"
+                                class="h-[34px] w-full rounded-[10px] border-[1px] border-solid border-[#c7c7cc] bg-card px-3 dark:border-white/20"
+                            />
+                            <input
+                                v-if="
+                                    tile.k === 'Coverage' &&
+                                    editing.val !== 'self_pay'
+                                "
+                                v-model="editing.ref"
+                                placeholder="Member or staff reference"
+                                aria-label="Member or staff reference"
+                                maxlength="100"
+                                class="h-[34px] w-full rounded-[10px] border-[1px] border-solid border-[#c7c7cc] bg-card px-3 dark:border-white/20"
+                            />
+                            <span
+                                v-if="editing.err"
+                                role="alert"
+                                class="text-[12px] text-[#a3121c] dark:text-red-300"
+                                >{{ editing.err }}</span
+                            >
+                            <span class="flex gap-1.5">
+                                <button
+                                    type="button"
+                                    class="flex-1 rounded-full bg-[#006ae0] px-2.5 py-1.5 text-[13px] font-semibold text-white disabled:opacity-45"
+                                    :disabled="saving || !quick"
+                                    @click="saveEdit"
+                                >
+                                    ✓ Save
+                                </button>
+                                <button
+                                    type="button"
+                                    aria-label="Cancel"
+                                    class="rounded-full border border-black/15 bg-white px-3 py-1.5 text-[13px] dark:border-white/20 dark:bg-card"
+                                    @click="editing = null"
+                                >
+                                    ✕
+                                </button>
+                            </span>
+                        </dd>
+                        <dd
+                            v-else
+                            class="text-[13px] font-semibold break-words"
+                            :class="{ 'cursor-pointer': tile.pen && canEdit }"
+                            @click="tile.pen && canEdit && startEdit(tile.k)"
+                        >
                             {{ tile.v }}
                         </dd>
                     </div>
@@ -537,7 +765,7 @@ const showMain = computed(
                     :branch-id="branchId"
                     :from="from ?? 'queue'"
                     variant="select"
-                    @changed="emit('readinessChanged')"
+                    @changed="emit('saved')"
                 />
 
                 <!-- Her pick B (20 Dec 2026): every other action is a small icon with its name, always visible. -->

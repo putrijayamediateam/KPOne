@@ -1712,6 +1712,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('visits/{visit}/edit', [VisitController::class, 'edit'])
             ->middleware('permission:visits.update.branch')
             ->name('visits.edit');
+        Route::get('visits/{visit}/quick-edit', [VisitController::class, 'quickEdit'])
+            ->middleware(['permission:visits.update.branch', 'can:update,visit', 'sensitive.no-store'])
+            ->name('visits.quick-edit');
         Route::patch('visits/{visit}', [VisitController::class, 'update'])
             ->middleware('permission:visits.update.branch')
             ->name('visits.update');

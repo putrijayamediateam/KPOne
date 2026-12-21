@@ -62,6 +62,8 @@ export type PatientBoardRow = {
     arrivedDate: string;
     arrivedTime: string;
     visitNotes: string | null;
+    /** Rebuild page 3: the front desk's short visit note (prototype "Visit notes"). */
+    visitNote?: string | null;
     doctorName: string | null;
     coverageLabel: string;
     panelNote?: string | null;

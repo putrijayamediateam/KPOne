@@ -6,7 +6,7 @@
 // Queue board keeps its own table in PatientBoard.vue.
 import { router } from '@inertiajs/vue3';
 import { LoaderCircle } from '@lucide/vue';
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import WhatsAppLink from '@/components/patient/WhatsAppLink.vue';
 import VisitRowDialog from '@/components/patient-board/VisitRowDialog.vue';
 import type {
@@ -37,12 +37,11 @@ const emit = defineEmits<{
     callDispensary: [row: PatientBoardRow];
     cancel: [row: PatientBoardRow];
     readinessChanged: [];
+    visitSaved: [];
 }>();
 
-const visitHref = (number: string) => `/visits/${encodeURIComponent(number)}`;
-
 // CL3: the row's one main step, in the order of the visit's journey; it is the pop-up's main button.
-const mainAction = (row: PatientBoardRow): RowMainAction => {
+const mainAction = (row: PatientBoardRow): RowMainAction | null => {
     if (row.can.sendToWaiting) {
         return {
             kind: 'emit',
@@ -106,11 +105,9 @@ const mainAction = (row: PatientBoardRow): RowMainAction => {
         };
     }
 
-    return {
-        kind: 'link',
-        label: 'Open visit',
-        href: visitHref(row.visitNumber),
-    };
+    // Rebuild page 3 (owner, 22 Dec 2026): as in the prototype, no next step for this person leaves only Close
+    // (Visit details stays an icon).
+    return null;
 };
 // DSP-PAY-1 (owner, 14 Dec 2026): a Dispensing row opens its dispensary page and an Awaiting billing row
 // opens the payment page, the same links the row's own buttons already offer. (Kept beside the click handler
@@ -122,6 +119,19 @@ const rowWork = (row: PatientBoardRow): string | null =>
 // The row opens the visit pop-up; on the Dispensing and Awaiting billing tabs it opens the row's work page.
 const dialogOpen = ref(false);
 const dialogRow = ref<PatientBoardRow | null>(null);
+// A change saved in the pop-up reloads the board; the open pop-up follows its row.
+watch(
+    () => props.rows,
+    (rows) => {
+        const open = dialogRow.value;
+
+        if (open) {
+            dialogRow.value =
+                rows.find((row) => row.visitNumber === open.visitNumber) ??
+                open;
+        }
+    },
+);
 const openRow = (event: Event, row: PatientBoardRow) => {
     const target = event.target as HTMLElement | null;
 
@@ -367,6 +377,7 @@ const subLine = (row: PatientBoardRow) =>
             :view-only="from === 'queue' && dialogRow?.statusTone === 'removed'"
             @action="onDialogAction"
             @readiness-changed="$emit('readinessChanged')"
+            @saved="$emit('visitSaved')"
         />
     </div>
 </template>
