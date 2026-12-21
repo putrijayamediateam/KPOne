@@ -46,6 +46,7 @@ import { EmptyState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
 import { JsonRequestError, requestJson } from '@/lib/json-client';
 import { rmToSen } from '@/lib/money';
+import { trimQuantity } from '@/lib/supplier-terms';
 
 type MedicineRow = {
     publicId: string;
@@ -74,6 +75,7 @@ type MedicineRow = {
     stock?: {
         skuCode: string;
         unit: string;
+        pack?: string | null;
         batches: {
             batch: string;
             expiry: string;
@@ -166,13 +168,21 @@ const facts = (row: MedicineRow) =>
         { k: 'Indication', v: row.defaultIndication },
         {
             k: 'Usual dose',
-            v: [row.defaultDosageAmount, row.defaultDosageUnit]
+            v: [
+                row.defaultDosageAmount
+                    ? trimQuantity(row.defaultDosageAmount)
+                    : null,
+                row.defaultDosageUnit,
+            ]
                 .filter(Boolean)
                 .join(' '),
         },
         { k: 'Frequency', v: row.defaultFrequency },
         { k: 'Duration', v: row.defaultDuration },
-        { k: 'Usual quantity', v: row.usualQuantity },
+        {
+            k: 'Usual quantity',
+            v: row.usualQuantity ? trimQuantity(row.usualQuantity) : null,
+        },
         { k: 'Instruction', v: row.defaultInstruction },
         { k: 'Precaution', v: row.defaultPrecaution },
     ].map((fact) => ({ k: fact.k, v: fact.v || '—' }));
@@ -1041,8 +1051,11 @@ const toggleDescription = computed(() => {
                                 {{ selected.displayName }}
                             </h2>
                             <p class="text-[13px] text-muted-foreground">
-                                Code {{ selected.code }} · stock unit
-                                {{ selected.orderUnit }}
+                                Code {{ selected.code }} ·
+                                {{
+                                    selected.stock?.pack ??
+                                    `stock unit ${selected.orderUnit}`
+                                }}
                             </p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">

@@ -141,6 +141,7 @@ const form = useForm({
 });
 // CAT-11: a fixed list of categories. A category saved before the list stays as its own option, so editing other
 // fields of an older service never changes it.
+const showTariff = ref(false);
 const categoryOptions = computed(() => {
     const options = [
         { value: '', label: 'No category' },
@@ -594,7 +595,18 @@ const toggleDescription = computed(() => {
                     The doctor or counter picks this service on the bill the
                     same way as a medicine. It has no SKU, batch or stock.
                 </section>
+                <!-- Run test (owner, 21 Dec 2026): the prototype has no tariff box under every service; it shows on a
+                     Consultation service and stays one click away from the others. -->
+                <button
+                    v-if="selected?.category !== 'Consultation' && !showTariff"
+                    type="button"
+                    class="self-start text-sm font-semibold text-primary hover:underline"
+                    @click="showTariff = true"
+                >
+                    Consultation fee
+                </button>
                 <ConsultationTariffPanel
+                    v-else
                     :tariff="consultationTariff"
                     :can-manage-prices="setup.canManagePrices"
                     :can-publish-prices="setup.canPublishPrices"

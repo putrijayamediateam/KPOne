@@ -32,8 +32,9 @@ final class InventoryNumbers
         $stem = $prefix.'-'.CarbonImmutable::now('Asia/Kuala_Lumpur')->format('ym').'-';
         DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ["inventory-number:{$organisationId}:{$stem}"]);
         $last = DB::table($table)->where('organisation_id', $organisationId)->where($column, 'like', $stem.'%')
-            ->whereRaw("{$column} ~ ?", ['^'.preg_quote($stem, '/').'[0-9]+$'])
-            ->selectRaw("MAX(CAST(SUBSTRING({$column} FROM ?) AS INTEGER)) AS n", [strlen($stem) + 1])->value('n');
+            ->whereRaw("{$column} ~ ?", ['^'.$stem.'[0-9]+$'])
+            // The start is cast: a text bound to SUBSTRING ... FROM would be read as a pattern, not a position.
+            ->selectRaw("MAX(CAST(SUBSTRING({$column} FROM CAST(? AS INTEGER)) AS INTEGER)) AS n", [strlen($stem) + 1])->value('n');
 
         return $stem.str_pad((string) ((int) $last + 1), 3, '0', STR_PAD_LEFT);
     }

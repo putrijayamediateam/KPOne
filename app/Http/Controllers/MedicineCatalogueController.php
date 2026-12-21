@@ -25,6 +25,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -120,7 +121,7 @@ class MedicineCatalogueController extends Controller
      * active branch (the prototype's SKU rows: code, expiry, batch, on hand). Read only; null without stock view.
      *
      * @param  list<int>  $medicineIds
-     * @return array<int, array{skuCode: string, unit: string, batches: list<array{batch: string, expiry: string, held: bool, quantity: float}>}>
+     * @return array<int, array{skuCode: string, unit: string, pack: string|null, batches: list<array{batch: string, expiry: string, held: bool, quantity: float}>}>
      */
     private function stockFor(User $actor, BranchAccessService $branches, array $medicineIds): array
     {
@@ -132,7 +133,7 @@ class MedicineCatalogueController extends Controller
         $skus = DB::table('medicine_catalogue_inventory_skus as m')
             ->join('inventory_skus as s', fn ($join) => $join->on('s.id', '=', 'm.inventory_sku_id')->on('s.organisation_id', '=', 'm.organisation_id'))
             ->where('m.organisation_id', $organisationId)->where('m.is_active', true)->whereIn('m.medicine_catalogue_item_id', $medicineIds)
-            ->get(['m.medicine_catalogue_item_id as medicine', 's.id', 's.sku_code', 's.stock_unit']);
+            ->get(['m.medicine_catalogue_item_id as medicine', 's.id', 's.sku_code', 's.stock_unit', 's.pack_size', 's.purchase_unit']);
         $locationIds = DB::table('inventory_locations')->where('organisation_id', $organisationId)->where('branch_id', $branch->id)
             ->where('type', '<>', InventoryLocation::TYPE_DISPENSARY_RETURNS)->pluck('id')->all();
         $balances = $skus->isEmpty() || $locationIds === [] ? collect() : DB::table('inventory_stock_balances as b')
@@ -149,6 +150,9 @@ class MedicineCatalogueController extends Controller
             $stock[(int) $sku->medicine] = [
                 'skuCode' => (string) $sku->sku_code,
                 'unit' => (string) $sku->stock_unit,
+                // Run test (owner, 21 Dec 2026): the prototype's header line "box of 100 tablets".
+                'pack' => ($size = rtrim(rtrim((string) $sku->pack_size, '0'), '.')) === '1' ? null
+                    : "{$sku->purchase_unit} of {$size} ".Str::plural((string) $sku->stock_unit, 2),
                 'batches' => $balances->get($sku->id, collect())->map(fn ($row): array => [
                     'batch' => (string) $row->batch_number,
                     'expiry' => (string) $row->expiry,
