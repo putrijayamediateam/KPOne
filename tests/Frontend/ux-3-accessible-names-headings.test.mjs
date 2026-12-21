@@ -39,7 +39,15 @@ for (const [path, heading] of [
         const h1s = nodes.filter((node) => node.tag === 'h1');
 
         assert.equal(h1s.length, 1);
-        assert.equal(text(h1s[0]), heading);
+        if (path.endsWith('Registration/Index.vue')) {
+            // Rebuild page 5 (owner, 22 Dec 2026): the Check-in tab titles the page "Check-in requests" like the prototype.
+            assert.match(
+                readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8'),
+                /<h1[^>]*>\s*\{\{\s*isQrIntake \? 'Check-in requests' : 'Registration board'\s*\}\}/,
+            );
+        } else {
+            assert.equal(text(h1s[0]), heading);
+        }
 
         if (
             path.endsWith('Registration/Index.vue') ||

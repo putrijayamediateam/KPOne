@@ -71,42 +71,34 @@ test('chosen sliding pills on the visit pages are never bold', () => {
     );
 });
 
-test('the Check-in requests tab carries its dark island under the view tabs row', () => {
+// Rebuild page 5 (owner, 22 Dec 2026, "sama mcm prototype"): the prototype has no dark islands on Check-in. The list
+// is one card headed "Online Check-in Requests" with a green "Verify oldest" button; the review pop-up has a blue
+// Start checking bar and the Accept button in its footer.
+test('the Check-in requests tab is one prototype card with Verify oldest', () => {
     const table = read(
         'resources/js/components/registration/QrIntakeTable.vue',
     );
     const index = read('resources/js/pages/Registration/Index.vue');
-    const start = table.indexOf(
-        '<Teleport defer to="#registration-qr-island">',
-    );
 
-    assert.ok(start > 0);
-    const block = table.slice(start, table.indexOf('</Teleport>', start));
-    assert.match(block, island);
-    assert.match(block, /\{\{\s*oldestLabel\s*\}\}/);
-    assert.match(block, /aria-label="Verify the oldest waiting form"/);
-    assert.match(block, /v-if="canCreate"/);
-    assert.match(
-        index,
-        // Rebuild page 1 (owner, 21 Dec 2026): the view tabs are the prototype's pill group, so the island sits below.
-        /v-if="isQrIntake && qrIntakes"\s+id="registration-qr-island"/,
-    );
-    assert.match(index, /:can-create="canCreate"/);
+    assert.ok(!table.includes('<Teleport'));
+    assert.match(table, /Online Check-in Requests/);
+    assert.match(table, /aria-label="Verify the oldest waiting form"/);
+    assert.ok(!index.includes('registration-qr-island'));
 });
 
-test('the intake review page has a dark island with the status, the wait and Start checking, then Accept', () => {
+test('the intake review pop-up has a Start checking bar, the wait chip and Accept in its footer', () => {
     const review = read('resources/js/pages/RegistrationReview/Show.vue');
     const start = review.indexOf('data-testid="intake-review-island"');
-    const block = review.slice(start, review.indexOf('</header>', start));
+    const block = review.slice(start, review.indexOf('</div>', start));
 
     assert.ok(start > 0);
-    assert.match(block, island);
-    assert.match(block, /· waiting \{\{ waited \}\}/);
-    assert.match(block, /@click="startReview"\s*>Start checking</);
-    assert.match(block, /form="review-accept-form"/);
+    assert.match(block, /@click="startReview"\s*>\s*Start checking/);
+    assert.match(review, /· waiting \{\{ waited \}\}/);
+    assert.match(review, /form="review-accept-form"/);
+    assert.match(review, /:disabled="acceptance\.processing"/);
     assert.match(
-        block,
-        /:disabled="acceptance\.processing \|\| unsavedChanges"/,
+        review,
+        /if \(unsavedChanges\.value \|\| missing\.value\.length > 0\)/,
     );
     assert.match(review, /id="review-accept-form"/);
 });

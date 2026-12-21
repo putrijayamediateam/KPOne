@@ -8,38 +8,25 @@ const read = (path) =>
     readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const table = read('resources/js/components/registration/QrIntakeTable.vue');
 
-test('QR intake chips use tokens: warning Pending, accent Reviewed, danger Rejected, outline quiet states', () => {
+// Rebuild page 5 (owner, 22 Dec 2026, "sama mcm prototype"): the chips take the prototype's tones (blue Waiting, amber
+// Being checked or Asked to correct, green Accepted, red Rejected, grey quiet states), each with a dark variant.
+test('QR intake chips use the prototype tones, each with a dark variant', () => {
+    assert.match(table, /'bg-\[#e8f0fe\] text-\[#1a4fa0\] dark:bg-primary\/20/);
+    assert.match(table, /'bg-\[#e3f4e8\] text-\[#1d6b34\] dark:bg-success\/20/);
     assert.match(
         table,
-        /pending: 'border-warning\/25 bg-warning\/10 text-warning-strong'/,
+        /'bg-\[#fde7e9\] text-\[#a3121c\] dark:bg-destructive\/20/,
     );
-    assert.match(
-        table,
-        /reviewed: 'border-brand\/25 bg-brand\/10 text-brand-strong'/,
-    );
-    assert.match(
-        table,
-        /rejected: 'border-destructive\/25 bg-destructive\/10 text-destructive'/,
-    );
-
-    for (const tone of ['expired', 'data_purged']) {
-        assert.match(
-            table,
-            new RegExp(`${tone}: 'border-border text-muted-foreground'`),
-        );
-    }
+    assert.match(table, /'bg-\[#fff4dc\] text-\[#7a4f00\] dark:bg-warning\/20/);
+    assert.match(table, /'bg-\[#ececf0\] text-\[#48484a\] dark:bg-muted/);
 });
 
-test('every QR intake chip draws its border, and no pale palette colour is left', () => {
-    const chips = table.match(
-        /class="inline-flex[^"]*"\s*:class="statusClass\[item\.displayStatus\]"/g,
+test('every QR intake chip is a round pill, and no pale palette colour is left', () => {
+    assert.match(
+        table,
+        /rounded-full px-\[9px\] py-0\.5 text-\[12px\] font-bold/,
     );
-    assert.equal(chips?.length, 4);
-
-    for (const chip of chips) {
-        assert.match(chip, / border /);
-    }
-
+    assert.match(table, /:class="chipTone\(item\)"/);
     assert.doesNotMatch(
         table,
         /\b(?:bg|text)-(?:amber|emerald|red|rose|pink|green)-\d/,

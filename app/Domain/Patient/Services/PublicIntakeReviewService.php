@@ -13,12 +13,14 @@ use App\Domain\Queue\Models\OtcQueueEntry;
 use App\Domain\Queue\Models\QueueEntry;
 use App\Domain\Queue\Services\OtcQueueService;
 use App\Domain\Queue\Services\QueueEntryService;
+use App\Domain\Visit\Models\Panel;
 use App\Domain\Visit\Models\Visit;
 use App\Domain\Visit\Services\VisitRegistrationService;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
@@ -76,6 +78,10 @@ class PublicIntakeReviewService
             ->orderByDesc('id')
             ->paginate(self::HISTORY_PER_PAGE, page: max(1, $historyPage));
 
+        // The coverage the patient chose, named once per page (owner, 22 Dec 2026: a Coverage column as in the prototype).
+        $panelNames = Panel::query()->where('organisation_id', $actor->organisation_id)
+            ->whereIn('id', $pending->concat($history->items())->map(fn (PublicPatientIntake $intake) => data_get(Arr::wrap($intake->encrypted_payload), 'coverage.panel_id'))->filter()->unique()->values())
+            ->pluck('name', 'id');
         $row = fn (PublicPatientIntake $intake): array => [
             'publicId' => $intake->public_id,
             'status' => $intake->status,
@@ -87,7 +93,7 @@ class PublicIntakeReviewService
                 default => $intake->status,
             },
             'submissionType' => $intake->submission_type,
-            'summary' => $intake->encrypted_payload === null ? null : $this->summary($intake),
+            'summary' => $intake->encrypted_payload === null ? null : [...$this->summary($intake), 'coverage' => $this->coverageLabel($intake, $panelNames)],
             'submittedAt' => $intake->submitted_at->toIso8601String(),
             'expiresAt' => $intake->expires_at->toIso8601String(),
             'lockVersion' => $intake->lock_version,
@@ -589,6 +595,16 @@ class PublicIntakeReviewService
      *
      * @return array{name: string, age: int|null, purpose: string|null, complaint: string|null, duration: string|null}
      */
+    /** @param Collection<int, string> $panelNames */
+    private function coverageLabel(PublicPatientIntake $intake, $panelNames): string
+    {
+        $coverage = Arr::wrap(data_get(Arr::wrap($intake->encrypted_payload), 'coverage'));
+
+        return ($coverage['type'] ?? null) === 'panel'
+            ? 'Panel · '.($panelNames[$coverage['panel_id'] ?? 0] ?? 'not found')
+            : 'Self-pay';
+    }
+
     private function summary(PublicPatientIntake $intake): array
     {
         $payload = Arr::wrap($intake->encrypted_payload);

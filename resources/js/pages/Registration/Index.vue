@@ -945,13 +945,18 @@ const clearAll = () => resetFilters();
                 <h1
                     class="m-0 text-[26px] leading-[1.15] font-bold text-foreground"
                 >
-                    Registration board
+                    {{
+                        isQrIntake ? 'Check-in requests' : 'Registration board'
+                    }}
                 </h1>
                 <div
                     class="mt-0.5 text-[13px] text-[#6e6e73] dark:text-zinc-400"
                 >
-                    Every patient in the branch today, from registration to
-                    payment
+                    {{
+                        isQrIntake
+                            ? 'Patients who filled the QR form on their phone'
+                            : 'Every patient in the branch today, from registration to payment'
+                    }}
                 </div>
             </div>
             <div class="w-40">
@@ -1018,11 +1023,6 @@ const clearAll = () => resetFilters();
                 >Patients</Link
             >
         </nav>
-        <div
-            v-if="isQrIntake && qrIntakes"
-            id="registration-qr-island"
-            class="flex max-w-full"
-        ></div>
 
         <div
             v-if="onBoard && kpis.length"
@@ -1053,7 +1053,6 @@ const clearAll = () => resetFilters();
             :branch="qrIntakes.branch"
             :items="qrIntakes.items"
             :history="qrIntakes.history"
-            :can-create="canCreate"
             @history-page-change="changeQrHistoryPage"
         />
 

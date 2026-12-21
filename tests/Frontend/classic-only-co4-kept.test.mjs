@@ -575,8 +575,7 @@ test('Classic Not ready and Ready actions keep their reasons and request; the QR
         '/registration-review/${item.publicId}',
         'item.canVerify',
         'item.visitUrl',
-        "'See a doctor / illness'",
-        "'Medical check-up'",
+        // Rebuild page 5 (owner, 22 Dec 2026): the list shows the prototype's columns; the purpose shows on the review.
         'Redacted after retention period',
         'No QR intake records are available for this branch.',
         'history-page-change',

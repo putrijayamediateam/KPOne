@@ -32,7 +32,7 @@ test('the pages that had their own back variants now use BackLink', () => {
         'Clinical/Review',
         'Clinical/HistoryShow',
         'Registration/Show',
-        'RegistrationReview/Show',
+        // RegistrationReview/Show left (owner, 22 Dec 2026, rebuild page 5): a prototype pop-up with a × close.
         'Billing/Invoice',
         'Billing/Review',
         'Visits/History',

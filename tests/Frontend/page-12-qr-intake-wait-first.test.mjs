@@ -12,41 +12,37 @@ const table = readFileSync(
     'utf8',
 );
 
-test('each waiting form leads with its time waiting, amber from 30 minutes, kept current', () => {
+// Rebuild page 5 (owner, 22 Dec 2026, "sama mcm prototype"): one card "Online Check-in Requests" and one table of every
+// form with the prototype's columns and words; the time-waiting column, the filter chips and the folded history went.
+test('each form shows when it was sent, in the prototype columns', () => {
+    for (const heading of ['Name', 'Reason', 'Coverage', 'Sent at', 'Status']) {
+        assert.match(table, new RegExp(`<span>${heading}</span>`));
+    }
     assert.match(
         table,
-        /const longWait = \(item: QrIntakeItem\) => minutesWaiting\(item\) >= 30;/,
+        /grid-cols-\[1\.6fr_1\.3fr_0\.9fr_0\.8fr_1\.2fr_0\.7fr\]/,
     );
-    assert.equal(
-        table.match(/longWait\(item\) \? 'text-warning-strong' : ''/g)?.length,
-        2,
-    );
+    assert.doesNotMatch(table, /const longWait/);
     assert.match(
         table,
         /setInterval\(\(\) => \(now\.value = Date\.now\(\)\), 30_000\)/,
     );
-    assert.match(
-        table,
-        /minutes < 1 \? 'Now' : formatElapsedMinutes\(minutes\)/,
-    );
 });
 
-test('a waiting form says New, Being checked or Asked to fix instead of Pending', () => {
-    assert.match(table, /pending: 'New'/);
+test('a waiting form says Waiting, Being checked or Asked to correct, as in the prototype', () => {
+    assert.match(table, /pending: 'Waiting'/);
     assert.match(table, /under_review: 'Being checked'/);
-    assert.match(table, /correction_required: 'Asked to fix'/);
-    assert.equal(table.match(/\{\{ chipLabel\(item\) \}\}/g)?.length, 4);
+    assert.match(table, /correction_required: 'Asked to correct'/);
+    assert.equal(table.match(/\{\{ chipLabel\(item\) \}\}/g)?.length, 1);
 });
 
-test('filter chips replace the tiles and narrow the waiting list', () => {
-    assert.doesNotMatch(table, /const tiles|new patients/);
-    assert.match(table, /label: 'All', count: pendingItems\.value\.length/);
+test('one table of every form: waiting first, then the history page, no filter chips', () => {
+    assert.doesNotMatch(table, /OperationalTabs|:tabs="filters"/);
     assert.match(
         table,
-        /<OperationalTabs[\s\S]*?variant="segmented"[\s\S]*?:tabs="filters"/,
+        /\.\.\.pendingItems\.value,\s+\.\.\.historyItems\.value,/,
     );
-    assert.equal(table.match(/v-for="item in shownItems"/g)?.length, 2);
-    assert.match(table, /'No waiting forms in this filter\.'/);
+    assert.equal(table.match(/v-for="item in shownItems"/g)?.length, 1);
 });
 
 test('the list refreshes itself every 15 seconds while visible, quietly, and stops when the tab closes', () => {
@@ -57,7 +53,6 @@ test('the list refreshes itself every 15 seconds while visible, quietly, and sto
     assert.doesNotMatch(table, /data: \{ qr_history_page/);
     assert.match(table, /showProgress: false/);
     assert.match(table, /clearInterval\(clock\);\s+clearInterval\(poll\);/);
-    assert.match(table, /'Updated just now'/);
 });
 
 test('a form that arrives after the tab opened is marked Just in for two minutes', () => {
@@ -66,7 +61,7 @@ test('a form that arrives after the tab opened is marked Just in for two minutes
         /new Map<string, number>\(\s+props\.items\.map\(\(item\) => \[item\.publicId, 0\]\)/,
     );
     assert.match(table, /> now\.value - 120_000/);
-    assert.equal(table.match(/>Just in<\/span/g)?.length, 2);
+    assert.equal(table.match(/>Just in<\/span/g)?.length, 1);
 });
 
 test('Verify oldest opens the oldest form that can be verified and names what it does', () => {
@@ -77,18 +72,12 @@ test('Verify oldest opens the oldest form that can be verified and names what it
     assert.match(table, /aria-label="Verify the oldest waiting form"/);
 });
 
-test('the desktop table has headings, history folds under a labelled button', () => {
-    for (const heading of ['Waiting', 'Patient', 'Reason', 'Status']) {
-        assert.match(table, new RegExp(`<span>${heading}</span>`));
-    }
-
-    assert.equal(table.match(/:aria-expanded="showHistory"/g)?.length, 2);
+test('the card is titled as in the prototype and the history still pages', () => {
+    assert.match(table, /Online Check-in Requests<\/h2>/);
     assert.match(
         table,
-        /History · \{\{ history\.total \}\} accepted, rejected or\s+expired/,
+        /class="text-\[13px\] font-bold text-\[#006ae0\] dark:text-primary"\s+>Review<\/Link/,
     );
-    assert.match(
-        table,
-        /\[purpose\(item\), item\.summary\?\.duration\]\.filter\(Boolean\)\.join\(' · '\)/,
-    );
+    assert.match(table, /history-page-change/);
+    assert.doesNotMatch(table, /:aria-expanded="showHistory"/);
 });

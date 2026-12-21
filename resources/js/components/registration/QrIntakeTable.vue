@@ -1,13 +1,9 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
-import { ChevronDown, RefreshCw } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { Button } from '@/components/ui/button';
-import { DisclosureText } from '@/components/ui/disclosure';
 import { CompactPagination } from '@/components/ui/pagination';
-import OperationalTabs from '@/components/ui/tabs/OperationalTabs.vue';
 import { openRow } from '@/composables/useRowLink';
-import { formatDateTime, formatElapsedMinutes } from '@/lib/presentation';
+import { formatDateTime } from '@/lib/presentation';
 
 type QrIntakeItem = {
     publicId: string;
@@ -26,6 +22,7 @@ type QrIntakeItem = {
         purpose: string | null;
         complaint: string | null;
         duration: string | null;
+        coverage?: string;
     } | null;
 };
 
@@ -37,68 +34,41 @@ const props = defineProps<{
     branch: { id: number; code: string; name: string };
     items: QrIntakeItem[];
     history: { total: number; currentPage: number; lastPage: number };
-    /** Redesign round 2 (owner, 9 Dec 2026, layout B): Register visit sits at the end of this tab's island. */
-    canCreate?: boolean;
 }>();
 
 defineEmits<{
     'history-page-change': [page: number];
 }>();
 
-const purposeLabel: Record<string, string> = {
-    doctor_illness: 'See a doctor / illness',
-    pregnancy_check: 'Pregnancy check',
-    scan: 'Scan',
-    vaccination: 'Vaccination',
-    medical_checkup: 'Medical check-up',
-    procedure: 'Procedure',
-    other: 'Other',
-};
 const statusLabel: Record<QrIntakeItem['displayStatus'], string> = {
-    pending: 'Pending',
-    reviewed: 'Reviewed',
+    pending: 'Waiting',
+    reviewed: 'Accepted',
     rejected: 'Rejected',
     expired: 'Expired',
     data_purged: 'Data Purged',
 };
-// A waiting form says where it stands: nobody has opened it, a colleague is checking it, or the patient was asked to fix it.
+// The prototype's words and chip colours (owner, 22 Dec 2026).
 const waitingLabel: Record<string, string> = {
-    pending: 'New',
+    pending: 'Waiting',
     under_review: 'Being checked',
-    correction_required: 'Asked to fix',
-};
-const statusClass: Record<QrIntakeItem['displayStatus'], string> = {
-    pending: 'border-warning/25 bg-warning/10 text-warning-strong',
-    reviewed: 'border-brand/25 bg-brand/10 text-brand-strong',
-    rejected: 'border-destructive/25 bg-destructive/10 text-destructive',
-    expired: 'border-border text-muted-foreground',
-    data_purged: 'border-border text-muted-foreground',
+    correction_required: 'Asked to correct',
 };
 const chipLabel = (item: QrIntakeItem) =>
     item.displayStatus === 'pending'
         ? (waitingLabel[item.status] ?? statusLabel.pending)
         : statusLabel[item.displayStatus];
-const purpose = (item: QrIntakeItem) =>
-    item.summary
-        ? (purposeLabel[item.summary.purpose ?? ''] ?? 'Not stated')
-        : null;
-const reasonNote = (item: QrIntakeItem) =>
-    [purpose(item), item.summary?.duration].filter(Boolean).join(' · ');
-const who = (item: QrIntakeItem) =>
-    item.summary
-        ? `${item.summary.age ?? '—'} years · ${item.submissionType === 'guardian' ? 'Guardian' : 'Patient'}`
-        : '';
-
+const chipTone = (item: QrIntakeItem) =>
+    item.status === 'pending'
+        ? 'bg-[#e8f0fe] text-[#1a4fa0] dark:bg-primary/20 dark:text-primary'
+        : item.displayStatus === 'reviewed'
+          ? 'bg-[#e3f4e8] text-[#1d6b34] dark:bg-success/20 dark:text-success'
+          : item.displayStatus === 'rejected'
+            ? 'bg-[#fde7e9] text-[#a3121c] dark:bg-destructive/20 dark:text-destructive'
+            : item.displayStatus === 'pending'
+              ? 'bg-[#fff4dc] text-[#7a4f00] dark:bg-warning/20 dark:text-warning-strong'
+              : 'bg-[#ececf0] text-[#48484a] dark:bg-muted dark:text-muted-foreground';
 // The clock moves every 30 seconds so the time waiting stays current while the tab is open.
 const now = ref(Date.now());
-const minutesWaiting = (item: QrIntakeItem) =>
-    (now.value - new Date(item.submittedAt).getTime()) / 60000;
-const waitLabel = (item: QrIntakeItem) => {
-    const minutes = minutesWaiting(item);
-
-    return minutes < 1 ? 'Now' : formatElapsedMinutes(minutes);
-};
-const longWait = (item: QrIntakeItem) => minutesWaiting(item) >= 30;
 const klDay = (time: number) =>
     new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuala_Lumpur' }).format(
         time,
@@ -130,48 +100,16 @@ const pendingItems = computed(() =>
 const historyItems = computed(() =>
     props.items.filter((item) => item.displayStatus !== 'pending'),
 );
-// History folds away under the waiting list; it starts open when nothing is waiting.
-const showHistory = ref(pendingItems.value.length === 0);
-
-// Filter chips replace the old tiles: each counts the waiting forms in that state and narrows the list to them.
-const filter = ref<'all' | 'pending' | 'under_review' | 'correction_required'>(
-    'all',
-);
-const filters = computed(() => [
-    { value: 'all' as const, label: 'All', count: pendingItems.value.length },
-    ...(['pending', 'under_review', 'correction_required'] as const).map(
-        (value) => ({
-            value,
-            label: waitingLabel[value],
-            count: pendingItems.value.filter((item) => item.status === value)
-                .length,
-        }),
-    ),
+// Rebuild page 5: one table, the waiting forms (oldest first) and then the history page.
+const shownItems = computed(() => [
+    ...pendingItems.value,
+    ...historyItems.value,
 ]);
-const shownItems = computed(() =>
-    filter.value === 'all'
-        ? pendingItems.value
-        : pendingItems.value.filter((item) => item.status === filter.value),
-);
 const oldestToVerify = computed(() =>
     pendingItems.value.find((item) => item.canVerify),
 );
-// The waiting list is oldest first (FIFO), so its first form is the one waiting longest.
-const oldestLabel = computed(() =>
-    pendingItems.value[0]
-        ? waitLabel(pendingItems.value[0]) === 'Now'
-            ? 'Oldest sent just now'
-            : `Oldest waiting ${waitLabel(pendingItems.value[0])}`
-        : 'No forms waiting',
-);
-
 // The list refreshes itself every 15 seconds while the tab is visible, so a new online check-in shows without a reload.
 const updatedAt = ref(Date.now());
-const updatedLabel = computed(() => {
-    const minutes = Math.floor((now.value - updatedAt.value) / 60000);
-
-    return minutes < 1 ? 'Updated just now' : `Updated ${minutes} min ago`;
-});
 let refreshing = false;
 const refresh = () => {
     if (refreshing || document.hidden) {
@@ -221,453 +159,107 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <!-- Layout B (owner, 7 Dec 2026): filter chips, a self-refreshing table led by the time waiting, history folded away. -->
-    <div class="flex min-w-0 flex-col gap-3">
-        <p class="text-[13px] text-muted-foreground">
-            Nothing is created until you accept · forms are deleted after 30
-            days
-        </p>
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <!-- The same segmented pills as the board's status tabs (owner, 7 Dec 2026). -->
-            <div
-                class="min-w-0 max-sm:[mask-image:linear-gradient(to_right,#000_70%,transparent)]"
-            >
-                <OperationalTabs
-                    class="min-w-0"
-                    variant="segmented"
-                    :model-value="filter"
-                    label="Show waiting forms"
-                    :tabs="filters"
-                    @update:model-value="
-                        (value) => (filter = value as typeof filter)
-                    "
-                />
+    <!-- Rebuild page 5 (owner, 22 Dec 2026, "sama mcm prototype"): one white card, "Online Check-in Requests" with Verify
+         oldest, and one table of every form (Name, Reason, Coverage, Sent at, Status, Review). It still refreshes itself. -->
+    <section
+        class="flex min-w-0 flex-col rounded-[18px] bg-card p-[14px] shadow-[0_1px_2px_rgba(0,0,0,0.04),0_2px_8px_rgba(0,0,0,0.03)]"
+        data-testid="qr-intake-card"
+    >
+        <div class="flex flex-wrap items-start justify-between gap-2.5">
+            <div>
+                <h2 class="text-[15px] font-bold">Online Check-in Requests</h2>
+                <p class="text-[12px] text-muted-foreground">
+                    Nothing is created until you accept · forms are deleted
+                    after 30 days
+                </p>
             </div>
-            <!-- Redesign round 2 (owner, 9 Dec 2026, layout B): the tab's dark island, carried up to the right end of the
-                 view tabs row (every island sits there), with the oldest wait, Verify oldest and Register visit. -->
-            <Teleport defer to="#registration-qr-island">
-                <div
-                    data-testid="qr-intake-island"
-                    class="flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-[26px] bg-[#1c1c1e] py-1 pr-1 pl-3.5 text-[13px] text-[#f5f5f7] shadow-[0_8px_24px_rgba(0,0,0,0.18)] ring-1 ring-white/10 max-sm:w-full max-sm:justify-between sm:min-h-11 dark:bg-[#2c2c2e]"
-                >
-                    <span class="font-medium whitespace-nowrap">{{
-                        oldestLabel
-                    }}</span>
-                    <span
-                        class="inline-flex items-center gap-1.5 text-xs whitespace-nowrap text-white/60"
-                        role="status"
-                    >
-                        <RefreshCw class="size-3.5" />{{ updatedLabel }}
-                    </span>
-                    <Button
-                        v-if="oldestToVerify"
-                        as-child
-                        variant="secondary"
-                        class="min-h-11 rounded-full bg-white px-4 text-[#1c1c1e] hover:bg-white/90 lg:min-h-9"
-                    >
-                        <Link
-                            :href="`/registration-review/${oldestToVerify.publicId}`"
-                            aria-label="Verify the oldest waiting form"
-                            >Verify oldest</Link
-                        >
-                    </Button>
-                    <Button
-                        v-if="canCreate"
-                        as-child
-                        class="min-h-11 rounded-full lg:min-h-9"
-                        ><Link href="/registration/create"
-                            >Register visit</Link
-                        ></Button
-                    >
-                </div>
-            </Teleport>
+            <Link
+                v-if="oldestToVerify"
+                :href="`/registration-review/${oldestToVerify.publicId}`"
+                aria-label="Verify the oldest waiting form"
+                class="rounded-full border border-solid border-[#1d7a3a] bg-[#1d7a3a] px-3.5 py-2 text-[13px] font-bold text-white hover:bg-[#1d7a3a]/90"
+                >Verify oldest</Link
+            >
         </div>
-        <section
-            class="min-w-0 overflow-hidden rounded-[14px] bg-card shadow-card"
-        >
-            <!-- Desktop: a table with headings, at most two lines per cell -->
-            <div class="hidden md:block">
+        <div class="mt-2 overflow-x-auto">
+            <div class="min-w-[640px]">
                 <div
-                    class="grid grid-cols-[112px_minmax(0,1fr)_minmax(0,1.4fr)_116px_92px] gap-4 border-b px-4 py-2 text-xs font-medium text-muted-foreground"
+                    class="grid grid-cols-[1.6fr_1.3fr_0.9fr_0.8fr_1.2fr_0.7fr] gap-2 px-2.5 py-2 text-[12px] font-semibold text-muted-foreground"
                 >
-                    <span>Waiting</span>
-                    <span>Patient</span>
+                    <span>Name</span>
                     <span>Reason</span>
+                    <span>Coverage</span>
+                    <span>Sent at</span>
                     <span>Status</span>
                     <span class="sr-only">Action</span>
                 </div>
-                <div class="divide-y divide-border/60">
-                    <div
-                        v-for="item in shownItems"
-                        :key="item.publicId"
-                        class="grid min-h-[60px] grid-cols-[112px_minmax(0,1fr)_minmax(0,1.4fr)_116px_92px] items-center gap-4 px-4 py-2.5"
-                        :class="[
-                            justIn(item) ? 'bg-brand/5' : 'hover:bg-muted/40',
-                            rowHref(item) ? 'cursor-pointer' : '',
-                        ]"
-                        @click="openRow($event, rowHref(item))"
-                    >
-                        <div class="min-w-0 tabular-nums">
-                            <p
-                                class="text-[15px] leading-5 font-semibold whitespace-nowrap"
-                                :class="
-                                    longWait(item) ? 'text-warning-strong' : ''
-                                "
-                            >
-                                {{ waitLabel(item) }}
-                            </p>
-                            <p class="text-xs text-muted-foreground">
-                                {{ timeLabel(item) }}
-                            </p>
-                        </div>
-                        <div v-if="item.summary" class="min-w-0 text-[13px]">
-                            <p class="flex min-w-0 items-center gap-1.5">
-                                <span class="truncate font-medium">{{
-                                    item.summary.name
-                                }}</span>
-                                <span
-                                    v-if="justIn(item)"
-                                    class="shrink-0 rounded-full bg-brand/10 px-1.5 text-xs font-medium text-brand-strong"
-                                    >Just in</span
-                                >
-                            </p>
-                            <p class="truncate text-xs text-muted-foreground">
-                                {{ who(item) }}
-                            </p>
-                        </div>
-                        <span v-else class="text-[13px] text-muted-foreground"
-                            >Redacted after retention period</span
-                        >
-                        <div class="min-w-0 text-[13px]">
-                            <DisclosureText :text="item.summary?.complaint" />
-                            <p class="truncate text-xs text-muted-foreground">
-                                {{ reasonNote(item) }}
-                            </p>
-                        </div>
-                        <span>
-                            <span
-                                class="inline-flex rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap"
-                                :class="statusClass[item.displayStatus]"
-                                >{{ chipLabel(item) }}</span
-                            >
-                        </span>
-                        <div class="text-right">
-                            <Button
-                                v-if="item.canVerify"
-                                as-child
-                                size="sm"
-                                class="h-[30px] w-full rounded-full"
-                            >
-                                <Link
-                                    :href="`/registration-review/${item.publicId}`"
-                                    :aria-label="verifyLabel(item)"
-                                    >Verify</Link
-                                >
-                            </Button>
-                            <Button
-                                v-else-if="item.visitUrl"
-                                as-child
-                                size="sm"
-                                variant="outline"
-                                class="h-8"
-                            >
-                                <Link :href="item.visitUrl">View Visit</Link>
-                            </Button>
-                            <span v-else class="text-muted-foreground">—</span>
-                        </div>
-                    </div>
-                </div>
-                <p
-                    v-if="items.length > 0 && shownItems.length === 0"
-                    class="px-4 py-8 text-center text-sm text-muted-foreground"
-                >
-                    {{
-                        pendingItems.length
-                            ? 'No waiting forms in this filter.'
-                            : 'No online check-ins are waiting.'
-                    }}
-                </p>
-                <template v-if="history.total > 0">
-                    <button
-                        type="button"
-                        class="flex w-full items-center gap-2 border-t bg-muted/10 px-4 py-2 text-left text-xs font-medium text-muted-foreground hover:bg-muted/20"
-                        :aria-expanded="showHistory"
-                        @click="showHistory = !showHistory"
-                    >
-                        <ChevronDown
-                            class="size-4 transition-transform"
-                            :class="showHistory ? 'rotate-180' : ''"
-                        />
-                        History · {{ history.total }} accepted, rejected or
-                        expired
-                    </button>
-                    <div v-if="showHistory" class="divide-y divide-border/60">
-                        <div
-                            v-for="item in historyItems"
-                            :key="item.publicId"
-                            class="grid grid-cols-[112px_minmax(0,1fr)_minmax(0,1.4fr)_116px_92px] items-center gap-4 px-4 py-2.5 hover:bg-muted/40"
-                            :class="rowHref(item) ? 'cursor-pointer' : ''"
-                            @click="openRow($event, rowHref(item))"
-                        >
-                            <p
-                                class="text-xs text-muted-foreground tabular-nums"
-                            >
-                                {{ timeLabel(item) }}
-                            </p>
-                            <div
-                                v-if="item.summary"
-                                class="min-w-0 text-[13px]"
-                            >
-                                <p class="truncate font-medium">
-                                    {{ item.summary.name }}
-                                </p>
-                                <p
-                                    class="truncate text-xs text-muted-foreground"
-                                >
-                                    {{ who(item) }}
-                                </p>
-                            </div>
-                            <span
-                                v-else
-                                class="text-[13px] text-muted-foreground"
-                                >Redacted after retention period</span
-                            >
-                            <div class="min-w-0 text-[13px]">
-                                <DisclosureText
-                                    :text="item.summary?.complaint"
-                                />
-                            </div>
-                            <span>
-                                <span
-                                    class="inline-flex rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap"
-                                    :class="statusClass[item.displayStatus]"
-                                    >{{ chipLabel(item) }}</span
-                                >
-                            </span>
-                            <div class="text-right">
-                                <Button
-                                    v-if="item.canVerify"
-                                    as-child
-                                    size="sm"
-                                    class="h-8"
-                                >
-                                    <Link
-                                        :href="`/registration-review/${item.publicId}`"
-                                        :aria-label="verifyLabel(item)"
-                                        >Verify</Link
-                                    >
-                                </Button>
-                                <Button
-                                    v-else-if="item.visitUrl"
-                                    as-child
-                                    size="sm"
-                                    variant="outline"
-                                    class="h-8"
-                                >
-                                    <Link :href="item.visitUrl"
-                                        >View Visit</Link
-                                    >
-                                </Button>
-                                <span v-else class="text-muted-foreground"
-                                    >—</span
-                                >
-                            </div>
-                        </div>
-                    </div>
-                </template>
-                <p
-                    v-if="items.length === 0"
-                    class="px-4 py-12 text-center text-sm text-muted-foreground"
-                >
-                    No QR intake records are available for this branch.
-                </p>
-            </div>
-
-            <!-- Mobile: stacked cards, no horizontal scroll -->
-            <div class="divide-y md:hidden">
-                <article
+                <div
                     v-for="item in shownItems"
                     :key="item.publicId"
-                    class="flex flex-col gap-2 px-3 py-3 text-sm"
-                    :class="[
-                        justIn(item) ? 'bg-brand/5' : '',
-                        rowHref(item) ? 'cursor-pointer' : '',
-                    ]"
+                    class="grid grid-cols-[1.6fr_1.3fr_0.9fr_0.8fr_1.2fr_0.7fr] items-center gap-2 border-t border-black/[0.07] p-2.5 text-[14px] dark:border-white/10"
+                    :class="
+                        rowHref(item) ? 'cursor-pointer hover:bg-muted/40' : ''
+                    "
                     @click="openRow($event, rowHref(item))"
                 >
-                    <div class="flex items-start gap-3">
-                        <div
-                            class="w-24 shrink-0 whitespace-nowrap tabular-nums"
-                        >
-                            <p
-                                class="text-base leading-6 font-semibold"
-                                :class="
-                                    longWait(item) ? 'text-warning-strong' : ''
-                                "
-                            >
-                                {{ waitLabel(item) }}
-                            </p>
-                            <p class="text-xs text-muted-foreground">
-                                {{ timeLabel(item) }}
-                            </p>
-                        </div>
-                        <div class="min-w-0 flex-1">
-                            <p v-if="item.summary" class="truncate font-medium">
-                                {{ item.summary.name }}
-                            </p>
-                            <p v-else class="text-muted-foreground">
-                                Redacted after retention period
-                            </p>
-                            <p class="text-xs text-muted-foreground">
-                                {{ who(item) }}
-                                <span
-                                    v-if="justIn(item)"
-                                    class="ml-1 rounded-full bg-brand/10 px-1.5 text-xs font-medium text-brand-strong"
-                                    >Just in</span
-                                >
-                            </p>
-                        </div>
+                    <span class="min-w-0 truncate font-bold">{{
+                        item.summary?.name ?? 'Redacted after retention period'
+                    }}</span>
+                    <span class="min-w-0">
                         <span
-                            class="inline-flex shrink-0 rounded-md border px-2 py-0.5 text-xs font-medium"
-                            :class="statusClass[item.displayStatus]"
+                            v-if="justIn(item)"
+                            class="rounded-full bg-[#e8f0fe] px-[9px] py-0.5 text-[12px] font-bold text-[#1a4fa0] dark:bg-primary/20 dark:text-primary"
+                            >Just in</span
+                        >
+                        <span
+                            v-else
+                            class="line-clamp-2"
+                            :title="item.summary?.complaint ?? undefined"
+                            >{{ item.summary?.complaint ?? '—' }}</span
+                        >
+                    </span>
+                    <span class="min-w-0 truncate">{{
+                        item.summary?.coverage ?? '—'
+                    }}</span>
+                    <span class="tabular-nums">{{ timeLabel(item) }}</span>
+                    <span>
+                        <span
+                            class="rounded-full px-[9px] py-0.5 text-[12px] font-bold whitespace-nowrap"
+                            :class="chipTone(item)"
                             >{{ chipLabel(item) }}</span
                         >
-                    </div>
-                    <DisclosureText
-                        :text="item.summary?.complaint"
-                        variant="clamp-2"
-                    />
-                    <p
-                        v-if="reasonNote(item)"
-                        class="text-xs text-muted-foreground"
-                    >
-                        {{ reasonNote(item) }}
-                    </p>
-                    <Button
-                        v-if="item.canVerify"
-                        as-child
-                        size="sm"
-                        class="h-9 w-full rounded-full"
-                    >
+                    </span>
+                    <span class="text-right">
                         <Link
+                            v-if="item.canVerify"
                             :href="`/registration-review/${item.publicId}`"
                             :aria-label="verifyLabel(item)"
-                            >Verify</Link
+                            class="text-[13px] font-bold text-[#006ae0] dark:text-primary"
+                            >Review</Link
                         >
-                    </Button>
-                    <Button
-                        v-else-if="item.visitUrl"
-                        as-child
-                        size="sm"
-                        variant="outline"
-                        class="h-9 w-full"
-                    >
-                        <Link :href="item.visitUrl">View Visit</Link>
-                    </Button>
-                </article>
-                <p
-                    v-if="items.length > 0 && shownItems.length === 0"
-                    class="px-4 py-8 text-center text-sm text-muted-foreground"
-                >
-                    {{
-                        pendingItems.length
-                            ? 'No waiting forms in this filter.'
-                            : 'No online check-ins are waiting.'
-                    }}
-                </p>
-                <template v-if="history.total > 0">
-                    <button
-                        type="button"
-                        class="flex w-full items-center gap-2 bg-muted/10 px-3 py-2 text-left text-xs font-medium text-muted-foreground"
-                        :aria-expanded="showHistory"
-                        @click="showHistory = !showHistory"
-                    >
-                        <ChevronDown
-                            class="size-4 transition-transform"
-                            :class="showHistory ? 'rotate-180' : ''"
-                        />
-                        History · {{ history.total }} accepted, rejected or
-                        expired
-                    </button>
-                    <template v-if="showHistory">
-                        <article
-                            v-for="item in historyItems"
-                            :key="item.publicId"
-                            class="flex flex-col gap-1.5 px-3 py-3 text-sm"
-                            :class="rowHref(item) ? 'cursor-pointer' : ''"
-                            @click="openRow($event, rowHref(item))"
+                        <Link
+                            v-else-if="item.visitUrl"
+                            :href="item.visitUrl"
+                            class="text-[13px] font-bold text-[#006ae0] dark:text-primary"
+                            >View Visit</Link
                         >
-                            <div class="flex items-start justify-between gap-2">
-                                <div class="min-w-0">
-                                    <p
-                                        v-if="item.summary"
-                                        class="truncate font-medium"
-                                    >
-                                        {{ item.summary.name }}
-                                    </p>
-                                    <p v-else class="text-muted-foreground">
-                                        Redacted after retention period
-                                    </p>
-                                    <p class="text-xs text-muted-foreground">
-                                        {{ timeLabel(item) }}
-                                    </p>
-                                </div>
-                                <span
-                                    class="inline-flex shrink-0 rounded-md border px-2 py-0.5 text-xs font-medium"
-                                    :class="statusClass[item.displayStatus]"
-                                    >{{ chipLabel(item) }}</span
-                                >
-                            </div>
-                            <div
-                                v-if="item.canVerify || item.visitUrl"
-                                class="pt-1"
-                            >
-                                <Button
-                                    v-if="item.canVerify"
-                                    as-child
-                                    size="sm"
-                                    class="h-8 w-full"
-                                >
-                                    <Link
-                                        :href="`/registration-review/${item.publicId}`"
-                                        :aria-label="verifyLabel(item)"
-                                        >Verify</Link
-                                    >
-                                </Button>
-                                <Button
-                                    v-else-if="item.visitUrl"
-                                    as-child
-                                    size="sm"
-                                    variant="outline"
-                                    class="h-8 w-full"
-                                >
-                                    <Link :href="item.visitUrl"
-                                        >View Visit</Link
-                                    >
-                                </Button>
-                            </div>
-                        </article>
-                    </template>
-                </template>
+                    </span>
+                </div>
                 <p
-                    v-if="items.length === 0"
-                    class="px-4 py-12 text-center text-sm text-muted-foreground"
+                    v-if="shownItems.length === 0"
+                    class="border-t border-black/[0.07] p-5 text-center text-muted-foreground dark:border-white/10"
                 >
                     No QR intake records are available for this branch.
                 </p>
             </div>
-
-            <div
-                v-if="showHistory && history.lastPage > 1"
-                class="border-t px-3 py-2"
-            >
-                <CompactPagination
-                    :current-page="history.currentPage"
-                    :last-page="history.lastPage"
-                    :total="history.total"
-                    @change="(page) => $emit('history-page-change', page)"
-                />
-            </div>
-        </section>
-    </div>
+        </div>
+        <div v-if="history.lastPage > 1" class="mt-2 border-t pt-2">
+            <CompactPagination
+                :current-page="history.currentPage"
+                :last-page="history.lastPage"
+                :total="history.total"
+                @change="(page) => $emit('history-page-change', page)"
+            />
+        </div>
+    </section>
 </template>
