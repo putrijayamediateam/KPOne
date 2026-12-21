@@ -303,6 +303,7 @@ class InventoryController extends Controller
                 'receive' => $permissions['receiveTransfers'],
                 'receiveOrders' => $actor->can('inventory.receiving.branch'),
                 'returns' => $actor->can('inventory.supplier_returns.request.branch'),
+                'recordReturn' => $actor->can('dispensary.update.branch'),
                 'transfer' => $permissions['createRequests'] || $permissions['dispatchTransfers'],
             ],
             'batches' => isset($data['sku']) ? $governed->adjustableBatches($actor, $branch, $data['sku']) : [],

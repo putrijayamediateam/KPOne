@@ -150,7 +150,7 @@ const aboutText = computed(
             prepare:
                 'Allergy matches show on the case before anything is saved. Labels print from the saved lines only.',
             check: 'The doctor checks these on the consultation page. Do not hand over the medicine until the doctor has checked it.',
-            done: 'Completed today. Reprint labels from here; a reprint is marked REPRINT.',
+            done: 'Completed today. Reprint labels from here; a reprint is marked REPRINT. A search finds cases from the last 90 days, to record a medicine a patient returns.',
         })[props.list.tab],
 );
 const submitSearch = () => visit({ search: search.value.trim() });

@@ -67,7 +67,10 @@ final class DispensaryListService
         $doctorOptions = $this->doctorOptions($this->tabQuery($actor, $branch, $tab, $from, $to));
         $doctorId = ctype_digit($doctor) && array_key_exists((int) $doctor, $doctorOptions) ? (int) $doctor : null;
 
-        $query = $this->tabQuery($actor, $branch, $tab, $from, $to);
+        // A search on Done reaches back 90 days so a medicine returned by a patient can be found and recorded on its case.
+        // shortcut: fixed 90-day window, widen if returns come back later than that.
+        $rowsFrom = $tab === self::TAB_DONE && $search !== '' ? $to->subDays(90) : $from;
+        $query = $this->tabQuery($actor, $branch, $tab, $rowsFrom, $to);
         $this->search($query, $search);
         if ($type !== '') {
             $query->where('case_type', $type);

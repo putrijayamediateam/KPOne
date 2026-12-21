@@ -250,6 +250,18 @@ class DispensaryListTest extends ClinicalTestCase
         $this->listAs($done['ca'], ['tab' => 'done'])->assertInertia(fn (Assert $page) => $page->where('list.counts.done', 0)->has('list.rows', 0));
     }
 
+    public function test_a_search_on_done_finds_cases_from_the_last_90_days_to_record_a_return(): void
+    {
+        $done = $this->prepared();
+        $this->completeCase($done);
+        $number = $done['visit']->patient->patient_number;
+        DB::table('dispensary_cases')->where('id', $done['case']->id)->update(['completed_at' => now()->subDays(30)]);
+
+        $this->listAs($done['ca'], ['tab' => 'done', 'search' => $number])->assertInertia(fn (Assert $page) => $page->where('list.counts.done', 0)->has('list.rows', 1));
+        DB::table('dispensary_cases')->where('id', $done['case']->id)->update(['completed_at' => now()->subDays(91)]);
+        $this->listAs($done['ca'], ['tab' => 'done', 'search' => $number])->assertInertia(fn (Assert $page) => $page->has('list.rows', 0));
+    }
+
     public function test_search_finds_by_name_kp_number_and_visit_number(): void
     {
         $f = $this->prepared();

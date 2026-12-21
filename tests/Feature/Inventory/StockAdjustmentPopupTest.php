@@ -32,6 +32,7 @@ final class StockAdjustmentPopupTest extends VisitTestCase
 
         $json = $this->actingAs($supervisor)->getJson(route('inventory.stock-adjustment', ['sku' => $here['sku']->public_id]))->assertOk()->json();
         $this->assertTrue($json['can']['writeOff']);
+        $this->assertTrue($json['can']['recordReturn']);
         $this->assertSame([[$here['balance']->id, $this->branch->name, '10.000']], array_map(fn (array $b): array => [$b['balanceId'], $b['place'], $b['quantity']], $json['batches']));
         // A branch CA without write-off rights gets no batches; the Store Admin sees only the central store's.
         $this->assertSame([], $this->actingAs($this->actorAt('ca'))->getJson(route('inventory.stock-adjustment', ['sku' => $here['sku']->public_id]))->json('batches'));

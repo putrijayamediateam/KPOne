@@ -42,6 +42,7 @@ type Options = {
         | 'receive'
         | 'receiveOrders'
         | 'returns'
+        | 'recordReturn'
         | 'transfer',
         boolean
     >;
@@ -75,6 +76,13 @@ const REASONS: Reason[] = [
         kind: 'in',
         allowed: (c) => c.count,
         href: '/inventory/counts',
+    },
+    {
+        // A patient's return never goes back on the shelf: it is recorded on the Dispensary case and checked there.
+        label: 'Returned by patient',
+        kind: 'in',
+        allowed: (c) => c.recordReturn,
+        href: '/dispensary?tab=done',
     },
     {
         label: 'Expired',
@@ -277,7 +285,7 @@ function save(): void {
             if (skuCode.value) {
                 query.set('stock_q', skuCode.value);
             }
-        } else if (skuCode.value) {
+        } else if (skuCode.value && !chosen.href?.startsWith('/dispensary')) {
             query.set('q', skuCode.value);
         }
 
@@ -501,6 +509,14 @@ function save(): void {
                                 placeholder="e.g. DISP-2612-01"
                         /></label>
                     </div>
+                    <p
+                        v-else-if="reason?.label === 'Returned by patient'"
+                        class="px-1 text-xs text-muted-foreground"
+                    >
+                        Next: Dispensary, Done. Search the patient, open the
+                        case and press Record return. A returned medicine never
+                        goes back into stock; a CA Supervisor checks it there.
+                    </p>
                     <p
                         v-else-if="reason"
                         class="px-1 text-xs text-muted-foreground"
