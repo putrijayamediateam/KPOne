@@ -89,7 +89,10 @@ test('Registration and Queue share one two-line Payment column with full-name/no
         const source = read(`resources/js/pages/${page}/Index.vue`);
 
         assert.match(source, /panelNote: (?:visit|row)\.panelNote/);
-        assert.match(source, /coverageLabel:\s+(?:visit|row)\.(?:visitType === 'otc'[\s\S]*?: visit\.)?coverageLabel/);
+        assert.match(
+            source,
+            /coverageLabel:\s+(?:visit|row)\.(?:visitType === 'otc'[\s\S]*?: visit\.)?coverageLabel/,
+        );
     }
 
     assert.match(board, /w-\[12%\][^>]*>\s*Payment\s*<\/th>/);

@@ -43,9 +43,7 @@ test('the phone comes masked from the server and the page never builds it from a
 test('the subline shows the patient number, age and sex, and the visit reason (prototype)', () => {
     // Rebuild page 1 (owner, 21 Dec 2026): "KP-000877 · 45 M · Cough and flu".
     assert.ok(
-        flat.includes(
-            '[row.patientNumber, row.patientAgeSex, row.visitNotes]',
-        ),
+        flat.includes('[row.patientNumber, row.patientAgeSex, row.visitNotes]'),
     );
 });
 
