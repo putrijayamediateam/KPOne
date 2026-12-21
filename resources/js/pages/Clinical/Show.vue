@@ -23,7 +23,6 @@ import {
 } from 'vue';
 import IrisConsultationSuggestions from '@/components/agents/IrisConsultationSuggestions.vue';
 import IrisSparkle from '@/components/agents/IrisSparkle.vue';
-import BackLink from '@/components/BackLink.vue';
 import DiagnosisPresetPicker from '@/components/clinical/DiagnosisPresetPicker.vue';
 import FamilyWaitingCard from '@/components/clinical/FamilyWaitingCard.vue';
 import UnsavedClinicalWorkContinueDialog from '@/components/clinical/UnsavedClinicalWorkContinueDialog.vue';
@@ -37,17 +36,8 @@ import RedZoneAlertBanner from '@/components/queue/RedZoneAlertBanner.vue';
 import TreatmentProgressActions from '@/components/queue/TreatmentProgressActions.vue';
 import TreatmentProgressBadge from '@/components/queue/TreatmentProgressBadge.vue';
 import ReadOnlyBanner from '@/components/ReadOnlyBanner.vue';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { OperationalSelect } from '@/components/ui/select';
-import UserMenuContent from '@/components/UserMenuContent.vue';
-import WorkspaceBranchSwitcher from '@/components/workspace/WorkspaceBranchSwitcher.vue';
-import { getInitials } from '@/composables/useInitials';
 import { appendPresetDiagnosis } from '@/lib/diagnosis-draft';
 import { formatDate, formatElapsedMinutes } from '@/lib/presentation';
 import { waitedDurationLabel } from '@/lib/r1c2-presentation';
@@ -62,6 +52,7 @@ import AllergyProblemPanel from '@/pages/Clinical/Partials/AllergyProblemPanel.v
 import ClinicalHistoryPanel from '@/pages/Clinical/Partials/ClinicalHistoryPanel.vue';
 import DispensaryAttentionPanel from '@/pages/Clinical/Partials/DispensaryAttentionPanel.vue';
 import DispensaryCheckPanel from '@/pages/Clinical/Partials/DispensaryCheckPanel.vue';
+import FollowUpPicker from '@/pages/Clinical/Partials/FollowUpPicker.vue';
 import PackageSuggestionsStrip from '@/pages/Clinical/Partials/PackageSuggestionsStrip.vue';
 import TreatmentPlanPanel from '@/pages/Clinical/Partials/TreatmentPlanPanel.vue';
 import type MedicalCertificatesPage from '@/pages/MedicalCertificates/Index.vue';
@@ -76,7 +67,6 @@ import { myrNoBreak } from '@/types/billing';
 
 defineOptions({
     layout: {
-        focusMode: true,
         breadcrumbs: [{ title: 'Queue', href: '/queue' }],
     },
 });
@@ -84,6 +74,13 @@ defineOptions({
 const props = defineProps<{
     clinical: ClinicalEncounterPage;
     treatmentRooms?: Array<{ id: number; name: string }>;
+    /** Clinic operation (owner, 21 Dec 2026): the doctor's "come back in…" for this visit. */
+    followUp?: {
+        days: number;
+        dueOn: string;
+        status: string;
+        lockVersion: number;
+    } | null;
     // Q-2: the Serving consultation's treatment step (board only; never the TV).
     treatmentProgress?: TreatmentProgress | null;
     // BIL-37: the doctor's read-only bill of this visit (only once a finalised invoice exists).
@@ -98,7 +95,6 @@ const props = defineProps<{
         InstanceType<typeof AttendancePage>['$props']['attendance'] | null;
 }>();
 const page = usePage();
-const user = computed(() => page.props.auth.user!);
 // Show the authorized visit note only when non-empty.
 const panelNote = computed(() => props.clinical.visit.panelNote);
 // Demo Consultation: the allergy status as one line under the patient card. Display only; the Review, Record and
@@ -1132,8 +1128,14 @@ const changeHoldState = (action: 'hold' | 'resume') => {
             class="flex flex-col gap-1 px-1 py-1"
             data-testid="consultation-header"
         >
+            <!-- Prototype (owner, 21 Dec 2026): a written link back to the board above the title. -->
+            <Link
+                href="/queue"
+                class="self-start text-[13px] font-bold text-primary hover:underline"
+                data-testid="consultation-back-to-board"
+                >← Back to the queue board</Link
+            >
             <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <BackLink href="/queue" label="Back to the queue board" />
                 <p
                     class="text-[26px] leading-tight font-semibold tracking-[-0.02em] text-foreground"
                     data-testid="consultation-page-title"
@@ -1181,41 +1183,6 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                         )
                     "
                 />
-                <div
-                    class="ml-auto flex flex-wrap items-center justify-end gap-2 max-sm:ml-0 max-sm:justify-start"
-                >
-                    <div
-                        class="flex shrink-0 items-center gap-2"
-                        data-testid="consultation-focus-controls"
-                    >
-                        <WorkspaceBranchSwitcher />
-                        <DropdownMenu>
-                            <DropdownMenuTrigger as-child>
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    class="w-8 rounded-full px-0"
-                                    aria-label="Open user menu"
-                                >
-                                    <Avatar class="size-7"
-                                        ><AvatarFallback
-                                            class="bg-muted text-xs font-semibold"
-                                            >{{
-                                                getInitials(user.name)
-                                            }}</AvatarFallback
-                                        ></Avatar
-                                    >
-                                </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent
-                                align="end"
-                                class="w-60 rounded-xl border-border/70 p-1.5"
-                            >
-                                <UserMenuContent :user="user" />
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-                    </div>
-                </div>
             </div>
             <p
                 class="text-xs text-muted-foreground"
@@ -1975,6 +1942,11 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                     </button>
                                 </div>
                             </section>
+                            <FollowUpPicker
+                                :visit-number="clinical.visit.visitNumber"
+                                :branch-id="clinical.branch.id"
+                                :follow-up="followUp ?? null"
+                            />
                         </fieldset>
                     </form>
                 </div>
@@ -2970,10 +2942,6 @@ const changeHoldState = (action: 'hold' | 'resume') => {
     height: auto;
     padding: 0 0.5rem;
     font-size: 14px;
-}
-.consultation-workspace :deep(button[aria-label='Open user menu']) {
-    width: 30px;
-    padding-inline: 0;
 }
 .consultation-workspace :deep(button:not(:focus-visible)) {
     box-shadow: none;

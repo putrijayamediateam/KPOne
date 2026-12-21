@@ -101,7 +101,7 @@ test('one header line: title, queue number and Serving chip; the hero card holds
         'data-testid="consultation-page-title"',
         'clinical.queue.queueNumber',
         'data-testid="consultation-serving-chip"',
-        '<WorkspaceBranchSwitcher',
+        'data-testid="consultation-back-to-board"',
     ]) {
         assert.ok(header.includes(text), text);
     }

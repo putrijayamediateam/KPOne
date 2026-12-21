@@ -27,7 +27,7 @@ final class ShellMenu
         // Registration board's Dispensing tab, so it has no row; Dispensary settings and the waiting-room display moved to
         // Settings, Clinic settings.
         'front_desk' => ['Front desk', 'clipboard', [
-            ['Registration board', ['/registration', '/registration-review', '/patients']],
+            ['Registration board', ['/registration', '/registration-review', '/follow-ups', '/patients']],
         ]],
         'consultation' => ['Consultation', 'stethoscope', [
             ['Consultation queue', ['/queue']],

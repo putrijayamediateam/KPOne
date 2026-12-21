@@ -190,17 +190,17 @@ test('Yezza grid aligns patient halves and groups the full record into one card'
     assert.ok(treatment.includes('title="Clinical orders only.'));
 });
 
-test('Focus mode retains branch/account access and a one-line name while hiding an empty Panel note', () => {
+test('Consultation keeps the side panel, a written back link and a one-line name while hiding an empty Panel note', () => {
     const layout = readFileSync(
         'resources/js/layouts/ClinicLayout.vue',
         'utf8',
     );
     assert.ok(layout.includes('focusMode: false'));
     assert.ok(layout.includes('v-if="!focusMode"'));
-    assert.ok(show.includes('focusMode: true'));
-    assert.ok(show.includes('<WorkspaceBranchSwitcher'));
-    assert.ok(show.includes('<UserMenuContent :user="user"'));
-    assert.ok(show.includes('aria-label="Open user menu"'));
+    // Owner, 21 Dec 2026: the consultation shows the side panel like the prototype.
+    assert.ok(!show.includes('focusMode: true'));
+    assert.ok(show.includes('data-testid="consultation-back-to-board"'));
+    assert.ok(show.includes('← Back to the queue board'));
     assert.ok(
         show.includes(
             'class="text-[24px] leading-tight font-semibold break-words text-foreground"',

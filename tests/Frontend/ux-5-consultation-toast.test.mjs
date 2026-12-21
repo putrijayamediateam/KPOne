@@ -43,7 +43,7 @@ test('UX-5: only focus mode on a desktop width leaves the shared staff placement
     );
     assert.match(layout, /<Toaster v-bind="toastPlacement" \/>/);
 
-    // The consultation page is the only focus-mode page; the admin layout is untouched.
+    // No page uses focus mode now (owner, 21 Dec 2026: the consultation shows the side panel); the admin layout is untouched.
     const focusPages = readdirSync(
         new URL('../../resources/js/pages', import.meta.url),
         { recursive: true },
@@ -53,7 +53,7 @@ test('UX-5: only focus mode on a desktop width leaves the shared staff placement
             /focusMode:\s*true/.test(read(`resources/js/pages/${file}`)),
         );
 
-    assert.deepEqual(focusPages, ['Clinical/Show.vue']);
+    assert.deepEqual(focusPages, []);
     assert.match(
         read('resources/js/layouts/AdminLayout.vue'),
         /<Toaster v-bind="STAFF_TOAST_PLACEMENT" \/>/,

@@ -92,7 +92,19 @@ const registrationAreaKey = computed(
             ),
         )?.key ?? null,
 );
+// The consultation page belongs to the Consultation row (owner, 21 Dec 2026: the side panel shows on it).
+const queueAreaKey = computed(
+    () =>
+        areas.value.find((area) =>
+            area.sections.some((section) =>
+                section.links.some(
+                    (link) => link.href.split('?')[0] === '/queue',
+                ),
+            ),
+        )?.key ?? null,
+);
 const current = computed(() => {
+    const visitEncounter = /^\/visits\/[^/]+\/encounter\/?$/.test(path.value);
     const visitBilling = /^\/visits\/[^/]+\/billing(?:\/|$)/.test(path.value);
     const visitFrontDesk = VISIT_FRONT_DESK_PAGE.test(path.value);
     let best: { key: string; hub: string | null; length: number } = {
@@ -101,7 +113,9 @@ const current = computed(() => {
                 ? 'billing'
                 : visitFrontDesk && registrationAreaKey.value
                   ? registrationAreaKey.value
-                  : 'today',
+                  : visitEncounter && queueAreaKey.value
+                    ? queueAreaKey.value
+                    : 'today',
         hub: null,
         length: 0,
     };

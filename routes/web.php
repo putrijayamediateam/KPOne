@@ -47,6 +47,7 @@ use App\Http\Controllers\DispensaryController;
 use App\Http\Controllers\DispensaryDoctorCheckController;
 use App\Http\Controllers\DispensaryReviewController;
 use App\Http\Controllers\DispensarySettingsController;
+use App\Http\Controllers\FollowUpController;
 use App\Http\Controllers\GovernedStockController;
 use App\Http\Controllers\HandCostController;
 use App\Http\Controllers\HR\ApplicationsController as HrApplicationsController;
@@ -253,6 +254,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('visits/{visit}/triage', [TriageController::class, 'show'])->name('visits.triage.show');
         Route::post('visits/{visit}/triage', [TriageController::class, 'store'])->middleware('throttle:30,1')->name('visits.triage.store');
     });
+    // Clinic operation (owner, 21 Dec 2026): Follow-ups due (front desk) and the doctor's "come back in…".
+    Route::get('follow-ups', [FollowUpController::class, 'index'])
+        ->middleware(['sensitive.no-store', 'permission:visits.create.branch'])->name('follow-ups.index');
+    Route::post('follow-ups/{followUp}/status', [FollowUpController::class, 'status'])->whereNumber('followUp')
+        ->middleware(['permission:visits.create.branch', 'throttle:60,1'])->name('follow-ups.status');
+    Route::post('visits/{visit}/follow-up', [FollowUpController::class, 'set'])
+        ->middleware(['permission:encounters.update.own', 'throttle:30,1'])->name('visits.follow-up.set');
     // TRI-1e: the patient's own doctor reads the visit's triage record (view only; every open audited first).
     Route::get('visits/{visit}/triage/view', [TriageViewController::class, 'show'])
         ->middleware(['sensitive.no-store', 'permission:visits.triage.view.own', 'throttle:60,1'])

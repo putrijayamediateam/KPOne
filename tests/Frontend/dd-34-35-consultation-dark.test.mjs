@@ -37,10 +37,11 @@ test('DD-35: the Call next dialog uses the popover token, not a hard-coded dark 
     assert.doesNotMatch(callNext, /dark:bg-slate-900/);
 });
 
-test('DD-36: the back link uses the success token, so it reads in dark mode', () => {
+test('DD-36: the back link uses a theme token, so it reads in dark mode', () => {
+    // Owner, 21 Dec 2026: the prototype's written link, in the primary token.
     assert.match(
         show,
-        /<BackLink href="\/queue" label="Back to the queue board" \/>/,
+        /href="\/queue"\s+class="self-start text-\[13px\] font-bold text-primary hover:underline"/,
     );
     assert.doesNotMatch(show, /text-emerald-800/);
 });

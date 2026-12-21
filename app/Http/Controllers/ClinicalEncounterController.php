@@ -13,6 +13,7 @@ use App\Domain\Queue\Models\BranchRoom;
 use App\Domain\Queue\Treatment\TreatmentStepProjection;
 use App\Domain\Queue\Treatment\TreatmentStepService;
 use App\Domain\Visit\Billing\Review\BillingReviewService;
+use App\Domain\Visit\FollowUps\FollowUpService;
 use App\Domain\Visit\Models\Visit;
 use App\Http\Requests\StartClinicalEncounterRequest;
 use App\Http\Requests\UpdateClinicalEncounterRequest;
@@ -56,6 +57,8 @@ class ClinicalEncounterController extends Controller
 
         return Inertia::render('Clinical/Show', [
             'clinical' => $clinical,
+            // Clinic operation (owner, 21 Dec 2026): the doctor's "come back in…" for this visit.
+            'followUp' => app(FollowUpService::class)->forEncounter($visit),
             'treatmentRooms' => $calls->rooms($visit->branch, BranchRoom::KIND_TREATMENT),
             'treatmentProgress' => $entry ? ($treatmentProjection->rows($request->user(), [$entry])[$entry->id] ?? null) : null,
             // BIL-37: the doctor's read-only bill of this visit, once a non-draft invoice exists.
