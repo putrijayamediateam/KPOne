@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { router, useForm } from '@inertiajs/vue3';
+import { Link, router, useForm } from '@inertiajs/vue3';
 import { computed, onMounted, reactive, ref } from 'vue';
 import CatalogueAddMenu from '@/components/catalogue/CatalogueAddMenu.vue';
 import CatalogueFormSectionHeading from '@/components/catalogue/CatalogueFormSectionHeading.vue';
@@ -613,7 +613,7 @@ const toggleDescription = computed(() => {
                     <DialogTitle>{{
                         editing
                             ? 'Edit clinical service'
-                            : 'Add clinical service'
+                            : 'New product or service'
                     }}</DialogTitle>
                     <DialogDescription>
                         {{
@@ -622,6 +622,24 @@ const toggleDescription = computed(() => {
                                 : 'Complete the sections below on this page. The service details and its default and Panel tariffs are saved together.'
                         }}
                     </DialogDescription>
+                    <div
+                        v-if="!editing"
+                        class="relative inline-flex w-fit rounded-full bg-muted p-1 text-sm"
+                        role="group"
+                        aria-label="Kind"
+                    >
+                        <SlidingPill />
+                        <Link
+                            href="/medicines?add=1"
+                            class="rounded-full px-4 py-1.5 text-muted-foreground hover:text-foreground"
+                            >Medicine</Link
+                        >
+                        <span
+                            class="rounded-full bg-background px-4 py-1.5 font-semibold shadow-sm"
+                            aria-current="true"
+                            >Service</span
+                        >
+                    </div>
                     <p
                         v-if="editLoading"
                         class="text-sm text-muted-foreground"

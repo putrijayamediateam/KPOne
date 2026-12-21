@@ -190,7 +190,11 @@ const visit = (overrides: Record<string, string | number> = {}) => {
 };
 
 // Clean Look: choosing a row shows it in the side panel (wide screens); edits still use the existing dialogs.
-const selectedId = ref<string | null>(null);
+const selectedId = ref<string | null>(
+    typeof window === 'undefined'
+        ? null
+        : new URLSearchParams(window.location.search).get('selected'),
+);
 const selected = computed(
     () =>
         props.medicines.data.find((row) => row.publicId === selectedId.value) ??
@@ -275,7 +279,66 @@ const openCreate = () => {
     form.expected_branch_id = props.setup.activeBranchId
         ? String(props.setup.activeBranchId)
         : '';
-    dialogOpen.value = true;
+    form.sku.stock_unit = 'tablet';
+    form.sku.purchase_unit = 'box';
+    form.sku.pack_size = '100';
+    newOpen.value = true;
+};
+// Run test (owner, 21 Dec 2026): adding is the prototype's short "New product or service" pop-up. The long form stays
+// for Edit. The SKU takes the product code and units from the top part; batches, stock and controlled come after.
+const newOpen = ref(false);
+const optionList = (values: string[]) =>
+    values.map((value) => ({ value, label: value }));
+const dosageForms = optionList([
+    'Tablet',
+    'Capsule',
+    'Syrup',
+    'Gel',
+    'Cream',
+    'Injection',
+    'Drops',
+    'Inhaler',
+]);
+const stockUnits = optionList([
+    'tablet',
+    'capsule',
+    'bottle',
+    'tube',
+    'vial',
+    'sachet',
+    'piece',
+]);
+const packUnits = optionList(['box', 'bottle', 'tube', 'pack']);
+const routes = optionList([
+    'Oral',
+    'Topical',
+    'Inhalation',
+    'Injection',
+    'Eye',
+    'Ear',
+    'Nasal',
+    'Rectal',
+]);
+const dispensingUnits = optionList([
+    'tablet',
+    'capsule',
+    'bottle',
+    'tube',
+    'vial',
+    'sachet',
+    'piece',
+    'ml',
+]);
+const newErrors = computed(() =>
+    Object.values(form.errors as Record<string, string>).filter(Boolean),
+);
+const submitNew = () => {
+    form.code = form.code.trim().toUpperCase();
+    form.order_unit = form.sku.stock_unit;
+    form.sku.sku_code = form.code;
+    form.sku.dispensing_unit ||= form.sku.stock_unit;
+    form.sku.unit_conversion = '1';
+    submit();
 };
 
 const usualQuantityHelp = computed(
@@ -427,8 +490,22 @@ const submit = () => {
         form.post('/medicines', {
             preserveScroll: true,
             onSuccess: () => {
+                const code = form.code;
                 dialogOpen.value = false;
+                newOpen.value = false;
                 form.transform((data) => data);
+                // Like the prototype: the list opens on the medicine just added.
+                const created = (
+                    shared as unknown as {
+                        flash?: { selectedMedicine?: string };
+                    }
+                ).flash?.selectedMedicine;
+
+                if (created) {
+                    selectedId.value = created;
+                    search.value = code;
+                    visit({ search: code, page: 1 });
+                }
             },
         });
     }
@@ -1805,6 +1882,260 @@ const toggleDescription = computed(() => {
                 >
                     Loading the saved Medicine, inventory and tariff details…
                 </p>
+            </DialogContent>
+        </Dialog>
+
+        <Dialog v-model:open="newOpen">
+            <DialogContent
+                class="max-h-[calc(100dvh-1rem)] overflow-y-auto p-4 sm:max-w-3xl sm:p-6"
+                data-testid="new-product-dialog"
+            >
+                <DialogHeader>
+                    <DialogTitle>New product or service</DialogTitle>
+                    <DialogDescription
+                        >Medicines get batches after saving. Services have no
+                        stock.</DialogDescription
+                    >
+                </DialogHeader>
+                <form class="grid gap-4" @submit.prevent="submitNew">
+                    <div
+                        class="relative inline-flex w-fit rounded-full bg-muted p-1 text-sm"
+                        role="group"
+                        aria-label="Kind"
+                    >
+                        <SlidingPill />
+                        <span
+                            class="rounded-full bg-background px-4 py-1.5 font-semibold shadow-sm"
+                            aria-current="true"
+                            >Medicine</span
+                        >
+                        <Link
+                            href="/clinical-services?add=1"
+                            class="rounded-full px-4 py-1.5 text-muted-foreground hover:text-foreground"
+                            >Service</Link
+                        >
+                    </div>
+                    <ul
+                        v-if="newErrors.length"
+                        class="rounded-xl bg-destructive/10 px-3 py-2 text-[13px] text-destructive"
+                        role="alert"
+                    >
+                        <li v-for="message in newErrors" :key="message">
+                            {{ message }}
+                        </li>
+                    </ul>
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <label class="grid gap-1 text-xs"
+                            >Name<Input
+                                v-model="form.display_name"
+                                maxlength="500"
+                                placeholder="e.g. Paracetamol 500mg tablet"
+                        /></label>
+                        <label class="grid gap-1 text-xs"
+                            >Code<Input
+                                v-model="form.code"
+                                maxlength="64"
+                                autocomplete="off"
+                                placeholder="e.g. PARACPCM5002"
+                        /></label>
+                        <label
+                            v-if="setup.canPublishPrices"
+                            class="grid gap-1 text-xs"
+                            >Self-pay price per
+                            {{ form.sku.stock_unit || 'unit' }} (RM)<Input
+                                v-model="form.prices.self_pay_rm"
+                                inputmode="decimal"
+                                placeholder="0.00"
+                        /></label>
+                        <label class="grid gap-1 text-xs"
+                            >Strength<Input
+                                v-model="form.strength_text"
+                                maxlength="100"
+                                placeholder="e.g. 500 mg"
+                        /></label>
+                        <div class="grid gap-1 text-xs">
+                            <Label for="new-form">Form</Label>
+                            <OperationalSelect
+                                id="new-form"
+                                v-model="form.dosage_form"
+                                label="Form"
+                                placeholder="Choose"
+                                :options="dosageForms"
+                            />
+                        </div>
+                        <div class="grid gap-1 text-xs">
+                            <Label for="new-unit">Stock unit</Label>
+                            <OperationalSelect
+                                id="new-unit"
+                                v-model="form.sku.stock_unit"
+                                label="Stock unit"
+                                :options="stockUnits"
+                            />
+                        </div>
+                        <div class="grid gap-1 text-xs">
+                            <Label for="new-pack">Pack unit</Label>
+                            <OperationalSelect
+                                id="new-pack"
+                                v-model="form.sku.purchase_unit"
+                                label="Pack unit"
+                                :options="packUnits"
+                            />
+                        </div>
+                        <label class="grid gap-1 text-xs"
+                            >{{ form.sku.stock_unit || 'unit' }}s in one
+                            {{ form.sku.purchase_unit || 'pack'
+                            }}<Input
+                                v-model="form.sku.pack_size"
+                                inputmode="numeric"
+                        /></label>
+                    </div>
+                    <section class="grid gap-3 rounded-[18px] bg-muted/50 p-4">
+                        <h3 class="text-sm font-bold">Medicine details</h3>
+                        <div class="grid gap-3 sm:grid-cols-3">
+                            <label class="grid gap-1 text-xs sm:col-span-2"
+                                >Generic name<Input
+                                    v-model="form.generic_name"
+                                    maxlength="300"
+                                    placeholder="e.g. Paracetamol"
+                            /></label>
+                            <label class="grid gap-1 text-xs"
+                                >Category<Input
+                                    v-model="form.category"
+                                    maxlength="120"
+                                    placeholder="e.g. Analgesic"
+                            /></label>
+                            <label class="grid gap-1 text-xs"
+                                >Drug group (allergy check)<Input
+                                    v-model="form.group_name"
+                                    maxlength="120"
+                                    placeholder="e.g. Penicillins"
+                            /></label>
+                            <div class="grid gap-1 text-xs">
+                                <Label for="new-route">Route</Label>
+                                <OperationalSelect
+                                    id="new-route"
+                                    v-model="form.route"
+                                    label="Route"
+                                    placeholder="Choose"
+                                    :options="routes"
+                                />
+                            </div>
+                            <label class="grid gap-1 text-xs"
+                                >MAL number<Input
+                                    v-model="form.mal_number"
+                                    maxlength="100"
+                                    placeholder="MAL..."
+                            /></label>
+                            <label class="grid gap-1 text-xs sm:col-span-3"
+                                >Manufacturer<Input
+                                    v-model="form.manufacturer"
+                                    maxlength="200"
+                                    placeholder="Company name"
+                            /></label>
+                        </div>
+                    </section>
+                    <section class="grid gap-3 rounded-[18px] bg-muted/50 p-4">
+                        <h3 class="text-sm font-bold">
+                            Dosage and instructions
+                        </h3>
+                        <p class="text-xs text-muted-foreground">
+                            These fill the doctor's treatment plan and print on
+                            the drug label. The doctor can still change them for
+                            each patient.
+                        </p>
+                        <div class="grid gap-3 sm:grid-cols-4">
+                            <label class="grid gap-1 text-xs"
+                                >Dose amount<Input
+                                    v-model="form.default_dosage_amount"
+                                    inputmode="decimal"
+                                    placeholder="e.g. 2"
+                            /></label>
+                            <label class="grid gap-1 text-xs"
+                                >Dose unit<Input
+                                    v-model="form.default_dosage_unit"
+                                    maxlength="100"
+                                    placeholder="e.g. tablet"
+                            /></label>
+                            <label class="grid gap-1 text-xs"
+                                >Frequency<Input
+                                    v-model="form.default_frequency"
+                                    maxlength="200"
+                                    placeholder="e.g. 3 times a day"
+                            /></label>
+                            <label class="grid gap-1 text-xs"
+                                >Duration<Input
+                                    v-model="form.default_duration"
+                                    maxlength="100"
+                                    placeholder="e.g. 3 days"
+                            /></label>
+                            <label class="grid gap-1 text-xs sm:col-span-2"
+                                >Instruction<Input
+                                    v-model="form.default_instruction"
+                                    maxlength="72"
+                                    placeholder="e.g. Take after food"
+                                /><span class="text-muted-foreground"
+                                    >{{ form.default_instruction.length }} of 72
+                                    characters (prints on the drug label)</span
+                                ></label
+                            >
+                            <label class="grid gap-1 text-xs sm:col-span-2"
+                                >Precaution<Input
+                                    v-model="form.default_precaution"
+                                    maxlength="500"
+                                    placeholder="e.g. May cause drowsiness"
+                            /></label>
+                            <label class="grid gap-1 text-xs sm:col-span-2"
+                                >Indication<Input
+                                    v-model="form.default_indication"
+                                    maxlength="300"
+                                    placeholder="e.g. Fever or pain"
+                            /></label>
+                            <label class="grid gap-1 text-xs"
+                                >Usual quantity<Input
+                                    v-model="form.usual_quantity"
+                                    inputmode="decimal"
+                                    placeholder="e.g. 20"
+                            /></label>
+                            <div class="grid gap-1 text-xs">
+                                <Label for="new-disp">Dispensing unit</Label>
+                                <OperationalSelect
+                                    id="new-disp"
+                                    v-model="form.sku.dispensing_unit"
+                                    label="Dispensing unit"
+                                    placeholder="Same as stock unit"
+                                    :options="dispensingUnits"
+                                />
+                            </div>
+                        </div>
+                    </section>
+                    <section class="grid gap-1 rounded-[18px] bg-muted/50 p-4">
+                        <h3 class="text-sm font-bold">Panel price</h3>
+                        <p class="text-xs text-muted-foreground">
+                            Each Panel's own price comes from its approved Panel
+                            price list.
+                        </p>
+                    </section>
+                    <p class="text-xs text-muted-foreground">
+                        Cost is taken from purchase orders and cannot be entered
+                        here.
+                    </p>
+                    <div class="flex justify-end gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            class="rounded-full"
+                            :disabled="form.processing"
+                            @click="newOpen = false"
+                            >Cancel</Button
+                        >
+                        <Button
+                            type="submit"
+                            class="rounded-full"
+                            :disabled="form.processing"
+                            >Add to the list</Button
+                        >
+                    </div>
+                </form>
             </DialogContent>
         </Dialog>
 

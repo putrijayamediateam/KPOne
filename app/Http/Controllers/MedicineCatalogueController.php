@@ -359,8 +359,11 @@ class MedicineCatalogueController extends Controller
 
     public function store(MedicineCatalogueStoreRequest $request, UnifiedCatalogueSetupService $service): RedirectResponse
     {
-        $service->createMedicine($request->user(), $request->validated());
+        $medicine = $service->createMedicine($request->user(), $request->validated());
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Medicine created.')]);
+
+        // Run test (owner, 21 Dec 2026): like the prototype, the list opens on the new medicine.
+        Inertia::flash('selectedMedicine', $medicine->public_id);
 
         return to_route('medicines.index');
     }
