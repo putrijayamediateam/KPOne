@@ -189,7 +189,7 @@ const genderOptions = [
                             id="patient-gender"
                             role="radiogroup"
                             aria-labelledby="patient-gender-label"
-                            class="relative inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full bg-muted p-1"
+                            class="relative inline-flex max-w-full flex-wrap items-center gap-0.5 justify-self-start rounded-full bg-muted p-1"
                         >
                             <SlidingPill />
                             <button

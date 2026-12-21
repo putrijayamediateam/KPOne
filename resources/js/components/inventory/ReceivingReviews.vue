@@ -551,7 +551,8 @@ watch(
                 <ReceiptPhotoLinks :photos="receipt.photos" />
                 <template v-if="receipt.canCorrect">
                     <label class="grid gap-2 text-[13px] font-medium"
-                        >Correction reason<select
+                        ><span>Correction reason</span
+                        ><select
                             v-model="correctionReasons[receipt.public_id]"
                             class="h-11 min-w-0 rounded-[10px] border border-input bg-field-fill px-3 text-foreground"
                             @change="resetCorrectionKey(receipt.public_id)"

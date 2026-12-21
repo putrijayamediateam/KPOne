@@ -419,7 +419,8 @@ const counterClass =
                     >
                         <h3 class="text-[15px] font-semibold">Web address</h3>
                         <label class="block text-sm"
-                            >The address the site would use<input
+                            ><span>The address the site would use</span
+                            ><input
                                 v-model="form.content.public_origin"
                                 type="text"
                                 maxlength="100"
@@ -599,7 +600,8 @@ const counterClass =
                         </h3>
                         <div class="grid min-w-0 gap-3 md:grid-cols-2">
                             <label class="block text-sm"
-                                >Footer line · English (optional)<textarea
+                                ><span>Footer line · English (optional)</span
+                                ><textarea
                                     v-model="form.content.footer.en"
                                     maxlength="200"
                                     rows="2"
@@ -611,7 +613,10 @@ const counterClass =
                                 ></label
                             >
                             <label class="block text-sm"
-                                >Footer line · Bahasa Melayu (optional)<textarea
+                                ><span
+                                    >Footer line · Bahasa Melayu
+                                    (optional)</span
+                                ><textarea
                                     v-model="form.content.footer.bm"
                                     maxlength="200"
                                     rows="2"
@@ -624,7 +629,8 @@ const counterClass =
                             >
                         </div>
                         <label class="block text-sm"
-                            >Logo (from the media library, optional)<select
+                            ><span>Logo (from the media library, optional)</span
+                            ><select
                                 v-model="form.content.logo_public_id"
                                 :class="inputClass"
                             >
@@ -944,7 +950,10 @@ const counterClass =
                                 page.release?.state === 'approved'
                             "
                             ><label class="block text-sm"
-                                >Type {{ page.detail.number }} to approve<input
+                                ><span
+                                    >Type {{ page.detail.number }} to
+                                    approve</span
+                                ><input
                                     v-model="form.confirmation"
                                     maxlength="30"
                                     :class="inputClass" /></label
@@ -971,8 +980,10 @@ const counterClass =
                                 )
                             "
                             ><label class="block text-sm"
-                                >Reason for refusal or withdrawal
-                                (required)<textarea
+                                ><span
+                                    >Reason for refusal or withdrawal
+                                    (required)</span
+                                ><textarea
                                     v-model="form.reason"
                                     maxlength="300"
                                     rows="3"

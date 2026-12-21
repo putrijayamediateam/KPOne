@@ -309,7 +309,8 @@ onBeforeUnmount(() => {
             <label
                 :for="inputId"
                 class="min-w-[min(100%,18rem)] flex-1 basis-72"
-                >Scan or type barcode<Input
+                ><span>Scan or type barcode</span
+                ><Input
                     :id="inputId"
                     v-model="code"
                     type="text"

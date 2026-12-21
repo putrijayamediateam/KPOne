@@ -355,7 +355,9 @@ const errors = (f: { errors: object }) =>
                 />
                 <InputError :message="errors(form).sku_public_id" />
                 <label class="grid gap-1.5 text-[13px] font-medium"
-                    >Quantity{{ stockUnit ? ` (${stockUnit})` : '' }}
+                    ><span
+                        >Quantity{{ stockUnit ? ` (${stockUnit})` : '' }}</span
+                    >
                     <Input
                         v-model="form.quantity"
                         inputmode="decimal"
@@ -364,7 +366,7 @@ const errors = (f: { errors: object }) =>
                 </label>
                 <InputError :message="errors(form).quantity" />
                 <label class="grid gap-1.5 text-[13px] font-medium"
-                    >Batch number
+                    ><span>Batch number</span>
                     <Input
                         v-model="form.batch_number"
                         maxlength="100"
@@ -372,7 +374,7 @@ const errors = (f: { errors: object }) =>
                     />
                 </label>
                 <label class="grid gap-1.5 text-[13px] font-medium"
-                    >Expiry date
+                    ><span>Expiry date</span>
                     <DateField v-model="form.expiry_date" required />
                 </label>
                 <InputError
@@ -383,7 +385,7 @@ const errors = (f: { errors: object }) =>
                     "
                 />
                 <label class="grid gap-1.5 text-[13px] font-medium"
-                    >Delivery order number
+                    ><span>Delivery order number</span>
                     <Input
                         v-model="form.delivery_reference"
                         maxlength="120"
@@ -447,7 +449,7 @@ const errors = (f: { errors: object }) =>
                 <label
                     v-if="deciding?.decision === 'return'"
                     class="grid gap-1.5 text-[13px] font-medium"
-                    >Credit note number (optional)
+                    ><span>Credit note number (optional)</span>
                     <Input
                         v-model="decision.credit_note_reference"
                         maxlength="120"

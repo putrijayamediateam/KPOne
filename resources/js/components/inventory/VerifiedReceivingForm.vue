@@ -240,7 +240,8 @@ watch(
         />
         <form class="mt-4 space-y-4" @submit.prevent="submit(false)">
             <label class="grid min-w-0 gap-1 text-xs font-medium"
-                >Delivery note or supplier invoice reference<input
+                ><span>Delivery note or supplier invoice reference</span
+                ><input
                     v-model="form.delivery_reference"
                     maxlength="120"
                     required
@@ -309,17 +310,21 @@ watch(
                 >
                 <template v-if="line.included">
                     <label class="grid min-w-0 gap-1 text-xs font-medium"
-                        >On the delivery order ({{
-                            row.lines[index].stockUnit
-                        }}, optional)<input
+                        ><span
+                            >On the delivery order ({{
+                                row.lines[index].stockUnit
+                            }}, optional)</span
+                        ><input
                             v-model="line.delivery_note_quantity"
                             inputmode="decimal"
                             :class="field"
                     /></label>
                     <label class="grid min-w-0 gap-1 text-xs font-medium"
-                        >Physical quantity counted ({{
-                            row.lines[index].stockUnit
-                        }})<input
+                        ><span
+                            >Physical quantity counted ({{
+                                row.lines[index].stockUnit
+                            }})</span
+                        ><input
                             v-model="line.physical_quantity"
                             inputmode="decimal"
                             required
@@ -355,26 +360,28 @@ watch(
                             </button>
                         </div>
                         <label class="grid min-w-0 gap-1 text-xs font-medium"
-                            >Batch number<input
+                            ><span>Batch number</span
+                            ><input
                                 v-model="entry.batch_number"
                                 maxlength="100"
                                 required
                                 :class="field"
                         /></label>
                         <label class="grid min-w-0 gap-1 text-xs font-medium"
-                            >Real expiry date<DateField
-                                v-model="entry.expiry_date"
-                                required
+                            ><span>Real expiry date</span
+                            ><DateField v-model="entry.expiry_date" required
                         /></label>
                         <label class="grid min-w-0 gap-1 text-xs font-medium"
-                            >Lot quantity<input
+                            ><span>Lot quantity</span
+                            ><input
                                 v-model="entry.quantity"
                                 inputmode="decimal"
                                 required
                                 :class="field"
                         /></label>
                         <label class="grid min-w-0 gap-1 text-xs font-medium"
-                            >Outcome<select
+                            ><span>Outcome</span
+                            ><select
                                 v-model="entry.outcome"
                                 :class="field"
                                 @change="entry.reason = null"
@@ -387,7 +394,8 @@ watch(
                         <label
                             v-if="entry.outcome !== 'accepted'"
                             class="col-span-full grid min-w-0 gap-1 text-xs font-medium"
-                            >Reason<select
+                            ><span>Reason</span
+                            ><select
                                 v-model="entry.reason"
                                 required
                                 :class="field"
@@ -410,7 +418,10 @@ watch(
                         >
                             <label
                                 class="grid min-w-0 gap-1 text-xs font-medium"
-                                >Total paid for this lot (RM, optional)<input
+                                ><span
+                                    >Total paid for this lot (RM,
+                                    optional)</span
+                                ><input
                                     v-model="entry.cost_total_rm"
                                     type="number"
                                     inputmode="decimal"

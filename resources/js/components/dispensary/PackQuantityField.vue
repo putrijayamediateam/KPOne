@@ -118,9 +118,11 @@ const typePacks = (text: string) => {
             </label>
         </fieldset>
         <label v-if="inPacks"
-            >Quantity ({{
-                packChoiceLabel(usable!.packUnit).toLowerCase()
-            }})<input
+            ><span
+                >Quantity ({{
+                    packChoiceLabel(usable!.packUnit).toLowerCase()
+                }})</span
+            ><input
                 v-bind="attrs"
                 :value="packs"
                 :class="inputClass"
@@ -130,7 +132,8 @@ const typePacks = (text: string) => {
                 @input="typePacks(($event.target as HTMLInputElement).value)"
         /></label>
         <label v-else
-            >Quantity ({{ unit }})<input
+            ><span>Quantity ({{ unit }})</span
+            ><input
                 v-bind="attrs"
                 v-model="quantity"
                 :class="inputClass"

@@ -567,7 +567,7 @@ const errorFor = (field: string) =>
                                     </legend>
                                     <label
                                         class="grid min-w-0 gap-2 text-[13px] font-medium"
-                                        >Generic name (required)
+                                        ><span>Generic name (required)</span>
                                         <Input
                                             class="h-11 lg:h-9"
                                             v-model="form.generic_name"
@@ -580,7 +580,7 @@ const errorFor = (field: string) =>
                                     </label>
                                     <label
                                         class="grid min-w-0 gap-2 text-[13px] font-medium"
-                                        >Brand name (optional)
+                                        ><span>Brand name (optional)</span>
                                         <Input
                                             v-model="form.brand_name"
                                             maxlength="300"
@@ -601,7 +601,7 @@ const errorFor = (field: string) =>
                                     </legend>
                                     <label
                                         class="grid min-w-0 gap-2 text-[13px] font-medium"
-                                        >Barcode (optional)
+                                        ><span>Barcode (optional)</span>
                                         <Input
                                             v-model="form.barcode"
                                             maxlength="100"
@@ -612,7 +612,7 @@ const errorFor = (field: string) =>
                                     </label>
                                     <label
                                         class="grid min-w-0 gap-2 text-[13px] font-medium"
-                                        >Storage
+                                        ><span>Storage</span>
                                         <select
                                             v-model="form.storage_type"
                                             class="h-11 rounded-[10px] border border-input bg-field-fill px-3 text-foreground"
@@ -633,7 +633,10 @@ const errorFor = (field: string) =>
                                     </label>
                                     <label
                                         class="grid min-w-0 gap-2 text-[13px] font-medium"
-                                        >Minimum temperature °C (optional)
+                                        ><span
+                                            >Minimum temperature °C
+                                            (optional)</span
+                                        >
                                         <Input
                                             class="h-11 lg:h-9"
                                             v-model="form.minimum_temperature"
@@ -647,7 +650,10 @@ const errorFor = (field: string) =>
                                     </label>
                                     <label
                                         class="grid min-w-0 gap-2 text-[13px] font-medium"
-                                        >Maximum temperature °C (optional)
+                                        ><span
+                                            >Maximum temperature °C
+                                            (optional)</span
+                                        >
                                         <Input
                                             class="h-11 lg:h-9"
                                             v-model="form.maximum_temperature"
@@ -711,7 +717,7 @@ const errorFor = (field: string) =>
                                     <template v-if="!sku.unitsLocked">
                                         <label
                                             class="grid min-w-0 gap-2 text-[13px] font-medium"
-                                            >SKU code (required)
+                                            ><span>SKU code (required)</span>
                                             <Input
                                                 class="h-11 lg:h-9"
                                                 v-model="form.sku_code"
@@ -724,7 +730,7 @@ const errorFor = (field: string) =>
                                         </label>
                                         <label
                                             class="grid min-w-0 gap-2 text-[13px] font-medium"
-                                            >Stock unit (required)
+                                            ><span>Stock unit (required)</span>
                                             <Input
                                                 class="h-11 lg:h-9"
                                                 v-model="form.stock_unit"
@@ -739,7 +745,10 @@ const errorFor = (field: string) =>
                                         </label>
                                         <label
                                             class="grid min-w-0 gap-2 text-[13px] font-medium"
-                                            >Dispensing unit (required)
+                                            ><span
+                                                >Dispensing unit
+                                                (required)</span
+                                            >
                                             <Input
                                                 class="h-11 lg:h-9"
                                                 v-model="form.dispensing_unit"
@@ -754,7 +763,10 @@ const errorFor = (field: string) =>
                                         </label>
                                         <label
                                             class="grid min-w-0 gap-2 text-[13px] font-medium"
-                                            >Unit conversion (required)
+                                            ><span
+                                                >Unit conversion
+                                                (required)</span
+                                            >
                                             <Input
                                                 class="h-11 lg:h-9"
                                                 v-model="form.unit_conversion"
@@ -835,7 +847,10 @@ const errorFor = (field: string) =>
                                     </legend>
                                     <label
                                         class="grid min-w-0 gap-2 text-[13px] font-medium"
-                                        >Alert before expiry (days) (optional)
+                                        ><span
+                                            >Alert before expiry (days)
+                                            (optional)</span
+                                        >
                                         <Input
                                             class="h-11 lg:h-9"
                                             v-model="form.expiry_alert_days"
@@ -888,7 +903,7 @@ const errorFor = (field: string) =>
                                     <template v-else-if="!sku.unitsLocked">
                                         <label
                                             class="grid min-w-0 gap-2 text-[13px] font-medium"
-                                            >Pack size
+                                            ><span>Pack size</span>
                                             <Input
                                                 class="h-11 lg:h-9"
                                                 v-model="form.pack_size"
@@ -900,7 +915,7 @@ const errorFor = (field: string) =>
                                         </label>
                                         <label
                                             class="grid min-w-0 gap-2 text-[13px] font-medium"
-                                            >Purchase unit
+                                            ><span>Purchase unit</span>
                                             <Input
                                                 class="h-11 lg:h-9"
                                                 v-model="form.purchase_unit"

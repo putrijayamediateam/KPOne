@@ -1128,7 +1128,8 @@ watch(
                 <label
                     v-if="checking.status === 'rejected'"
                     class="grid gap-1 text-sm"
-                    >Reason for rejection<textarea
+                    ><span>Reason for rejection</span
+                    ><textarea
                         v-model="decision.reason"
                         required
                         maxlength="200"

@@ -520,7 +520,7 @@ const turnPage = (value: number) =>
                 </div>
                 <div class="grid items-start gap-3 sm:grid-cols-2">
                     <label class="grid min-w-0 gap-1 text-[13px] font-medium">
-                        New price (RM) *
+                        <span>New price (RM) *</span>
                         <Input
                             v-model="form.price"
                             inputmode="decimal"
@@ -538,7 +538,7 @@ const turnPage = (value: number) =>
                         >
                     </label>
                     <label class="grid min-w-0 gap-1 text-[13px] font-medium">
-                        Agreement reference *
+                        <span>Agreement reference *</span>
                         <Input
                             v-model="form.reference"
                             maxlength="120"
@@ -583,7 +583,7 @@ const turnPage = (value: number) =>
                     <label
                         class="grid min-w-0 content-start gap-1 text-[13px] font-medium"
                     >
-                        Time
+                        <span>Time</span>
                         <Input v-model="form.time" type="time" />
                     </label>
                 </div>
@@ -963,7 +963,7 @@ const turnPage = (value: number) =>
                                 <label
                                     class="grid gap-1 text-[13px] font-medium"
                                 >
-                                    Note (optional)
+                                    <span>Note (optional)</span>
                                     <Textarea
                                         v-model="rejectNote"
                                         maxlength="200"

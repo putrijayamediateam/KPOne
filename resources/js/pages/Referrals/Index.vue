@@ -401,12 +401,14 @@ async function voidReferral() {
                                 ] as const"
                                 :key="field"
                                 class="block capitalize"
-                                >{{ field }}
-                                {{
-                                    field === 'institution'
-                                        ? '(required)'
-                                        : '(optional)'
-                                }}<input
+                                ><span
+                                    >{{ field }}
+                                    {{
+                                        field === 'institution'
+                                            ? '(required)'
+                                            : '(optional)'
+                                    }}</span
+                                ><input
                                     v-model="form[field]"
                                     :required="field === 'institution'"
                                     maxlength="200"
@@ -461,10 +463,12 @@ async function voidReferral() {
                                 ] as const"
                                 :key="field"
                                 class="block capitalize"
-                                >{{ field }} ({{
-                                    field === 'reason' ? 1000 : 4000
-                                }}
-                                characters maximum)<textarea
+                                ><span
+                                    >{{ field }} ({{
+                                        field === 'reason' ? 1000 : 4000
+                                    }}
+                                    characters maximum)</span
+                                ><textarea
                                     v-model="form[field]"
                                     :required="field === 'reason'"
                                     :maxlength="
@@ -558,7 +562,8 @@ async function voidReferral() {
                             <label
                                 v-if="form.action === 'replace'"
                                 class="block"
-                                >Correction category<select
+                                ><span>Correction category</span
+                                ><select
                                     v-model="form.change_reason"
                                     class="mt-1 w-full rounded-[14px] border-0 bg-background p-3"
                                 >
@@ -754,7 +759,8 @@ async function voidReferral() {
                 be deleted.
             </p>
             <label class="block"
-                >Category<select
+                ><span>Category</span
+                ><select
                     v-model="form.change_reason"
                     class="my-2 block w-full rounded-[14px] border-0 bg-background p-3"
                 >

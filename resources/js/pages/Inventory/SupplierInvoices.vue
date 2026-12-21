@@ -1195,7 +1195,7 @@ const decisionError = computed(() =>
                             <label
                                 class="grid min-w-0 gap-2 text-[13px] font-medium"
                                 for="invoice-order"
-                                >Purchase order (required)
+                                ><span>Purchase order (required)</span>
                                 <select
                                     id="invoice-order"
                                     v-model="form.order"
@@ -1227,7 +1227,7 @@ const decisionError = computed(() =>
                             <label
                                 class="grid min-w-0 gap-2 text-[13px] font-medium"
                                 for="invoice-number"
-                                >Invoice number (required)
+                                ><span>Invoice number (required)</span>
                                 <Input
                                     id="invoice-number"
                                     v-model="form.number"
@@ -1262,7 +1262,7 @@ const decisionError = computed(() =>
                             <label
                                 class="grid min-w-0 gap-2 text-[13px] font-medium"
                                 for="invoice-total"
-                                >Invoice total, RM (optional)
+                                ><span>Invoice total, RM (optional)</span>
                                 <Input
                                     id="invoice-total"
                                     v-model="form.total"
@@ -1344,7 +1344,7 @@ const decisionError = computed(() =>
                                 </p>
                                 <label
                                     class="grid gap-2 text-[13px] font-medium"
-                                    >Invoiced quantity ({{ line.stockUnit }})
+                                    ><span>Invoiced quantity ({{ line.stockUnit }})</span>
                                     <Input
                                         :id="`invoice-line-${index}-quantity`"
                                         v-model="
@@ -1370,7 +1370,7 @@ const decisionError = computed(() =>
                                 </label>
                                 <label
                                     class="grid gap-2 text-[13px] font-medium"
-                                    >Line total, RM
+                                    ><span>Line total, RM</span>
                                     <Input
                                         :id="`invoice-line-${index}-total`"
                                         v-model="
@@ -2049,7 +2049,7 @@ const decisionError = computed(() =>
                 <label
                     class="grid gap-1.5 text-[13px] font-medium"
                     for="paid-reference"
-                    >Bukku reference (optional)
+                    ><span>Bukku reference (optional)</span>
                     <Input
                         id="paid-reference"
                         v-model="paying.reference"
@@ -2111,11 +2111,13 @@ const decisionError = computed(() =>
                 <label
                     class="grid gap-1.5 text-[13px] font-medium"
                     for="undo-note"
-                    >Note{{
-                        undoing.reason === 'other'
-                            ? ' (required)'
-                            : ' (optional)'
-                    }}
+                    ><span
+                        >Note{{
+                            undoing.reason === 'other'
+                                ? ' (required)'
+                                : ' (optional)'
+                        }}</span
+                    >
                     <Input
                         id="undo-note"
                         v-model="undoing.note"
@@ -2174,11 +2176,13 @@ const decisionError = computed(() =>
                 <label
                     class="grid gap-1.5 text-[13px] font-medium"
                     for="hold-note"
-                    >Note{{
-                        holding.reason === 'other'
-                            ? ' (required)'
-                            : ' (optional)'
-                    }}
+                    ><span
+                        >Note{{
+                            holding.reason === 'other'
+                                ? ' (required)'
+                                : ' (optional)'
+                        }}</span
+                    >
                     <Input
                         id="hold-note"
                         v-model="holding.note"

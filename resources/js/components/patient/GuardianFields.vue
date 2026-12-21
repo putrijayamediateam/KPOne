@@ -70,7 +70,7 @@ watch(
         </button>
         <template v-else>
             <label class="grid gap-2"
-                >Relationship
+                ><span>Relationship</span>
                 <select
                     v-model="guardian.relationship"
                     class="min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3"
@@ -85,7 +85,8 @@ watch(
                 ><InputError :message="errors['guardian.relationship']" />
             </label>
             <label class="grid gap-2"
-                >Guardian full name<input
+                ><span>Guardian full name</span
+                ><input
                     v-model="guardian.full_name"
                     maxlength="255"
                     class="min-h-11 min-w-0 rounded-[10px] border border-input bg-field-fill px-3" /><InputError
@@ -93,14 +94,16 @@ watch(
             /></label>
             <div class="grid gap-4 md:grid-cols-2">
                 <label class="grid gap-2"
-                    >Guardian phone country code<input
+                    ><span>Guardian phone country code</span
+                    ><input
                         v-model="guardian.phone_country"
                         maxlength="2"
                         class="min-h-11 min-w-0 rounded-[10px] border border-input bg-field-fill px-3" /><InputError
                         :message="errors['guardian.phone_country']"
                 /></label>
                 <label class="grid gap-2"
-                    >Guardian phone<input
+                    ><span>Guardian phone</span
+                    ><input
                         v-model="guardian.phone"
                         type="tel"
                         maxlength="64"
@@ -109,7 +112,8 @@ watch(
                 /></label>
             </div>
             <label class="grid gap-2"
-                >Guardian email (optional)<input
+                ><span>Guardian email (optional)</span
+                ><input
                     v-model="guardian.email"
                     type="email"
                     maxlength="255"

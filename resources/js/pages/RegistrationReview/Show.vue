@@ -1152,7 +1152,7 @@ watch(
                             {{ matchedGuardian.phone }}
                         </p>
                         <label v-if="matchedGuardian" class="grid gap-2"
-                            >Contact decision
+                            ><span>Contact decision</span>
                             <select
                                 v-model="acceptance.guardian_choice"
                                 class="min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3"
@@ -1167,7 +1167,10 @@ watch(
                             </select>
                         </label>
                         <label class="grid gap-2"
-                            >Incoming relationship (confirm before saving)
+                            ><span
+                                >Incoming relationship (confirm before
+                                saving)</span
+                            >
                             <select
                                 v-model="acceptance.guardian_relationship"
                                 class="min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3"

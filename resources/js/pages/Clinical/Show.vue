@@ -1778,7 +1778,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                             class="grid gap-2 sm:grid-cols-2"
                                         >
                                             <label class="text-xs"
-                                                >Code
+                                                ><span>Code</span>
                                                 <input
                                                     v-model="
                                                         diagnosis.diagnosis_code
@@ -1795,7 +1795,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                                 />
                                             </label>
                                             <label class="text-xs"
-                                                >Code system
+                                                ><span>Code system</span>
                                                 <input
                                                     v-model="
                                                         diagnosis.code_system
@@ -2125,7 +2125,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                             class="grid grid-cols-2 gap-2"
                         >
                             <label class="text-sm"
-                                >Systolic BP
+                                ><span>Systolic BP</span>
                                 <input
                                     v-model="form.vitals.systolic_bp"
                                     data-vitals-field="systolic_bp"
@@ -2139,7 +2139,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                 />
                             </label>
                             <label class="text-sm"
-                                >Diastolic BP
+                                ><span>Diastolic BP</span>
                                 <input
                                     v-model="form.vitals.diastolic_bp"
                                     data-vitals-field="diastolic_bp"
@@ -2155,7 +2155,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                 />
                             </label>
                             <label class="text-sm"
-                                >Pulse (bpm)
+                                ><span>Pulse (bpm)</span>
                                 <input
                                     v-model="form.vitals.pulse_bpm"
                                     data-vitals-field="pulse_bpm"
@@ -2169,7 +2169,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                 />
                             </label>
                             <label class="text-sm"
-                                >Temperature (°C)
+                                ><span>Temperature (°C)</span>
                                 <input
                                     v-model="form.vitals.temperature_celsius"
                                     data-vitals-field="temperature_celsius"
@@ -2188,7 +2188,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                 />
                             </label>
                             <label class="text-sm"
-                                >SpO₂ (%)
+                                ><span>SpO₂ (%)</span>
                                 <input
                                     v-model="form.vitals.spo2_percent"
                                     data-vitals-field="spo2_percent"
@@ -2206,7 +2206,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                 />
                             </label>
                             <label class="text-sm"
-                                >Weight (kg)
+                                ><span>Weight (kg)</span>
                                 <input
                                     v-model="form.vitals.weight_kg"
                                     data-vitals-field="weight_kg"
@@ -2221,7 +2221,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                 />
                             </label>
                             <label class="text-sm"
-                                >Height (cm)
+                                ><span>Height (cm)</span>
                                 <input
                                     v-model="form.vitals.height_cm"
                                     data-vitals-field="height_cm"

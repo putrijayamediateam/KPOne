@@ -275,12 +275,14 @@ function applyTime() {
                 <div class="flex flex-wrap items-end gap-3">
                     <label
                         class="grid min-w-0 flex-[1_1_150px] gap-1 text-[12px] font-medium text-muted-foreground max-sm:flex-[1_1_100%]"
-                        >From<DateField
+                        ><span>From</span
+                        ><DateField
                             v-model="draft.from"
                             :disabled="busy" /></label
                     ><label
                         class="grid min-w-0 flex-[1_1_150px] gap-1 text-[12px] font-medium text-muted-foreground max-sm:flex-[1_1_100%]"
-                        >To<DateField
+                        ><span>To</span
+                        ><DateField
                             v-model="draft.to"
                             :disabled="busy" /></label
                     ><Button
@@ -359,11 +361,13 @@ function applyTime() {
                                     Local time · {{ branch.timezone }}
                                 </p>
                                 <label class="text-sm"
-                                    >From<Input
+                                    ><span>From</span
+                                    ><Input
                                         v-model="times.from"
                                         type="time" /></label
                                 ><label class="text-sm"
-                                    >To<Input v-model="times.to" type="time"
+                                    ><span>To</span
+                                    ><Input v-model="times.to" type="time"
                                 /></label>
                                 <div class="mt-3 flex justify-between">
                                     <Button

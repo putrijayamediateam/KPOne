@@ -439,7 +439,7 @@ const submitMapping = () => {
                 />
             </div>
             <label class="grid gap-1 text-xs">
-                Quantity
+                <span>Quantity</span>
                 <Input
                     v-model="openingBalanceForm.quantity"
                     inputmode="decimal"
@@ -463,7 +463,7 @@ const submitMapping = () => {
             @submit.prevent="submitItem"
         >
             <label class="grid gap-1 text-xs">
-                Code
+                <span>Code</span>
                 <Input
                     v-model="itemForm.code"
                     autocomplete="off"
@@ -472,7 +472,7 @@ const submitMapping = () => {
                 <InputError :message="itemForm.errors.code" />
             </label>
             <label class="grid gap-1 text-xs">
-                Generic name
+                <span>Generic name</span>
                 <Input
                     v-model="itemForm.generic_name"
                     autocomplete="off"
@@ -481,7 +481,7 @@ const submitMapping = () => {
                 <InputError :message="itemForm.errors.generic_name" />
             </label>
             <label class="grid gap-1 text-xs">
-                Brand name (optional)
+                <span>Brand name (optional)</span>
                 <Input
                     v-model="itemForm.brand_name"
                     autocomplete="off"
@@ -510,7 +510,7 @@ const submitMapping = () => {
                 :expected-branch-id="referenceData.expectedBranchId"
             />
             <label class="grid gap-1 text-xs">
-                SKU code
+                <span>SKU code</span>
                 <Input
                     v-model="skuForm.sku_code"
                     autocomplete="off"
@@ -519,17 +519,17 @@ const submitMapping = () => {
                 <InputError :message="skuForm.errors.sku_code" />
             </label>
             <label class="grid gap-1 text-xs">
-                Pack size
+                <span>Pack size</span>
                 <Input v-model="skuForm.pack_size" inputmode="decimal" />
                 <InputError :message="skuForm.errors.pack_size" />
             </label>
             <label class="grid gap-1 text-xs">
-                Unit conversion
+                <span>Unit conversion</span>
                 <Input v-model="skuForm.unit_conversion" inputmode="decimal" />
                 <InputError :message="skuForm.errors.unit_conversion" />
             </label>
             <label class="grid gap-1 text-xs">
-                Purchase unit
+                <span>Purchase unit</span>
                 <Input
                     v-model="skuForm.purchase_unit"
                     autocomplete="off"
@@ -538,7 +538,7 @@ const submitMapping = () => {
                 <InputError :message="skuForm.errors.purchase_unit" />
             </label>
             <label class="grid gap-1 text-xs">
-                Stock unit
+                <span>Stock unit</span>
                 <Input
                     v-model="skuForm.stock_unit"
                     autocomplete="off"
@@ -547,7 +547,7 @@ const submitMapping = () => {
                 <InputError :message="skuForm.errors.stock_unit" />
             </label>
             <label class="grid gap-1 text-xs">
-                Dispensing unit
+                <span>Dispensing unit</span>
                 <Input
                     v-model="skuForm.dispensing_unit"
                     autocomplete="off"
@@ -608,7 +608,7 @@ const submitMapping = () => {
                 <InputError :message="locationForm.errors.type" />
             </div>
             <label class="grid gap-1 text-xs">
-                Code
+                <span>Code</span>
                 <Input
                     v-model="locationForm.code"
                     autocomplete="off"
@@ -617,7 +617,7 @@ const submitMapping = () => {
                 <InputError :message="locationForm.errors.code" />
             </label>
             <label class="grid gap-1 text-xs">
-                Name
+                <span>Name</span>
                 <Input
                     v-model="locationForm.name"
                     autocomplete="off"
@@ -649,7 +649,7 @@ const submitMapping = () => {
                 :expected-branch-id="referenceData.expectedBranchId"
             />
             <label class="grid gap-1 text-xs">
-                Batch number
+                <span>Batch number</span>
                 <Input
                     v-model="batchForm.batch_number"
                     autocomplete="off"
@@ -658,7 +658,7 @@ const submitMapping = () => {
                 <InputError :message="batchForm.errors.batch_number" />
             </label>
             <label class="grid gap-1 text-xs">
-                Expiry date
+                <span>Expiry date</span>
                 <DateField v-model="batchForm.expiry_date" />
                 <InputError :message="batchForm.errors.expiry_date" />
             </label>

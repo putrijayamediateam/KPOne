@@ -505,7 +505,7 @@ const tone = (status: Status) =>
                         >
                     </div>
                     <label class="grid gap-1 text-[13px] font-medium">
-                        CSV file *
+                        <span>CSV file *</span>
                         <input
                             ref="fileInput"
                             type="file"
@@ -656,7 +656,7 @@ const tone = (status: Status) =>
             "
         >
             <label class="grid gap-1 text-[13px] font-medium">
-                Applies from *
+                <span>Applies from *</span>
                 <DateField id="pml-effective-from" v-model="effectiveFrom" />
                 <span
                     v-if="errors.effective_from"
@@ -676,7 +676,7 @@ const tone = (status: Status) =>
             @confirm="post('reject', { note }, () => (rejectOpen = false))"
         >
             <label class="grid gap-1 text-[13px] font-medium">
-                Reason *
+                <span>Reason *</span>
                 <Textarea v-model="note" maxlength="500" rows="3" />
                 <span class="text-xs font-normal text-muted-foreground"
                     >3 to 500 characters. No patient details.</span

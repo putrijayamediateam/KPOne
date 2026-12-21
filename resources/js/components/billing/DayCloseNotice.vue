@@ -130,7 +130,8 @@ const submit = (receipt: DayCloseContext['lockedReceipts'][number]) => {
                         does not change.
                     </p>
                     <label class="grid gap-1 sm:col-span-2"
-                        >Why is it reversed?<textarea
+                        ><span>Why is it reversed?</span
+                        ><textarea
                             v-model="form.reason"
                             maxlength="500"
                             class="min-h-16 rounded-md border border-input bg-background px-2 py-1 text-sm"
@@ -138,7 +139,8 @@ const submit = (receipt: DayCloseContext['lockedReceipts'][number]) => {
                         />
                     </label>
                     <label class="grid min-w-0 gap-1"
-                        >Given back by<select
+                        ><span>Given back by</span
+                        ><select
                             v-model="form.method"
                             class="h-11 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm lg:h-9"
                             required
@@ -154,7 +156,8 @@ const submit = (receipt: DayCloseContext['lockedReceipts'][number]) => {
                         </select></label
                     >
                     <label class="grid min-w-0 gap-1"
-                        >Refund reason<select
+                        ><span>Refund reason</span
+                        ><select
                             v-model="form.reasonCode"
                             class="h-11 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm lg:h-9"
                             required

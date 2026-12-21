@@ -9,7 +9,7 @@ const choose = (event: Event) => {
 </script>
 <template>
     <label class="grid gap-1 text-sm"
-        >Delivery order photos (required, 1 to 10)
+        ><span>Delivery order photos (required, 1 to 10)</span>
         <input
             type="file"
             accept="image/jpeg,image/png"

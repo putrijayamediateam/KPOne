@@ -22,11 +22,11 @@ test('both receiving forms ask for the total paid, optional, with one help line 
     );
     assert.doesNotMatch(panel, /Optional\. Type the batch total/);
     assert.doesNotMatch(panel, /Actual unit cost \(RM\)/);
-    assert.match(lots, /Total paid for this lot \(RM, optional\)/);
+    assert.match(lots, /Total paid for this lot \(RM,\s+optional\)/);
     assert.match(
         lots,
         // Owner, 15 Dec 2026: every label in the split lots form has one size.
-        /v-if="entry\.outcome !== 'rejected'"\s+class="grid min-w-0 gap-1"\s*>\s*<label\s+class="grid min-w-0 gap-1 text-xs font-medium"\s+>Total paid/,
+        /v-if="entry\.outcome !== 'rejected'"\s+class="grid min-w-0 gap-1"\s*>\s*<label\s+class="grid min-w-0 gap-1 text-xs font-medium"\s+><span\s*>Total paid/,
     );
     assert.match(
         lots,

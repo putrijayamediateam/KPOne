@@ -674,3 +674,340 @@ main:focus,
         border-radius: 0;
     }
 }
+
+/* Input fields, outlined style (owner, 21 Dec 2026): every bordered field is a white pill with its label just above
+   it, a blue glow on focus, a red edge and ! mark on error (aria-invalid), a green edge and tick when a
+   field sets data-valid, a lock when disabled and a magnifier on a search box that draws none of its own. One block
+   here instead of a change on each page; !important because many pages restyle their fields in scoped CSS. */
+@media screen {
+    @layer utilities {
+        :root {
+            --kp-field-bg: var(--card);
+            --kp-field-pad: 1.15rem;
+        }
+
+        /* The field. */
+        :is(
+                input:not(
+                    [type='checkbox'],
+                    [type='radio'],
+                    [type='range'],
+                    [type='hidden'],
+                    [type='file'],
+                    [type='color']
+                ),
+                select,
+                textarea,
+                [data-slot='select-trigger']
+            ).border:not(.border-0, .kp-fl) {
+            background-color: var(--kp-field-bg) !important;
+            border-color: var(--input) !important;
+            font-weight: 500 !important;
+            transition:
+                border-color 0.15s,
+                box-shadow 0.15s,
+                background-color 0.15s !important;
+        }
+        :is(input, textarea).border:not(.border-0, .kp-fl)::placeholder {
+            font-weight: 400;
+        }
+        :is(input, select, textarea, [data-slot='select-trigger']).border:not(
+                .border-0,
+                .kp-fl
+            ):is(:focus-visible, :focus, [data-state='open']) {
+            border-color: var(--ring) !important;
+            box-shadow:
+                0 0 0 3px color-mix(in srgb, var(--ring) 18%, transparent),
+                0 4px 12px -4px color-mix(in srgb, var(--ring) 45%, transparent) !important;
+            outline: none !important;
+        }
+
+        /* Error: red edge and a ! mark. Success: green edge and a tick. */
+        :is(input, select, textarea, [data-slot='select-trigger']).border:not(
+                .border-0,
+                .kp-fl
+            )[aria-invalid='true'] {
+            border-color: var(--destructive) !important;
+            box-shadow: none !important;
+        }
+        :is(input, select, textarea).border:not(
+                .border-0,
+                .kp-fl
+            )[data-valid='true'] {
+            border-color: var(--success) !important;
+        }
+        :is(input, textarea).border:not(.border-0, .kp-fl, [class*='pr-']):is(
+                [aria-invalid='true'],
+                [data-valid='true'],
+                :disabled
+            ) {
+            min-width: 0 !important;
+            padding-right: 2.6rem !important;
+            background-repeat: no-repeat !important;
+            background-position: right 1rem center !important;
+            background-size: 1.1rem !important;
+        }
+        :is(input, textarea).border:not(
+                .border-0,
+                .kp-fl,
+                [class*='pr-']
+            )[aria-invalid='true'] {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' viewBox='0 0 24 24' fill='none' stroke='%23d93025' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9.5'/%3E%3Cpath d='M12 7.5v5.5M12 16.5v.01'/%3E%3C/svg%3E") !important;
+        }
+        :is(input, textarea).border:not(
+                .border-0,
+                .kp-fl,
+                [class*='pr-']
+            )[data-valid='true'] {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' viewBox='0 0 24 24' fill='none' stroke='%231f9d55' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E") !important;
+        }
+
+        /* Disabled: grey with a lock. */
+        :is(input, select, textarea, [data-slot='select-trigger']).border:not(
+                .border-0,
+                .kp-fl
+            ):disabled {
+            background-color: var(--muted) !important;
+            color: var(--muted-foreground) !important;
+            opacity: 1 !important;
+        }
+        :is(input, textarea).border:not(
+                .border-0,
+                .kp-fl,
+                [class*='pr-']
+            ):disabled {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' viewBox='0 0 24 24' fill='none' stroke='%238a8a93' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4.5' y='10.5' width='15' height='10' rx='2.5'/%3E%3Cpath d='M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2'/%3E%3C/svg%3E") !important;
+        }
+
+        /* Search: a magnifier on the left, unless the page draws its own (it then sets its own pl-*). */
+        input[type='search'].border:not(
+                .border-0,
+                [class*='pl-'],
+                :has(+ button)
+            ) {
+            padding-left: 2.6rem !important;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' viewBox='0 0 24 24' fill='none' stroke='%238a8a93' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m16 16 4 4'/%3E%3C/svg%3E") !important;
+            background-repeat: no-repeat !important;
+            background-position: left 1rem center !important;
+            background-size: 1.1rem !important;
+        }
+
+        /* The label sits just above the field (owner, 21 Dec: not on the edge): one line, its text lined up with the value below. A stacked label
+           (in a grid, a column or a plain block) followed by a field, or by a wrapper whose first field is one. */
+        :where(
+                :not(
+                    .flex,
+                    .inline-flex,
+                    [class*=':flex'],
+                    [class*=':inline-flex']
+                ),
+                .flex-col
+            )
+            > :is(label, span, p):not(
+                [class*='sr-only'],
+                .font-normal,
+                :has(input, select, textarea, button)
+            ):has(
+                + :is(
+                        input:not(
+                            [type='checkbox'],
+                            [type='radio'],
+                            [type='range'],
+                            [type='hidden'],
+                            [type='file'],
+                            [type='color']
+                        ),
+                        select,
+                        textarea,
+                        [data-slot='select-trigger']
+                    ).border:not(.border-0, .kp-fl),
+                + div
+                    > :first-child:is(
+                        input,
+                        select,
+                        [data-slot='select-trigger']
+                    ).border:not(.border-0, .kp-fl),
+                + div
+                    > :first-child
+                    > :first-child:is(
+                        input,
+                        select,
+                        [data-slot='select-trigger']
+                    ).border:not(.border-0, .kp-fl)
+            ) {
+            position: relative !important;
+            z-index: 1 !important;
+            display: block !important;
+            justify-self: start !important;
+            align-self: flex-start !important;
+            width: fit-content !important;
+            max-width: calc(100% - 2rem) !important;
+            margin: 0 0 0.25rem 0.75rem !important;
+            padding: 0 !important;
+            overflow: hidden !important;
+            white-space: nowrap !important;
+            text-overflow: ellipsis !important;
+            font-size: 0.8125rem !important;
+            line-height: 1.2rem !important;
+            font-weight: 500 !important;
+            color: var(--foreground) !important;
+        }
+        /* The same when the field sits in a wrapper (a date box, a code and number pair). */
+        :where(
+            :not(
+                .flex,
+                .inline-flex,
+                [class*=':flex'],
+                [class*=':inline-flex']
+            ),
+            .flex-col
+        ):has(
+            > :is(label, span, p):not([class*='sr-only'], .font-normal)
+                + div
+                > :first-child:is(
+                    input,
+                    select,
+                    [data-slot='select-trigger']
+                ).border,
+            > :is(label, span, p):not([class*='sr-only'], .font-normal)
+                + div
+                > :first-child
+                > :first-child:is(
+                    input,
+                    select,
+                    [data-slot='select-trigger']
+                ).border
+        ) {
+            row-gap: 0 !important;
+        }
+        /* The parent keeps no gap between the label and its field; the field is 48 px, its text lined up with the label. */
+        :where(
+            :not(
+                .flex,
+                .inline-flex,
+                [class*=':flex'],
+                [class*=':inline-flex']
+            ),
+            .flex-col
+        ):has(
+            > :is(label, span, p):not([class*='sr-only'], .font-normal)
+                + :is(
+                    input,
+                    select,
+                    textarea,
+                    [data-slot='select-trigger']
+                ).border:not(.border-0, .kp-fl)
+        ) {
+            row-gap: 0 !important;
+        }
+        /* A wrapper's fields (a date box, a code and number pair) get the same 48 px. */
+        :where(
+                :not(
+                    .flex,
+                    .inline-flex,
+                    [class*=':flex'],
+                    [class*=':inline-flex']
+                ),
+                .flex-col
+            )
+            > :is(label, span, p):not([class*='sr-only'], .font-normal)
+            + div:has(
+                > :first-child:is(
+                        input,
+                        select,
+                        [data-slot='select-trigger']
+                    ).border,
+                > :first-child > :first-child:is(input, select).border
+            )
+            :is(
+                input:not([type='checkbox'], [type='radio'], [type='hidden']),
+                select,
+                [data-slot='select-trigger']
+            ).border:not(.border-0, .kp-fl) {
+            height: 3rem !important;
+            min-height: 3rem !important;
+        }
+        :where(
+                :not(
+                    .flex,
+                    .inline-flex,
+                    [class*=':flex'],
+                    [class*=':inline-flex']
+                ),
+                .flex-col
+            )
+            > :is(label, span, p):not([class*='sr-only'], .font-normal)
+            + div:has(> :first-child > :first-child:is(input, select).border)
+            > :first-child {
+            height: 3rem !important;
+        }
+        :where(
+                :not(
+                    .flex,
+                    .inline-flex,
+                    [class*=':flex'],
+                    [class*=':inline-flex']
+                ),
+                .flex-col
+            )
+            > :is(label, span, p):not([class*='sr-only'], .font-normal)
+            + :is(
+                input:not(
+                    [type='checkbox'],
+                    [type='radio'],
+                    [type='range'],
+                    [type='hidden'],
+                    [type='file'],
+                    [type='color']
+                ),
+                select,
+                [data-slot='select-trigger']
+            ).border:not(.border-0, .kp-fl) {
+            height: 3rem !important;
+            min-height: 3rem !important;
+        }
+        :where(
+                :not(
+                    .flex,
+                    .inline-flex,
+                    [class*=':flex'],
+                    [class*=':inline-flex']
+                ),
+                .flex-col
+            )
+            > :is(label, span, p):not([class*='sr-only'], .font-normal)
+            + :is(
+                input,
+                select,
+                textarea,
+                [data-slot='select-trigger']
+            ).border:not(.border-0, .kp-fl, [class*='pl-'], [type='search']) {
+            padding-left: var(--kp-field-pad) !important;
+            min-width: 0 !important;
+        }
+        textarea.border:not(.border-0, .kp-fl) {
+            padding-top: 0.75rem !important;
+        }
+        /* Help and error text under a floated field line up with the label. */
+        :where(
+                :not(
+                    .flex,
+                    .inline-flex,
+                    [class*=':flex'],
+                    [class*=':inline-flex']
+                ),
+                .flex-col
+            )
+            > :is(label, span, p):not([class*='sr-only'], .font-normal)
+            + :is(
+                input,
+                select,
+                textarea,
+                [data-slot='select-trigger']
+            ).border:not(.border-0, .kp-fl)
+            ~ :is(p, div:has(> p[role='alert']), div:empty) {
+            margin-top: 0.3rem !important;
+            padding-left: var(--kp-field-pad) !important;
+        }
+    }
+}

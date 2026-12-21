@@ -1057,7 +1057,7 @@ defineExpose({
                     class="flex flex-wrap items-end gap-2 rounded-2xl bg-primary/5 p-3"
                 >
                     <label class="min-w-0 flex-1 text-sm">
-                        Find medicine
+                        <span>Find medicine</span>
                         <input
                             ref="medicineInput"
                             v-model="medicineQuery"
@@ -1238,7 +1238,8 @@ defineExpose({
                     >
                         <div class="grid gap-2 sm:grid-cols-2">
                             <label class="text-xs"
-                                >Quantity ({{ item.unit }})<input
+                                ><span>Quantity ({{ item.unit }})</span
+                                ><input
                                     v-model="item.quantity_ordered"
                                     type="number"
                                     min="0.001"
@@ -1462,7 +1463,8 @@ defineExpose({
                             </summary>
                             <div class="mt-2 grid gap-2 md:grid-cols-2">
                                 <label
-                                    >Indication<textarea
+                                    ><span>Indication</span
+                                    ><textarea
                                         v-model="item.indication"
                                         :aria-describedby="
                                             prefilledOrders[orderKey(item)]
@@ -1475,8 +1477,10 @@ defineExpose({
                                         class="mt-1 w-full rounded-md border border-input bg-card p-2 text-sm text-foreground outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
                                     /></label
                                 ><label
-                                    >Precaution / additional
-                                    instruction<textarea
+                                    ><span
+                                        >Precaution / additional
+                                        instruction</span
+                                    ><textarea
                                         v-model="item.precaution"
                                         maxlength="2000"
                                         rows="2"
@@ -1497,7 +1501,8 @@ defineExpose({
                     class="flex flex-wrap items-end gap-2 rounded-2xl bg-primary/5 p-3"
                 >
                     <label class="min-w-0 flex-1 text-sm"
-                        >Find service / procedure<input
+                        ><span>Find service / procedure</span
+                        ><input
                             ref="serviceInput"
                             v-model="serviceQuery"
                             class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
@@ -1612,7 +1617,8 @@ defineExpose({
                         class="grid gap-2 sm:grid-cols-2"
                     >
                         <label class="text-xs"
-                            >Quantity ({{ item.unit }})<input
+                            ><span>Quantity ({{ item.unit }})</span
+                            ><input
                                 v-model="item.quantity_ordered"
                                 type="number"
                                 min="0.001"
@@ -1633,7 +1639,8 @@ defineExpose({
                             }}</span
                         >
                         <label class="text-xs"
-                            >Clinical instruction<input
+                            ><span>Clinical instruction</span
+                            ><input
                                 v-model="item.clinical_instruction"
                                 maxlength="2000"
                                 class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 text-sm outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
@@ -1746,7 +1753,8 @@ defineExpose({
                             'performed'
                         "
                         class="block"
-                        >Performed quantity<input
+                        ><span>Performed quantity</span
+                        ><input
                             v-model="
                                 sendForm.service_deliveries[index]
                                     .quantity_performed

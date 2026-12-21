@@ -88,7 +88,8 @@ const save = () => {
         </div>
         <form class="flex flex-wrap items-end gap-2" @submit.prevent="save">
             <label class="grid gap-1 text-[12.5px] text-muted-foreground"
-                >Threshold (RM)<input
+                ><span>Threshold (RM)</span
+                ><input
                     v-model="amount"
                     inputmode="decimal"
                     class="block h-10 w-40 rounded-full border bg-background px-4 text-sm text-foreground tabular-nums max-lg:h-11"

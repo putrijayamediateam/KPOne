@@ -13,11 +13,11 @@ test('STK-30: the reorder form sends an optional maximum and the list shows it',
     // Daniel: both boxes carry a visible label, and the maximum's message sits under its own box.
     assert.match(
         panel,
-        /<label class="grid gap-1 text-sm"\s*>Reorder level\s*<Input/,
+        /<label class="grid gap-1 text-sm"\s*>\s*<span>Reorder level<\/span>\s*<Input/,
     );
     assert.match(
         panel,
-        /<label class="grid gap-1 text-sm"\s*>Maximum \(optional\)\s*<Input/,
+        /<label class="grid gap-1 text-sm"\s*>\s*<span>Maximum \(optional\)<\/span>\s*<Input/,
     );
     assert.match(panel, /<InputError\s+id="reorder-max-error"/);
     assert.match(panel, /reorderErrors\.max_level = errors\.max_level;/);

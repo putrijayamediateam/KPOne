@@ -397,8 +397,10 @@ async function voidAttendance() {
                                 </div>
                             </div>
                             <label class="block"
-                                >Intended recipient (optional, maximum 200
-                                characters)
+                                ><span
+                                    >Intended recipient (optional, maximum 200
+                                    characters)</span
+                                >
                                 <input
                                     v-model="form.recipient"
                                     maxlength="200"
@@ -431,7 +433,8 @@ async function voidAttendance() {
                             <label
                                 v-if="form.action === 'replace'"
                                 class="block"
-                                >Correction category<select
+                                ><span>Correction category</span
+                                ><select
                                     v-model="form.change_reason"
                                     class="mt-1 w-full rounded-[14px] border-0 bg-background p-3"
                                 >
@@ -716,7 +719,8 @@ async function voidAttendance() {
                     </DialogDescription>
                 </DialogHeader>
                 <label class="block text-sm"
-                    >Category<select
+                    ><span>Category</span
+                    ><select
                         v-model="form.change_reason"
                         class="mt-1 block w-full rounded-xl border-0 bg-muted p-3"
                     >

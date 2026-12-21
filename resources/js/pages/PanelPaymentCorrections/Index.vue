@@ -440,7 +440,7 @@ const turnPage = (value: number) =>
                         >
                     </div>
                     <label class="grid min-w-0 gap-1 text-[13px] font-medium">
-                        What was wrong *
+                        <span>What was wrong *</span>
                         <Textarea
                             v-model="form.note"
                             maxlength="200"

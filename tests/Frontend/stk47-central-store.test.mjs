@@ -18,7 +18,10 @@ const code = page.replace(/<!--[\s\S]*?-->|\/\/[^\n]*/g, '');
 test('STK-47: "This week" sits in the Request day card, before the tables', () => {
     const body = template(page);
     // UI parity (owner, 20 Dec 2026): the prototype has no view pills; the store's own stock opens from the Central store column.
-    assert.ok(body.indexOf('This week') < body.indexOf('aria-label="Send to branches"'));
+    assert.ok(
+        body.indexOf('This week') <
+            body.indexOf('aria-label="Send to branches"'),
+    );
     assert.match(page, /href="\/inventory\/central-store\?tab=store"/);
 
     assert.match(page, /'Not sent yet'/);

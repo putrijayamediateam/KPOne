@@ -675,14 +675,16 @@ const toggleDescription = computed(() => {
                     </ul>
                     <div class="grid gap-3 sm:grid-cols-2">
                         <label class="grid gap-1 text-xs"
-                            >Name<Input
+                            ><span>Name</span
+                            ><Input
                                 id="new-service-name"
                                 v-model="form.display_name"
                                 maxlength="500"
                                 placeholder="e.g. Wound dressing"
                         /></label>
                         <label class="grid gap-1 text-xs"
-                            >Code<Input
+                            ><span>Code</span
+                            ><Input
                                 v-model="form.code"
                                 maxlength="100"
                                 placeholder="e.g. DRESS-S"
@@ -690,7 +692,8 @@ const toggleDescription = computed(() => {
                         <label
                             v-if="setup.canPublishPrices"
                             class="grid gap-1 text-xs"
-                            >Self-pay price (RM)<Input
+                            ><span>Self-pay price (RM)</span
+                            ><Input
                                 v-model="form.prices.self_pay_rm"
                                 inputmode="decimal"
                                 placeholder="0.00"
@@ -706,7 +709,8 @@ const toggleDescription = computed(() => {
                             />
                         </div>
                         <label class="grid gap-1 text-xs"
-                            >Charged per<Input
+                            ><span>Charged per</span
+                            ><Input
                                 v-model="form.order_unit"
                                 maxlength="100"
                                 placeholder="e.g. session"
@@ -785,7 +789,7 @@ const toggleDescription = computed(() => {
                         />
                         <div class="grid gap-3 md:grid-cols-2">
                             <label class="grid gap-1 text-xs">
-                                Catalogue code
+                                <span>Catalogue code</span>
                                 <Input
                                     v-model="form.code"
                                     autocomplete="off"
@@ -794,7 +798,7 @@ const toggleDescription = computed(() => {
                                 <InputError :message="form.errors.code" />
                             </label>
                             <label class="grid gap-1 text-xs">
-                                Display name
+                                <span>Display name</span>
                                 <Input
                                     v-model="form.display_name"
                                     autocomplete="off"

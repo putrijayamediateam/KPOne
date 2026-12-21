@@ -225,7 +225,7 @@ const byPanel = computed(() => {
                         >
                     </div>
                     <label class="grid gap-1 text-[13px] font-medium">
-                        Month of the list *
+                        <span>Month of the list *</span>
                         <Input v-model="form.month" type="month" />
                         <span
                             v-if="errors.month"
