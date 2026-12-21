@@ -53,33 +53,23 @@ test('the hero card shows the vitals, the triage zone and the wait as tiles, the
     assert.match(show, /encounterReview\?\.isCurrent === true/);
 });
 
-test('the hero card has the summary line, the unsaved list and the only Complete consultation button', () => {
+test('the hero card has the held line, the unsaved list and the only Complete consultation button', () => {
     const bar = show.slice(
         show.indexOf('data-testid="consultation-hero"'),
         show.indexOf('data-testid="consultation-columns"'),
     );
-    assert.match(bar, /finishSummary/);
+    // Prototype (owner, 21 Dec 2026): no summary line; the held line and the unsaved list stay.
+    assert.match(bar, /data-testid="held-notice"/);
     assert.match(bar, /Not saved yet:/);
     assert.match(bar, /@click="requestComplete"/);
     assert.equal((show.match(/@click="requestComplete"/g) ?? []).length, 1);
 });
 
-test('small fixes: the queue number once, a capitalised sex, a short meta line, codes behind Add code', () => {
+test('small fixes: the queue number once, a capitalised sex, no meta line, codes behind Add code', () => {
     assert.doesNotMatch(show, /Queue No:/);
     assert.match(show, /sex\.charAt\(0\)\.toUpperCase\(\)/);
-    const meta = show.slice(
-        show.indexOf('data-testid="consultation-meta-line"'),
-        show.indexOf(
-            '</p>',
-            show.indexOf('data-testid="consultation-meta-line"'),
-        ),
-    );
-    assert.doesNotMatch(meta, /attendingClinician/);
-    assert.match(meta, /v-if="clinical\.hold\.heldMinutes > 0"/);
-    assert.match(
-        show,
-        /formatElapsedMinutes\(\s*clinical\.hold\.activeMinutes\s*\)/,
-    );
+    // Prototype (owner, 21 Dec 2026): the header keeps only the board title; the state is in the blue card.
+    assert.doesNotMatch(show, /data-testid="consultation-meta-line"/);
     assert.match(show, /v-if="showCode\(index\)"/);
     assert.match(show, /\+ Add code/);
     assert.doesNotMatch(
@@ -103,10 +93,12 @@ test('the Allergies card no longer repeats "not yet reviewed" and never claims r
 
 test('owner follow-ups on 8 Dec: Print MC, a soft waiting pill, a plain View triage link that Back returns from', () => {
     const loose = show.replace(/\s+/g, ' ');
+    // Prototype (owner, 21 Dec 2026): Print MC is a blue pill link beside the Issue MC pill.
     assert.match(
         show.replace(/\s+/g, ''),
-        /v-if="clinical\.visit\.currentMedicalCertificate"size="sm"as-childclass="rounded-full"data-testid="consultation-print-mc"/,
+        /<av-if="clinical\.visit\.currentMedicalCertificate":href=/,
     );
+    assert.match(show, /data-testid="consultation-print-mc"/);
     assert.match(
         loose,
         /medical-certificates\/\$\{clinical\.visit\.currentMedicalCertificate\.id\}\?print=1`" target="_blank" rel="noopener"/,
@@ -138,11 +130,12 @@ test('tab layout C (owner, 8 Dec): Save clinical record is in the hero card, dia
     );
     assert.match(
         loose,
-        /data-testid="add-diagnosis-tile" @click="addDiagnosis"/,
+        /data-testid="add-diagnosis-tile"[\s\S]*?@select="choosePreset"/,
     );
+    // Prototype (owner, 21 Dec 2026): diagnoses are a list of blue chip-like fields, then a dashed add pill.
     assert.match(
         loose,
-        /<div class="grid gap-3 sm:grid-cols-2"> <div v-for="\( diagnosis, index \) in form\.diagnoses"/,
+        /<div class="flex flex-col gap-2"> <div v-for="\( diagnosis, index \) in form\.diagnoses"/,
     );
     assert.match(
         show.replace(/\s+/g, ''),
@@ -165,7 +158,7 @@ test('tab layout C (owner, 8 Dec): Save clinical record is in the hero card, dia
         ),
         'utf8',
     );
-    assert.match(plan, /data-testid="treatment-plan-summary"/);
+    assert.match(plan, /data-testid="treatment-plan-add"/);
     assert.doesNotMatch(plan, /class="rounded border px-2 py-1 text-xs"/);
     const history = readFileSync(
         new URL(
@@ -206,10 +199,9 @@ test('owner follow-up on 8 Dec: the referral and attendance cards print their cu
     ]) {
         assert.match(
             tight,
-            new RegExp(
-                `v-if="clinical\\.visit\\.${key}"size="sm"as-childclass="rounded-full"data-testid="consultation-print-${testid}"`,
-            ),
+            new RegExp(`<av-if="clinical\\.visit\\.${key}":href=`),
         );
+        assert.ok(tight.includes(`data-testid="consultation-print-${testid}"`));
         assert.match(
             loose,
             new RegExp(
@@ -224,7 +216,7 @@ test('owner follow-up on 8 Dec: the referral and attendance cards print their cu
         assert.match(
             tight,
             new RegExp(
-                `<spanv-if="clinical\\.visit\\.${key}"[^>]*>Issued</span>`,
+                `v-if="clinical\\.visit\\.${key}"class="text-xsfont-semiboldtext-success">✓Issued·`,
             ),
         );
     }

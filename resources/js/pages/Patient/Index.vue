@@ -23,7 +23,11 @@ const props = defineProps<{
         status: 'waiting' | 'serving' | 'done';
     }> | null;
     /** Owner, 4 Dec 2026: the counts on the Today and Online Check-in Requests tabs, as on the Registration board. */
-    frameCounts?: { today: number | null; onlineCheckIn: number | null };
+    frameCounts?: {
+        today: number | null;
+        onlineCheckIn: number | null;
+        followUps?: number | null;
+    };
     /** Drawn blurred behind the Create patient and Merge requests popups. */
     backdrop?: boolean;
 }>();
@@ -66,6 +70,13 @@ const frameTabs = computed(() => {
             active: false,
             count: props.frameCounts?.onlineCheckIn ?? null,
             show: permissions.includes('public_intakes.review.branch'),
+        },
+        {
+            label: 'Follow-ups due',
+            href: '/follow-ups',
+            active: false,
+            count: props.frameCounts?.followUps || null,
+            show: permissions.includes('visits.create.branch'),
         },
         {
             label: 'Patients',

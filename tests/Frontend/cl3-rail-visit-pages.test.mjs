@@ -34,7 +34,7 @@ test('a visit page, its edit page and its triage page light the Registration are
     assert.match(rail, /link\.href\.split\('\?'\)\[0\] === '\/registration'/);
     assert.match(
         rail,
-        /visitFrontDesk && registrationAreaKey\.value\s*\?\s*registrationAreaKey\.value\s*:\s*'today'/,
+        /visitFrontDesk && registrationAreaKey\.value\s*\?\s*registrationAreaKey\.value\s*:\s*visitEncounter && queueAreaKey\.value\s*\?\s*queueAreaKey\.value\s*:\s*'today'/,
     );
 });
 

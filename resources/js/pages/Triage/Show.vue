@@ -1,14 +1,11 @@
 <script setup lang="ts">
-import { Head, useForm, usePage } from '@inertiajs/vue3';
-import { Check, TriangleAlert } from '@lucide/vue';
+import { Head, Link, useForm } from '@inertiajs/vue3';
+import { ArrowLeft, ChevronDown, TriangleAlert, X } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
-import BackLink from '@/components/BackLink.vue';
 import BoardDialogFrame from '@/components/board/BoardDialogFrame.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
-import { PageHeader } from '@/components/ui/page-header';
 import OperationalSelect from '@/components/ui/select/OperationalSelect.vue';
-import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { StatusBadge } from '@/components/ui/status';
 import { readingComplete, tidyReading } from '@/lib/triage-reading';
 import {
@@ -239,9 +236,6 @@ const missingNames = computed(() =>
 );
 const zoneLabel = (zone: TriageZone) =>
     zone.charAt(0).toUpperCase() + zone.slice(1);
-const zoneTone = (zone: TriageZone) =>
-    ({ green: 'success', yellow: 'warning', red: 'danger' })[zone] as
-        'success' | 'warning' | 'danger';
 // Design review (Daniel, 20 Nov): a zone always shows as a coloured dot plus its word, never colour alone.
 const zoneDot = (zone: TriageZone) =>
     ({ green: 'bg-success', yellow: 'bg-warning', red: 'bg-destructive' })[
@@ -256,7 +250,7 @@ const crossedText = (key: Field) => {
         return null;
     }
 
-    return `${zoneLabel(c.zone)} · ${c.direction === 'very_high' ? 'Very high' : 'Very low'} · past the ${c.zone} limit`;
+    return `${zoneLabel(c.zone)} · ${c.direction === 'very_high' ? 'Very high' : 'Very low'}`;
 };
 // Why the suggestion cannot be saved yet, naming the readings that hold it (owner rule 1).
 const heldReason = computed(() => {
@@ -296,68 +290,86 @@ const generalError = computed(
         errorFor('red_flag_codes') ||
         errorFor('yellow_sign_codes'),
 );
-// CL3 (Daniel, 29 Nov): "36 years · sex not recorded", and the allergy line shown on a phone before the readings.
+// Clinic operation build (owner, 21 Dec 2026, "triage tak sama popupnya"): the pop-up follows the prototype: "31 F".
 const ageSex = computed(() => {
     if (!props.patient) {
         return null;
     }
 
     const age =
-        props.patient.ageYears === null
-            ? 'Age unknown'
-            : `${props.patient.ageYears} years`;
+        props.patient.ageYears === null ? '' : `${props.patient.ageYears}`;
     const sex =
         props.patient.sex === 'unknown'
-            ? 'sex not recorded'
-            : props.patient.sex;
+            ? ''
+            : props.patient.sex.charAt(0).toUpperCase();
 
-    return `${age} · ${sex}`;
+    return [age, sex].filter(Boolean).join(' ') || null;
 });
+const fieldLabel = (key: Field) => {
+    const f = fieldFor(key);
 
-// Page review 15 (owner, 7 Dec 2026): layout C, each reading a tile (blood pressure one tile of two), and one zone card
-// in the suggested zone's colour holding the zone choice and Save, kept in view while the readings are typed.
-const tiles: Array<{ label: string; unit: string; parts: Field[] }> = [
-    {
-        label: 'Blood pressure',
-        unit: 'mmHg',
-        parts: ['systolic_bp', 'diastolic_bp'],
-    },
-    { label: 'Pulse', unit: 'bpm', parts: ['pulse_bpm'] },
-    { label: 'Temperature', unit: '°C', parts: ['temperature_celsius'] },
-    { label: 'SpO2', unit: '%', parts: ['spo2_percent'] },
-    { label: 'Weight', unit: 'kg', parts: ['weight_kg'] },
-    { label: 'Height', unit: 'cm', parts: ['height_cm'] },
-];
+    return f.key === 'systolic_bp' ||
+        f.key === 'diastolic_bp' ||
+        f.key === 'pulse_bpm'
+        ? f.label
+        : `${f.label} (${f.unit})`;
+};
 const fieldFor = (key: Field) => fields.find((f) => f.key === key)!;
-const tileZone = (parts: Field[]) =>
-    parts
-        .map((key) => crossedZone(key))
-        .reduce<TriageZone | null>(
-            (worst, zone) =>
-                zone && (!worst || rank(zone) > rank(worst)) ? zone : worst,
-            null,
-        );
 // The reading saved at the last triage, so a retake shows what it was.
 const earlier = (key: Field) => props.latest?.readings[key] ?? null;
-// Owner, 7 Dec 2026: no outlined boxes; state shows as a soft tint, not a border.
+// Owner, 7 Dec 2026: state shows as a soft tint.
 const zoneWash = (zone: TriageZone) =>
     ({
         green: 'bg-success-wash text-success',
         yellow: 'bg-warning-wash text-warning-strong',
         red: 'bg-destructive/10 text-destructive dark:bg-destructive/20',
     })[zone];
-// The chosen zone in the segmented control: the shared sliding pill, in the zone's own colour.
-const ZONES: TriageZone[] = ['green', 'yellow', 'red'];
-const zonePill = (zone: TriageZone) =>
-    ({ green: 'bg-success', yellow: 'bg-warning', red: 'bg-destructive' })[
-        zone
-    ];
-const zoneOnPill = (zone: TriageZone) =>
-    ({
-        green: 'text-success-foreground',
-        yellow: 'text-warning-foreground',
-        red: 'text-destructive-foreground',
-    })[zone];
+// Red flags and yellow signs: a field like the prototype's select that opens a list, since more than one can be ticked.
+const signGroups = computed(() =>
+    props.guideline
+        ? [
+              {
+                  key: 'red_flag_codes' as const,
+                  label: 'Red flags (any one = Red)',
+                  signs: props.guideline.redFlags,
+              },
+              {
+                  key: 'yellow_sign_codes' as const,
+                  label: 'Yellow signs',
+                  signs: props.guideline.yellowSigns,
+              },
+          ].filter((g) => g.signs.length > 0)
+        : [],
+);
+const signSummary = (
+    key: 'red_flag_codes' | 'yellow_sign_codes',
+    signs: Sign[],
+) =>
+    signs
+        .filter((sign) => form[key].includes(sign.code))
+        .map((sign) => sign.label)
+        .join(', ') || 'None';
+// Zone to save: "Use the suggested zone" until the CA picks one, as in the prototype.
+const zoneSelectOptions = computed(() => [
+    {
+        value: '',
+        label: 'Use the suggested zone',
+    },
+    ...(['green', 'yellow', 'red'] as TriageZone[]).map((zone) => ({
+        value: zone,
+        label: zoneLabel(zone),
+    })),
+]);
+const zoneValue = computed({
+    get: () => (zoneTouched.value ? (form.chosen_zone ?? '') : ''),
+    set: (value: string | number) => {
+        if (value === '') {
+            resetZone();
+        } else {
+            choose(value as TriageZone);
+        }
+    },
+});
 const typeReading = (key: Field, event: Event) => {
     const input = event.target as HTMLInputElement;
     const value = tidyReading(input.value, fieldFor(key));
@@ -376,12 +388,6 @@ const typeReading = (key: Field, event: Event) => {
             : null;
         nextInput?.focus();
         nextInput?.select();
-    }
-};
-// The whole tile is the field: a tap anywhere on it puts the cursor in its first reading.
-const focusTile = (event: MouseEvent, parts: Field[]) => {
-    if (!(event.target instanceof HTMLInputElement)) {
-        document.getElementById(`triage-${parts[0]}`)?.focus();
     }
 };
 // One line under the suggested zone saying what put it there.
@@ -430,14 +436,6 @@ const reasonValue = computed({
     },
 });
 
-// Round 2 B (owner, 9 Dec 2026): the branch joins the description, so PageHeader shows no separate branch line.
-const branchName = computed(
-    () =>
-        (
-            usePage().props.branchContext as
-                { active?: { name?: string } } | undefined
-        )?.active?.name ?? null,
-);
 const submit = () => {
     form.transform((data) => ({
         ...data,
@@ -459,124 +457,64 @@ const submit = () => {
 
 <template>
     <Head title="Triage" />
-    <BoardDialogFrame
-        :board="board"
-        close-href="/registration"
-        width="1080px"
-    />
+    <BoardDialogFrame :board="board" close-href="/registration" width="640px" />
+    <!-- Clinic operation build (owner, 21 Dec 2026): the triage pop-up as in the prototype: back to the visit, the readings
+    as labelled fields four to a row, red flags and yellow signs, the suggested zone, Zone to save, a help line and the
+    buttons at the bottom. The rules are unchanged: the server decides every save. -->
     <main
-        class="flex w-full flex-1 flex-col gap-4 px-4 pt-5 pb-10 sm:px-6 lg:px-8 lg:pt-6"
+        class="relative flex w-full flex-col gap-3 p-5 text-[13px]"
+        data-testid="triage-dialog"
     >
-        <PageHeader
-            :title="visit.patientName"
-            :description="`Triage · ${visit.queueNumber ? `${visit.queueNumber} · ` : ''}${visit.patientNumber}${ageSex ? ` · ${ageSex}` : ''}${branchName ? ` · ${branchName}` : ''}`"
-        >
-            <template #back>
-                <BackLink href="/registration" label="Registration board" />
-            </template>
-            <!-- Round 2 B (owner, 9 Dec 2026): the suggested zone, the zone to save and Save triage in the dark island. -->
-            <template v-if="!readOnly" #actions>
-                <div
-                    data-testid="triage-island"
-                    class="flex max-w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-[26px] bg-[#1c1c1e] py-1 pr-1 pl-4 text-[13px] text-[#f5f5f7] shadow-[0_8px_24px_rgba(0,0,0,0.18)] ring-1 ring-white/10 max-sm:w-full max-sm:justify-between sm:min-h-11 dark:bg-[#2c2c2e]"
+        <Link
+            href="/registration"
+            aria-label="Close"
+            class="absolute top-4 right-4 inline-flex size-8 items-center justify-center rounded-full bg-muted text-muted-foreground hover:text-foreground"
+            ><X class="size-4" aria-hidden="true"
+        /></Link>
+        <header class="pr-10">
+            <Link
+                :href="`/visits/${encodeURIComponent(visit.visitNumber)}`"
+                class="mb-1 inline-flex items-center gap-1 text-[13px] font-medium text-primary hover:underline"
+                data-testid="triage-back-to-visit"
+                ><ArrowLeft class="size-3.5" aria-hidden="true" />Back to Visit
+                {{ visit.queueNumber ?? visit.visitNumber }}</Link
+            >
+            <h1 class="text-lg font-bold">
+                Triage<template v-if="visit.queueNumber">
+                    · {{ visit.queueNumber }}</template
                 >
-                    <span
-                        v-if="assessment && form.chosen_zone"
-                        class="flex items-center gap-1.5 whitespace-nowrap"
-                        ><span
-                            aria-hidden="true"
-                            class="size-2.5 shrink-0 rounded-full"
-                            :class="zoneDot(assessment.zone)"
-                        />Suggested {{ zoneLabel(assessment.zone) }}</span
-                    >
-                    <span v-else class="text-white/70">Readings only</span>
-                    <fieldset
-                        v-if="assessment && form.chosen_zone"
-                        class="max-sm:w-full"
-                    >
-                        <legend class="sr-only">Zone to save</legend>
-                        <div
-                            class="relative grid grid-cols-3 rounded-full bg-white/10 p-0.5"
-                        >
-                            <SlidingPill
-                                :pill-class="
-                                    form.chosen_zone
-                                        ? `shadow-sm ${zonePill(form.chosen_zone)}`
-                                        : undefined
-                                "
-                            />
-                            <button
-                                v-for="zone in ZONES"
-                                :key="zone"
-                                type="button"
-                                class="relative flex h-11 items-center justify-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors duration-300 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none lg:h-9"
-                                :class="
-                                    form.chosen_zone === zone
-                                        ? zoneOnPill(zone)
-                                        : 'text-white/70 hover:text-white'
-                                "
-                                :aria-pressed="form.chosen_zone === zone"
-                                @click="choose(zone)"
-                            >
-                                <Check
-                                    v-if="form.chosen_zone === zone"
-                                    aria-hidden="true"
-                                    class="size-4 shrink-0"
-                                />
-                                <span
-                                    v-else
-                                    aria-hidden="true"
-                                    class="size-2.5 shrink-0 rounded-full"
-                                    :class="zoneDot(zone)"
-                                />
-                                {{ zoneLabel(zone) }}
-                            </button>
-                        </div>
-                    </fieldset>
-                    <Button
-                        type="submit"
-                        form="triage-form"
-                        class="h-11 shrink-0 rounded-full px-5 max-lg:hidden lg:h-9"
-                        :disabled="form.processing || Boolean(refusal)"
-                    >
-                        {{ form.processing ? 'Saving…' : 'Save triage' }}
-                    </Button>
-                </div>
-            </template>
-        </PageHeader>
-
-        <p
-            v-if="readOnly"
-            role="status"
-            class="rounded-2xl bg-warning-wash px-4 py-3 text-sm text-warning-strong"
-        >
-            {{ readOnly }}
-        </p>
-
-        <!-- Round 2 B: the patient's allergies, reason, coverage, last visit and last triage in one strip. -->
-        <section
-            class="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl bg-card px-5 py-3 text-sm shadow-card dark:ring-1 dark:ring-white/10"
-            aria-labelledby="triage-patient-heading"
-            data-testid="triage-patient-card"
-        >
-            <h2 id="triage-patient-heading" class="sr-only">Patient details</h2>
-            <template v-if="patient">
-                <span class="inline-flex items-center gap-1.5"
-                    ><span class="text-muted-foreground">Allergies</span>
+                · {{ visit.patientName }}
+            </h1>
+            <p class="text-muted-foreground">
+                {{ visit.patientNumber
+                }}<template v-if="ageSex"> · {{ ageSex }}</template
+                ><template v-if="patient?.reason">
+                    · {{ patient.reason }}</template
+                >
+            </p>
+            <!-- The patient's allergies, coverage and last visit stay in view, on one quiet line. -->
+            <p
+                v-if="patient"
+                class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted-foreground"
+                data-testid="triage-patient-card"
+            >
+                <span class="inline-flex items-center gap-1"
+                    >Allergies
                     <span data-testid="triage-patient-allergies">
                         <span
                             v-if="patient.allergies.length > 0"
                             class="inline-flex items-start gap-1 font-semibold text-destructive"
                             ><TriangleAlert
                                 aria-hidden="true"
-                                class="mt-0.5 size-4 shrink-0"
+                                class="mt-0.5 size-3.5 shrink-0"
                             />{{ patient.allergies.join(', ') }}</span
                         >
-                        <template
+                        <span
                             v-else-if="
                                 patient.allergyStatus === 'no_known_allergies'
                             "
-                            >None known</template
+                            class="text-foreground"
+                            >None known</span
                         >
                         <StatusBadge
                             v-else
@@ -586,432 +524,347 @@ const submit = () => {
                         /> </span
                 ></span>
                 <span
-                    ><span class="text-muted-foreground">Reason</span>
-                    {{ patient.reason ?? 'None given' }}</span
-                >
-                <span
-                    ><span class="text-muted-foreground">Coverage</span>
-                    {{ patient.coverageLabel
-                    }}<span v-if="patient.memberReference">
-                        · {{ patient.memberReference }}</span
+                    >Coverage
+                    <span class="text-foreground"
+                        >{{ patient.coverageLabel
+                        }}<template v-if="patient.memberReference">
+                            · {{ patient.memberReference }}</template
+                        ></span
                     ></span
                 >
                 <span
-                    ><span class="text-muted-foreground">Last visit</span>
-                    {{
+                    >Last visit
+                    <span class="text-foreground">{{
                         patient.lastVisit
                             ? `${patient.lastVisit.visitNumber}${patient.lastVisit.on ? ` on ${patient.lastVisit.on}` : ''}`
                             : 'No earlier visit'
-                    }}</span
+                    }}</span></span
                 >
-            </template>
-            <span
-                class="inline-flex flex-wrap items-center gap-1.5"
-                data-testid="triage-latest"
-                ><span class="text-muted-foreground">Last triage</span>
-                <template v-if="latest"
-                    ><StatusBadge
-                        v-if="latest.chosenZone"
-                        status="zone"
-                        :tone="zoneTone(latest.chosenZone)"
-                        :label="`${zoneLabel(latest.chosenZone)} zone`"
-                    /><span
-                        >save {{ latest.sequence }} · {{ latest.recordedAt
-                        }}<template v-if="latest.recordedBy">
-                            · {{ latest.recordedBy }}</template
-                        ></span
-                    ></template
-                ><template v-else>None for this visit</template></span
-            >
-            <span class="text-[12.5px] text-muted-foreground lg:ml-auto">{{
-                guideline
-                    ? `Triage guideline v${guideline.versionNumber}`
-                    : 'Readings only (no guideline approved)'
-            }}</span>
-        </section>
+            </p>
+        </header>
 
         <p
-            v-if="!readOnly && !guideline"
-            class="rounded-2xl bg-card-quiet px-4 py-3 text-sm text-muted-foreground"
+            v-if="readOnly"
+            role="status"
+            class="rounded-xl bg-warning-wash px-3 py-2.5 text-warning-strong"
         >
-            No triage guideline is approved yet, so triage records the readings
-            only and suggests no zone.
+            {{ readOnly }}
         </p>
 
         <form
             v-if="!readOnly"
             id="triage-form"
-            class="flex flex-col gap-4"
-            aria-labelledby="triage-form-heading"
+            class="flex flex-col gap-3"
+            aria-label="Triage readings"
             novalidate
             @submit.prevent="submit"
         >
-            <h2 id="triage-form-heading" class="sr-only">Readings</h2>
             <fieldset>
                 <legend class="sr-only">Readings</legend>
-                <!-- Each reading a tile; the tile takes the colour of a limit its reading crossed. -->
                 <div
-                    class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-[minmax(0,1.5fr)_repeat(5,minmax(0,1fr))]"
-                    data-testid="triage-reading-tiles"
+                    class="grid grid-cols-2 gap-2.5 sm:grid-cols-4"
+                    data-testid="triage-readings"
                 >
-                    <div
-                        v-for="tile in tiles"
-                        :key="tile.label"
-                        class="flex min-w-0 cursor-text flex-col gap-1 rounded-2xl p-4 shadow-card transition-shadow focus-within:ring-2 focus-within:ring-primary/40 dark:ring-1 dark:ring-white/5"
-                        :class="[
-                            tile.parts.length > 1
-                                ? 'col-span-2 sm:col-span-1'
-                                : '',
-                            tileZone(tile.parts)
-                                ? zoneWash(tileZone(tile.parts)!)
-                                : 'bg-card',
-                        ]"
-                        @click="focusTile($event, tile.parts)"
-                    >
-                        <span
-                            class="text-[12.5px] font-medium text-muted-foreground"
-                            >{{ tile.label }}</span
+                    <div v-for="f in fields" :key="f.key" class="min-w-0">
+                        <label
+                            :for="`triage-${f.key}`"
+                            class="mb-1 block text-[12px] font-semibold text-foreground/80"
+                            >{{ fieldLabel(f.key) }}</label
                         >
-                        <div class="flex items-baseline gap-1.5">
-                            <template
-                                v-for="(key, index) in tile.parts"
-                                :key="key"
-                            >
-                                <span
-                                    v-if="index > 0"
-                                    aria-hidden="true"
-                                    class="text-[26px] font-light text-muted-foreground"
-                                    >/</span
-                                >
-                                <label :for="`triage-${key}`" class="sr-only"
-                                    >{{ fieldFor(key).label }} ({{
-                                        fieldFor(key).unit
-                                    }})</label
-                                >
-                                <input
-                                    :id="`triage-${key}`"
-                                    :value="form[key]"
-                                    :inputmode="
-                                        fieldFor(key).places
-                                            ? 'decimal'
-                                            : 'numeric'
-                                    "
-                                    :maxlength="
-                                        String(fieldFor(key).max).length +
-                                        (fieldFor(key).places
-                                            ? fieldFor(key).places + 1
-                                            : 0)
-                                    "
-                                    @input="typeReading(key, $event)"
-                                    autocomplete="off"
-                                    :placeholder="
-                                        tile.parts.length > 1
-                                            ? index === 0
-                                                ? 'Sys'
-                                                : 'Dia'
-                                            : '—'
-                                    "
-                                    class="h-11 w-full min-w-0 bg-transparent p-0 text-[30px] leading-none font-semibold tracking-tight tabular-nums outline-none placeholder:font-normal placeholder:text-muted-foreground"
-                                    :class="[
-                                        tile.parts.length > 1
-                                            ? 'max-w-[4.5ch] placeholder:text-[18px]'
-                                            : '',
-                                        crossedZone(key) === 'red'
-                                            ? 'text-destructive'
-                                            : crossedZone(key) === 'yellow'
-                                              ? 'text-warning-strong'
-                                              : 'text-foreground',
-                                    ]"
-                                    :aria-invalid="
-                                        errorFor(key) ? 'true' : undefined
-                                    "
-                                    :aria-describedby="`triage-${key}-note`"
-                                />
-                            </template>
-                        </div>
+                        <input
+                            :id="`triage-${f.key}`"
+                            :value="form[f.key]"
+                            :inputmode="f.places ? 'decimal' : 'numeric'"
+                            :maxlength="
+                                String(f.max).length +
+                                (f.places ? f.places + 1 : 0)
+                            "
+                            autocomplete="off"
+                            class="h-10 w-full min-w-0 rounded-[10px] border border-[#c7c7cc] bg-background px-3 text-[14px] tabular-nums outline-none focus:border-primary focus:ring-2 focus:ring-primary/30 dark:border-white/20"
+                            :class="
+                                crossedZone(f.key)
+                                    ? [
+                                          zoneWash(crossedZone(f.key)!),
+                                          'font-semibold',
+                                      ]
+                                    : ''
+                            "
+                            :aria-invalid="errorFor(f.key) ? 'true' : undefined"
+                            :aria-describedby="`triage-${f.key}-note`"
+                            @input="typeReading(f.key, $event)"
+                        />
                         <p
-                            v-for="key in tile.parts"
-                            :id="`triage-${key}-note`"
-                            :key="key"
-                            class="flex items-start gap-1.5 text-xs leading-4 empty:hidden"
+                            :id="`triage-${f.key}-note`"
+                            class="mt-0.5 flex items-start gap-1 text-[12px] leading-4 empty:hidden"
                         >
-                            <template v-if="crossedText(key)"
+                            <template v-if="crossedText(f.key)"
                                 ><span
                                     aria-hidden="true"
-                                    class="mt-[3px] size-2.5 shrink-0 rounded-full"
-                                    :class="zoneDot(crossedZone(key)!)"
+                                    class="mt-[3px] size-2 shrink-0 rounded-full"
+                                    :class="zoneDot(crossedZone(f.key)!)"
                                 /><span
                                     class="font-semibold"
                                     :class="
-                                        crossedZone(key) === 'red'
+                                        crossedZone(f.key) === 'red'
                                             ? 'text-destructive'
                                             : 'text-warning-strong'
                                     "
-                                    >{{ crossedText(key) }}</span
+                                    >{{ crossedText(f.key) }}</span
                                 ></template
                             ><template
                                 v-else-if="
-                                    lowering.readingsToRetake.includes(key)
+                                    lowering.readingsToRetake.includes(f.key)
                                 "
-                                ><span
-                                    aria-hidden="true"
-                                    class="mt-[3px] size-2.5 shrink-0 rounded-full bg-warning"
-                                /><span
-                                    class="font-semibold text-warning-strong"
+                                ><span class="font-semibold text-warning-strong"
                                     >Retake: this reading crossed a limit
-                                    earlier<template v-if="earlier(key)"
-                                        >, it was {{ earlier(key) }}</template
+                                    earlier<template v-if="earlier(f.key)"
+                                        >, it was {{ earlier(f.key) }}</template
                                     ></span
                                 ></template
-                            ><template v-else-if="earlier(key)"
+                            ><template v-else-if="earlier(f.key)"
                                 ><span class="text-muted-foreground"
-                                    >Earlier {{ earlier(key) }}
-                                    {{ fieldFor(key).unit }}</span
+                                    >Earlier {{ earlier(f.key) }}
+                                    {{ f.unit }}</span
                                 ></template
                             >
                         </p>
-                        <InputError
-                            v-for="key in tile.parts"
-                            :key="`${key}-error`"
-                            :message="errorFor(key)"
-                        />
+                        <InputError :message="errorFor(f.key)" />
                     </div>
                 </div>
-                <p class="mt-2 text-[12px] text-muted-foreground">
-                    No reading is required. A blank reading never counts as
-                    normal.
-                </p>
             </fieldset>
+
+            <!-- With no approved guideline there are no signs to tick: the two fields show, switched off, as in the prototype. -->
             <div
-                class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]"
+                v-if="!guideline"
+                class="grid gap-2.5 sm:grid-cols-2"
+                data-testid="triage-signs-off"
             >
                 <div
-                    v-if="
-                        guideline &&
-                        (guideline.redFlags.length ||
-                            guideline.yellowSigns.length)
-                    "
-                    class="grid gap-5 rounded-2xl bg-card p-5 shadow-card md:grid-cols-2 dark:ring-1 dark:ring-white/10"
+                    v-for="label in [
+                        'Red flags (any one = Red)',
+                        'Yellow signs',
+                    ]"
+                    :key="label"
                 >
-                    <fieldset v-if="guideline.redFlags.length">
-                        <legend class="text-[13px] font-semibold">
-                            Red flags
-                        </legend>
-                        <p class="mb-2 text-[12.5px] text-muted-foreground">
-                            Any red flag puts the patient in the red zone.
-                        </p>
-                        <div class="flex flex-wrap gap-2">
-                            <label
-                                v-for="sign in guideline.redFlags"
-                                :key="sign.code"
-                                class="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] transition-colors has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring/50 lg:min-h-9"
-                                :class="
-                                    form.red_flag_codes.includes(sign.code)
-                                        ? 'bg-destructive/10 font-semibold text-destructive dark:bg-destructive/20'
-                                        : 'bg-muted/60 text-foreground hover:bg-muted'
-                                "
-                                ><input
-                                    v-model="form.red_flag_codes"
-                                    type="checkbox"
-                                    :value="sign.code"
-                                    class="sr-only"
-                                /><Check
-                                    v-if="
-                                        form.red_flag_codes.includes(sign.code)
-                                    "
-                                    aria-hidden="true"
-                                    class="size-3.5 shrink-0"
-                                /><span>{{ sign.label }}</span></label
-                            >
-                        </div>
-                    </fieldset>
-                    <fieldset v-if="guideline.yellowSigns.length">
-                        <legend class="text-[13px] font-semibold">
-                            Yellow signs
-                        </legend>
-                        <p class="mb-2 text-[12.5px] text-muted-foreground">
-                            A yellow sign puts the patient at least in the
-                            yellow zone.
-                        </p>
-                        <div class="flex flex-wrap gap-2">
-                            <label
-                                v-for="sign in guideline.yellowSigns"
-                                :key="sign.code"
-                                class="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] transition-colors has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring/50 lg:min-h-9"
-                                :class="
-                                    form.yellow_sign_codes.includes(sign.code)
-                                        ? 'bg-warning-wash font-semibold text-warning-strong'
-                                        : 'bg-muted/60 text-foreground hover:bg-muted'
-                                "
-                                ><input
-                                    v-model="form.yellow_sign_codes"
-                                    type="checkbox"
-                                    :value="sign.code"
-                                    class="sr-only"
-                                /><Check
-                                    v-if="
-                                        form.yellow_sign_codes.includes(
-                                            sign.code,
-                                        )
-                                    "
-                                    aria-hidden="true"
-                                    class="size-3.5 shrink-0"
-                                /><span>{{ sign.label }}</span></label
-                            >
-                        </div>
-                    </fieldset>
+                    <span
+                        class="mb-1 block text-[12px] font-semibold text-foreground/80"
+                        >{{ label }}</span
+                    >
+                    <div
+                        aria-disabled="true"
+                        class="flex h-10 items-center justify-between rounded-[10px] border border-[#c7c7cc] bg-muted/50 px-3 text-[14px] text-muted-foreground dark:border-white/20"
+                    >
+                        None
+                        <ChevronDown class="size-4" aria-hidden="true" />
+                    </div>
                 </div>
-                <section
-                    class="rounded-2xl p-5 shadow-card transition-colors lg:col-start-2 dark:ring-1 dark:ring-white/10"
-                    :class="
-                        assessment && anythingEntered
-                            ? zoneWash(assessment.zone)
-                            : 'bg-card'
-                    "
-                    aria-labelledby="triage-zone-heading"
-                    data-testid="triage-zone-card"
-                >
-                    <template v-if="assessment && form.chosen_zone">
-                        <h2
-                            id="triage-zone-heading"
-                            class="text-[12.5px] font-medium"
-                        >
-                            Suggested zone
-                        </h2>
-                        <p
-                            class="mt-0.5 flex items-center gap-2 text-[26px] leading-tight font-semibold"
-                            aria-live="polite"
-                        >
-                            <span
-                                aria-hidden="true"
-                                class="size-3.5 shrink-0 rounded-full"
-                                :class="zoneDot(assessment.zone)"
-                            />{{ zoneLabel(assessment.zone) }}
-                        </p>
-                        <p class="mt-1 text-[12.5px]">{{ zoneWhy }}</p>
-                        <p
-                            v-if="heldReason"
-                            class="mt-1 text-[12px] opacity-90"
-                        >
-                            Lower zone {{ heldReason }}
-                        </p>
-                        <div
-                            v-if="offered?.heldBy"
-                            role="status"
-                            class="mt-3 flex gap-2 rounded-xl bg-card/80 px-3 py-2.5 text-[12.5px] text-warning-strong"
-                        >
-                            <TriangleAlert
-                                aria-hidden="true"
-                                class="mt-0.5 size-4 shrink-0"
-                            />
-                            <div>
-                                <p class="font-semibold">
-                                    Held at
-                                    {{ zoneLabel(offered.zone) }}
-                                </p>
-                                <p class="mt-0.5">
-                                    {{ offered.heldBy }}
-                                </p>
-                            </div>
-                        </div>
-                        <button
-                            v-if="zoneTouched"
-                            type="button"
-                            class="mt-2 min-h-11 text-[12.5px] font-medium text-link underline lg:min-h-0"
-                            @click="resetZone"
-                        >
-                            Use the suggested zone
-                        </button>
-                        <div
-                            v-if="reasonOptions.length"
-                            class="mt-3 grid gap-1.5 text-foreground"
-                        >
-                            <span
-                                id="triage-reason-label"
-                                class="text-[13px] font-medium"
-                            >
-                                {{
-                                    direction < 0
-                                        ? 'Reason for a lower zone (required)'
-                                        : 'Reason for a higher zone (optional)'
-                                }}
-                            </span>
-                            <OperationalSelect
-                                id="triage-reason"
-                                v-model="reasonValue"
-                                :options="reasonSelectOptions"
-                                label="Reason"
-                                labelledby="triage-reason-label"
-                                describedby="triage-zone-error"
-                                :invalid="
-                                    Boolean(errorFor('override_reason_code'))
-                                "
-                            />
-                        </div>
-                        <p
-                            v-if="refusal"
-                            aria-live="polite"
-                            class="mt-3 rounded-xl bg-card/80 px-3 py-2.5 text-[12.5px] text-destructive"
-                        >
-                            {{ refusal }}
-                        </p>
-                        <InputError
-                            id="triage-zone-error"
-                            :message="
-                                errorFor('chosen_zone') ||
-                                errorFor('override_reason_code')
-                            "
-                        />
-                    </template>
-                    <template v-else>
-                        <h2
-                            id="triage-zone-heading"
-                            class="text-[15px] font-semibold"
-                        >
-                            Zone
-                        </h2>
-                        <p class="mt-1 text-sm text-muted-foreground">
-                            Readings only (no guideline approved).
-                        </p>
-                    </template>
-                    <p
-                        v-if="tellDoctor"
-                        role="alert"
-                        class="mt-3 rounded-xl bg-card/80 px-3 py-2.5 text-sm font-semibold text-destructive"
-                    >
-                        Tell the doctor now
-                    </p>
-                    <p
-                        v-if="missingNames.length"
-                        class="mt-3 text-[12.5px] opacity-90"
-                        :title="`Not entered: ${missingNames.join(', ')}`"
-                    >
-                        {{ missingNames.length }} of
-                        {{ fields.length }} readings blank
-                    </p>
-                    <InputError class="mt-2" :message="generalError" />
-                </section>
+                <p class="text-[12px] text-muted-foreground sm:col-span-2">
+                    Red flags and yellow signs come from the approved Triage
+                    guideline. None is approved yet.
+                </p>
             </div>
-        </form>
-        <!-- On a phone the zone card sits below the readings, so the zone and Save stay pinned to the bottom. -->
-        <div
-            v-if="!readOnly"
-            class="sticky bottom-0 z-10 -mx-4 -mb-10 flex items-center gap-3 bg-card/95 px-4 py-3 shadow-[0_-4px_16px_rgb(0_0_0/0.06)] backdrop-blur sm:-mx-6 sm:px-6 lg:hidden"
-            data-testid="triage-phone-save"
-        >
-            <span
-                v-if="assessment && form.chosen_zone && anythingEntered"
-                class="flex items-center gap-1.5 text-sm font-semibold"
-                ><span
-                    aria-hidden="true"
-                    class="size-2.5 shrink-0 rounded-full"
-                    :class="zoneDot(form.chosen_zone)"
-                />{{ zoneLabel(form.chosen_zone) }} zone</span
+            <div
+                v-if="signGroups.length"
+                class="grid gap-2.5 sm:grid-cols-2"
+                data-testid="triage-signs"
             >
+                <div v-for="group in signGroups" :key="group.key">
+                    <span
+                        :id="`triage-${group.key}-label`"
+                        class="mb-1 block text-[12px] font-semibold text-foreground/80"
+                        >{{ group.label }}</span
+                    >
+                    <details class="group relative">
+                        <summary
+                            :aria-labelledby="`triage-${group.key}-label`"
+                            class="flex h-10 cursor-pointer list-none items-center justify-between gap-2 rounded-[10px] border border-[#c7c7cc] bg-background px-3 text-[14px] dark:border-white/20 [&::-webkit-details-marker]:hidden"
+                            :class="
+                                form[group.key].length
+                                    ? group.key === 'red_flag_codes'
+                                        ? 'font-semibold text-destructive'
+                                        : 'font-semibold text-warning-strong'
+                                    : ''
+                            "
+                        >
+                            <span class="truncate">{{
+                                signSummary(group.key, group.signs)
+                            }}</span>
+                            <ChevronDown
+                                class="size-4 shrink-0 text-muted-foreground group-open:rotate-180"
+                                aria-hidden="true"
+                            />
+                        </summary>
+                        <div
+                            class="absolute inset-x-0 top-11 z-10 rounded-[10px] bg-popover p-1 shadow-lg ring-1 ring-black/10 dark:ring-white/10"
+                        >
+                            <label
+                                v-for="sign in group.signs"
+                                :key="sign.code"
+                                class="flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-2 hover:bg-muted"
+                                ><input
+                                    v-model="form[group.key]"
+                                    type="checkbox"
+                                    :value="sign.code"
+                                    class="size-4 accent-primary"
+                                />{{ sign.label }}</label
+                            >
+                        </div>
+                    </details>
+                </div>
+            </div>
+
+            <div
+                class="rounded-xl px-3 py-2.5 font-bold"
+                :class="
+                    assessment && anythingEntered
+                        ? zoneWash(assessment.zone)
+                        : 'bg-muted/60 text-foreground'
+                "
+                aria-live="polite"
+                data-testid="triage-zone-card"
+            >
+                <template v-if="assessment"
+                    >Suggested zone: {{ zoneLabel(assessment.zone) }}
+                    <span class="text-[12.5px] font-medium"
+                        >· {{ zoneWhy }}</span
+                    ></template
+                ><template v-else
+                    >Readings only
+                    <span class="text-[12.5px] font-medium"
+                        >· No triage guideline is approved yet, so triage
+                        records the readings only and suggests no zone.</span
+                    ></template
+                >
+                <p
+                    v-if="heldReason"
+                    class="mt-0.5 text-[12px] font-medium opacity-90"
+                >
+                    Lower zone {{ heldReason }}
+                </p>
+            </div>
+            <div
+                v-if="offered?.heldBy"
+                role="status"
+                class="flex gap-2 rounded-xl bg-warning-wash px-3 py-2.5 text-[12.5px] text-warning-strong"
+            >
+                <TriangleAlert
+                    aria-hidden="true"
+                    class="mt-0.5 size-4 shrink-0"
+                />
+                <div>
+                    <p class="font-semibold">
+                        Held at {{ zoneLabel(offered.zone) }}
+                    </p>
+                    <p class="mt-0.5">{{ offered.heldBy }}</p>
+                </div>
+            </div>
+
+            <div
+                v-if="assessment && form.chosen_zone"
+                class="flex flex-wrap items-end gap-2.5"
+            >
+                <div class="min-w-[200px] flex-[1_1_200px]">
+                    <span
+                        id="triage-zone-label"
+                        class="mb-1 block text-[12px] font-semibold text-foreground/80"
+                        >Zone to save</span
+                    >
+                    <OperationalSelect
+                        id="triage-zone"
+                        v-model="zoneValue"
+                        :options="zoneSelectOptions"
+                        label="Zone to save"
+                        labelledby="triage-zone-label"
+                        describedby="triage-zone-error"
+                    />
+                </div>
+                <div
+                    v-if="reasonOptions.length"
+                    class="min-w-[240px] flex-[2_1_260px]"
+                >
+                    <span
+                        id="triage-reason-label"
+                        class="mb-1 block text-[12px] font-semibold text-foreground/80"
+                    >
+                        {{
+                            direction < 0
+                                ? 'Reason for a lower zone (required)'
+                                : 'Reason for a higher zone (optional)'
+                        }}
+                    </span>
+                    <OperationalSelect
+                        id="triage-reason"
+                        v-model="reasonValue"
+                        :options="reasonSelectOptions"
+                        label="Reason"
+                        labelledby="triage-reason-label"
+                        describedby="triage-zone-error"
+                        :invalid="Boolean(errorFor('override_reason_code'))"
+                    />
+                </div>
+            </div>
+            <p
+                v-if="refusal"
+                aria-live="polite"
+                class="rounded-xl bg-destructive/10 px-3 py-2.5 text-[12.5px] text-destructive"
+            >
+                {{ refusal }}
+            </p>
+            <InputError
+                id="triage-zone-error"
+                :message="
+                    errorFor('chosen_zone') || errorFor('override_reason_code')
+                "
+            />
+            <p
+                v-if="tellDoctor"
+                role="alert"
+                class="rounded-xl bg-destructive/10 px-3 py-2.5 font-semibold text-destructive"
+            >
+                Tell the doctor now
+            </p>
+
+            <p class="text-[12px] text-muted-foreground">
+                Limits come from the signed Triage guideline<template
+                    v-if="guideline"
+                >
+                    v{{ guideline.versionNumber }}</template
+                >
+                (Clinic settings). No reading is required, and a blank reading
+                never counts as normal. Retake a reading that crossed a limit
+                before lowering a zone. If no guideline is approved yet, triage
+                saves "Readings only".
+                <span data-testid="triage-latest"
+                    >Last triage:
+                    <template v-if="latest"
+                        ><template v-if="latest.chosenZone"
+                            >{{ zoneLabel(latest.chosenZone) }} zone, </template
+                        >save {{ latest.sequence }} · {{ latest.recordedAt
+                        }}<template v-if="latest.recordedBy">
+                            · {{ latest.recordedBy }}</template
+                        >.</template
+                    ><template v-else>none for this visit.</template></span
+                >
+                A red zone alerts every resident doctor in the branch.
+                <template v-if="missingNames.length"
+                    >{{ missingNames.length }} of {{ fields.length }} readings
+                    blank.</template
+                >
+            </p>
+            <InputError :message="generalError" />
+        </form>
+
+        <div class="flex justify-end gap-2">
+            <Button as-child variant="outline" class="h-10 rounded-full px-4">
+                <Link href="/registration">{{
+                    readOnly ? 'Close' : 'Cancel'
+                }}</Link>
+            </Button>
             <Button
+                v-if="!readOnly"
                 type="submit"
                 form="triage-form"
-                class="ml-auto h-11"
+                class="h-10 rounded-full px-5 font-bold"
                 :disabled="form.processing || Boolean(refusal)"
             >
                 {{ form.processing ? 'Saving…' : 'Save triage' }}

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import {
-    Activity,
     AlertTriangle,
     ArrowDown,
     ArrowUp,
@@ -24,6 +23,12 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { OperationalSelect } from '@/components/ui/select';
 import { usePanelMedicineWarnings } from '@/composables/usePanelMedicineWarnings';
 import { quantityProblem } from '@/lib/quantity-check';
@@ -964,54 +969,51 @@ defineExpose({
             :disabled="plan.checkout !== null"
             class="max-h-[calc(100dvh-15rem)] min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto p-1"
         >
-            <!-- Page review 20 (owner, 8 Dec 2026, tab layout C): one summary line and a tinted status, no outlined chip. -->
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <div class="min-w-0 flex-1">
-                    <h2
-                        class="sr-only"
-                        title="Clinical orders only. Dispensary fulfilment follows Complete Consultation. Billing is outside this workspace."
-                    >
-                        Treatment Plan
-                    </h2>
-                    <p
-                        class="text-[12.5px] text-muted-foreground"
-                        data-testid="treatment-plan-summary"
-                    >
-                        {{ form.medicines.length }}
-                        {{
-                            form.medicines.length === 1
-                                ? 'medicine'
-                                : 'medicines'
-                        }}
-                        · {{ form.services.length }}
-                        {{
-                            form.services.length === 1 ? 'service' : 'services'
-                        }}. Clinical orders only; the dispensary and billing
-                        follow Complete consultation.
-                    </p>
-                </div>
+            <!-- Prototype (owner, 21 Dec 2026): the title and one "+ Add" pill for a medicine or a service. -->
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2
+                    class="text-[15px] font-bold"
+                    title="Clinical orders only. Dispensary fulfilment follows Complete Consultation. Billing is outside this workspace."
+                >
+                    Treatment plan
+                </h2>
                 <span
-                    class="rounded-full px-2.5 py-1 text-xs font-medium"
-                    :class="
-                        plan.status === 'ready_for_dispensing'
-                            ? 'bg-success-wash text-success'
-                            : 'bg-primary/10 text-primary'
-                    "
+                    v-if="plan.status === 'ready_for_dispensing'"
+                    class="rounded-full bg-success-wash px-2.5 py-1 text-xs font-medium text-success"
                     >{{
                         plan.status === 'ready_for_dispensing'
                             ? 'Sent to Dispensary'
                             : 'In progress'
                     }}</span
                 >
-                <Button
-                    type="button"
-                    class="rounded-full"
-                    :aria-expanded="addingMedicine"
-                    data-testid="add-medicine"
-                    @click="openSearch('medicines')"
-                >
-                    <Plus class="size-4" /> Add medicine
-                </Button>
+                <DropdownMenu>
+                    <DropdownMenuTrigger as-child>
+                        <button
+                            type="button"
+                            class="inline-flex h-8 items-center gap-1 rounded-full border border-primary bg-card px-3 text-[13px] font-semibold text-foreground hover:bg-primary/5 disabled:opacity-50"
+                            :aria-expanded="addingMedicine || addingService"
+                            data-testid="treatment-plan-add"
+                        >
+                            <Plus class="size-3.5" aria-hidden="true" /> Add
+                            <ChevronDown
+                                class="size-3.5 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                        </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                            data-testid="add-medicine"
+                            @select="addingMedicine || openSearch('medicines')"
+                            >Medicine</DropdownMenuItem
+                        >
+                        <DropdownMenuItem
+                            data-testid="add-service"
+                            @select="addingService || openSearch('services')"
+                            >Service or procedure</DropdownMenuItem
+                        >
+                    </DropdownMenuContent>
+                </DropdownMenu>
             </div>
 
             <div
@@ -1116,7 +1118,7 @@ defineExpose({
                 <div
                     v-for="(item, index) in form.medicines"
                     :key="item.public_id ?? item.catalogue_public_id ?? index"
-                    class="space-y-1 rounded-[12px] bg-card-quiet px-3 py-2.5"
+                    class="space-y-1 border-t border-border/70 py-2"
                 >
                     <div
                         class="flex flex-wrap items-center justify-between gap-1"
@@ -1124,11 +1126,6 @@ defineExpose({
                         <div
                             class="flex min-w-[12rem] flex-1 items-center gap-3 text-sm font-semibold"
                         >
-                            <span
-                                aria-hidden="true"
-                                class="grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-bold text-primary"
-                                >Rx</span
-                            >
                             <span class="min-w-0">
                                 <span class="text-[15px] break-words">{{
                                     item.display_name
@@ -1161,53 +1158,54 @@ defineExpose({
                                 >{{ quantityLabel(item.quantity_ordered) }}
                                 {{ item.unit }}</span
                             >
-                            <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                :aria-expanded="
-                                    !!expandedOrders[orderKey(item)]
-                                "
-                                @click="toggleOrder(item)"
-                                >Edit</Button
-                            >
-                            <Button
-                                type="button"
-                                size="icon"
-                                variant="ghost"
-                                class="size-8"
-                                :disabled="index === 0"
-                                :aria-label="`Move ${item.display_name} up`"
-                                @click="moveRow(form.medicines, index, -1)"
-                                ><ArrowUp class="size-3.5"
-                            /></Button>
-                            <Button
-                                type="button"
-                                size="icon"
-                                variant="ghost"
-                                class="size-8"
-                                :disabled="index === form.medicines.length - 1"
-                                :aria-label="`Move ${item.display_name} down`"
-                                @click="moveRow(form.medicines, index, 1)"
-                                ><ArrowDown class="size-3.5"
-                            /></Button>
-                            <Button
-                                type="button"
-                                size="sm"
-                                variant="ghost"
-                                class="ml-1 rounded-full bg-muted text-foreground hover:bg-muted/70 hover:text-destructive"
-                                :aria-label="`Withdraw ${item.display_name}`"
-                                @click="form.medicines.splice(index, 1)"
-                                >Withdraw</Button
-                            >
                         </div>
                     </div>
                     <p
-                        class="text-xs break-words text-muted-foreground sm:truncate sm:pl-12"
+                        class="text-xs break-words text-muted-foreground sm:truncate"
                         :title="directions(item)"
                     >
                         {{ directions(item) || 'Instructions not entered' }}
                     </p>
+                    <div class="flex items-center gap-0.5">
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            class="h-7 px-1.5 text-[12px] font-semibold text-primary hover:bg-primary/5 hover:text-primary"
+                            :aria-expanded="!!expandedOrders[orderKey(item)]"
+                            @click="toggleOrder(item)"
+                            >Edit</Button
+                        >
+                        <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            class="size-7"
+                            :disabled="index === 0"
+                            :aria-label="`Move ${item.display_name} up`"
+                            @click="moveRow(form.medicines, index, -1)"
+                            ><ArrowUp class="size-3.5"
+                        /></Button>
+                        <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            class="size-7"
+                            :disabled="index === form.medicines.length - 1"
+                            :aria-label="`Move ${item.display_name} down`"
+                            @click="moveRow(form.medicines, index, 1)"
+                            ><ArrowDown class="size-3.5"
+                        /></Button>
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            class="h-7 px-1.5 text-[12px] font-semibold text-destructive hover:bg-destructive/5 hover:text-destructive"
+                            :aria-label="`Withdraw ${item.display_name}`"
+                            @click="form.medicines.splice(index, 1)"
+                            >Withdraw</Button
+                        >
+                    </div>
                     <p
                         v-if="prefilledOrders[orderKey(item)]"
                         :id="`prefill-note-${orderKey(item)}`"
@@ -1489,30 +1487,10 @@ defineExpose({
                         </details>
                     </div>
                 </div>
-                <p
-                    v-if="!form.medicines.length"
-                    class="text-sm text-muted-foreground"
-                >
-                    No medicine ordered.
-                </p>
             </div>
 
-            <div class="space-y-2.5 pt-2">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <h3 class="text-[15px] font-semibold">
-                        Services and procedures
-                    </h3>
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        class="rounded-full text-primary hover:bg-primary/10 hover:text-primary"
-                        :aria-expanded="addingService"
-                        data-testid="add-service"
-                        @click="openSearch('services')"
-                    >
-                        <Plus class="size-4" /> Add service
-                    </Button>
-                </div>
+            <div class="space-y-2.5">
+                <h3 class="sr-only">Services and procedures</h3>
                 <div
                     v-if="addingService"
                     id="service-search"
@@ -1558,19 +1536,14 @@ defineExpose({
                 <div
                     v-for="(item, index) in form.services"
                     :key="item.public_id ?? item.catalogue_public_id ?? index"
-                    class="space-y-1 rounded-[12px] bg-card-quiet px-3 py-2.5"
+                    class="space-y-1 border-t border-border/70 py-2"
                 >
                     <div
                         class="flex flex-wrap items-center justify-between gap-1"
                     >
                         <div
-                            class="flex min-w-0 items-center gap-3 text-sm font-medium"
+                            class="flex min-w-0 items-center gap-3 text-sm font-semibold"
                         >
-                            <span
-                                aria-hidden="true"
-                                class="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"
-                                ><Activity class="size-4"
-                            /></span>
                             <span class="min-w-0">
                                 {{ item.display_name }}
                                 <span
@@ -1588,47 +1561,46 @@ defineExpose({
                                 </span>
                             </span>
                         </div>
-                        <div class="flex items-center justify-end gap-0.5">
-                            <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                :aria-expanded="
-                                    !!expandedOrders[orderKey(item)]
-                                "
-                                @click="toggleOrder(item)"
-                                >Edit</Button
-                            >
-                            <Button
-                                type="button"
-                                size="icon"
-                                variant="ghost"
-                                class="size-8"
-                                :disabled="index === 0"
-                                :aria-label="`Move ${item.display_name} up`"
-                                @click="moveRow(form.services, index, -1)"
-                                ><ArrowUp class="size-3.5"
-                            /></Button>
-                            <Button
-                                type="button"
-                                size="icon"
-                                variant="ghost"
-                                class="size-8"
-                                :disabled="index === form.services.length - 1"
-                                :aria-label="`Move ${item.display_name} down`"
-                                @click="moveRow(form.services, index, 1)"
-                                ><ArrowDown class="size-3.5"
-                            /></Button>
-                            <Button
-                                type="button"
-                                size="sm"
-                                variant="ghost"
-                                class="ml-1 rounded-full bg-muted text-foreground hover:bg-muted/70 hover:text-destructive"
-                                :aria-label="`Withdraw ${item.display_name}`"
-                                @click="form.services.splice(index, 1)"
-                                >Withdraw</Button
-                            >
-                        </div>
+                    </div>
+                    <div class="flex items-center gap-0.5">
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            class="h-7 px-1.5 text-[12px] font-semibold text-primary hover:bg-primary/5 hover:text-primary"
+                            :aria-expanded="!!expandedOrders[orderKey(item)]"
+                            @click="toggleOrder(item)"
+                            >Edit</Button
+                        >
+                        <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            class="size-7"
+                            :disabled="index === 0"
+                            :aria-label="`Move ${item.display_name} up`"
+                            @click="moveRow(form.services, index, -1)"
+                            ><ArrowUp class="size-3.5"
+                        /></Button>
+                        <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            class="size-7"
+                            :disabled="index === form.services.length - 1"
+                            :aria-label="`Move ${item.display_name} down`"
+                            @click="moveRow(form.services, index, 1)"
+                            ><ArrowDown class="size-3.5"
+                        /></Button>
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            class="h-7 px-1.5 text-[12px] font-semibold text-destructive hover:bg-destructive/5 hover:text-destructive"
+                            :aria-label="`Withdraw ${item.display_name}`"
+                            @click="form.services.splice(index, 1)"
+                            >Withdraw</Button
+                        >
                     </div>
                     <div
                         v-show="
@@ -1669,26 +1641,17 @@ defineExpose({
                     </div>
                 </div>
                 <p
-                    v-if="!form.services.length"
+                    v-if="!form.medicines.length && !form.services.length"
                     class="text-sm text-muted-foreground"
                 >
-                    No service or procedure ordered.
+                    Nothing in the plan yet.
                 </p>
             </div>
         </fieldset>
         <div
-            class="sticky bottom-0 z-10 shrink-0 space-y-2 border-t bg-card px-1 pt-3 pb-1"
+            class="sticky bottom-0 z-10 shrink-0 space-y-2 bg-card px-1 pt-2 pb-1"
             data-testid="consultation-treatment-actions"
         >
-            <p class="text-xs font-medium">
-                {{ form.medicines.length + form.services.length }}
-                {{
-                    form.medicines.length + form.services.length === 1
-                        ? 'item'
-                        : 'items'
-                }}
-                in the plan
-            </p>
             <p
                 v-for="warning in packageWarnings"
                 :key="warning"
@@ -1710,7 +1673,13 @@ defineExpose({
                 Consultation closed — awaiting Billing.
             </p>
             <InputError :message="Object.values(reopenForm.errors)[0]" />
-            <div class="flex flex-wrap justify-end gap-2">
+            <!-- Prototype (owner, 21 Dec 2026): no save bar; Save shows only while the plan has unsaved changes. -->
+            <div
+                v-if="
+                    plan.checkout?.canReopen || form.isDirty || form.processing
+                "
+                class="flex flex-wrap justify-end gap-2"
+            >
                 <!-- UI-P0-6 (owner pick A, 16 Dec 2026): the destructive action is a quiet red button at the far end, never beside the main one in the same look. -->
                 <Button
                     v-if="plan.checkout?.canReopen"

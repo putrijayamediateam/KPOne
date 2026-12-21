@@ -15,7 +15,7 @@ final class EncounterDiagnosisPresetDirectoryService
 {
     public function __construct(private TransactionalActorAuthority $authority) {}
 
-    /** @return list<array{id:int,name:string}> */
+    /** @return list<array{id:int,name:string,code:?string}> */
     public function search(User $actor, Visit $visit, int $expectedBranch, string $query): array
     {
         $branch = $this->authority->branch($actor, $expectedBranch);
@@ -35,11 +35,13 @@ final class EncounterDiagnosisPresetDirectoryService
             $presets = DiagnosisPreset::query()->where('organisation_id', $actor->organisation_id)->where('is_active', true)->where('status', 'approved');
             if ($query !== '') {
                 $needle = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($query)).'%';
-                $presets->whereRaw("LOWER(name) LIKE ? ESCAPE '!'", [$needle]);
+                // Diagnosis design A (owner, 21 Dec 2026): the search box finds a preset by name or ICD-10 code.
+                $presets->where(fn ($match) => $match->whereRaw("LOWER(name) LIKE ? ESCAPE '!'", [$needle])
+                    ->orWhereRaw("LOWER(COALESCE(icd10_code, '')) LIKE ? ESCAPE '!'", [$needle]));
             }
 
-            return array_values($presets->orderBy('name')->orderBy('id')->limit(50)->get(['id', 'name'])
-                ->map(fn (DiagnosisPreset $preset): array => ['id' => $preset->id, 'name' => $preset->name])->all());
+            return array_values($presets->orderBy('name')->orderBy('id')->limit(50)->get(['id', 'name', 'icd10_code'])
+                ->map(fn (DiagnosisPreset $preset): array => ['id' => $preset->id, 'name' => $preset->name, 'code' => $preset->icd10_code])->all());
         });
     }
 }

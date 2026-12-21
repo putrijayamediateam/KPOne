@@ -47,16 +47,6 @@ class QueueDirectoryService
     }
 
     /**
-     * The Consultation queue drawn behind a pop-up opened from it (the consultation page), or null without queue access.
-     *
-     * @return array{snapshot: array<string, mixed>}|null
-     */
-    public function backdropBoard(User $actor): ?array
-    {
-        return $actor->can('viewAny', QueueEntry::class) ? ['snapshot' => $this->snapshot($actor)] : null;
-    }
-
-    /**
      * @param  array<string, mixed>  $criteria
      * @return array<string, mixed>
      */

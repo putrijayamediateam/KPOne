@@ -28,7 +28,7 @@ test('the pages that had their own back variants now use BackLink', () => {
         'Dispensary/ReturnsToCheck',
         'Dispensary/DoctorChecks',
         'Dispensary/Review',
-        'Clinical/Show',
+        // Clinical/Show left (owner, 21 Dec 2026): the prototype's written "← Back to the queue board" link.
         'Clinical/Review',
         'Clinical/HistoryShow',
         'Registration/Show',

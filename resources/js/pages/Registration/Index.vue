@@ -54,6 +54,8 @@ const props = defineProps<{
     canCreate: boolean;
     // REG-STAGE4: counts for every branch; null unless the account already sees all branches.
     branchesToday: BranchesToday | null;
+    /** Clinic operation (owner, 21 Dec 2026): patients on Follow-ups due still to contact. */
+    followUpsDue?: number | null;
     qrIntakes: {
         branch: { id: number; code: string; name: string };
         pendingCount: number;
@@ -1034,6 +1036,17 @@ const dayTiles = computed(() =>
                         >{{ tab.count }}</span
                     >
                 </button>
+                <!-- Clinic operation (owner, 21 Dec 2026): Follow-ups due, patients the doctor asked to come back. -->
+                <Link
+                    v-if="can('visits.create.branch')"
+                    href="/follow-ups"
+                    class="inline-flex min-h-11 items-center rounded-full px-3.5 text-[13.5px] font-medium text-muted-foreground hover:text-foreground lg:min-h-[34px]"
+                    >Follow-ups due<span
+                        v-if="followUpsDue"
+                        class="ml-1.5 rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold text-primary-foreground tabular-nums"
+                        >{{ followUpsDue }}</span
+                    ></Link
+                >
                 <Link
                     v-if="can('patients.search.organisation')"
                     href="/patients"

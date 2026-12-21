@@ -96,8 +96,9 @@ test('Compact orders and vitals retain mounted editors separate from draft state
         ).length,
         2,
     );
+    // Prototype (owner, 21 Dec 2026): no item count; one empty line when the plan has nothing.
     assert.ok(
-        treatment.includes('form.medicines.length + form.services.length'),
+        treatment.includes('!form.medicines.length && !form.services.length'),
     );
     assert.ok(treatment.includes('item.administration_instruction'));
     assert.ok(show.includes('const vitalsExpanded = ref(false)'));
@@ -134,16 +135,14 @@ test('Payment badge is read-only, Panel note is conditional, and visit metadata 
     assert.ok(show.includes('v-if="clinical.visit.isPanel && panelNote"'));
     assert.ok(show.includes('data-testid="consultation-payment-method"'));
     assert.ok(show.includes('data-testid="consultation-panel-note"'));
-    assert.ok(show.includes('data-testid="consultation-visit-bar"'));
+    // Prototype (owner, 21 Dec 2026): the visit reason is in the blue card's line, not a second bar.
+    assert.ok(!show.includes('data-testid="consultation-visit-bar"'));
     assert.ok(show.includes('height: 30px'));
     assert.ok(show.includes(':deep(button[class])'));
     assert.ok(show.includes('font-size: 12px'));
     assert.equal(
-        (
-            treatment.match(
-                /space-y-1 rounded-\[12px\] bg-card-quiet px-3 py-2\.5/g,
-            ) ?? []
-        ).length,
+        (treatment.match(/space-y-1 border-t border-border\/70 py-2/g) ?? [])
+            .length,
         2,
     );
     assert.doesNotMatch(
@@ -164,7 +163,7 @@ test('Yezza grid aligns patient halves and groups the full record into one card'
         show.indexOf('</form>'),
     );
 
-    for (const label of ['Visit note', 'Clinical note', 'Diagnoses']) {
+    for (const label of ['Clinical note', 'Diagnoses']) {
         assert.ok(card.includes(label));
     }
 
@@ -190,17 +189,17 @@ test('Yezza grid aligns patient halves and groups the full record into one card'
     assert.ok(treatment.includes('title="Clinical orders only.'));
 });
 
-test('Focus mode retains branch/account access and a one-line name while hiding an empty Panel note', () => {
+test('Consultation keeps the side panel, a written back link and a one-line name while hiding an empty Panel note', () => {
     const layout = readFileSync(
         'resources/js/layouts/ClinicLayout.vue',
         'utf8',
     );
     assert.ok(layout.includes('focusMode: false'));
     assert.ok(layout.includes('v-if="!focusMode"'));
-    assert.ok(show.includes('focusMode: true'));
-    assert.ok(show.includes('<WorkspaceBranchSwitcher'));
-    assert.ok(show.includes('<UserMenuContent :user="user"'));
-    assert.ok(show.includes('aria-label="Open user menu"'));
+    // Owner, 21 Dec 2026: the consultation shows the side panel like the prototype.
+    assert.ok(!show.includes('focusMode: true'));
+    assert.ok(show.includes('data-testid="consultation-back-to-board"'));
+    assert.ok(show.includes('← Back to the queue board'));
     assert.ok(
         show.includes(
             'class="text-[24px] leading-tight font-semibold break-words text-foreground"',

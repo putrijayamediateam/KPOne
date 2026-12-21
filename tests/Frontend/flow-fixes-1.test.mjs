@@ -671,7 +671,11 @@ test('FLOW-FIXES-1 current checkout marks the consultation completed and guards 
     state.save();
     assert.equal(patches.length, 0);
     const source = read('resources/js/pages/Clinical/Show.vue');
-    assert.match(source, /consultationCompleted\s*\? 'Completed'/);
+    // Prototype (owner, 21 Dec 2026): the meta line is gone; the hero card says it.
+    assert.match(
+        source,
+        /v-if="consultationCompleted"[\s\S]*?>Consultation completed</,
+    );
     assert.match(
         source,
         /:disabled="\s*form.processing \|\|\s*clinical.hold.isHeld \|\|\s*consultationCompleted/,

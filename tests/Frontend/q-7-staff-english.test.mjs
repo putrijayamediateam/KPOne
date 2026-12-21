@@ -50,7 +50,8 @@ test('the Queue board menu and the consultation page use the same sentence-case 
     assert.match(board, />Call to Dispensary<\/DropdownMenuItem/);
 
     const consultation = read('resources/js/pages/Clinical/Show.vue');
-    assert.match(consultation, /<Megaphone class="size-4" \/> Call again/);
+    // Prototype (owner, 21 Dec 2026): the hero buttons are plain pills without icons.
+    assert.match(consultation, />\s*Call again\s*</);
     assert.match(
         consultation,
         /<Megaphone class="size-4" \/> Call to treatment room/,

@@ -64,12 +64,13 @@ test('medicines are row cards with name, directions, quantity and a Withdraw but
 
 // Page review 20 (owner, 8 Dec 2026, layout C): no right column. The waiting patients are in the header; the
 // treatment room, documents and past consultations are tabs of the work area; helpful info sits under the patient.
-test('the waiting patients are in the header; Treatment room, Documents and Past consultations are in the right column', () => {
+// Prototype (owner, 21 Dec 2026): the header keeps the board's title; the waiting patients and helpful info are gone.
+test('the header has no waiting-patients button; Treatment room, Documents and Past consultations are in the right column', () => {
     const header = show.slice(
         show.indexOf('data-testid="consultation-header"'),
         show.indexOf('</header>'),
     );
-    assert.ok(header.includes('<WaitingPatientsButton'));
+    assert.ok(!header.includes('<WaitingPatientsButton'));
     const plan = show.indexOf('data-testid="consultation-plan-column"');
 
     for (const id of [
@@ -82,8 +83,7 @@ test('the waiting patients are in the header; Treatment room, Documents and Past
     }
 
     const record = show.indexOf('data-testid="consultation-record-column"');
-    assert.ok(show.indexOf('<HelpfulInfoPanel') > record);
-    assert.ok(show.indexOf('<HelpfulInfoPanel') < plan);
+    assert.ok(!show.includes('<HelpfulInfoPanel'));
     assert.ok(show.indexOf('data-testid="consultation-past-visits"') > record);
     assert.ok(show.indexOf('data-testid="consultation-past-visits"') < plan);
     assert.doesNotMatch(show, /data-testid="consultation-my-queue"/);
@@ -91,7 +91,7 @@ test('the waiting patients are in the header; Treatment room, Documents and Past
     assert.match(waiting, /total === 1 \? 'patient' : 'patients'/);
 });
 
-test('one header line: title, queue number and Serving chip; the hero card holds Hide helpful info, Hold, Call again and Complete', () => {
+test('the header is the board title and the back link; the hero card holds Hold, Call again and Complete', () => {
     const header = show.slice(
         show.indexOf('data-testid="consultation-header"'),
         show.indexOf('</header>'),
@@ -99,9 +99,8 @@ test('one header line: title, queue number and Serving chip; the hero card holds
 
     for (const text of [
         'data-testid="consultation-page-title"',
-        'clinical.queue.queueNumber',
-        'data-testid="consultation-serving-chip"',
-        '<WorkspaceBranchSwitcher',
+        'Consultation queue',
+        'data-testid="consultation-back-to-board"',
     ]) {
         assert.ok(header.includes(text), text);
     }
@@ -112,7 +111,6 @@ test('one header line: title, queue number and Serving chip; the hero card holds
     );
 
     for (const text of [
-        'Hide helpful info',
         'On Hold',
         'Resume Consultation',
         'data-testid="recall-patient"',

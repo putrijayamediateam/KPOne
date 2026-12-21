@@ -25,102 +25,89 @@ const loadReading = async () => {
     );
 };
 
-// Page review 15 (owner, 7 Dec 2026): the triage form uses layout C, reading tiles and one zone card in the suggested
-// zone's colour that holds the zone choice and Save.
+// Clinic operation build (owner, 21 Dec 2026, "triage tak sama popupnya"): the triage pop-up follows the prototype:
+// back to the visit, labelled reading fields, red flags and yellow signs as fields, the suggested zone, Zone to save, a
+// help line and Cancel and Save triage at the bottom. Replaces the page review 15 tiles and the round 2 island.
 const page = readFileSync(
     new URL('../../resources/js/pages/Triage/Show.vue', import.meta.url),
     'utf8',
 );
 const loose = page.replace(/\s+/g, ' ');
 
-test('the header leads with the patient and uses the one back button', () => {
-    assert.match(loose, /<PageHeader :title="visit\.patientName"/);
+test('the pop-up goes back to the visit and is titled Triage · queue number · patient', () => {
     assert.match(
         loose,
-        // Owner, 20 Dec 2026: triage is a pop-up over the Registration board; back goes to the board.
-        /<BackLink href="\/registration" label="Registration board" \/>/,
+        /<BoardDialogFrame :board="board" close-href="\/registration"/,
     );
-    assert.doesNotMatch(page, /Back to Triage tab/);
-});
-
-test('each reading is a tile, blood pressure one tile of two, with the earlier reading shown', () => {
-    assert.match(page, /parts: \['systolic_bp', 'diastolic_bp'\]/);
-    assert.match(loose, /v-for="tile in tiles"/);
-    assert.match(loose, /v-for="\(key, index\) in tile\.parts"/);
-    assert.match(page, /props\.latest\?\.readings\[key\] \?\? null/);
-    assert.match(loose, /Earlier \{\{ earlier\(key\) \}\}/);
-    // Each input keeps its own label for screen readers.
-    assert.match(loose, /:for="`triage-\$\{key\}`" class="sr-only"/);
-});
-
-test('the zone card takes the suggested zone colour only once something is entered, and says why', () => {
+    assert.match(page, /data-testid="triage-back-to-visit"/);
+    assert.match(
+        page,
+        /`\/visits\/\$\{encodeURIComponent\(visit\.visitNumber\)\}`/,
+    );
     assert.match(
         loose,
-        /assessment && anythingEntered \? zoneWash\(assessment\.zone\) : 'bg-card'/,
+        /Triage<template v-if="visit\.queueNumber"> · \{\{ visit\.queueNumber \}\}<\/template > · \{\{ visit\.patientName \}\}/,
+    );
+    assert.match(page, /data-testid="triage-patient-card"/);
+    assert.match(page, /data-testid="triage-patient-allergies"/);
+});
+
+test('each reading is its own labelled field, four to a row, with the earlier reading shown', () => {
+    assert.match(loose, /v-for="f in fields"/);
+    assert.match(page, /grid-cols-2 gap-2\.5 sm:grid-cols-4/);
+    assert.match(loose, /:for="`triage-\$\{f\.key\}`"/);
+    assert.match(page, /props\.latest\?\.readings\[key\] \?\? null/);
+    assert.match(loose, /Earlier \{\{ earlier\(f\.key\) \}\}/);
+    assert.match(page, /Retake: this reading crossed a limit/);
+});
+
+test('red flags and yellow signs are fields that open a list, more than one can be ticked', () => {
+    assert.match(page, /'Red flags \(any one = Red\)'/);
+    assert.match(page, /label: 'Yellow signs'/);
+    assert.match(
+        loose,
+        /v-model="form\[group\.key\]" type="checkbox" :value="sign\.code"/,
+    );
+    assert.match(page, /\.join\(', '\) \|\| 'None'/);
+});
+
+test('the suggested zone line takes its colour once something is entered, and says why', () => {
+    assert.match(
+        loose,
+        /assessment && anythingEntered \? zoneWash\(assessment\.zone\) : 'bg-muted\/60 text-foreground'/,
+    );
+    assert.match(
+        loose,
+        /Suggested zone: \{\{ zoneLabel\(assessment\.zone\) \}\}/,
     );
     assert.match(page, /'A red flag is ticked\.'/);
     assert.match(page, /past the \$\{result\.zone\} limit\./);
     assert.match(
         loose,
-        /\{\{ missingNames\.length \}\} of \{\{ fields\.length \}\} readings blank/,
+        /\{\{ missingNames\.length \}\} of \{\{ fields\.length \}\} readings blank\./,
     );
 });
 
-// Redesign round 2 B (owner OK 9 Dec 2026): Save moved from the sticky zone card to the dark island on the title row.
-test('Save lives in the dark island, and a pinned bar repeats it on a phone', () => {
-    assert.equal(page.match(/form="triage-form"/g)?.length, 2);
-    assert.match(loose, /data-testid="triage-phone-save"/);
-    assert.match(loose, /data-testid="triage-island"/);
-});
-
-test('the reason uses the shared select and the selected zone is tinted in its own colour', () => {
+test('Zone to save is a select that starts on the suggested zone, with the reason beside it', () => {
+    assert.match(
+        loose,
+        /<OperationalSelect id="triage-zone" v-model="zoneValue"/,
+    );
+    assert.match(page, /label: 'Use the suggested zone'/);
     assert.match(
         loose,
         /<OperationalSelect id="triage-reason" v-model="reasonValue"/,
     );
+    assert.match(page, /Reason for a lower zone \(required\)/);
     assert.doesNotMatch(page, /<select/);
-    // Redesign round 2 B (owner OK 9 Dec 2026): a chosen sliding pill is never bold (playbook section 3).
-    assert.match(loose, /form\.chosen_zone === zone \? zoneOnPill\(zone\)/);
-    assert.doesNotMatch(page, /`font-semibold \$\{zoneOnPill\(zone\)\}`/);
 });
 
-test('ticked red flags and yellow signs are tinted chips with a check, the box hidden but focusable', () => {
-    assert.match(
-        loose,
-        /form\.red_flag_codes\.includes\(sign\.code\) \? 'bg-destructive\/10/,
-    );
-    assert.match(
-        loose,
-        // Redesign round 2 B (owner OK 9 Dec 2026): the formatter now keeps this call on one line.
-        /form\.yellow_sign_codes\.includes\(\s?sign\.code,?\s?\) \? 'bg-warning-wash/,
-    );
-    assert.equal(page.match(/class="sr-only"\n\s+\/><Check/g)?.length, 2);
-    assert.match(page, /has-\[input:focus-visible\]:ring-2/);
-});
-
-test('no outlined boxes: tiles, cards and the zone card are soft cards, state shows as a tint', () => {
-    // Owner, 7 Dec 2026: border lines made the page feel like the old system.
-    assert.doesNotMatch(page, /rounded-xl border/);
-    assert.doesNotMatch(page, /border-input/);
-    assert.match(
-        loose,
-        /tileZone\(tile\.parts\) \? zoneWash\(tileZone\(tile\.parts\)!\) : 'bg-card'/,
-    );
-    assert.match(page, /focus-within:ring-2 focus-within:ring-primary\/40/);
-    assert.match(page, /@click="focusTile\(\$event, tile\.parts\)"/);
-});
-
-test('the chosen zone is one pill that slides between the three, in the zone colour', () => {
-    // The shared sliding pill (owner, 7 Dec 2026: every pill uses the same animation).
-    assert.match(
-        loose,
-        /<SlidingPill :pill-class=" form\.chosen_zone \? `shadow-sm \$\{zonePill\(form\.chosen_zone\)\}`/,
-    );
-    // The tick replaces the dot on the chosen zone, so Green and Yellow are not cramped.
-    assert.match(
-        loose,
-        /<Check v-if="form\.chosen_zone === zone"[^>]*\/> <span v-else/,
-    );
+test('Cancel and Save triage sit at the bottom; Save stays off while a lower zone is refused', () => {
+    assert.equal(page.match(/form="triage-form"/g)?.length, 1);
+    assert.match(loose, /readOnly \? 'Close' : 'Cancel'/);
+    assert.match(loose, /:disabled="form\.processing \|\| Boolean\(refusal\)"/);
+    assert.match(page, /Limits come from the signed Triage guideline/);
+    assert.match(page, /data-testid="triage-latest"/);
 });
 
 test('a reading cannot run long, and the cursor moves on once it cannot take another digit', () => {
@@ -144,7 +131,7 @@ test('a reading cannot run long, and the cursor moves on once it cannot take ano
 
     // Only typing moves on; deleting a digit never jumps away.
     assert.match(page, /inputType\?\.startsWith\('insert'\)/);
-    assert.match(loose, /@input="typeReading\(key, \$event\)"/);
+    assert.match(loose, /@input="typeReading\(f\.key, \$event\)"/);
     assert.match(loose, /:maxlength=/);
 });
 

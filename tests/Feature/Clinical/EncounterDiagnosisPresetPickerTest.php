@@ -36,7 +36,7 @@ class EncounterDiagnosisPresetPickerTest extends ClinicalTestCase
         $this->getJson(route('encounters.diagnosis-presets', ['visit' => $visit, 'expected_branch_id' => $visit->branch_id]))
             ->assertOk()->assertJsonCount(50, 'data')->assertHeader('Cache-Control', 'max-age=0, must-revalidate, no-store, private');
         $this->getJson(route('encounters.diagnosis-presets', ['visit' => $visit, 'expected_branch_id' => $visit->branch_id, 'q' => '10%']))
-            ->assertOk()->assertExactJson(['data' => [['id' => DiagnosisPreset::query()->where('name', 'Synthetic 10% reference')->sole()->id, 'name' => 'Synthetic 10% reference']]]);
+            ->assertOk()->assertExactJson(['data' => [['id' => DiagnosisPreset::query()->where('name', 'Synthetic 10% reference')->sole()->id, 'name' => 'Synthetic 10% reference', 'code' => null]]]);
         $this->getJson(route('encounters.diagnosis-presets', ['visit' => $visit, 'expected_branch_id' => $visit->branch_id, 'q' => 'archived']))->assertExactJson(['data' => []]);
         $this->assertSame($version, $encounter->refresh()->lock_version);
         $this->assertDatabaseCount('encounter_diagnoses', 0);
