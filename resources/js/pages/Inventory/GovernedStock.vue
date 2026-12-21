@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { History, Info, Search } from '@lucide/vue';
+import { History, Info, ScanBarcode, Search } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import BackToUpdateStock from '@/components/inventory/BackToUpdateStock.vue';
@@ -18,6 +18,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { PageHeader } from '@/components/ui/page-header';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { StatusBadge } from '@/components/ui/status';
 import { openRow } from '@/composables/useRowLink';
 import { formatInventoryReason } from '@/lib/inventory-picker';
@@ -650,6 +651,7 @@ const tiles = computed(() => {
     ];
 });
 const aboutOpen = ref(false);
+const scanOpen = ref(false);
 const blindNote =
     'Blind count: the expected quantity shows to the approver once the counts are in.';
 // The count page's status filter, in words (same server values as before).
@@ -1104,7 +1106,7 @@ const targetColumns =
         <!-- UI parity (owner, 19 Dec 2026): the prototype's white card with its heading, in place of the blue hero. -->
         <section
             v-if="stock.mode === 'count'"
-            class="grid gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04] lg:grid-cols-[minmax(0,1fr)_320px]"
+            class="grid gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
             aria-label="Stock control views"
             data-testid="governed-hero"
         >
@@ -1120,50 +1122,38 @@ const targetColumns =
                     }}
                 </p>
             </div>
-            <div class="flex min-w-0 flex-col gap-3">
-                <ul
-                    class="grid grid-cols-1 gap-2 sm:gap-3"
-                    :class="
-                        tiles.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
-                    "
+            <!-- Owner, 21 Dec 2026 ("boleh redesign bagi nampak kemas sikit"): the views as one pill row with counts,
+                 search in the same row, and the barcode box only when Scan is pressed. -->
+            <div class="flex min-w-0 flex-wrap items-end gap-2 lg:col-span-2">
+                <div
+                    class="relative inline-flex gap-0.5 rounded-full bg-muted p-1"
+                    role="group"
                     aria-label="Views"
                 >
-                    <li v-for="tile in tiles" :key="tile.view" class="flex">
-                        <button
-                            type="button"
-                            class="flex w-full min-w-0 flex-col gap-0.5 rounded-xl px-3 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                            :class="
-                                view === tile.view
-                                    ? 'bg-card ring-2 ring-primary/60'
-                                    : 'bg-muted/60 hover:bg-muted'
-                            "
-                            :aria-pressed="view === tile.view"
-                            @click="view = tile.view"
+                    <SlidingPill />
+                    <button
+                        v-for="tile in tiles"
+                        :key="tile.view"
+                        type="button"
+                        class="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
+                        :class="
+                            view === tile.view
+                                ? 'bg-card font-semibold shadow-card'
+                                : 'text-muted-foreground'
+                        "
+                        :aria-pressed="view === tile.view"
+                        :title="tile.status"
+                        @click="view = tile.view"
+                    >
+                        {{ tile.label }}
+                        <span
+                            class="rounded-full bg-primary px-1.5 py-px text-[11px] font-medium text-primary-foreground tabular-nums"
+                            >{{ tile.value }}</span
                         >
-                            <span class="flex items-baseline gap-1.5">
-                                <span
-                                    class="text-xl font-semibold tracking-[-0.02em] tabular-nums sm:text-2xl"
-                                    >{{ tile.value }}</span
-                                >
-                                <span
-                                    class="truncate text-xs text-muted-foreground"
-                                    >{{ tile.label }}</span
-                                >
-                            </span>
-                            <span
-                                class="truncate text-xs font-medium"
-                                :class="
-                                    tile.warn
-                                        ? 'text-warning-strong'
-                                        : 'text-muted-foreground'
-                                "
-                                >{{ tile.status }}</span
-                            >
-                        </button>
-                    </li>
-                </ul>
+                    </button>
+                </div>
                 <form
-                    class="flex flex-wrap items-end gap-2 text-[12.5px] font-medium"
+                    class="flex min-w-0 flex-1 basis-72 items-end gap-2 text-[12.5px] font-medium"
                     role="search"
                     @submit.prevent="search()"
                 >
@@ -1179,14 +1169,17 @@ const targetColumns =
                                 class="h-11 w-full rounded-full border border-input bg-card pr-4 pl-10 text-sm font-normal lg:h-9" /></span
                     ></label>
                     <button
-                        class="inline-flex min-h-11 items-center justify-center rounded-full bg-card px-4 text-sm font-medium whitespace-nowrap hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                        type="submit"
+                        type="button"
+                        class="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-input px-3.5 text-[13px] font-medium whitespace-nowrap hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                        :aria-expanded="scanOpen"
+                        aria-controls="governed-scan"
+                        @click="scanOpen = !scanOpen"
                     >
-                        Search
+                        <ScanBarcode class="size-4" aria-hidden="true" />Scan
                     </button>
                     <button
                         type="button"
-                        class="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[13px] whitespace-nowrap text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                        class="inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-[13px] whitespace-nowrap text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
                         :aria-expanded="aboutOpen"
                         aria-controls="governed-about"
                         @click="aboutOpen = !aboutOpen"
@@ -1196,7 +1189,11 @@ const targetColumns =
                     </button>
                 </form>
             </div>
-            <div class="min-w-0 rounded-xl bg-card/70 p-1">
+            <div
+                v-show="scanOpen"
+                id="governed-scan"
+                class="min-w-0 rounded-xl bg-muted/50 p-1 lg:col-span-2"
+            >
                 <ScanInput
                     context="search"
                     :refocus-key="`governed-${stock.mode}`"
@@ -1277,17 +1274,25 @@ const targetColumns =
                         Start one with Stock adjustment › Stock out.
                     </p>
                 </div>
-                <h2 v-else id="cases-heading" class="text-[15px] font-semibold">
-                    Count sheet
-                </h2>
+                <h2 v-else id="cases-heading" class="sr-only">Count sheet</h2>
+                <!-- Owner, 21 Dec 2026: one progress line instead of a second heading. -->
                 <p
                     v-if="stock.mode === 'count'"
-                    class="text-[12.5px] text-muted-foreground"
+                    class="text-[13px] text-muted-foreground"
+                    data-testid="sheet-progress"
                 >
-                    {{ stock.cases.total }}
-                    {{ stock.cases.total === 1 ? 'case' : 'cases' }} · Page
-                    {{ stock.cases.page }} of {{ stock.cases.lastPage }} · 25
-                    per page.
+                    <span class="font-semibold text-foreground"
+                        >{{ sheetProgress.counted }} of
+                        {{ sheetProgress.total }} counted</span
+                    >
+                    · {{ sheetProgress.match }} match ·
+                    {{ sheetProgress.differ }} differ ·
+                    {{ sheetProgress.recount }} to recount<template
+                        v-if="stock.cases.lastPage > 1"
+                    >
+                        · Page {{ stock.cases.page }} of
+                        {{ stock.cases.lastPage }} · 25 per page</template
+                    >
                 </p>
                 <label
                     v-if="stock.mode === 'count'"

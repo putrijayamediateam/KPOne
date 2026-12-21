@@ -16,7 +16,8 @@ test('the hero holds the view tiles, the search, the barcode box and About this 
     assert.match(page, /data-testid="governed-hero"/);
     assert.match(page, /v-for="tile in tiles"/);
     assert.match(page, /:aria-pressed="view === tile\.view"/);
-    assert.match(page, /'bg-card ring-2 ring-primary\/60'/);
+    // Owner, 21 Dec 2026 ("redesign bagi nampak kemas"): the view tiles became one pill row.
+    assert.match(page, /'bg-card font-semibold shadow-card'/);
     assert.match(page, /aria-controls="governed-about"/);
     assert.match(page, /id="governed-about"/);
     assert.match(page, /<ScanInput\s+context="search"/);
