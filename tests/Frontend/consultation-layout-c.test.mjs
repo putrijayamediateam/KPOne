@@ -130,7 +130,7 @@ test('tab layout C (owner, 8 Dec): Save clinical record is in the hero card, dia
     );
     assert.match(
         loose,
-        /data-testid="add-diagnosis-tile" @click="addDiagnosis"/,
+        /data-testid="add-diagnosis-tile"[\s\S]*?@select="choosePreset"/,
     );
     // Prototype (owner, 21 Dec 2026): diagnoses are a list of blue chip-like fields, then a dashed add pill.
     assert.match(
@@ -215,7 +215,9 @@ test('owner follow-up on 8 Dec: the referral and attendance cards print their cu
         );
         assert.match(
             tight,
-            new RegExp(`clinical\\.visit\\.${key}\\?\`Issued·`),
+            new RegExp(
+                `v-if="clinical\\.visit\\.${key}"class="text-xsfont-semiboldtext-success">✓Issued·`,
+            ),
         );
     }
 });

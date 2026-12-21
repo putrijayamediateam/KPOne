@@ -28,7 +28,7 @@ test('waiting counts sit beside recall while the existing consultation controls 
     assert.match(page, /<DiagnosisPresetPicker/);
     assert.match(
         read('resources/js/components/clinical/DiagnosisPresetPicker.vue'),
-        /Choose preset/,
+        /Search or type a diagnosis/,
     );
 });
 

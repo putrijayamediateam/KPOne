@@ -20,6 +20,9 @@ const props = defineProps<{
     timeZone: string;
     allergies: ClinicalAllergySafety | null;
     problems: ClinicalProblemList | null;
+    // Allergies design B (owner, 21 Dec 2026): the consultation shows one part at a time under pill tabs. Both stay
+    // mounted, so a dialog or an error is never lost by switching tab. Left out, both parts show.
+    section?: 'allergies' | 'problems';
 }>();
 
 type ClinicalSafetyConfirmationKind =
@@ -240,6 +243,7 @@ const saveProblem = () => {
         >
             <section
                 v-if="allergies"
+                :class="{ hidden: section === 'problems' }"
                 class="min-w-0 space-y-2 p-4 sm:border-l xl:border-l-0"
                 aria-labelledby="allergies-heading"
             >
@@ -480,6 +484,7 @@ const saveProblem = () => {
 
             <div
                 v-else
+                :class="{ hidden: section === 'problems' }"
                 class="rounded-md border border-warning/25 bg-warning-wash px-3 py-2 text-sm text-warning-strong"
             >
                 Allergy information is unavailable for this consultation. Do not
@@ -488,6 +493,7 @@ const saveProblem = () => {
 
             <section
                 v-if="problems"
+                :class="{ hidden: section === 'allergies' }"
                 class="min-w-0 space-y-2 border-t p-4 sm:order-first sm:border-t-0 xl:order-none xl:border-t"
                 aria-labelledby="problems-heading"
             >

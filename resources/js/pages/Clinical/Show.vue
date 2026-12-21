@@ -6,7 +6,6 @@ import {
     Printer,
     LoaderCircle,
     Megaphone,
-    Plus,
     Trash2,
     X,
 } from '@lucide/vue';
@@ -32,6 +31,7 @@ import TreatmentProgressBadge from '@/components/queue/TreatmentProgressBadge.vu
 import ReadOnlyBanner from '@/components/ReadOnlyBanner.vue';
 import { Button } from '@/components/ui/button';
 import { OperationalSelect } from '@/components/ui/select';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { appendPresetDiagnosis } from '@/lib/diagnosis-draft';
 import { formatDate } from '@/lib/presentation';
 import {
@@ -67,6 +67,12 @@ defineOptions({
 const props = defineProps<{
     clinical: ClinicalEncounterPage;
     treatmentRooms?: Array<{ id: number; name: string }>;
+    /** Diagnosis design A (owner, 21 Dec 2026): the doctor's own most-used diagnoses, one tap each. */
+    frequentDiagnoses?: Array<{
+        text: string;
+        code: string | null;
+        codeSystem: string | null;
+    }>;
     /** Clinic operation (owner, 21 Dec 2026): the doctor's "come back in…" for this visit. */
     followUp?: {
         days: number;
@@ -922,17 +928,59 @@ const vitalsSectionOpen = computed(
         Object.keys(form.errors).some((key) => key.startsWith('vitals.')),
 );
 
-const addDiagnosis = () => {
-    form.diagnoses.push({
-        diagnosis_text: '',
-        diagnosis_code: '',
-        code_system: '',
-        is_primary: form.diagnoses.length === 0,
-    });
+const choosePreset = (
+    name: string,
+    code: string | null = null,
+    codeSystem = 'ICD-10',
+) => {
+    form.diagnoses = appendPresetDiagnosis(
+        form.diagnoses,
+        name,
+        code,
+        codeSystem,
+    );
 };
-const choosePreset = (name: string) => {
-    form.diagnoses = appendPresetDiagnosis(form.diagnoses, name);
-};
+// Allergies design B (owner, 21 Dec 2026): Allergies, Conditions and Payment as pill tabs.
+type SafetyTab = 'allergies' | 'problems' | 'payment';
+const safetyTab = ref<SafetyTab>('allergies');
+const safetyTabs = computed(() => {
+    const allergies = props.clinical.allergies;
+    const reviewed = allergies?.encounterReview?.isCurrent === true;
+
+    return [
+        {
+            key: 'allergies' as SafetyTab,
+            label: 'Allergies',
+            ok: reviewed,
+            count: null,
+            warn: !reviewed,
+        },
+        {
+            key: 'problems' as SafetyTab,
+            label: 'Conditions',
+            ok: false,
+            count: props.clinical.problems?.active.length ?? null,
+            warn: false,
+        },
+        {
+            key: 'payment' as SafetyTab,
+            label: 'Payment',
+            ok: false,
+            count: null,
+            warn: props.clinical.visit.panelEstimate?.over === true,
+        },
+    ];
+});
+// Diagnosis design A: one-tap chips, and the last visit's primary diagnosis for follow-ups and refills.
+const lastVisitDiagnosis = computed(
+    () => props.clinical.history[0]?.primaryDiagnosis ?? null,
+);
+const hasDiagnosis = (text: string) =>
+    form.diagnoses.some(
+        (row) =>
+            row.diagnosis_text.trim().toLowerCase() ===
+            text.trim().toLowerCase(),
+    );
 
 // Iris slice 2 (docs/agents/AI-CONSULTATION-DESIGN.md): suggestions fill the doctor's own drafts only; nothing is kept.
 const irisUnavailable = 'Iris is not available right now. Nothing was changed.';
@@ -1658,25 +1706,6 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                             Diagnoses
                                         </h2>
                                     </div>
-                                    <div
-                                        class="flex flex-wrap justify-end gap-2"
-                                    >
-                                        <DiagnosisPresetPicker
-                                            :visit-number="
-                                                clinical.visit.visitNumber
-                                            "
-                                            :branch-id="clinical.branch.id"
-                                            :disabled="
-                                                !clinical.encounter
-                                                    .canChooseDiagnosisPreset ||
-                                                clinical.hold.isHeld ||
-                                                form.processing ||
-                                                recordDrifted ||
-                                                form.diagnoses.length >= 20
-                                            "
-                                            @select="choosePreset"
-                                        />
-                                    </div>
                                 </div>
                                 <InputError :message="form.errors.diagnoses" />
                                 <!-- Prototype (owner, 21 Dec 2026): each diagnosis is a blue chip-like field with Primary and remove
@@ -1789,16 +1818,77 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                             + Add code
                                         </button>
                                     </div>
-                                    <button
-                                        type="button"
-                                        class="add-diagnosis-pill inline-flex w-fit items-center gap-1 rounded-full border border-dashed border-[#8a8a93] bg-card text-[13px] hover:bg-muted disabled:opacity-50"
-                                        :disabled="form.diagnoses.length >= 20"
+                                    <!-- Diagnosis design A (owner, 21 Dec 2026): one search box, then the doctor's most-used
+                                         diagnoses and the last visit's diagnosis as one-tap chips. -->
+                                    <DiagnosisPresetPicker
                                         data-testid="add-diagnosis-tile"
-                                        @click="addDiagnosis"
+                                        :visit-number="
+                                            clinical.visit.visitNumber
+                                        "
+                                        :branch-id="clinical.branch.id"
+                                        :searchable="
+                                            clinical.encounter
+                                                .canChooseDiagnosisPreset
+                                        "
+                                        :disabled="
+                                            clinical.hold.isHeld ||
+                                            form.processing ||
+                                            recordDrifted ||
+                                            form.diagnoses.length >= 20
+                                        "
+                                        @select="choosePreset"
+                                    />
+                                    <div
+                                        v-if="
+                                            (frequentDiagnoses?.length ?? 0) >
+                                                0 || lastVisitDiagnosis
+                                        "
+                                        class="flex flex-wrap items-center gap-1.5 text-[12.5px]"
+                                        data-testid="diagnosis-quick-chips"
                                     >
-                                        <Plus class="size-3.5" />
-                                        <span>Add diagnosis</span>
-                                    </button>
+                                        <span
+                                            v-if="frequentDiagnoses?.length"
+                                            class="w-full text-muted-foreground"
+                                            >Your most used (one tap):</span
+                                        >
+                                        <button
+                                            v-for="item in frequentDiagnoses ??
+                                            []"
+                                            :key="item.text"
+                                            type="button"
+                                            class="quick-phrase rounded-full border border-border bg-card px-2.5 hover:bg-muted disabled:opacity-50"
+                                            :disabled="
+                                                hasDiagnosis(item.text) ||
+                                                form.diagnoses.length >= 20
+                                            "
+                                            @click="
+                                                choosePreset(
+                                                    item.text,
+                                                    item.code,
+                                                    item.codeSystem ?? 'ICD-10',
+                                                )
+                                            "
+                                        >
+                                            {{ item.text }}
+                                        </button>
+                                        <button
+                                            v-if="lastVisitDiagnosis"
+                                            type="button"
+                                            class="quick-phrase rounded-full border border-primary px-2.5 text-primary hover:bg-primary/10 disabled:opacity-50"
+                                            :disabled="
+                                                hasDiagnosis(
+                                                    lastVisitDiagnosis,
+                                                ) || form.diagnoses.length >= 20
+                                            "
+                                            data-testid="diagnosis-same-as-last"
+                                            @click="
+                                                choosePreset(lastVisitDiagnosis)
+                                            "
+                                        >
+                                            ↻ Same as last visit:
+                                            {{ lastVisitDiagnosis }}
+                                        </button>
+                                    </div>
                                 </div>
                             </section>
                         </fieldset>
@@ -2157,8 +2247,48 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                     id="consultation-allergies"
                     class="overflow-hidden rounded-[14px] border bg-card shadow-card"
                 >
+                    <!-- Allergies design B (owner, 21 Dec 2026): pill tabs, one part open; the allergy line also stays in the
+                         blue card, and a warning dot marks a tab that needs a look. -->
+                    <div
+                        role="tablist"
+                        aria-label="Allergies, conditions and payment"
+                        class="relative m-3 mb-0 flex rounded-full bg-muted p-1"
+                        data-testid="consultation-safety-tabs"
+                    >
+                        <SlidingPill />
+                        <button
+                            v-for="tab in safetyTabs"
+                            :key="tab.key"
+                            type="button"
+                            role="tab"
+                            :aria-selected="safetyTab === tab.key"
+                            class="relative inline-flex flex-1 items-center justify-center gap-1.5 rounded-full text-[12.5px] font-semibold text-muted-foreground transition-colors aria-selected:text-foreground"
+                            @click="safetyTab = tab.key"
+                        >
+                            {{ tab.label }}
+                            <Check
+                                v-if="tab.ok"
+                                class="size-3.5 text-success"
+                                aria-label="reviewed"
+                            />
+                            <span
+                                v-if="tab.count !== null"
+                                class="rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold text-primary-foreground tabular-nums"
+                                >{{ tab.count }}</span
+                            >
+                            <span
+                                v-if="tab.warn"
+                                class="size-2 rounded-full bg-warning"
+                                aria-label="needs a look"
+                            />
+                        </button>
+                    </div>
                     <div>
                         <AllergyProblemPanel
+                            :section="
+                                safetyTab === 'payment' ? undefined : safetyTab
+                            "
+                            v-show="safetyTab !== 'payment'"
                             :visit-number="clinical.visit.visitNumber"
                             :branch-id="clinical.branch.id"
                             :time-zone="clinical.branch.timezone"
@@ -2167,7 +2297,8 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                         />
                     </div>
                     <div
-                        class="min-w-0 space-y-2 border-t p-4"
+                        v-show="safetyTab === 'payment'"
+                        class="min-w-0 space-y-2 p-4"
                         data-testid="consultation-payment-method"
                     >
                         <div class="text-xs font-medium">Payment method</div>
@@ -2275,9 +2406,11 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                         >
                             Documents and next step
                         </h2>
+                        <!-- Documents design A (owner, 21 Dec 2026): one row per document and the treatment room, with its
+                             status (green once issued) and one clear button on the right. -->
                         <div
                             aria-label="Documents"
-                            class="flex flex-wrap items-start gap-2"
+                            class="flex flex-col"
                             data-testid="consultation-documents"
                         >
                             <article
@@ -2286,39 +2419,37 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                         'medical_certificates.view.own',
                                     )
                                 "
-                                class="inline-flex flex-wrap gap-2"
+                                class="doc-row"
                                 data-testid="document-card-mc"
                             >
-                                <button
-                                    type="button"
-                                    class="doc-pill rounded-full border border-border text-left font-semibold hover:bg-muted aria-expanded:border-primary aria-expanded:bg-primary/5"
-                                    :aria-expanded="
-                                        documentPanel === 'certificates'
-                                    "
-                                    aria-controls="consultation-document-panel"
-                                    data-testid="consultation-open-mc"
-                                    @click="toggleDocument('certificates')"
+                                <span class="doc-icon" aria-hidden="true"
+                                    >MC</span
                                 >
-                                    <span
-                                        class="block text-xs font-medium text-muted-foreground"
-                                        >{{
+                                <div class="min-w-0 flex-1">
+                                    <h3 class="text-[13px] font-semibold">
+                                        Medical certificate
+                                    </h3>
+                                    <p
+                                        v-if="
                                             clinical.visit
                                                 .currentMedicalCertificate
-                                                ? `Issued · ${clinical.visit.currentMedicalCertificate.number}`
-                                                : 'Sick leave for this visit'
-                                        }}</span
-                                    >{{
-                                        documentAction(
-                                            'certificates',
-                                            'medical_certificates.issue.own',
-                                            'Issue MC',
-                                            clinical.visit
-                                                .currentMedicalCertificate,
-                                        )
-                                    }}<span class="sr-only">
-                                        medical certificates</span
+                                        "
+                                        class="text-xs font-semibold text-success"
                                     >
-                                </button>
+                                        ✓ Issued ·
+                                        {{
+                                            clinical.visit
+                                                .currentMedicalCertificate
+                                                .number
+                                        }}
+                                    </p>
+                                    <p
+                                        v-else
+                                        class="text-xs text-muted-foreground"
+                                    >
+                                        Sick leave for this visit · not issued
+                                    </p>
+                                </div>
                                 <!-- Page review 20 (owner, 8 Dec 2026): the current copy prints in one click; the server sends it only to a viewer who may print it. -->
                                 <a
                                     v-if="
@@ -2331,7 +2462,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                         clinical.visit.currentMedicalCertificate
                                             .number
                                     "
-                                    class="inline-flex items-center gap-1.5 self-stretch rounded-full bg-primary px-3 py-1.5 text-[13px] font-semibold text-primary-foreground hover:bg-primary/90"
+                                    class="doc-button"
                                     data-testid="consultation-print-mc"
                                     ><Printer
                                         class="size-3.5"
@@ -2340,7 +2471,28 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                         >(opens in a new tab)</span
                                     ></a
                                 >
-                                <h3 class="sr-only">Medical certificates</h3>
+                                <button
+                                    type="button"
+                                    class="doc-button aria-expanded:border-primary aria-expanded:bg-primary/5"
+                                    :aria-expanded="
+                                        documentPanel === 'certificates'
+                                    "
+                                    aria-controls="consultation-document-panel"
+                                    data-testid="consultation-open-mc"
+                                    @click="toggleDocument('certificates')"
+                                >
+                                    {{
+                                        documentAction(
+                                            'certificates',
+                                            'medical_certificates.issue.own',
+                                            'Issue',
+                                            clinical.visit
+                                                .currentMedicalCertificate,
+                                        )
+                                    }}<span class="sr-only">
+                                        Medical certificates</span
+                                    >
+                                </button>
                             </article>
                             <article
                                 v-if="
@@ -2348,37 +2500,34 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                         'referrals.view.own',
                                     )
                                 "
-                                class="inline-flex flex-wrap gap-2"
+                                class="doc-row"
                                 data-testid="document-card-referral"
                             >
-                                <button
-                                    type="button"
-                                    class="doc-pill rounded-full border border-border text-left font-semibold hover:bg-muted aria-expanded:border-primary aria-expanded:bg-primary/5"
-                                    :aria-expanded="
-                                        documentPanel === 'referrals'
-                                    "
-                                    aria-controls="consultation-document-panel"
-                                    data-testid="consultation-open-referral"
-                                    @click="toggleDocument('referrals')"
+                                <span class="doc-icon" aria-hidden="true"
+                                    >RF</span
                                 >
-                                    <span
-                                        class="block text-xs font-medium text-muted-foreground"
-                                        >{{
-                                            clinical.visit.currentReferral
-                                                ? `Issued · ${clinical.visit.currentReferral.number}`
-                                                : 'To a specialist or hospital'
-                                        }}</span
-                                    >{{
-                                        documentAction(
-                                            'referrals',
-                                            'referrals.issue.own',
-                                            'Write referral',
-                                            clinical.visit.currentReferral,
-                                        )
-                                    }}<span class="sr-only">
-                                        referral letters</span
+                                <div class="min-w-0 flex-1">
+                                    <h3 class="text-[13px] font-semibold">
+                                        Referral letter
+                                    </h3>
+                                    <p
+                                        v-if="clinical.visit.currentReferral"
+                                        class="text-xs font-semibold text-success"
                                     >
-                                </button>
+                                        ✓ Issued ·
+                                        {{
+                                            clinical.visit.currentReferral
+                                                .number
+                                        }}
+                                    </p>
+                                    <p
+                                        v-else
+                                        class="text-xs text-muted-foreground"
+                                    >
+                                        To a specialist or hospital · not
+                                        written
+                                    </p>
+                                </div>
                                 <!-- Page review 20 (owner, 8 Dec 2026): the current copy prints in one click; the server sends it only to a viewer who may print it. -->
                                 <a
                                     v-if="clinical.visit.currentReferral"
@@ -2388,7 +2537,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                     :title="
                                         clinical.visit.currentReferral.number
                                     "
-                                    class="inline-flex items-center gap-1.5 self-stretch rounded-full bg-primary px-3 py-1.5 text-[13px] font-semibold text-primary-foreground hover:bg-primary/90"
+                                    class="doc-button"
                                     data-testid="consultation-print-referral"
                                     ><Printer
                                         class="size-3.5"
@@ -2397,7 +2546,27 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                         >(opens in a new tab)</span
                                     ></a
                                 >
-                                <h3 class="sr-only">Referral letters</h3>
+                                <button
+                                    type="button"
+                                    class="doc-button aria-expanded:border-primary aria-expanded:bg-primary/5"
+                                    :aria-expanded="
+                                        documentPanel === 'referrals'
+                                    "
+                                    aria-controls="consultation-document-panel"
+                                    data-testid="consultation-open-referral"
+                                    @click="toggleDocument('referrals')"
+                                >
+                                    {{
+                                        documentAction(
+                                            'referrals',
+                                            'referrals.issue.own',
+                                            'Write',
+                                            clinical.visit.currentReferral,
+                                        )
+                                    }}<span class="sr-only">
+                                        Referral letters</span
+                                    >
+                                </button>
                             </article>
                             <article
                                 v-if="
@@ -2405,35 +2574,33 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                         'attendance_documents.view.own',
                                     )
                                 "
-                                class="inline-flex flex-wrap gap-2"
+                                class="doc-row"
                                 data-testid="document-card-attendance"
                             >
-                                <button
-                                    type="button"
-                                    class="doc-pill rounded-full border border-border text-left font-semibold hover:bg-muted aria-expanded:border-primary aria-expanded:bg-primary/5"
-                                    :aria-expanded="
-                                        documentPanel === 'attendance'
-                                    "
-                                    aria-controls="consultation-document-panel"
-                                    data-testid="consultation-open-attendance"
-                                    @click="toggleDocument('attendance')"
+                                <span class="doc-icon" aria-hidden="true"
+                                    >TS</span
                                 >
-                                    <span
-                                        class="block text-xs font-medium text-muted-foreground"
-                                        >{{
+                                <div class="min-w-0 flex-1">
+                                    <h3 class="text-[13px] font-semibold">
+                                        Time slip
+                                    </h3>
+                                    <p
+                                        v-if="clinical.visit.currentAttendance"
+                                        class="text-xs font-semibold text-success"
+                                    >
+                                        ✓ Issued ·
+                                        {{
                                             clinical.visit.currentAttendance
-                                                ? `Issued · ${clinical.visit.currentAttendance.number}`
-                                                : 'For work or school'
-                                        }}</span
-                                    >{{
-                                        documentAction(
-                                            'attendance',
-                                            'attendance_documents.issue.own',
-                                            'Write letter (Time slip)',
-                                            clinical.visit.currentAttendance,
-                                        )
-                                    }}<span class="sr-only"> time slip</span>
-                                </button>
+                                                .number
+                                        }}
+                                    </p>
+                                    <p
+                                        v-else
+                                        class="text-xs text-muted-foreground"
+                                    >
+                                        For work or school · not written
+                                    </p>
+                                </div>
                                 <!-- Page review 20 (owner, 8 Dec 2026): the current copy prints in one click; the server sends it only to a viewer who may print it. -->
                                 <a
                                     v-if="clinical.visit.currentAttendance"
@@ -2443,7 +2610,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                     :title="
                                         clinical.visit.currentAttendance.number
                                     "
-                                    class="inline-flex items-center gap-1.5 self-stretch rounded-full bg-primary px-3 py-1.5 text-[13px] font-semibold text-primary-foreground hover:bg-primary/90"
+                                    class="doc-button"
                                     data-testid="consultation-print-attendance"
                                     ><Printer
                                         class="size-3.5"
@@ -2452,19 +2619,55 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                         >(opens in a new tab)</span
                                     ></a
                                 >
-                                <h3 class="sr-only">Time slip</h3>
+                                <button
+                                    type="button"
+                                    class="doc-button aria-expanded:border-primary aria-expanded:bg-primary/5"
+                                    :aria-expanded="
+                                        documentPanel === 'attendance'
+                                    "
+                                    aria-controls="consultation-document-panel"
+                                    data-testid="consultation-open-attendance"
+                                    @click="toggleDocument('attendance')"
+                                >
+                                    {{
+                                        documentAction(
+                                            'attendance',
+                                            'attendance_documents.issue.own',
+                                            'Write',
+                                            clinical.visit.currentAttendance,
+                                        )
+                                    }}<span class="sr-only"> time slip</span>
+                                </button>
                             </article>
-                            <button
+                            <article
                                 v-if="showTreatmentRoom"
-                                type="button"
-                                class="doc-pill rounded-full border border-border text-left font-semibold hover:bg-muted aria-expanded:border-primary aria-expanded:bg-primary/5"
-                                :aria-expanded="treatmentOpen"
-                                aria-controls="consultation-treatment-room"
-                                data-testid="consultation-open-treatment-room"
-                                @click="treatmentOpen = !treatmentOpen"
+                                class="doc-row"
+                                data-testid="document-card-treatment-room"
                             >
-                                Send to treatment room
-                            </button>
+                                <span class="doc-icon" aria-hidden="true"
+                                    >TR</span
+                                >
+                                <div class="min-w-0 flex-1">
+                                    <h3 class="text-[13px] font-semibold">
+                                        Treatment room
+                                    </h3>
+                                    <p class="text-xs text-muted-foreground">
+                                        Nebuliser, dressing, injection
+                                    </p>
+                                </div>
+                                <button
+                                    type="button"
+                                    class="doc-button aria-expanded:border-primary aria-expanded:bg-primary/5"
+                                    :aria-expanded="treatmentOpen"
+                                    aria-controls="consultation-treatment-room"
+                                    data-testid="consultation-open-treatment-room"
+                                    @click="treatmentOpen = !treatmentOpen"
+                                >
+                                    Send<span class="sr-only">
+                                        to treatment room</span
+                                    >
+                                </button>
+                            </article>
                         </div>
                         <div
                             v-if="documentPanel"
@@ -2527,8 +2730,13 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                             class="space-y-3 rounded-2xl bg-card-quiet p-4"
                             data-testid="consultation-treatment-room"
                         >
+                            <!-- Owner, 21 Dec 2026: with one treatment room there is nothing to choose; the call goes there. -->
                             <p class="text-[12.5px] text-muted-foreground">
-                                Choose a room; the TV calls the patient there.
+                                {{
+                                    (treatmentRooms?.length ?? 0) === 1
+                                        ? `The TV calls the patient to ${treatmentRooms![0].name}.`
+                                        : 'Choose a room; the TV calls the patient there.'
+                                }}
                                 You can also record their treatment step. The
                                 consultation stays with you.
                             </p>
@@ -2540,73 +2748,83 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                 class="flex flex-col gap-1"
                             >
                                 <div class="flex flex-col items-start gap-3">
-                                    <!-- Page review 20 (owner, 8 Dec 2026, tab layout C): up to four rooms are cards to pick from;
-                                             a longer list keeps the dropdown. -->
-                                    <div
-                                        v-if="
-                                            (treatmentRooms?.length ?? 0) <= 4
-                                        "
-                                        role="radiogroup"
-                                        aria-label="Treatment room"
-                                        :aria-describedby="
-                                            treatmentError
-                                                ? 'recall-error'
-                                                : undefined
-                                        "
-                                        class="grid w-full grid-cols-2 gap-2"
-                                        data-testid="treatment-room-cards"
+                                    <template
+                                        v-if="(treatmentRooms?.length ?? 0) > 1"
                                     >
-                                        <button
-                                            v-for="room in treatmentRooms ?? []"
-                                            :key="room.id"
-                                            type="button"
-                                            role="radio"
-                                            :aria-checked="
-                                                treatmentRoomId === room.id
+                                        <!-- Page review 20 (owner, 8 Dec 2026, tab layout C): up to four rooms are cards to pick from;
+                                             a longer list keeps the dropdown. -->
+                                        <div
+                                            v-if="
+                                                (treatmentRooms?.length ?? 0) <=
+                                                4
                                             "
-                                            class="flex min-h-14 items-center gap-2 rounded-2xl px-4 py-3 text-left text-sm font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none"
-                                            :class="
-                                                treatmentRoomId === room.id
-                                                    ? 'bg-primary/10 text-primary ring-2 ring-primary'
-                                                    : treatmentError
-                                                      ? 'bg-destructive/10 hover:bg-destructive/15'
-                                                      : 'bg-card-quiet hover:bg-muted'
+                                            role="radiogroup"
+                                            aria-label="Treatment room"
+                                            :aria-describedby="
+                                                treatmentError
+                                                    ? 'recall-error'
+                                                    : undefined
                                             "
-                                            @click="treatmentRoomId = room.id"
+                                            class="grid w-full grid-cols-2 gap-2"
+                                            data-testid="treatment-room-cards"
                                         >
-                                            <Check
-                                                v-if="
+                                            <button
+                                                v-for="room in treatmentRooms ??
+                                                []"
+                                                :key="room.id"
+                                                type="button"
+                                                role="radio"
+                                                :aria-checked="
                                                     treatmentRoomId === room.id
                                                 "
-                                                class="size-4 shrink-0"
-                                                aria-hidden="true"
-                                            />
-                                            <span class="min-w-0 truncate">{{
-                                                room.name
-                                            }}</span>
-                                        </button>
-                                    </div>
-                                    <OperationalSelect
-                                        v-else
-                                        v-model="treatmentRoomId"
-                                        label="Treatment room"
-                                        placeholder="Treatment room"
-                                        trigger-class="h-8 w-40"
-                                        :describedby="
-                                            treatmentError
-                                                ? 'recall-error'
-                                                : undefined
-                                        "
-                                        :invalid="treatmentError"
-                                        :options="
-                                            (treatmentRooms ?? []).map(
-                                                (room) => ({
-                                                    value: room.id,
-                                                    label: room.name,
-                                                }),
-                                            )
-                                        "
-                                    />
+                                                class="flex min-h-14 items-center gap-2 rounded-2xl px-4 py-3 text-left text-sm font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none"
+                                                :class="
+                                                    treatmentRoomId === room.id
+                                                        ? 'bg-primary/10 text-primary ring-2 ring-primary'
+                                                        : treatmentError
+                                                          ? 'bg-destructive/10 hover:bg-destructive/15'
+                                                          : 'bg-card-quiet hover:bg-muted'
+                                                "
+                                                @click="
+                                                    treatmentRoomId = room.id
+                                                "
+                                            >
+                                                <Check
+                                                    v-if="
+                                                        treatmentRoomId ===
+                                                        room.id
+                                                    "
+                                                    class="size-4 shrink-0"
+                                                    aria-hidden="true"
+                                                />
+                                                <span
+                                                    class="min-w-0 truncate"
+                                                    >{{ room.name }}</span
+                                                >
+                                            </button>
+                                        </div>
+                                        <OperationalSelect
+                                            v-else
+                                            v-model="treatmentRoomId"
+                                            label="Treatment room"
+                                            placeholder="Treatment room"
+                                            trigger-class="h-8 w-40"
+                                            :describedby="
+                                                treatmentError
+                                                    ? 'recall-error'
+                                                    : undefined
+                                            "
+                                            :invalid="treatmentError"
+                                            :options="
+                                                (treatmentRooms ?? []).map(
+                                                    (room) => ({
+                                                        value: room.id,
+                                                        label: room.name,
+                                                    }),
+                                                )
+                                            "
+                                        />
+                                    </template>
                                     <!-- prettier-ignore -->
                                     <Button
                                     type="button"
@@ -2755,19 +2973,45 @@ const changeHoldState = (action: 'hold' | 'resume') => {
     height: auto;
     padding: 3px 9px;
 }
-.consultation-workspace button.add-diagnosis-pill {
-    height: 30px;
-    padding-inline: 10px;
+.doc-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    border-top: 1px solid var(--color-border);
+    padding: 0.625rem 0;
+}
+.doc-icon {
+    display: inline-flex;
+    width: 2rem;
+    height: 2rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: color-mix(in oklab, var(--color-primary) 10%, transparent);
+    color: var(--color-primary);
+    font-size: 12px;
+    font-weight: 700;
+}
+.doc-button,
+.consultation-workspace button.doc-button {
+    display: inline-flex;
+    height: 2rem;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.375rem;
+    border-radius: 8px;
+    border: 1px solid var(--color-border);
+    background: var(--color-card);
+    padding: 0 0.75rem;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+.doc-button:hover {
+    background: var(--color-muted);
 }
 .consultation-workspace button.code-link {
     height: auto;
-}
-.consultation-workspace button.doc-pill {
-    height: auto;
-    min-height: 34px;
-    padding: 6px 12px;
-    font-size: 13px;
-    line-height: 1.3;
 }
 .consultation-workspace :deep(button:not(:focus-visible)) {
     box-shadow: none;

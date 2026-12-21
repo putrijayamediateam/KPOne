@@ -1,41 +1,45 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue';
-import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+// Diagnosis design A (owner, 21 Dec 2026): one search box. Typing finds the clinic's preset list by name or ICD-10
+// code; a pick (or "Use … as typed") adds an editable diagnosis row. Read-only lookup; nothing is saved here.
+import { Search } from '@lucide/vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { JsonRequestError, requestJson } from '@/lib/json-client';
 
-type Preset = { id: number; name: string };
+type Preset = { id: number; name: string; code: string | null };
+
 const props = defineProps<{
     visitNumber: string;
     branchId: number;
     disabled: boolean;
+    // Presets are searched only while the doctor may choose one; typed text still works.
+    searchable: boolean;
 }>();
-const emit = defineEmits<{ select: [name: string] }>();
-const open = ref(false);
+const emit = defineEmits<{ select: [name: string, code: string | null] }>();
+
 const query = ref('');
+const focused = ref(false);
 const results = ref<Preset[]>([]);
 const loading = ref(false);
 const error = ref('');
+const active = ref(0);
 let controller: AbortController | null = null;
 let generation = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
+
 const cancel = () => {
     generation++;
     controller?.abort();
     clearTimeout(timer);
     loading.value = false;
-    results.value = [];
 };
+
 const load = async () => {
     cancel();
+    const term = query.value.trim();
 
-    if (!open.value || props.disabled) {
+    if (!term || !props.searchable || props.disabled) {
+        results.value = [];
+
         return;
     }
 
@@ -47,136 +51,175 @@ const load = async () => {
     try {
         const params = new URLSearchParams({
             expected_branch_id: String(props.branchId),
-            q: query.value,
+            q: term,
         });
         const response = await requestJson<{ data: Preset[] }>(
             `/visits/${encodeURIComponent(props.visitNumber)}/encounter/diagnosis-presets?${params}`,
             { signal: controller.signal },
         );
 
-        if (current === generation && open.value && !props.disabled) {
-            results.value = response.data;
+        if (current === generation) {
+            results.value = response.data.slice(0, 8);
         }
     } catch (failure) {
         if (current !== generation) {
             return;
         }
 
+        results.value = [];
         error.value =
             failure instanceof JsonRequestError &&
             [403, 404, 422].includes(failure.status)
-                ? 'This consultation is no longer available for preset selection. Refresh the consultation before continuing.'
-                : 'Preset diagnoses could not be loaded. Try again.';
+                ? 'The clinic list is not available for this consultation. You can still use the text as typed.'
+                : 'The clinic list could not be loaded. You can still use the text as typed.';
     } finally {
         if (current === generation) {
             loading.value = false;
         }
     }
 };
-watch(open, (value) => {
-    cancel();
-    error.value = '';
 
-    if (value) {
-        query.value = '';
-        void load();
-    }
-});
 watch(query, () => {
     cancel();
-
-    if (open.value) {
-        timer = setTimeout(() => {
-            void load();
-        }, 400);
-    }
+    active.value = 0;
+    timer = setTimeout(() => void load(), 250);
 });
 watch(
     () => [props.visitNumber, props.branchId, props.disabled],
     () => {
-        open.value = false;
         cancel();
+        query.value = '';
+        results.value = [];
     },
 );
 onBeforeUnmount(cancel);
-const choose = (preset: Preset) => {
-    if (props.disabled || loading.value) {
+
+const typed = computed(() => query.value.trim());
+const open = computed(() => focused.value && typed.value !== '');
+// The options in order: the clinic list, then the typed text.
+const optionCount = computed(() => results.value.length + 1);
+
+const pick = (name: string, code: string | null) => {
+    if (props.disabled || !name.trim()) {
         return;
     }
 
-    emit('select', preset.name);
-    open.value = false;
+    emit('select', name.trim(), code);
+    cancel();
+    query.value = '';
+    results.value = [];
+};
+const choose = (index: number) => {
+    const preset = results.value[index];
+
+    if (preset) {
+        pick(preset.name, preset.code);
+    } else {
+        pick(typed.value, null);
+    }
+};
+const move = (step: number) => {
+    active.value =
+        (active.value + step + optionCount.value) % optionCount.value;
+};
+const onBlur = () => {
+    // Let a click on an option land before the list closes.
+    setTimeout(() => (focused.value = false), 150);
 };
 </script>
+
 <template>
-    <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        :disabled="disabled"
-        @click="open = true"
-        >Choose preset</Button
-    >
-    <Dialog v-model:open="open"
-        ><DialogContent class="sm:max-w-lg"
-            ><DialogHeader
-                ><DialogTitle>Choose preset diagnosis</DialogTitle
-                ><DialogDescription
-                    >Adds an editable diagnosis row. Use Save clinical record to
-                    save it.</DialogDescription
-                ></DialogHeader
+    <div class="relative" data-testid="diagnosis-search">
+        <label class="sr-only" for="diagnosis-search-input"
+            >Search or type a diagnosis</label
+        >
+        <div
+            class="flex h-10 items-center gap-2 rounded-[10px] border border-input bg-card px-3 focus-within:border-primary focus-within:ring-3 focus-within:ring-ring/40"
+            :class="disabled ? 'opacity-50' : ''"
+        >
+            <Search class="size-4 shrink-0 text-muted-foreground" />
+            <input
+                id="diagnosis-search-input"
+                v-model="query"
+                type="text"
+                role="combobox"
+                autocomplete="off"
+                maxlength="500"
+                placeholder="Search or type a diagnosis"
+                class="h-full min-w-0 flex-1 bg-transparent text-[13px] outline-none"
+                :disabled="disabled"
+                :aria-expanded="open"
+                aria-controls="diagnosis-search-list"
+                :aria-activedescendant="
+                    open ? `diagnosis-option-${active}` : undefined
+                "
+                @focus="focused = true"
+                @blur="onBlur"
+                @keydown.down.prevent="move(1)"
+                @keydown.up.prevent="move(-1)"
+                @keydown.enter.prevent="choose(active)"
+                @keydown.esc="query = ''"
+            />
+        </div>
+        <ul
+            v-if="open"
+            id="diagnosis-search-list"
+            role="listbox"
+            aria-label="Diagnosis suggestions"
+            class="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-[10px] border border-border bg-popover text-[13px] shadow-lg"
+        >
+            <li
+                v-if="searchable"
+                class="px-3 pt-2 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                role="presentation"
             >
-            <form class="flex gap-2" @submit.prevent="load">
-                <label class="sr-only" for="diagnosis-preset-search"
-                    >Search preset diagnoses</label
-                ><input
-                    id="diagnosis-preset-search"
-                    v-model="query"
-                    type="search"
-                    maxlength="200"
-                    placeholder="Search preset diagnoses"
-                    class="h-10 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm"
-                /><Button type="submit" variant="outline">Search</Button>
-            </form>
-            <p
-                v-if="loading"
-                role="status"
-                class="text-sm text-muted-foreground"
+                {{ loading ? 'Searching the clinic list…' : 'Clinic list' }}
+            </li>
+            <li
+                v-for="(preset, index) in results"
+                :id="`diagnosis-option-${index}`"
+                :key="preset.id"
+                role="option"
+                :aria-selected="active === index"
+                class="flex cursor-pointer items-center justify-between gap-3 px-3 py-2"
+                :class="active === index ? 'bg-primary/10' : 'hover:bg-muted'"
+                data-testid="diagnosis-option"
+                @mousedown.prevent="choose(index)"
+                @mouseenter="active = index"
             >
-                Loading presets…
-            </p>
-            <div
-                v-else-if="error"
-                role="alert"
-                class="grid gap-2 text-sm text-destructive"
-            >
-                <p>{{ error }}</p>
-                <Button
-                    type="button"
-                    variant="outline"
-                    class="w-fit"
-                    @click="load"
-                    >Try again</Button
+                <span class="min-w-0 truncate">{{ preset.name }}</span>
+                <span
+                    v-if="preset.code"
+                    class="shrink-0 text-muted-foreground"
+                    >{{ preset.code }}</span
                 >
-            </div>
-            <ul v-else-if="results.length" class="max-h-[50vh] overflow-y-auto">
-                <li v-for="preset in results" :key="preset.id">
-                    <button
-                        type="button"
-                        class="w-full rounded-md px-3 py-3 text-left text-sm [overflow-wrap:anywhere] break-words hover:bg-muted focus-visible:outline-ring"
-                        @click="choose(preset)"
-                    >
-                        {{ preset.name }}
-                    </button>
-                </li>
-            </ul>
-            <p v-else class="text-sm text-muted-foreground">
-                No active presets found. You can still use Add diagnosis and
-                enter free text.
-            </p>
-            <p class="text-xs text-muted-foreground">
-                Showing up to 50 active presets. Search to narrow the list.
-            </p>
-        </DialogContent></Dialog
-    >
+            </li>
+            <li
+                v-if="searchable && !loading && !results.length && !error"
+                class="px-3 py-2 text-muted-foreground"
+                role="presentation"
+            >
+                No match in the clinic list.
+            </li>
+            <li v-if="error" class="px-3 py-2 text-destructive" role="alert">
+                {{ error }}
+            </li>
+            <li
+                :id="`diagnosis-option-${results.length}`"
+                role="option"
+                :aria-selected="active === results.length"
+                class="cursor-pointer border-t border-border/60 px-3 py-2 font-medium text-primary"
+                :class="
+                    active === results.length
+                        ? 'bg-primary/10'
+                        : 'hover:bg-muted'
+                "
+                data-testid="diagnosis-use-typed"
+                @mousedown.prevent="choose(results.length)"
+                @mouseenter="active = results.length"
+            >
+                + Use "{{ typed }}" as typed
+            </li>
+        </ul>
+    </div>
 </template>

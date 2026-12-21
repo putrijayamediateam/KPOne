@@ -8,6 +8,7 @@ use App\Domain\Clinical\Documents\ReferralService;
 use App\Domain\Clinical\Services\ClinicalEncounterDirectoryService;
 use App\Domain\Clinical\Services\ClinicalEncounterService;
 use App\Domain\Clinical\Services\EncounterDiagnosisPresetDirectoryService;
+use App\Domain\Clinical\Services\FrequentDiagnoses;
 use App\Domain\Queue\Display\RoomCallService;
 use App\Domain\Queue\Models\BranchRoom;
 use App\Domain\Queue\Treatment\TreatmentStepProjection;
@@ -60,6 +61,8 @@ class ClinicalEncounterController extends Controller
             // Clinic operation (owner, 21 Dec 2026): the doctor's "come back in…" for this visit.
             'followUp' => app(FollowUpService::class)->forEncounter($visit),
             'treatmentRooms' => $calls->rooms($visit->branch, BranchRoom::KIND_TREATMENT),
+            // Clinic operation (owner, 21 Dec 2026, Diagnosis design A): one-tap chips of the doctor's own most-used diagnoses.
+            'frequentDiagnoses' => app(FrequentDiagnoses::class)->forDoctor($request->user()),
             'treatmentProgress' => $entry ? ($treatmentProjection->rows($request->user(), [$entry])[$entry->id] ?? null) : null,
             // BIL-37: the doctor's read-only bill of this visit, once a non-draft invoice exists.
             'billViewUrl' => $request->user()->can(BillingReviewService::PERMISSION) && $billReview->canOpen($request->user(), $visit) && $billReview->hasBill($visit)

@@ -49,17 +49,17 @@ test('Preset selection appends editable text without changing existing rows or c
 });
 
 test('Picker preserves free text, uses only read lookup, cancels stale results and submits no clinical write', () => {
-    assert.match(show, /@click="addDiagnosis"/);
+    assert.match(picker, /Use "\{\{ typed \}\}" as typed/);
     assert.match(show, /@select="choosePreset"/);
     assert.match(show, /v-model="\s*diagnosis\.diagnosis_text\s*"/);
     assert.match(show, /form.diagnoses.length >= 20/);
-    assert.match(picker, /Choose preset/);
+    assert.match(picker, /Search or type a diagnosis/);
     assert.match(picker, /expected_branch_id/);
     assert.match(picker, /generation/);
     assert.match(picker, /controller\?\.abort\(\)/);
     assert.match(picker, /onBeforeUnmount\(cancel\)/);
-    assert.match(picker, /emit\('select', preset.name\)/);
-    assert.match(picker, /No active presets found/);
+    assert.match(picker, /pick\(preset\.name, preset\.code\)/);
+    assert.match(picker, /No match in the clinic list/);
     assert.doesNotMatch(
         picker,
         /router\.(post|patch)|localStorage|sessionStorage|catalogue.settings.manage/,

@@ -8,8 +8,14 @@ export type DiagnosisDraft = {
 export const appendPresetDiagnosis = (
     rows: DiagnosisDraft[],
     name: string,
+    code: string | null = null,
+    codeSystem = 'ICD-10',
 ): DiagnosisDraft[] => {
-    if (rows.length >= 20) {
+    // Diagnosis design A (owner, 21 Dec 2026): a one-tap chip never adds the same diagnosis twice.
+    const same = (row: DiagnosisDraft) =>
+        row.diagnosis_text.trim().toLowerCase() === name.trim().toLowerCase();
+
+    if (rows.length >= 20 || rows.some(same)) {
         return rows;
     }
 
@@ -17,8 +23,8 @@ export const appendPresetDiagnosis = (
         ...rows,
         {
             diagnosis_text: name,
-            diagnosis_code: '',
-            code_system: '',
+            diagnosis_code: code ?? '',
+            code_system: code ? codeSystem : '',
             is_primary: rows.length === 0,
         },
     ];
