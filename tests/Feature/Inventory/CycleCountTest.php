@@ -175,6 +175,27 @@ final class CycleCountTest extends VisitTestCase
         $this->actingAs($this->actorAt('finance_officer'))->post(route('inventory.governed-counts.cycle'), [...$input, 'retry_key' => (string) Str::uuid()])->assertForbidden();
     }
 
+    public function test_start_stock_take_counts_every_item_and_the_finished_take_shows_in_past_stock_takes(): void
+    {
+        $f = (new GovernedStockFixture($this->branch))->build('10.000');
+        $counter = $this->actorAt('ca_supervisor');
+        $card = collect($this->page($counter)['takes']['schedule'])->firstWhere('branchId', $this->branch->id);
+        $this->assertSame(['Weekly, Monday', null, true], [$card['frequency'], $card['last'], $card['active']]);
+        $this->assertContains($card['state'], ['overdue', 'today']);
+        $this->assertSame([], $this->page($counter)['takes']['past']);
+
+        $this->actingAs($counter)->post(route('inventory.governed-counts.cycle'), ['expected_branch_id' => $this->branch->id, 'retry_key' => (string) Str::uuid(), 'class' => 'all'])
+            ->assertInertiaFlash('toast', ['type' => 'success', 'message' => '1 batch is ready to count.']);
+        $id = (int) DB::table('inventory_governed_cases')->where('inventory_sku_id', $f['sku']->id)->where('kind', 'count')->value('id');
+        app(GovernedStockService::class)->act($counter, $id, 'counted', $this->command(1, '10.000'));
+
+        $takes = $this->page($counter)['takes'];
+        $this->assertSame([1, 0, '0.000'], [$takes['past'][0]['items'], $takes['past'][0]['diffs'], $takes['past'][0]['net']]);
+        $this->assertNotSame('', $takes['past'][0]['by']);
+        $card = collect($takes['schedule'])->firstWhere('branchId', $this->branch->id);
+        $this->assertSame(['upcoming', $takes['past'][0]['date']], [$card['state'], $card['last']]);
+    }
+
     private function countToZero(User $counter, int $balanceId): void
     {
         $service = app(GovernedStockService::class);

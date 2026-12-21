@@ -18,14 +18,14 @@ use Inertia\Response;
 
 final class GovernedStockController extends Controller
 {
-    public function counts(Request $request, GovernedStockService $service, CycleCountService $cycle, BranchAccessService $branches): Response
+    public function counts(Request $request, GovernedStockService $service, CycleCountService $cycle, BranchAccessService $branches, StockControlSummaryService $summary): Response
     {
         $stock = $service->page($request->user(), 'count', $request->query());
         $branch = $branches->activeBranch($request->user());
         abort_unless($branch !== null, 403);
 
         // STK-23: counts due by ABC class, after page() has checked the viewer and the branch.
-        return Inertia::render('Inventory/GovernedStock', ['stock' => [...$stock, 'cycle' => $cycle->due($request->user(), $branch, max(1, $request->integer('cycle_page', 1)))], 'canDownload' => InventoryReportExportService::mayDownload($request->user(), 'count-results')]);
+        return Inertia::render('Inventory/GovernedStock', ['stock' => [...$stock, 'cycle' => $cycle->due($request->user(), $branch, max(1, $request->integer('cycle_page', 1))), 'takes' => $summary->stockTakes($request->user())], 'canDownload' => InventoryReportExportService::mayDownload($request->user(), 'count-results')]);
     }
 
     /** STK-23: open STK-5 count cases for every batch of a SKU at a location. */

@@ -222,14 +222,15 @@ final class CycleCountService
      */
     public function startClass(User $actor, array $input): int
     {
-        $data = Validator::make($input, ['expected_branch_id' => ['required', 'integer'], 'retry_key' => ['required', 'uuid'], 'class' => ['required', 'in:A,B,C']])->validate();
+        $data = Validator::make($input, ['expected_branch_id' => ['required', 'integer'], 'retry_key' => ['required', 'uuid'], 'class' => ['required', 'in:A,B,C,all']])->validate();
         $branch = app(InventoryAuthorityService::class)->activeBranch($actor, $data);
         $opened = 0;
         $page = 1;
         do {
             $due = $this->due($actor, $branch, $page);
             foreach ($due['rows'] as $row) {
-                if ($row['class'] !== $data['class'] || $row['open']) {
+                // 'all' is the full stock take: every stocked item at the branch, whatever its class.
+                if (($data['class'] !== 'all' && $row['class'] !== $data['class']) || $row['open']) {
                     continue;
                 }
                 $opened += $this->start($actor, ['expected_branch_id' => $branch->id, 'sku_public_id' => $row['skuPublicId'], 'location_public_id' => $row['locationPublicId'],
