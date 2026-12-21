@@ -139,7 +139,7 @@ final class CycleCountService
         return array_replace($this->movementClasses($actor, $branch), array_map(fn (): string => 'A', $this->controlledSkus($actor)));
     }
 
-    /** @return array<int, true> controlled SKU id => true */
+    /** @return array<int, bool> controlled SKU id => true */
     private function controlledSkus(User $actor): array
     {
         return DB::table('medicine_catalogue_inventory_skus as map')->join('medicine_catalogue_items as m', 'm.id', '=', 'map.medicine_catalogue_item_id')

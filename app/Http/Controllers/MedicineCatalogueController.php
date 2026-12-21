@@ -151,7 +151,7 @@ class MedicineCatalogueController extends Controller
         // average cost at this branch, only for those who may see cost.
         $average = [];
         if ($skus->isNotEmpty() && $actor->can(SupplierTermsService::COST_PERMISSION)) {
-            foreach (app(WeightedAverageCostService::class)->replay($organisationId, null, $skus->pluck('id')->map(fn (mixed $id): int => (int) $id)->all())['positions'] as $position) {
+            foreach (app(WeightedAverageCostService::class)->replay($organisationId, null, array_values($skus->pluck('id')->map(fn (mixed $id): int => (int) $id)->all()))['positions'] as $position) {
                 if ((int) $position['branch_key'] === (int) $branch->id) {
                     $average[(int) $position['sku_id']] = WeightedAverageCostService::average($position);
                 }
