@@ -24,7 +24,6 @@ import {
 import IrisConsultationSuggestions from '@/components/agents/IrisConsultationSuggestions.vue';
 import IrisSparkle from '@/components/agents/IrisSparkle.vue';
 import BackLink from '@/components/BackLink.vue';
-import BoardDialogFrame from '@/components/board/BoardDialogFrame.vue';
 import DiagnosisPresetPicker from '@/components/clinical/DiagnosisPresetPicker.vue';
 import FamilyWaitingCard from '@/components/clinical/FamilyWaitingCard.vue';
 import UnsavedClinicalWorkContinueDialog from '@/components/clinical/UnsavedClinicalWorkContinueDialog.vue';
@@ -66,7 +65,6 @@ import DispensaryCheckPanel from '@/pages/Clinical/Partials/DispensaryCheckPanel
 import PackageSuggestionsStrip from '@/pages/Clinical/Partials/PackageSuggestionsStrip.vue';
 import TreatmentPlanPanel from '@/pages/Clinical/Partials/TreatmentPlanPanel.vue';
 import type MedicalCertificatesPage from '@/pages/MedicalCertificates/Index.vue';
-import type QueueBoardPage from '@/pages/Queue/Index.vue';
 import type ReferralsPage from '@/pages/Referrals/Index.vue';
 import type {
     ClinicalEncounterPage,
@@ -85,8 +83,6 @@ defineOptions({
 
 const props = defineProps<{
     clinical: ClinicalEncounterPage;
-    /** The Consultation queue behind the pop-up (deferred). */
-    queueBoard?: InstanceType<typeof QueueBoardPage>['$props'] | null;
     treatmentRooms?: Array<{ id: number; name: string }>;
     // Q-2: the Serving consultation's treatment step (board only; never the TV).
     treatmentProgress?: TreatmentProgress | null;
@@ -1117,11 +1113,6 @@ const changeHoldState = (action: 'hold' | 'resume') => {
 
 <template>
     <Head title="Consultation" />
-    <BoardDialogFrame
-        :queue-board="queueBoard"
-        close-href="/queue"
-        width="1280px"
-    />
     <main
         class="consultation-workspace flex w-full flex-1 flex-col gap-3 bg-neutral-100 px-3 py-3 md:px-5 dark:bg-background"
     >

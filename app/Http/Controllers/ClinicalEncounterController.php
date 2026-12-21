@@ -10,7 +10,6 @@ use App\Domain\Clinical\Services\ClinicalEncounterService;
 use App\Domain\Clinical\Services\EncounterDiagnosisPresetDirectoryService;
 use App\Domain\Queue\Display\RoomCallService;
 use App\Domain\Queue\Models\BranchRoom;
-use App\Domain\Queue\Services\QueueDirectoryService;
 use App\Domain\Queue\Treatment\TreatmentStepProjection;
 use App\Domain\Queue\Treatment\TreatmentStepService;
 use App\Domain\Visit\Billing\Review\BillingReviewService;
@@ -57,8 +56,6 @@ class ClinicalEncounterController extends Controller
 
         return Inertia::render('Clinical/Show', [
             'clinical' => $clinical,
-            // Clinic operation build (owner, 20 Dec 2026): the consultation opens as a pop-up over the Consultation queue.
-            'queueBoard' => Inertia::defer(fn () => app(QueueDirectoryService::class)->backdropBoard($request->user())),
             'treatmentRooms' => $calls->rooms($visit->branch, BranchRoom::KIND_TREATMENT),
             'treatmentProgress' => $entry ? ($treatmentProjection->rows($request->user(), [$entry])[$entry->id] ?? null) : null,
             // BIL-37: the doctor's read-only bill of this visit, once a non-draft invoice exists.
