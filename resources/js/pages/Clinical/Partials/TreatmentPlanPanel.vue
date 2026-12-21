@@ -980,7 +980,11 @@ defineExpose({
                 <span
                     v-if="plan.status === 'ready_for_dispensing'"
                     class="rounded-full bg-success-wash px-2.5 py-1 text-xs font-medium text-success"
-                    >Sent to Dispensary</span
+                    >{{
+                        plan.status === 'ready_for_dispensing'
+                            ? 'Sent to Dispensary'
+                            : 'In progress'
+                    }}</span
                 >
                 <DropdownMenu>
                     <DropdownMenuTrigger as-child>
