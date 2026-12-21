@@ -121,9 +121,11 @@ final class InventoryTabCounts
         if (! $actor->can(InventoryControlService::STOCKTAKE_PERMISSION)) {
             return 0;
         }
+        // Like the prototype's "stock takes due": each ABC class with counts due and not yet started.
+        $dueClasses = count(array_filter(app(CycleCountService::class)->due($actor, $branch, 1)['dueByClass'], fn (array $line): bool => ! $line['open']));
         $latest = DB::table('inventory_governed_actions')->select('case_id')->selectRaw('MAX(lock_version) as version')->groupBy('case_id');
 
-        return DB::table('inventory_governed_cases as c')->joinSub($latest, 'latest', 'latest.case_id', '=', 'c.id')
+        return $dueClasses + DB::table('inventory_governed_cases as c')->joinSub($latest, 'latest', 'latest.case_id', '=', 'c.id')
             ->join('inventory_governed_actions as a', fn ($j) => $j->on('a.case_id', '=', 'c.id')->on('a.lock_version', '=', 'latest.version'))
             ->where('c.organisation_id', $actor->organisation_id)->where('c.branch_id', $branch->id)->where('c.kind', 'count')
             ->where(fn (Builder $q) => $q->where('a.state', 'awaiting_count')->orWhere(fn (Builder $r) => $r->where('a.state', 'awaiting_recount')

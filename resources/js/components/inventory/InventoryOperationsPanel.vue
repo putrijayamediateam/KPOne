@@ -1775,6 +1775,8 @@ const saveReorder = () =>
                                     <!-- Owner, 19 Dec 2026 (card, option A): Supplier deliveries opens from here. -->
                                     <ActionLink
                                         v-if="
+                                            operations.permissions
+                                                .receiveGoods &&
                                             [
                                                 'approved',
                                                 'partially_received',
