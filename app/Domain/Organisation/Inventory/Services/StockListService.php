@@ -3,11 +3,14 @@
 namespace App\Domain\Organisation\Inventory\Services;
 
 use App\Domain\Access\BranchAccessService;
+use App\Domain\Audit\AuditRecorder;
 use App\Domain\Organisation\Inventory\Models\InventoryLocation;
 use App\Domain\Organisation\Models\Branch;
+use App\Domain\Shared\Services\ReportCsv;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Owner, 18 Dec 2026 (3:39pm): the Stock list looks like the prototype. One row per medicine (the prototype's product)
@@ -25,6 +28,9 @@ final class StockListService
     /** shortcut: at most this many medicines are listed; add paging if a catalogue in stock grows past it. */
     public const LIMIT = 600;
 
+    /** shortcut: the Movement pop-up shows the newest lines only; Records has every line with paging. */
+    public const MOVEMENT_LIMIT = 300;
+
     public function __construct(private BranchAccessService $branches, private ReorderSuggestionService $reorder, private WeightedAverageCostService $costs) {}
 
     /**
@@ -33,36 +39,10 @@ final class StockListService
      */
     public function page(User $actor, array $query): array
     {
-        abort_unless($actor->is_active && $actor->can('inventory.view.branch'), 403);
-        $active = $this->branches->activeBranch($actor);
-        abort_unless($active instanceof Branch && $active->organisation_id === $actor->organisation_id, 404);
+        ['zone' => $zone, 'wide' => $wide, 'places' => $places, 'chosen' => $chosen, 'scope' => $scope, 'locations' => $locations] = $this->scope($actor, $query);
         $organisationId = (int) $actor->organisation_id;
-        $zone = (string) ($active->timezone ?: config('app.timezone'));
         $today = CarbonImmutable::now($zone)->startOfDay();
-        $wide = $actor->can(InventoryDirectoryService::ALL_BRANCHES_PERMISSION);
         $canCost = $actor->can(self::COST_PERMISSION);
-
-        // place key => label: 'central' for the Central store, 'b<id>' for a branch.
-        $places = [];
-        if ($wide) {
-            $places['central'] = 'Central store';
-            foreach (DB::table('branches')->where('organisation_id', $organisationId)->where('is_active', true)->orderBy('name')->get(['id', 'name']) as $branch) {
-                $places['b'.$branch->id] = (string) $branch->name;
-            }
-        } else {
-            $places['b'.$active->id] = (string) $active->name;
-        }
-        $chosen = (string) ($query['branch'] ?? 'all');
-        if (! $wide || ($chosen !== 'all' && ! isset($places[$chosen]))) {
-            $chosen = $wide ? 'all' : 'b'.$active->id;
-        }
-        $scope = $chosen === 'all' ? array_keys($places) : [$chosen];
-
-        $branchIds = array_map(fn (string $key): int => (int) substr($key, 1), array_values(array_filter($scope, fn (string $key): bool => $key !== 'central')));
-        $locations = DB::table('inventory_locations')->where('organisation_id', $organisationId)
-            ->where('type', '<>', InventoryLocation::TYPE_DISPENSARY_RETURNS)
-            ->where(fn ($place) => $place->whereIn('branch_id', $branchIds)->when(in_array('central', $scope, true), fn ($central) => $central->orWhereNull('branch_id')))
-            ->pluck('branch_id', 'id')->map(fn (mixed $branchId): string => $branchId === null ? 'central' : 'b'.$branchId)->all();
         $locationIds = array_map('intval', array_keys($locations));
 
         $balances = $locationIds === [] ? collect() : DB::table('inventory_stock_balances as b')
@@ -159,5 +139,236 @@ final class StockListService
             ],
             'products' => $products,
         ];
+    }
+
+    /**
+     * Places the person may see and the one chosen: the active branch; holders of the all-branches permission also every
+     * active branch and the Central store ('central', locations with no branch), or all of them. Patient returns are left out.
+     *
+     * @param  array<string, mixed>  $query
+     * @return array{zone:string,wide:bool,places:array<string,string>,chosen:string,scope:list<string>,locations:array<int,string>}
+     */
+    private function scope(User $actor, array $query): array
+    {
+        abort_unless($actor->is_active && $actor->can('inventory.view.branch'), 403);
+        $active = $this->branches->activeBranch($actor);
+        abort_unless($active instanceof Branch && $active->organisation_id === $actor->organisation_id, 404);
+        $organisationId = (int) $actor->organisation_id;
+        $wide = $actor->can(InventoryDirectoryService::ALL_BRANCHES_PERMISSION);
+
+        // place key => label: 'central' for the Central store, 'b<id>' for a branch.
+        $places = [];
+        if ($wide) {
+            $places['central'] = 'Central store';
+            foreach (DB::table('branches')->where('organisation_id', $organisationId)->where('is_active', true)->orderBy('name')->get(['id', 'name']) as $branch) {
+                $places['b'.$branch->id] = (string) $branch->name;
+            }
+        } else {
+            $places['b'.$active->id] = (string) $active->name;
+        }
+        $chosen = is_string($query['branch'] ?? null) ? $query['branch'] : 'all';
+        if (! $wide || ($chosen !== 'all' && ! isset($places[$chosen]))) {
+            $chosen = $wide ? 'all' : 'b'.$active->id;
+        }
+        $scope = $chosen === 'all' ? array_keys($places) : [$chosen];
+
+        $branchIds = array_map(fn (string $key): int => (int) substr($key, 1), array_values(array_filter($scope, fn (string $key): bool => $key !== 'central')));
+        /** @var array<int, string> $locations */
+        $locations = DB::table('inventory_locations')->where('organisation_id', $organisationId)
+            ->where('type', '<>', InventoryLocation::TYPE_DISPENSARY_RETURNS)
+            ->where(fn ($place) => $place->whereIn('branch_id', $branchIds)->when(in_array('central', $scope, true), fn ($central) => $central->orWhereNull('branch_id')))
+            ->pluck('branch_id', 'id')->map(fn (mixed $branchId): string => $branchId === null ? 'central' : 'b'.$branchId)->all();
+
+        return ['zone' => (string) ($active->timezone ?: config('app.timezone')), 'wide' => $wide, 'places' => $places, 'chosen' => $chosen, 'scope' => $scope, 'locations' => $locations];
+    }
+
+    /**
+     * Owner, 21 Dec 2026: the prototype's Movement pop-up. One medicine, or one of its batches, in the chosen place:
+     * brought forward on the 1st of this month, in and out since then, balance now, and its lines newest first with the
+     * balance after each, counted back from today's on-hand. A move between two places in view changes no balance. Read only.
+     *
+     * @param  array<string, mixed>  $query
+     * @return array<string, mixed>
+     */
+    public function movement(User $actor, array $query): array
+    {
+        ['zone' => $zone, 'places' => $places, 'chosen' => $chosen, 'locations' => $locations] = $this->scope($actor, $query);
+        $organisationId = (int) $actor->organisation_id;
+        $sku = DB::table('inventory_skus as s')->join('inventory_items as i', fn ($join) => $join->on('i.id', '=', 's.inventory_item_id')->on('i.organisation_id', '=', 's.organisation_id'))
+            ->where('s.organisation_id', $organisationId)->where('s.sku_code', (string) ($query['code'] ?? ''))
+            ->first(['s.id', 's.sku_code', 's.stock_unit', 'i.generic_name', 'i.strength']);
+        abort_unless($sku !== null, 404);
+        $batch = null;
+        if (is_string($query['batch'] ?? null) && $query['batch'] !== '') {
+            $batch = DB::table('inventory_batches')->where('organisation_id', $organisationId)->where('inventory_sku_id', $sku->id)
+                ->where('batch_number', $query['batch'])->first(['id', 'batch_number', 'expiry_date']);
+            abort_unless($batch !== null, 404);
+        }
+        $locationIds = array_map('intval', array_keys($locations));
+        $here = fn (?int $id): bool => $id !== null && isset($locations[$id]);
+        $delta = fn (\stdClass $row): float => ($here($row->destination_location_id === null ? null : (int) $row->destination_location_id) ? (float) $row->quantity : 0.0)
+            - ($here($row->source_location_id === null ? null : (int) $row->source_location_id) ? (float) $row->quantity : 0.0);
+
+        $now = $locationIds === [] ? 0.0 : (float) DB::table('inventory_stock_balances')->where('organisation_id', $organisationId)->where('inventory_sku_id', $sku->id)
+            ->when($batch, fn ($only) => $only->where('inventory_batch_id', $batch->id))->whereIn('inventory_location_id', $locationIds)->sum('quantity');
+        $lines = $locationIds === [] ? collect() : DB::table('stock_movements as m')
+            ->join('inventory_batches as b', fn ($join) => $join->on('b.id', '=', 'm.inventory_batch_id')->on('b.organisation_id', '=', 'm.organisation_id'))
+            ->leftJoin('users as actor', fn ($join) => $join->on('actor.id', '=', 'm.actor_user_id')->on('actor.organisation_id', '=', 'm.organisation_id'))
+            ->where('m.organisation_id', $organisationId)->where('m.inventory_sku_id', $sku->id)
+            ->when($batch, fn ($only) => $only->where('m.inventory_batch_id', $batch->id))
+            ->where(fn ($touch) => $touch->whereIn('m.source_location_id', $locationIds)->orWhereIn('m.destination_location_id', $locationIds))
+            ->orderByDesc('m.occurred_at')->orderByDesc('m.id')->limit(self::MOVEMENT_LIMIT)
+            ->get(['m.id', 'm.movement_type', 'm.quantity', 'm.reference_type', 'm.reference_public_id', 'm.dispensary_item_batch_allocation_id', 'm.occurred_at',
+                'm.source_location_id', 'm.destination_location_id', 'b.batch_number', 'b.expiry_date', 'actor.name as actor_name']);
+        /** @var array<int, \stdClass> $found */
+        $found = $lines->all();
+        $documents = $this->documents($actor, $found);
+
+        $monthStart = CarbonImmutable::now($zone)->startOfMonth();
+        $in = 0.0;
+        $out = 0.0;
+        $balance = $now;
+        $rows = [];
+        $placeOf = fn (mixed $id): ?string => $id !== null && isset($locations[(int) $id]) ? $places[$locations[(int) $id]] ?? null : null;
+        foreach ($lines as $line) {
+            $change = $delta($line);
+            $at = CarbonImmutable::parse($line->occurred_at)->setTimezone($zone);
+            if ($at >= $monthStart) {
+                $change > 0 ? $in += $change : $out -= $change;
+            }
+            $from = $placeOf($line->source_location_id);
+            $to = $placeOf($line->destination_location_id);
+            $quantity = $this->amount((float) $line->quantity);
+            $rows[] = [
+                'id' => (int) $line->id,
+                'date' => $at->format('j M Y, g:i A'),
+                'place' => $from !== null && $to !== null && $from !== $to ? $from.' → '.$to : (string) ($to ?? $from),
+                'what' => InventoryDirectoryService::MOVEMENT_LABELS[(string) $line->movement_type] ?? str((string) $line->movement_type)->replace('_', ' ')->title()->toString(),
+                // Owner, 21 Dec 2026: the SKU code (product code + expiry YYMM, as on the Stock list) already says the expiry.
+                'batch' => $sku->sku_code.'-'.CarbonImmutable::parse((string) $line->expiry_date)->format('ym').' · Batch '.$line->batch_number,
+                'reference' => $documents[(int) $line->id]['number'] ?? InventoryDirectoryService::REFERENCE_LABELS[(string) $line->reference_type] ?? 'Inventory movement',
+                'referenceHref' => $documents[(int) $line->id]['href'] ?? null,
+                'quantity' => $change > 0 ? '+'.$this->amount($change) : ($change < 0 ? '−'.$this->amount(-$change) : '↔ '.$quantity),
+                'balance' => $this->amount($balance),
+                'by' => $line->actor_name !== null ? (string) $line->actor_name : 'System',
+            ];
+            $balance -= $change;
+        }
+        // Lines past the limit are older than every line shown; this month's figures still count them.
+        if ($lines->count() === self::MOVEMENT_LIMIT && ($last = $lines->last()) && CarbonImmutable::parse($last->occurred_at)->setTimezone($zone) >= $monthStart) {
+            foreach (DB::table('stock_movements as m')->where('m.organisation_id', $organisationId)->where('m.inventory_sku_id', $sku->id)
+                ->when($batch, fn ($only) => $only->where('m.inventory_batch_id', $batch->id))
+                ->where(fn ($touch) => $touch->whereIn('m.source_location_id', $locationIds)->orWhereIn('m.destination_location_id', $locationIds))
+                ->where('m.occurred_at', '>=', $monthStart->utc())->whereNotIn('m.id', $lines->pluck('id'))
+                ->get(['m.quantity', 'm.source_location_id', 'm.destination_location_id']) as $older) {
+                $change = $delta($older);
+                $change > 0 ? $in += $change : $out -= $change;
+            }
+        }
+
+        $name = trim($sku->generic_name.' '.($sku->strength ?? ''));
+        $unit = Str::plural(mb_strtolower((string) $sku->stock_unit));
+
+        return [
+            'code' => (string) $sku->sku_code,
+            'batch' => $batch?->batch_number,
+            'title' => $batch ? $sku->sku_code.'-'.CarbonImmutable::parse((string) $batch->expiry_date)->format('ym') : $name,
+            'sub' => ($batch ? $name.' · Batch '.$batch->batch_number : 'All batches of '.$sku->sku_code).' · '.($chosen === 'all' ? 'all branches' : ($places[$chosen] ?? '')),
+            'unit' => $unit,
+            'branch' => $chosen,
+            'monthStart' => $monthStart->format('j M'),
+            'tiles' => ['broughtForward' => $this->amount($now - $in + $out), 'in' => $this->amount($in), 'out' => $this->amount($out), 'now' => $this->amount($now)],
+            'rows' => $rows,
+            'more' => $lines->count() === self::MOVEMENT_LIMIT,
+        ];
+    }
+
+    /**
+     * The pop-up's Download CSV: the same lines, for holders of the Activity download permission, with one audit row that
+     * keeps the medicine, place and row count, never the rows.
+     *
+     * @param  array<string, mixed>  $query
+     * @return array{filename:string,csv:string}
+     */
+    public function movementCsv(User $actor, array $query): array
+    {
+        abort_unless($actor->can(InventoryDirectoryService::ACTIVITY_EXPORT_PERMISSION), 403);
+        $ledger = $this->movement($actor, $query);
+        /** @var list<array<string, mixed>> $rows */
+        $rows = $ledger['rows'];
+
+        return DB::transaction(function () use ($actor, $ledger, $rows): array {
+            $branch = $this->branches->activeBranch($actor);
+            $csv = ReportCsv::encode(
+                ['Date and time', 'Place', 'Transaction', 'Batch', 'Reference', 'Quantity', 'Balance', 'By'],
+                array_map(fn (array $row): array => [(string) $row['date'], (string) $row['place'], (string) $row['what'], (string) $row['batch'], (string) $row['reference'], ltrim(str_replace('−', '-', (string) $row['quantity']), '+'), (string) $row['balance'], (string) $row['by']], $rows),
+                [['Movement'], ['Medicine', $ledger['title']], ['Where', $ledger['sub']], ['Unit', $ledger['unit']]],
+            );
+            app(AuditRecorder::class)->record('inventory.movement.exported', null, [
+                'sku_code' => $ledger['code'], 'batch' => $ledger['batch'] !== null, 'place' => $ledger['branch'], 'row_count' => count($rows),
+            ], $actor, $branch);
+
+            return ['filename' => Str::slug($ledger['code'].' '.($ledger['batch'] ?? '').' '.$ledger['branch']).'-movement.csv', 'csv' => $csv];
+        });
+    }
+
+    /**
+     * Owner, 21 Dec 2026 ("nak no invoice dan linknya"): the document number behind each line, as the prototype shows it:
+     * the patient's invoice for a dispense (linked to the visit's invoice page for people who may open it), the purchase
+     * order for a goods receipt, the request number for a store request and the stock take number for a count.
+     *
+     * @param  array<int, \stdClass>  $lines
+     * @return array<int, array{number:string,href:?string}>
+     */
+    private function documents(User $actor, array $lines): array
+    {
+        $organisationId = (int) $actor->organisation_id;
+        $byType = fn (string $type): array => array_values(array_unique(array_map(fn (\stdClass $line): string => (string) $line->reference_public_id,
+            array_filter($lines, fn (\stdClass $line): bool => $line->reference_type === $type))));
+        $numbers = [];
+        foreach ([
+            'inventory_goods_receipt' => DB::table('inventory_goods_receipts as r')->join('inventory_purchase_orders as po', fn ($join) => $join->on('po.id', '=', 'r.purchase_order_id')->on('po.organisation_id', '=', 'r.organisation_id'))
+                ->where('r.organisation_id', $organisationId)->whereIn('r.public_id', $byType('inventory_goods_receipt'))->pluck('po.order_number', 'r.public_id'),
+            'inventory_stock_request' => DB::table('inventory_stock_requests')->where('organisation_id', $organisationId)->whereIn('public_id', $byType('inventory_stock_request'))->pluck('request_number', 'public_id'),
+            'inventory_stocktake' => DB::table('inventory_stocktakes')->where('organisation_id', $organisationId)->whereIn('public_id', $byType('inventory_stocktake'))->pluck('stocktake_number', 'public_id'),
+        ] as $type => $found) {
+            foreach ($found as $publicId => $number) {
+                $numbers[$type.':'.$publicId] = (string) $number;
+            }
+        }
+
+        $allocations = array_values(array_filter(array_map(fn (\stdClass $line): ?int => $line->dispensary_item_batch_allocation_id === null ? null : (int) $line->dispensary_item_batch_allocation_id, $lines)));
+        $invoices = $allocations === [] ? collect() : DB::table('dispensary_item_batch_allocations as a')
+            ->join('dispensary_items as i', fn ($join) => $join->on('i.id', '=', 'a.dispensary_item_id')->on('i.organisation_id', '=', 'a.organisation_id'))
+            ->join('dispensary_handoffs as h', fn ($join) => $join->on('h.id', '=', 'i.dispensary_handoff_id')->on('h.organisation_id', '=', 'i.organisation_id'))
+            ->join('dispensary_cases as c', fn ($join) => $join->on('c.id', '=', 'h.dispensary_case_id')->on('c.organisation_id', '=', 'h.organisation_id'))
+            ->join('visits as v', fn ($join) => $join->on('v.id', '=', 'c.visit_id')->on('v.organisation_id', '=', 'c.organisation_id'))
+            ->where('a.organisation_id', $organisationId)->whereIn('a.id', $allocations)
+            ->selectRaw('a.id, v.visit_number, (select inv.invoice_number from invoices inv where inv.visit_id = c.visit_id and inv.organisation_id = c.organisation_id and inv.invoice_number is not null order by inv.id desc limit 1) as invoice_number')
+            ->get()->keyBy('id');
+        $canOpen = $actor->can('visits.history.view.branch');
+
+        $documents = [];
+        foreach ($lines as $line) {
+            if ($line->dispensary_item_batch_allocation_id !== null) {
+                $invoice = $invoices->get((int) $line->dispensary_item_batch_allocation_id);
+                if ($invoice !== null && $invoice->invoice_number !== null) {
+                    $documents[(int) $line->id] = ['number' => (string) $invoice->invoice_number, 'href' => $canOpen ? '/visits/'.rawurlencode((string) $invoice->visit_number).'/invoice' : null];
+                }
+
+                continue;
+            }
+            $number = $numbers[$line->reference_type.':'.$line->reference_public_id] ?? null;
+            if ($number !== null) {
+                $documents[(int) $line->id] = ['number' => $number, 'href' => null];
+            }
+        }
+
+        return $documents;
+    }
+
+    private function amount(float $value): string
+    {
+        return rtrim(rtrim(number_format(round($value, 3), 3, '.', ','), '0'), '.');
     }
 }

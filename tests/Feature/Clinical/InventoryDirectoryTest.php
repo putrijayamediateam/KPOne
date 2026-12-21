@@ -392,6 +392,15 @@ class InventoryDirectoryTest extends ClinicalTestCase
             'quantity' => 990,
         ]);
         $this->assertSame($movementCount, DB::table('stock_movements')->count());
+        // Movement pop-up (owner, 21 Dec 2026): the dispense line shows the visit's invoice number, linked to its invoice page.
+        $checkout = DB::table('consultation_checkouts')->where('visit_id', $visit->id)->value('id');
+        $this->assertNotNull($checkout);
+        DB::table('invoices')->insert(['public_id' => (string) Str::uuid(), 'organisation_id' => $visit->organisation_id, 'branch_id' => $visit->branch_id,
+            'patient_id' => $visit->patient_id, 'visit_id' => $visit->id, 'consultation_checkout_id' => $checkout, 'invoice_number' => 'INV-SYN-0001',
+            'status' => 'finalized', 'finalized_at' => now(), 'finalized_by_user_id' => $ca->id, 'current_visit_guard' => $visit->id, 'source_manifest' => '[]', 'source_hash' => str_repeat('0', 64), 'created_by_user_id' => $ca->id, 'created_at' => now(), 'updated_at' => now()]);
+        $line = $this->getJson(route('inventory.movement', ['code' => $fixture['sku']->sku_code]))->assertOk()->json('rows.0');
+        $this->assertSame('INV-SYN-0001', $line['reference']);
+        $this->assertSame($supervisor->can('visits.history.view.branch') ? '/visits/'.$visit->visit_number.'/invoice' : null, $line['referenceHref']);
     }
 
     public function test_stock_by_location_shows_other_branches_only_to_holders_of_the_all_branches_permission(): void

@@ -8,7 +8,6 @@ import ConsultationTariffPanel from '@/components/catalogue/ConsultationTariffPa
 import PanelPricesReadOnly from '@/components/catalogue/PanelPricesReadOnly.vue';
 import type { PanelPriceLine } from '@/components/catalogue/PanelPricesReadOnly.vue';
 import PanelPriceValue from '@/components/catalogue/PanelPriceValue.vue';
-import ProductServiceLinks from '@/components/catalogue/ProductServiceLinks.vue';
 import InputError from '@/components/InputError.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Button } from '@/components/ui/button';
@@ -294,17 +293,8 @@ const toggleDescription = computed(() => {
 
 <template>
     <PageFrame width="wide">
-        <PageHeader
-            class="text-base"
-            title="Product & service"
-            description="Create and manage clinical services available for ordering on a Treatment Plan."
-        >
-            <template #actions>
-                <ProductServiceLinks />
-                <CatalogueAddMenu current="service" @add="openCreate" />
-            </template>
+        <PageHeader class="text-base" title="Product & service" hide-branch>
         </PageHeader>
-        <InventoryHubTabs hub="setup" current="service" />
 
         <!-- Owner, 18 Dec 2026 (prototype parity): the prototype's list on the left and the chosen service on the right. -->
         <div
@@ -324,34 +314,41 @@ const toggleDescription = computed(() => {
                         autocomplete="off"
                     />
                 </form>
-                <div
-                    class="relative flex w-fit rounded-full bg-muted p-[3px]"
-                    role="group"
-                    aria-label="Status"
-                >
-                    <SlidingPill />
-                    <button
-                        v-for="option in statusOptions"
-                        :key="option.value"
-                        type="button"
-                        class="relative z-10 rounded-full px-3 py-1 text-xs font-semibold"
-                        :class="
-                            status === option.value
-                                ? 'text-foreground'
-                                : 'text-muted-foreground'
-                        "
-                        :aria-pressed="status === option.value"
-                        @click="
-                            status = option.value;
-                            visit();
-                        "
+                <!-- Owner, 21 Dec 2026: Medicine and Service are tabs inside the list, where the prototype has them. -->
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <InventoryHubTabs hub="setup" current="service" />
+                    <div
+                        class="relative flex w-fit rounded-full bg-muted p-[3px]"
+                        role="group"
+                        aria-label="Status"
                     >
-                        {{ option.label }}
-                    </button>
+                        <SlidingPill />
+                        <button
+                            v-for="option in statusOptions"
+                            :key="option.value"
+                            type="button"
+                            class="relative z-10 rounded-full px-3 py-1 text-xs font-semibold"
+                            :class="
+                                status === option.value
+                                    ? 'text-foreground'
+                                    : 'text-muted-foreground'
+                            "
+                            :aria-pressed="status === option.value"
+                            @click="
+                                status = option.value;
+                                visit();
+                            "
+                        >
+                            {{ option.label }}
+                        </button>
+                    </div>
                 </div>
-                <p class="text-xs text-muted-foreground tabular-nums">
-                    {{ services.total }} of {{ counts.all }} services
-                </p>
+                <div class="flex items-center justify-between gap-2">
+                    <p class="text-xs text-muted-foreground tabular-nums">
+                        {{ services.total }} of {{ counts.all }} services
+                    </p>
+                    <CatalogueAddMenu current="service" @add="openCreate" />
+                </div>
 
                 <section
                     class="grid gap-3 lg:hidden"

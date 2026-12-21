@@ -43,7 +43,7 @@ final class ShellMenu
         // row with three menus, Product & service (catalogue and prices), Inventory (the five page tabs of inventory-hubs.ts)
         // and Reports (the stock reports).
         'inventory' => ['Inventory', 'package', [
-            ['Product & service', ['/medicines', '/clinical-services', '/catalogue/packages', '/inventory/skus', '/inventory-services-settings/medicine-details', '/pricing', '/pricing/price-check']],
+            ['Product & service', ['/medicines', '/clinical-services', '/catalogue/packages', '/inventory/skus', '/pricing', '/pricing/price-check']],
             ['Inventory', ['/inventory', '/inventory/update-stock', '/inventory/reorder-suggestions', '/inventory/purchase-requests', '/inventory/transfers', '/inventory/receiving', '/inventory/counts', '/inventory/setup', '/inventory/opening-import', '/inventory/readiness', '/inventory-services-settings/suppliers']],
             ['Reports', ['/inventory/dashboard', '/inventory/stock-value', '/inventory/medicine-sales', '/inventory/stock-health', '/inventory/activity']],
         ]],
@@ -63,7 +63,7 @@ final class ShellMenu
             ['AI agents', ['/agents', '/agents/office', '/agents/daily-summary', '/agents/inbox']],
         ]],
         'settings' => ['Settings', 'settings', [
-            ['Clinic settings', ['/business-details', '/registration-settings', '/consultation-settings', '/consultation-settings/review', '/triage-guideline', '/medical-certificate-templates', '/dispensary-settings', '/queue-display-settings', '/queue-display']],
+            ['Clinic settings', ['/business-details', '/registration-settings', '/consultation-settings', '/consultation-settings/review', '/triage-guideline', '/medical-certificate-templates', '/inventory-services-settings/medicine-details', '/dispensary-settings', '/queue-display-settings', '/queue-display']],
             ['Staff and access', ['/staff', '/branches', '/access-control', '/audit-logs']],
             ['Money setup', ['/payment-methods', '/billing-approval-limits']],
             ['Compliance', ['/clinic-compliance']],

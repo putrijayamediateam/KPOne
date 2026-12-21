@@ -2,11 +2,13 @@
 import { Link, router } from '@inertiajs/vue3';
 import { ArrowDownUp, ChevronDown, List, Lock, ScanBarcode } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import StockMovementDialog from '@/components/inventory/StockMovementDialog.vue';
+import type { MovementTarget } from '@/components/inventory/StockMovementDialog.vue';
 
 /**
  * Owner, 18 Dec 2026 (3:39pm): the Stock list as drawn in the prototype. A branch dropdown (locked to the person's branch
  * without the all-branches permission), Stock take and Stock adjustment, four tiles, and one row per medicine that opens
- * to its batches. Value at cost is sent and shown only to cost holders. Movement opens the medicine's records.
+ * to its batches. Value at cost is sent and shown only to cost holders. Movement opens the medicine's (or batch's) pop-up, as in the prototype.
  */
 export type StockListBatch = {
     batch: string;
@@ -47,7 +49,10 @@ const props = defineProps<{
     list: StockList;
     canTake: boolean;
     canAdjust: boolean;
+    canDownload?: boolean;
 }>();
+
+const movement = ref<MovementTarget | null>(null);
 
 const open = ref<string | null>(null);
 const toggle = (code: string): void => {
@@ -151,15 +156,6 @@ function unitLabel(product: StockListProduct): string {
     const unit = product.unit.toLowerCase();
 
     return `${num(product.onHand)} ${unit}${product.onHand === 1 || unit.endsWith('s') ? '' : 's'}`;
-}
-function movementHref(code: string, batch?: string): string {
-    const query = new URLSearchParams({ search: code });
-
-    if (batch) {
-        query.set('batch', batch);
-    }
-
-    return `/inventory/activity?${query.toString()}`;
 }
 </script>
 
@@ -419,15 +415,19 @@ function movementHref(code: string, batch?: string): string {
                                     {{ rm(product.valueSen) }}
                                 </td>
                                 <td class="py-2.5 pr-3 pl-2 text-right">
-                                    <Link
-                                        :href="movementHref(product.code)"
+                                    <button
+                                        type="button"
                                         class="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-primary/35 bg-card px-3 text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                        @click.stop
-                                        ><List
+                                        :data-testid="`stock-movement-${product.code}`"
+                                        @click.stop="
+                                            movement = { code: product.code }
+                                        "
+                                    >
+                                        <List
                                             class="size-3.5"
                                             aria-hidden="true"
-                                        />Movement</Link
-                                    >
+                                        />Movement
+                                    </button>
                                 </td>
                             </tr>
                             <tr
@@ -485,16 +485,18 @@ function movementHref(code: string, batch?: string): string {
                                             class="min-w-20 text-right font-semibold tabular-nums"
                                             >{{ num(batch.quantity) }}</span
                                         >
-                                        <Link
-                                            :href="
-                                                movementHref(
-                                                    product.code,
-                                                    batch.batch,
-                                                )
-                                            "
+                                        <button
+                                            type="button"
                                             class="inline-flex min-h-8 items-center rounded-full border border-primary/35 bg-card px-2.5 text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                            >Movement</Link
+                                            @click="
+                                                movement = {
+                                                    code: product.code,
+                                                    batch: batch.batch,
+                                                }
+                                            "
                                         >
+                                            Movement
+                                        </button>
                                     </div>
                                 </td>
                             </tr>
@@ -503,5 +505,14 @@ function movementHref(code: string, batch?: string): string {
                 </table>
             </div>
         </section>
+        <StockMovementDialog
+            :target="movement"
+            :branch="list.branch"
+            :places="list.places"
+            :locked="list.locked"
+            :can-adjust="canAdjust"
+            :can-download="canDownload === true"
+            @close="movement = null"
+        />
     </div>
 </template>

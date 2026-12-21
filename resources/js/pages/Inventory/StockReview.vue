@@ -267,6 +267,7 @@ watch(
         <!-- Page 46 (owner pick C, 8 Dec 2026; slim tabs and one line a row, pick B 9 Dec): a tab of the Stock hub. -->
         <PageHeader
             title="Inventory"
+            hide-branch
             :description="`${review.branchName} · Today, ${formatDate(review.today)}`"
         >
         </PageHeader>

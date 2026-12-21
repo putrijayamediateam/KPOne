@@ -226,16 +226,6 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
                         legacy: ['purchasing.terms'],
                     },
                     {
-                        key: 'setup-packages',
-                        label: 'Packages',
-                        href: '/catalogue/packages',
-                        anyOf: [
-                            'catalogue.packages.manage.organisation',
-                            'prices.publish.organisation',
-                        ],
-                        legacy: [],
-                    },
-                    {
                         key: 'opening',
                         label: 'Opening stock',
                         href: '/inventory/opening-import',
@@ -282,20 +272,6 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
                             'prices.publish.organisation',
                         ],
                         legacy: ['setup.packages'],
-                    },
-                    {
-                        key: 'skus',
-                        label: 'Masterlist',
-                        href: '/inventory/skus',
-                        anyOf: VIEW,
-                        legacy: ['stock.skus'],
-                    },
-                    {
-                        key: 'options',
-                        label: 'Prescribing options',
-                        href: '/inventory-services-settings/medicine-details',
-                        anyOf: ['catalogue.settings.manage.organisation'],
-                        legacy: ['setup.options'],
                     },
                 ],
             },

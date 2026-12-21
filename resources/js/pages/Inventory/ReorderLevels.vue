@@ -176,7 +176,7 @@ function save(row: Row): void {
 <template>
     <Head title="Reorder levels" />
     <main class="w-full space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
-        <PageHeader title="Inventory" />
+        <PageHeader title="Inventory" hide-branch />
         <InventoryHubTabs hub="stock" current="reorder-levels" />
 
         <section

@@ -238,7 +238,7 @@ const saveDay = () =>
     <Head title="Central store" />
     <main class="flex w-full flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
         <!-- Page 50 (owner pick C, 8 Dec 2026); Menu 2 (15 Dec 2026): a second-row tab of Transfer stock. -->
-        <PageHeader title="Inventory"> </PageHeader>
+        <PageHeader title="Inventory" hide-branch> </PageHeader>
         <InventoryHubTabs
             hub="movement"
             current="transfer"

@@ -51,15 +51,9 @@ const mainTabs = computed(() =>
 const reportTabs = computed(() =>
     groups.value.length > 1 && isReports.value ? groups.value : [],
 );
-// Owner, 19 Dec 2026 (card, recommended): Product & service pills are Medicine and Service only, as in the prototype;
-// Package, Masterlist and Prescribing options open from buttons on those pages (ProductServiceLinks).
-const PRODUCT_PILLS = ['medicine', 'service'];
-const pages = computed(() =>
-    (activeGroup.value?.pages ?? []).filter(
-        (item) =>
-            place.value?.area !== 'product' || PRODUCT_PILLS.includes(item.key),
-    ),
-);
+// Owner, 21 Dec 2026 (card A): Product & service pills are Medicine, Service and Package; the Masterlist opens from the
+// SKU on a medicine and Prescribing options sit in Settings › Clinic settings.
+const pages = computed(() => activeGroup.value?.pages ?? []);
 const count = (key: string): number => props.counts?.[key] ?? 0;
 const groupCount = (key: string): number =>
     (groups.value.find((group) => group.key === key)?.pages ?? []).reduce(

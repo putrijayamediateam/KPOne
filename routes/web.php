@@ -1158,6 +1158,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         // Menu 7 (owner, 15 Dec 2026): Activity, the movement history on its own menu (same page, movements list).
         Route::get('inventory/reorder-levels', [InventoryController::class, 'reorderLevels'])
             ->middleware('permission:inventory.view.branch')->name('inventory.reorder-levels');
+        // Owner, 21 Dec 2026: the Stock list's Movement pop-up (one medicine or batch), and its CSV.
+        Route::get('inventory/movement', [InventoryController::class, 'movement'])
+            ->middleware(['permission:inventory.view.branch', 'sensitive.no-store', 'throttle:120,1'])->name('inventory.movement');
+        Route::get('inventory/movement/download', [InventoryController::class, 'movementDownload'])
+            ->middleware(['permission:inventory.view.branch', 'sensitive.no-store', 'throttle:10,1'])->name('inventory.movement.download');
         Route::get('inventory/activity', [InventoryController::class, 'activity'])
             ->middleware('permission:inventory.view.branch')->name('inventory.activity');
         // Menu 8 (owner, 15 Dec 2026): Setup, the steps to add a medicine to stock (the Stock page with only its setup steps).

@@ -13,6 +13,7 @@ type TabKey =
     | 'registration'
     | 'consultation'
     | 'phrases'
+    | 'options'
     | 'triage'
     | 'suggestions'
     | 'mc'
@@ -59,6 +60,13 @@ const tabs = computed(() => {
             label: 'Prescribing phrases',
             href: '/consultation-settings/phrases',
             show: settings && branch.value,
+        },
+        // Owner, 21 Dec 2026 (card A): Prescribing options moved here from Product & service.
+        {
+            key: 'options' as const,
+            label: 'Prescribing options',
+            href: '/inventory-services-settings/medicine-details',
+            show: settings,
         },
         {
             key: 'triage' as const,

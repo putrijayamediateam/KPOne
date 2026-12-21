@@ -230,7 +230,11 @@ const submitStart = () => {
 <template>
     <Head title="Requests for quotation" />
     <main class="flex w-full flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
-        <PageHeader title="Inventory" :description="rfqs.branchName">
+        <PageHeader
+            title="Inventory"
+            hide-branch
+            :description="rfqs.branchName"
+        >
         </PageHeader>
         <InventoryHubTabs hub="purchasing" current="reorder" sub="rfqs" />
 

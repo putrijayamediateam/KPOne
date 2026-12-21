@@ -36,12 +36,12 @@ test('the Stock tab lists its pages in order', () => {
     );
 });
 
-test('the Masterlist sits in Product & service, not in Inventory', () => {
-    const inventory = hubs.slice(0, hubs.indexOf('    product: {'));
-    assert.doesNotMatch(inventory, /\/inventory\/skus/);
+// Owner, 21 Dec 2026 (card A): the Masterlist is no tab; Edit SKU on a medicine's SKU card opens it.
+test('the Masterlist opens from the medicine SKU card, not from a tab', () => {
+    assert.doesNotMatch(hubs, /\/inventory\/skus/);
     assert.match(
-        hubs.slice(hubs.indexOf('    product: {')),
-        /label: 'Masterlist',\s+href: '\/inventory\/skus'/,
+        read('resources/js/pages/Medicine/Index.vue'),
+        /:href="`\/inventory\/skus\?q=\$\{encodeURIComponent\(selected\.stock\.skuCode\)\}`"/,
     );
 });
 

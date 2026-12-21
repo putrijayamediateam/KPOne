@@ -38,7 +38,7 @@ final class InventoryDirectoryService
         StockMovement::TYPE_DISPENSARY_RETURN,
     ];
 
-    private const MOVEMENT_LABELS = [
+    public const MOVEMENT_LABELS = [
         StockMovement::TYPE_EXPIRY_WRITEOFF => 'Expiry Write-off',
         StockMovement::TYPE_STOCK_WRITEOFF => 'Stock Write-off',
         StockMovement::TYPE_OPENING => 'Opening Balance',
@@ -55,6 +55,21 @@ final class InventoryDirectoryService
         StockMovement::TYPE_TREATMENT_USAGE => 'Treatment Room Use',
         StockMovement::TYPE_TREATMENT_WASTE => 'Treatment Room Waste',
         StockMovement::TYPE_DISPENSARY_RETURN => 'Patient Return',
+    ];
+
+    /** What each movement came from, in plain words (Records and the Movement pop-up). */
+    public const REFERENCE_LABELS = [
+        'dispensary_allocation' => 'Dispensary',
+        'inventory_transfer' => 'Inventory transfer',
+        'inventory_opening_balance' => 'Opening balance',
+        'inventory_goods_receipt' => 'Goods receipt',
+        'inventory_stock_request' => 'Stock request transfer',
+        'inventory_stocktake' => 'Stocktake',
+        'inventory_adjustment' => 'Manual adjustment',
+        'inventory_supplier_return' => 'Supplier return',
+        'inventory_treatment_usage' => 'Treatment room usage',
+        'inventory_unordered_item' => 'Item not on the order',
+        'dispensary_return_check' => 'Patient return check',
     ];
 
     public const ALL_BRANCHES_PERMISSION = 'inventory.stock.all_branches.view.organisation';
@@ -470,20 +485,7 @@ final class InventoryDirectoryService
                 },
                 'batchNumber' => (string) $values['batch_number'],
                 'balance' => isset($balances[(int) $values['id']]) ? $this->quantity($balances[(int) $values['id']]) : null,
-                'reference' => match ((string) $values['reference_type']) {
-                    'dispensary_allocation' => 'Dispensary',
-                    'inventory_transfer' => 'Inventory transfer',
-                    'inventory_opening_balance' => 'Opening balance',
-                    'inventory_goods_receipt' => 'Goods receipt',
-                    'inventory_stock_request' => 'Stock request transfer',
-                    'inventory_stocktake' => 'Stocktake',
-                    'inventory_adjustment' => 'Manual adjustment',
-                    'inventory_supplier_return' => 'Supplier return',
-                    'inventory_treatment_usage' => 'Treatment room usage',
-                    'inventory_unordered_item' => 'Item not on the order',
-                    'dispensary_return_check' => 'Patient return check',
-                    default => 'Inventory movement'
-                },
+                'reference' => self::REFERENCE_LABELS[(string) $values['reference_type']] ?? 'Inventory movement',
             ];
         }
 
