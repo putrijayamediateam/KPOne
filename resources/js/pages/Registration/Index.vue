@@ -316,6 +316,7 @@ const boardRows = computed<PatientBoardRow[]>(() =>
             patientName: visit.patientName,
             patientNumber: visit.patientNumber,
             patientAgeSex: visit.patientAgeSex ?? null,
+            visitType: visit.visitType,
             stepMinutes: visit.isHeld ? null : visit.durationMinutes,
             visitNumber: visit.visitNumber,
             queueNumber: visit.queueNumber,

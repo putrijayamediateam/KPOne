@@ -38,8 +38,10 @@ test('callRoom flows from the visit row to the board row and is optional', () =>
 
 test('the status is a coloured chip in the prototype colours; the flags beside it keep their colour', () => {
     // Rebuild page 1 (owner, 21 Dec 2026): the prototype's chip colours (Waiting blue, Serving Now green, …).
-    assert.match(rows, /Waiting:\s*'bg-\[#e8f0fe\] text-\[#1a4fa0\]/);
-    assert.match(rows, /'On Hold':\s*'bg-\[#fff4dc\] text-\[#7a4f00\]/);
+    // Rebuild page 3: the colour list moved to boardChips.ts, shared with the visit pop-up's status chip.
+    const chips = read('resources/js/components/patient-board/boardChips.ts');
+    assert.match(chips, /Waiting:\s*'bg-\[#e8f0fe\] text-\[#1a4fa0\]/);
+    assert.match(chips, /'On Hold':\s*'bg-\[#fff4dc\] text-\[#7a4f00\]/);
     assert.match(rows, /:class="statusChip\(row\)"/);
     assert.match(rows, />Urgent</);
     assert.match(rows, />Not ready</);
@@ -62,6 +64,7 @@ test('the time reads "N min here" and the status word is as the prototype writes
     assert.match(rows, /:title="row\.panelNote \?\? row\.coverageLabel"/);
     assert.match(
         read('resources/js/components/patient-board/VisitRowDialog.vue'),
-        /v-if="row\.panelNote"/,
+        // Rebuild page 3: the Panel note sits in the prototype's Coverage tile, after the member reference.
+        /row\.details\?\.memberReference,\s*row\.panelNote/,
     );
 });

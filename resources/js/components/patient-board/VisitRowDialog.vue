@@ -3,20 +3,20 @@
 // buttons and a menu on the row. It holds the row's details (the old chevron details), the journey today, the not-ready
 // flag and every action the row menu offered, as small icon buttons (her pick B), with the row's one main step and Close
 // at the bottom. Every action calls the same route through the same event or link as before.
+// Rebuild page 3 (owner, 21 Dec 2026, "same as the prototype"): the prototype's chips, tiles (✎ opens Edit visit, as the
+// real app saves the whole form at once), "Journey today" with minutes, the not-ready select and its icon row.
 import { Link, usePage } from '@inertiajs/vue3';
 import {
-    ArrowRightLeft,
-    BellRing,
-    ClipboardList,
-    FileText,
-    HeartPulse,
-    Megaphone,
+    Eye,
+    Flag,
+    House,
+    Info,
     Pencil,
+    Phone,
     Pill,
     Receipt,
-    RotateCcw,
     Stethoscope,
-    Syringe,
+    Undo2,
     UserRound,
     XCircle,
 } from '@lucide/vue';
@@ -24,18 +24,16 @@ import { computed } from 'vue';
 import type { Component } from 'vue';
 import WhatsAppLink from '@/components/patient/WhatsAppLink.vue';
 import CallReadinessActions from '@/components/queue/CallReadinessActions.vue';
-import { Button } from '@/components/ui/button';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogFooter,
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { DisclosureText } from '@/components/ui/disclosure';
 import { doctorDisplayName } from '@/lib/presentation';
 import type { PatientBoardRow } from '@/types';
+import { statusChip } from './boardChips';
 
 export type RowEvent =
     | 'sendToWaiting'
@@ -120,127 +118,137 @@ const items = computed<Item[]>(() => {
         return [];
     }
 
+    // The prototype's order: Cancel, the queue steps, then the views.
+    const act = !props.viewOnly;
     const list: Array<Item | false> = [
+        act &&
+            row.can.cancel && {
+                key: 'cancel',
+                label: 'Cancel visit',
+                icon: XCircle,
+                event: 'cancel',
+                danger: true,
+            },
+        act &&
+            !!row.can.sendToWaiting &&
+            !sameAsMain('sendToWaiting') && {
+                key: 'sendToWaiting',
+                label: 'Send to Waiting',
+                icon: Undo2,
+                event: 'sendToWaiting',
+            },
+        act &&
+            !!row.can.call &&
+            !sameAsMain('call') && {
+                key: 'call',
+                label: 'Call In',
+                icon: Phone,
+                event: 'call',
+                disabled: !!row.callHold?.active,
+                title: row.callHold?.active
+                    ? `Not ready to call: ${row.callHold.reason}`
+                    : undefined,
+            },
+        act &&
+            !!row.can.call &&
+            !!row.callHold?.active &&
+            !!row.callHold.canOverride && {
+                key: 'override',
+                label: 'Override flag and call',
+                icon: Flag,
+                event: 'call',
+            },
+        act &&
+            !!row.can.recall && {
+                key: 'recall',
+                label: 'Call again',
+                icon: Phone,
+                event: 'recall',
+            },
+        act &&
+            !!row.can.callTreatment && {
+                key: 'callTreatment',
+                label: 'Call to treatment room',
+                icon: House,
+                event: 'callTreatment',
+            },
+        act &&
+            !!row.can.openConsultation &&
+            !sameAsMain('openConsultation') && {
+                key: 'openConsultation',
+                label: 'Open Consultation',
+                icon: Stethoscope,
+                event: 'openConsultation',
+            },
+        act &&
+            !!row.can.callDispensary &&
+            !sameAsMain('callDispensary') && {
+                key: 'callDispensary',
+                label: 'Call to Dispensary',
+                icon: Phone,
+                event: 'callDispensary',
+            },
+        act &&
+            !!row.can.dispense &&
+            !sameAsMain('dispense') && {
+                key: 'dispense',
+                label: 'Dispense',
+                icon: Pill,
+                event: 'dispense',
+            },
+        act &&
+            !!row.can.openDispensary &&
+            !!row.dispensaryUrl &&
+            !sameAsMain('openDispensary') && {
+                key: 'openDispensary',
+                label: 'Open Dispensary',
+                icon: Pill,
+                href: row.dispensaryUrl,
+            },
+        !!row.triageViewUrl && {
+            key: 'triage',
+            label: 'View triage',
+            icon: Eye,
+            href: row.triageViewUrl,
+        },
         row.can.viewPatient && {
             key: 'patient',
             label: 'View Patient',
             icon: UserRound,
             href: patientHref(row.patientNumber),
         },
-        !!row.triageViewUrl && {
-            key: 'triage',
-            label: 'View triage',
-            icon: HeartPulse,
-            href: row.triageViewUrl,
-        },
         canViewVisit.value &&
             !sameAsMain('visit') && {
                 key: 'visit',
                 label: 'Visit details',
-                icon: ClipboardList,
+                icon: Info,
                 href: visitHref(row.visitNumber),
             },
-    ];
-
-    if (!props.viewOnly) {
-        list.push(
+        act &&
             !!row.can.update && {
                 key: 'edit',
                 label: 'Edit visit',
                 icon: Pencil,
                 href: `${visitHref(row.visitNumber)}/edit`,
             },
-            !!row.can.sendToWaiting &&
-                !sameAsMain('sendToWaiting') && {
-                    key: 'sendToWaiting',
-                    label: 'Send to Waiting',
-                    icon: ArrowRightLeft,
-                    event: 'sendToWaiting',
-                },
-            !!row.can.call &&
-                !sameAsMain('call') && {
-                    key: 'call',
-                    label: 'Call In',
-                    icon: Megaphone,
-                    event: 'call',
-                    disabled: !!row.callHold?.active,
-                    title: row.callHold?.active
-                        ? `Not ready to call: ${row.callHold.reason}`
-                        : undefined,
-                },
-            !!row.can.call &&
-                !!row.callHold?.active &&
-                !!row.callHold.canOverride && {
-                    key: 'override',
-                    label: 'Override flag and call',
-                    icon: BellRing,
-                    event: 'call',
-                },
-            !!row.can.recall && {
-                key: 'recall',
-                label: 'Call again',
-                icon: RotateCcw,
-                event: 'recall',
-            },
-            !!row.can.callTreatment && {
-                key: 'callTreatment',
-                label: 'Call to treatment room',
-                icon: Syringe,
-                event: 'callTreatment',
-            },
-            !!row.can.openConsultation &&
-                !sameAsMain('openConsultation') && {
-                    key: 'openConsultation',
-                    label: 'Open Consultation',
-                    icon: Stethoscope,
-                    event: 'openConsultation',
-                },
-            !!row.can.callDispensary &&
-                !sameAsMain('callDispensary') && {
-                    key: 'callDispensary',
-                    label: 'Call to Dispensary',
-                    icon: Megaphone,
-                    event: 'callDispensary',
-                },
-            !!row.can.dispense &&
-                !sameAsMain('dispense') && {
-                    key: 'dispense',
-                    label: 'Dispense',
-                    icon: Pill,
-                    event: 'dispense',
-                },
-            !!row.can.openDispensary &&
-                !!row.dispensaryUrl &&
-                !sameAsMain('openDispensary') && {
-                    key: 'openDispensary',
-                    label: 'Open Dispensary',
-                    icon: Pill,
-                    href: row.dispensaryUrl,
-                },
+        act &&
             !!row.historyUrl && {
                 key: 'invoices',
                 label: 'Invoices',
-                icon: FileText,
+                icon: Receipt,
                 href: row.historyUrl,
             },
+        act &&
             !!row.can.openBilling &&
-                !!row.billingUrl &&
-                !sameAsMain('openBilling') && {
-                    key: 'openBilling',
-                    label: 'Open Billing',
-                    icon: Receipt,
-                    // The Patient Billing page itself; "Take payment" is the pop-up over the board (?pay=1).
-                    href: row.billingUrl.replace(/[?&]pay=1$/, ''),
-                },
-            row.can.cancel && {
-                key: 'cancel',
-                label: 'Cancel Visit',
-                icon: XCircle,
-                event: 'cancel',
-                danger: true,
+            !!row.billingUrl &&
+            !sameAsMain('openBilling') && {
+                key: 'openBilling',
+                label: 'Open Billing',
+                icon: Receipt,
+                // The Patient Billing page itself; "Take payment" is the pop-up over the board (?pay=1).
+                href: row.billingUrl.replace(/[?&]pay=1$/, ''),
             },
-        );
-    }
+    ];
 
     return list.filter((item): item is Item => !!item);
 });
@@ -261,16 +269,99 @@ const triageLabel = (zone: TriageZone | null) =>
     zone
         ? { red: 'Red zone', yellow: 'Yellow zone', green: 'Green zone' }[zone]
         : 'Triaged';
-const triagedAt = computed(
-    () =>
-        props.row?.details?.timeline?.find((step) => step.what === 'Triaged')
-            ?.at ?? null,
+// The prototype's zone colours (zoneC): solid, white text except on yellow.
+const ZONE_CHIP: Record<TriageZone, string> = {
+    red: 'bg-[#c7141f] text-white',
+    yellow: 'bg-[#ffb020] text-[#1d1d1f] dark:bg-amber-400',
+    green: 'bg-[#34c759] text-white',
+};
+const GREY_CHIP =
+    'bg-[#ececf0] text-[#3a3a3c] dark:bg-white/10 dark:text-zinc-300';
+const coverageChip = computed(() => {
+    const label = props.row?.coverageLabel ?? '';
+
+    return label === 'Self-pay' || label === 'OTC' ? label : `Panel: ${label}`;
+});
+const firstReason = computed(
+    () => props.row?.visitNotes?.split(/[,;·]/)[0]?.trim() || null,
 );
-const statusWord = computed(() =>
-    props.row?.statusLabel === 'Serving Now'
-        ? 'Serving now'
-        : (props.row?.statusLabel ?? ''),
+const subline = computed(() =>
+    [props.row?.patientNumber, props.row?.patientAgeSex, firstReason.value]
+        .filter(Boolean)
+        .join(' · '),
 );
+const journey = computed(() => props.row?.details?.journey ?? []);
+// The prototype's Duration: minutes since registration, to the end of the journey or now.
+const duration = computed(() => {
+    const steps = journey.value.filter((step) => step.minutes !== null);
+    const total = steps.reduce((sum, step) => sum + (step.minutes ?? 0), 0);
+
+    if (!steps.length) {
+        return props.row?.durationLabel ?? '·';
+    }
+
+    // Past an hour it reads "1 hr 5 min", as on the board.
+    return total >= 60
+        ? `${Math.floor(total / 60)} hr ${total % 60} min`
+        : `${total} min`;
+});
+const canEdit = computed(() => !props.viewOnly && !!props.row?.can.update);
+const editHref = computed(() =>
+    props.row ? `${visitHref(props.row.visitNumber)}/edit` : '',
+);
+const tiles = computed(() => {
+    const row = props.row;
+
+    if (!row) {
+        return [];
+    }
+
+    const panel =
+        row.coverageLabel !== 'Self-pay' && row.coverageLabel !== 'OTC';
+
+    return [
+        { k: 'Arrived', v: row.arrivedTime, pen: false },
+        { k: 'Duration', v: duration.value, pen: false },
+        {
+            k: 'Visit type',
+            v: row.visitType === 'otc' ? 'Medicine only (OTC)' : 'Consultation',
+            pen: true,
+        },
+        {
+            k: 'Coverage',
+            v: panel
+                ? [
+                      row.coverageLabel,
+                      row.details?.memberReference,
+                      row.panelNote,
+                  ]
+                      .filter(Boolean)
+                      .join(' · ')
+                : 'Self-pay',
+            pen: true,
+        },
+        {
+            k: 'Doctor and room',
+            v: [doctorDisplayName(row.doctorName) || 'Auto', row.callRoom]
+                .filter(Boolean)
+                .join(' · '),
+            pen: row.statusTone === 'waiting',
+        },
+        { k: 'Visit reasons', v: row.visitNotes || '·', pen: true },
+        { k: 'Phone', v: row.details?.phone ?? 'Not recorded', pen: false },
+    ];
+});
+const notReadyLine = computed(() => {
+    const hold = props.row?.callHold;
+
+    if (!hold?.active && !hold?.overridden) {
+        return null;
+    }
+
+    return hold.active
+        ? `Not ready to call: ${hold.reason}. The doctor's Call next skips this patient.`
+        : `Overridden by doctor: ${hold.reason}`;
+});
 const showMain = computed(
     () => !!props.main && !(props.viewOnly && props.main.kind === 'emit'),
 );
@@ -280,207 +371,189 @@ const showMain = computed(
     <Dialog :open="open" @update:open="emit('update:open', $event)">
         <DialogContent
             v-if="row"
-            class="max-h-[calc(100vh-40px)] w-[min(720px,calc(100vw-24px))] max-w-none overflow-y-auto rounded-[22px] p-0 sm:max-w-none"
+            :show-close-button="false"
+            class="flex max-h-[calc(100vh-40px)] w-[min(640px,calc(100vw-24px))] max-w-none flex-col gap-0 overflow-hidden rounded-[22px] border-0 p-0 text-[14px] leading-[1.45] shadow-[0_18px_50px_rgba(0,0,0,0.18),0_1px_2px_rgba(0,0,0,0.06)] sm:max-w-none"
             data-testid="visit-row-dialog"
             @open-auto-focus.prevent
         >
-            <DialogHeader class="px-5 pt-5">
-                <DialogTitle class="text-[19px]">
-                    {{ row.queueNumber ?? '—' }} · {{ row.patientName }}
-                </DialogTitle>
-                <DialogDescription class="flex flex-wrap items-center gap-2">
-                    <span class="tabular-nums"
-                        >{{ row.patientNumber }} · {{ row.visitNumber }}</span
+            <DialogHeader
+                class="flex-row items-start justify-between gap-2.5 px-5 pt-[18px] pb-2.5 text-left"
+            >
+                <div class="min-w-0">
+                    <DialogTitle class="text-[19px] font-bold">
+                        {{ row.queueNumber ?? '—' }} · {{ row.patientName }}
+                    </DialogTitle>
+                    <DialogDescription
+                        class="flex flex-wrap items-center gap-2 text-[13px] text-[#6e6e73] dark:text-muted-foreground"
                     >
-                    <WhatsAppLink
-                        :can-whatsapp="row.canWhatsapp"
-                        :route-key="row.visitNumber"
-                        context="visit"
-                        compact
-                    />
-                </DialogDescription>
+                        <span>{{ subline }}</span>
+                        <WhatsAppLink
+                            :can-whatsapp="row.canWhatsapp"
+                            :route-key="row.visitNumber"
+                            context="visit"
+                            compact
+                        />
+                    </DialogDescription>
+                </div>
+                <button
+                    type="button"
+                    aria-label="Close"
+                    class="grid size-[34px] shrink-0 place-items-center rounded-full bg-black/[0.06] text-[18px] dark:bg-white/10"
+                    @click="close"
+                >
+                    ×
+                </button>
             </DialogHeader>
 
-            <div class="flex flex-col gap-3 px-5 pb-2">
+            <div class="flex flex-col gap-3 overflow-y-auto px-5 pt-1.5 pb-4">
                 <div class="flex flex-wrap gap-1.5">
                     <span
-                        class="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold"
-                        >{{ statusWord }}</span
+                        class="rounded-full px-2.5 py-[3px] text-[12px] font-bold"
+                        :class="statusChip(row)"
+                        >{{ row.statusLabel }}</span
+                    >
+                    <span
+                        class="rounded-full px-2.5 py-[3px] text-[12px] font-bold"
+                        :class="GREY_CHIP"
+                        >{{ coverageChip }}</span
+                    >
+                    <span
+                        v-if="row.doctorName"
+                        class="rounded-full px-2.5 py-[3px] text-[12px] font-bold"
+                        :class="GREY_CHIP"
+                        >{{ doctorDisplayName(row.doctorName) }}</span
                     >
                     <span
                         v-if="row.priority === 'urgent'"
-                        class="rounded-full bg-destructive/10 px-2.5 py-0.5 text-xs font-semibold text-destructive"
+                        class="rounded-full bg-[#c7141f] px-2.5 py-[3px] text-[12px] font-bold text-white"
                         >Urgent</span
                     >
                     <span
-                        v-if="row.callHold?.active"
-                        class="rounded-full bg-warning/10 px-2.5 py-0.5 text-xs font-semibold text-warning-strong"
-                        >Not ready to call</span
-                    >
-                    <span
                         v-if="row.triage?.triaged"
-                        class="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold"
+                        class="rounded-full px-2.5 py-[3px] text-[12px] font-bold"
+                        :class="
+                            row.triage.zone
+                                ? ZONE_CHIP[row.triage.zone]
+                                : GREY_CHIP
+                        "
                         >{{ triageLabel(row.triage.zone) }}</span
                     >
                     <span
-                        v-else-if="row.triage && !row.triage.triaged"
-                        class="rounded-full border border-dashed px-2.5 py-0.5 text-xs text-muted-foreground"
-                        >No triage yet</span
-                    >
-                    <span
                         v-if="row.returnedFromDispensary"
-                        class="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold"
+                        class="rounded-full px-2.5 py-[3px] text-[12px] font-bold"
+                        :class="GREY_CHIP"
                         >Returned</span
                     >
                 </div>
 
                 <dl
-                    class="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2 text-[13px]"
+                    class="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2"
                 >
-                    <div class="rounded-xl bg-muted/60 px-2.5 py-2">
-                        <dt class="text-xs text-muted-foreground">Coverage</dt>
-                        <dd class="font-medium">
-                            {{ row.coverageLabel }}
-                            <template v-if="row.details?.memberReference">
-                                · {{ row.details.memberReference }}</template
-                            >
-                            <span
-                                v-if="row.panelNote"
-                                class="block text-xs font-normal text-muted-foreground"
-                                >{{ row.panelNote }}</span
-                            >
-                        </dd>
-                    </div>
-                    <div class="rounded-xl bg-muted/60 px-2.5 py-2">
-                        <dt class="text-xs text-muted-foreground">
-                            Doctor and room
-                        </dt>
-                        <dd class="font-medium">
-                            {{ doctorDisplayName(row.doctorName) }}
-                            <template v-if="row.callRoom">
-                                · {{ row.callRoom }}</template
-                            >
-                        </dd>
-                    </div>
-                    <div class="rounded-xl bg-muted/60 px-2.5 py-2">
-                        <dt class="text-xs text-muted-foreground">Arrived</dt>
-                        <dd class="font-medium tabular-nums">
-                            {{ row.arrivedDate }} · {{ row.arrivedTime }}
-                        </dd>
-                    </div>
-                    <div class="rounded-xl bg-muted/60 px-2.5 py-2">
-                        <dt class="text-xs text-muted-foreground">Duration</dt>
-                        <dd class="font-medium tabular-nums">
-                            {{ row.durationLabel }}
-                        </dd>
-                    </div>
                     <div
-                        v-if="row.completedAt"
-                        class="rounded-xl bg-muted/60 px-2.5 py-2"
+                        v-for="tile in tiles"
+                        :key="tile.k"
+                        class="rounded-xl bg-[#f5f5f7] px-2.5 py-2 dark:bg-white/5"
                     >
-                        <dt class="text-xs text-muted-foreground">Completed</dt>
-                        <dd class="font-medium tabular-nums">
-                            {{ row.completedAt }}
-                        </dd>
-                    </div>
-                    <div
-                        v-if="row.triage?.triaged"
-                        class="rounded-xl bg-muted/60 px-2.5 py-2"
-                    >
-                        <dt class="text-xs text-muted-foreground">Triage</dt>
-                        <dd class="font-medium">
-                            {{ triageLabel(row.triage.zone) }}
-                            <template v-if="triagedAt">
-                                · {{ triagedAt }}</template
+                        <div class="flex items-center gap-1">
+                            <dt
+                                class="flex-1 text-[12px] text-[#6e6e73] dark:text-muted-foreground"
                             >
-                        </dd>
-                    </div>
-                    <div class="rounded-xl bg-muted/60 px-2.5 py-2">
-                        <dt class="text-xs text-muted-foreground">Phone</dt>
-                        <dd class="font-medium tabular-nums">
-                            {{ row.details?.phone ?? 'Not recorded' }}
-                        </dd>
-                    </div>
-                    <div
-                        class="col-span-full rounded-xl bg-muted/60 px-2.5 py-2"
-                    >
-                        <dt class="text-xs text-muted-foreground">
-                            Visit notes
-                        </dt>
-                        <dd>
-                            <DisclosureText
-                                :text="row.visitNotes"
-                                variant="clamp-2"
-                                fallback="No reason recorded"
-                            />
+                                {{ tile.k }}
+                            </dt>
+                            <Link
+                                v-if="tile.pen && canEdit"
+                                :href="editHref"
+                                :aria-label="`Change ${tile.k}`"
+                                :title="`Change ${tile.k}`"
+                                class="grid size-6 place-items-center rounded-full border border-black/[0.12] bg-white text-[13px] leading-none text-[#006ae0] dark:border-white/20 dark:bg-card"
+                                >✎</Link
+                            >
+                        </div>
+                        <dd class="text-[13px] font-semibold break-words">
+                            {{ tile.v }}
                         </dd>
                     </div>
                 </dl>
 
-                <div v-if="row.details?.timeline?.length">
-                    <div class="mb-1 text-xs font-medium text-muted-foreground">
-                        Today
-                    </div>
-                    <ol class="flex flex-col gap-1 text-[13px]">
+                <div v-if="journey.length">
+                    <span
+                        class="mb-1 block text-[12px] font-semibold text-[#3a3a3c] dark:text-foreground/80"
+                        >Journey today</span
+                    >
+                    <ol>
                         <li
-                            v-for="step in row.details.timeline"
-                            :key="step.at + step.what"
-                            class="flex items-center gap-2"
+                            v-for="step in journey"
+                            :key="step.what"
+                            class="flex items-center gap-2.5 py-1.5"
                         >
                             <span
-                                class="size-2.5 shrink-0 rounded-full bg-primary/70"
+                                class="size-3.5 shrink-0 rounded-full"
+                                :class="
+                                    step.at
+                                        ? 'bg-[#007aff]'
+                                        : 'bg-[#d1d1d6] dark:bg-white/20'
+                                "
                                 aria-hidden="true"
                             ></span>
-                            <span>{{ step.what }}</span>
                             <span
-                                class="ml-auto text-muted-foreground tabular-nums"
+                                class="flex-1"
+                                :class="
+                                    step.at
+                                        ? 'font-semibold'
+                                        : 'text-[#6e6e73] dark:text-muted-foreground'
+                                "
+                                >{{ step.what }}</span
+                            >
+                            <span
+                                class="text-[13px] text-[#6e6e73] tabular-nums dark:text-muted-foreground"
                                 >{{ step.at }}</span
+                            >
+                            <span
+                                class="w-[70px] text-right text-[12px] font-bold tabular-nums"
+                                :class="
+                                    (step.minutes ?? 0) > 20
+                                        ? 'text-[#c7141f]'
+                                        : 'text-[#6e6e73] dark:text-muted-foreground'
+                                "
+                                >{{
+                                    step.minutes !== null
+                                        ? `${step.minutes} min`
+                                        : ''
+                                }}</span
                             >
                         </li>
                     </ol>
                 </div>
 
                 <div
-                    v-if="
-                        !viewOnly &&
-                        (row.callHold?.active ||
-                            row.callHold?.overridden ||
-                            branchId)
-                    "
-                    class="flex flex-wrap items-center gap-2"
+                    v-if="!viewOnly && notReadyLine"
+                    class="rounded-[10px] bg-[#fde7e9] px-2.5 py-2 text-[13px] font-semibold break-words text-[#a3121c] dark:bg-red-500/15 dark:text-red-300"
                 >
-                    <span
-                        v-if="row.callHold?.active || row.callHold?.overridden"
-                        class="block w-full rounded-[10px] bg-destructive/10 p-2 text-[13px] font-semibold break-words text-destructive"
-                    >
-                        {{
-                            row.callHold.active
-                                ? 'Not ready to call'
-                                : 'Overridden by doctor'
-                        }}: {{ row.callHold.reason }}
-                    </span>
-                    <CallReadinessActions
-                        v-if="branchId"
-                        :row="row"
-                        :branch-id="branchId"
-                        :from="from ?? 'queue'"
-                        @changed="emit('readinessChanged')"
-                    />
+                    {{ notReadyLine }}
                 </div>
+                <CallReadinessActions
+                    v-if="!viewOnly && branchId"
+                    :row="row"
+                    :branch-id="branchId"
+                    :from="from ?? 'queue'"
+                    variant="select"
+                    @changed="emit('readinessChanged')"
+                />
 
                 <!-- Her pick B (20 Dec 2026): every other action is a small icon with its name, always visible. -->
                 <div
                     v-if="items.length"
-                    class="flex flex-wrap gap-x-0.5 gap-y-2 border-t pt-3"
+                    class="flex flex-wrap gap-x-0.5 gap-y-1 border-t border-black/[0.07] pt-2.5 dark:border-white/10"
                     data-testid="visit-row-actions"
                 >
                     <template v-for="item in items" :key="item.key">
                         <Link
                             v-if="item.href"
                             :href="item.href"
-                            class="flex w-[76px] flex-col items-center gap-1 rounded-xl py-1 text-center text-xs leading-tight font-semibold text-foreground hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            :title="item.label"
+                            class="flex w-[72px] flex-col items-center gap-1 rounded-xl text-center text-[12px] leading-[1.25] font-semibold text-[#3a3a3c] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:text-foreground/80"
                             ><span
-                                class="grid size-10 place-items-center rounded-xl bg-muted"
+                                class="grid size-10 place-items-center rounded-xl bg-[#f5f5f7] text-[#1d1d1f] dark:bg-white/10 dark:text-foreground"
                                 ><component
                                     :is="item.icon"
                                     class="size-[18px]"
@@ -491,12 +564,12 @@ const showMain = computed(
                             v-else
                             type="button"
                             :disabled="item.disabled || busy"
-                            :title="item.title"
-                            class="flex w-[76px] flex-col items-center gap-1 rounded-xl py-1 text-center text-xs leading-tight font-semibold hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-45"
+                            :title="item.title ?? item.label"
+                            class="flex w-[72px] flex-col items-center gap-1 rounded-xl text-center text-[12px] leading-[1.25] font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-45"
                             :class="
                                 item.danger
-                                    ? 'text-destructive'
-                                    : 'text-foreground'
+                                    ? 'text-[#a3121c] dark:text-red-300'
+                                    : 'text-[#3a3a3c] dark:text-foreground/80'
                             "
                             :data-action="item.key"
                             @click="item.event && run(item.event)"
@@ -505,8 +578,8 @@ const showMain = computed(
                                 class="grid size-10 place-items-center rounded-xl"
                                 :class="
                                     item.danger
-                                        ? 'bg-destructive/10'
-                                        : 'bg-muted'
+                                        ? 'bg-[#fde7e9] text-[#a3121c] dark:bg-red-500/15 dark:text-red-300'
+                                        : 'bg-[#f5f5f7] text-[#1d1d1f] dark:bg-white/10 dark:text-foreground'
                                 "
                                 ><component
                                     :is="item.icon"
@@ -517,30 +590,36 @@ const showMain = computed(
                         </button>
                     </template>
                 </div>
-            </div>
 
-            <DialogFooter class="border-t px-5 py-4 sm:justify-end">
-                <Button variant="outline" class="rounded-full" @click="close"
-                    >Close</Button
-                >
-                <template v-if="showMain && main">
-                    <Button
-                        v-if="main.kind === 'link'"
-                        as-child
-                        class="rounded-full"
-                        ><Link :href="main.href">{{ main.label }}</Link></Button
+                <div class="flex flex-wrap justify-end gap-2">
+                    <template v-if="showMain && main">
+                        <Link
+                            v-if="main.kind === 'link'"
+                            :href="main.href"
+                            class="rounded-full border border-[#006ae0] bg-[#006ae0] px-4 py-2.5 font-bold text-white"
+                            >{{ main.label }}</Link
+                        >
+                        <button
+                            v-else
+                            type="button"
+                            class="rounded-full border border-[#006ae0] bg-[#006ae0] px-4 py-2.5 font-bold text-white disabled:opacity-45"
+                            :disabled="busy || main.disabled"
+                            :title="main.title"
+                            :data-main-action="row.visitNumber"
+                            @click="runMain"
+                        >
+                            {{ main.label }}
+                        </button>
+                    </template>
+                    <button
+                        type="button"
+                        class="rounded-full border border-black/15 bg-white px-4 py-2.5 font-bold text-[#1d1d1f] dark:border-white/20 dark:bg-card dark:text-foreground"
+                        @click="close"
                     >
-                    <Button
-                        v-else
-                        class="rounded-full"
-                        :disabled="busy || main.disabled"
-                        :title="main.title"
-                        :data-main-action="row.visitNumber"
-                        @click="runMain"
-                        >{{ main.label }}</Button
-                    >
-                </template>
-            </DialogFooter>
+                        Close
+                    </button>
+                </div>
+            </div>
         </DialogContent>
     </Dialog>
 </template>

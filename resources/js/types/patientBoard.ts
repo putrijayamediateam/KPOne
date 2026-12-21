@@ -28,6 +28,12 @@ export type PatientBoardRow = {
         phone: string | null;
         memberReference: string | null;
         timeline: Array<{ at: string; what: string }>;
+        /** Rebuild page 3: the prototype's "Journey today" steps; `at` and `minutes` are null until reached. */
+        journey?: Array<{
+            what: string;
+            at: string | null;
+            minutes: number | null;
+        }>;
     } | null;
     callHold?: CallReadiness | null;
     /** Q-13: the doctor's own row whose dispensary case waits for the doctor's check. */
@@ -47,6 +53,8 @@ export type PatientBoardRow = {
     patientNumber: string;
     /** Prototype row line: age in years and the sex initial, e.g. "45 M". */
     patientAgeSex?: string | null;
+    /** consultation or otc (prototype "Visit type" tile). */
+    visitType?: string;
     /** Minutes at the open step (registration board); null when unknown. */
     stepMinutes?: number | null;
     visitNumber: string;

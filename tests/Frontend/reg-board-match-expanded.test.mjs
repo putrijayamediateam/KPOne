@@ -21,7 +21,7 @@ test('the opened row shows the demo facts', () => {
         'Coverage',
         'Doctor and room',
         'Phone',
-        'Today',
+        'Journey today',
         'Visit details',
         'Edit visit',
         'Triage',

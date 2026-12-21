@@ -26,7 +26,11 @@ class BoardDetailsTest extends QueueTestCase
             $row = app(VisitDirectoryService::class)->search($ca, [])['data']->firstWhere('visitNumber', $visit->visit_number);
             $details = $row['details'];
 
-            $this->assertSame(['phone', 'memberReference', 'timeline'], array_keys($details));
+            $this->assertSame(['phone', 'memberReference', 'timeline', 'journey'], array_keys($details));
+            // Rebuild page 3: the prototype's "Journey today" steps, in order; only those reached carry a time.
+            $this->assertSame(['Registered', 'Triage done', 'Called by doctor', 'Dispensing', 'Bill ready', 'Paid, completed'], array_column($details['journey'], 'what'));
+            $this->assertSame('11:00 AM', $details['journey'][0]['at']);
+            $this->assertNull($details['journey'][1]['at']);
             $this->assertSame('••••6789', $details['phone']); // the synthetic number ends in 6789
             $this->assertNull($details['memberReference']); // self-pay
             $this->assertSame([

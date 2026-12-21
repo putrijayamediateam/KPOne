@@ -160,6 +160,12 @@ class VisitDirectoryService
         // Registration board = demo, expanded row: when the latest triage was recorded, only for visits whose zone this
         // viewer may already see (the same gate as the zone chip), one query for the page.
         $triagedIds = collect($triageZones)->filter(fn (array $zone): bool => $zone['triaged'])->keys()->all();
+        // Rebuild page 3: the triage recorder (CA, CA Supervisor) also sees when triage was done on visits past Waiting.
+        $triageRecorder = $actor->can(TriagePermissions::RECORD_BRANCH);
+        if ($triageRecorder) {
+            $triagedIds = $paginator->getCollection()->filter(fn (Visit $visit): bool => $visit->visit_type === 'consultation')
+                ->map(fn (Visit $visit): int => $visit->id)->values()->all();
+        }
         $triageTimes = $triagedIds === [] ? collect() : VisitTriageAssessment::query()
             ->from('visit_triage_assessments as t')
             ->where('t.organisation_id', $actor->organisation_id)
@@ -185,14 +191,14 @@ class VisitDirectoryService
 
         return [
             'data' => $paginator->getCollection()
-                ->map(function (Visit $visit) use ($actor, $branch, $eligibleDoctorIds, &$actionHints, $checkouts, $cases, $queueHints, $roomNames, $triageTimes): array {
+                ->map(function (Visit $visit) use ($actor, $branch, $eligibleDoctorIds, &$actionHints, $checkouts, $cases, $queueHints, $roomNames, $triageTimes, $triageZones, $triageRecorder): array {
                     $visit->setRelation('branch', $branch);
 
                     return [
                         ...$this->row($actor, $visit, $branch, $eligibleDoctorIds, $actionHints, $checkouts->get($visit->id), $cases->get($visit->id) ?? collect(), $queueHints),
                         'callRoom' => $visit->assigned_doctor_user_id !== null && $visit->queueEntry?->status === QueueEntry::STATUS_WAITING
                             ? ($roomNames[(int) $visit->assigned_doctor_user_id] ?? null) : null,
-                        'details' => $this->expandedDetails($visit, $branch, $triageTimes->get($visit->id)?->recorded_at),
+                        'details' => $this->expandedDetails($visit, $branch, $triageTimes->get($visit->id)?->recorded_at, $checkouts->get($visit->id), $cases->get($visit->id) ?? collect(), $triageRecorder || isset($triageZones[$visit->id])),
                     ];
                 })
                 ->values(),
@@ -208,9 +214,13 @@ class VisitDirectoryService
      * here (last four digits only), the member reference is the Panel's own text, and the timeline is built from stored
      * timestamps in the branch's time zone. The triage step appears only when the zone itself is visible to this viewer.
      *
-     * @return array{phone: string|null, memberReference: string|null, timeline: list<array{at: string, what: string}>}
+     * Rebuild page 3 (owner, 21 Dec 2026): `journey` is the prototype's "Journey today": its fixed steps in order, each
+     * with its time (or none yet) and the minutes spent there (to the next step, or to now while the visit is open).
+     *
+     * @param  Collection<int, DispensaryCase>  $cases
+     * @return array{phone: string|null, memberReference: string|null, timeline: list<array{at: string, what: string}>, journey: list<array{what: string, at: string|null, minutes: int|null}>}
      */
-    private function expandedDetails(Visit $visit, Branch $branch, mixed $triageAt): array
+    private function expandedDetails(Visit $visit, Branch $branch, mixed $triageAt, ?ConsultationCheckout $checkout = null, ?Collection $cases = null, bool $triageVisible = false): array
     {
         $steps = [['Registered', $visit->registered_at]];
         $entry = $visit->queueEntry;
@@ -236,7 +246,47 @@ class VisitDirectoryService
                 'at' => CarbonImmutable::parse($step[1])->setTimezone($branch->timezone)->format('H:i'),
                 'what' => $step[0],
             ])->all()),
+            'journey' => $this->journey($visit, $branch, $triageAt, $checkout, $cases ?? collect(), $triageVisible),
         ];
+    }
+
+    /**
+     * @param  Collection<int, DispensaryCase>  $cases
+     * @return list<array{what: string, at: string|null, minutes: int|null}>
+     */
+    private function journey(Visit $visit, Branch $branch, mixed $triageAt, ?ConsultationCheckout $checkout, Collection $cases, bool $triageVisible): array
+    {
+        $completedCase = $cases->where('status', DispensaryCase::STATUS_COMPLETED)->max('updated_at');
+        $steps = array_filter([
+            ['Registered', $visit->registered_at],
+            // The triage step shows only where this viewer may see the zone (the same gate as the zone chip).
+            $triageVisible && ($triageAt !== null || $visit->visit_type !== 'otc') ? ['Triage done', $triageAt] : null,
+            $visit->visit_type !== 'otc' ? ['Called by doctor', $visit->queueEntry?->called_at] : null,
+            ['Dispensing', $cases->min('created_at')],
+            ['Bill ready', $completedCase ?? $checkout?->created_at],
+            ['Paid, completed', $visit->completed_at],
+        ]);
+        $times = array_values(array_map(fn (array $step): ?CarbonImmutable => $step[1] === null ? null : CarbonImmutable::parse($step[1]), $steps));
+        $open = $visit->status === Visit::STATUS_REGISTERED;
+        $out = [];
+        foreach (array_values($steps) as $i => $step) {
+            $at = $times[$i];
+            $next = null;
+            for ($j = $i + 1; $j < count($times); $j++) {
+                if ($times[$j] !== null) {
+                    $next = $times[$j];
+                    break;
+                }
+            }
+            $end = $next ?? ($open && $at !== null ? CarbonImmutable::now() : null);
+            $out[] = [
+                'what' => $step[0],
+                'at' => $at?->setTimezone($branch->timezone)->format('g:i A'),
+                'minutes' => $at !== null && $end !== null ? max(0, (int) $at->diffInMinutes($end)) : null,
+            ];
+        }
+
+        return $out;
     }
 
     /** @return array<literal-string, literal-string> */
