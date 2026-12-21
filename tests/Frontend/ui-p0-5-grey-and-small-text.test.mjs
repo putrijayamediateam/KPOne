@@ -13,6 +13,9 @@ const kept = new Set([
     'resources/js/components/queue-display/TvLivePreview.vue',
     'resources/js/components/agents/office/AgentFigure.vue',
     'resources/js/components/agents/office/OfficeScene.vue',
+    // Rebuild page 1 (owner, 21 Dec 2026): the Registration board copies the prototype's 11 px chips and counts.
+    'resources/js/components/patient-board/RegistrationBoardRows.vue',
+    'resources/js/pages/Registration/Index.vue',
 ]);
 const generated = /\/(routes|actions|wayfinder)\//;
 

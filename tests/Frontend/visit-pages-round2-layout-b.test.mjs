@@ -66,7 +66,7 @@ test('chosen sliding pills on the visit pages are never bold', () => {
     }
 });
 
-test('the Online Check-in Requests tab carries its dark island up to the right end of the view tabs row', () => {
+test('the Check-in requests tab carries its dark island under the view tabs row', () => {
     const table = read(
         'resources/js/components/registration/QrIntakeTable.vue',
     );
@@ -83,7 +83,8 @@ test('the Online Check-in Requests tab carries its dark island up to the right e
     assert.match(block, /v-if="canCreate"/);
     assert.match(
         index,
-        /v-if="isQrIntake && qrIntakes"\s+id="registration-qr-island"\s+class="ml-auto/,
+        // Rebuild page 1 (owner, 21 Dec 2026): the view tabs are the prototype's pill group, so the island sits below.
+        /v-if="isQrIntake && qrIntakes"\s+id="registration-qr-island"/,
     );
     assert.match(index, /:can-create="canCreate"/);
 });

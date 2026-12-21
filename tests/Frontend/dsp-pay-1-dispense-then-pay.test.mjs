@@ -81,7 +81,7 @@ test('a Dispensing row opens its dispensary and an Awaiting billing row opens th
         registrationRows,
         /dialogRow\.value = row; dialogOpen\.value = true;/,
     );
-    assert.match(registrationRows, /class="cursor-pointer border-b/);
+    assert.match(registrationRows, /class="board-grid cursor-pointer[^"]*border-t/);
     assert.match(
         read('resources/js/pages/Registration/Index.vue'),
         /awaitingBilling: visit\.awaitingBilling,/,

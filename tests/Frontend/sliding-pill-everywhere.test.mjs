@@ -92,9 +92,9 @@ test('Today, Online Check-in Requests and Patients are one remembered group on b
     const board = read('resources/js/pages/Registration/Index.vue');
     const patients = read('resources/js/pages/Patient/Index.vue');
 
-    for (const source of [board, patients]) {
-        assert.match(source, /<SlidingPill remember="registration-views" \/>/);
-    }
+    // Rebuild page 1 (owner, 21 Dec 2026): the board's view tabs are the prototype's grey pill group (no sliding pill);
+    // the Patients page keeps its remembered pill until its own rebuild.
+    assert.match(patients, /<SlidingPill remember="registration-views" \/>/);
 
     assert.match(board, /@click="selectView\(tab\.value\)"/);
     assert.match(

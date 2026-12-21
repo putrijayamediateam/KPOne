@@ -40,10 +40,11 @@ test('the phone comes masked from the server and the page never builds it from a
     assert.match(dialog, /row\.details\?\.phone\s*\?\?\s*'Not recorded'/);
 });
 
-test('the subline says arrived and the time is the branch time the server sent', () => {
+test('the subline shows the patient number, age and sex, and the visit reason (prototype)', () => {
+    // Rebuild page 1 (owner, 21 Dec 2026): "KP-000877 · 45 M · Cough and flu".
     assert.ok(
         flat.includes(
-            '{{ row.patientNumber }} · arrived {{ row.arrivedTime }}',
+            '[row.patientNumber, row.patientAgeSex, row.visitNotes]',
         ),
     );
 });
