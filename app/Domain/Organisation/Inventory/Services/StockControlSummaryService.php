@@ -93,7 +93,7 @@ final class StockControlSummaryService
      * shortcut: every branch takes stock weekly on Monday (the prototype has no screen to change it); add a branch
      * setting when the clinic wants another day.
      *
-     * @return array{schedule: list<array<string, mixed>>, past: list<array<string, mixed>>}
+     * @return array{schedule: array<int, array<string, mixed>>, past: list<array<string, mixed>>}
      */
     public function stockTakes(User $actor): array
     {

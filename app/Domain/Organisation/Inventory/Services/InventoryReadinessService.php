@@ -131,15 +131,10 @@ final class InventoryReadinessService
     }
 
     /**
-     * CL3: the three checks KPJaya records for the branch, counted across every page; also on the Opening stock tab.
-     *
-     * @return array{skus: int, unitsToVerify: int, openingsToSign: int, sharedBarcodes: int}
-     */
-    /**
      * Run test fix (owner, 21 Dec 2026): the openings waiting for sign-off at the branch, oldest first, for the
      * Sign off pop-up on the Opening stock card (the prototype signs off there, not on a separate page).
      *
-     * @return list<array<string, mixed>>
+     * @return array<int, array<string, mixed>>
      */
     public function pendingOpenings(User $actor, Branch $branch, int $limit = 50): array
     {
@@ -151,6 +146,11 @@ final class InventoryReadinessService
                 'batch' => $row->batch_number, 'expiry' => $row->expiry_date, 'canVerify' => $actor->can(self::VERIFY) && (int) $row->actor_user_id !== $actor->id])->values()->all();
     }
 
+    /**
+     * CL3: the three checks KPJaya records for the branch, counted across every page; also on the Opening stock tab.
+     *
+     * @return array{skus: int, unitsToVerify: int, openingsToSign: int, sharedBarcodes: int}
+     */
     public function checklist(User $actor, Branch $branch): array
     {
         return [
