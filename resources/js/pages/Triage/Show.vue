@@ -633,6 +633,36 @@ const submit = () => {
                 </div>
             </fieldset>
 
+            <!-- With no approved guideline there are no signs to tick: the two fields show, switched off, as in the prototype. -->
+            <div
+                v-if="!guideline"
+                class="grid gap-2.5 sm:grid-cols-2"
+                data-testid="triage-signs-off"
+            >
+                <div
+                    v-for="label in [
+                        'Red flags (any one = Red)',
+                        'Yellow signs',
+                    ]"
+                    :key="label"
+                >
+                    <span
+                        class="mb-1 block text-[12px] font-semibold text-foreground/80"
+                        >{{ label }}</span
+                    >
+                    <div
+                        aria-disabled="true"
+                        class="flex h-10 items-center justify-between rounded-[10px] border border-[#c7c7cc] bg-muted/50 px-3 text-[14px] text-muted-foreground dark:border-white/20"
+                    >
+                        None
+                        <ChevronDown class="size-4" aria-hidden="true" />
+                    </div>
+                </div>
+                <p class="text-[12px] text-muted-foreground sm:col-span-2">
+                    Red flags and yellow signs come from the approved Triage
+                    guideline. None is approved yet.
+                </p>
+            </div>
             <div
                 v-if="signGroups.length"
                 class="grid gap-2.5 sm:grid-cols-2"
