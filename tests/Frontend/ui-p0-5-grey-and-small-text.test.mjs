@@ -16,6 +16,9 @@ const kept = new Set([
     // Rebuild page 1 (owner, 21 Dec 2026): the Registration board copies the prototype's 11 px chips and counts.
     'resources/js/components/patient-board/RegistrationBoardRows.vue',
     'resources/js/pages/Registration/Index.vue',
+    // Rebuild page 2 (owner, 21 Dec 2026): Register visit copies the prototype's 11 px chips, counts and hints.
+    'resources/js/pages/Registration/Create.vue',
+    'resources/js/pages/Patient/Create.vue',
 ]);
 const generated = /\/(routes|actions|wayfinder)\//;
 

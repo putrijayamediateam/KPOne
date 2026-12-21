@@ -335,7 +335,7 @@ const onKeydown = (event: KeyboardEvent) => {
             v-if="chips && chipReasons.length"
             role="group"
             aria-label="Visit Reasons"
-            class="flex flex-wrap gap-2"
+            class="flex flex-wrap gap-1.5"
         >
             <button
                 v-for="reason in visibleChips"
@@ -349,18 +349,16 @@ const onKeydown = (event: KeyboardEvent) => {
                 "
                 :class="
                     modelValue.includes(reason.publicId)
-                        ? 'border-primary bg-primary/8 font-semibold text-primary'
-                        : 'border-border bg-card text-foreground hover:bg-muted/50'
+                        ? 'border-[#007aff] bg-[#007aff] text-white'
+                        : 'border-black/15 bg-card text-foreground hover:bg-black/[0.035] dark:border-white/20'
                 "
-                class="min-h-10 rounded-[9px] border px-4 text-[13.5px] transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 max-lg:min-h-11"
+                class="rounded-full border-[1px] border-solid px-3 py-1.5 text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007aff] disabled:opacity-50"
                 @click="toggleChip(reason)"
             >
                 {{
                     modelValue[0] === reason.publicId
-                        ? `Main: ${reason.name}`
-                        : modelValue.includes(reason.publicId)
-                          ? reason.name
-                          : `+ ${reason.name}`
+                        ? `${reason.name} · main`
+                        : reason.name
                 }}
             </button>
             <button

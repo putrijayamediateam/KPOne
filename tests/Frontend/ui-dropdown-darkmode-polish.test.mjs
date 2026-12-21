@@ -89,10 +89,11 @@ test('Staff directory filters use the shared custom select with unchanged criter
 });
 
 test('Register Visit uses theme-aware Clean Look selection and readable semantic text', () => {
-    // Page review (owner, 4 Dec 2026): the chosen patient sits on a pale blue card with an initials circle, not a green wash.
+    // Page review (owner, 4 Dec 2026): an initials circle, not a green wash. Rebuild page 2 (owner, 21 Dec 2026): the
+    // prototype's white card with a pale blue initials circle.
     assert.match(
         registerVisit,
-        /rounded-\[14px\] bg-primary\/6 px-3\.5 py-3 dark:bg-primary\/12/,
+        /rounded-full bg-\[#006ae0\]\/10 font-bold text-\[#006ae0\] dark:text-primary/,
     );
     assert.match(registerVisit, /text-foreground/);
     assert.match(registerVisit, /text-muted-foreground/);

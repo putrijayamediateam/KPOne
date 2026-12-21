@@ -42,27 +42,37 @@ test('the reason search is a clear box with a magnifier, and the empty Family bo
     assert.match(family, /No relatives linked yet\./);
 });
 
-test('on a phone the chosen patient card drops the avatar so the name fits beside Change', () => {
-    assert.match(page, /text-primary-foreground max-sm:hidden lg:size-14/);
-    assert.match(page, /max-lg:min-h-11 max-sm:px-3"/);
+// Rebuild page 2 (owner, 21 Dec 2026): the prototype's chosen patient card: a 40 px avatar, two grey counts, Change.
+test('the chosen patient card is the prototype card: avatar, name, two counts, Change', () => {
+    assert.match(
+        page,
+        /flex size-10 shrink-0 items-center justify-center rounded-full bg-\[#006ae0\]\/10 font-bold/,
+    );
+    assert.match(
+        page,
+        /rounded-\[10px\] bg-\[#f5f5f7\] px-2 py-1\.5 dark:bg-muted/,
+    );
+    assert.match(page, /@click="changePatient"/);
 });
 
 test('layout B: the chosen patient and their previous visits on the left, the form on the right', () => {
-    assert.match(page, /'w-\[min\(1080px,calc\(100%-32px\)\)\]'/);
+    assert.match(page, /'w-\[min\(1080px,calc\(100vw-24px\)\)\]'/);
     assert.match(
         page,
-        /'lg:grid lg:grid-cols-\[260px_minmax\(0,1fr\)\] lg:items-start':\s*visitReady/,
+        /<div v-else class="flex flex-wrap items-start gap-3\.5">/,
     );
-    assert.match(page, /<aside v-else aria-label="Chosen patient"/);
+    assert.match(
+        page,
+        /aria-label="Chosen patient"\s+class="flex max-w-\[280px\] flex-\[1_1_240px\]/,
+    );
     assert.match(page, /\/registration\/previous-visits\?patient_number=/);
     assert.match(
         page,
         /watch\(\(\) => form\.patient_number, loadPreviousVisits, \{ immediate: true \}\)/,
     );
     assert.match(page, /Previous visits here/);
-    // On a phone the history folds into one line the CA can open.
-    assert.match(page, /:aria-expanded="historyOpen"/);
-    assert.match(page, /\{ 'max-lg:hidden': !historyOpen \}/);
+    // Rebuild page 2: the prototype's count line under the heading; every visit is listed (no fold on a phone).
+    assert.match(page, /\{\{ historyLine \}\}/);
     // The old "Check and register" list becomes one summary line beside Register.
     assert.match(page, /data-testid="register-visit-summary"/);
     assert.doesNotMatch(page, /4\. Check and register/);

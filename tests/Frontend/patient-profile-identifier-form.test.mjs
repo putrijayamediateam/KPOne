@@ -82,7 +82,8 @@ test('Register visit from the profile opens over that profile and closes back to
     );
     assert.match(create, /<PatientProfile v-bind="profile" backdrop \/>/);
     assert.match(create, /router\.visit\(closeHref\)/);
-    assert.equal(create.match(/:href="closeHref"/g)?.length, 2);
+    // Rebuild page 2 (owner, 21 Dec 2026): like the prototype, only the × closes; there is no Cancel button.
+    assert.equal(create.match(/:href="closeHref"/g)?.length, 1);
     assert.match(create, /return_to_patient: true/);
 });
 

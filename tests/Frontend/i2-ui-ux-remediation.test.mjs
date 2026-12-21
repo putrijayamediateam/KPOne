@@ -101,7 +101,13 @@ test('Visit forms contain no standalone arrow text and retain labelled Panel ref
         assert.match(source, /for="panel-id"/);
         assert.match(source, /id="coverage-member-reference"/);
         assert.match(source, /for="coverage-member-reference"/);
-        assert.match(source, /trigger-class="h-10 max-lg:min-h-11"/);
+        // Rebuild page 2 (owner, 21 Dec 2026): Register visit's Panel list is the prototype's 40 px box.
+        assert.match(
+            source,
+            path.endsWith('Create.vue')
+                ? /:trigger-class="fieldSelectClass"/
+                : /trigger-class="h-10 max-lg:min-h-11"/,
+        );
         assert.match(source, /v-model="form\.coverage_member_reference"/);
     }
 });

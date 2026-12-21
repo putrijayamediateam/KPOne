@@ -30,13 +30,15 @@ test('the Visit page has a dark island with where the visit is, its time in clin
 test('Register visit keeps one card: type and priority side by side, coverage inside, the summary in the island', () => {
     assert.doesNotMatch(create, /Before you register/);
     assert.match(create, /v-for="option in priorityOptions"/);
-    assert.match(create, /:chip-limit="4"/);
+    // Rebuild page 2 (owner, 21 Dec 2026): every quick reason chip shows, as in the prototype (no More fold).
+    assert.doesNotMatch(create, /:chip-limit=/);
     assert.ok(
         create.indexOf('Priority') < create.indexOf('Visit Reason · up to 5'),
     );
+    // Rebuild page 2 (owner, 21 Dec 2026): Coverage is the prototype's small bold label (a legend).
     assert.ok(
         create.indexOf('id="assigned-doctor-label"') <
-            create.indexOf('Coverage\n'),
+            create.indexOf('>Coverage</legend>'),
     );
     const summary = create.indexOf('data-testid="register-visit-summary"');
     assert.match(create.slice(summary - 900, summary), island);
@@ -61,9 +63,12 @@ test('the reason picker folds quick chips behind More only when a limit is set, 
 });
 
 test('chosen sliding pills on the visit pages are never bold', () => {
-    for (const page of [create, edit]) {
-        assert.match(page, /lg:min-h-8\$\{on \? ' text-foreground' : ''\}/);
-    }
+    assert.match(edit, /lg:min-h-8\$\{on \? ' text-foreground' : ''\}/);
+    // Rebuild page 2 (owner, 21 Dec 2026): Register visit's pills are the prototype's, every one 600 weight, chosen or not.
+    assert.match(
+        create,
+        /font-semibold whitespace-nowrap [^`]*lg:min-h-8 \$\{on \? 'text-foreground' : 'text-muted-foreground hover:text-foreground'\}/,
+    );
 });
 
 test('the Check-in requests tab carries its dark island under the view tabs row', () => {
