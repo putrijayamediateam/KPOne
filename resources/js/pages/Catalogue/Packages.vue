@@ -18,6 +18,7 @@ import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.v
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
 import { rmToSen } from '@/lib/money';
@@ -263,6 +264,27 @@ const sendPublish = () => {
 const activeCount = computed(
     () => props.packages.filter((row) => row.isActive).length,
 );
+// Owner, 21 Dec 2026: Package looks like the Medicine and Service tabs: search, status and the list on the left, the
+// chosen package on the right. The list is short, so it filters in the browser.
+const search = ref('');
+const status = ref<'all' | 'active' | 'inactive'>('all');
+const statusOptions = [
+    { value: 'all' as const, label: 'All' },
+    { value: 'active' as const, label: 'Active' },
+    { value: 'inactive' as const, label: 'Inactive' },
+];
+const shown = computed(() => {
+    const needle = search.value.trim().toLowerCase();
+
+    return props.packages.filter(
+        (row) =>
+            (status.value === 'all' ||
+                row.isActive === (status.value === 'active')) &&
+            (needle === '' ||
+                row.name.toLowerCase().includes(needle) ||
+                row.code.toLowerCase().includes(needle)),
+    );
+});
 
 const ruleText = (row: PackageRow): string => {
     const parts: string[] = [];
@@ -478,321 +500,341 @@ const confirmToggle = () => {
     <PageFrame width="wide">
         <PageHeader class="text-base" title="Product & service" hide-branch />
 
+        <!-- Owner, 21 Dec 2026: the same page as Medicine and Service, only another tab: the list on the left (search,
+             tabs, status, + New) and the chosen package on the right. -->
         <div
-            class="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start"
+            class="grid min-w-0 gap-4 lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start"
         >
             <section
-                class="min-w-0 overflow-hidden rounded-2xl bg-card shadow-card"
+                class="grid min-w-0 content-start gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
                 aria-label="Packages"
+                data-testid="package-list"
             >
-                <!-- Owner, 21 Dec 2026 (card A): Package is the third tab beside Medicine and Service, inside the list. -->
-                <div class="grid gap-2 px-4 pt-4 pb-2">
+                <Label for="package-search" class="sr-only">Search</Label>
+                <Input
+                    id="package-search"
+                    v-model="search"
+                    placeholder="Search name or code"
+                    autocomplete="off"
+                />
+                <div class="flex flex-wrap items-center justify-between gap-2">
                     <InventoryHubTabs hub="setup" current="packages" />
                     <div
-                        class="flex flex-wrap items-center justify-between gap-2"
+                        class="relative flex w-fit rounded-full bg-muted p-[3px]"
+                        role="group"
+                        aria-label="Status"
                     >
-                        <span class="text-xs text-muted-foreground"
-                            >{{ activeCount }} active · Self-pay only · no extra
-                            discount</span
-                        >
+                        <SlidingPill />
                         <button
-                            v-if="canManage"
-                            data-testid="package-new"
+                            v-for="option in statusOptions"
+                            :key="option.value"
                             type="button"
-                            class="inline-flex min-h-9 items-center gap-1 rounded-md px-1 text-[13px] font-semibold text-primary hover:text-primary/80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                            @click="openForm(null)"
+                            class="relative z-10 rounded-full px-3 py-1 text-xs font-semibold"
+                            :class="
+                                status === option.value
+                                    ? 'text-foreground'
+                                    : 'text-muted-foreground'
+                            "
+                            :aria-pressed="status === option.value"
+                            @click="status = option.value"
                         >
-                            + New package
+                            {{ option.label }}
                         </button>
                     </div>
                 </div>
+                <div class="flex items-center justify-between gap-2">
+                    <p class="text-xs text-muted-foreground tabular-nums">
+                        {{ shown.length }} of {{ packages.length }} packages ·
+                        {{ activeCount }} active
+                    </p>
+                    <button
+                        v-if="canManage"
+                        data-testid="package-new"
+                        type="button"
+                        class="inline-flex min-h-9 items-center gap-1 rounded-md px-1 text-[13px] font-semibold text-primary hover:text-primary/80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        @click="openForm(null)"
+                    >
+                        + New
+                    </button>
+                </div>
                 <EmptyState
                     v-if="packages.length === 0"
-                    class="m-4"
                     title="Set up the first package"
                     description="Bundle services and medicines, and choose when doctors are shown it. Then publish its one Self-pay price."
                 />
-                <!-- UI parity (owner, 20 Dec 2026): the prototype's Packages table (items, price if bought separately,
-                     package price) and its own "Suggest to doctors when" card below. -->
-                <table v-else class="w-full text-left text-[13px]">
-                    <thead>
-                        <tr class="text-xs text-muted-foreground">
-                            <th class="px-4 py-2 font-medium">Package</th>
-                            <th class="px-2 py-2 font-medium">Items</th>
-                            <th class="px-2 py-2 font-medium">
-                                Price if bought separately
-                            </th>
-                            <th class="px-2 py-2 font-medium">Package price</th>
-                            <th class="px-2 py-2 font-medium">Status</th>
-                            <th class="px-4 py-2">
-                                <span class="sr-only">Actions</span>
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="row in packages"
-                            :key="row.publicId"
-                            class="cursor-pointer border-t"
+                <EmptyState
+                    v-else-if="shown.length === 0"
+                    title="No packages match this filter."
+                    description="Change the search or status."
+                />
+                <div v-else class="grid min-w-0 gap-0.5">
+                    <button
+                        v-for="row in shown"
+                        :key="row.publicId"
+                        type="button"
+                        class="flex min-w-0 items-center gap-2.5 rounded-[10px] px-2 py-2 text-left"
+                        :class="
+                            row.publicId === selected?.publicId
+                                ? 'bg-primary/[0.08]'
+                                : 'hover:bg-muted/50'
+                        "
+                        :aria-pressed="row.publicId === selected?.publicId"
+                        :data-testid="`package-row-${row.code}`"
+                        @click="selectedId = row.publicId"
+                    >
+                        <span
+                            class="w-[3px] self-stretch rounded-full"
                             :class="
                                 row.publicId === selected?.publicId
-                                    ? 'bg-primary/5 shadow-[inset_3px_0_0_var(--primary)]'
-                                    : 'hover:bg-muted/40'
+                                    ? 'bg-primary'
+                                    : 'bg-transparent'
                             "
-                            :data-testid="`package-row-${row.code}`"
-                            @click="selectedId = row.publicId"
+                            aria-hidden="true"
+                        />
+                        <span class="grid min-w-0 flex-1">
+                            <span
+                                class="truncate text-[13.5px]"
+                                :class="
+                                    row.publicId === selected?.publicId
+                                        ? 'font-semibold'
+                                        : ''
+                                "
+                                >{{ row.name }}</span
+                            >
+                            <span
+                                class="truncate text-xs text-muted-foreground tabular-nums"
+                                >{{ row.code }} · {{ row.items.length }}
+                                {{ row.items.length === 1 ? 'item' : 'items' }}
+                                · {{ listPrice(row) }}</span
+                            >
+                        </span>
+                        <span
+                            v-if="!row.isActive"
+                            class="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground"
+                            >Inactive</span
                         >
-                            <td class="px-4 py-3 align-top">
-                                <div class="font-semibold">{{ row.name }}</div>
-                                <div class="text-xs text-muted-foreground">
-                                    {{ row.code }}
-                                </div>
-                            </td>
-                            <td
-                                class="max-w-[22rem] px-2 py-3 align-top text-xs"
-                                :title="contentsText(row)"
-                            >
-                                {{ contentsText(row) }}
-                            </td>
-                            <td class="px-2 py-3 align-top tabular-nums">
-                                {{ separatePrice(row) }}
-                            </td>
-                            <td
-                                class="px-2 py-3 align-top font-semibold tabular-nums"
-                            >
-                                {{ listPrice(row) }}
-                            </td>
-                            <td class="px-2 py-3 align-top">
-                                <StatusBadge
-                                    :status="
-                                        row.isActive ? 'active' : 'archived'
-                                    "
-                                    :tone="row.isActive ? 'success' : 'neutral'"
-                                />
-                            </td>
-                            <td class="px-4 py-3 text-right align-top">
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    class="rounded-full"
-                                    @click.stop="selectedId = row.publicId"
-                                    >Price</Button
-                                >
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </section>
-            <section
-                v-if="packages.length"
-                class="min-w-0 overflow-hidden rounded-2xl bg-card shadow-card xl:col-start-1"
-                aria-label="Suggest to doctors when"
-                data-testid="package-rules"
-            >
-                <div class="px-4 pt-4 pb-2">
-                    <h2 class="text-[15px] font-semibold">
-                        Suggest to doctors when
-                    </h2>
-                    <p class="text-xs text-muted-foreground">
-                        Rules that decide when the Consultation page suggests a
-                        package: age, sex, BMI and diagnoses. Only the attending
-                        doctor sees it.
-                    </p>
+                        <span
+                            v-else
+                            class="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary"
+                            >Package</span
+                        >
+                    </button>
                 </div>
-                <table class="w-full text-left text-[13px]">
-                    <thead>
-                        <tr class="text-xs text-muted-foreground">
-                            <th class="px-4 py-2 font-medium">Package</th>
-                            <th class="px-2 py-2 font-medium">Suggest when</th>
-                            <th class="px-4 py-2">
-                                <span class="sr-only">Edit</span>
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="row in packages"
-                            :key="row.publicId"
-                            class="border-t"
-                        >
-                            <td class="px-4 py-3 font-semibold">
-                                {{ row.name }}
-                            </td>
-                            <td class="px-2 py-3 text-xs">
-                                {{ ruleText(row) }}
-                            </td>
-                            <td class="px-4 py-3 text-right">
-                                <Button
-                                    v-if="canManage"
-                                    size="sm"
-                                    variant="outline"
-                                    class="rounded-full"
-                                    @click="openForm(row)"
-                                    >Edit</Button
-                                >
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
             </section>
 
-            <aside
-                v-if="selected"
-                class="overflow-hidden rounded-2xl bg-card shadow-card xl:col-start-2 xl:row-span-2 xl:row-start-1"
-                aria-label="Selected package"
-                data-testid="package-detail"
-            >
-                <div class="bg-primary px-4 py-3 text-primary-foreground">
-                    <div class="text-xs opacity-85">
-                        Selected · {{ selected.code }}
-                    </div>
-                    <div class="text-base font-semibold">
-                        {{ selected.name }}
-                    </div>
-                    <div class="text-xs opacity-85">
-                        Package · {{ selected.items.length }}
-                        {{ selected.items.length === 1 ? 'item' : 'items' }} ·
-                        Self-pay
-                    </div>
-                </div>
-                <div class="grid gap-3 px-4 py-3 text-sm">
-                    <div>
-                        <div class="font-semibold">Contents</div>
-                        <div
-                            v-for="item in selected.items"
-                            :key="`${item.type}:${item.publicId}`"
-                            class="flex justify-between gap-2"
-                        >
-                            <span
-                                >{{ item.name }} × {{ item.quantity }}
-                                <span
-                                    v-if="
-                                        item.type === 'medicine' &&
-                                        directionsText(item)
-                                    "
-                                    class="block text-xs text-muted-foreground"
-                                    >{{ directionsText(item) }}</span
-                                ></span
-                            >
-                            <span class="text-xs text-muted-foreground">{{
-                                item.type === 'service' ? 'Service' : 'Medicine'
-                            }}</span>
-                        </div>
-                    </div>
-                    <div class="grid gap-1.5" data-testid="package-price">
-                        <div class="flex items-center justify-between gap-2">
-                            <div class="font-semibold">Self-pay price</div>
-                            <div v-if="books.length > 1" class="w-44">
-                                <OperationalSelect
-                                    id="package-price-book"
-                                    v-model="bookId"
-                                    label="Price book"
-                                    :options="bookOptions"
-                                />
-                            </div>
-                        </div>
-                        <template v-if="cell">
-                            <div class="flex justify-between gap-2">
-                                <span>Package price</span>
-                                <span class="font-semibold tabular-nums">{{
-                                    cell.current
-                                        ? rm(cell.current.amountSen)
-                                        : 'Not priced yet'
-                                }}</span>
-                            </div>
-                            <div
-                                class="flex justify-between gap-2 text-muted-foreground"
-                            >
-                                <span>Items bought one by one</span>
-                                <span class="tabular-nums">{{
-                                    cell.itemsTotalSen !== null
-                                        ? rm(cell.itemsTotalSen)
-                                        : '—'
-                                }}</span>
-                            </div>
-                            <div
-                                v-if="saving !== null"
-                                class="text-xs font-medium"
-                                :class="
-                                    saving > 0
-                                        ? 'text-success'
-                                        : 'text-destructive'
-                                "
-                            >
+            <div v-if="selected" class="grid min-w-0 gap-4">
+                <section
+                    class="grid gap-3 rounded-[18px] bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-[18px] dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
+                    aria-label="Selected package"
+                    data-testid="package-detail"
+                >
+                    <div
+                        class="flex flex-wrap items-start justify-between gap-2"
+                    >
+                        <div class="min-w-0">
+                            <div class="text-xs font-semibold text-primary">
+                                Package · {{ selected.items.length }}
                                 {{
-                                    saving > 0
-                                        ? `The patient saves ${rm(saving)}`
-                                        : 'Not lower than the items bought one by one'
+                                    selected.items.length === 1
+                                        ? 'item'
+                                        : 'items'
                                 }}
+                                · Self-pay only · no extra discount
                             </div>
-                            <p
-                                v-if="cell.missing.length"
-                                class="text-xs text-destructive"
+                            <h2 class="text-xl font-bold">
+                                {{ selected.name }}
+                            </h2>
+                            <div class="text-xs text-muted-foreground">
+                                Code {{ selected.code }} ·
+                                {{ contentsText(selected) }}
+                            </div>
+                        </div>
+                        <StatusBadge
+                            :status="selected.isActive ? 'active' : 'archived'"
+                            :tone="selected.isActive ? 'success' : 'neutral'"
+                        />
+                    </div>
+                    <div class="grid gap-2 sm:grid-cols-3">
+                        <div class="rounded-xl bg-card px-3 py-2.5">
+                            <div class="text-lg font-bold tabular-nums">
+                                {{ listPrice(selected) }}
+                            </div>
+                            <div class="text-xs text-muted-foreground">
+                                Package price
+                            </div>
+                        </div>
+                        <div class="rounded-xl bg-card px-3 py-2.5">
+                            <div class="text-lg font-bold tabular-nums">
+                                {{ separatePrice(selected) }}
+                            </div>
+                            <div class="text-xs text-muted-foreground">
+                                Price if bought separately
+                            </div>
+                        </div>
+                        <div class="rounded-xl bg-card px-3 py-2.5">
+                            <div class="text-lg font-bold tabular-nums">
+                                {{ selected.items.length }}
+                            </div>
+                            <div class="text-xs text-muted-foreground">
+                                Items in the package
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                <section
+                    class="rounded-[18px] bg-card shadow-card ring-1 ring-foreground/[0.04]"
+                    aria-label="Package details"
+                    data-testid="package-rules"
+                >
+                    <div class="grid gap-3 p-[18px] text-sm">
+                        <div>
+                            <div class="font-semibold">Contents</div>
+                            <div
+                                v-for="item in selected.items"
+                                :key="`${item.type}:${item.publicId}`"
+                                class="flex justify-between gap-2"
                             >
-                                Give these items their own Self-pay price here
-                                first: {{ cell.missing.join(', ') }}.
-                            </p>
-                            <p
-                                v-else-if="canPublish && !selected.isActive"
-                                class="text-xs text-muted-foreground"
-                            >
-                                Make the package active before pricing it.
-                            </p>
-                            <form
-                                v-else-if="canPublish"
-                                class="flex gap-2"
-                                @submit.prevent="startPublish"
-                            >
-                                <Label
-                                    for="package-price-amount"
-                                    class="sr-only"
-                                    >New package price in ringgit</Label
+                                <span
+                                    >{{ item.name }} × {{ item.quantity }}
+                                    <span
+                                        v-if="
+                                            item.type === 'medicine' &&
+                                            directionsText(item)
+                                        "
+                                        class="block text-xs text-muted-foreground"
+                                        >{{ directionsText(item) }}</span
+                                    ></span
                                 >
-                                <Input
-                                    id="package-price-amount"
-                                    v-model="priceAmount"
-                                    inputmode="decimal"
-                                    placeholder="0.00"
-                                />
-                                <Button
-                                    type="submit"
-                                    data-testid="package-price-publish"
-                                    >Publish price</Button
+                                <span class="text-xs text-muted-foreground">{{
+                                    item.type === 'service'
+                                        ? 'Service'
+                                        : 'Medicine'
+                                }}</span>
+                            </div>
+                        </div>
+                        <div class="grid gap-1.5" data-testid="package-price">
+                            <div
+                                class="flex items-center justify-between gap-2"
+                            >
+                                <div class="font-semibold">Self-pay price</div>
+                                <div v-if="books.length > 1" class="w-44">
+                                    <OperationalSelect
+                                        id="package-price-book"
+                                        v-model="bookId"
+                                        label="Price book"
+                                        :options="bookOptions"
+                                    />
+                                </div>
+                            </div>
+                            <template v-if="cell">
+                                <div class="flex justify-between gap-2">
+                                    <span>Package price</span>
+                                    <span class="font-semibold tabular-nums">{{
+                                        cell.current
+                                            ? rm(cell.current.amountSen)
+                                            : 'Not priced yet'
+                                    }}</span>
+                                </div>
+                                <div
+                                    class="flex justify-between gap-2 text-muted-foreground"
                                 >
-                            </form>
-                            <InputError :message="priceError" />
-                        </template>
-                        <p v-else class="text-xs text-muted-foreground">
-                            No Self-pay price book for this branch.
-                        </p>
+                                    <span>Items bought one by one</span>
+                                    <span class="tabular-nums">{{
+                                        cell.itemsTotalSen !== null
+                                            ? rm(cell.itemsTotalSen)
+                                            : '—'
+                                    }}</span>
+                                </div>
+                                <div
+                                    v-if="saving !== null"
+                                    class="text-xs font-medium"
+                                    :class="
+                                        saving > 0
+                                            ? 'text-success'
+                                            : 'text-destructive'
+                                    "
+                                >
+                                    {{
+                                        saving > 0
+                                            ? `The patient saves ${rm(saving)}`
+                                            : 'Not lower than the items bought one by one'
+                                    }}
+                                </div>
+                                <p
+                                    v-if="cell.missing.length"
+                                    class="text-xs text-destructive"
+                                >
+                                    Give these items their own Self-pay price
+                                    here first: {{ cell.missing.join(', ') }}.
+                                </p>
+                                <p
+                                    v-else-if="canPublish && !selected.isActive"
+                                    class="text-xs text-muted-foreground"
+                                >
+                                    Make the package active before pricing it.
+                                </p>
+                                <form
+                                    v-else-if="canPublish"
+                                    class="flex gap-2"
+                                    @submit.prevent="startPublish"
+                                >
+                                    <Label
+                                        for="package-price-amount"
+                                        class="sr-only"
+                                        >New package price in ringgit</Label
+                                    >
+                                    <Input
+                                        id="package-price-amount"
+                                        v-model="priceAmount"
+                                        inputmode="decimal"
+                                        placeholder="0.00"
+                                    />
+                                    <Button
+                                        type="submit"
+                                        data-testid="package-price-publish"
+                                        >Publish price</Button
+                                    >
+                                </form>
+                                <InputError :message="priceError" />
+                            </template>
+                            <p v-else class="text-xs text-muted-foreground">
+                                No Self-pay price book for this branch.
+                            </p>
+                        </div>
+                        <div>
+                            <div class="font-semibold">
+                                Suggest to doctors when
+                            </div>
+                            <div>{{ ruleText(selected) }}</div>
+                        </div>
+                        <div v-if="selected.doctorNote">
+                            <div class="font-semibold">Note for the doctor</div>
+                            <div>{{ selected.doctorNote }}</div>
+                        </div>
+                        <div v-if="canManage" class="flex gap-2">
+                            <Button
+                                class="flex-1"
+                                variant="outline"
+                                data-testid="package-edit"
+                                @click="openForm(selected)"
+                                >Edit package</Button
+                            >
+                            <Button
+                                variant="ghost"
+                                :class="
+                                    selected.isActive ? 'text-destructive' : ''
+                                "
+                                @click="pendingToggle = selected"
+                                >{{
+                                    selected.isActive
+                                        ? 'Archive'
+                                        : 'Make active'
+                                }}</Button
+                            >
+                        </div>
                     </div>
-                    <div>
-                        <div class="font-semibold">Suggest to doctors when</div>
-                        <div>{{ ruleText(selected) }}</div>
-                    </div>
-                    <div v-if="selected.doctorNote">
-                        <div class="font-semibold">Note for the doctor</div>
-                        <div>{{ selected.doctorNote }}</div>
-                    </div>
-                    <div v-if="canManage" class="flex gap-2">
-                        <Button
-                            class="flex-1"
-                            variant="outline"
-                            data-testid="package-edit"
-                            @click="openForm(selected)"
-                            >Edit package</Button
-                        >
-                        <Button
-                            variant="ghost"
-                            :class="selected.isActive ? 'text-destructive' : ''"
-                            @click="pendingToggle = selected"
-                            >{{
-                                selected.isActive ? 'Archive' : 'Make active'
-                            }}</Button
-                        >
-                    </div>
-                </div>
-            </aside>
+                </section>
+            </div>
         </div>
 
         <Dialog v-model:open="dialogOpen">
