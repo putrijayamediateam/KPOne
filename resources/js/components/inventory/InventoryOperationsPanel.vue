@@ -484,10 +484,11 @@ const purchaseOrderStatusLabel = (row: DocumentRow) =>
         ? 'Closed short'
         : ({
               draft: 'Draft',
-              submitted: 'Submitted',
-              approved: 'Approved',
-              partially_received: 'Partially received',
-              fully_received: 'Fully received',
+              // Run test (owner, 21 Dec 2026): the prototype's words on the chip.
+              submitted: 'Waiting for approval',
+              approved: 'Ordered, not received',
+              partially_received: 'Part received',
+              fully_received: 'Received',
               closed: 'Closed',
               cancelled: 'Cancelled',
           }[row.status] ?? undefined);
@@ -612,7 +613,11 @@ const openPurchaseOrderRow = (publicId: string) => {
 const poItems = (row: DocumentRow) =>
     row.lines
         .slice(0, 2)
-        .map((line) => line.item ?? line.sku)
+        // Run test (owner, 21 Dec 2026): the prototype says the quantity too, "Salbutamol Syrup 60mL × 24 bottles".
+        .map(
+            (line) =>
+                `${line.item ?? line.sku}${line.orderedQuantity ? ` × ${lineQuantity(line.orderedQuantity, line.stockUnit)}` : ''}`,
+        )
         .join(', ') +
     (row.lines.length > 2 ? ` +${row.lines.length - 2} more` : '');
 // The order's journey: each step is done once the status has passed it; the first step not done is the current one.
@@ -1794,11 +1799,11 @@ const saveReorder = () =>
                                         size="sm"
                                         variant="outline"
                                         class="min-h-11 rounded-full lg:min-h-8"
-                                        :aria-label="`Open ${row.number}`"
+                                        :aria-label="`View ${row.number}`"
                                         @click="
                                             openPurchaseOrderRow(row.publicId)
                                         "
-                                        >Open</Button
+                                        >View</Button
                                     >
                                 </td>
                             </tr>

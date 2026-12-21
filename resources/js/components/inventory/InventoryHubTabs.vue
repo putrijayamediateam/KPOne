@@ -53,7 +53,19 @@ const reportTabs = computed(() =>
 );
 // Owner, 21 Dec 2026 (card A): Product & service pills are Medicine, Service and Package; the Masterlist opens from the
 // SKU on a medicine and Prescribing options sit in Settings › Clinic settings.
-const pages = computed(() => activeGroup.value?.pages ?? []);
+const allPages = computed(() => activeGroup.value?.pages ?? []);
+// Run test (owner, 21 Dec 2026): only the prototype's pills in the row (plus the page open now); the others stay one
+// small link away, so no function is lost.
+const pages = computed(() =>
+    allPages.value.filter(
+        (item) => !item.extra || item.key === place.value?.page,
+    ),
+);
+const extraPages = computed(() =>
+    allPages.value.filter(
+        (item) => item.extra && item.key !== place.value?.page,
+    ),
+);
 // Run-test fixes (owner, 21 Dec 2026, prototype): every Inventory page gets the work numbers from the server; a page may
 // still pass a fresher number of its own.
 const allCounts = computed<Record<string, number>>(() => ({
@@ -178,6 +190,20 @@ const groupCount = (key: string): number =>
                 ></Link
             >
         </nav>
+        <p
+            v-if="extraPages.length > 0 && !isReports"
+            class="-mt-1 flex flex-wrap gap-x-3 text-xs text-muted-foreground"
+            data-testid="inventory-extra-pages"
+        >
+            Also:
+            <Link
+                v-for="item in extraPages"
+                :key="item.key"
+                :href="item.href"
+                class="font-medium text-primary hover:underline"
+                >{{ item.label }}</Link
+            >
+        </p>
         <!-- Menu 3 (owner pick C, 15 Dec 2026): the purchasing activity strip, on every Purchasing page. -->
     </div>
 </template>
