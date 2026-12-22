@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router, useRemember } from '@inertiajs/vue3';
-import { AlertTriangle, Boxes, Check } from '@lucide/vue';
+import { AlertTriangle, Boxes, Check, X } from '@lucide/vue';
 import {
     computed,
     nextTick,
@@ -101,13 +101,9 @@ const shows = (part: 'receive' | 'transfers') =>
 const deliveryReferences = reactive<Record<string, string>>({});
 // STK-62b: required delivery-order photos per order; never remembered between visits.
 const receiptPhotos = reactive<Record<string, File[]>>({});
-// Menu 4, owner pick C (15 Dec 2026): the quick receipt shows one medicine at a time beside a list of the order's
-// lines; every line's fields stay mounted (v-show), so switching lines never loses what was typed.
-const openReceiptLine = reactive<Record<string, string>>({});
-const shownReceiptLine = (row: {
-    publicId: string;
-    lines: { publicId: string }[];
-}) => openReceiptLine[row.publicId] ?? row.lines[0]?.publicId;
+// Page 5 (owner, 22 Dec 2026): the prototype's receive boxes (10px corners, grey edge).
+const receiveBox =
+    'h-11 w-full min-w-0 rounded-[10px] !border-[1px] border-0 border-[#8a8a93] bg-card px-2.5 text-[13px] text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:h-[34px] dark:border-white/25';
 const receiptLineReady = (lineId: string) => {
     const entry = receipt[lineId];
 
@@ -633,10 +629,15 @@ const openTransferRow = (publicId: string) => {
 };
 const openPurchaseOrderRow = (publicId: string) => {
     pickedPurchaseOrderId.value = publicId;
+    receiveOnly.value = false;
     poOpen.value = true;
 };
+// Page 5 (owner, 22 Dec 2026): Receive opens the prototype's narrow "Receive PO" pop-up, only the receipt forms.
+const receiveOnly = ref(false);
+const showPoDetail = computed(() => !(props.poTable && receiveOnly.value));
 const openReceive = (publicId: string) => {
     openPurchaseOrderRow(publicId);
+    receiveOnly.value = true;
     scrollToId(`quick-receipt-${publicId}`);
 };
 // Page 5 (owner, 22 Dec 2026): the Delivery problems card opens a PO's receive form at its problem section.
@@ -647,6 +648,7 @@ watch(
         if (request) {
             problemPurchaseOrderId.value = request.publicId;
             openPurchaseOrderRow(request.publicId);
+            receiveOnly.value = true;
             scrollToId(`split-lots-${request.publicId}`);
         }
     },
@@ -1952,29 +1954,46 @@ const saveReorder = () =>
                 <!-- UI parity: display: contents keeps the old grid; on the PO table this is a centred pop-up. The
                      content keeps its indentation so the tests that read it stay as they are. -->
                 <!-- prettier-ignore -->
-                <div v-show="!poTable || poOpen" :class="poTable ? 'fixed inset-0 z-50 overflow-y-auto bg-black/40 p-4 sm:p-8' : 'contents'" :role="poTable ? 'dialog' : undefined" :aria-modal="poTable ? 'true' : undefined" aria-label="Purchase order" data-testid="po-popup" @keydown.esc="poOpen = false" @click.self="poOpen = false"><div :class="poTable ? 'mx-auto grid max-w-5xl items-start gap-3 rounded-[22px] bg-background p-4 shadow-xl lg:grid-cols-[minmax(0,1fr)_300px]' : 'contents'"><div v-if="poTable" class="flex justify-end lg:col-span-2"><Button type="button" variant="outline" size="sm" class="min-h-11 rounded-full lg:min-h-8" @click="poOpen = false">Close</Button></div>
+                <div v-show="!poTable || poOpen" :class="poTable ? 'fixed inset-0 z-50 overflow-y-auto bg-black/40 p-4 sm:p-8' : 'contents'" :role="poTable ? 'dialog' : undefined" :aria-modal="poTable ? 'true' : undefined" aria-label="Purchase order" data-testid="po-popup" @keydown.esc="poOpen = false" @click.self="poOpen = false"><div :class="poTable ? receiveOnly ? 'mx-auto grid max-w-[760px] items-start gap-3 rounded-[22px] bg-card px-5 py-4 shadow-[0_18px_50px_rgba(0,0,0,0.18)]' : 'mx-auto grid max-w-5xl items-start gap-3 rounded-[22px] bg-card p-4 shadow-[0_18px_50px_rgba(0,0,0,0.18)] lg:grid-cols-[minmax(0,1fr)_280px]' : 'contents'"><div v-if="poTable && showPoDetail" class="flex justify-end lg:col-span-2"><button type="button" aria-label="Close" class="flex size-9 items-center justify-center rounded-full bg-black/[0.05] dark:bg-white/10" @click="poOpen = false"><X class="size-4" aria-hidden="true" /></button></div>
                 <article
                     v-for="row in operations.purchaseOrders"
                     v-show="
                         showsOrders && selectedPurchaseOrderId === row.publicId
                     "
                     :key="row.publicId"
-                    class="min-w-0 space-y-2 rounded-[22px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+                    :class="
+                        poTable
+                            ? 'min-w-0 space-y-2'
+                            : 'min-w-0 space-y-2 rounded-[22px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]'
+                    "
                 >
-                    <div class="flex flex-wrap items-center gap-2.5">
+                    <div
+                        v-show="showPoDetail"
+                        class="flex flex-wrap items-center gap-2.5"
+                    >
                         <span
-                            class="text-lg font-semibold tracking-tight break-words"
+                            class="text-[19px] font-bold tracking-tight break-words"
                             >{{ row.number }}</span
+                        ><span
+                            v-if="poTable"
+                            class="rounded-full px-2 py-0.5 text-xs font-semibold"
+                            :class="purchaseOrderChip(row)"
+                            >{{ purchaseOrderStatusLabel(row) }}</span
                         ><StatusBadge
+                            v-else
                             :status="row.status"
                             :label="purchaseOrderStatusLabel(row)"
                         />
                     </div>
-                    <p class="text-[12.5px] text-muted-foreground">
+                    <p
+                        v-show="showPoDetail"
+                        class="text-xs text-[#6e6e73] dark:text-muted-foreground"
+                    >
                         {{ row.supplier }} → {{ row.destination }}
                     </p>
                     <ol
                         v-if="row.status !== 'cancelled'"
+                        v-show="showPoDetail"
                         class="flex flex-wrap items-center gap-x-1.5 gap-y-2 py-1 text-[13px]"
                         aria-label="Order progress"
                         data-testid="po-journey"
@@ -2026,6 +2045,7 @@ const saveReorder = () =>
                     </ol>
                     <p
                         v-if="row.fromRequest"
+                        v-show="showPoDetail"
                         class="text-sm text-muted-foreground"
                         data-testid="po-from-request"
                     >
@@ -2033,6 +2053,7 @@ const saveReorder = () =>
                     </p>
                     <p
                         v-if="row.fromRfq"
+                        v-show="showPoDetail"
                         class="text-sm text-muted-foreground"
                         data-testid="po-from-rfq"
                     >
@@ -2040,6 +2061,7 @@ const saveReorder = () =>
                     </p>
                     <div
                         v-for="line in row.lines"
+                        v-show="showPoDetail"
                         :key="line.publicId"
                         class="grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 border-b border-border px-1 py-2.5 last-of-type:border-0"
                         data-testid="po-line-progress"
@@ -2084,6 +2106,7 @@ const saveReorder = () =>
                     </div>
                     <div
                         v-if="row.closeKind === 'short'"
+                        v-show="showPoDetail"
                         class="text-sm"
                         data-testid="po-short-closed"
                     >
@@ -2104,6 +2127,7 @@ const saveReorder = () =>
                             row.status === 'draft' &&
                             operations.permissions.createPurchaseOrders
                         "
+                        v-show="showPoDetail"
                         class="grid gap-2 rounded-[18px] bg-card-quiet p-3 sm:grid-cols-2"
                         @submit.prevent="updatePurchaseOrder(row)"
                     >
@@ -2174,227 +2198,234 @@ const saveReorder = () =>
                             >Update draft</Button
                         >
                     </form>
+                    <!-- Page 5 (owner, 22 Dec 2026): the prototype's "Receive PO" layout, one table row per medicine
+                         (Product, Counted, Expiry, Batch, Check), replacing the 15 Dec one-line-at-a-time panes. The
+                         delivery-order quantity and the total paid stay (accepted extra fields) under each row. -->
                     <form
                         v-if="canPurchase(row, 'receive')"
-                        class="grid items-start gap-2 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.6fr)] [&>fieldset]:grid-cols-1!"
+                        class="flex min-w-0 flex-col gap-2.5"
+                        :class="
+                            showPoDetail
+                                ? 'border-t border-black/[0.07] pt-3 dark:border-white/10'
+                                : ''
+                        "
                         data-testid="quick-receipt-panes"
                         :aria-labelledby="`quick-receipt-${row.publicId}`"
                         @submit.prevent="confirmPurchaseOrderReceipt(row)"
                     >
-                        <div
-                            class="flex flex-wrap items-center justify-between gap-2 md:col-span-2"
-                        >
-                            <h4
-                                :id="`quick-receipt-${row.publicId}`"
-                                class="text-sm font-semibold"
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <h4
+                                    :id="`quick-receipt-${row.publicId}`"
+                                    :class="showPoDetail ? 'text-[15px] font-bold' : 'text-[19px] font-bold'"
+                                >
+                                    Receive {{ row.number }}
+                                </h4>
+                                <p class="text-xs text-[#6e6e73] dark:text-muted-foreground">
+                                    {{ row.supplier }} · Count every box yourself,
+                                    in the stock unit (tablet, capsule), not
+                                    boxes.
+                                </p>
+                            </div>
+                            <button
+                                v-if="!showPoDetail"
+                                type="button"
+                                aria-label="Close"
+                                class="flex size-9 shrink-0 items-center justify-center rounded-full bg-black/[0.05] dark:bg-white/10"
+                                @click="poOpen = false"
                             >
-                                Quick receipt
-                            </h4>
-                            <Button
-                                type="submit"
-                                :disabled="busy"
-                                data-testid="quick-receipt-post"
-                                >Post receipt ({{
-                                    row.lines.filter((line) =>
-                                        receiptLineReady(line.publicId),
-                                    ).length
-                                }}
-                                of {{ row.lines.length }} ready)</Button
-                            >
+                                <X class="size-4" aria-hidden="true" />
+                            </button>
                         </div>
-                        <label class="grid gap-1 text-sm md:col-span-2"
-                            ><span>Delivery note or supplier invoice reference
-                            (required)</span>
-                            <Input
-                                v-model="deliveryReferences[row.publicId]"
-                                required
-                                maxlength="120"
-                                class="min-h-11"
-                                :aria-label="`${row.number} delivery reference`"
+                        <div class="flex flex-wrap items-end gap-2.5">
+                            <label
+                                class="flex max-w-[280px] min-w-0 flex-1 basis-[220px] flex-col gap-1"
+                                ><span class="text-xs text-[#6e6e73] dark:text-muted-foreground"
+                                    >Delivery order (DO) or supplier invoice
+                                    number</span
+                                ><input
+                                    v-model="deliveryReferences[row.publicId]"
+                                    required
+                                    maxlength="120"
+                                    placeholder="e.g. DO 88412"
+                                    :class="receiveBox"
+                                    :aria-label="`${row.number} delivery reference`"
+                            /></label>
+                            <ReceiptPhotoPicker
+                                class="min-w-0 flex-1 basis-[260px]"
+                                :model-value="receiptPhotos[row.publicId] ?? []"
+                                :label="`${row.number} quick receipt delivery order photos`"
+                                @update:model-value="
+                                    receiptPhotos[row.publicId] = $event
+                                "
                             />
-                        </label>
-                        <ReceiptPhotoPicker
-                            class="md:col-span-2"
-                            :model-value="receiptPhotos[row.publicId] ?? []"
-                            :label="`${row.number} quick receipt delivery order photos`"
-                            @update:model-value="
-                                receiptPhotos[row.publicId] = $event
-                            "
-                        />
-                        <ul
-                            class="overflow-hidden rounded-[18px] ring-1 ring-border"
+                        </div>
+                        <table
+                            class="w-full border-collapse text-[13px]"
                             :aria-label="`${row.number} medicines to receive`"
                         >
-                            <li
-                                v-for="line in row.lines"
-                                :key="`pick-${line.publicId}`"
-                                class="border-b border-border last:border-0"
-                            >
-                                <button
-                                    type="button"
-                                    class="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-sm"
-                                    :class="
-                                        shownReceiptLine(row) === line.publicId
-                                            ? 'bg-primary/10'
-                                            : 'hover:bg-muted'
-                                    "
-                                    :aria-pressed="
-                                        shownReceiptLine(row) === line.publicId
-                                    "
-                                    data-testid="quick-receipt-line"
-                                    @click="
-                                        openReceiptLine[row.publicId] =
-                                            line.publicId
-                                    "
+                            <thead>
+                                <tr
+                                    class="text-left text-[13px] text-[#6e6e73] dark:text-muted-foreground [&>th]:px-2 [&>th]:py-2 [&>th]:font-medium"
                                 >
-                                    <AlertTriangle
-                                        v-if="
+                                    <th>Product</th>
+                                    <th>Counted</th>
+                                    <th>Expiry</th>
+                                    <th>Batch</th>
+                                    <th>Check</th>
+                                </tr>
+                            </thead>
+                            <tbody
+                                v-for="line in row.lines"
+                                :key="line.publicId"
+                                class="[&>tr:first-child>td]:border-t [&>tr:first-child>td]:border-black/[0.07] dark:[&>tr:first-child>td]:border-white/10"
+                                data-testid="quick-receipt-line"
+                            >
+                                <tr class="align-top [&>td]:px-2 [&>td]:pt-[9px]">
+                                    <td class="min-w-[120px]">
+                                        <span
+                                            class="block font-semibold wrap-anywhere"
+                                            :title="line.sku"
+                                            >{{ line.item ?? line.sku }}</span
+                                        >
+                                        <span
+                                            class="block text-xs text-[#6e6e73] dark:text-muted-foreground"
+                                            >{{ lineProgress(row, line) }}</span
+                                        >
+                                    </td>
+                                    <td class="w-[88px]">
+                                        <input
+                                            v-model="receipt[line.publicId].quantity"
+                                            :aria-label="`${line.sku} counted, quantity this receipt`"
+                                            inputmode="decimal"
+                                            :class="[receiveBox, 'text-right']"
+                                        />
+                                    </td>
+                                    <td class="w-[150px]">
+                                        <DateField
+                                            v-model="receipt[line.publicId].expiryDate"
+                                            :aria-label="`${line.sku} expiry date`"
+                                        />
+                                    </td>
+                                    <td class="w-[120px]">
+                                        <input
+                                            v-model="receipt[line.publicId].batchNumber"
+                                            placeholder="Batch no."
+                                            :aria-label="`${line.sku} batch, received batch number`"
+                                            :class="receiveBox"
+                                        />
+                                    </td>
+                                    <td
+                                        class="w-[130px] text-xs font-semibold"
+                                        :class="
                                             receiptLineShortBy(
                                                 line.publicId,
                                                 line.outstandingQuantity,
                                             ) > 0
+                                                ? 'text-[#c7141f] dark:text-red-400'
+                                                : receiptLineReady(line.publicId)
+                                                  ? 'text-[#1d7a3a] dark:text-emerald-400'
+                                                  : 'text-[#6e6e73] dark:text-muted-foreground'
                                         "
-                                        class="size-4 shrink-0 text-amber-600"
-                                        aria-label="Fewer than still to come"
-                                    />
-                                    <Check
-                                        v-else-if="
-                                            receiptLineReady(line.publicId)
-                                        "
-                                        class="size-4 shrink-0 text-emerald-600"
-                                        aria-label="Ready"
-                                    />
-                                    <span
-                                        v-else
-                                        class="size-4 shrink-0 rounded-full ring-1 ring-border"
-                                        aria-hidden="true"
-                                    />
-                                    <span class="min-w-0 flex-1">
+                                    >
                                         <span
-                                            class="block truncate font-medium"
-                                            >{{ line.item ?? line.sku }}</span
-                                        >
-                                        <span
-                                            class="block text-[12.5px] text-muted-foreground"
-                                            >{{
-                                                trimQuantity(
-                                                    receipt[line.publicId]
-                                                        ?.quantity || '0',
-                                                )
-                                            }}
-                                            of
-                                            {{
-                                                lineQuantity(
+                                            v-if="
+                                                receiptLineShortBy(
+                                                    line.publicId,
                                                     line.outstandingQuantity,
+                                                ) > 0
+                                            "
+                                            data-testid="quick-receipt-short"
+                                            >{{
+                                                lineQuantity(
+                                                    String(
+                                                        receiptLineShortBy(
+                                                            line.publicId,
+                                                            line.outstandingQuantity,
+                                                        ),
+                                                    ),
                                                     line.stockUnit,
                                                 )
-                                            }}</span
-                                        >
-                                    </span>
-                                </button>
-                            </li>
-                        </ul>
-                        <fieldset
-                            v-for="line in row.lines"
-                            v-show="shownReceiptLine(row) === line.publicId"
-                            :key="line.publicId"
-                            class="grid items-start gap-2 rounded-[18px] bg-card-quiet p-3.5 sm:grid-cols-2 xl:grid-cols-4"
+                                            }}
+                                            still to come</span
+                                        ><template
+                                            v-else-if="receiptLineReady(line.publicId)"
+                                            >Ready</template
+                                        ><template v-else>Count first</template>
+                                    </td>
+                                </tr>
+                                <tr class="[&>td]:px-2 [&>td]:pt-1.5 [&>td]:pb-[9px]">
+                                    <td />
+                                    <td colspan="4">
+                                        <div class="flex flex-wrap items-end gap-2.5">
+                                            <label
+                                                class="flex w-[170px] flex-col gap-1"
+                                                ><span
+                                                    class="text-xs text-[#6e6e73] dark:text-muted-foreground"
+                                                    >On the DO ({{ line.stockUnit }},
+                                                    optional)</span
+                                                ><input
+                                                    v-model="
+                                                        receipt[line.publicId]
+                                                            .deliveryNoteQuantity
+                                                    "
+                                                    :aria-label="`${line.sku} quantity on the delivery order`"
+                                                    inputmode="decimal"
+                                                    :class="receiveBox"
+                                            /></label>
+                                            <label class="flex w-[200px] flex-col gap-1"
+                                                    ><span
+                                                        class="text-xs text-[#6e6e73] dark:text-muted-foreground"
+                                                        >Total paid for this batch (RM, optional)</span
+                                                    ><input
+                                                        v-model="
+                                                            receipt[line.publicId]
+                                                                .costTotalRm
+                                                        "
+                                                        :aria-label="`${line.sku} total paid for this batch RM`"
+                                                        :aria-describedby="`${line.publicId}-cost-help`" placeholder="0.00" type="number" inputmode="decimal" :class="receiveBox" min="0" step="0.01"
+                                                /></label>
+                                            <p
+                                                :id="`${line.publicId}-cost-help`"
+                                                class="min-w-0 flex-1 basis-[180px] pb-2 text-xs text-[#6e6e73] dark:text-muted-foreground"
+                                            >
+                                                From the supplier invoice. Leave blank to
+                                                use the order's estimate.
+                                            </p>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <p class="text-xs text-[#6e6e73] dark:text-muted-foreground">
+                            Fewer than still to come? The order stays open for
+                            the rest. Damaged, wrong or several batches: use
+                            "Problem with this delivery?".
+                        </p>
+                        <div
+                            class="flex gap-2.5 border-t border-black/[0.08] pt-3 dark:border-white/10"
                         >
-                            <!-- float-left keeps the legend inside the card instead of on its top border -->
-                            <legend
-                                class="col-span-full float-left mb-1 w-full min-w-0"
+                            <button
+                                type="button"
+                                class="flex-1 rounded-full bg-black/[0.05] px-4 py-[11px] text-sm font-semibold dark:bg-white/10"
+                                @click="poOpen = false"
                             >
-                                <span
-                                    class="block text-sm font-semibold wrap-anywhere"
-                                    >{{ line.item ?? line.sku }}</span
-                                >
-                                <span
-                                    class="block text-[12.5px] wrap-anywhere text-muted-foreground"
-                                    ><template v-if="line.item"
-                                        >{{ line.sku }} · </template
-                                    >{{ lineProgress(row, line) }}</span
-                                >
-                            </legend>
-                            <label class="grid min-w-0 gap-1 text-xs"
-                                ><span>Batch number (required)</span>
-                                <Input
-                                    v-model="receipt[line.publicId].batchNumber"
-                                    :aria-label="`${line.sku} received batch number`"
-                            /></label>
-                            <label class="grid min-w-0 gap-1 text-xs"
-                                ><span>Expiry date (required)</span>
-                                <DateField
-                                    v-model="receipt[line.publicId].expiryDate"
-                                    :aria-label="`${line.sku} expiry date`"
-                            /></label>
-                            <label class="grid min-w-0 gap-1 text-xs"
-                                ><span>On the delivery order ({{ line.stockUnit }},
-                                optional)</span>
-                                <Input
-                                    v-model="
-                                        receipt[line.publicId]
-                                            .deliveryNoteQuantity
-                                    "
-                                    :aria-label="`${line.sku} quantity on the delivery order`"
-                                    inputmode="decimal"
-                            /></label>
-                            <label class="grid min-w-0 gap-1 text-xs"
-                                ><span>Quantity this receipt ({{ line.stockUnit }},
-                                required)</span>
-                                <Input
-                                    v-model="receipt[line.publicId].quantity"
-                                    :aria-label="`${line.sku} quantity this receipt`"
-                                    inputmode="decimal"
-                            /></label>
-                            <div class="grid min-w-0 gap-1">
-                                <label class="grid min-w-0 gap-1 text-xs"
-                                    ><span>Total paid for this batch (RM, optional)</span>
-                                    <Input
-                                        v-model="
-                                            receipt[line.publicId].costTotalRm
-                                        "
-                                        :aria-label="`${line.sku} total paid for this batch RM`"
-                                        :aria-describedby="`${line.publicId}-cost-help`"
-                                        placeholder="0.00"
-                                        type="number"
-                                        inputmode="decimal"
-                                        min="0"
-                                        step="0.01"
-                                /></label>
-                                <p
-                                    :id="`${line.publicId}-cost-help`"
-                                    class="text-[12.5px] text-muted-foreground"
-                                >
-                                    From the supplier invoice. Leave blank to
-                                    use the order's estimate.
-                                </p>
-                            </div>
-                            <p
-                                v-if="
-                                    receiptLineShortBy(
-                                        line.publicId,
-                                        line.outstandingQuantity,
-                                    ) > 0
-                                "
-                                class="col-span-full text-[12.5px] text-amber-700 dark:text-amber-400"
-                                data-testid="quick-receipt-short"
+                                Cancel
+                            </button>
+                            <button
+                                type="submit"
+                                class="flex-[2] rounded-full bg-[#006ae0] px-4 py-[11px] text-sm font-semibold text-white disabled:opacity-50"
+                                :disabled="busy"
+                                data-testid="quick-receipt-post"
                             >
-                                {{
-                                    lineQuantity(
-                                        String(
-                                            receiptLineShortBy(
-                                                line.publicId,
-                                                line.outstandingQuantity,
-                                            ),
-                                        ),
-                                        line.stockUnit,
-                                    )
+                                Save receipt ({{
+                                    row.lines.filter((line) =>
+                                        receiptLineReady(line.publicId),
+                                    ).length
                                 }}
-                                still to come. The order stays open for the
-                                rest. For damaged or rejected items, use Split
-                                lots and exceptions below.
-                            </p>
-                        </fieldset>
+                                of {{ row.lines.length }} ready)
+                            </button>
+                        </div>
                     </form>
                     <VerifiedReceivingForm
                         v-if="canPurchase(row, 'receive')"
@@ -2407,7 +2438,9 @@ const saveReorder = () =>
                 <aside
                     v-for="row in operations.purchaseOrders"
                     v-show="
-                        showsOrders && selectedPurchaseOrderId === row.publicId
+                        showsOrders &&
+                        showPoDetail &&
+                        selectedPurchaseOrderId === row.publicId
                     "
                     :key="`po-actions-${row.publicId}`"
                     class="flex min-w-0 flex-col gap-3 lg:col-start-2 xl:col-start-auto"
@@ -3058,7 +3091,7 @@ const saveReorder = () =>
                     </li>
                 </ul>
                 <!-- prettier-ignore -->
-                <div v-show="!transferTable || transferOpen" :class="transferTable ? 'fixed inset-0 z-50 overflow-y-auto bg-black/40 p-4 sm:p-8' : 'contents'" :role="transferTable ? 'dialog' : undefined" :aria-modal="transferTable ? 'true' : undefined" aria-label="Transfer" data-testid="transfer-popup" @keydown.esc="transferOpen = false" @click.self="transferOpen = false"><div :class="transferTable ? 'mx-auto grid max-w-5xl items-start gap-3 rounded-[22px] bg-background p-4 shadow-xl lg:grid-cols-[minmax(0,1fr)_300px]' : 'contents'"><div v-if="transferTable" class="flex justify-end lg:col-span-2"><Button type="button" variant="outline" size="sm" class="min-h-11 rounded-full lg:min-h-8" @click="transferOpen = false">Close</Button></div>
+                <div v-show="!transferTable || transferOpen" :class="transferTable ? 'fixed inset-0 z-50 overflow-y-auto bg-black/40 p-4 sm:p-8' : 'contents'" :role="transferTable ? 'dialog' : undefined" :aria-modal="transferTable ? 'true' : undefined" aria-label="Transfer" data-testid="transfer-popup" @keydown.esc="transferOpen = false" @click.self="transferOpen = false"><div :class="transferTable ? receiveOnly ? 'mx-auto grid max-w-[760px] items-start gap-3 rounded-[22px] bg-card px-5 py-4 shadow-[0_18px_50px_rgba(0,0,0,0.18)]' : 'mx-auto grid max-w-5xl items-start gap-3 rounded-[22px] bg-card p-4 shadow-[0_18px_50px_rgba(0,0,0,0.18)] lg:grid-cols-[minmax(0,1fr)_280px]' : 'contents'"><div v-if="transferTable" class="flex justify-end lg:col-span-2"><Button type="button" variant="outline" size="sm" class="min-h-11 rounded-full lg:min-h-8" @click="transferOpen = false">Close</Button></div>
                 <article
                     v-for="row in operations.stockRequests"
                     v-show="selectedStockRequestId === row.publicId"
