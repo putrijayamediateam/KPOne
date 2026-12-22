@@ -20,7 +20,13 @@ type TabKey =
     | 'dispensary'
     | 'display';
 
-defineProps<{ current: TabKey }>();
+// Rebuild page 12 (owner, 22 Dec 2026): pages rebuilt like the prototype show the tabs as an underline row, with the
+// prototype's names; pages not rebuilt yet keep the sliding pill.
+const props = withDefaults(
+    defineProps<{ current: TabKey; variant?: 'pill' | 'underline' }>(),
+    { variant: 'pill' },
+);
+const underline = computed(() => props.variant === 'underline');
 
 const page = usePage();
 const permissions = computed<string[]>(
@@ -45,13 +51,13 @@ const tabs = computed(() => {
         },
         {
             key: 'registration' as const,
-            label: 'Registration',
+            label: underline.value ? 'Registration settings' : 'Registration',
             href: '/registration-settings',
             show: settings && branch.value,
         },
         {
             key: 'consultation' as const,
-            label: 'Consultation',
+            label: underline.value ? 'Consultation settings' : 'Consultation',
             href: '/consultation-settings',
             show: settings && branch.value,
         },
@@ -145,7 +151,28 @@ onBeforeUnmount(() => {
 
 <template>
     <nav
-        v-if="tabs.length > 1"
+        v-if="underline && tabs.length > 1"
+        aria-label="Clinic settings"
+        class="flex flex-wrap gap-x-[22px] border-b border-black/10 dark:border-white/10"
+        data-testid="clinic-settings-tabs"
+    >
+        <Link
+            v-for="tab in tabs"
+            :key="tab.key"
+            :href="tab.href"
+            prefetch
+            :aria-current="tab.key === current ? 'page' : undefined"
+            class="-mb-px border-b-2 px-0.5 pt-1.5 pb-[9px] text-[13px] font-semibold whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            :class="
+                tab.key === current
+                    ? 'border-[#006ae0] text-[#1d1d1f] dark:text-foreground'
+                    : 'border-transparent text-[#6e6e73] hover:text-[#1d1d1f] dark:text-zinc-400 dark:hover:text-foreground'
+            "
+            >{{ tab.label }}</Link
+        >
+    </nav>
+    <nav
+        v-else-if="tabs.length > 1"
         ref="nav"
         aria-label="Clinic settings"
         class="flex w-fit max-w-full min-w-0 [scrollbar-width:none] flex-nowrap gap-0.5 overflow-x-auto rounded-full bg-muted p-[3px]"

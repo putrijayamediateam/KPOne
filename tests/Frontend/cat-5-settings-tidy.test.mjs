@@ -19,22 +19,14 @@ const presets = templateOf(
     read('resources/js/pages/ConsultationSettings/Index.vue'),
 );
 
-test('Business details uses PageHeader, with the shared back button on its title line (owner, 7 Dec 2026)', () => {
-    assert.equal((businessTemplate.match(/<PageHeader/g) ?? []).length, 1);
-    assert.doesNotMatch(businessTemplate, /<h1/);
-    const header = businessTemplate.slice(
-        businessTemplate.indexOf('<PageHeader'),
-        businessTemplate.indexOf('</PageHeader>'),
-    );
+// Rebuild page 12 (owner, 22 Dec 2026): the prototype's Settings header and one Business details pop-up with boxes.
+test('Business details uses the Settings header, with the View only badge on its summary card', () => {
+    assert.match(businessTemplate, /<SettingsFrame current="business" \/>/);
+    assert.doesNotMatch(businessTemplate, /<PageHeader|<h1/);
     assert.match(
-        header,
-        /<template #back>\s*<BackLink href="\/clinic-management" label="Clinic Management" \/>\s*<\/template>/,
-    );
-    assert.match(
-        header,
+        businessTemplate,
         /<StatusBadge\s+v-if="!canEdit"\s+status="view_only"\s+label="View only"\s+tone="neutral"/,
     );
-    // Clean Look stage 3: the page width comes from PageFrame instead of a max-w-4xl wrapper.
     assert.match(businessTemplate, /<PageFrame width="default">/);
     assert.doesNotMatch(businessTemplate, /max-w-\[1440px\]/);
 });
@@ -42,33 +34,24 @@ test('Business details uses PageHeader, with the shared back button on its title
 test('Business details fields use the shared components, and every starred field is required for screen readers', () => {
     assert.doesNotMatch(business, /biz-input|biz-label/);
     assert.doesNotMatch(businessTemplate, /<input(?![^>]*type="file")/);
-    assert.doesNotMatch(businessTemplate, /<select|<textarea|<label/);
-    assert.match(businessTemplate, /\* Required/);
-
-    for (const id of ['clinic_name', 'legal_name']) {
-        assert.match(
-            businessTemplate,
-            new RegExp(
-                `id="${id}"\\s+v-model="form\\.${id}"\\s+:class="rowInput"\\s+aria-required="true"`,
-            ),
-        );
-    }
-
+    assert.doesNotMatch(businessTemplate, /<select|<textarea/);
+    assert.match(
+        business,
+        /key: 'clinic_name', label: 'Clinic name', max: 200, required: true/,
+    );
+    assert.match(
+        business,
+        /key: 'legal_name', label: 'Legal name', max: 200, required: true/,
+    );
     assert.match(
         businessTemplate,
         /:aria-required="\s*field\.required \? 'true' : undefined\s*"/,
     );
     // The "*" is visual only; screen readers get aria-required instead.
-    assert.match(businessTemplate, /:required="field\.required"/);
-    assert.equal(
-        (
-            businessTemplate.match(
-                /label="(?:Clinic name|Legal name)"\s+required/g,
-            ) ?? []
-        ).length,
-        2,
+    assert.match(
+        businessTemplate,
+        /<template v-if="field\.required"> \*<\/template >/,
     );
-    // View-only: the select is disabled itself, and disabled values stay readable.
     assert.match(
         businessTemplate,
         /id="registration_type" v-model="form\.registration_type" :disabled="\s*!canEdit \|\| form\.processing \|\| blocked\s*"/,
@@ -79,15 +62,14 @@ test('Business details fields use the shared components, and every starred field
     );
     assert.match(
         businessTemplate,
-        /<OperationalSelect\s+id="registration_type"[\s\S]*labelledby="registration_type-label"/,
+        /<OperationalSelect\s+v-if="field\.key === 'registration_type'"\s+id="registration_type"[\s\S]*labelledby="registration_type-label"/,
     );
     assert.match(businessTemplate, /<Textarea\s+id="footer_text"/);
-    // Phones: the settings rows are one shrinkable column (demo port: rows replace the two form grids).
-    assert.equal(
-        (businessTemplate.match(/class="grid grid-cols-1 gap/g) ?? []).length,
-        0,
+    // Phones: one column, two from 640 px.
+    assert.match(
+        businessTemplate,
+        /grid-cols-1 gap-x-2\.5 gap-y-3 disabled:opacity-100 sm:grid-cols-2/,
     );
-    assert.ok((businessTemplate.match(/<SettingsRow/g) ?? []).length >= 9);
 });
 
 for (const [name, page, label] of [

@@ -200,11 +200,8 @@ test('view-only clinic identity users cannot submit identity edits; fields and e
     assert.match(source, /accept="image\/jpeg,image\/png"/);
     assert.match(source, /aria-describedby="logo-error"/);
     assert.match(source, /role="alert"/);
-    assert.match(source, /href="\/clinic-management"/);
-    assert.match(
-        source,
-        /<BackLink href="\/clinic-management" label="Clinic Management" \/>/,
-    );
+    // Rebuild page 12 (owner, 22 Dec 2026): the prototype's Settings header replaces the back link.
+    assert.match(source, /<SettingsFrame current="business" \/>/);
     assert.match(source, /v-model="footerForm.footer_text"/);
     assert.doesNotMatch(
         source,

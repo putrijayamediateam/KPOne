@@ -10,22 +10,16 @@ const page = read('resources/js/pages/BusinessDetails/Index.vue').replace(
 );
 
 test('Business details has an optional short address for drug labels, limited to 96 characters', () => {
+    // Rebuild page 12 (owner, 22 Dec 2026): one box in the Business details pop-up.
     assert.match(
         page,
-        /label="Address on drug labels \(optional\)"\s+for="label_address"/,
-    );
-    assert.match(
-        page,
-        /id="label_address" v-model="form\.label_address" :class="rowInput" name="label_address" maxlength="96"/,
+        /key: 'label_address', label: 'Address on drug labels \(optional\)', max: 96,/,
     );
     assert.match(
         page,
         /Used only on drug labels\. Leave empty to print the full address\. Up to 96 characters\./,
     );
-    assert.match(
-        page,
-        /aria-describedby="label_address-help label_address-error"/,
-    );
+    assert.match(page, /\? `\$\{field\.key\}-help \$\{field\.key\}-error`/);
     assert.match(
         page,
         /label_address: props\.letterhead\.details\.label_address \?\? ''/,
