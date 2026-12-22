@@ -217,9 +217,31 @@ const amountText = (row: Row) => {
 
     return sen === null ? 'No price' : rm(sen);
 };
-const orderRows = computed(() =>
+// Owner pick A (22 Dec 2026): nothing is ordered until a row is ticked, so one wanted line never makes POs for every row.
+const ticked = ref<Record<string, boolean>>({});
+const tickable = computed(() =>
     props.suggestions.rows.filter((row) => packsOf(row) > 0),
 );
+const allTicked = computed(
+    () =>
+        tickable.value.length > 0 &&
+        tickable.value.every((row) => ticked.value[row.key]),
+);
+const tickAll = (on: boolean) => {
+    ticked.value = Object.fromEntries(
+        tickable.value.map((row) => [row.key, on]),
+    );
+};
+const orderRows = computed(() =>
+    props.suggestions.rows.filter(
+        (row) => ticked.value[row.key] && packsOf(row) > 0,
+    ),
+);
+const orderSuppliers = computed(() => [
+    ...new Set(
+        orderRows.value.map((row) => row.supplier?.name ?? 'No supplier yet'),
+    ),
+]);
 const orderSen = computed(() =>
     orderRows.value.reduce((sum, row) => sum + (amountSen(row) ?? 0), 0),
 );
@@ -352,6 +374,28 @@ const otherWays = computed(() =>
                 </button>
             </div>
 
+            <ol
+                v-if="suggestions.canOrder || suggestions.canRequest"
+                class="flex flex-wrap gap-x-[18px] gap-y-1 text-xs text-[#3a3a3c] dark:text-muted-foreground"
+                data-testid="reorder-steps"
+            >
+                <li
+                    v-for="(step, index) in [
+                        'Tick the items to buy',
+                        'Check the Order quantity',
+                        suggestions.canOrder
+                            ? 'Create draft PO (Finance or the Director approves it later)'
+                            : 'Request these',
+                    ]"
+                    :key="step"
+                    class="inline-flex items-center gap-[5px]"
+                >
+                    <span
+                        class="inline-flex size-[18px] items-center justify-center rounded-full bg-[#006ae0] text-xs font-semibold text-white"
+                        >{{ index + 1 }}</span
+                    >{{ step }}
+                </li>
+            </ol>
             <div
                 v-if="budget"
                 class="flex flex-col gap-1.5 rounded-[14px] bg-black/[0.04] px-3 py-2.5 dark:bg-white/[0.06]"
@@ -597,6 +641,21 @@ const otherWays = computed(() =>
                 >
                     <thead>
                         <tr class="text-left text-[13px] text-[#6e6e73]">
+                            <th class="w-8 px-2 py-2">
+                                <input
+                                    type="checkbox"
+                                    class="size-4 accent-[#006ae0]"
+                                    :checked="allTicked"
+                                    :disabled="!tickable.length"
+                                    aria-label="Tick every item to order"
+                                    @change="
+                                        tickAll(
+                                            ($event.target as HTMLInputElement)
+                                                .checked,
+                                        )
+                                    "
+                                />
+                            </th>
                             <th class="px-2 py-2 font-medium">Product</th>
                             <th class="px-2 py-2 font-medium">Supplier</th>
                             <th class="px-2 py-2 text-right font-medium">
@@ -624,8 +683,23 @@ const otherWays = computed(() =>
                             v-for="row in suggestions.rows"
                             :key="row.key"
                             class="align-top [&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10"
+                            :class="
+                                ticked[row.key]
+                                    ? 'bg-[#f5f9ff] dark:bg-sky-500/10'
+                                    : ''
+                            "
                             data-testid="reorder-row"
                         >
+                            <td class="px-2 py-[9px]">
+                                <input
+                                    v-model="ticked[row.key]"
+                                    type="checkbox"
+                                    class="mt-0.5 size-4 accent-[#006ae0]"
+                                    :disabled="packsOf(row) === 0"
+                                    :aria-label="`Order ${row.itemName}`"
+                                    data-testid="reorder-tick"
+                                />
+                            </td>
                             <td class="px-2 py-[9px]">
                                 <span
                                     class="block font-semibold"
@@ -819,11 +893,15 @@ const otherWays = computed(() =>
             >
                 <span class="text-xs text-[#6e6e73]">
                     <template v-if="!orderRows.length"
-                        >Nothing to order: every Order box is 0.</template
+                        >Tick the items to order first.</template
                     >
                     <template v-else-if="oneLocation"
                         >{{ orderRows.length }}
-                        {{ orderRows.length === 1 ? 'line' : 'lines' }} for
+                        {{ orderRows.length === 1 ? 'item' : 'items' }} ticked
+                        <template v-if="suggestions.canSeeCost && orderSen > 0"
+                            >· {{ rm(orderSen) }}
+                        </template>
+                        · {{ orderSuppliers.join(', ') }} · for
                         {{ orderRows[0].location }}. The form opens filled in;
                         nothing is sent until you send it.</template
                     >
@@ -854,7 +932,12 @@ const otherWays = computed(() =>
                     :disabled="!canHandOver()"
                     data-testid="reorder-to-order"
                     @click="handOver('/inventory/purchase-orders')"
-                    >Create draft PO</Button
+                    >Create draft PO<template v-if="orderRows.length">
+                        · {{ orderRows.length }}
+                        {{
+                            orderRows.length === 1 ? 'item' : 'items'
+                        }}</template
+                    ></Button
                 >
             </div>
         </section>
