@@ -177,7 +177,8 @@ const orderQuantity = (row: Row) => packsOf(row) * packSize(row);
 const unitsLine = (row: Row) =>
     row.supplier
         ? `${packsOf(row) === 1 ? 'pack' : 'packs'} = ${quantity(String(orderQuantity(row)), row.stockUnit)}`
-        : row.stockUnit;
+        : // Prototype parity: "tablets = 500 tablets" when no supplier pack is known.
+          `${quantity(String(orderQuantity(row)), row.stockUnit).replace(/^[\d,.]+\s/, '')} = ${quantity(String(orderQuantity(row)), row.stockUnit)}`;
 // The supplier price list estimate is for the suggested packs; a changed quantity scales it.
 const amountSen = (row: Row) =>
     row.estimateSen === null ||
@@ -286,13 +287,27 @@ const otherWays = computed(() =>
             aria-label="Suggested order"
             data-testid="reorder-hero"
         >
-            <div>
-                <h2 class="text-base font-bold">Suggested order</h2>
-                <p class="text-xs text-muted-foreground">
-                    Reorder level plus use over the supplier's lead time, minus
-                    stock and what is already on order. Change any Order box.
-                    Nothing is saved until you save the draft PO.
-                </p>
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h2 class="text-base font-bold">Suggested order</h2>
+                    <p class="text-xs text-[#6e6e73]">
+                        Reorder level plus use over the supplier's lead time,
+                        minus stock and what is already on order. Change any
+                        Order box. Nothing is saved until you save the draft PO.
+                    </p>
+                </div>
+                <!-- Prototype parity (owner pick A, 22 Dec 2026): the page's extras sit behind one More button. -->
+                <button
+                    type="button"
+                    class="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-[#d2d2d7] bg-card px-3 py-[5px] text-xs font-semibold whitespace-nowrap hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-0"
+                    :aria-expanded="methodOpen"
+                    aria-controls="reorder-more"
+                    data-testid="reorder-more"
+                    @click="methodOpen = !methodOpen"
+                >
+                    <Info class="size-3.5" aria-hidden="true" />
+                    {{ methodOpen ? 'Less' : 'More' }}
+                </button>
             </div>
 
             <div
@@ -351,152 +366,153 @@ const otherWays = computed(() =>
                 </div>
             </div>
 
-            <form
-                class="flex flex-wrap items-center gap-2"
-                role="search"
-                @submit.prevent="visit()"
-            >
-                <div
-                    class="relative inline-flex max-w-full flex-nowrap items-center gap-0.5 rounded-full bg-muted p-[3px]"
-                    role="group"
-                    aria-label="Show"
-                >
-                    <SlidingPill remember="inventory-reorder-need" />
-                    <button
-                        v-for="option in needOptions"
-                        :key="option.value"
-                        type="button"
-                        class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-7"
-                        :class="
-                            need === option.value
-                                ? 'font-semibold text-foreground'
-                                : ''
-                        "
-                        :aria-pressed="need === option.value"
-                        @click="pickNeed(option.value)"
-                    >
-                        {{ option.label }}
-                        <span
-                            v-if="suggestions.filters.need === option.value"
-                            class="rounded-full bg-primary px-1.5 text-xs leading-[18px] font-semibold text-primary-foreground tabular-nums"
-                            >{{ suggestions.total }}</span
-                        >
-                    </button>
-                </div>
-                <div
-                    class="relative inline-flex max-w-full flex-nowrap items-center gap-0.5 rounded-full bg-muted p-[3px]"
-                    role="group"
-                    aria-label="Stock to keep"
-                    data-testid="reorder-keep"
-                >
-                    <SlidingPill remember="inventory-reorder-keep" />
-                    <button
-                        v-for="option in keepOptions"
-                        :key="option.label"
-                        type="button"
-                        class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full px-3 text-[12.5px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-7"
-                        :class="
-                            keep === option.value
-                                ? 'font-semibold text-foreground'
-                                : ''
-                        "
-                        :aria-pressed="keep === option.value"
-                        @click="pickKeep(option.value)"
-                    >
-                        {{ option.label }}
-                    </button>
-                </div>
-                <div class="relative min-w-[14rem] flex-1">
-                    <label class="sr-only" for="reorder-search"
-                        >Search medicine, SKU or location</label
-                    >
-                    <Search
-                        class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
-                        aria-hidden="true"
-                    />
-                    <Input
-                        id="reorder-search"
-                        v-model="q"
-                        type="search"
-                        maxlength="100"
-                        placeholder="Search medicine, SKU or location"
-                        class="h-11 rounded-full bg-background pl-10 lg:h-8"
-                    />
-                </div>
-                <button
-                    type="button"
-                    class="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[12.5px] whitespace-nowrap text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
-                    :aria-expanded="methodOpen"
-                    aria-controls="reorder-method-panel"
-                    @click="methodOpen = !methodOpen"
-                >
-                    <Info class="size-4" aria-hidden="true" />
-                    {{ methodOpen ? 'Hide' : "How it's worked out" }}
-                </button>
-                <Button type="submit" class="sr-only">Search</Button>
-            </form>
-            <section
+            <div
                 v-show="methodOpen"
-                id="reorder-method-panel"
-                class="flex flex-col gap-2 rounded-xl bg-card/70 px-4 py-3 text-[12.5px]"
-                aria-label="How it is worked out"
+                id="reorder-more"
+                class="flex flex-col gap-2.5"
             >
-                <p class="leading-relaxed" data-testid="reorder-method">
-                    Suggested = reorder level − on hand − on order − incoming +
-                    {{ suggestions.lookBackDays }}-day average use × lead time,
-                    rounded up to whole packs and at least the supplier's
-                    minimum order. Where a maximum is set, the maximum is used
-                    instead of the reorder level. With a stock to keep of 30, 60
-                    or 90 days, the target is at least that many days of the
-                    {{ suggestions.lookBackDays }}-day average use; only items
-                    at or below their reorder level are listed. Rule-based, from
-                    the reorder levels at {{ suggestions.branchName }}; not the
-                    AI agent. Nothing is ordered from this page.
-                </p>
-                <p class="leading-relaxed" data-testid="holding-definition">
-                    Days of stock = stock ÷ the average use a day over the last
-                    90 days. A branch holds at most
-                    {{ suggestions.holdingDays }} days of one item; a row warns
-                    when stock, orders on their way and this suggestion together
-                    would hold more. The suggestion is not cut.
-                </p>
+                <form
+                    class="flex flex-wrap items-center gap-2"
+                    role="search"
+                    @submit.prevent="visit()"
+                >
+                    <div
+                        class="relative inline-flex max-w-full flex-nowrap items-center gap-0.5 rounded-full bg-muted p-[3px]"
+                        role="group"
+                        aria-label="Show"
+                    >
+                        <SlidingPill remember="inventory-reorder-need" />
+                        <button
+                            v-for="option in needOptions"
+                            :key="option.value"
+                            type="button"
+                            class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-7"
+                            :class="
+                                need === option.value
+                                    ? 'font-semibold text-foreground'
+                                    : ''
+                            "
+                            :aria-pressed="need === option.value"
+                            @click="pickNeed(option.value)"
+                        >
+                            {{ option.label }}
+                            <span
+                                v-if="suggestions.filters.need === option.value"
+                                class="rounded-full bg-primary px-1.5 text-xs leading-[18px] font-semibold text-primary-foreground tabular-nums"
+                                >{{ suggestions.total }}</span
+                            >
+                        </button>
+                    </div>
+                    <div
+                        class="relative inline-flex max-w-full flex-nowrap items-center gap-0.5 rounded-full bg-muted p-[3px]"
+                        role="group"
+                        aria-label="Stock to keep"
+                        data-testid="reorder-keep"
+                    >
+                        <SlidingPill remember="inventory-reorder-keep" />
+                        <button
+                            v-for="option in keepOptions"
+                            :key="option.label"
+                            type="button"
+                            class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full px-3 text-[12.5px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-7"
+                            :class="
+                                keep === option.value
+                                    ? 'font-semibold text-foreground'
+                                    : ''
+                            "
+                            :aria-pressed="keep === option.value"
+                            @click="pickKeep(option.value)"
+                        >
+                            {{ option.label }}
+                        </button>
+                    </div>
+                    <div class="relative min-w-[14rem] flex-1">
+                        <label class="sr-only" for="reorder-search"
+                            >Search medicine, SKU or location</label
+                        >
+                        <Search
+                            class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+                            aria-hidden="true"
+                        />
+                        <Input
+                            id="reorder-search"
+                            v-model="q"
+                            type="search"
+                            maxlength="100"
+                            placeholder="Search medicine, SKU or location"
+                            class="h-11 rounded-full bg-background pl-10 lg:h-8"
+                        />
+                    </div>
+                    <Button type="submit" class="sr-only">Search</Button>
+                </form>
+                <section
+                    id="reorder-method-panel"
+                    class="flex flex-col gap-2 rounded-xl bg-card/70 px-4 py-3 text-[12.5px]"
+                    aria-label="How it is worked out"
+                >
+                    <p class="leading-relaxed" data-testid="reorder-method">
+                        Suggested = reorder level − on hand − on order −
+                        incoming +
+                        {{ suggestions.lookBackDays }}-day average use × lead
+                        time, rounded up to whole packs and at least the
+                        supplier's minimum order. Where a maximum is set, the
+                        maximum is used instead of the reorder level. With a
+                        stock to keep of 30, 60 or 90 days, the target is at
+                        least that many days of the
+                        {{ suggestions.lookBackDays }}-day average use; only
+                        items at or below their reorder level are listed.
+                        Rule-based, from the reorder levels at
+                        {{ suggestions.branchName }}; not the AI agent.
+                        <span>Nothing is ordered from this page.</span>
+                    </p>
+                    <p class="leading-relaxed" data-testid="holding-definition">
+                        Days of stock = stock ÷ the average use a day over the
+                        last 90 days. A branch holds at most
+                        {{ suggestions.holdingDays }} days of one item; a row
+                        warns when stock, orders on their way and this
+                        suggestion together would hold more. The suggestion is
+                        not cut.
+                    </p>
+                    <p
+                        class="text-muted-foreground"
+                        data-testid="reorder-sold-note"
+                    >
+                        Sold counts what was dispensed to patients from this
+                        location, OTC included. Treatment-room use is not a sale
+                        and is not counted. Medicine returned after dispensing
+                        is not taken off. The suggested quantity still uses the
+                        {{ suggestions.lookBackDays }}-day average of dispensing
+                        and treatment use, as before.
+                    </p>
+                    <p
+                        v-if="!suggestions.canSeeCost"
+                        class="text-muted-foreground"
+                        data-testid="price-hidden-note"
+                    >
+                        Estimated costs are shown only to a Director or Finance
+                        Officer.
+                    </p>
+                </section>
                 <p
-                    class="text-muted-foreground"
-                    data-testid="reorder-sold-note"
+                    class="text-[12.5px] text-muted-foreground tabular-nums"
+                    data-testid="reorder-strip"
                 >
-                    Sold counts what was dispensed to patients from this
-                    location, OTC included. Treatment-room use is not a sale and
-                    is not counted. Medicine returned after dispensing is not
-                    taken off. The suggested quantity still uses the
-                    {{ suggestions.lookBackDays }}-day average of dispensing and
-                    treatment use, as before.
+                    <template v-if="suggestions.lastPage > 1"
+                        >On this page:
+                    </template>
+                    <template v-for="(chip, index) in strip" :key="chip.label"
+                        ><template v-if="index > 0"> · </template
+                        ><span
+                            :class="
+                                chip.value > 0
+                                    ? 'font-medium text-foreground'
+                                    : ''
+                            "
+                            >{{ chip.value }} {{ chip.label }}</span
+                        ></template
+                    >
                 </p>
-                <p
-                    v-if="!suggestions.canSeeCost"
-                    class="text-muted-foreground"
-                    data-testid="price-hidden-note"
-                >
-                    Estimated costs are shown only to a Director or Finance
-                    Officer.
-                </p>
-            </section>
-            <p
-                class="text-[12.5px] text-muted-foreground tabular-nums"
-                data-testid="reorder-strip"
-            >
-                <template v-if="suggestions.lastPage > 1"
-                    >On this page:
-                </template>
-                <template v-for="(chip, index) in strip" :key="chip.label"
-                    ><template v-if="index > 0"> · </template
-                    ><span
-                        :class="
-                            chip.value > 0 ? 'font-medium text-foreground' : ''
-                        "
-                        >{{ chip.value }} {{ chip.label }}</span
-                    ></template
-                >
-            </p>
+            </div>
 
             <p
                 v-if="suggestions.rows.length === 0"
@@ -514,9 +530,7 @@ const otherWays = computed(() =>
                     aria-label="Reorder suggestions"
                 >
                     <thead>
-                        <tr
-                            class="border-b border-border text-left text-xs text-muted-foreground"
-                        >
+                        <tr class="text-left text-[13px] text-[#6e6e73]">
                             <th class="px-2 py-2 font-medium">Product</th>
                             <th class="px-2 py-2 font-medium">Supplier</th>
                             <th class="px-2 py-2 text-right font-medium">
@@ -543,19 +557,17 @@ const otherWays = computed(() =>
                         <tr
                             v-for="row in suggestions.rows"
                             :key="row.key"
-                            class="border-b border-border/60 align-top last:border-b-0"
+                            class="align-top [&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10"
                             data-testid="reorder-row"
                         >
-                            <td class="px-2 py-2">
-                                <span class="block font-semibold"
-                                    >{{ row.itemName }}
-                                    <span
-                                        class="ml-1 text-xs font-normal text-muted-foreground"
-                                        >{{ row.skuCode }}</span
-                                    ></span
+                            <td class="px-2 py-[9px]">
+                                <span
+                                    class="block font-semibold"
+                                    :title="row.skuCode"
+                                    >{{ row.itemName }}</span
                                 >
                                 <span
-                                    class="block text-xs text-muted-foreground tabular-nums"
+                                    class="block text-xs text-[#6e6e73] tabular-nums"
                                     data-testid="reorder-line"
                                     >{{ row.location }} · reorder at
                                     {{ trimQuantity(row.reorderLevel)
@@ -571,7 +583,8 @@ const otherWays = computed(() =>
                                     ></span
                                 >
                                 <span
-                                    class="block text-xs text-muted-foreground tabular-nums"
+                                    v-show="methodOpen"
+                                    class="block text-xs text-[#6e6e73] tabular-nums"
                                     data-testid="reorder-sold"
                                     ><template v-if="row.sold30 === null"
                                         >No sales in the last 30 days</template
@@ -588,7 +601,8 @@ const otherWays = computed(() =>
                                     ></span
                                 >
                                 <span
-                                    class="mt-1 flex flex-wrap gap-1"
+                                    v-show="methodOpen"
+                                    class="mt-[3px] flex flex-wrap gap-1"
                                     v-if="
                                         row.onHand === '0.000' ||
                                         row.coveredByOrders ||
@@ -598,18 +612,18 @@ const otherWays = computed(() =>
                                 >
                                     <span
                                         v-if="row.onHand === '0.000'"
-                                        class="inline-flex rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-destructive"
+                                        class="inline-flex rounded-full bg-[rgba(199,20,31,0.1)] px-[9px] py-[2px] text-xs font-semibold whitespace-nowrap text-[#c7141f]"
                                         data-testid="out-of-stock"
                                         >Out of stock</span
                                     >
                                     <span
                                         v-if="row.coveredByOrders"
-                                        class="inline-flex rounded-full bg-info-wash px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-info"
+                                        class="inline-flex rounded-full bg-[#e5f0fc] px-[9px] py-[2px] text-xs font-semibold whitespace-nowrap text-[#006ae0] dark:bg-sky-500/15 dark:text-sky-300"
                                         >Covered by orders</span
                                     >
                                     <span
                                         v-else-if="!needsOrder(row)"
-                                        class="inline-flex rounded-full bg-muted px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-muted-foreground"
+                                        class="inline-flex rounded-full bg-black/[0.06] px-[9px] py-[2px] text-xs font-semibold whitespace-nowrap text-[#6e6e73]"
                                         >{{ atLevelLabel }}</span
                                     >
                                     <span
@@ -617,7 +631,7 @@ const otherWays = computed(() =>
                                             needsOrder(row) &&
                                             row.holding === 'over'
                                         "
-                                        class="inline-flex rounded-full bg-warning-wash px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-warning"
+                                        class="inline-flex rounded-full bg-[#fff4dc] px-[9px] py-[2px] text-xs font-semibold whitespace-nowrap text-[#8a5a00] dark:bg-amber-500/15 dark:text-amber-300"
                                         data-testid="holding-over"
                                         >Holds {{ row.holdingDaysAfterOrder }}
                                         days (over
@@ -628,17 +642,18 @@ const otherWays = computed(() =>
                                             needsOrder(row) &&
                                             row.holding === 'unused'
                                         "
-                                        class="inline-flex rounded-full bg-warning-wash px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-warning"
+                                        class="inline-flex rounded-full bg-[#fff4dc] px-[9px] py-[2px] text-xs font-semibold whitespace-nowrap text-[#8a5a00] dark:bg-amber-500/15 dark:text-amber-300"
                                         data-testid="holding-unused"
                                         >No use in 90 days</span
                                     >
                                 </span>
                             </td>
-                            <td class="px-2 py-2">
+                            <td class="px-2 py-[9px]">
                                 <template v-if="row.supplier">
                                     {{ row.supplier.name }}
                                     <span
-                                        class="block text-xs text-muted-foreground"
+                                        v-show="methodOpen"
+                                        class="block text-xs text-[#6e6e73]"
                                         >{{ row.supplier.leadTimeDays }}
                                         {{
                                             row.supplier.leadTimeDays === 1
@@ -655,7 +670,7 @@ const otherWays = computed(() =>
                                         }}</span
                                     >
                                 </template>
-                                <span v-else class="text-xs text-warning"
+                                <span v-else class="text-xs text-[#8a5a00]"
                                     >No preferred supplier:
                                     <a
                                         href="/inventory/supplier-terms"
@@ -664,28 +679,28 @@ const otherWays = computed(() =>
                                     ></span
                                 >
                             </td>
-                            <td class="px-2 py-2 text-right tabular-nums">
+                            <td class="px-2 py-[9px] text-right tabular-nums">
                                 {{
                                     quantity(row.averageDailyUse, row.stockUnit)
                                 }}
                             </td>
-                            <td class="px-2 py-2 text-right tabular-nums">
+                            <td class="px-2 py-[9px] text-right tabular-nums">
                                 {{ quantity(row.onHand, row.stockUnit) }}
                             </td>
-                            <td class="px-2 py-2 text-right tabular-nums">
+                            <td class="px-2 py-[9px] text-right tabular-nums">
                                 {{
                                     row.onOrder === '0.000'
                                         ? '—'
                                         : quantity(row.onOrder, row.stockUnit)
                                 }}
                             </td>
-                            <td class="px-2 py-2 text-right">
+                            <td class="px-2 py-[9px] text-right">
                                 <input
                                     type="number"
                                     min="0"
                                     step="1"
                                     inputmode="numeric"
-                                    class="h-11 w-[76px] rounded-[10px] border border-input bg-background px-2.5 text-right tabular-nums focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:h-[34px]"
+                                    class="h-11 w-[76px] rounded-[10px] !border-[1px] border-0 border-[#8a8a93] bg-background px-2.5 text-right tabular-nums focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:h-[34px]"
                                     :value="packsOf(row)"
                                     :aria-label="`Quantity to order of ${row.skuCode} at ${row.location}`"
                                     @input="
@@ -697,13 +712,13 @@ const otherWays = computed(() =>
                                     "
                                 />
                                 <span
-                                    class="block text-xs text-muted-foreground tabular-nums"
+                                    class="block text-xs text-[#6e6e73] tabular-nums"
                                     >{{ unitsLine(row) }}</span
                                 >
                             </td>
                             <td
                                 v-if="suggestions.canSeeCost"
-                                class="px-2 py-2 text-right whitespace-nowrap tabular-nums"
+                                class="px-2 py-[9px] text-right whitespace-nowrap tabular-nums"
                                 :class="
                                     amountSen(row) === null
                                         ? 'text-muted-foreground'
@@ -736,7 +751,7 @@ const otherWays = computed(() =>
                 class="flex flex-wrap items-center justify-end gap-2.5"
                 data-testid="reorder-request-these"
             >
-                <span class="text-xs text-muted-foreground">
+                <span class="text-xs text-[#6e6e73]">
                     <template v-if="!orderRows.length"
                         >Nothing to order: every Order box is 0.</template
                     >
@@ -748,7 +763,7 @@ const otherWays = computed(() =>
                     >
                 </span>
                 <Button
-                    v-for="way in otherWays"
+                    v-for="way in methodOpen ? otherWays : []"
                     :key="way.key"
                     type="button"
                     variant="outline"
@@ -769,7 +784,7 @@ const otherWays = computed(() =>
                 <Button
                     v-if="suggestions.canOrder"
                     type="button"
-                    class="min-h-11 rounded-full px-5 font-semibold lg:min-h-9"
+                    class="min-h-11 rounded-full bg-[#006ae0] px-[18px] py-[9px] font-semibold text-white lg:min-h-0"
                     :disabled="!canHandOver()"
                     data-testid="reorder-to-order"
                     @click="handOver('/inventory/purchase-orders')"
