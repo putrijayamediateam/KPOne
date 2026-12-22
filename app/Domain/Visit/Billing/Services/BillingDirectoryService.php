@@ -5,6 +5,8 @@ namespace App\Domain\Visit\Billing\Services;
 use App\Domain\Access\BranchAccessService;
 use App\Domain\Access\StaffAccessService;
 use App\Domain\Clinical\Dispensary\Models\DispensaryCase;
+use App\Domain\Clinical\Dispensary\Models\DispensaryHandoff;
+use App\Domain\Clinical\Dispensary\Services\DispensingBillPreview;
 use App\Domain\Clinical\Models\ConsultationCheckout;
 use App\Domain\DepartmentSpace\SpaceDisplay;
 use App\Domain\Patient\Services\ForeignPatientRule;
@@ -59,6 +61,7 @@ class BillingDirectoryService
                 ->whereIn('capability', ['panel', 'deferment'])
                 ->pluck('capability')
                 ->all();
+            $split = $printing ? null : $this->payerSplit($visit);
             $proposal = function (string $class) use ($invoice): ?array {
                 $record = $invoice ? $class::query()->where('current_invoice_guard', $invoice->id)->first() : null;
 
@@ -85,9 +88,12 @@ class BillingDirectoryService
                 'invoice' => $invoice ? ['publicId' => $invoice->public_id, 'number' => $invoice->invoice_number, 'status' => $invoice->status, 'lockVersion' => $invoice->lock_version, 'currency' => $invoice->currency,
                     'finalizedAt' => $invoice->finalized_at?->setTimezone($branch->timezone)->format('j M Y, g:i A'), 'correctionHold' => $invoice->correction_hold, 'state' => $state, 'adjustment' => InvoiceAdjustmentService::summary($invoice), 'refundCreditSen' => (int) FinancialLedger::approvedCredits([$invoice->id])->sum('amount_sen'), 'adjustmentControls' => $printing ? null : InvoiceAdjustmentService::controls($actor, $visit, $invoice),
                     'lines' => ($actor->can('billing.view.branch') || $actor->can('billing.lines.view.branch')) ? InvoiceLine::query()->where('invoice_id', $invoice->id)->orderBy('id')->get()->map(fn ($l): array => ['type' => $l->line_type, 'name' => $l->display_name, 'unit' => $l->unit_snapshot, 'quantity' => $l->quantity, 'unitPriceSen' => $l->unit_price_sen, 'totalSen' => $l->line_total_sen,
+                        // Clinic operation rebuild (owner, 22 Dec 2026, page 11): who pays each line of a Panel visit that went through Dispensary.
+                        ...($split === null ? [] : ['payer' => $l->dispensary_item_id !== null ? ($split['items'][$l->dispensary_item_id]['payer'] ?? DispensingBillPreview::PAYER_PANEL) : DispensingBillPreview::PAYER_PANEL]),
                         // PKG-4b: only a package's item lines carry this key, so every other invoice and frozen copy reads as before.
                         ...($l->catalogue_package_id !== null && $l->line_type !== 'package' ? ['inPackage' => true] : [])])->all() : []] : null,
                 'panel' => ($actor->can('coverage.propose.branch') || $actor->can('coverage.approve.branch')) ? $proposal(CoverageAllocation::class) : null,
+                'payerSplit' => $split === null ? null : ['overLimitSen' => $split['overLimitSen'], 'limitSen' => $split['limitSen']],
                 // PNL-26b: the Panel's limit per visit warns only (never blocks); the invoice total is at Panel prices.
                 'panelVisitLimit' => ! $printing && $invoice && ($actor->can('coverage.propose.branch') || $actor->can('coverage.approve.branch')) ? app(PanelVisitLimit::class)->forInvoiceTotal($visit, (int) $state['total']) : null,
                 // PNL-MED-3: the draft bill's medicines against the Panel's medicine list, before Confirm bill. Warns only.
@@ -128,6 +134,23 @@ class BillingDirectoryService
     }
 
     /** @return list<array{number: string, totalSen: int, voidedAt: string|null, voidedBy: string, receipts: list<array{number: string, amountSen: int, method: string, status: string}>}> */
+    /**
+     * Clinic operation rebuild (owner, 22 Dec 2026, page 11): the dispensing bill split of a Panel visit (who pays each
+     * medicine, and the part above the Panel's limit a visit), read from its completed case; null otherwise.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function payerSplit(Visit $visit): ?array
+    {
+        if ($visit->coverage_type !== 'panel' || $visit->panel_id === null) {
+            return null;
+        }
+        $case = DispensaryCase::query()->where('visit_id', $visit->id)->where('status', DispensaryCase::STATUS_COMPLETED)->latest('id')->first();
+        $handoff = $case ? DispensaryHandoff::query()->where('dispensary_case_id', $case->id)->orderByDesc('attempt_number')->first() : null;
+
+        return $case && $handoff ? app(DispensingBillPreview::class)->forHandoff($case, $handoff) : null;
+    }
+
     private function voidedInvoices(User $actor, Visit $visit, string $timezone): array
     {
         $voided = Invoice::query()->where('visit_id', $visit->id)->where('status', 'voided')->orderBy('id')->get();
