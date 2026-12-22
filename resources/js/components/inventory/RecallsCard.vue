@@ -388,8 +388,9 @@ const nowAtLine = computed(() => {
         for (const o of option.onHand) {
             per.set(
                 o.branch,
-                Math.round(((per.get(o.branch) ?? 0) + Number(o.quantity)) * 1000) /
-                    1000,
+                Math.round(
+                    ((per.get(o.branch) ?? 0) + Number(o.quantity)) * 1000,
+                ) / 1000,
             );
         }
     }
@@ -640,7 +641,9 @@ defineExpose({ openStart });
             data-testid="recall-dialog"
         >
             <DialogHeader class="px-5 pt-4 pb-2">
-                <DialogTitle class="text-[19px] font-bold">Hold a batch</DialogTitle>
+                <DialogTitle class="text-[19px] font-bold"
+                    >Hold a batch</DialogTitle
+                >
                 <DialogDescription class="sr-only"
                     >The ticked batches are blocked at every branch until
                     another person lifts the recall. No stock
@@ -678,7 +681,9 @@ defineExpose({ openStart });
                             v-if="start.sku"
                             class="min-w-0 space-y-2"
                             :aria-invalid="
-                                startErrors.batch_public_ids ? 'true' : undefined
+                                startErrors.batch_public_ids
+                                    ? 'true'
+                                    : undefined
                             "
                             :aria-describedby="
                                 startErrors.batch_public_ids
@@ -725,7 +730,11 @@ defineExpose({ openStart });
                             >
                                 Showing {{ visibleOptions.length }} of
                                 {{ matchingOptions.length }}
-                                {{ matchingOptions.length === 1 ? 'batch' : 'batches' }}
+                                {{
+                                    matchingOptions.length === 1
+                                        ? 'batch'
+                                        : 'batches'
+                                }}
                             </p>
                             <p
                                 v-if="optionsError"
@@ -783,7 +792,9 @@ defineExpose({ openStart });
                         role="group"
                         aria-label="Reason"
                         :aria-describedby="
-                            startErrors.reason ? 'recall-reason-error' : undefined
+                            startErrors.reason
+                                ? 'recall-reason-error'
+                                : undefined
                         "
                     >
                         <span class="mr-1 text-[13px] text-muted-foreground"

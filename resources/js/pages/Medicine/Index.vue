@@ -1393,24 +1393,28 @@ const toggleDescription = computed(() => {
         </div>
 
         <Dialog v-model:open="dialogOpen">
+            <!-- Owner, 22 Dec 2026 ("fix bagi sama mcm prototype"): the prototype's short "Edit product" pop-up: name and
+                 code on top, then Form, units and stock, Medicine details, Dosage and instructions and Price, each a
+                 grey card under its title. Every field the old form had is still here. -->
             <DialogContent
-                class="max-h-[calc(100dvh-1rem)] overflow-y-auto p-4 sm:max-w-6xl sm:p-6"
+                class="max-h-[calc(100dvh-1rem)] gap-0 overflow-y-auto rounded-[22px] p-0 sm:max-w-[640px]"
+                data-testid="medicine-edit-dialog"
             >
-                <DialogHeader>
-                    <DialogTitle>{{
-                        editing ? 'Edit medicine' : 'Add medicine'
+                <DialogHeader class="px-5 pt-4 pb-3">
+                    <DialogTitle class="text-[19px] font-bold">{{
+                        editing ? 'Edit product' : 'Add medicine'
                     }}</DialogTitle>
-                    <DialogDescription>
+                    <DialogDescription class="text-xs">
                         {{
                             editing
-                                ? 'Update this Medicine catalogue entry.'
+                                ? editing.code
                                 : 'Complete the sections below on this page. Inventory, prices and opening stock are linked to this medicine when you save.'
                         }}
                     </DialogDescription>
                 </DialogHeader>
                 <form
                     v-if="!editLoading"
-                    class="grid gap-4 rounded-xl bg-muted/30 p-2 sm:p-4"
+                    class="grid min-w-0 gap-4 px-5 pb-0"
                     @submit.prevent="submit"
                 >
                     <p
@@ -1420,374 +1424,399 @@ const toggleDescription = computed(() => {
                     >
                         {{ editLoadError }}
                     </p>
-                    <section
-                        class="grid gap-4 rounded-lg border bg-background p-4 shadow-sm sm:p-5"
+                    <div
+                        class="grid min-w-0 gap-3 rounded-[18px] bg-muted/60 p-3.5 md:grid-cols-[2fr_1fr]"
                     >
-                        <CatalogueFormSectionHeading
-                            number="01"
-                            title="Inventory details"
-                            description="Identify the medicine and describe how it is classified in the catalogue."
-                        />
-                        <div class="grid gap-3 md:grid-cols-2">
-                            <label class="grid gap-1 text-xs">
-                                <span>Catalogue code</span>
-                                <Input
-                                    v-model="form.code"
-                                    autocomplete="off"
-                                    maxlength="64"
-                                />
-                                <InputError :message="form.errors.code" />
-                            </label>
-                            <label class="grid gap-1 text-xs">
-                                <span>Display name</span>
-                                <Input
-                                    v-model="form.display_name"
-                                    autocomplete="off"
-                                    maxlength="500"
-                                />
-                                <InputError
-                                    :message="form.errors.display_name"
-                                />
-                            </label>
-                            <label class="grid gap-1 text-xs">
-                                <span>Generic name</span>
-                                <Input
-                                    v-model="form.generic_name"
-                                    autocomplete="off"
-                                    maxlength="200"
-                                />
-                                <InputError
-                                    :message="form.errors.generic_name"
-                                />
-                            </label>
-                            <CatalogueOptionPicker
-                                v-model="form.category"
-                                type="medicine_category"
-                                label="Category"
-                                :error="form.errors.category"
+                        <label class="grid gap-1 text-xs">
+                            <span>Name shown on bills and labels</span>
+                            <Input
+                                v-model="form.display_name"
+                                autocomplete="off"
+                                maxlength="500"
                             />
-                            <CatalogueOptionPicker
-                                v-model="form.group_name"
-                                type="medicine_group"
-                                label="Group"
-                                :error="form.errors.group_name"
+                            <InputError :message="form.errors.display_name" />
+                        </label>
+                        <label class="grid gap-1 text-xs">
+                            <span>Code</span>
+                            <Input
+                                v-model="form.code"
+                                autocomplete="off"
+                                maxlength="64"
                             />
-                            <label class="grid gap-1 text-xs">
-                                <span>Strength</span>
-                                <Input
-                                    v-model="form.strength_text"
-                                    autocomplete="off"
-                                    maxlength="100"
-                                />
-                                <InputError
-                                    :message="form.errors.strength_text"
-                                />
-                            </label>
-                            <CatalogueOptionPicker
-                                v-model="form.dosage_form"
-                                type="dosage_form"
-                                label="Dosage form"
-                                :error="form.errors.dosage_form"
-                            />
-                            <CatalogueOptionPicker
-                                v-model="form.order_unit"
-                                type="order_unit"
-                                label="Order / dispensing unit"
-                                :error="form.errors.order_unit"
-                            />
-                            <CatalogueOptionPicker
-                                v-model="form.route"
-                                type="route"
-                                label="Route"
-                                :error="form.errors.route"
-                            />
-                            <CatalogueOptionPicker
-                                v-model="form.manufacturer"
-                                type="manufacturer"
-                                label="Manufacturer"
-                                :error="form.errors.manufacturer"
-                            />
-                            <label class="grid gap-1 text-xs">
-                                <span>MAL number</span>
-                                <Input
-                                    v-model="form.mal_number"
-                                    autocomplete="off"
-                                    maxlength="100"
-                                />
-                                <InputError :message="form.errors.mal_number" />
-                            </label>
-                        </div>
-                    </section>
-
-                    <section
-                        class="grid gap-4 rounded-lg border bg-background p-4 shadow-sm sm:p-5"
-                    >
-                        <CatalogueFormSectionHeading
-                            number="02"
-                            title="Dosage and instructions"
-                            description="Optional catalogue defaults for staff reference. Review and adjust for each individual order; these values are not patient-specific instructions."
-                        />
-                        <div class="grid gap-3 md:grid-cols-2">
-                            <label class="grid gap-1 text-xs"
-                                ><span>Default dose amount</span
-                                ><Input
-                                    v-model="form.default_dosage_amount"
-                                    type="number"
-                                    min="0"
-                                    step="0.001" /><InputError
-                                    :message="
-                                        form.errors.default_dosage_amount
-                                    "
-                            /></label>
-                            <CatalogueOptionPicker
-                                v-model="form.default_dosage_unit"
-                                type="dosage_unit"
-                                label="Dose unit"
-                                :error="form.errors.default_dosage_unit"
-                            />
-                            <CatalogueOptionPicker
-                                v-model="form.default_instruction"
-                                type="instruction"
-                                label="Instruction"
-                                :error="form.errors.default_instruction"
-                            />
-                            <CatalogueOptionPicker
-                                v-model="form.default_precaution"
-                                type="precaution"
-                                label="Precaution"
-                                :error="form.errors.default_precaution"
-                            />
-                            <CatalogueOptionPicker
-                                v-model="form.default_frequency"
-                                type="frequency"
-                                label="Frequency"
-                                :error="form.errors.default_frequency"
-                            />
-                            <CatalogueOptionPicker
-                                v-model="form.default_duration"
-                                type="duration"
-                                label="Duration"
-                                :error="form.errors.default_duration"
-                            />
-                            <CatalogueOptionPicker
-                                v-model="form.default_indication"
-                                type="indication"
-                                label="Indication"
-                                hint="Prints on drug labels: up to 72 characters."
-                                :error="form.errors.default_indication"
-                            />
-                            <label class="grid gap-1 text-xs"
-                                ><span>Usual quantity</span
-                                ><Input
-                                    v-model="form.usual_quantity"
-                                    type="number"
-                                    step="any"
-                                    inputmode="decimal"
-                                    class="[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                                    aria-describedby="usual-quantity-help" /><span
-                                    id="usual-quantity-help"
-                                    class="text-[12px] text-muted-foreground"
-                                    >{{ usualQuantityHelp }}</span
-                                ><InputError
-                                    :message="form.errors.usual_quantity"
-                            /></label>
-                        </div>
-                    </section>
+                            <InputError :message="form.errors.code" />
+                        </label>
+                    </div>
 
                     <section
                         v-if="setup.canManageInventory"
-                        class="grid gap-4 rounded-lg border bg-background p-4 shadow-sm sm:p-5"
+                        class="grid min-w-0 gap-2"
                     >
-                        <CatalogueFormSectionHeading
-                            number="03"
-                            title="Unit of measurement and stock link"
-                            description="Reuse an existing SKU to avoid duplicate stock records, or create the linked Inventory Item and SKU here. Enter the purchase, stock and dispensing units used by your team."
-                        />
-                        <p
-                            v-if="editing && editingSkuLabel"
-                            class="rounded-md bg-muted/40 p-3 text-sm text-muted-foreground"
-                        >
-                            Currently linked inventory SKU:
-                            <span class="font-medium text-foreground">{{
-                                editingSkuLabel
-                            }}</span
-                            >. Existing stock history stays unchanged.
-                        </p>
-                        <InventorySkuPicker
-                            v-if="!editing || !editingSkuLabel"
-                            v-model="form.inventory_sku_public_id"
-                            :error="form.errors.inventory_sku_public_id"
-                        />
+                        <h3 class="text-[15px] font-bold">
+                            Form, units and stock
+                        </h3>
                         <div
-                            v-if="editing || !form.inventory_sku_public_id"
-                            class="grid gap-3 md:grid-cols-2"
+                            class="grid min-w-0 gap-3 rounded-[18px] bg-muted/60 p-3.5"
                         >
-                            <label class="grid gap-1 text-xs"
-                                ><span>SKU code</span
-                                ><Input
-                                    v-model="form.sku.sku_code"
-                                    placeholder="Defaults to catalogue code"
-                                    maxlength="64" /><InputError
-                                    :message="form.errors['sku.sku_code']"
-                            /></label>
-                            <label class="grid gap-1 text-xs"
-                                ><span>Barcode</span
-                                ><Input
-                                    v-model="form.sku.barcode"
-                                    maxlength="100" /><InputError
-                                    :message="form.errors['sku.barcode']"
-                            /></label>
-                            <label class="grid gap-1 text-xs"
-                                ><span>Pack size</span
-                                ><Input
-                                    v-model="form.sku.pack_size"
-                                    type="number"
-                                    min="0.001"
-                                    step="0.001" /><InputError
-                                    :message="form.errors['sku.pack_size']"
-                            /></label>
-                            <CatalogueOptionPicker
-                                v-model="form.sku.purchase_unit"
-                                type="order_unit"
-                                label="Purchase unit"
-                                :error="form.errors['sku.purchase_unit']"
+                            <p
+                                v-if="editing && editingSkuLabel"
+                                class="rounded-md bg-muted/40 p-3 text-sm text-muted-foreground"
+                            >
+                                Currently linked inventory SKU:
+                                <span class="font-medium text-foreground">{{
+                                    editingSkuLabel
+                                }}</span
+                                >. Existing stock history stays unchanged.
+                            </p>
+                            <InventorySkuPicker
+                                v-if="!editing || !editingSkuLabel"
+                                v-model="form.inventory_sku_public_id"
+                                :error="form.errors.inventory_sku_public_id"
                             />
-                            <CatalogueOptionPicker
-                                v-model="form.sku.stock_unit"
-                                type="order_unit"
-                                label="Stock unit"
-                                :error="form.errors['sku.stock_unit']"
-                            />
-                            <CatalogueOptionPicker
-                                v-model="form.sku.dispensing_unit"
-                                type="order_unit"
-                                label="Dispensing unit"
-                                :error="form.errors['sku.dispensing_unit']"
-                            />
-                            <label class="grid gap-1 text-xs"
-                                ><span>Unit conversion</span
-                                ><Input
-                                    v-model="form.sku.unit_conversion"
-                                    type="number"
-                                    min="0.001"
-                                    step="0.001" /><InputError
-                                    :message="
-                                        form.errors['sku.unit_conversion']
-                                    "
-                            /></label>
+                            <div
+                                v-if="editing || !form.inventory_sku_public_id"
+                                class="grid gap-3 md:grid-cols-2"
+                            >
+                                <label class="grid gap-1 text-xs"
+                                    ><span>SKU code</span
+                                    ><Input
+                                        v-model="form.sku.sku_code"
+                                        placeholder="Defaults to catalogue code"
+                                        maxlength="64" /><InputError
+                                        :message="form.errors['sku.sku_code']"
+                                /></label>
+                                <label class="grid gap-1 text-xs"
+                                    ><span>Barcode</span
+                                    ><Input
+                                        v-model="form.sku.barcode"
+                                        maxlength="100" /><InputError
+                                        :message="form.errors['sku.barcode']"
+                                /></label>
+                                <label class="grid gap-1 text-xs"
+                                    ><span>Pack size</span
+                                    ><Input
+                                        v-model="form.sku.pack_size"
+                                        type="number"
+                                        min="0.001"
+                                        step="0.001" /><InputError
+                                        :message="form.errors['sku.pack_size']"
+                                /></label>
+                                <CatalogueOptionPicker
+                                    v-model="form.sku.purchase_unit"
+                                    type="order_unit"
+                                    label="Purchase unit"
+                                    :error="form.errors['sku.purchase_unit']"
+                                />
+                                <CatalogueOptionPicker
+                                    v-model="form.sku.stock_unit"
+                                    type="order_unit"
+                                    label="Stock unit"
+                                    :error="form.errors['sku.stock_unit']"
+                                />
+                                <CatalogueOptionPicker
+                                    v-model="form.sku.dispensing_unit"
+                                    type="order_unit"
+                                    label="Dispensing unit"
+                                    :error="form.errors['sku.dispensing_unit']"
+                                />
+                                <label class="grid gap-1 text-xs"
+                                    ><span>Unit conversion</span
+                                    ><Input
+                                        v-model="form.sku.unit_conversion"
+                                        type="number"
+                                        min="0.001"
+                                        step="0.001" /><InputError
+                                        :message="
+                                            form.errors['sku.unit_conversion']
+                                        "
+                                /></label>
+                            </div>
                         </div>
+                    </section>
+
+                    <section class="grid min-w-0 gap-2">
+                        <h3 class="text-[15px] font-bold">Medicine details</h3>
+                        <div
+                            class="grid min-w-0 gap-3 rounded-[18px] bg-muted/60 p-3.5"
+                        >
+                            <div class="grid gap-3 md:grid-cols-2">
+                                <label class="grid gap-1 text-xs">
+                                    <span>Generic name</span>
+                                    <Input
+                                        v-model="form.generic_name"
+                                        autocomplete="off"
+                                        maxlength="200"
+                                    />
+                                    <InputError
+                                        :message="form.errors.generic_name"
+                                    />
+                                </label>
+                                <CatalogueOptionPicker
+                                    v-model="form.category"
+                                    type="medicine_category"
+                                    label="Category"
+                                    :error="form.errors.category"
+                                />
+                                <CatalogueOptionPicker
+                                    v-model="form.group_name"
+                                    type="medicine_group"
+                                    label="Group"
+                                    :error="form.errors.group_name"
+                                />
+                                <label class="grid gap-1 text-xs">
+                                    <span>Strength</span>
+                                    <Input
+                                        v-model="form.strength_text"
+                                        autocomplete="off"
+                                        maxlength="100"
+                                    />
+                                    <InputError
+                                        :message="form.errors.strength_text"
+                                    />
+                                </label>
+                                <CatalogueOptionPicker
+                                    v-model="form.dosage_form"
+                                    type="dosage_form"
+                                    label="Dosage form"
+                                    :error="form.errors.dosage_form"
+                                />
+                                <CatalogueOptionPicker
+                                    v-model="form.order_unit"
+                                    type="order_unit"
+                                    label="Order / dispensing unit"
+                                    :error="form.errors.order_unit"
+                                />
+                                <CatalogueOptionPicker
+                                    v-model="form.route"
+                                    type="route"
+                                    label="Route"
+                                    :error="form.errors.route"
+                                />
+                                <CatalogueOptionPicker
+                                    v-model="form.manufacturer"
+                                    type="manufacturer"
+                                    label="Manufacturer"
+                                    :error="form.errors.manufacturer"
+                                />
+                                <label class="grid gap-1 text-xs">
+                                    <span>MAL number</span>
+                                    <Input
+                                        v-model="form.mal_number"
+                                        autocomplete="off"
+                                        maxlength="100"
+                                    />
+                                    <InputError
+                                        :message="form.errors.mal_number"
+                                    />
+                                </label>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="grid min-w-0 gap-2">
+                        <h3 class="text-[15px] font-bold">
+                            Dosage and instructions
+                        </h3>
+                        <div
+                            class="grid min-w-0 gap-3 rounded-[18px] bg-muted/60 p-3.5"
+                        >
+                            <div class="grid gap-3 md:grid-cols-2">
+                                <label class="grid gap-1 text-xs"
+                                    ><span>Default dose amount</span
+                                    ><Input
+                                        v-model="form.default_dosage_amount"
+                                        type="number"
+                                        min="0"
+                                        step="0.001" /><InputError
+                                        :message="
+                                            form.errors.default_dosage_amount
+                                        "
+                                /></label>
+                                <CatalogueOptionPicker
+                                    v-model="form.default_dosage_unit"
+                                    type="dosage_unit"
+                                    label="Dose unit"
+                                    :error="form.errors.default_dosage_unit"
+                                />
+                                <CatalogueOptionPicker
+                                    v-model="form.default_instruction"
+                                    type="instruction"
+                                    label="Instruction"
+                                    :error="form.errors.default_instruction"
+                                />
+                                <CatalogueOptionPicker
+                                    v-model="form.default_precaution"
+                                    type="precaution"
+                                    label="Precaution"
+                                    :error="form.errors.default_precaution"
+                                />
+                                <CatalogueOptionPicker
+                                    v-model="form.default_frequency"
+                                    type="frequency"
+                                    label="Frequency"
+                                    :error="form.errors.default_frequency"
+                                />
+                                <CatalogueOptionPicker
+                                    v-model="form.default_duration"
+                                    type="duration"
+                                    label="Duration"
+                                    :error="form.errors.default_duration"
+                                />
+                                <CatalogueOptionPicker
+                                    v-model="form.default_indication"
+                                    type="indication"
+                                    label="Indication"
+                                    hint="Prints on drug labels: up to 72 characters."
+                                    :error="form.errors.default_indication"
+                                />
+                                <label class="grid gap-1 text-xs"
+                                    ><span>Usual quantity</span
+                                    ><Input
+                                        v-model="form.usual_quantity"
+                                        type="number"
+                                        step="any"
+                                        inputmode="decimal"
+                                        class="[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                                        aria-describedby="usual-quantity-help" /><span
+                                        id="usual-quantity-help"
+                                        class="text-[12px] text-muted-foreground"
+                                        >{{ usualQuantityHelp }}</span
+                                    ><InputError
+                                        :message="form.errors.usual_quantity"
+                                /></label>
+                            </div>
+                        </div>
+                        <p class="text-xs text-muted-foreground">
+                            These fill the doctor's treatment plan and print on
+                            the drug label. The doctor can still change them for
+                            each patient.
+                        </p>
                     </section>
 
                     <section
                         v-if="setup.canManagePrices"
-                        class="grid gap-4 rounded-lg border bg-background p-4 shadow-sm sm:p-5"
+                        class="grid min-w-0 gap-2"
                     >
-                        <CatalogueFormSectionHeading
-                            number="04"
-                            title="Pricing"
-                            description="Set the Self-pay price. Panel prices change by proposal. Published prices are retained as versioned records and are separate from purchase cost."
-                        />
-                        <template v-if="setup.canPublishPrices">
-                            <div class="grid gap-2">
-                                <div>
-                                    <h4 class="text-sm font-medium">
-                                        Default pricing
-                                    </h4>
-                                    <p class="text-xs text-muted-foreground">
-                                        The Self-pay price is typed here. Panel
-                                        prices are shown below.
-                                    </p>
-                                </div>
-                                <div class="overflow-hidden rounded-lg border">
-                                    <div
-                                        class="hidden grid-cols-[minmax(8rem,0.8fr)_minmax(12rem,1.5fr)_minmax(10rem,1fr)] gap-3 bg-card-quiet px-3 py-2 text-[13px] font-semibold text-muted-foreground sm:grid"
-                                    >
-                                        <span>Price tier</span>
-                                        <span>Coverage</span>
-                                        <span>Default price (RM)</span>
+                        <h3 class="text-[15px] font-bold">Price</h3>
+                        <div
+                            class="grid min-w-0 gap-3 rounded-[18px] bg-muted/60 p-3.5"
+                        >
+                            <template v-if="setup.canPublishPrices">
+                                <div class="grid gap-2">
+                                    <div>
+                                        <h4 class="text-sm font-medium">
+                                            Default pricing
+                                        </h4>
+                                        <p
+                                            class="text-xs text-muted-foreground"
+                                        >
+                                            The Self-pay price is typed here.
+                                            Panel prices are shown below.
+                                        </p>
                                     </div>
                                     <div
-                                        class="grid gap-2 border-t p-3 sm:grid-cols-[minmax(8rem,0.8fr)_minmax(12rem,1.5fr)_minmax(10rem,1fr)] sm:items-center"
+                                        class="overflow-hidden rounded-lg border"
                                     >
-                                        <span class="font-medium"
-                                            >Self-pay</span
+                                        <div
+                                            class="hidden grid-cols-[minmax(8rem,0.8fr)_minmax(12rem,1.5fr)_minmax(10rem,1fr)] gap-3 bg-card-quiet px-3 py-2 text-[13px] font-semibold text-muted-foreground sm:grid"
                                         >
-                                        <span
-                                            class="text-xs text-muted-foreground"
-                                            >Patients paying directly</span
+                                            <span>Price tier</span>
+                                            <span>Coverage</span>
+                                            <span>Default price (RM)</span>
+                                        </div>
+                                        <div
+                                            class="grid gap-2 border-t p-3 sm:grid-cols-[minmax(8rem,0.8fr)_minmax(12rem,1.5fr)_minmax(10rem,1fr)] sm:items-center"
                                         >
-                                        <div class="grid gap-1">
-                                            <Input
-                                                v-model="
-                                                    form.prices.self_pay_rm
-                                                "
-                                                aria-label="Self-pay default price in RM"
-                                                type="number"
-                                                min="0"
-                                                step="0.01"
-                                            />
-                                            <InputError
-                                                :message="
-                                                    formError(
-                                                        'prices.self_pay_sen',
+                                            <span class="font-medium"
+                                                >Self-pay</span
+                                            >
+                                            <span
+                                                class="text-xs text-muted-foreground"
+                                                >Patients paying directly</span
+                                            >
+                                            <div class="grid gap-1">
+                                                <Input
+                                                    v-model="
+                                                        form.prices.self_pay_rm
+                                                    "
+                                                    aria-label="Self-pay default price in RM"
+                                                    type="number"
+                                                    min="0"
+                                                    step="0.01"
+                                                />
+                                                <InputError
+                                                    :message="
+                                                        formError(
+                                                            'prices.self_pay_sen',
+                                                        )
+                                                    "
+                                                />
+                                            </div>
+                                        </div>
+                                        <div
+                                            class="grid gap-2 border-t p-3 sm:grid-cols-[minmax(8rem,0.8fr)_minmax(12rem,1.5fr)_minmax(10rem,1fr)] sm:items-center"
+                                        >
+                                            <span class="font-medium"
+                                                >Panel</span
+                                            >
+                                            <span
+                                                class="text-xs text-muted-foreground"
+                                                >Default for Panels without a
+                                                custom rate</span
+                                            >
+                                            <PanelPriceValue
+                                                :line="
+                                                    panelPriceLines.find(
+                                                        (line) =>
+                                                            line.isDefault,
                                                     )
                                                 "
                                             />
                                         </div>
                                     </div>
-                                    <div
-                                        class="grid gap-2 border-t p-3 sm:grid-cols-[minmax(8rem,0.8fr)_minmax(12rem,1.5fr)_minmax(10rem,1fr)] sm:items-center"
-                                    >
-                                        <span class="font-medium">Panel</span>
-                                        <span
-                                            class="text-xs text-muted-foreground"
-                                            >Default for Panels without a custom
-                                            rate</span
-                                        >
-                                        <PanelPriceValue
-                                            :line="
-                                                panelPriceLines.find(
-                                                    (line) => line.isDefault,
-                                                )
-                                            "
-                                        />
-                                    </div>
                                 </div>
-                            </div>
-                            <div class="grid gap-2">
-                                <h4 class="text-sm font-medium">
-                                    Panel prices
-                                </h4>
-                                <PanelPricesReadOnly :lines="panelPriceLines" />
-                            </div>
-                            <label class="grid gap-1 text-xs">
-                                <span id="medicine-publication-branch-label"
-                                    >Branch used for price publication</span
-                                >
-                                <OperationalSelect
-                                    id="medicine-publication-branch"
-                                    v-model="form.expected_branch_id"
-                                    label="Branch used for price publication"
-                                    labelledby="medicine-publication-branch-label"
-                                    :options="
-                                        setup.branches.map((branch) => ({
-                                            value: String(branch.id),
-                                            label: branch.name,
-                                        }))
-                                    "
-                                />
-                                <InputError
-                                    :message="form.errors.expected_branch_id"
-                                />
-                            </label>
-                        </template>
-                        <p v-else class="text-xs text-muted-foreground">
-                            Your account can manage catalogue references but
-                            cannot publish prices. An authorised pricing user
-                            can publish these prices later.
+                                <div class="grid gap-2">
+                                    <h4 class="text-sm font-medium">
+                                        Panel prices
+                                    </h4>
+                                    <PanelPricesReadOnly
+                                        :lines="panelPriceLines"
+                                    />
+                                </div>
+                                <label class="grid gap-1 text-xs">
+                                    <span id="medicine-publication-branch-label"
+                                        >Branch used for price publication</span
+                                    >
+                                    <OperationalSelect
+                                        id="medicine-publication-branch"
+                                        v-model="form.expected_branch_id"
+                                        label="Branch used for price publication"
+                                        labelledby="medicine-publication-branch-label"
+                                        :options="
+                                            setup.branches.map((branch) => ({
+                                                value: String(branch.id),
+                                                label: branch.name,
+                                            }))
+                                        "
+                                    />
+                                    <InputError
+                                        :message="
+                                            form.errors.expected_branch_id
+                                        "
+                                    />
+                                </label>
+                            </template>
+                            <p v-else class="text-xs text-muted-foreground">
+                                Your account can manage catalogue references but
+                                cannot publish prices. An authorised pricing
+                                user can publish these prices later.
+                            </p>
+                        </div>
+                        <p class="text-xs text-muted-foreground">
+                            Panel prices change by proposal. Published prices
+                            are kept as versioned records, separate from
+                            purchase cost.
                         </p>
                     </section>
-
                     <section
                         v-if="setup.canReceiveStock"
                         class="grid gap-4 rounded-lg border bg-background p-4 shadow-sm sm:p-5"
@@ -1926,11 +1955,12 @@ const toggleDescription = computed(() => {
                         <InputError :message="form.errors.batch" />
                     </section>
                     <DialogFooter
-                        class="sticky bottom-0 z-10 mt-1 border-t bg-background/95 py-3 backdrop-blur"
+                        class="sticky bottom-0 z-10 -mx-5 mt-1 flex-row gap-2.5 border-t bg-popover px-5 py-3"
                     >
                         <Button
                             type="button"
-                            variant="outline"
+                            variant="secondary"
+                            class="min-h-11 flex-1 rounded-full font-semibold lg:min-h-10"
                             :disabled="form.processing || editLoading"
                             @click="dialogOpen = false"
                         >
@@ -1938,13 +1968,14 @@ const toggleDescription = computed(() => {
                         </Button>
                         <Button
                             type="submit"
+                            class="min-h-11 flex-[2] rounded-full font-semibold lg:min-h-10"
                             :disabled="
                                 form.processing ||
                                 editLoading ||
                                 !!editLoadError
                             "
                         >
-                            {{ editing ? 'Save' : 'Add medicine' }}
+                            {{ editing ? 'Save changes' : 'Add medicine' }}
                         </Button>
                     </DialogFooter>
                 </form>

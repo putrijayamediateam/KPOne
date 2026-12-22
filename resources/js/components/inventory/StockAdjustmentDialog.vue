@@ -266,7 +266,9 @@ const balanceLine = computed(() => {
 
     const have = Number(batch.value.quantity);
     const after =
-        type.value === 'in' ? have + quantityNumber.value : have - quantityNumber.value;
+        type.value === 'in'
+            ? have + quantityNumber.value
+            : have - quantityNumber.value;
 
     return `At ${place.value}: ${trimQuantity(batch.value.quantity)} now${
         quantityNumber.value
@@ -497,7 +499,11 @@ function save(): void {
         return;
     }
 
-    if (!isTransfer.value && type.value === 'out' && quantityNumber.value > Number(b.quantity)) {
+    if (
+        !isTransfer.value &&
+        type.value === 'out' &&
+        quantityNumber.value > Number(b.quantity)
+    ) {
         errors.value = [
             `Only ${trimQuantity(b.quantity)} at ${place.value}. You cannot take out more than the balance.`,
         ];
@@ -800,7 +806,9 @@ function save(): void {
                             <div class="flex flex-wrap gap-2.5">
                                 <label
                                     class="grid flex-[1_1_150px] gap-1 text-[13px] text-muted-foreground"
-                                    ><span>{{ isTransfer ? 'From' : 'Branch' }}</span
+                                    ><span>{{
+                                        isTransfer ? 'From' : 'Branch'
+                                    }}</span
                                     ><select
                                         v-model="place"
                                         class="min-h-10 rounded-full border border-input bg-field-fill px-3.5 text-[15px] text-foreground disabled:opacity-70"

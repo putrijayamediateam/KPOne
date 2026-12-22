@@ -81,7 +81,8 @@ test('catalogue dialog titles are in sentence case', () => {
     const service = read('resources/js/pages/ClinicalService/Index.vue');
 
     assert.doesNotMatch(medicine, /'(Add|Edit) Medicine'/);
-    assert.match(medicine, /editing \? 'Edit medicine' : 'Add medicine'/);
+    // Owner, 22 Dec 2026 (changed assertion): the prototype's "Edit product" title.
+    assert.match(medicine, /editing \? 'Edit product' : 'Add medicine'/);
     assert.doesNotMatch(service, /'(Add|Edit) Clinical Service'/);
     assert.match(service, /'Edit clinical service'/);
 });
