@@ -84,6 +84,8 @@ const props = defineProps<{
     } | null;
     /** Drawn blurred behind the Register visit dialog: no polling, nothing to click. */
     backdrop?: boolean;
+    /** The tab a backdrop opens on (a pop-up's page URL carries no ?tab=). */
+    tab?: string | null;
 }>();
 const page = usePage();
 
@@ -151,9 +153,9 @@ const tabs = computed<
           ]
         : []),
 ]);
-const initialTab = new URLSearchParams(page.url.split('?', 2)[1] ?? '').get(
-    'tab',
-);
+const initialTab =
+    props.tab ??
+    new URLSearchParams(page.url.split('?', 2)[1] ?? '').get('tab');
 const activeTab = ref<BoardTab>(
     initialTab === 'qr-intake' && props.qrIntakes
         ? 'qr-intake'

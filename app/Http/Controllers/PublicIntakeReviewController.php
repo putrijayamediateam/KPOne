@@ -34,7 +34,9 @@ class PublicIntakeReviewController extends Controller
             'intake' => $reviews->detail($request->user(), $publicIntake),
             'visitOptions' => $visits->formOptions($request->user()),
             'rejectionCategories' => PublicPatientIntake::REJECTION_CATEGORIES,
-            'board' => Inertia::defer(fn () => $visits->backdropBoard($request->user())),
+            // Rebuild page 5 (owner, 22 Dec 2026): the review opens over the Check-in list, as in the prototype.
+            'board' => Inertia::defer(fn () => ($board = $visits->backdropBoard($request->user())) === null ? null
+                : [...$board, 'qrIntakes' => $reviews->listing($request->user()), 'tab' => 'qr-intake']),
         ]);
     }
 
