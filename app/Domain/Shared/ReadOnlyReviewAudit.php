@@ -23,10 +23,10 @@ use RuntimeException;
 final class ReadOnlyReviewAudit
 {
     /** @var list<string> */
-    public const EVENTS = ['dispensary.case_reviewed', 'consultation.reviewed', 'triage.viewed', 'billing.reviewed', 'queue.details_viewed'];
+    public const EVENTS = ['dispensary.case_reviewed', 'consultation.reviewed', 'triage.viewed', 'billing.reviewed', 'queue.details_viewed', 'visit.follow_up.details_viewed'];
 
     /** @var list<string> */
-    public const ID_KEYS = ['case', 'visit', 'patient', 'encounter', 'invoice'];
+    public const ID_KEYS = ['case', 'visit', 'patient', 'encounter', 'invoice', 'follow_up'];
 
     public function __construct(private AuditRecorder $audit) {}
 

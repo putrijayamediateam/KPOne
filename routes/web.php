@@ -259,6 +259,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware(['sensitive.no-store', 'permission:visits.create.branch'])->name('follow-ups.index');
     Route::post('follow-ups/{followUp}/status', [FollowUpController::class, 'status'])->whereNumber('followUp')
         ->middleware(['permission:visits.create.branch', 'throttle:60,1'])->name('follow-ups.status');
+    Route::get('follow-ups/{followUp}/details', [FollowUpController::class, 'details'])->whereNumber('followUp')
+        ->middleware(['sensitive.no-store', 'permission:visits.create.branch', 'throttle:60,1'])->name('follow-ups.details');
     Route::post('visits/{visit}/follow-up', [FollowUpController::class, 'set'])
         ->middleware(['permission:encounters.update.own', 'throttle:30,1'])->name('visits.follow-up.set');
     // TRI-1e: the patient's own doctor reads the visit's triage record (view only; every open audited first).
