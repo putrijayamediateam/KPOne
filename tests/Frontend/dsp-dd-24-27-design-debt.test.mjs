@@ -8,12 +8,12 @@ const show = readFileSync(
 );
 const flat = show.replace(/\s+/g, ' ');
 
-test('DD-25: the page title is "Dispensing" and only the patient card names the patient', () => {
+// Clinic operation rebuild (owner, 22 Dec 2026, page 10): the CA's pop-up title is the prototype's
+// "Dispensing · queue · patient"; the patient card stays the one heading with the name.
+test('DD-25: the page title starts "Dispensing" and only the patient card heading names the patient', () => {
     assert.ok(show.includes('<PageHeader'));
     assert.ok(show.includes('title="Dispensing"'));
-    assert.ok(
-        show.includes('description="Check each line, save it, then complete."'),
-    );
+    assert.ok(show.includes("'Dispensing',"));
     assert.equal(
         (show.match(/\{\{ dispensary\.patient\.name \}\}/g) ?? []).length,
         1,

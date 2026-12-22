@@ -9,15 +9,18 @@ const show = readFileSync(
     'utf8',
 );
 
-test('the CA header has its way back to the Dispensary list again', () => {
+// Clinic operation rebuild (owner, 22 Dec 2026, page 10): the CA's pop-up head is the prototype's: the title names the
+// queue number and the patient, and the round close button goes back to the board.
+test('the CA header is the prototype pop-up head with a close button back to the board', () => {
     const caHeader = show.slice(
-        show.indexOf('<PageHeader\n            v-else'),
-        show.indexOf('<template #title-extra>'),
+        show.indexOf('data-testid="dispensary-header"'),
+        show.indexOf('</header>'),
     );
     assert.match(
         caHeader,
-        /<template #back>\s*<BackLink\s*href="\/dispensary"\s*label="Dispensary"\s*data-testid="dispensary-back"/,
+        /href="\/registration\?tab=dispensary"\s*aria-label="Close"[\s\S]*?data-testid="dispensary-close"/,
     );
+    assert.match(caHeader, /\{\{ dialogTitle \}\}/);
     // The viewer's header keeps only its own back link.
     assert.match(show, /<template v-if="dispensary\.backLink" #back>/);
 });
@@ -54,17 +57,17 @@ test('the patient sits in one grey panel and the cards are soft', () => {
     assert.doesNotMatch(show, /border-2 border-foreground/);
 });
 
-test('"Ready to complete?" shows one segment per line and is the one place for the counts', () => {
+// Clinic operation rebuild (owner, 22 Dec 2026, page 10): the counts are one "Save every line" chip, no bar.
+test('"Ready to complete?" is the one place for the counts', () => {
     assert.match(show, /'Ready to complete\?'/);
-    assert.match(show, /data-testid="dispensary-progress"/);
-    assert.match(show, /saved \? 'bg-success' : 'bg-warning\/40'/);
+    assert.match(show, /label: `Save every line \(\$\{savedCount\.value\} of/);
     assert.doesNotMatch(show, /Not saved yet<\/dt>/);
     assert.doesNotMatch(show, /Checked by scan\s*<\/dt>/);
 });
 
-test('the medicines are numbered and each add form opens only on demand', () => {
-    assert.match(show, /v-for="\(item, index\) in visibleItems"/);
-    assert.match(show, /\{\{ index \+ 1 \}\} ·/);
+// Clinic operation rebuild (owner, 22 Dec 2026, page 10): no line numbers, as in the prototype.
+test('each add form opens only on demand', () => {
+    assert.match(show, /v-for="item in visibleItems"/);
     assert.match(
         show,
         /dispensary\.can\.update &&\s*\(addingMedicine \|\| !visibleItems\.length\)/,
@@ -102,7 +105,7 @@ test('each medicine is one compact row, then the order beside what is given, amb
         /sm:grid-cols-\[minmax\(0,1fr\)_minmax\(0,200px\)_auto\]/,
     );
     assert.match(show, /data-testid="line-label-status"/);
-    assert.match(show, /'Label printed'[\s\S]*?'Label not printed'/);
+    assert.match(show, /'Label printed'[\s\S]*?'No label yet'/);
     assert.match(
         show,
         /Doctor ordered:\s*\{\{ displayQuantity\(item\.quantityOrdered\) \}\}/,
