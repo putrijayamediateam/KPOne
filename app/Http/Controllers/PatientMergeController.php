@@ -29,16 +29,18 @@ class PatientMergeController extends Controller
 
     public function store(Request $request, Patient $patient, PatientMergeService $merges): RedirectResponse
     {
+        // Rebuild page 7 (owner, 22 Dec 2026): "Ask for a merge" on Merge requests sends from=merges and stays there.
+        $back = $request->input('from') === 'merges' ? route('patient-merges.index') : route('patients.show', $patient);
         try {
             $merges->propose($request->user(), $patient, $request->only([
                 'kind', 'other_patient_number', 'reason_code', 'expected_branch_id', 'kept_lock_version', 'other_lock_version', 'idempotency_key',
             ]));
         } catch (ValidationException $exception) {
-            throw $exception->redirectTo(route('patients.show', $patient));
+            throw $exception->redirectTo($back);
         }
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Request sent. A different CA Supervisor or Director must approve it.')]);
 
-        return to_route('patients.show', $patient);
+        return redirect($back);
     }
 
     public function index(Request $request, PatientMergeDirectoryService $directory): Response
@@ -48,6 +50,8 @@ class PatientMergeController extends Controller
             // Rebuild page 7 (owner, 22 Dec 2026): a tab of the Patients page, with the same header as the directory.
             'frameCounts' => $this->patientFrameCounts($request),
             'canSeeMergeRequests' => true,
+            'mergeReasons' => collect(PatientMergeRequest::MERGE_REASONS)
+                ->map(fn (string $label, string $value): array => ['value' => $value, 'label' => $label])->values()->all(),
         ]);
     }
 

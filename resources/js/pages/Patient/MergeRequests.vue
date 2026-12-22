@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { AlertTriangle, Check } from '@lucide/vue';
 import { computed, onBeforeUnmount, ref } from 'vue';
 import PatientsFrame from '@/components/patient/PatientsFrame.vue';
@@ -10,6 +10,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
+import { OperationalSelect } from '@/components/ui/select';
 import { formatDate } from '@/lib/presentation';
 
 type MergeRequestRow = {
@@ -57,6 +58,7 @@ defineProps<{
         followUps?: number | null;
     } | null;
     canSeeMergeRequests?: boolean;
+    mergeReasons?: { value: string; label: string }[];
 }>();
 
 // Rebuild page 7 (owner, 22 Dec 2026): the prototype's Merge requests tab. Two cards (Merge requests waiting, Recent
@@ -157,12 +159,12 @@ const visitsText = (summary: Summary) =>
         : `${summary.visitCount} · last ${formatDate(databaseTime(summary.lastVisitAt))}`;
 const sameText = (a: string | null, b: string | null) =>
     (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
-const compareRows = computed(() => {
-    if (!comparison.value) {
+const rowsFor = (pair: { kept: Summary; other: Summary } | null) => {
+    if (!pair) {
         return [];
     }
 
-    const { kept, other } = comparison.value;
+    const { kept, other } = pair;
     const row = (
         label: string,
         keep: string,
@@ -204,7 +206,8 @@ const compareRows = computed(() => {
         // Visits stay on their own record, so they are information, never a match.
         row('Visits', visitsText(kept), visitsText(other), null),
     ];
-});
+};
+const compareRows = computed(() => rowsFor(comparison.value));
 // The safety checks matter only for a merge still waiting; the server checks them again when anyone approves.
 const blockers = computed(() =>
     request.value?.kind === 'merge' &&
@@ -249,29 +252,117 @@ const shortDate = (value: string | null) =>
           })
         : '';
 
-// "Ask for a merge": a merge is asked from the record to keep (its lock version and checks live there), so the pop-up
-// takes that record's KP number and opens its Record history, where "Merge a duplicate into this record" sends it.
+// "Ask for a merge" (owner, 22 Dec 2026: like the prototype): the record to keep, the record to merge into it and a
+// reason in one pop-up. "Check" runs the same compare and safety checks as the patient record; the request is sent
+// to the record kept, with both records' lock versions, and comes back here.
+const kpNumber = (value: string) => {
+    const digits = value.trim().toUpperCase().replace(/^KP-?/, '');
+
+    return /^\d{1,12}$/.test(digits) ? 'KP-' + digits.padStart(8, '0') : null;
+};
 const askOpen = ref(false);
-const askNumber = ref('');
+const askKeep = ref('');
+const askOther = ref('');
 const askError = ref('');
+const askChecking = ref(false);
+const askCompare = ref<{
+    kept: Summary & { lockVersion: number };
+    other: Summary & { lockVersion: number };
+    blockers: string[];
+} | null>(null);
+const askForm = useForm({
+    kind: 'merge' as const,
+    other_patient_number: '',
+    reason_code: '',
+    expected_branch_id: branchId,
+    kept_lock_version: 0,
+    other_lock_version: 0,
+    idempotency_key: crypto.randomUUID(),
+    from: 'merges',
+});
+const askRows = computed(() => rowsFor(askCompare.value));
 const openAsk = () => {
-    askNumber.value = '';
+    askKeep.value = '';
+    askOther.value = '';
     askError.value = '';
+    askCompare.value = null;
+    askForm.reset('reason_code');
+    askForm.clearErrors();
+    askForm.idempotency_key = crypto.randomUUID();
     askOpen.value = true;
 };
-const submitAsk = () => {
-    const raw = askNumber.value.trim().toUpperCase();
-    const digits = raw.replace(/^KP-?/, '');
+const checkAsk = async () => {
+    const keep = kpNumber(askKeep.value);
+    const other = kpNumber(askOther.value);
+    askCompare.value = null;
 
-    if (!/^\d{1,12}$/.test(digits)) {
-        askError.value =
-            'Type the KP number of the record to keep, like KP-00000877.';
+    if (!keep || !other) {
+        askError.value = 'Type both KP numbers, like KP-00000877.';
 
         return;
     }
 
-    router.visit(
-        '/patients/KP-' + digits.padStart(8, '0') + '?tab=history&merge=1',
+    if (keep === other) {
+        askError.value = 'Choose two different records.';
+
+        return;
+    }
+
+    askError.value = '';
+    askChecking.value = true;
+
+    try {
+        const response = await fetch(
+            '/patients/' +
+                encodeURIComponent(keep) +
+                '/merge-compare?other_patient_number=' +
+                encodeURIComponent(other),
+            {
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                credentials: 'same-origin',
+            },
+        );
+        const body = await response.json().catch(() => null);
+
+        if (!response.ok) {
+            askError.value =
+                body?.errors?.other_patient_number?.[0] ??
+                (response.status === 404
+                    ? 'The record to keep was not found.'
+                    : 'The records could not be checked. Try again.');
+
+            return;
+        }
+
+        askCompare.value = body;
+        askForm.other_patient_number = body.other.patientNumber;
+        askForm.kept_lock_version = body.kept.lockVersion;
+        askForm.other_lock_version = body.other.lockVersion;
+    } catch {
+        askError.value = 'The records could not be checked. Try again.';
+    } finally {
+        askChecking.value = false;
+    }
+};
+const submitAsk = () => {
+    if (!askCompare.value) {
+        return;
+    }
+
+    askForm.post(
+        '/patients/' +
+            encodeURIComponent(askCompare.value.kept.patientNumber) +
+            '/merge-requests',
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                askOpen.value = false;
+                askForm.idempotency_key = crypto.randomUUID();
+            },
+        },
     );
 };
 
@@ -734,41 +825,120 @@ onBeforeUnmount(() => compareRequest?.abort());
             </DialogContent>
         </Dialog>
 
-        <!-- Ask for a merge: name the record to keep; its Record history sends the request. -->
+        <!-- Ask for a merge: the prototype's pop-up. Two records and a reason, checked before it is sent. -->
         <Dialog :open="askOpen" @update:open="(open) => (askOpen = open)">
-            <DialogContent class="rounded-[20px] sm:max-w-[440px]">
+            <DialogContent
+                class="max-h-[calc(100vh-48px)] gap-3 overflow-y-auto rounded-[20px] p-5 sm:max-w-[600px]"
+                data-testid="ask-merge"
+            >
                 <div>
                     <DialogTitle class="text-[19px] font-bold"
                         >Ask for a merge</DialogTitle
                     >
                     <DialogDescription
                         class="mt-0.5 text-[13px] text-[#6e6e73] dark:text-zinc-400"
-                        >Another person approves. Type the record to keep; its
-                        Record history opens with the merge
-                        form.</DialogDescription
+                        >Another person approves</DialogDescription
                     >
                 </div>
                 <form class="flex flex-col gap-3" @submit.prevent="submitAsk">
-                    <label
-                        class="flex flex-col gap-1 text-[13px] font-semibold"
-                    >
-                        Record to keep (KP number)
-                        <input
-                            v-model="askNumber"
-                            required
-                            autocomplete="off"
-                            placeholder="KP-00000877"
-                            class="rounded-full border border-black/15 px-4 py-2 font-normal dark:border-white/20 dark:bg-card"
-                            :aria-invalid="askError ? 'true' : undefined"
-                        />
-                    </label>
+                    <div class="grid grid-cols-2 gap-x-2.5 gap-y-3">
+                        <label
+                            class="flex flex-col gap-1.5 text-[12px] font-semibold"
+                        >
+                            Record to keep *
+                            <input
+                                v-model="askKeep"
+                                required
+                                autocomplete="off"
+                                placeholder="KP number, e.g. KP-00000877"
+                                class="h-10 rounded-[10px] border-0 px-3 text-[14px] font-normal ring-1 ring-[#c7c7cc] dark:bg-card dark:ring-white/20"
+                                @input="askCompare = null"
+                            />
+                        </label>
+                        <label
+                            class="flex flex-col gap-1.5 text-[12px] font-semibold"
+                        >
+                            Record to merge into it *
+                            <input
+                                v-model="askOther"
+                                required
+                                autocomplete="off"
+                                placeholder="KP number of the duplicate"
+                                class="h-10 rounded-[10px] border-0 px-3 text-[14px] font-normal ring-1 ring-[#c7c7cc] dark:bg-card dark:ring-white/20"
+                                @input="askCompare = null"
+                            />
+                        </label>
+                        <div
+                            class="flex flex-col gap-1.5 text-[12px] font-semibold"
+                        >
+                            <span id="ask-merge-reason">Reason *</span>
+                            <OperationalSelect
+                                v-model="askForm.reason_code"
+                                label="Reason"
+                                labelledby="ask-merge-reason"
+                                placeholder="Choose a reason"
+                                :options="mergeReasons ?? []"
+                                :invalid="!!askForm.errors.reason_code"
+                                trigger-class="!h-10 !rounded-[10px] border-0 bg-white px-3 text-[14px] font-normal shadow-none ring-1 ring-[#c7c7cc] dark:bg-card dark:ring-white/20"
+                            />
+                        </div>
+                    </div>
                     <p
-                        v-if="askError"
+                        v-for="message in [
+                            askError,
+                            ...Object.values(askForm.errors),
+                        ].filter(Boolean)"
+                        :key="message"
                         role="alert"
                         class="text-[13px] text-[#a3121c] dark:text-red-400"
                     >
-                        {{ askError }}
+                        {{ message }}
                     </p>
+                    <template v-if="askCompare">
+                        <div class="text-[13px]">
+                            <div
+                                class="border-b border-black/10 pb-1 text-[12px] font-bold dark:border-white/10"
+                            >
+                                {{ askCompare.kept.fullName }} ·
+                                {{ askCompare.kept.patientNumber }} and
+                                {{ askCompare.other.fullName }} ·
+                                {{ askCompare.other.patientNumber }}
+                            </div>
+                            <div
+                                v-for="row in askRows.filter(
+                                    (r) => r.same !== null,
+                                )"
+                                :key="row.label"
+                                class="flex justify-between gap-3 border-b border-black/5 py-1 dark:border-white/5"
+                            >
+                                <span>{{ row.label }}</span>
+                                <b>{{ row.same ? 'Same' : 'Differs' }}</b>
+                            </div>
+                        </div>
+                        <ul
+                            v-if="askCompare.blockers.length"
+                            class="flex flex-col gap-1.5 text-[13px] text-[#a3121c] dark:text-red-300"
+                            data-testid="ask-merge-blockers"
+                        >
+                            <li
+                                v-for="blocker in askCompare.blockers"
+                                :key="blocker"
+                                class="flex items-start gap-2"
+                            >
+                                <AlertTriangle
+                                    aria-hidden="true"
+                                    class="mt-0.5 size-4 shrink-0"
+                                />{{ blocker }}
+                            </li>
+                        </ul>
+                        <p
+                            v-else
+                            class="flex items-center gap-1.5 text-[13px] font-semibold text-[#1d6b34] dark:text-green-400"
+                        >
+                            <Check aria-hidden="true" class="size-4 shrink-0" />
+                            Ready to send: no blocks found
+                        </p>
+                    </template>
                     <div class="flex justify-end gap-2">
                         <button
                             type="button"
@@ -778,10 +948,25 @@ onBeforeUnmount(() => compareRequest?.abort());
                             Cancel
                         </button>
                         <button
-                            type="submit"
-                            class="rounded-full bg-[#006ae0] px-4 py-2 text-[13px] font-bold text-white"
+                            v-if="!askCompare"
+                            type="button"
+                            class="rounded-full bg-[#006ae0] px-4 py-2 text-[13px] font-bold text-white disabled:opacity-50"
+                            :disabled="askChecking"
+                            @click="checkAsk"
                         >
-                            Open record
+                            {{ askChecking ? 'Checking…' : 'Check records' }}
+                        </button>
+                        <button
+                            v-else
+                            type="submit"
+                            class="rounded-full bg-[#006ae0] px-4 py-2 text-[13px] font-bold text-white disabled:opacity-50"
+                            :disabled="
+                                askForm.processing ||
+                                askCompare.blockers.length > 0 ||
+                                !askForm.reason_code
+                            "
+                        >
+                            Send request
                         </button>
                     </div>
                 </form>

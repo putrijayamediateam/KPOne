@@ -94,6 +94,8 @@ class MedicalAssistantRoleTest extends VisitTestCase
         'outstanding.request.branch',
         'outstanding.view.branch',
         'patients.create.organisation',
+        // Rebuild page 7 (owner, 22 Dec 2026, "nak"): the CA sees Record history; reaches the MA through the CA's list.
+        'patients.history.view.organisation',
         // Rebuild page 7 (owner, 22 Dec 2026): the CA corrects and retires IC / passport; reaches the MA through the CA's list.
         'patients.identifiers.manage.organisation',
         'patients.merge.propose.organisation',

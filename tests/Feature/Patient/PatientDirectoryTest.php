@@ -128,4 +128,24 @@ class PatientDirectoryTest extends PatientTestCase
                 ->where('canSeeMergeRequests', true)
                 ->missing('directory'));
     }
+
+    public function test_the_director_sees_allergies_on_the_record_and_each_view_is_audited_without_values(): void
+    {
+        // Rebuild page 7 (owner, 22 Dec 2026, "dua2 nak"): through the Director's read-only consultation view.
+        $director = $this->actor();
+        $patient = $this->createPatient($director);
+        $this->assertFalse($director->can('allergies.view.own'));
+
+        $this->actingAs($director)->get(route('patients.show', $patient))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('summary.allergies', []));
+
+        $log = \Illuminate\Support\Facades\DB::table('audit_logs')->where('event', 'patient.allergies.viewed')->sole();
+        $this->assertSame($director->id, (int) $log->actor_user_id);
+        $this->assertSame(['ids' => ['patient' => $patient->patient_number]], json_decode($log->metadata, true));
+
+        $doctor = $this->actor('resident_doctor');
+        $this->actingAs($doctor)->get(route('patients.show', $patient))->assertOk();
+        $this->assertSame(1, \Illuminate\Support\Facades\DB::table('audit_logs')->where('event', 'patient.allergies.viewed')->count());
+    }
 }

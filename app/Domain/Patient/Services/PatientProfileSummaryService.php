@@ -5,8 +5,11 @@ namespace App\Domain\Patient\Services;
 use App\Domain\Access\BranchAccessService;
 use App\Domain\Clinical\Models\PatientAllergyProfile;
 use App\Domain\Clinical\Models\PatientAllergyRecord;
+use App\Domain\Clinical\Services\ConsultationReviewService;
+use App\Domain\Organisation\Models\Branch;
 use App\Domain\Patient\Models\Patient;
 use App\Domain\Shared\PrintedPhone;
+use App\Domain\Shared\ReadOnlyReviewAudit;
 use App\Domain\Visit\Models\Visit;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +19,8 @@ use Illuminate\Support\Facades\DB;
  * Each part follows the permission that already shows it elsewhere:
  * - visits, last visit and visits this year: visits.view.branch, active branch only (as PatientVisitListService);
  * - the diagnosis of a past visit: visits.history.view.branch;
- * - allergy names: whoever records or reviews allergies (allergies.record_otc.branch or allergies.view.own);
+ * - allergy names: whoever records or reviews allergies (allergies.record_otc.branch or allergies.view.own), and the
+ *   Director through consultations.view_readonly.organisation, audited as patient.allergies.viewed;
  * - bill amounts and pay later still owed: outstanding.view.branch, active branch only.
  * A part the viewer may not see is null, never guessed.
  */
@@ -25,6 +29,24 @@ final class PatientProfileSummaryService
     public const VISIT_LIMIT = 10;
 
     public function __construct(private readonly BranchAccessService $branches) {}
+
+    /**
+     * Staff who record or review allergies see them. Rebuild page 7 (owner, 22 Dec 2026): the Director also sees them
+     * through the Director's existing read-only consultation view, and each such view is audited (no values kept).
+     */
+    /** @return list<string>|null */
+    private function allergiesFor(User $actor, Patient $patient, ?Branch $branch): ?array
+    {
+        if ($actor->canAny(['allergies.record_otc.branch', 'allergies.view.own'])) {
+            return $this->allergies($patient);
+        }
+        if (! $actor->can(ConsultationReviewService::PERMISSION)) {
+            return null;
+        }
+        app(ReadOnlyReviewAudit::class)->record($actor, 'patient.allergies.viewed', $patient, ['patient' => $patient->patient_number], $branch);
+
+        return $this->allergies($patient);
+    }
 
     /** @return array<string, mixed> */
     public function forPatient(User $actor, Patient $patient): array
@@ -37,7 +59,7 @@ final class PatientProfileSummaryService
 
         $summary = [
             'phone' => PrintedPhone::format($patient->mobile_phone),
-            'allergies' => $actor->canAny(['allergies.record_otc.branch', 'allergies.view.own']) ? $this->allergies($patient) : null,
+            'allergies' => $this->allergiesFor($actor, $patient, $branch),
             'lastVisit' => null,
             'visitsThisYear' => null,
             'payLaterOwedSen' => null,
