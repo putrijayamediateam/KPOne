@@ -37,8 +37,8 @@ test('The phrases page names every action and keeps one label size', () => {
         /:aria-label="`\$\{phrase\.active \? 'Archive' : 'Restore'\} \$\{phrase\.labelEn\}`"/,
     );
     assert.match(phrases, /Add phrase/);
-    // Page review (owner OK, 9 Dec 2026): the shared clinic settings tabs mark this page as the current one.
-    assert.match(phrases, /<ClinicSettingsTabs current="phrases" \/>/);
+    // Settings rebuild (owner OK pending, 22 Dec 2026): the shared Settings header marks this page as the current one.
+    assert.match(phrases, /<SettingsFrame current="phrases" \/>/);
 });
 
 test('Consultation settings links to the phrases page, and the review page approves phrases too', () => {
