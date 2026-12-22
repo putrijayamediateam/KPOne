@@ -52,13 +52,16 @@ const num = (value: number): string =>
 const STATE: Record<string, { label: string; tone: string }> = {
     ok: {
         label: 'OK',
-        tone: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
+        tone: 'bg-[#e9f8ee] text-[#1d7a3a] dark:bg-emerald-500/12 dark:text-emerald-300',
     },
     below: {
         label: 'Below',
-        tone: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
+        tone: 'bg-[#fff4dc] text-[#8a5a00] dark:bg-amber-500/15 dark:text-amber-300',
     },
-    out: { label: 'Out', tone: 'bg-red-500/10 text-red-700 dark:text-red-300' },
+    out: {
+        label: 'Out',
+        tone: 'bg-[#c7141f]/10 text-[#c7141f] dark:text-red-300',
+    },
     none: { label: 'No level', tone: 'bg-muted text-muted-foreground' },
 };
 
@@ -180,7 +183,7 @@ function save(row: Row): void {
         <InventoryHubTabs hub="stock" current="reorder-levels" />
 
         <section
-            class="flex flex-col gap-2.5 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+            class="flex flex-col gap-2.5 rounded-[18px] bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
             data-testid="reorder-levels-page"
         >
             <div>
@@ -195,8 +198,8 @@ function save(row: Row): void {
                     class="mt-2 text-[13px] font-semibold"
                     :class="
                         levels.below
-                            ? 'text-amber-800 dark:text-amber-300'
-                            : 'text-emerald-700 dark:text-emerald-400'
+                            ? 'text-[#8a5a00] dark:text-amber-300'
+                            : 'text-[#1d7a3a] dark:text-emerald-400'
                     "
                 >
                     {{
@@ -234,16 +237,13 @@ function save(row: Row): void {
                             class="border-t border-border align-top"
                             :data-testid="`reorder-row-${row.code}`"
                         >
-                            <td class="px-2 py-2.5">
-                                <span class="block font-semibold">{{
-                                    row.name
-                                }}</span
-                                ><span
-                                    class="block text-xs text-muted-foreground"
-                                    >{{ row.code }}</span
-                                >
+                            <td
+                                class="px-2 py-[9px] font-semibold"
+                                :title="row.code"
+                            >
+                                {{ row.name }}
                             </td>
-                            <td class="px-2 py-2.5">
+                            <td class="px-2 py-[9px] whitespace-nowrap">
                                 <label
                                     v-if="canSet(row)"
                                     class="inline-flex items-center gap-1.5 text-[13px]"
@@ -256,7 +256,7 @@ function save(row: Row): void {
                                         step="1"
                                         inputmode="numeric"
                                         placeholder="14"
-                                        class="h-11 w-[76px] rounded-[10px] border border-input bg-background px-2.5 text-center tabular-nums focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60 lg:h-[34px]"
+                                        class="h-11 w-16 rounded-[10px] !border-[1px] border-0 border-[#8a8a93] bg-background px-2.5 text-right tabular-nums focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60 lg:h-[34px]"
                                         :aria-label="`Days of stock to keep of ${row.name}`"
                                         :disabled="saving === row.skuPublicId"
                                         @change="save(row)"
@@ -287,14 +287,14 @@ function save(row: Row): void {
                             <td
                                 v-for="cell in row.cells"
                                 :key="cell.place"
-                                class="px-2 py-2.5"
+                                class="px-2 py-[9px]"
                             >
                                 <span
-                                    class="rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                                    class="rounded-full px-[9px] py-0.5 text-xs font-semibold"
                                     :class="STATE[cell.state].tone"
                                     >{{ STATE[cell.state].label }}</span
                                 ><span
-                                    class="mt-1 block text-xs text-muted-foreground"
+                                    class="mt-[3px] block text-xs text-muted-foreground"
                                     >{{
                                         cell.level === null
                                             ? `has ${num(cell.has)}`

@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { ArrowDownUp, ScanBarcode } from '@lucide/vue';
+import { computed, ref } from 'vue';
 import InventoryBranchPicker from '@/components/inventory/InventoryBranchPicker.vue';
+import StockAdjustmentDialog from '@/components/inventory/StockAdjustmentDialog.vue';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 
 import {
@@ -72,6 +74,27 @@ const allCounts = computed<Record<string, number>>(() => ({
     ...((page.props.inventoryCounts as Record<string, number> | null) ?? {}),
     ...(props.counts ?? {}),
 }));
+// Owner, 22 Dec 2026 (prototype on every Inventory tab): Stock take and Stock adjustment beside the branch dropdown.
+// The Stock list draws its own (ownBranch). The server still checks every save.
+const activeBranchId = computed(
+    () =>
+        (page.props.branchContext as { active?: { id: number } | null } | null)
+            ?.active?.id ?? null,
+);
+const canTake = computed(() =>
+    permissions.value.includes('inventory.stocktake.branch'),
+);
+const canAdjust = computed(() =>
+    [
+        'inventory.stocktake.branch',
+        'inventory.adjust.branch',
+        'inventory.central_adjust.organisation',
+        'inventory.usage.record.branch',
+        'inventory.stock_requests.create.branch',
+        'inventory.transfers.receive.branch',
+    ].some((name) => permissions.value.includes(name)),
+);
+const adjusting = ref(false);
 const count = (key: string): number => allCounts.value[key] ?? 0;
 const groupCount = (key: string): number =>
     (groups.value.find((group) => group.key === key)?.pages ?? []).reduce(
@@ -83,9 +106,36 @@ const groupCount = (key: string): number =>
 <template>
     <div v-if="place" class="flex min-w-0 flex-col gap-3">
         <!-- Owner, 21 Dec 2026 (prototype): the branch dropdown sits above the Inventory tabs on every Inventory page. -->
-        <InventoryBranchPicker
+        <div
             v-if="place.area === 'inventory' && !ownBranch"
-        />
+            class="flex flex-wrap items-center gap-2.5"
+        >
+            <InventoryBranchPicker />
+            <span class="mr-auto" />
+            <Link
+                v-if="canTake"
+                href="/inventory/counts?sheet=1"
+                class="inline-flex min-h-11 items-center gap-2 rounded-full border border-primary/35 bg-card px-4 text-[14px] font-semibold text-primary hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-10"
+                data-testid="hub-stock-take"
+                ><ScanBarcode class="size-4" aria-hidden="true" />Stock
+                take</Link
+            >
+            <button
+                v-if="canAdjust && activeBranchId"
+                type="button"
+                class="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-[18px] text-[14px] font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-10"
+                data-testid="hub-stock-adjustment"
+                @click="adjusting = true"
+            >
+                <ArrowDownUp class="size-4" aria-hidden="true" />Stock
+                adjustment
+            </button>
+            <StockAdjustmentDialog
+                v-if="canAdjust && activeBranchId"
+                v-model:open="adjusting"
+                :expected-branch-id="activeBranchId"
+            />
+        </div>
         <nav
             v-if="mainTabs.length > 0"
             :aria-label="inventoryAreaLabel(place.area)"
