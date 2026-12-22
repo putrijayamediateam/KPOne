@@ -32,8 +32,5 @@ test('every Post receipt field has a visible label and its accessible name conta
 
     assert.doesNotMatch(panel, /placeholder="Batch number"/);
     assert.doesNotMatch(panel, /placeholder="Quantity this receipt"/);
-    assert.match(
-        panel,
-        />On the DO \(\{\{ line\.stockUnit \}\},\s+optional\)</,
-    );
+    assert.match(panel, />On the DO</);
 });

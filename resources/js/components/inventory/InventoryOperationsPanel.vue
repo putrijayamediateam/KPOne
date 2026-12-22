@@ -17,10 +17,10 @@ import InputError from '@/components/InputError.vue';
 import InventorySearchSelect from '@/components/inventory/InventorySearchSelect.vue';
 import ReceiptPhotoPicker from '@/components/inventory/ReceiptPhotoPicker.vue';
 import ReceivingReviews from '@/components/inventory/ReceivingReviews.vue';
+import ScanInput from '@/components/inventory/ScanInput.vue';
 import StockRequestDispatchForm from '@/components/inventory/StockRequestDispatchForm.vue';
 import TransferDifferences from '@/components/inventory/TransferDifferences.vue';
 import TransferReceiptForm from '@/components/inventory/TransferReceiptForm.vue';
-import VerifiedReceivingForm from '@/components/inventory/VerifiedReceivingForm.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
@@ -33,6 +33,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
+import { OperationalSelect } from '@/components/ui/select';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { StatusBadge } from '@/components/ui/status';
 import { OperationalTabs } from '@/components/ui/tabs';
@@ -40,8 +41,10 @@ import {
     purchaseOrderActionAllowed,
     stockRequestActionAllowed,
 } from '@/lib/inventory-operation-transitions';
+import { formatInventoryReason } from '@/lib/inventory-picker';
 import { requestJson } from '@/lib/json-client';
 import { formatDate } from '@/lib/presentation';
+import type { ScannedSku } from '@/lib/scan';
 import { formatRinggit, trimQuantity } from '@/lib/supplier-terms';
 import { transferDifferenceKindLabels } from '@/lib/transfer-receipt';
 import type {
@@ -634,22 +637,217 @@ const openPurchaseOrderRow = (publicId: string) => {
 };
 // Page 5 (owner, 22 Dec 2026): Receive opens the prototype's narrow "Receive PO" pop-up, only the receipt forms.
 const receiveOnly = ref(false);
+// Page 5, owner pick B (22 Dec 2026): the DO quantity and total paid stay hidden until asked for, or once typed.
+const receiptExtrasOpen = reactive<Record<string, boolean>>({});
+const receiptExtrasShown = (lineId: string) =>
+    receiptExtrasOpen[lineId] ??
+    ((receipt[lineId]?.deliveryNoteQuantity ?? '') !== '' ||
+        (receipt[lineId]?.costTotalRm ?? '') !== '');
+// Page 5, owner pick C (22 Dec 2026): a delivery problem is written on its own row of the receive table ("Problem?"),
+// not in a second form. A problem with an exception (sent back, held, short) is sent for another person's approval
+// (receiving-reviews); extra good batches alone post straight away. Both use the verified receiving payload.
+type ProblemLot = {
+    quantity: string;
+    outcome: 'rejected' | 'quarantined' | 'accepted';
+    reason: string | null;
+    batch_number: string;
+    expiry_date: string;
+};
+const problemReasons = [
+    'damaged',
+    'wrong_item',
+    'short_expiry',
+    'documentation_missing',
+    'other_approved',
+];
+const problemOutcomes = [
+    { value: 'rejected', label: 'Send back' },
+    { value: 'quarantined', label: 'Hold (not to use)' },
+    { value: 'accepted', label: 'Good, another batch' },
+];
+const receiptProblems = reactive<
+    Record<string, { open: boolean; short: boolean; lots: ProblemLot[] }>
+>({});
+const problemFor = (lineId: string) =>
+    (receiptProblems[lineId] ??= { open: false, short: false, lots: [] });
+const problemLot = (): ProblemLot => ({
+    quantity: '',
+    outcome: 'rejected',
+    reason: 'damaged',
+    batch_number: '',
+    expiry_date: '',
+});
+const toggleProblem = (lineId: string) => {
+    const problem = problemFor(lineId);
+    problem.open = !problem.open;
+
+    if (problem.open && !problem.lots.length) {
+        problem.lots.push(problemLot());
+    }
+};
+const problemLots = (lineId: string) =>
+    receiptProblems[lineId]?.open
+        ? receiptProblems[lineId].lots.filter(
+              (entry) => Number(entry.quantity) > 0,
+          )
+        : [];
+const lineHasProblem = (lineId: string) =>
+    !!receiptProblems[lineId]?.open &&
+    (receiptProblems[lineId].short || problemLots(lineId).length > 0);
+const lineNeedsApproval = (lineId: string) =>
+    !!receiptProblems[lineId]?.open &&
+    (receiptProblems[lineId].short ||
+        problemLots(lineId).some((entry) => entry.outcome !== 'accepted'));
+const rowHasProblem = (row: DocumentRow) =>
+    row.lines.some((line) => lineHasProblem(line.publicId));
+const rowNeedsApproval = (row: DocumentRow) =>
+    row.lines.some((line) => lineNeedsApproval(line.publicId));
+/** Exact RM to sen without floating point; null for blank or not a valid amount (the server then refuses nothing). */
+const exactSen = (text: string) => {
+    const match = /^(\d{1,10})(?:\.(\d{1,2}))?$/.exec(text);
+
+    return match
+        ? Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'))
+        : null;
+};
+const problemKeys = reactive<Record<string, string>>({});
+const problemPayloadLines = (row: DocumentRow) =>
+    row.lines.flatMap((line) => {
+        const entry = receipt[line.publicId];
+        const counted = Number(entry?.quantity ?? '');
+        const problem = receiptProblems[line.publicId];
+        const extra = problemLots(line.publicId);
+
+        if (!(counted > 0) && !lineHasProblem(line.publicId)) {
+            return [];
+        }
+
+        const extraTotal = extra.reduce(
+            (sum, lot) => sum + Number(lot.quantity),
+            0,
+        );
+        const main = (counted || 0) - extraTotal;
+        const mainCost = String(entry?.costTotalRm ?? '').trim();
+        const lots = [
+            ...(main > 0
+                ? [
+                      {
+                          batch_number: entry?.batchNumber ?? '',
+                          expiry_date: entry?.expiryDate ?? '',
+                          quantity: trimQuantity(main.toFixed(3)),
+                          outcome: 'accepted',
+                          reason: null,
+                          cost_total_sen: exactSen(mainCost),
+                          unit: line.stockUnit ?? null,
+                      },
+                  ]
+                : []),
+            ...extra.map((lot) => ({
+                batch_number:
+                    lot.batch_number.trim() || (entry?.batchNumber ?? ''),
+                expiry_date: lot.expiry_date || (entry?.expiryDate ?? ''),
+                quantity: lot.quantity,
+                outcome: lot.outcome,
+                reason: lot.outcome === 'accepted' ? null : lot.reason,
+                cost_total_sen: null,
+                unit: line.stockUnit ?? null,
+            })),
+        ];
+
+        return [
+            {
+                line_public_id: line.publicId,
+                physical_quantity: entry?.quantity ?? '',
+                delivery_note_quantity:
+                    String(entry?.deliveryNoteQuantity ?? '').trim() || null,
+                short_delivery: !!problem?.open && problem.short,
+                lots,
+            },
+        ];
+    });
+const saveReceipt = (row: DocumentRow) => {
+    if (!rowHasProblem(row)) {
+        confirmPurchaseOrderReceipt(row);
+
+        return;
+    }
+
+    const overCounted = row.lines.find(
+        (line) =>
+            problemLots(line.publicId).reduce(
+                (sum, lot) => sum + Number(lot.quantity),
+                0,
+            ) > Number(receipt[line.publicId]?.quantity || 0),
+    );
+
+    if (overCounted) {
+        operationErrorContext.value = 'Goods receipt';
+        operationError.value = `${overCounted.item ?? overCounted.sku}: the problem quantities are more than the count.`;
+
+        return;
+    }
+
+    const badCost = row.lines.find((line) => {
+        const typed = String(receipt[line.publicId]?.costTotalRm ?? '').trim();
+
+        return typed !== '' && exactSen(typed) === null;
+    });
+
+    if (badCost) {
+        operationErrorContext.value = 'Goods receipt';
+        operationError.value = `${badCost.item ?? badCost.sku}: enter the total paid as RM with up to 2 decimal places, for example 12.34.`;
+
+        return;
+    }
+
+    const review = rowNeedsApproval(row);
+    const key = (problemKeys[row.publicId] ??= crypto.randomUUID());
+    send(
+        'post',
+        `/inventory/purchase-orders/${row.publicId}/${review ? 'receiving-reviews' : 'receipts'}`,
+        {
+            ...version(row),
+            delivery_reference: deliveryReferences[row.publicId] ?? '',
+            receipt_session_nonce: props.receiptMemoryContext.sessionNonce,
+            ...(review
+                ? { retry_key: key }
+                : {
+                      idempotency_key: key,
+                      photos: receiptPhotos[row.publicId] ?? [],
+                  }),
+            lines: problemPayloadLines(row),
+        } as RequestPayload,
+        () => {
+            delete problemKeys[row.publicId];
+            row.lines.forEach((line) => delete receiptProblems[line.publicId]);
+            poOpen.value = false;
+        },
+    );
+};
+// STK-9: a scan only finds and highlights the order line; it never fills or saves anything.
+const receiveScanOpen = ref(false);
+const scannedReceiptLine = ref<string | null>(null);
+const scannedOnOrder = (row: DocumentRow) => (sku: ScannedSku) =>
+    row.lines.some((line) => line.skuPublicId === sku.public_id)
+        ? null
+        : `SKU ${sku.sku_code} · ${sku.item_name} is not on this order. Nothing was changed.`;
+const highlightScanned = (row: DocumentRow, sku: ScannedSku) => {
+    scannedReceiptLine.value =
+        row.lines.find((line) => line.skuPublicId === sku.public_id)
+            ?.publicId ?? null;
+};
 const showPoDetail = computed(() => !(props.poTable && receiveOnly.value));
 const openReceive = (publicId: string) => {
     openPurchaseOrderRow(publicId);
     receiveOnly.value = true;
     scrollToId(`quick-receipt-${publicId}`);
 };
-// Page 5 (owner, 22 Dec 2026): the Delivery problems card opens a PO's receive form at its problem section.
-const problemPurchaseOrderId = ref<string | null>(null);
+// Page 5 (owner, 22 Dec 2026): the Delivery problems card opens a PO's receive pop-up; each row has "Problem?".
 watch(
     () => props.problemRequest,
     (request) => {
         if (request) {
-            problemPurchaseOrderId.value = request.publicId;
-            openPurchaseOrderRow(request.publicId);
-            receiveOnly.value = true;
-            scrollToId(`split-lots-${request.publicId}`);
+            openReceive(request.publicId);
         }
     },
 );
@@ -2211,7 +2409,7 @@ const saveReorder = () =>
                         "
                         data-testid="quick-receipt-panes"
                         :aria-labelledby="`quick-receipt-${row.publicId}`"
-                        @submit.prevent="confirmPurchaseOrderReceipt(row)"
+                        @submit.prevent="saveReceipt(row)"
                     >
                         <div class="flex items-start justify-between gap-3">
                             <div>
@@ -2260,6 +2458,23 @@ const saveReorder = () =>
                                 "
                             />
                         </div>
+                        <div class="flex justify-end">
+                            <button
+                                type="button"
+                                class="inline-flex min-h-11 items-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold text-[#006ae0] lg:min-h-0"
+                                :aria-expanded="receiveScanOpen"
+                                @click="receiveScanOpen = !receiveScanOpen"
+                            >
+                                {{ receiveScanOpen ? 'Hide scan' : 'Scan' }}
+                            </button>
+                        </div>
+                        <ScanInput
+                            v-if="receiveScanOpen"
+                            context="receiving"
+                            :refocus-key="`receive-${row.publicId}`"
+                            :accept="scannedOnOrder(row)"
+                            @found="(sku) => highlightScanned(row, sku)"
+                        />
                         <table
                             class="w-full border-collapse text-[13px]"
                             :aria-label="`${row.number} medicines to receive`"
@@ -2280,6 +2495,11 @@ const saveReorder = () =>
                                 :key="line.publicId"
                                 class="[&>tr:first-child>td]:border-t [&>tr:first-child>td]:border-black/[0.07] dark:[&>tr:first-child>td]:border-white/10"
                                 data-testid="quick-receipt-line"
+                                :class="
+                                    scannedReceiptLine === line.publicId
+                                        ? 'bg-[#f5f9ff] dark:bg-white/5'
+                                        : ''
+                                "
                             >
                                 <tr class="align-top [&>td]:px-2 [&>td]:pt-[9px]">
                                     <td class="min-w-[120px]">
@@ -2292,6 +2512,30 @@ const saveReorder = () =>
                                             class="block text-xs text-[#6e6e73] dark:text-muted-foreground"
                                             >{{ lineProgress(row, line) }}</span
                                         >
+                                        <button
+                                            type="button"
+                                            class="min-h-11 text-xs font-semibold text-[#006ae0] lg:min-h-0"
+                                            :aria-expanded="receiptExtrasShown(line.publicId)"
+                                            data-testid="quick-receipt-extras"
+                                            @click="receiptExtrasOpen[line.publicId] = !receiptExtrasShown(line.publicId)"
+                                        >
+                                            {{ receiptExtrasShown(line.publicId) ? '−' : '+' }}
+                                            DO quantity and price
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="block min-h-11 text-xs font-semibold lg:min-h-0"
+                                            :class="
+                                                receiptProblems[line.publicId]?.open
+                                                    ? 'text-[#c7141f] dark:text-red-400'
+                                                    : 'text-[#006ae0]'
+                                            "
+                                            :aria-expanded="!!receiptProblems[line.publicId]?.open"
+                                            data-testid="quick-receipt-problem"
+                                            @click="toggleProblem(line.publicId)"
+                                        >
+                                            {{ receiptProblems[line.publicId]?.open ? '− Problem' : 'Problem?' }}
+                                        </button>
                                     </td>
                                     <td class="w-[88px]">
                                         <input
@@ -2329,7 +2573,11 @@ const saveReorder = () =>
                                         "
                                     >
                                         <span
-                                            v-if="
+                                            v-if="lineNeedsApproval(line.publicId)"
+                                            class="text-[#8a5a00] dark:text-amber-300"
+                                            >Needs approval</span
+                                        ><span
+                                            v-else-if="
                                                 receiptLineShortBy(
                                                     line.publicId,
                                                     line.outstandingQuantity,
@@ -2354,16 +2602,14 @@ const saveReorder = () =>
                                         ><template v-else>Count first</template>
                                     </td>
                                 </tr>
-                                <tr class="[&>td]:px-2 [&>td]:pt-1.5 [&>td]:pb-[9px]">
+                                <tr v-if="receiptExtrasShown(line.publicId)" class="[&>td]:px-2 [&>td]:pt-1.5 [&>td]:pb-[9px]">
                                     <td />
                                     <td colspan="4">
-                                        <div class="flex flex-wrap items-end gap-2.5">
+                                        <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-[#6e6e73] dark:text-muted-foreground">
                                             <label
-                                                class="flex w-[170px] flex-col gap-1"
+                                                class="flex items-center gap-2"
                                                 ><span
-                                                    class="text-xs text-[#6e6e73] dark:text-muted-foreground"
-                                                    >On the DO ({{ line.stockUnit }},
-                                                    optional)</span
+                                                    >On the DO</span
                                                 ><input
                                                     v-model="
                                                         receipt[line.publicId]
@@ -2371,23 +2617,22 @@ const saveReorder = () =>
                                                     "
                                                     :aria-label="`${line.sku} quantity on the delivery order`"
                                                     inputmode="decimal"
-                                                    :class="receiveBox"
-                                            /></label>
-                                            <label class="flex w-[200px] flex-col gap-1"
+                                                    :class="[receiveBox, 'w-[72px]!']"
+                                            />{{ line.stockUnit }}</label>
+                                            <label class="flex items-center gap-2"
                                                     ><span
-                                                        class="text-xs text-[#6e6e73] dark:text-muted-foreground"
-                                                        >Total paid for this batch (RM, optional)</span
+                                                        >Total paid RM</span
                                                     ><input
                                                         v-model="
                                                             receipt[line.publicId]
                                                                 .costTotalRm
                                                         "
                                                         :aria-label="`${line.sku} total paid for this batch RM`"
-                                                        :aria-describedby="`${line.publicId}-cost-help`" placeholder="0.00" type="number" inputmode="decimal" :class="receiveBox" min="0" step="0.01"
+                                                        :aria-describedby="`${line.publicId}-cost-help`" title="Total paid for this batch (RM, optional), from the supplier invoice. Leave blank to use the order's estimate." placeholder="0.00" type="number" inputmode="decimal" :class="[receiveBox, 'w-[88px]!']" min="0" step="0.01"
                                                 /></label>
                                             <p
                                                 :id="`${line.publicId}-cost-help`"
-                                                class="min-w-0 flex-1 basis-[180px] pb-2 text-xs text-[#6e6e73] dark:text-muted-foreground"
+                                                class="sr-only"
                                             >
                                                 From the supplier invoice. Leave blank to
                                                 use the order's estimate.
@@ -2395,12 +2640,88 @@ const saveReorder = () =>
                                         </div>
                                     </td>
                                 </tr>
+                                <tr v-if="receiptProblems[line.publicId]?.open" class="[&>td]:px-2 [&>td]:pb-[9px]">
+                                    <td colspan="5">
+                                        <div
+                                            class="flex flex-col gap-2 rounded-[14px] bg-black/[0.025] px-3 py-2.5 text-xs text-[#6e6e73] dark:bg-white/5 dark:text-muted-foreground"
+                                            data-testid="quick-receipt-problem-box"
+                                        >
+                                            <div
+                                                v-for="(entry, number) in receiptProblems[line.publicId].lots"
+                                                :key="number"
+                                                class="flex flex-wrap items-center gap-2"
+                                            >
+                                                <span>{{ number === 0 ? `Of these ${trimQuantity(receipt[line.publicId]?.quantity || '0')}:` : 'And:' }}</span>
+                                                <input
+                                                    v-model="entry.quantity"
+                                                    inputmode="decimal"
+                                                    :aria-label="`${line.sku} problem ${number + 1} quantity`"
+                                                    :class="[receiveBox, 'w-[72px]!']"
+                                                />
+                                                <OperationalSelect
+                                                    v-model="entry.outcome"
+                                                    :label="`${line.sku} problem ${number + 1} what to do`"
+                                                    :options="problemOutcomes"
+                                                    trigger-class="w-[150px]! lg:h-[34px]! text-[13px]"
+                                                />
+                                                <OperationalSelect
+                                                    v-if="entry.outcome !== 'accepted'"
+                                                    :model-value="entry.reason ?? ''"
+                                                    :label="`${line.sku} problem ${number + 1} reason`"
+                                                    :options="problemReasons.map((reason) => ({ value: reason, label: formatInventoryReason(reason) }))"
+                                                    trigger-class="w-[170px]! lg:h-[34px]! text-[13px]"
+                                                    @update:model-value="entry.reason = String($event)"
+                                                />
+                                                <template v-if="entry.outcome !== 'rejected'">
+                                                    <input
+                                                        v-model="entry.batch_number"
+                                                        maxlength="100"
+                                                        placeholder="Batch (same if blank)"
+                                                        :aria-label="`${line.sku} problem ${number + 1} batch`"
+                                                        :class="[receiveBox, 'w-[150px]!']"
+                                                    />
+                                                    <DateField
+                                                        v-model="entry.expiry_date"
+                                                        class="w-[150px]"
+                                                        :aria-label="`${line.sku} problem ${number + 1} expiry date`"
+                                                    />
+                                                </template>
+                                                <button
+                                                    type="button"
+                                                    class="min-h-11 px-1 text-xs font-semibold text-[#c7141f] lg:min-h-0 dark:text-red-400"
+                                                    :aria-label="`Remove problem ${number + 1}`"
+                                                    @click="receiptProblems[line.publicId].lots.splice(number, 1)"
+                                                >
+                                                    ×
+                                                </button>
+                                            </div>
+                                            <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+                                                <button
+                                                    type="button"
+                                                    class="min-h-11 text-xs font-semibold text-[#006ae0] disabled:opacity-50 lg:min-h-0"
+                                                    :disabled="receiptProblems[line.publicId].lots.length >= 19"
+                                                    @click="receiptProblems[line.publicId].lots.push(problemLot())"
+                                                >
+                                                    + Another problem or batch
+                                                </button>
+                                                <label class="flex min-h-11 items-center gap-2 lg:min-h-0"
+                                                    ><input
+                                                        v-model="receiptProblems[line.publicId].short"
+                                                        type="checkbox"
+                                                        class="size-4"
+                                                    />Short delivery: the rest will not come</label
+                                                >
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
                             </tbody>
                         </table>
                         <p class="text-xs text-[#6e6e73] dark:text-muted-foreground">
                             Fewer than still to come? The order stays open for
-                            the rest. Damaged, wrong or several batches: use
-                            "Problem with this delivery?".
+                            the rest. Damaged, wrong, held or several batches:
+                            press "Problem?" on that medicine. Another person
+                            approves a problem before the receipt posts.
                         </p>
                         <div
                             class="flex gap-2.5 border-t border-black/[0.08] pt-3 dark:border-white/10"
@@ -2418,22 +2739,19 @@ const saveReorder = () =>
                                 :disabled="busy"
                                 data-testid="quick-receipt-post"
                             >
-                                Save receipt ({{
-                                    row.lines.filter((line) =>
-                                        receiptLineReady(line.publicId),
-                                    ).length
-                                }}
-                                of {{ row.lines.length }} ready)
+                                <template v-if="rowNeedsApproval(row)"
+                                    >Send for approval</template
+                                ><template v-else
+                                    >Save receipt ({{
+                                        row.lines.filter((line) =>
+                                            receiptLineReady(line.publicId),
+                                        ).length
+                                    }}
+                                    of {{ row.lines.length }} ready)</template
+                                >
                             </button>
                         </div>
                     </form>
-                    <VerifiedReceivingForm
-                        v-if="canPurchase(row, 'receive')"
-                        :row="row"
-                        :branch-id="operations.expectedBranchId"
-                        :nonce="receiptMemoryContext.sessionNonce"
-                        :problem-start="problemPurchaseOrderId === row.publicId"
-                    />
                 </article>
                 <aside
                     v-for="row in operations.purchaseOrders"

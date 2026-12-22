@@ -102,8 +102,8 @@ const pickProblemOrder = (publicId: string) => {
                 <DialogHeader>
                     <DialogTitle>Problem with this delivery?</DialogTitle>
                     <DialogDescription>
-                        Which PO did the delivery come for? Its receive form
-                        opens at "Split lots and exceptions".
+                        Which PO did the delivery come for? Its receive pop-up
+                        opens; press "Problem?" on the medicine.
                     </DialogDescription>
                 </DialogHeader>
                 <ul class="flex flex-col gap-1.5">
