@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
-import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import InputError from '@/components/InputError.vue';
+import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
 import {

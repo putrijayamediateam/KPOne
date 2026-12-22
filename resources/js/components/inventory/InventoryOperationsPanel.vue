@@ -610,6 +610,10 @@ const openPurchaseOrderRow = (publicId: string) => {
     pickedPurchaseOrderId.value = publicId;
     poOpen.value = true;
 };
+const openReceive = (publicId: string) => {
+    openPurchaseOrderRow(publicId);
+    scrollToId(`quick-receipt-${publicId}`);
+};
 const poItems = (row: DocumentRow) =>
     row.lines
         .slice(0, 2)
@@ -1778,8 +1782,9 @@ const saveReorder = () =>
                                         "
                                         >Submit</Button
                                     >
-                                    <!-- Owner, 19 Dec 2026 (card, option A): Supplier deliveries opens from here. -->
-                                    <ActionLink
+                                    <!-- Owner, 22 Dec 2026 ("fix bagi sama mcm prototype"): Receive and count opens this PO's
+                                         pop-up at its receipt form, instead of the Supplier deliveries page. -->
+                                    <Button
                                         v-if="
                                             operations.permissions
                                                 .receiveGoods &&
@@ -1788,12 +1793,12 @@ const saveReorder = () =>
                                                 'partially_received',
                                             ].includes(row.status)
                                         "
-                                        href="/inventory/receiving"
+                                        type="button"
                                         size="sm"
-                                        variant="default"
                                         class="mr-1.5 min-h-11 rounded-full lg:min-h-8"
                                         data-testid="po-receive"
-                                        >Receive and count</ActionLink
+                                        @click.stop="openReceive(row.publicId)"
+                                        >Receive and count</Button
                                     >
                                     <Button
                                         type="button"

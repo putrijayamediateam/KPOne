@@ -204,7 +204,7 @@ function unitLabel(product: StockListProduct): string {
             <span class="mr-auto" />
             <Link
                 v-if="canTake"
-                href="/inventory/counts"
+                href="/inventory/counts?sheet=1"
                 class="inline-flex min-h-11 items-center gap-2 rounded-full border border-primary/35 bg-card px-4 text-[14px] font-semibold text-primary hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-10"
                 data-testid="stock-take"
                 ><ScanBarcode class="size-4" aria-hidden="true" />Stock
