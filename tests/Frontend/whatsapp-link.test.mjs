@@ -210,7 +210,8 @@ test('only already displayed saved values are bound; correction drafts and new p
     // Pending and guardian numbers are not a saved Patient contact and cannot
     // use the single current-patient redirect route.
     assert.doesNotMatch(intake, /:phone=|:route-key="intake\.fields/);
-    assert.match(intake, /:can-whatsapp="candidate\.canWhatsapp"/);
+    // Rebuild page 5 (owner, 22 Dec 2026): the prototype's Patient record card has no WhatsApp button.
+    assert.doesNotMatch(intake, /WhatsAppLink/);
 
     const claim = read('resources/js/pages/PanelClaims/Show.vue');
     assert.match(claim, /v-if="claim\.patientPhone"/);

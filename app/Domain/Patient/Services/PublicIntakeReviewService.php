@@ -13,10 +13,15 @@ use App\Domain\Queue\Models\OtcQueueEntry;
 use App\Domain\Queue\Models\QueueEntry;
 use App\Domain\Queue\Services\OtcQueueService;
 use App\Domain\Queue\Services\QueueEntryService;
+use App\Domain\Shared\PrintedPhone;
+use App\Domain\Visit\Assignment\DoctorAssignmentService;
 use App\Domain\Visit\Models\Panel;
 use App\Domain\Visit\Models\Visit;
+use App\Domain\Visit\Services\VisitDoctorEligibilityService;
+use App\Domain\Visit\Services\VisitReasonService;
 use App\Domain\Visit\Services\VisitRegistrationService;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
@@ -29,6 +34,17 @@ use Illuminate\Validation\ValidationException;
 
 class PublicIntakeReviewService
 {
+    /** The visit reason used when the CA picks none: the form's purpose, in the staff screens' English words. */
+    private const PURPOSE_REASONS = [
+        'doctor_illness' => 'See a doctor / illness',
+        'pregnancy_check' => 'Pregnancy check',
+        'scan' => 'Scan',
+        'vaccination' => 'Vaccination',
+        'medical_checkup' => 'Medical check-up',
+        'procedure' => 'Procedure',
+        'other' => 'Other',
+    ];
+
     public function __construct(
         private BranchAccessService $branches,
         private PublicIntakePayloadValidator $payloads,
@@ -224,9 +240,11 @@ class PublicIntakeReviewService
         });
     }
 
-    public function requireCorrection(User $actor, string $publicId, int $expectedVersion): PublicPatientIntake
+    public function requireCorrection(User $actor, string $publicId, int $expectedVersion, ?string $note = null): PublicPatientIntake
     {
-        return $this->transition($actor, $publicId, $expectedVersion, function (PublicPatientIntake $intake) use ($actor): void {
+        $note = $this->note($note);
+
+        return $this->transition($actor, $publicId, $expectedVersion, function (PublicPatientIntake $intake) use ($actor, $note): void {
             if (! in_array($intake->status, [PublicPatientIntake::STATUS_PENDING, PublicPatientIntake::STATUS_UNDER_REVIEW], true)) {
                 $this->invalidState();
             }
@@ -235,19 +253,21 @@ class PublicIntakeReviewService
                 'status' => PublicPatientIntake::STATUS_CORRECTION_REQUIRED,
                 'correction_required_at' => now()->utc(),
                 'reviewing_user_id' => $actor->id,
+                'review_note' => $note,
                 'lock_version' => $intake->lock_version + 1,
             ])->save();
-            $this->record('public_intake.correction_required', $intake, $actor, $from);
+            $this->record('public_intake.correction_required', $intake, $actor, $from, ['note_given' => $note !== null]);
         });
     }
 
-    public function reject(User $actor, string $publicId, int $expectedVersion, string $category): PublicPatientIntake
+    public function reject(User $actor, string $publicId, int $expectedVersion, string $category, ?string $note = null): PublicPatientIntake
     {
+        $note = $this->note($note);
         Validator::make(['category' => $category], [
             'category' => ['required', Rule::in(PublicPatientIntake::REJECTION_CATEGORIES)],
         ])->validate();
 
-        return $this->transition($actor, $publicId, $expectedVersion, function (PublicPatientIntake $intake) use ($actor, $category): void {
+        return $this->transition($actor, $publicId, $expectedVersion, function (PublicPatientIntake $intake) use ($actor, $category, $note): void {
             if (! in_array($intake->status, [
                 PublicPatientIntake::STATUS_PENDING,
                 PublicPatientIntake::STATUS_UNDER_REVIEW,
@@ -261,10 +281,11 @@ class PublicIntakeReviewService
                 'rejected_at' => now()->utc(),
                 'rejected_by_user_id' => $actor->id,
                 'rejection_category' => $category,
+                'review_note' => $note,
                 'payload_purge_at' => $intake->submitted_at->addDays((int) config('public-intake.retention_days', 30)),
                 'lock_version' => $intake->lock_version + 1,
             ])->save();
-            $this->record('public_intake.rejected', $intake, $actor, $from, ['reason_category' => $category]);
+            $this->record('public_intake.rejected', $intake, $actor, $from, ['reason_category' => $category, 'note_given' => $note !== null]);
         });
     }
 
@@ -350,11 +371,6 @@ class PublicIntakeReviewService
             if (! empty($payload['guardian'])) {
                 $actor = app(PatientGuardianService::class)->authority($actor, ['expected_branch_id' => $branch->id], 'public_intakes.review.branch');
             }
-            if (! $isOtc && (blank($validated['assigned_doctor_user_id'] ?? null) || blank($validated['visit_reason_public_ids'] ?? null))) {
-                throw ValidationException::withMessages([
-                    'assigned_doctor_user_id' => 'Choose the doctor and at least one visit reason for a consultation.',
-                ]);
-            }
             if ($validated['resolution'] === 'match') {
                 $patient = Patient::query()
                     ->where('organisation_id', $actor->organisation_id)
@@ -394,13 +410,28 @@ class PublicIntakeReviewService
                 }
             }
 
+            // Rebuild page 5 (owner, 22 Dec 2026, prototype): the doctor may be left on "Auto (recommended)" and the
+            // visit reason comes from the purpose the patient chose on the form.
+            $doctorId = $validated['assigned_doctor_user_id'] ?? null;
+            $reasonIds = $validated['visit_reason_public_ids'] ?? [];
+            if (! $isOtc) {
+                $doctorId = filled($doctorId) ? (int) $doctorId : $this->autoDoctor($actor, $branch, $patient->id);
+                if ($doctorId === null) {
+                    throw ValidationException::withMessages([
+                        'assigned_doctor_user_id' => 'No doctor can take this patient today. Choose a doctor.',
+                    ]);
+                }
+                if ($reasonIds === []) {
+                    $reasonIds = [app(VisitReasonService::class)->create($actor, self::PURPOSE_REASONS[data_get($payload, 'visit.purpose')] ?? self::PURPOSE_REASONS['doctor_illness'])->public_id];
+                }
+            }
             $visit = $this->visits->register($actor, [
                 'idempotency_key' => $validated['idempotency_key'],
                 'expected_branch_id' => $branch->id,
                 'patient_number' => $patient->patient_number,
                 'visit_type' => $isOtc ? 'otc' : 'consultation',
-                'assigned_doctor_user_id' => $isOtc ? null : $validated['assigned_doctor_user_id'],
-                'visit_reason_public_ids' => $isOtc ? [] : $validated['visit_reason_public_ids'],
+                'assigned_doctor_user_id' => $isOtc ? null : $doctorId,
+                'visit_reason_public_ids' => $isOtc ? [] : $reasonIds,
                 'priority' => $validated['priority'],
                 'coverage_type' => $validated['coverage_type'],
                 'panel_id' => $validated['panel_id'] ?? null,
@@ -532,7 +563,7 @@ class PublicIntakeReviewService
             }
         }
 
-        $results = $candidates->unique('id')->take(5)->map(function (Patient $patient) use ($actor, $exactKeptId): array {
+        $results = $candidates->unique('id')->take(5)->map(function (Patient $patient) use ($actor, $exactKeptId, $normalised): array {
             $patient->loadMissing('identifiers');
             $identifier = $patient->identifiers->firstWhere('retired_at', null);
 
@@ -541,6 +572,11 @@ class PublicIntakeReviewService
                 'fullName' => $patient->full_name,
                 'dateOfBirth' => $patient->date_of_birth?->format('Y-m-d'),
                 'maskedPhone' => $this->identity->maskPhone($patient->mobile_phone),
+                // Rebuild page 5 (owner, 22 Dec 2026): the prototype compares the phone. The whole number shows only to
+                // a viewer who may open the patient; Same/Differs is worked out here, so the screen never needs the raw value.
+                'phone' => $actor->can('patients.view.organisation') ? PrintedPhone::format($patient->mobile_phone) : $this->identity->maskPhone($patient->mobile_phone),
+                'lastVisit' => ($last = Visit::query()->where('patient_id', $patient->id)->max('registered_at')) === null ? null : Carbon::parse($last)->toIso8601String(),
+                'samePhone' => $patient->mobile_phone !== null && $patient->mobile_phone === ($normalised['mobile_phone'] ?? null),
                 'canWhatsapp' => $actor->can('patients.view.organisation') && WhatsAppNumber::normalize($patient->mobile_phone) !== null,
                 'maskedIdentifier' => $identifier
                     ? $this->identity->maskIdentifier($identifier->identifier_type, $identifier->normalized_value) : null,
@@ -574,6 +610,34 @@ class PublicIntakeReviewService
             'to_state' => $intake->status,
             ...$extra,
         ], $actor, $intake->branch, $intake->organisation_id);
+    }
+
+    /**
+     * "Auto (recommended)": AUTO-1's pick when the branch has it on and a published roster; otherwise the eligible
+     * doctor who has a room, is free, then has the fewest waiting (lowest id breaks a tie). Null when nobody is eligible.
+     */
+    private function autoDoctor(User $actor, Branch $branch, ?int $patientId): ?int
+    {
+        $assignment = app(DoctorAssignmentService::class);
+        $now = CarbonImmutable::now();
+        if ($assignment->isAvailable($branch, $now)) {
+            return $assignment->pick($actor, $branch, $now, $patientId)['doctorId'];
+        }
+        $ids = app(VisitDoctorEligibilityService::class)->eligibleDoctorIds($branch, $now->setTimezone($branch->timezone)->toDateString());
+        $users = User::query()->where('organisation_id', $actor->organisation_id)->whereIn('id', $ids)->get()->keyBy('id');
+        $status = $assignment->todayStatus($branch, $users);
+        uksort($status, fn (int $a, int $b): int => [! $status[$a]['room'], ! $status[$a]['free'], $status[$a]['waiting'], $a]
+            <=> [! $status[$b]['room'], ! $status[$b]['free'], $status[$b]['waiting'], $b]);
+
+        return array_key_first($status);
+    }
+
+    /** The typed note is kept encrypted on the intake and never audited (it may name the patient). */
+    private function note(?string $note): ?string
+    {
+        $note = $note === null ? '' : trim($note);
+
+        return $note === '' ? null : mb_substr($note, 0, 500);
     }
 
     private function stale(): never

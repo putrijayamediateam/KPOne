@@ -1,15 +1,19 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { Check, CircleX, LoaderCircle, Pencil } from '@lucide/vue';
+import {
+    ArrowLeft,
+    Check,
+    CircleX,
+    LoaderCircle,
+    Pencil,
+    X,
+} from '@lucide/vue';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import BoardDialogFrame from '@/components/board/BoardDialogFrame.vue';
 import InputError from '@/components/InputError.vue';
 import RegistrationContactFields from '@/components/patient/RegistrationContactFields.vue';
-import WhatsAppLink from '@/components/patient/WhatsAppLink.vue';
 import { DateField } from '@/components/ui/date-field';
 import OperationalSelect from '@/components/ui/select/OperationalSelect.vue';
-import VisitReasonPicker from '@/components/visit/VisitReasonPicker.vue';
-import type { VisitReasonOption } from '@/components/visit/VisitReasonPicker.vue';
 import type { GuardianInput } from '@/lib/guardian-contact';
 import { dashNric, identityAttrs } from '@/lib/identity-input';
 import { requestJson } from '@/lib/json-client';
@@ -66,6 +70,9 @@ type Intake = {
         fullName: string;
         dateOfBirth: string | null;
         maskedPhone: string | null;
+        phone: string | null;
+        samePhone: boolean;
+        lastVisit: string | null;
         canWhatsapp: boolean;
         maskedIdentifier: string | null;
         exactIdentifier: boolean;
@@ -100,7 +107,6 @@ defineOptions({
         ],
     },
 });
-const selectedReasons = ref<VisitReasonOption[]>([]);
 const actionProcessing = ref(false);
 const actionError = ref('');
 const correction = useForm({
@@ -123,10 +129,8 @@ const acceptance = useForm({
     guardian_lock_version: 0,
     patient_number: '',
     duplicate_override: false,
-    // With one doctor on today's list there is nothing to choose, as on Register visit.
-    assigned_doctor_user_id: (props.visitOptions.doctors.length === 1
-        ? props.visitOptions.doctors[0].id
-        : '') as string | number,
+    // Rebuild page 5 (owner, 22 Dec 2026): starts on "Auto (recommended)" like the prototype; the server picks.
+    assigned_doctor_user_id: '' as string | number,
     visit_reason_public_ids: [] as string[],
     priority: 'normal',
     coverage_type: '',
@@ -205,7 +209,6 @@ const guardianAcceptError = computed(() =>
         .map(([, message]) => message)
         .join(' '),
 );
-const rejectionCategory = ref('insufficient_information');
 const medicineOnly = computed(() => props.intake.fields.visit_kind === 'otc');
 // Fixed choices for the review forms (DD-73: the shared select, not the browser's own chevron).
 const sexOptions = [
@@ -281,19 +284,6 @@ const relationshipLabels: Record<string, string> = {
     legal_guardian: 'Legal guardian',
     other_family_member: 'Other family member',
 };
-const rejectionLabels: Record<string, string> = {
-    duplicate_unresolved: 'Possible duplicate not resolved',
-    insufficient_information: 'Not enough information',
-    invalid_consent: 'Consent not valid',
-    not_at_branch: 'Not at this branch',
-    other_controlled: 'Other reason',
-};
-const rejectionOptions = computed(() =>
-    props.rejectionCategories.map((category) => ({
-        value: category,
-        label: rejectionLabels[category] ?? category.replaceAll('_', ' '),
-    })),
-);
 // The wait counts up while the page stays open.
 const now = ref(Date.now());
 const clock = setInterval(() => (now.value = Date.now()), 30_000);
@@ -330,16 +320,33 @@ const startReview = () =>
     postAction(`/registration-review/${props.intake.publicId}/start`, {
         lock_version: props.intake.lockVersion,
     });
-const requireCorrection = () =>
-    postAction(
-        `/registration-review/${props.intake.publicId}/correction-required`,
-        { lock_version: props.intake.lockVersion },
-    );
-const reject = () =>
-    postAction(`/registration-review/${props.intake.publicId}/reject`, {
-        lock_version: props.intake.lockVersion,
-        category: rejectionCategory.value,
-    });
+// Rebuild page 5 (owner, 22 Dec 2026): both open the prototype's small form with a typed note.
+const noteForm = ref<'fix' | 'reject' | null>(null);
+const noteText = ref('');
+const openNote = (kind: 'fix' | 'reject') => {
+    noteText.value = '';
+    noteForm.value = kind;
+};
+const sendNote = () => {
+    if (!noteText.value.trim()) {
+        return;
+    }
+
+    if (noteForm.value === 'fix') {
+        postAction(
+            `/registration-review/${props.intake.publicId}/correction-required`,
+            { lock_version: props.intake.lockVersion, note: noteText.value },
+        );
+    } else {
+        postAction(`/registration-review/${props.intake.publicId}/reject`, {
+            lock_version: props.intake.lockVersion,
+            category: 'other_controlled',
+            note: noteText.value,
+        });
+    }
+
+    noteForm.value = null;
+};
 
 // The form details show as a list; Edit opens one part at a time. Accept uses the saved form, so a change that was
 // typed but not saved would be lost: Accept waits until it is saved or undone.
@@ -551,8 +558,8 @@ const patientFacts = computed(() => [
     { k: 'Full name', v: correction.full_name || '—' },
     { k: 'Date of birth', v: formatDate(correction.date_of_birth) },
     { k: 'Gender', v: optionLabel(sexOptions, correction.sex) },
-    { k: 'Mobile phone', v: correction.mobile_phone || '—' },
-    { k: 'Nationality', v: correction.nationality_code || '—' },
+    { k: 'Mobile phone', v: printedPhone(correction.mobile_phone) },
+    { k: 'Nationality', v: countryName(correction.nationality_code) },
     {
         k: correction.identifier_type === 'passport' ? 'Passport' : 'NRIC',
         v: correction.identifier_value || '—',
@@ -635,11 +642,49 @@ const compareRows = (candidate: Intake['duplicateCandidates'][number]) => [
     },
     {
         k: 'Phone',
-        form: correction.mobile_phone ?? '—',
-        rec: candidate.maskedPhone ?? '—',
-        same: null,
+        form: printedPhone(correction.mobile_phone),
+        rec: candidate.phone ?? '—',
+        same: candidate.samePhone,
     },
 ];
+// The prototype names the country (Malaysia), not its code.
+const countryName = (code?: string | null): string => {
+    try {
+        return code
+            ? (new Intl.DisplayNames(['en'], { type: 'region' }).of(
+                  code.toUpperCase(),
+              ) ?? code)
+            : '—';
+    } catch {
+        return code ?? '—';
+    }
+};
+// The prototype prints numbers as 012-345 6789: the same rule as PrintedPhone on the server, for a Malaysian number.
+const printedPhone = (value?: string | null): string => {
+    const stored = (value ?? '').trim();
+    const digits = stored.replace(/\D/g, '');
+
+    if (!/^\+?[0-9 ().-]+$/.test(stored) || digits === '') {
+        return stored || '—';
+    }
+
+    const national =
+        digits.startsWith('60') && !stored.startsWith('0')
+            ? `0${digits.slice(2)}`
+            : !stored.startsWith('+') && digits.startsWith('0')
+              ? digits
+              : null;
+    const patterns: [RegExp, string][] = [
+        [/^(011)(\d{4})(\d{4})$/, '$1-$2 $3'],
+        [/^(01[02-9])(\d{3})(\d{4})$/, '$1-$2 $3'],
+        [/^(03)(\d{4})(\d{4})$/, '$1-$2 $3'],
+        [/^(08[2-9])(\d{3})(\d{3})$/, '$1-$2 $3'],
+        [/^(0[2-9])(\d{3})(\d{4})$/, '$1-$2 $3'],
+    ];
+    const hit = national && patterns.find(([re]) => re.test(national));
+
+    return hit && national ? national.replace(hit[0], hit[1]) : stored;
+};
 const pickedCandidate = (patientNumber: string) =>
     acceptance.resolution === 'match' &&
     acceptance.patient_number === patientNumber;
@@ -648,9 +693,8 @@ const pickNew = () => {
     acceptance.patient_number = '';
     acceptance.duplicate_override = props.intake.duplicateCandidates.length > 0;
 };
-const typedMatch = ref(false);
 const doctorOptions = computed(() => [
-    { value: '', label: 'Choose a doctor', disabled: true },
+    { value: '', label: 'Auto (recommended)' },
     ...doctorCards.value.map((d) => ({
         value: d.value,
         label: d.note ? `${d.name} · ${d.note}` : d.name,
@@ -687,17 +731,6 @@ const missing = computed(() => {
         list.push('choose the patient record');
     }
 
-    if (!medicineOnly.value && !acceptance.assigned_doctor_user_id) {
-        list.push('choose the doctor');
-    }
-
-    if (
-        !medicineOnly.value &&
-        acceptance.visit_reason_public_ids.length === 0
-    ) {
-        list.push('choose a visit reason');
-    }
-
     if (
         props.intake.fields.submission_type === 'guardian' &&
         !acceptance.guardian_relationship
@@ -707,8 +740,6 @@ const missing = computed(() => {
 
     return list;
 });
-// Reject asks for its reason first, as the prototype's Reject form does.
-const rejecting = ref(false);
 </script>
 
 <template>
@@ -722,6 +753,7 @@ const rejecting = ref(false);
          payment check on the left; the patient record and the visit on the right; one row of buttons at the bottom. -->
     <main
         class="relative flex w-full flex-col gap-3 px-5 pt-[18px] pb-5 text-[13px] text-[#1d1d1f] dark:text-foreground"
+        :class="{ invisible: noteForm }"
         data-testid="intake-review"
     >
         <Link
@@ -818,7 +850,7 @@ const rejecting = ref(false);
                             :key="x.k"
                             class="rounded-[10px] bg-white px-2.5 py-[7px] dark:bg-card"
                         >
-                            <div class="text-[12px] text-muted-foreground">
+                            <div class="text-[11px] text-muted-foreground">
                                 {{ x.k }}
                             </div>
                             <div class="font-semibold break-words">
@@ -1060,7 +1092,7 @@ const rejecting = ref(false);
                             :key="x.k"
                             class="rounded-[10px] bg-white px-2.5 py-[7px] dark:bg-card"
                         >
-                            <div class="text-[12px] text-muted-foreground">
+                            <div class="text-[11px] text-muted-foreground">
                                 {{ x.k }}
                             </div>
                             <div
@@ -1277,23 +1309,24 @@ const rejecting = ref(false);
                             >
                             <span
                                 v-if="candidate.exactIdentifier"
-                                class="rounded-full px-2 py-0.5 text-[12px] font-bold"
+                                class="rounded-full px-2 py-0.5 text-[11px] font-bold"
                                 :class="tone.green"
                                 >Same IC</span
                             >
                             <span
                                 v-if="pickedCandidate(candidate.patientNumber)"
-                                class="rounded-full px-2 py-0.5 text-[12px] font-bold"
+                                class="rounded-full px-2 py-0.5 text-[11px] font-bold"
                                 :class="tone.blue"
                                 >Match</span
                             >
                         </span>
                         <span class="text-[12px] text-muted-foreground"
-                            >Existing patient
-                            <WhatsAppLink
-                                :can-whatsapp="candidate.canWhatsapp"
-                                :route-key="candidate.patientNumber"
-                        /></span>
+                            >Existing patient{{
+                                candidate.lastVisit
+                                    ? ` · last visit ${formatDate(candidate.lastVisit)}`
+                                    : ''
+                            }}</span
+                        >
                         <span
                             class="grid grid-cols-[90px_1fr_1fr_60px] gap-1.5 text-[12px] text-muted-foreground"
                             ><span></span><span>Form</span><span>Record</span
@@ -1351,28 +1384,15 @@ const rejecting = ref(false);
                         class="rounded-lg bg-[#e8f0fe] px-2.5 py-1.5 text-[12px] text-[#1a4fa0] dark:bg-primary/15 dark:text-primary"
                     >
                         Same IC or passport as the form. Picked for you; check
-                        the name and birth date before you accept.
+                        the name and birth date before you accept.{{
+                            exactMatch.samePhone
+                                ? ''
+                                : ' The phone differs: the record keeps its phone until you correct it on the profile.'
+                        }}
                     </p>
                     <InputError
                         :message="acceptance.errors.duplicate_override"
                     />
-                    <button
-                        v-if="!typedMatch"
-                        type="button"
-                        class="self-start text-[12px] font-semibold text-[#006ae0] dark:text-primary"
-                        @click="typedMatch = true"
-                    >
-                        Match another Patient No.
-                    </button>
-                    <label v-else class="grid gap-1"
-                        ><span class="text-[12px] font-semibold"
-                            >Patient number</span
-                        ><input
-                            v-model="acceptance.patient_number"
-                            placeholder="KP-00000000"
-                            class="h-10 rounded-[10px] border-[1px] border-solid border-[#c7c7cc] bg-card px-3 dark:border-white/20"
-                            @input="acceptance.resolution = 'match'"
-                    /></label>
                     <InputError :message="acceptance.errors.patient_number" />
                 </section>
 
@@ -1397,12 +1417,6 @@ const rejecting = ref(false);
                                 acceptance.errors.assigned_doctor_user_id
                             "
                     /></label>
-                    <p
-                        v-if="!medicineOnly && doctorCards.length === 0"
-                        class="text-[12px] text-muted-foreground"
-                    >
-                        No doctor is on today's list at this branch.
-                    </p>
                     <div>
                         <span class="mb-1 block text-[12px] font-semibold"
                             >Priority</span
@@ -1429,13 +1443,6 @@ const rejecting = ref(false);
                                 {{ o.label }}
                             </button>
                         </div>
-                    </div>
-                    <div v-if="!medicineOnly">
-                        <VisitReasonPicker
-                            v-model="acceptance.visit_reason_public_ids"
-                            v-model:selected="selectedReasons"
-                            :error="acceptance.errors.visit_reason_public_ids"
-                        />
                     </div>
                     <label
                         v-if="acceptance.errors.confirm_repeat"
@@ -1470,37 +1477,98 @@ const rejecting = ref(false);
         </p>
         <p class="text-[12px] text-muted-foreground">
             Nothing is created until you accept. Accepting creates or matches
-            the patient, the visit and the queue entry in one step. Consent
-            given {{ formatDateTime(intake.consentedAt) }} · privacy notice
-            {{ intake.privacyNoticeVersion }}.
+            the patient, the visit and the queue entry in one step.
         </p>
         <div
-            v-if="canMutate && rejecting"
-            class="flex flex-wrap items-end gap-2 rounded-[14px] bg-[#fde7e9] p-3 dark:bg-destructive/15"
+            v-if="canMutate && noteForm"
+            class="visible fixed inset-0 z-[70] flex items-center justify-center p-4"
+            @click.self="noteForm = null"
         >
-            <label class="grid min-w-[220px] flex-1 gap-1"
-                ><span class="text-[12px] font-semibold">Reject reason</span
-                ><OperationalSelect
-                    v-model="rejectionCategory"
-                    :options="rejectionOptions"
-                    label="Reject reason"
-                    trigger-class="border-0 !h-10 !rounded-[10px] !border-[1px] border-solid !border-[#c7c7cc] bg-card dark:!border-white/20"
-            /></label>
-            <button
-                type="button"
-                class="rounded-full border border-solid border-black/15 bg-white px-3.5 py-2 text-[13px] font-semibold dark:border-white/20 dark:bg-card"
-                @click="rejecting = false"
+            <form
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="review-note-title"
+                class="flex w-full max-w-[600px] flex-col gap-3 rounded-[22px] bg-card p-5 shadow-xl"
+                data-testid="review-note-form"
+                @submit.prevent="sendNote"
             >
-                Cancel
-            </button>
-            <button
-                type="button"
-                class="rounded-full bg-[#c7141f] px-4 py-2 font-bold text-white disabled:opacity-50"
-                :disabled="actionProcessing"
-                @click="reject"
-            >
-                Reject
-            </button>
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <button
+                            type="button"
+                            class="mb-1 inline-flex items-center gap-1 text-[13px] text-muted-foreground"
+                            @click="noteForm = null"
+                        >
+                            <ArrowLeft
+                                class="size-3.5 text-[#006ae0] dark:text-primary"
+                                aria-hidden="true"
+                            /><b class="text-[#006ae0] dark:text-primary"
+                                >Back</b
+                            >
+                            to Check-in review
+                        </button>
+                        <h2
+                            id="review-note-title"
+                            class="m-0 text-[19px] font-bold"
+                        >
+                            {{
+                                noteForm === 'fix'
+                                    ? 'Ask the patient to fix the form'
+                                    : 'Reject this check-in'
+                            }}
+                        </h2>
+                        <p class="m-0 text-[13px] text-muted-foreground">
+                            {{ intake.fields.full_name }}
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        aria-label="Close"
+                        class="flex size-[34px] items-center justify-center rounded-full bg-black/[0.06] dark:bg-white/10"
+                        @click="noteForm = null"
+                    >
+                        <X class="size-4" aria-hidden="true" />
+                    </button>
+                </div>
+                <label class="grid gap-1"
+                    ><span class="text-[12px] font-semibold">{{
+                        noteForm === 'fix'
+                            ? 'What to fix (the patient sees this) *'
+                            : 'Reject reason *'
+                    }}</span
+                    ><textarea
+                        v-model="noteText"
+                        rows="3"
+                        maxlength="500"
+                        required
+                        autofocus
+                        class="rounded-[10px] border-[1px] border-solid border-[#c7c7cc] bg-card px-3 py-2 dark:border-white/20"
+                    ></textarea>
+                </label>
+                <div class="flex justify-end gap-2">
+                    <button
+                        type="button"
+                        class="rounded-full border border-solid border-black/15 bg-white px-4 py-2.5 text-[13px] font-semibold dark:border-white/20 dark:bg-card"
+                        @click="noteForm = null"
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        type="submit"
+                        class="rounded-full px-[18px] py-2.5 font-bold text-white disabled:opacity-50"
+                        :class="
+                            noteForm === 'fix' ? 'bg-[#006ae0]' : 'bg-[#c7141f]'
+                        "
+                        :disabled="actionProcessing || !noteText.trim()"
+                    >
+                        {{
+                            noteForm === 'fix'
+                                ? 'Send to the patient'
+                                : 'Reject'
+                        }}
+                    </button>
+                </div>
+            </form>
         </div>
         <div
             class="flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.08] pt-3 dark:border-white/10"
@@ -1517,7 +1585,7 @@ const rejecting = ref(false);
                     title="Send the form back to the patient's phone with what to fix"
                     class="inline-flex items-center gap-1.5 border-r border-solid border-black/12 px-3.5 py-2 font-semibold disabled:opacity-50 dark:border-white/15"
                     :disabled="actionProcessing"
-                    @click="requireCorrection"
+                    @click="openNote('fix')"
                 >
                     <Pencil class="size-[15px]" aria-hidden="true" />Ask patient
                     to fix
@@ -1526,7 +1594,7 @@ const rejecting = ref(false);
                     type="button"
                     class="inline-flex items-center gap-1.5 px-3.5 py-2 font-semibold text-[#a3121c] disabled:opacity-50 dark:text-destructive"
                     :disabled="actionProcessing"
-                    @click="rejecting = true"
+                    @click="openNote('reject')"
                 >
                     <CircleX class="size-[15px]" aria-hidden="true" />Reject
                 </button>

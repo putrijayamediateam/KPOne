@@ -57,11 +57,17 @@ test('no text below 12 px, except the approved pill count badge', () => {
             /text-\[(?:9|10|10\.5|11|11\.5)px\]/g,
         )) {
             const before = source.slice(match.index - 80, match.index);
-            assert.ok(
+            // Rebuild page 5 (owner, 22 Dec 2026, "sama mcm prototype"): the review pop-up's tile labels and
+            // Same IC / Match tags are 11px, as in the prototype.
+            const reviewTileLabel =
                 match[0] === 'text-[11px]' &&
-                    /(?:rounded-full bg-primary px-1\.5 py-px |bg-primary! py-px! )$/.test(
-                        before,
-                    ),
+                path.endsWith('RegistrationReview/Show.vue');
+            assert.ok(
+                reviewTileLabel ||
+                    (match[0] === 'text-[11px]' &&
+                        /(?:rounded-full bg-primary px-1\.5 py-px |bg-primary! py-px! )$/.test(
+                            before,
+                        )),
                 `${path}: ${match[0]}`,
             );
         }

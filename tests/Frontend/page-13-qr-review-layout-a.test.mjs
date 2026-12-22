@@ -76,14 +76,13 @@ test('with no possible match the choice starts on a new patient', () => {
 test('plain words replace codes: status, reject reasons, consent time, header', () => {
     assert.match(review, /under_review: 'Being checked'/);
     assert.match(review, /correction_required: 'Asked to correct'/);
-    assert.match(
-        review,
-        /duplicate_unresolved: 'Possible duplicate not resolved'/,
-    );
+    // Rebuild page 5 (owner, 22 Dec 2026): Reject takes a typed reason, so there is no reason list to word.
+    assert.match(review, /'Reject reason \*'/);
     assert.doesNotMatch(review, /category\.replaceAll\('_', ' '\) \}\}/);
+    // Rebuild page 5 (owner, 22 Dec 2026, "buat semua sama"): the prototype's footer line has no consent time.
     assert.match(
         loose,
-        /Consent given \{\{ formatDateTime\(intake\.consentedAt\) \}\}/,
+        /Nothing is created until you accept\. Accepting creates or matches the patient, the visit and the queue entry in one step\./,
     );
     assert.doesNotMatch(review, /\{\{ intake\.publicId \}\}/);
     assert.doesNotMatch(
@@ -124,10 +123,9 @@ test('the doctor select says free, waiting or no room for each doctor', () => {
         assert.ok(review.includes(word), word);
     }
 
-    assert.match(
-        review,
-        /props\.visitOptions\.doctors\.length === 1\s+\? props\.visitOptions\.doctors\[0\]\.id/,
-    );
+    // Rebuild page 5 (owner, 22 Dec 2026): the select starts on the prototype's "Auto (recommended)".
+    assert.match(review, /\{ value: '', label: 'Auto \(recommended\)' \}/);
+    assert.match(review, /assigned_doctor_user_id: '' as string \| number/);
 });
 
 test('the wait counts up while the page stays open, and the clock stops on leaving', () => {

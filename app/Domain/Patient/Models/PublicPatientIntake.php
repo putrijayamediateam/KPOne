@@ -67,6 +67,7 @@ class PublicPatientIntake extends Model
     {
         return [
             'encrypted_payload' => 'encrypted:array',
+            'review_note' => 'encrypted',
             'consented_at' => 'immutable_datetime',
             'submitted_at' => 'immutable_datetime',
             'expires_at' => 'immutable_datetime',

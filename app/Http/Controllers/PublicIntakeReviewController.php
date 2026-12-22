@@ -66,8 +66,8 @@ class PublicIntakeReviewController extends Controller
     public function correctionRequired(Request $request, string $publicIntake, PublicIntakeReviewService $reviews): RedirectResponse
     {
         return $this->stayOnReview($publicIntake, function () use ($request, $publicIntake, $reviews): void {
-            $validated = $request->validate(['lock_version' => ['required', 'integer', 'min:1']]);
-            $reviews->requireCorrection($request->user(), $publicIntake, (int) $validated['lock_version']);
+            $validated = $request->validate(['lock_version' => ['required', 'integer', 'min:1'], 'note' => ['nullable', 'string', 'max:500']]);
+            $reviews->requireCorrection($request->user(), $publicIntake, (int) $validated['lock_version'], $validated['note'] ?? null);
             Inertia::flash('toast', ['type' => 'success', 'message' => 'Intake marked for correction at the front desk.']);
         });
     }
@@ -78,8 +78,9 @@ class PublicIntakeReviewController extends Controller
             $validated = $request->validate([
                 'lock_version' => ['required', 'integer', 'min:1'],
                 'category' => ['required', 'string'],
+                'note' => ['nullable', 'string', 'max:500'],
             ]);
-            $reviews->reject($request->user(), $publicIntake, (int) $validated['lock_version'], $validated['category']);
+            $reviews->reject($request->user(), $publicIntake, (int) $validated['lock_version'], $validated['category'], $validated['note'] ?? null);
         } catch (ValidationException $exception) {
             throw $exception->redirectTo(route('registration-review.show', $publicIntake));
         }

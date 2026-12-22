@@ -70,6 +70,7 @@ class CleanupPublicPatientIntakes extends Command
                         }
                         $intake->forceFill([
                             'encrypted_payload' => null,
+                            'review_note' => null,
                             'payload_purged_at' => $now,
                             'lock_version' => $intake->lock_version + 1,
                         ])->save();
