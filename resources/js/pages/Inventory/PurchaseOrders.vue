@@ -4,7 +4,7 @@
  * Receive and order section on its own page, with the same forms and data; every action returns here. Reorder
  * suggestions' "Purchase order" opens the new order with the ticked lines and the place to deliver to.
  */
-import { Head } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
 import CsvDownloadButton from '@/components/inventory/CsvDownloadButton.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import InventoryOperationsPanel from '@/components/inventory/InventoryOperationsPanel.vue';
@@ -49,15 +49,43 @@ defineProps<{
             variant="po"
             :data="receiving ?? null"
         />
+        <!-- Page 5 (owner, 22 Dec 2026): the prototype's Prints card with its two buttons. Print PO opens the newest PO;
+             each row has its own Print. Quotation requests print from the Quotations tab. -->
         <section
-            class="rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+            class="flex flex-wrap items-center justify-between gap-2.5 rounded-[18px] bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
             aria-labelledby="po-prints-title"
         >
-            <h2 id="po-prints-title" class="text-base font-bold">Prints</h2>
-            <p class="text-xs text-muted-foreground">
-                PO and quotation request print pages (A4, with the clinic
-                letterhead), to send or file.
-            </p>
+            <div>
+                <h2 id="po-prints-title" class="text-base font-bold">Prints</h2>
+                <p class="text-xs text-[#6e6e73]">
+                    PO and quotation request print pages (A4, with the clinic
+                    letterhead), to send or file.
+                </p>
+            </div>
+            <div
+                v-if="
+                    operations.permissions.createPurchaseOrders ||
+                    operations.permissions.approvePurchaseOrders
+                "
+                class="flex flex-wrap gap-2"
+            >
+                <a
+                    v-if="operations.purchaseOrders.length"
+                    :href="`/inventory/purchase-orders/${operations.purchaseOrders[0].publicId}/print`"
+                    class="inline-flex min-h-11 items-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold text-[#006ae0] lg:min-h-0"
+                    :title="`Prints ${operations.purchaseOrders[0].number}. Use Print on a row for another PO.`"
+                    data-testid="po-prints-po"
+                    >Print PO</a
+                >
+                <Link
+                    v-if="operations.permissions.createPurchaseOrders"
+                    href="/inventory/rfqs"
+                    class="inline-flex min-h-11 items-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold text-[#006ae0] lg:min-h-0"
+                    title="Each quotation request prints from Quotations."
+                    data-testid="po-prints-rfq"
+                    >Print quotation request</Link
+                >
+            </div>
         </section>
         <InventoryOperationsPanel
             section="receive"

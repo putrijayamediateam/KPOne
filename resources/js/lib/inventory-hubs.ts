@@ -90,7 +90,6 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
                     {
                         key: 'reorder',
                         label: 'Suggested order',
-                        extra: true,
                         href: '/inventory/reorder-suggestions',
                         anyOf: VIEW,
                         legacy: ['purchasing.reorder'],

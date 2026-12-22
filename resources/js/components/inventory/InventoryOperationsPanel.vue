@@ -479,6 +479,29 @@ const lineProgress = (row: DocumentRow, line: DocumentRow['lines'][number]) => {
     return parts.join(' · ');
 };
 // Sentence case on the purchase order chip; a short close reads "Closed short".
+// Page 5 (owner, 22 Dec 2026): the prototype's chip colours for a PO's status.
+const purchaseOrderChip = (row: DocumentRow) =>
+    ({
+        submitted:
+            'bg-[#fff4dc] text-[#8a5a00] dark:bg-amber-500/15 dark:text-amber-300',
+        approved:
+            'bg-[#e8f0fe] text-[#1a4fa0] dark:bg-sky-500/15 dark:text-sky-300',
+        partially_received:
+            'bg-[#e8f0fe] text-[#1a4fa0] dark:bg-sky-500/15 dark:text-sky-300',
+        fully_received:
+            'bg-[#e9f8ee] text-[#1d7a3a] dark:bg-emerald-500/15 dark:text-emerald-300',
+        cancelled:
+            'bg-[rgba(199,20,31,0.1)] text-[#c7141f] dark:bg-red-500/15 dark:text-red-300',
+    })[row.status] ??
+    'bg-black/[0.06] text-[#3a3a3c] dark:bg-white/10 dark:text-muted-foreground';
+// "16 Dec", as the prototype writes it; another year keeps its year.
+const shortDate = (value?: string | null) =>
+    value
+        ? value.replace(new RegExp(` ${new Date().getFullYear()}$`), '')
+        : '—';
+const canPrintPurchaseOrder = () =>
+    props.operations.permissions.createPurchaseOrders === true ||
+    props.operations.permissions.approvePurchaseOrders === true;
 const purchaseOrderStatusLabel = (row: DocumentRow) =>
     row.closeKind === 'short'
         ? 'Closed short'
@@ -1614,7 +1637,12 @@ const saveReorder = () =>
         <div class="flex min-w-0 flex-col gap-4">
             <section
                 v-show="shows('receive')"
-                class="grid min-w-0 items-start gap-x-4 gap-y-3 rounded-[26px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04] lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_300px]"
+                class="grid min-w-0 items-start gap-x-4 gap-y-3 bg-card shadow-card lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_300px]"
+                :class="
+                    poTable
+                        ? 'rounded-[18px] p-4 dark:ring-1 dark:ring-white/5'
+                        : 'rounded-[26px] p-[18px] ring-1 ring-foreground/[0.04]'
+                "
                 data-testid="po-layout"
             >
                 <div
@@ -1622,7 +1650,7 @@ const saveReorder = () =>
                 >
                     <div v-if="poTable">
                         <h3 class="text-base font-bold">Purchase orders</h3>
-                        <p class="text-xs text-muted-foreground">
+                        <p class="text-xs text-[#6e6e73]">
                             Use New PO to order any item at any time. The
                             suggested order is a starting point only.
                         </p>
@@ -1651,6 +1679,11 @@ const saveReorder = () =>
                         <Button
                             type="button"
                             class="min-h-11 rounded-full lg:min-h-9"
+                            :class="
+                                poTable
+                                    ? 'bg-[#006ae0] px-[18px] font-semibold text-white'
+                                    : ''
+                            "
                             data-testid="po-new"
                             @click="poDialogOpen = true"
                             >{{
@@ -1679,9 +1712,7 @@ const saveReorder = () =>
                         data-testid="po-table"
                     >
                         <thead>
-                            <tr
-                                class="border-b border-border text-left text-xs text-muted-foreground"
-                            >
+                            <tr class="text-left text-[13px] text-[#6e6e73]">
                                 <th class="px-2 py-2 font-medium">PO</th>
                                 <th class="px-2 py-2 font-medium">Supplier</th>
                                 <th class="px-2 py-2 font-medium">Items</th>
@@ -1702,35 +1733,39 @@ const saveReorder = () =>
                             <tr
                                 v-for="row in listedPurchaseOrders"
                                 :key="`po-row-${row.publicId}`"
-                                class="border-b border-border/60 last:border-b-0"
+                                class="align-top [&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10"
                                 data-testid="po-pick"
                             >
                                 <td
-                                    class="px-2 py-2 font-semibold whitespace-nowrap"
+                                    class="px-2 py-[9px] font-semibold whitespace-nowrap"
                                 >
                                     {{ row.number }}
                                 </td>
-                                <td class="px-2 py-2">{{ row.supplier }}</td>
+                                <td class="px-2 py-[9px]">
+                                    {{ row.supplier }}
+                                </td>
                                 <td
-                                    class="px-2 py-2 text-xs text-foreground/80"
+                                    class="px-2 py-[9px] text-xs text-[#3a3a3c] dark:text-foreground/80"
+                                    :title="`To ${row.destination}`"
                                 >
                                     {{ poItems(row) }}
-                                    <span class="block text-muted-foreground"
-                                        >to {{ row.destination }}</span
+                                </td>
+                                <td class="px-2 py-[9px] whitespace-nowrap">
+                                    {{ shortDate(row.people?.prepared?.on) }}
+                                </td>
+                                <td class="px-2 py-[9px]">
+                                    <span
+                                        class="inline-flex rounded-full px-[9px] py-[2px] text-xs font-semibold"
+                                        :class="purchaseOrderChip(row)"
+                                        >{{
+                                            purchaseOrderStatusLabel(row) ??
+                                            row.status
+                                        }}</span
                                     >
-                                </td>
-                                <td class="px-2 py-2 whitespace-nowrap">
-                                    {{ row.people?.prepared?.on ?? '—' }}
-                                </td>
-                                <td class="px-2 py-2">
-                                    <StatusBadge
-                                        :status="row.status"
-                                        :label="purchaseOrderStatusLabel(row)"
-                                    />
                                 </td>
                                 <td
                                     v-if="operations.permissions.viewCost"
-                                    class="px-2 py-2 text-right whitespace-nowrap tabular-nums"
+                                    class="px-2 py-[9px] text-right whitespace-nowrap tabular-nums"
                                 >
                                     {{
                                         row.estimate
@@ -1739,7 +1774,7 @@ const saveReorder = () =>
                                     }}
                                 </td>
                                 <td
-                                    class="px-2 py-2 text-right whitespace-nowrap"
+                                    class="px-2 py-[9px] text-right whitespace-nowrap"
                                 >
                                     <!-- Run test fix (owner, 21 Dec 2026): the prototype acts in the row, not only after Open. -->
                                     <template
@@ -1749,7 +1784,7 @@ const saveReorder = () =>
                                             type="button"
                                             size="sm"
                                             variant="outline"
-                                            class="mr-1.5 min-h-11 rounded-full lg:min-h-8"
+                                            class="ml-1.5 min-h-11 rounded-full border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold text-[#006ae0] lg:h-auto lg:min-h-0"
                                             data-testid="po-row-send-back"
                                             @click="openSendBack(row)"
                                             >Send back</Button
@@ -1757,7 +1792,7 @@ const saveReorder = () =>
                                         <Button
                                             type="button"
                                             size="sm"
-                                            class="mr-1.5 min-h-11 rounded-full lg:min-h-8"
+                                            class="ml-1.5 min-h-11 rounded-full bg-[#006ae0] px-3 py-[5px] text-xs font-semibold text-white lg:h-auto lg:min-h-0"
                                             data-testid="po-row-approve"
                                             @click="
                                                 confirmPurchaseOrderTransition(
@@ -1772,7 +1807,7 @@ const saveReorder = () =>
                                         v-else-if="canPurchase(row, 'submit')"
                                         type="button"
                                         size="sm"
-                                        class="mr-1.5 min-h-11 rounded-full lg:min-h-8"
+                                        class="ml-1.5 min-h-11 rounded-full bg-[#006ae0] px-3 py-[5px] text-xs font-semibold text-white lg:h-auto lg:min-h-0"
                                         data-testid="po-row-submit"
                                         @click="
                                             transitionPurchaseOrder(
@@ -1795,16 +1830,39 @@ const saveReorder = () =>
                                         "
                                         type="button"
                                         size="sm"
-                                        class="mr-1.5 min-h-11 rounded-full lg:min-h-8"
+                                        class="ml-1.5 min-h-11 rounded-full bg-[#006ae0] px-3 py-[5px] text-xs font-semibold text-white lg:h-auto lg:min-h-0"
                                         data-testid="po-receive"
                                         @click.stop="openReceive(row.publicId)"
                                         >Receive and count</Button
                                     >
                                     <Button
+                                        v-if="canPurchase(row, 'cancel')"
                                         type="button"
                                         size="sm"
                                         variant="outline"
-                                        class="min-h-11 rounded-full lg:min-h-8"
+                                        class="ml-1.5 min-h-11 rounded-full border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold text-[#006ae0] lg:h-auto lg:min-h-0"
+                                        data-testid="po-row-cancel"
+                                        @click="
+                                            confirmPurchaseOrderTransition(
+                                                row,
+                                                'cancel',
+                                            )
+                                        "
+                                        >Cancel</Button
+                                    >
+                                    <a
+                                        v-if="canPrintPurchaseOrder()"
+                                        :href="`/inventory/purchase-orders/${row.publicId}/print`"
+                                        class="ml-1.5 inline-flex min-h-11 items-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold text-[#006ae0] lg:min-h-0"
+                                        :aria-label="`Print purchase order ${row.number}`"
+                                        data-testid="po-row-print"
+                                        >Print</a
+                                    >
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        class="ml-1.5 min-h-11 rounded-full border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold text-[#006ae0] lg:h-auto lg:min-h-0"
                                         :aria-label="`View ${row.number}`"
                                         @click="
                                             openPurchaseOrderRow(row.publicId)
@@ -1816,10 +1874,7 @@ const saveReorder = () =>
                         </tbody>
                     </table>
                 </div>
-                <p
-                    v-if="poTable"
-                    class="col-span-full text-xs text-muted-foreground"
-                >
+                <p v-if="poTable" class="col-span-full text-xs text-[#6e6e73]">
                     Finance or the Director approves every PO. When stock
                     arrives, staff count it: the PO quantity shows only after
                     they type their count.
