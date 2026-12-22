@@ -20,12 +20,12 @@ const presets = templateOf(
 );
 
 // Rebuild page 12 (owner, 22 Dec 2026): the prototype's Settings header and one Business details pop-up with boxes.
-test('Business details uses the Settings header, with the View only badge on its summary card', () => {
+test('Business details uses the Settings header, with the View only badge beside the clinic name', () => {
     assert.match(businessTemplate, /<SettingsFrame current="business" \/>/);
     assert.doesNotMatch(businessTemplate, /<PageHeader|<h1/);
     assert.match(
         businessTemplate,
-        /<StatusBadge\s+v-if="!canEdit"\s+status="view_only"\s+label="View only"\s+tone="neutral"/,
+        /<StatusBadge\s+v-if="!canEdit"\s+class="ml-auto"\s+status="view_only"\s+label="View only"\s+tone="neutral"/,
     );
     assert.match(businessTemplate, /<PageFrame width="default">/);
     assert.doesNotMatch(businessTemplate, /max-w-\[1440px\]/);

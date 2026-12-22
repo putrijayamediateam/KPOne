@@ -13,23 +13,21 @@ const service = read(
     'app/Domain/Organisation/BusinessDetails/DocumentReadinessService.php',
 );
 
-// Rebuild page 12 (owner, 22 Dec 2026): the prototype's Document readiness table (Branch, Full address, Footer) beside
-// a Business details summary; the fields are edited in one pop-up.
-test('the card sits at the top of Business details, under the one title, with its own h2', () => {
+// Rebuild page 12 (owner, 22 Dec 2026), design A (owner pick): the letterhead card on top, then one card per branch
+// with its ticks; the fields are edited in one pop-up.
+test('the branch cards sit under the letterhead card, under the one title, with their own heading', () => {
     assert.match(template, /<SettingsFrame current="business" \/>/);
     assert.equal((template.match(/<h1|<PageHeader/g) ?? []).length, 0);
     const title = template.indexOf('<SettingsFrame');
+    const letterhead = template.indexOf('data-test="business-top-card"');
     const card = template.indexOf('data-testid="document-readiness"');
-    assert.ok(card > title);
+    assert.ok(letterhead > title && card > letterhead);
     assert.ok(card < template.indexOf('<form'));
     assert.match(
         template,
         /aria-labelledby="document-readiness-heading"[\s\S]*<h2\s+id="document-readiness-heading"[^>]*>\s*Document readiness/,
     );
-    assert.match(
-        template,
-        /<th[^>]*>Branch<\/th>[\s\S]*Full address[\s\S]*<th[^>]*>Footer<\/th>/,
-    );
+    assert.match(template, /class="grid gap-3\.5 md:grid-cols-3"/);
 });
 
 test('"Letters blocked" names the letters, and a missing footer is a warning', () => {
@@ -37,11 +35,11 @@ test('"Letters blocked" names the letters, and a missing footer is a warning', (
         page,
         /`Letters blocked: \$\{row\.blockedLetters\.join\(', '\)\}`/,
     );
-    assert.match(template, /v-if="row\.status === 'letters_blocked'"/);
-    assert.match(template, /row\.hasFooter \? 'Set' : 'Needs footer'/);
+    assert.match(page, /'Needs footer'/);
+    assert.match(template, /\? 'Ready to print'\s*: readinessLabel\(row\)/);
     assert.match(
-        template,
-        /bg-\[#fff4dc\] text-\[#8a5a00\] dark:bg-amber-500\/15 dark:text-amber-300/,
+        page,
+        /\{ k: 'Receipt footer', ok: row\.hasFooter, note: '' \}/,
     );
     assert.match(
         service,
@@ -57,25 +55,27 @@ test('"Letters blocked" names the letters, and a missing footer is a warning', (
     );
 });
 
-test('the footer is its own column, never in the blocking list', () => {
+test('the footer is its own tick, never in the blocking list', () => {
     assert.doesNotMatch(service, /\$missing\[\] = 'print footer'/);
 });
 
-test('the full missing list shows in the Full address column', () => {
-    assert.match(template, /Missing: \{\{ row\.missing\.join\(', '\) \}\}/);
-    assert.match(template, /data-testid="missing-full"/);
+test('each missing item is named beside its tick', () => {
+    assert.match(page, /note: address\.join\(', '\)/);
+    assert.match(page, /ok: !row\.missing\.includes\('phone or email'\)/);
+    assert.match(template, /\(missing\)/);
 });
 
-test('the active branch row opens the fix in the pop-up; other branches say how to switch', () => {
-    assert.match(template, /\(this branch\)/);
+test('the active branch card opens the fix in the pop-up; other branches say how to switch', () => {
+    assert.match(template, /· this branch/);
     assert.match(template, /@click="openRowFix\(\$event, row\)"/);
+    assert.match(template, /@click="openFix\(row\)"/);
     assert.match(
         page,
         /section\.value = fixSection\(row\);\s+editOpen\.value = true;/,
     );
     assert.match(
         template,
-        /`Switch to \$\{row\.name\} in the side menu to edit\.`/,
+        /Switch to \{\{ row\.name \}\} in the side menu to edit\./,
     );
 
     for (const anchor of [
@@ -92,10 +92,7 @@ test('a viewer who cannot edit is sent to an editor unless only the footer is mi
         page,
         /const canFix = \(row: Readiness\) =>\s*props\.canEdit \|\| \(row\.detailsComplete && !logoBroken\(row\)\);/,
     );
-    assert.match(
-        template,
-        /row\.isActive &&\s*!canFix\(row\) &&\s*row\.missing\.length/,
-    );
+    assert.match(template, /v-if="row\.isActive && canFix\(row\)"/);
     assert.match(template, /Ask an editor to complete these details\./);
     assert.match(
         page,

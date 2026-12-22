@@ -401,30 +401,85 @@ const saveAll = () => {
         footerThenClose();
     }
 };
+// Design A (owner pick, 22 Dec 2026): the letterhead preview and the summary tiles beside it.
 const summaryTiles = computed(() => [
     { k: 'Clinic name', v: props.letterhead.details.clinic_name || 'Not set' },
+    {
+        k: 'Phone',
+        v: props.letterhead.details.phone
+            ? `Tel: ${[props.letterhead.details.phone, props.letterhead.details.phone_secondary].filter(Boolean).join(' / ')}`
+            : 'Not set',
+    },
     {
         k: 'Address',
         v:
             [
                 props.letterhead.details.address_line_1,
-                props.letterhead.details.city,
+                props.letterhead.details.address_line_2,
+                [
+                    props.letterhead.details.postcode,
+                    props.letterhead.details.city,
+                ]
+                    .filter(Boolean)
+                    .join(' '),
+                props.letterhead.details.state,
             ]
                 .filter(Boolean)
                 .join(', ') || 'Not set',
+        wide: true,
     },
     {
-        k: 'Phone',
-        v:
-            [
-                props.letterhead.details.phone,
-                props.letterhead.details.phone_secondary,
-            ]
-                .filter(Boolean)
-                .join(' / ') || 'Not set',
+        k: 'Receipt footer',
+        v: props.letterhead.footerText || 'Not set',
+        wide: true,
     },
-    { k: 'Receipt footer', v: props.letterhead.footerText || 'Not set' },
 ]);
+const previewAddress = computed(() =>
+    [
+        form.address_line_1,
+        form.address_line_2,
+        [form.postcode, form.city].filter(Boolean).join(' '),
+        form.state,
+    ]
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .join(', '),
+);
+const previewPhone = computed(() =>
+    [form.phone, form.phone_secondary]
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .join(' / '),
+);
+// Each branch card: what the readiness check found, grouped as the card's ticks.
+const branchChecks = (row: Readiness) => {
+    const address = row.missing.filter(
+        (item) => item !== 'phone or email' && !item.startsWith('logo'),
+    );
+    const checks = [
+        {
+            k: 'Name and address',
+            ok: address.length === 0,
+            note: address.join(', '),
+        },
+        {
+            k: 'Phone or email',
+            ok: !row.missing.includes('phone or email'),
+            note: '',
+        },
+        { k: 'Receipt footer', ok: row.hasFooter, note: '' },
+    ];
+
+    return logoBroken(row)
+        ? [...checks, { k: 'Logo', ok: false, note: 'needs replacing' }]
+        : checks;
+};
+const openLogo = async () => {
+    section.value = 'logo';
+    editOpen.value = true;
+    await nextTick();
+    document.querySelector<HTMLElement>('#logo')?.focus();
+};
 // "Fix" in the readiness list opens the section that holds the field, then moves there.
 const fixSection = (row: Readiness): Section => {
     const target = fixTarget(row);
@@ -462,8 +517,6 @@ const openRowFix = (event: MouseEvent, row: Readiness) => {
 };
 const reload = () =>
     router.get('/business-details', {}, { preserveState: false });
-const cardClass =
-    'min-w-0 rounded-2xl bg-card p-4 shadow-card sm:p-5 dark:ring-1 dark:ring-white/5';
 </script>
 
 <template>
@@ -489,167 +542,131 @@ const cardClass =
             >
             <span class="ml-2 text-xs">Reload discards unsaved changes.</span>
         </p>
-        <div class="grid min-w-0 items-start gap-4 lg:grid-cols-2">
-            <section
-                :class="cardClass"
-                aria-labelledby="document-readiness-heading"
-                data-testid="document-readiness"
-            >
-                <div class="flex flex-wrap items-start justify-between gap-3">
-                    <div class="min-w-0">
-                        <h2
-                            id="document-readiness-heading"
-                            class="text-[15px] font-bold"
-                        >
-                            Document readiness
-                        </h2>
-                        <p class="mt-0.5 text-[12px] text-muted-foreground">
-                            Branches ready to print invoices, receipts, labels
-                            and letters
-                        </p>
-                    </div>
-                    <Button
-                        type="button"
-                        class="h-9 rounded-full px-[15px] text-[13px] font-bold"
-                        data-testid="edit-details"
-                        @click="openEdit()"
-                        >Edit details</Button
+        <section
+            class="grid min-w-0 gap-7 rounded-[18px] bg-card p-5 shadow-card sm:p-[26px] lg:grid-cols-[1.1fr_1fr] dark:ring-1 dark:ring-white/5"
+            aria-labelledby="letterhead-heading"
+            data-test="business-top-card"
+        >
+            <div class="min-w-0" data-test="business-print-preview">
+                <p class="text-[12px] text-[#6e6e73] dark:text-zinc-400">
+                    How every print starts
+                </p>
+                <h2
+                    id="letterhead-heading"
+                    class="mt-0.5 mb-3.5 text-[20px] font-bold"
+                >
+                    Your letterhead
+                </h2>
+                <div
+                    class="rounded-[10px] border border-black/5 bg-white px-6 py-[22px] text-[12px] leading-snug text-neutral-700 shadow-[0_4px_18px_rgba(0,0,0,0.12)]"
+                    aria-hidden="true"
+                >
+                    <div
+                        class="flex items-center gap-3.5 border-b-2 border-neutral-900 pb-3"
                     >
-                </div>
-                <EmptyState
-                    v-if="readiness.length === 0"
-                    class="mt-3"
-                    title="No active branches."
-                    description="Add or switch on a branch in Branches first."
-                />
-                <table v-else class="mt-3 w-full text-[13px]">
-                    <thead>
-                        <tr
-                            class="border-b border-black/10 text-left text-[12px] text-[#6e6e73] dark:border-white/10 dark:text-zinc-400"
-                        >
-                            <th class="px-2.5 py-2 font-semibold">Branch</th>
-                            <th class="px-2.5 py-2 font-semibold">
-                                Full address
-                            </th>
-                            <th class="px-2.5 py-2 font-semibold">Footer</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="row in readiness"
-                            :key="row.branchId"
-                            class="border-b border-black/5 last:border-0 dark:border-white/5"
-                            data-testid="readiness-row"
-                            :class="
-                                rowFixable(row) &&
-                                'cursor-pointer hover:bg-muted/50'
-                            "
-                            :title="
-                                row.isActive
-                                    ? undefined
-                                    : `Switch to ${row.name} in the side menu to edit.`
-                            "
-                            @click="openRowFix($event, row)"
-                        >
-                            <td
-                                class="px-2.5 py-3 align-top text-[14px] font-bold"
+                        <img
+                            v-if="logoUrl"
+                            :src="logoUrl"
+                            alt=""
+                            class="h-[54px] w-[54px] flex-none object-contain"
+                        />
+                        <div class="min-w-0">
+                            <p
+                                class="text-[16px] font-bold break-words text-neutral-900"
                             >
-                                {{ row.name }}
-                                <span
-                                    v-if="row.isActive"
-                                    class="text-[12px] font-normal text-muted-foreground"
-                                    >(this branch)</span
-                                >
-                            </td>
-                            <td class="px-2.5 py-3 align-top">
-                                <template v-if="row.missing.length === 0"
-                                    >Set</template
-                                >
-                                <span
-                                    v-else
-                                    class="text-[#c7141f] dark:text-red-400"
-                                    data-testid="missing-full"
-                                    >Missing: {{ row.missing.join(', ') }}</span
-                                >
-                                <p
-                                    v-if="row.status === 'letters_blocked'"
-                                    class="text-[12px] text-[#c7141f] dark:text-red-400"
-                                >
-                                    {{ readinessLabel(row) }}
-                                </p>
-                                <p
-                                    v-if="logoBroken(row)"
-                                    class="text-[12px] text-[#8a5a00] dark:text-amber-300"
-                                >
-                                    Logo needs replacing
-                                </p>
-                                <p
-                                    v-if="
-                                        row.isActive &&
-                                        !canFix(row) &&
-                                        row.missing.length
-                                    "
-                                    class="text-[12px] text-muted-foreground"
-                                >
-                                    Ask an editor to complete these details.
-                                </p>
-                            </td>
-                            <td class="px-2.5 py-3 align-top">
-                                <span
-                                    class="rounded-full px-2 py-0.5 text-[12px] font-bold"
-                                    :class="
-                                        row.hasFooter
-                                            ? 'bg-[#e9f8ee] text-[#1d7a3a] dark:bg-emerald-500/15 dark:text-emerald-300'
-                                            : 'bg-[#fff4dc] text-[#8a5a00] dark:bg-amber-500/15 dark:text-amber-300'
-                                    "
-                                    >{{
-                                        row.hasFooter ? 'Set' : 'Needs footer'
-                                    }}</span
-                                >
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </section>
-            <section
-                :class="cardClass"
-                aria-labelledby="business-summary-heading"
-                data-test="business-top-card"
-            >
-                <div class="flex flex-wrap items-start justify-between gap-3">
+                                {{ form.clinic_name || 'Clinic name' }}
+                            </p>
+                            <p class="break-words">
+                                {{ previewAddress || 'Address' }}
+                            </p>
+                            <p
+                                v-if="previewPhone || form.email"
+                                class="break-words"
+                            >
+                                <template v-if="previewPhone"
+                                    >Tel: {{ previewPhone }}</template
+                                ><template v-if="previewPhone && form.email">
+                                    · </template
+                                >{{ form.email }}
+                            </p>
+                        </div>
+                    </div>
+                    <p
+                        class="mt-3 mb-2 text-center font-bold tracking-wider text-neutral-900"
+                    >
+                        OFFICIAL RECEIPT
+                    </p>
+                    <div
+                        class="h-[70px] bg-[repeating-linear-gradient(#f3f3f3_0_12px,#fff_12px_22px)]"
+                    />
+                    <p
+                        class="mt-2.5 border-t border-dashed border-neutral-300 pt-2 break-words text-neutral-500"
+                    >
+                        {{ form.legal_name || 'Legal name'
+                        }}<template v-if="form.registration_number">
+                            · {{ form.registration_type }}
+                            {{ form.registration_number }}</template
+                        ><br />{{ footerForm.footer_text || 'No footer' }}
+                    </p>
+                </div>
+                <p class="mt-2.5 text-[12px] text-[#6e6e73] dark:text-zinc-400">
+                    Live preview · {{ letterhead.branchName }} · changes show
+                    here before you save
+                </p>
+            </div>
+            <div class="min-w-0">
+                <div class="flex items-center gap-3.5">
+                    <span
+                        class="flex size-[72px] flex-none items-center justify-center overflow-hidden rounded-[18px] bg-white text-[20px] font-bold text-primary shadow-[0_2px_8px_rgba(0,0,0,0.1)] dark:bg-card"
+                        aria-hidden="true"
+                    >
+                        <img
+                            v-if="logoUrl"
+                            :src="logoUrl"
+                            alt=""
+                            class="max-h-full max-w-full object-contain"
+                        />
+                        <template v-else>{{
+                            form.legal_name.slice(0, 2).toUpperCase() || 'KP'
+                        }}</template>
+                    </span>
                     <div class="min-w-0">
-                        <h2
-                            id="business-summary-heading"
-                            class="text-[15px] font-bold"
+                        <p class="text-[20px] font-bold break-words">
+                            {{ letterhead.organisation.legal_name }}
+                        </p>
+                        <p
+                            class="text-[13px] text-[#6e6e73] dark:text-zinc-400"
                         >
-                            Business details
-                        </h2>
-                        <p class="mt-0.5 text-[12px] text-muted-foreground">
-                            Prints on invoices, receipts and letters
+                            <template
+                                v-if="
+                                    letterhead.organisation.registration_number
+                                "
+                                >{{ letterhead.organisation.registration_type }}
+                                {{
+                                    letterhead.organisation.registration_number
+                                }}
+                                · </template
+                            >{{
+                                letterhead.logo
+                                    ? 'one logo for all branches'
+                                    : 'no logo yet'
+                            }}
                         </p>
                     </div>
-                    <div class="flex items-center gap-2">
-                        <StatusBadge
-                            v-if="!canEdit"
-                            status="view_only"
-                            label="View only"
-                            tone="neutral"
-                        />
-                        <Button
-                            type="button"
-                            variant="outline"
-                            class="h-9 rounded-full px-[15px] text-[13px] font-bold"
-                            data-testid="edit-summary"
-                            @click="openEdit()"
-                            >Edit</Button
-                        >
-                    </div>
+                    <StatusBadge
+                        v-if="!canEdit"
+                        class="ml-auto"
+                        status="view_only"
+                        label="View only"
+                        tone="neutral"
+                    />
                 </div>
-                <dl class="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <dl class="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     <div
                         v-for="tile in summaryTiles"
                         :key="tile.k"
-                        class="min-w-0 rounded-[12px] bg-black/[0.04] px-2.5 py-2 dark:bg-white/[0.06]"
+                        class="min-w-0 rounded-[12px] bg-[#f5f5f7] px-3 py-2.5 dark:bg-white/[0.06]"
+                        :class="tile.wide && 'sm:col-span-2'"
                     >
                         <dt
                             class="text-[12px] text-[#6e6e73] dark:text-zinc-400"
@@ -661,8 +678,122 @@ const cardClass =
                         </dd>
                     </div>
                 </dl>
-            </section>
-        </div>
+                <div class="mt-5 flex flex-wrap gap-2">
+                    <Button
+                        type="button"
+                        class="h-9 rounded-full px-4 text-[13px] font-bold"
+                        data-testid="edit-details"
+                        @click="openEdit()"
+                        >Edit details</Button
+                    >
+                    <Button
+                        v-if="canEdit"
+                        type="button"
+                        variant="outline"
+                        class="h-9 rounded-full px-4 text-[13px] font-bold"
+                        data-testid="change-logo"
+                        @click="openLogo"
+                        >Change logo</Button
+                    >
+                </div>
+            </div>
+        </section>
+        <section
+            aria-labelledby="document-readiness-heading"
+            data-testid="document-readiness"
+        >
+            <h2 id="document-readiness-heading" class="sr-only">
+                Document readiness
+            </h2>
+            <EmptyState
+                v-if="readiness.length === 0"
+                title="No active branches."
+                description="Add or switch on a branch in Branches first."
+            />
+            <ul
+                v-else
+                class="grid gap-3.5 md:grid-cols-3"
+                aria-label="Branches"
+            >
+                <li
+                    v-for="row in readiness"
+                    :key="row.branchId"
+                    class="min-w-0 rounded-[18px] bg-card p-5 shadow-card dark:ring-1 dark:ring-white/5"
+                    data-testid="readiness-row"
+                    :class="rowFixable(row) && 'cursor-pointer'"
+                    @click="openRowFix($event, row)"
+                >
+                    <div class="flex items-start justify-between gap-2">
+                        <p class="min-w-0 text-[15px] font-bold break-words">
+                            {{ row.name
+                            }}<span v-if="row.isActive" class="font-bold">
+                                · this branch</span
+                            >
+                        </p>
+                        <span
+                            class="shrink-0 rounded-full px-2 py-0.5 text-[12px] font-bold"
+                            :class="
+                                row.status === 'ready'
+                                    ? 'bg-[#e9f8ee] text-[#1d7a3a] dark:bg-emerald-500/15 dark:text-emerald-300'
+                                    : row.status === 'needs_footer'
+                                      ? 'bg-[#fff4dc] text-[#8a5a00] dark:bg-amber-500/15 dark:text-amber-300'
+                                      : 'bg-[#ffe5e5] text-[#c7141f] dark:bg-red-500/15 dark:text-red-300'
+                            "
+                            >{{
+                                row.status === 'ready'
+                                    ? 'Ready to print'
+                                    : readinessLabel(row)
+                            }}</span
+                        >
+                    </div>
+                    <ul class="mt-3 grid gap-[7px] text-[13px]">
+                        <li
+                            v-for="check in branchChecks(row)"
+                            :key="check.k"
+                            class="flex gap-1.5"
+                        >
+                            <span
+                                aria-hidden="true"
+                                class="w-3 font-bold"
+                                :class="
+                                    check.ok
+                                        ? 'text-[#1d7a3a] dark:text-emerald-300'
+                                        : 'text-[#8a5a00] dark:text-amber-300'
+                                "
+                                >{{ check.ok ? '✓' : '!' }}</span
+                            ><span class="min-w-0 break-words"
+                                >{{ check.k
+                                }}<span v-if="!check.ok" class="sr-only">
+                                    (missing)</span
+                                ><template v-if="check.note">
+                                    · {{ check.note }}</template
+                                ></span
+                            >
+                        </li>
+                    </ul>
+                    <div class="mt-3.5">
+                        <Button
+                            v-if="row.isActive && canFix(row)"
+                            type="button"
+                            variant="outline"
+                            class="h-9 rounded-full px-4 text-[13px] font-bold"
+                            :aria-label="`Edit ${row.name}`"
+                            @click="openFix(row)"
+                            >Edit</Button
+                        >
+                        <p
+                            v-else-if="row.isActive"
+                            class="text-[12px] text-muted-foreground"
+                        >
+                            Ask an editor to complete these details.
+                        </p>
+                        <p v-else class="text-[12px] text-muted-foreground">
+                            Switch to {{ row.name }} in the side menu to edit.
+                        </p>
+                    </div>
+                </li>
+            </ul>
+        </section>
         <Dialog :open="editOpen" @update:open="closeEdit">
             <DialogContent
                 class="max-h-[92dvh] overflow-y-auto p-5 text-[13px] sm:max-w-[600px]"
