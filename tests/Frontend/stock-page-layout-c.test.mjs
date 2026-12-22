@@ -23,13 +23,9 @@ test('the hub tabs copy the Collect and close pills and never scroll up inside t
     );
     // A wheel or finger over the bar once scrolled its links out of sight (the pill is taller than the bar).
     assert.match(tabs, /overflow-x-auto overflow-y-hidden rounded-full/);
-    // Owner, 21 Dec 2026 (card A): only the Reports pills copy the prototype's bold labels; the main tabs stay as they were.
-    const from = tabs.lastIndexOf(
-        '<nav',
-        tabs.indexOf('inventory-report-tabs'),
-    );
-    const to = tabs.indexOf('</nav>', tabs.indexOf('inventory-report-pills'));
-    assert.doesNotMatch(tabs.slice(0, from) + tabs.slice(to), /font-semibold/);
+    // Owner, 22 Dec 2026 ("samakan boldness tu"): the main tabs and their pills are bold, as in the prototype.
+    assert.match(tabs, /border-b-2 px-2\.5 text-\[14px\] font-semibold/);
+    assert.match(tabs, /rounded-full px-3\.5 text-\[13px\] font-semibold/);
 });
 
 // STK-66b (owner, 15 Dec 2026): the side menu links the hubs, so the header's other-hub links are gone.

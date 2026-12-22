@@ -100,7 +100,7 @@ const groupCount = (key: string): number =>
                 :aria-current="
                     group.key === activeGroup?.key ? 'page' : undefined
                 "
-                class="-mb-px inline-flex min-h-11 shrink-0 items-center border-b-2 px-2.5 text-[14px] font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-10"
+                class="-mb-px inline-flex min-h-11 shrink-0 items-center border-b-2 px-2.5 text-[14px] font-semibold whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-10"
                 :class="
                     group.key === activeGroup?.key
                         ? 'border-primary text-primary'
@@ -174,7 +174,7 @@ const groupCount = (key: string): number =>
                 :href="item.href"
                 prefetch
                 :aria-current="item.key === place.page ? 'page' : undefined"
-                class="inline-flex min-h-11 shrink-0 items-center rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
+                class="inline-flex min-h-11 shrink-0 items-center rounded-full px-3.5 text-[13px] font-semibold whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
                 :class="
                     item.key === place.page
                         ? 'bg-card text-foreground shadow-card'
