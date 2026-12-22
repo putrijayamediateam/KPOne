@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
-import { computed, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
 import { ActionLink } from '@/components/ui/action-link';
@@ -495,6 +495,17 @@ const canQuote = (r: Rfq) =>
 const canCancelRfq = (r: Rfq) =>
     props.rfq.can.cancel &&
     ['draft', 'sent', 'quoted', 'chosen'].includes(r.status);
+// Inventory page 6 (owner, 22 Dec 2026): the list's Enter quote, Change quote and Choose open their pop-up here.
+onMounted(() => {
+    const query = new URLSearchParams(window.location.search);
+    const target = props.rfq.rfqs.find((r) => r.publicId === query.get('rfq'));
+
+    if (target && query.get('act') === 'quote' && canQuote(target)) {
+        openQuote(target);
+    } else if (target && query.get('act') === 'choose' && canChoose(target)) {
+        openChoose(target);
+    }
+});
 </script>
 
 <template>

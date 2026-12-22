@@ -501,7 +501,9 @@ final class RfqService
         $ids = array_map(fn (stdClass $r): int => (int) $r->id, $rounds) ?: [0];
         $lines = DB::table('inventory_rfq_round_lines as l')->join('inventory_skus as s', 's.id', '=', 'l.inventory_sku_id')->join('inventory_items as i', 'i.id', '=', 's.inventory_item_id')
             ->whereIn('l.rfq_round_id', $ids)->orderBy('l.id')->get(['l.rfq_round_id', 'i.generic_name'])->groupBy('rfq_round_id');
-        $rfqs = DB::table('inventory_rfqs')->whereIn('rfq_round_id', $ids)->orderBy('id')->get(['rfq_round_id', 'status', 'current_quote_id'])->groupBy('rfq_round_id');
+        $rfqs = DB::table('inventory_rfqs as q')->join('inventory_suppliers as s', 's.id', '=', 'q.supplier_id')->whereIn('q.rfq_round_id', $ids)->orderBy('q.id')
+            ->get(['q.id', 'q.public_id', 'q.rfq_number', 'q.rfq_round_id', 'q.status', 'q.current_quote_id', 's.name as supplier'])->groupBy('rfq_round_id');
+        $prices = $actor->can(self::COST);
         $names = $this->names($actor, array_map(fn (stdClass $r): int => (int) $r->created_by_user_id, $rounds));
         $local = fn (string $value): string => CarbonImmutable::parse($value, 'UTC')->setTimezone($branch->timezone)->format('j M Y');
 
@@ -511,7 +513,7 @@ final class RfqService
             // Menu 3 (owner pick C, 15 Dec 2026): Reorder suggestions' "Quote" hands over the ticked lines and their location.
             'prefill' => $actor->can(self::CREATE) ? app(PurchaseRequestService::class)->prefill($actor, $branch, $query) : null,
             'counts' => ['open' => (int) ($counts['open'] ?? 0), 'converted' => (int) ($counts['converted'] ?? 0), 'cancelled' => (int) ($counts['cancelled'] ?? 0)],
-            'rounds' => ['page' => $page->currentPage(), 'lastPage' => $page->lastPage(), 'total' => $page->total(), 'rows' => array_map(function (stdClass $r) use ($lines, $rfqs, $names, $local): array {
+            'rounds' => ['page' => $page->currentPage(), 'lastPage' => $page->lastPage(), 'total' => $page->total(), 'rows' => array_map(function (stdClass $r) use ($lines, $rfqs, $names, $local, $prices): array {
                 $items = collect($lines->get($r->id, []))->pluck('generic_name')->values()->all();
                 $suppliers = collect($rfqs->get($r->id, []));
                 $live = $suppliers->where('status', '!=', 'cancelled');
@@ -519,7 +521,9 @@ final class RfqService
                 return ['publicId' => $r->public_id, 'status' => $r->status, 'state' => $this->roundState((string) $r->status, $suppliers->all()),
                     'items' => $items, 'location' => $r->location, 'quotesIn' => $live->whereNotNull('current_quote_id')->count(), 'suppliers' => $live->count(),
                     'quoteBy' => CarbonImmutable::parse((string) $r->quote_by_date)->format('j M Y'), 'startedOn' => $local((string) $r->created_at),
-                    'startedBy' => $names->get((int) $r->created_by_user_id, 'Staff member')];
+                    'startedBy' => $names->get((int) $r->created_by_user_id, 'Staff member'),
+                    // Inventory page 6 (owner, 22 Dec 2026): one table row per supplier, as in the prototype.
+                    'rfqs' => $this->listRows($r, $suppliers, count($items), $prices)];
             }, $rounds)],
             'locations' => $this->locationChoices($actor, $branch),
         ];
@@ -683,6 +687,44 @@ final class RfqService
         }
 
         return RfqComparison::compare($lines, $compared);
+    }
+
+    /**
+     * The list's supplier rows. A price only for a cost-view holder: one line shows the pack price, more lines the quote total.
+     *
+     * @param  Collection<int, stdClass>  $rfqs
+     * @return list<array<string, mixed>>
+     */
+    private function listRows(stdClass $round, Collection $rfqs, int $lineCount, bool $prices): array
+    {
+        $comparison = $prices ? $this->comparison($round, $rfqs) : null;
+        $single = $prices && $lineCount === 1 ? DB::table('inventory_rfq_quote_lines')->whereIn('rfq_quote_id', $rfqs->pluck('current_quote_id')->filter()->all() ?: [0])
+            ->where('cannot_supply', false)->get(['rfq_quote_id', 'pack_price_sen', 'pack_size'])->keyBy('rfq_quote_id') : collect();
+        $hasChosen = $rfqs->contains(fn (stdClass $q): bool => $q->status === 'chosen');
+
+        return $rfqs->map(function (stdClass $q) use ($comparison, $single, $prices, $hasChosen): array {
+            $total = $comparison['totals'][(int) $q->id] ?? null;
+            $cell = $single->get((int) $q->current_quote_id);
+            $price = match (true) {
+                ! $prices || $total === null || $total['supplied'] === 0 => null,
+                $cell !== null => self::ringgit((int) $cell->pack_price_sen).' per pack of '.self::packText(StockUnitQuantity::scaled((string) $cell->pack_size)),
+                default => self::ringgit((int) $total['sen']).' total',
+            };
+
+            return ['publicId' => $q->public_id, 'number' => $q->rfq_number, 'supplier' => $q->supplier, 'status' => $q->status, 'price' => $price,
+                'lowest' => $price !== null && ($comparison['cheapestTotal'] ?? null) === (int) $q->id,
+                'canChoose' => $prices && ! $hasChosen && $q->status === 'quoted' && ($total['supplied'] ?? 0) > 0];
+        })->values()->all();
+    }
+
+    private static function packText(int $thousandths): string
+    {
+        return $thousandths % 1000 === 0 ? (string) intdiv($thousandths, 1000) : rtrim(StockUnitQuantity::format($thousandths), '0');
+    }
+
+    private static function ringgit(int $sen): string
+    {
+        return 'RM '.number_format(intdiv($sen, 100)).'.'.str_pad((string) ($sen % 100), 2, '0', STR_PAD_LEFT);
     }
 
     /** @return array<int, string> */

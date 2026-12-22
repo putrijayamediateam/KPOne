@@ -469,6 +469,10 @@ final class RfqTest extends VisitTestCase
         $this->quote($f['finance'], $round, 0, [[false, '12.00', '30'], [false, '5.00', '1']]);
         $row = $this->actingAs($f['finance'])->get(route('inventory.rfqs'))->viewData('page')['props']['rfqs']['rounds']['rows'][0];
         $this->assertSame([1, 'quotes_in'], [$row['quotesIn'], $row['state']]);
+        // Inventory page 6 (22 Dec 2026): one list row per supplier; a two-line quote shows its total.
+        $this->assertSame(['quoted', 'draft', 'draft'], array_column($row['rfqs'], 'status'));
+        $this->assertStringEndsWith(' total', $row['rfqs'][0]['price']);
+        $this->assertSame([true, true, null], [$row['rfqs'][0]['lowest'], $row['rfqs'][0]['canChoose'], $row['rfqs'][1]['price']]);
         $this->assertSame('Inventory/RfqRound', $this->actingAs($f['finance'])->get(route('inventory.rfqs.round', ['round' => $round]))->assertOk()->viewData('page')['component']);
         // HTTP actions return to the round with the reason shown.
         $rfq = $this->rfq($round, 1);

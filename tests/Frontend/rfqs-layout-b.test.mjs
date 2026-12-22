@@ -28,8 +28,13 @@ test('a small status switch chooses the list', () => {
     assert.doesNotMatch(page, /data-testid="rfq-hero"/);
 });
 
-test('rounds are a table with Open per row', () => {
-    assert.match(page, /<th class="px-2 py-2 font-medium">Deliver to<\/th>/);
+// Inventory page 6 (owner, 22 Dec 2026): one row per supplier with Price and row actions, as in the prototype.
+test('rounds are a table with one row per supplier', () => {
+    assert.match(page, /<th class="px-2 py-2 font-medium">Supplier<\/th>/);
+    assert.match(page, /<th class="px-2 py-2 font-medium">Price<\/th>/);
+    assert.match(page, /data-testid="rfq-supplier-row"/);
+    assert.match(page, /'Change quote'[\s\S]{0,80}'Enter quote'/);
+    assert.match(page, />Choose<\/Link/);
     assert.match(page, />Open<\/ActionLink/);
     assert.match(page, /open: 'No open quote rounds\.'/);
     assert.match(page, /v-if="rfqs\.rounds\.lastPage > 1"/);
