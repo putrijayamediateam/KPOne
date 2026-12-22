@@ -3,7 +3,10 @@
 namespace App\Domain\Organisation\Inventory\Services;
 
 use App\Domain\Access\BranchAccessService;
+use App\Domain\Agents\Proposals\ProposalInbox;
+use App\Domain\Organisation\Inventory\Models\InventoryLocation;
 use App\Domain\Organisation\Inventory\Models\StockMovement;
+use App\Domain\Organisation\Models\Branch;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +33,9 @@ final class ReorderSuggestionService
     /** Menu 3 (owner pick C, 15 Dec 2026): "stock to keep" choices in days, on top of the reorder level rule. */
     public const KEEP_DAYS = [30, 60, 90];
 
+    /** Prototype parity (owner, 22 Dec 2026): "All branches together" covers the next 14 days of use. */
+    public const ALL_BRANCHES_COVER_DAYS = 14;
+
     /** Orders that are still expected to arrive. */
     private const OPEN_ORDER_STATUSES = ['approved', 'partially_received'];
 
@@ -48,28 +54,38 @@ final class ReorderSuggestionService
             'need' => ['nullable', 'in:all,order'],
             'keep' => ['nullable', 'integer', 'in:'.implode(',', self::KEEP_DAYS)],
             'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'],
+            'scope' => ['nullable', 'in:all,branch'],
         ])->validate();
         $cost = $actor->can(SupplierTermsService::COST_PERMISSION);
         $keep = isset($data['keep']) ? (int) $data['keep'] : null;
         $organisationId = (int) $actor->organisation_id;
 
         $needle = filled($data['q'] ?? null) ? '%'.addcslashes((string) $data['q'], '%_\\').'%' : null;
-        /** @var list<\stdClass> $low */
-        $low = app(InventoryStockReviewService::class)->lowStockQuery($actor, $branch)
-            ->when($needle, fn ($query) => $query->where(fn ($match) => $match->where('s.sku_code', 'ilike', $needle)->orWhere('i.generic_name', 'ilike', $needle)->orWhere('l.name', 'ilike', $needle)))
-            ->addSelect(['s.public_id as sku_public_id', 'l.public_id as location_public_id', 'r.max_level'])
-            ->orderBy('s.sku_code')->orderBy('l.name')->orderBy('l.id')
-            ->get()->all();
+        // Prototype parity (owner, 22 Dec 2026): people who buy (PO create, organisation-wide) see one order for all branches
+        // together, delivered to the Central store, because branches never buy (owner, 17 Dec 2026).
+        $canOrder = $actor->can(ProcurementService::CREATE_PERMISSION);
+        $all = $canOrder && ($data['scope'] ?? 'all') === 'all';
+        if ($all) {
+            [$low, $onOrder, $incoming, $used, $sold, $holdingUsed] = $this->allBranches($actor, $branch, $needle);
+            $skuIds = array_values(array_unique(array_map(fn (\stdClass $row): int => (int) $row->sku_id, $low)));
+        } else {
+            /** @var list<\stdClass> $low */
+            $low = app(InventoryStockReviewService::class)->lowStockQuery($actor, $branch)
+                ->when($needle, fn ($query) => $query->where(fn ($match) => $match->where('s.sku_code', 'ilike', $needle)->orWhere('i.generic_name', 'ilike', $needle)->orWhere('l.name', 'ilike', $needle)))
+                ->addSelect(['s.public_id as sku_public_id', 'l.public_id as location_public_id', 'r.max_level'])
+                ->orderBy('s.sku_code')->orderBy('l.name')->orderBy('l.id')
+                ->get()->all();
 
-        $locationIds = array_values(array_unique(array_map(fn (\stdClass $row): int => (int) $row->location_id, $low)));
-        $skuIds = array_values(array_unique(array_map(fn (\stdClass $row): int => (int) $row->sku_id, $low)));
-        $onOrder = $this->onOrder($organisationId, $locationIds, $skuIds);
-        $incoming = $this->incoming($organisationId, $locationIds, $skuIds);
-        // STK-43: the same query and clock reading also give what was sold (dispensed) in the last 7, 14 and 30 days.
-        [$used, $sold] = $this->used($organisationId, $branch->timezone, $locationIds, $skuIds);
+            $locationIds = array_values(array_unique(array_map(fn (\stdClass $row): int => (int) $row->location_id, $low)));
+            $skuIds = array_values(array_unique(array_map(fn (\stdClass $row): int => (int) $row->sku_id, $low)));
+            $onOrder = $this->onOrder($organisationId, $locationIds, $skuIds);
+            $incoming = $this->incoming($organisationId, $locationIds, $skuIds);
+            // STK-43: the same query and clock reading also give what was sold (dispensed) in the last 7, 14 and 30 days.
+            [$used, $sold] = $this->used($organisationId, $branch->timezone, $locationIds, $skuIds);
+            // STK-63: the 90-day pace for the holding-limit warning (the suggestion itself still uses the 30-day average).
+            $holdingUsed = app(StockHealthService::class)->used($organisationId, StockHealthService::holdingSince($branch->timezone), $locationIds);
+        }
         $terms = $this->preferredTerms($organisationId, $skuIds);
-        // STK-63: the 90-day pace for the holding-limit warning (the suggestion itself still uses the 30-day average).
-        $holdingUsed = app(StockHealthService::class)->used($organisationId, StockHealthService::holdingSince($branch->timezone), $locationIds);
 
         $rows = [];
         foreach ($low as $row) {
@@ -83,8 +99,9 @@ final class ReorderSuggestionService
             $usedMilli = $used[$key] ?? 0;
             $term = $terms[(int) $row->sku_id] ?? null;
             $lead = $term === null ? 0 : (int) $term->lead_time_days;
-            // Average daily use × lead time, rounded up to the next thousandth.
-            $cover = intdiv($usedMilli * $lead + self::LOOK_BACK_DAYS - 1, self::LOOK_BACK_DAYS);
+            // Average daily use × lead time (all branches together: the next 14 days), rounded up to the next thousandth.
+            $coverDays = $all ? self::ALL_BRANCHES_COVER_DAYS : $lead;
+            $cover = intdiv($usedMilli * $coverDays + self::LOOK_BACK_DAYS - 1, self::LOOK_BACK_DAYS);
             // Menu 3: with "stock to keep", the target is at least that many days of the 30-day average use.
             $target = $max ?? $level;
             if ($keep !== null) {
@@ -156,9 +173,13 @@ final class ReorderSuggestionService
 
         return [
             'branchName' => $branch->name,
+            'allBranches' => $all,
+            // Prototype parity (owner, 22 Dec 2026): the agent's pending restock suggestions, as a store request card.
+            'agentRestock' => app(ProposalInbox::class)->restockCard($actor, $branch),
+            'coverDays' => self::ALL_BRANCHES_COVER_DAYS,
             'canSeeCost' => $cost, 'canRequest' => $actor->can(PurchaseRequestService::CREATE),
             // Menu 3: ticked rows may also go to a quote round or a purchase order (both need PO create) or a transfer request.
-            'canOrder' => $actor->can(ProcurementService::CREATE_PERMISSION),
+            'canOrder' => $canOrder,
             'canTransfer' => $actor->can(StockRequestService::CREATE_PERMISSION),
             'keepDays' => self::KEEP_DAYS,
             'lookBackDays' => self::LOOK_BACK_DAYS,
@@ -170,6 +191,74 @@ final class ReorderSuggestionService
             'total' => $total,
             // Owner, 18 Dec 2026 (prototype): the weekly purchase budget bar, only for cost holders.
             'budget' => $cost ? app(InventoryPlanningSettingsService::class)->budget($actor, $branch->timezone) : null,
+        ];
+    }
+
+    /**
+     * "All branches together": one row per SKU that has a reorder level anywhere, its levels, stock, orders and use summed over
+     * every active location (each branch and the Central store), ordered into the first Central store location. The maps come
+     * back keyed by that Central store location, so page() computes them exactly like a branch row.
+     *
+     * @return array{0: list<\stdClass>, 1: array<string,int>, 2: array<string,int>, 3: array<string,int>, 4: array<string, array<int,int>>, 5: array<string,int>}
+     */
+    private function allBranches(User $actor, Branch $branch, ?string $needle): array
+    {
+        $organisationId = (int) $actor->organisation_id;
+        $store = InventoryLocation::query()->where('organisation_id', $organisationId)->whereNull('branch_id')->where('is_active', true)
+            ->where('type', '<>', InventoryLocation::TYPE_DISPENSARY_RETURNS)->orderBy('name')->orderBy('id')->first();
+        $locationIds = DB::table('inventory_locations')->where('organisation_id', $organisationId)->where('is_active', true)
+            ->where('type', '<>', InventoryLocation::TYPE_DISPENSARY_RETURNS)->pluck('id')->map(fn ($id): int => (int) $id)->all();
+        // shortcut: usable stock uses the active branch's safety holds only (holds are per branch); a hold at another branch still counts as stock.
+        $totals = DB::table('inventory_stock_balances as balance')
+            ->joinSub(app(InventoryBatchEligibility::class)->query($organisationId, $branch), 'e', fn ($j) => $j->on('e.id', '=', 'balance.inventory_batch_id')->on('e.organisation_id', '=', 'balance.organisation_id'))
+            ->where('balance.organisation_id', $organisationId)->whereIn('balance.inventory_location_id', $locationIds)
+            ->groupBy('balance.inventory_sku_id')
+            ->selectRaw('balance.inventory_sku_id, SUM(CASE WHEN e.eligibility_reason IS NULL THEN balance.quantity ELSE 0 END) as eligible');
+        $low = DB::table('inventory_reorder_levels as r')
+            ->join('inventory_skus as s', 's.id', '=', 'r.inventory_sku_id')
+            ->join('inventory_items as i', 'i.id', '=', 's.inventory_item_id')
+            ->leftJoinSub($totals, 't', 't.inventory_sku_id', '=', 's.id')
+            ->where('r.organisation_id', $organisationId)->where('s.organisation_id', $organisationId)->where('i.organisation_id', $organisationId)
+            ->whereIn('r.inventory_location_id', $locationIds)->where('s.is_active', true)->where('i.is_active', true)->where('r.reorder_level', '>', 0)
+            ->when($needle, fn ($query) => $query->where(fn ($match) => $match->where('s.sku_code', 'ilike', $needle)->orWhere('i.generic_name', 'ilike', $needle)))
+            ->groupBy('s.id', 's.sku_code', 's.public_id', 'i.generic_name', 's.stock_unit', 't.eligible')
+            ->havingRaw('COALESCE(t.eligible, 0) <= SUM(r.reorder_level)')
+            ->orderBy('s.sku_code')
+            ->selectRaw('s.id as sku_id, s.sku_code, s.public_id as sku_public_id, i.generic_name as item, s.stock_unit, SUM(r.reorder_level)::text as reorder_level, NULL::text as max_level, COALESCE(t.eligible, 0)::text as quantity')
+            ->get()->all();
+        $central = $store === null ? 0 : (int) $store->id;
+        foreach ($low as $row) {
+            $row->location_id = $central;
+            $row->location = $store === null ? 'Central store' : $store->name;
+            $row->location_public_id = $store?->public_id;
+        }
+        $skuIds = array_values(array_map(fn (\stdClass $row): int => (int) $row->sku_id, $low));
+        $bySku = function (array $keyed) use ($central): array {
+            $summed = [];
+            foreach ($keyed as $key => $value) {
+                $sku = (int) explode(':', (string) $key)[1];
+                $summed[$central.':'.$sku] = ($summed[$central.':'.$sku] ?? 0) + $value;
+            }
+
+            return $summed;
+        };
+        [$used, $sold] = $this->used($organisationId, $branch->timezone, $locationIds, $skuIds);
+        $soldBySku = [];
+        foreach ($sold as $key => $windows) {
+            $sku = $central.':'.explode(':', (string) $key)[1];
+            foreach ($windows as $days => $milli) {
+                $soldBySku[$sku][$days] = ($soldBySku[$sku][$days] ?? 0) + $milli;
+            }
+        }
+
+        return [
+            $low,
+            $bySku($this->onOrder($organisationId, $locationIds, $skuIds)),
+            // Transfers between our own locations move stock already counted, so nothing is incoming from outside.
+            [],
+            $bySku($used),
+            $soldBySku,
+            $bySku(app(StockHealthService::class)->used($organisationId, StockHealthService::holdingSince($branch->timezone), $locationIds)),
         ];
     }
 

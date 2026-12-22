@@ -2,6 +2,7 @@
 import { Head, router } from '@inertiajs/vue3';
 import { Info, Search } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import AgentRestockCard from '@/components/inventory/AgentRestockCard.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -47,6 +48,19 @@ type Row = {
 const props = defineProps<{
     suggestions: {
         branchName: string;
+        // Prototype parity (owner, 22 Dec 2026): buyers see all branches together, ordered into the Central store.
+        allBranches?: boolean;
+        coverDays?: number;
+        // The agent's pending restock suggestions, one row per run; buttons decide through the inbox routes.
+        agentRestock?:
+            | {
+                  key: string;
+                  date: string | null;
+                  items: string[];
+                  proposals: { id: number; lockVersion: number }[];
+                  cannotReason: string | null;
+              }[]
+            | null;
         canSeeCost: boolean;
         canRequest: boolean;
         // Menu 3: ticked rows may also go to a quote or purchase order (PO create) or a transfer request.
@@ -76,6 +90,17 @@ const q = ref(props.suggestions.filters.q);
 const need = ref(props.suggestions.filters.need);
 // Menu 3 (owner pick C, 15 Dec 2026): "stock to keep" in days; null keeps the reorder level rule alone.
 const keep = ref<number | null>(props.suggestions.filters.keep);
+const scope = ref<'all' | 'branch'>(
+    props.suggestions.allBranches ? 'all' : 'branch',
+);
+const scopeOptions = computed(() => [
+    { value: 'all' as const, label: 'All branches' },
+    { value: 'branch' as const, label: `${props.suggestions.branchName} only` },
+]);
+const pickScope = (value: 'all' | 'branch') => {
+    scope.value = value;
+    visit();
+};
 const visit = (page = 1) =>
     router.get(
         '/inventory/reorder-suggestions',
@@ -83,6 +108,7 @@ const visit = (page = 1) =>
             q: q.value || undefined,
             need: need.value,
             keep: keep.value ?? undefined,
+            scope: scope.value,
             page,
         },
         { preserveScroll: true },
@@ -282,6 +308,12 @@ const otherWays = computed(() =>
         <PageHeader title="Inventory" hide-branch> </PageHeader>
         <InventoryHubTabs hub="purchasing" current="reorder" />
 
+        <AgentRestockCard
+            v-if="suggestions.agentRestock?.length"
+            :runs="suggestions.agentRestock"
+            :branch-name="suggestions.branchName"
+        />
+
         <section
             class="flex min-w-0 flex-col gap-2.5 rounded-[18px] bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
             aria-label="Suggested order"
@@ -290,7 +322,17 @@ const otherWays = computed(() =>
             <div class="flex items-start justify-between gap-3">
                 <div>
                     <h2 class="text-base font-bold">Suggested order</h2>
-                    <p class="text-xs text-[#6e6e73]">
+                    <p
+                        v-if="suggestions.allBranches"
+                        class="text-xs text-[#6e6e73]"
+                        data-testid="reorder-all-branches"
+                    >
+                        All branches together: reorder level plus the next
+                        {{ suggestions.coverDays }} days of use, minus stock and
+                        what is already on order. Nothing is saved until you
+                        press Create draft PO.
+                    </p>
+                    <p v-else class="text-xs text-[#6e6e73]">
                         Reorder level plus use over the supplier's lead time,
                         minus stock and what is already on order. Change any
                         Order box. Nothing is saved until you save the draft PO.
@@ -376,6 +418,30 @@ const otherWays = computed(() =>
                     role="search"
                     @submit.prevent="visit()"
                 >
+                    <div
+                        v-if="suggestions.canOrder"
+                        class="relative inline-flex max-w-full flex-nowrap items-center gap-0.5 rounded-full bg-muted p-[3px]"
+                        role="group"
+                        aria-label="Branches"
+                        data-testid="reorder-scope"
+                    >
+                        <SlidingPill remember="inventory-reorder-scope" />
+                        <button
+                            v-for="option in scopeOptions"
+                            :key="option.value"
+                            type="button"
+                            class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full px-3 text-[12.5px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-7"
+                            :class="
+                                scope === option.value
+                                    ? 'font-semibold text-foreground'
+                                    : ''
+                            "
+                            :aria-pressed="scope === option.value"
+                            @click="pickScope(option.value)"
+                        >
+                            {{ option.label }}
+                        </button>
+                    </div>
                     <div
                         class="relative inline-flex max-w-full flex-nowrap items-center gap-0.5 rounded-full bg-muted p-[3px]"
                         role="group"
