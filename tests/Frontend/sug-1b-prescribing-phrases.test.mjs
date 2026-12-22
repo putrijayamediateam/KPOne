@@ -43,7 +43,8 @@ test('The phrases page names every action and keeps one label size', () => {
 
 test('Consultation settings links to the phrases page, and the review page approves phrases too', () => {
     // Page review (owner OK, 9 Dec 2026): the link now comes from the shared clinic settings tabs.
-    assert.match(settings, /<ClinicSettingsTabs current="consultation" \/>/);
+    // Settings rebuild (owner OK pending, 22 Dec 2026): the tabs now sit inside the shared Settings header.
+    assert.match(settings, /<SettingsFrame current="consultation" \/>/);
     assert.match(
         readFileSync(
             'resources/js/components/settings/ClinicSettingsTabs.vue',

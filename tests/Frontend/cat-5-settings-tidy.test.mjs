@@ -84,9 +84,15 @@ for (const [name, page, label] of [
             ),
         );
         assert.doesNotMatch(page, /<table/);
-        assert.match(page, /<th>Name<\/th>/);
+        // Settings rebuild (owner OK pending, 22 Dec 2026): Preset diagnoses follows the prototype: Diagnosis | ICD-10 code | Status.
+        if (name === 'Preset diagnoses') {
+            assert.match(page, /<th>Diagnosis<\/th>/);
+            assert.match(page, /<th class="w-32">ICD-10 code<\/th>/);
+        } else {
+            assert.match(page, /<th>Name<\/th>/);
+            assert.match(page, /<th class="w-24 text-right">Actions<\/th>/);
+        }
         assert.match(page, /<th class="w-44">Status<\/th>/);
-        assert.match(page, /<th class="w-24 text-right">Actions<\/th>/);
         assert.match(
             page,
             /class="mt-4 grid grid-cols-1 gap-3 md:hidden"\s+:?aria-label="/,
@@ -101,7 +107,13 @@ for (const [name, page, label] of [
         // or the shared Switch with the same Active / Archived words. Both appear twice (cards and table).
         const shared = (page.match(/<Switch\b/g) ?? []).length;
 
-        if (shared > 0) {
+        // Settings rebuild (owner OK pending, 22 Dec 2026): Preset diagnoses shows a status chip like the prototype.
+        if (name === 'Preset diagnoses') {
+            assert.equal(
+                (page.match(/data-testid="status-word"/g) ?? []).length,
+                2,
+            );
+        } else if (shared > 0) {
             assert.equal(
                 (page.match(/on-word="Active"\s+off-word="Archived"/g) ?? [])
                     .length,

@@ -34,13 +34,10 @@ test('Consultation settings replicates diagnosis list, batch add and disabled la
     }
 
     assert.match(page, /\['all', 'active', 'archived'\]/);
-    // Page review (owner OK, 9 Dec 2026): Registration settings is reached through the shared clinic settings tabs.
-    assert.match(page, /<ClinicSettingsTabs current="consultation" \/>/);
-    // The later modules stay off and disabled: the older hand-made switch or the shared Switch with :model-value="false" disabled.
-    assert.match(
-        page,
-        /:aria-checked="false"\s+disabled|<Switch[^>]*:model-value="false"[^>]*\sdisabled/,
-    );
+    // Settings rebuild (owner OK pending, 22 Dec 2026): the shared Settings header carries the clinic settings tabs.
+    assert.match(page, /<SettingsFrame current="consultation" \/>/);
+    // The later modules are listed as not available yet (no switch), like the prototype's Clinical modules card.
+    assert.match(page, /Not available yet:/);
     assert.match(page, /maxlength="500"/);
     assert.match(
         page.replace(/\s+/g, ' '),
