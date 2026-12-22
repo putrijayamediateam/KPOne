@@ -104,6 +104,7 @@ final class StockListPrototypeTest extends VisitTestCase
         $this->assertSame($early->expiry_date->toDateString(), $row['firstExpiry']);
         $this->assertCount(3, $row['batches']);
         $this->assertTrue($row['batches'][0]['dispenseFirst']);
+        $this->assertNull($row['batches'][0]['supplier'], 'A batch not received on a purchase order names no supplier.');
         $this->assertTrue(collect($row['batches'])->firstWhere('held', true) !== null);
         $this->assertSame([['place' => 'Central store', 'quantity' => 70.0]], $row['batches'][0]['split']);
         // The early store batch and the fixture's own (90 days) are both within 3 months.
