@@ -21,7 +21,8 @@ test('the vitals and the note-and-diagnoses form are each wrapped in a fieldset 
 
     const vitals = show.slice(
         show.indexOf('data-testid="consultation-vitals-bar"'),
-        show.indexOf('id="consultation-allergies"'),
+        // Rebuild page 9 (owner, 22 Dec 2026): the allergies tabs moved into the note card, so the vitals end at the plan.
+        show.indexOf('data-testid="consultation-plan-column"'),
     );
     assert.match(vitals, /<fieldset\s+:disabled="consultationCompleted"/);
     assert.match(vitals, /v-model="form\.vitals\.systolic_bp"/);
