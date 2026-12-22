@@ -374,6 +374,30 @@ const liftBatches = computed(() => {
         ? batchWord(names.length)
         : `${names.length === 1 ? 'Batch' : 'Batches'} ${names.join(', ')}`;
 });
+// The prototype's yellow line: "Now at: Cheras 240 · Puchong 30", the ticked batches summed per branch.
+const totalOnHand = (option: BatchOption): string =>
+    String(
+        Math.round(
+            option.onHand.reduce((t, o) => t + Number(o.quantity), 0) * 1000,
+        ) / 1000,
+    );
+const nowAtLine = computed(() => {
+    const per = new Map<string, number>();
+
+    for (const option of selectedOptions.value) {
+        for (const o of option.onHand) {
+            per.set(
+                o.branch,
+                Math.round(((per.get(o.branch) ?? 0) + Number(o.quantity)) * 1000) /
+                    1000,
+            );
+        }
+    }
+
+    return per.size
+        ? `Now at: ${[...per].map(([b, q]) => `${b} ${q}`).join(' · ')}`
+        : 'Now at: none on hand';
+});
 defineExpose({ openStart });
 </script>
 
@@ -607,250 +631,263 @@ defineExpose({ openStart });
         />
     </section>
 
+    <!-- Owner, 22 Dec 2026 ("fix bagi sama mcm prototype"): the prototype's "Hold a batch" pop-up: product and
+         batches in one grey card, reason chips, What happened, a yellow line on where the batches are, and a sticky
+         red "Hold at every branch". min-w-0 keeps every field inside the box (the old dialog spilled to the right). -->
     <Dialog v-model:open="startOpen">
-        <DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-xl">
-            <DialogHeader>
-                <DialogTitle>Start a recall</DialogTitle>
-                <DialogDescription
+        <DialogContent
+            class="max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto rounded-[22px] p-0 sm:max-w-[560px]"
+            data-testid="recall-dialog"
+        >
+            <DialogHeader class="px-5 pt-4 pb-2">
+                <DialogTitle class="text-[19px] font-bold">Hold a batch</DialogTitle>
+                <DialogDescription class="sr-only"
                     >The ticked batches are blocked at every branch until
                     another person lifts the recall. No stock
                     moves.</DialogDescription
                 >
             </DialogHeader>
-            <form class="space-y-3" novalidate @submit.prevent="submitStart">
-                <p
-                    v-if="startGeneral"
-                    role="alert"
-                    class="text-sm text-destructive"
-                >
-                    {{ startGeneral }}
-                </p>
-                <p class="text-sm font-medium">SKU</p>
-                <InventorySearchSelect
-                    id="recall-sku"
-                    :show-label="false"
-                    v-model="start.sku"
-                    label="SKU"
-                    :options="[]"
-                    kind="skus"
-                    context="operations"
-                    :expected-branch-id="recalls.expectedBranchId"
-                />
-                <InputError
-                    id="recall-sku-error"
-                    :message="startErrors.sku_public_id"
-                />
-                <fieldset
-                    v-if="start.sku"
-                    class="space-y-2"
-                    :aria-invalid="
-                        startErrors.batch_public_ids ? 'true' : undefined
-                    "
-                    :aria-describedby="
-                        startErrors.batch_public_ids
-                            ? 'recall-batches-error'
-                            : undefined
-                    "
-                >
-                    <legend class="text-sm font-medium">Batches</legend>
-                    <p class="text-sm text-muted-foreground">
-                        Every batch of this item with a ticked number is
-                        blocked, in any pack size.
-                    </p>
-                    <ul
-                        v-if="selectedOptions.length"
-                        class="flex flex-wrap gap-2"
-                        aria-label="Ticked batches"
-                    >
-                        <li
-                            v-for="option in selectedOptions"
-                            :key="option.publicId"
-                            class="flex items-center gap-1 rounded-md border bg-muted pl-2 text-sm"
-                        >
-                            {{ option.batchNumber }}
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                class="size-11 lg:size-9"
-                                :aria-label="`Remove batch ${option.batchNumber}`"
-                                @click="unselect(option.publicId)"
-                                >×</Button
-                            >
-                        </li>
-                    </ul>
-                    <Input
-                        v-model="batchSearch"
-                        type="search"
-                        class="min-h-11"
-                        aria-label="Search batches by number"
-                        placeholder="Search batches by number"
-                    />
+            <form class="min-w-0" novalidate @submit.prevent="submitStart">
+                <div class="flex min-w-0 flex-col gap-2.5 px-5 pb-3">
                     <p
-                        v-if="options.length"
-                        class="text-sm text-muted-foreground"
-                        data-testid="recall-batches-showing"
-                    >
-                        Showing {{ visibleOptions.length }} of
-                        {{ matchingOptions.length }}
-                        {{ matchingOptions.length === 1 ? 'batch' : 'batches' }}
-                    </p>
-                    <p
-                        v-if="optionsError"
+                        v-if="startGeneral"
                         role="alert"
-                        class="text-sm text-destructive"
+                        class="rounded-[14px] bg-destructive/10 px-3 py-2.5 text-[13px] font-medium text-destructive"
                     >
-                        {{ optionsError }}
+                        {{ startGeneral }}
                     </p>
-                    <p
-                        v-else-if="!options.length"
-                        class="text-sm text-muted-foreground"
+                    <div
+                        class="flex min-w-0 flex-col gap-2 rounded-[18px] bg-muted/60 px-3.5 py-3"
                     >
-                        This SKU has no batches.
-                    </p>
-                    <label
-                        v-for="option in visibleOptions"
-                        :key="option.publicId"
-                        class="flex min-h-11 items-start gap-3 rounded-[10px] border border-input p-2 text-sm"
-                        :class="option.recalled ? 'opacity-60' : ''"
-                    >
-                        <input
-                            v-model="start.batches"
-                            type="checkbox"
-                            class="mt-1 size-4"
-                            :value="option.publicId"
-                            :disabled="option.recalled"
+                        <p class="text-[13px] text-muted-foreground">Product</p>
+                        <InventorySearchSelect
+                            id="recall-sku"
+                            :show-label="false"
+                            v-model="start.sku"
+                            label="Product"
+                            :options="[]"
+                            kind="skus"
+                            context="operations"
+                            :expected-branch-id="recalls.expectedBranchId"
                         />
-                        <span class="min-w-0">
-                            <span class="font-medium">{{
-                                option.batchNumber
-                            }}</span
-                            ><span
-                                v-if="option.expiry"
-                                class="text-muted-foreground"
+                        <InputError
+                            id="recall-sku-error"
+                            :message="startErrors.sku_public_id"
+                        />
+                        <fieldset
+                            v-if="start.sku"
+                            class="min-w-0 space-y-2"
+                            :aria-invalid="
+                                startErrors.batch_public_ids ? 'true' : undefined
+                            "
+                            :aria-describedby="
+                                startErrors.batch_public_ids
+                                    ? 'recall-batches-error'
+                                    : undefined
+                            "
+                        >
+                            <legend class="text-[13px] text-muted-foreground">
+                                Batch (SKU)
+                            </legend>
+                            <ul
+                                v-if="selectedOptions.length"
+                                class="flex flex-wrap gap-1.5"
+                                aria-label="Ticked batches"
                             >
-                                · exp {{ option.expiry }}</span
+                                <li
+                                    v-for="option in selectedOptions"
+                                    :key="option.publicId"
+                                    class="flex items-center gap-1 rounded-full bg-card pl-3 text-[13px] font-medium"
+                                >
+                                    {{ option.batchNumber }}
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        class="size-9 rounded-full"
+                                        :aria-label="`Remove batch ${option.batchNumber}`"
+                                        @click="unselect(option.publicId)"
+                                        >×</Button
+                                    >
+                                </li>
+                            </ul>
+                            <Input
+                                v-if="options.length > BATCH_CAP"
+                                v-model="batchSearch"
+                                type="search"
+                                class="min-h-10"
+                                aria-label="Search batches by number"
+                                placeholder="Search batches by number"
+                            />
+                            <p
+                                v-if="options.length > BATCH_CAP"
+                                class="text-xs text-muted-foreground"
+                                data-testid="recall-batches-showing"
                             >
-                            <span
-                                v-if="option.recalled"
-                                class="block text-muted-foreground"
-                                >Already recalled</span
+                                Showing {{ visibleOptions.length }} of
+                                {{ matchingOptions.length }}
+                                {{ matchingOptions.length === 1 ? 'batch' : 'batches' }}
+                            </p>
+                            <p
+                                v-if="optionsError"
+                                role="alert"
+                                class="text-sm text-destructive"
                             >
-                            <span v-else class="block text-muted-foreground">{{
-                                option.onHand.length
-                                    ? option.onHand
-                                          .map(
-                                              (o) =>
-                                                  `${o.branch}: ${o.quantity}`,
-                                          )
-                                          .join(' · ')
-                                    : 'None on hand'
-                            }}</span>
-                        </span>
-                    </label>
-                    <InputError
-                        id="recall-batches-error"
-                        :message="startErrors.batch_public_ids"
-                    />
-                </fieldset>
-                <label class="block text-sm font-medium" for="recall-reason"
-                    >Reason</label
-                >
-                <select
-                    id="recall-reason"
-                    v-model="start.reason"
-                    class="min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3 text-sm text-foreground"
-                    :aria-invalid="startErrors.reason ? 'true' : undefined"
-                    :aria-describedby="
-                        startErrors.reason ? 'recall-reason-error' : undefined
-                    "
-                >
-                    <option value="" disabled>Choose a reason</option>
-                    <option
-                        v-for="(label, value) in reasons"
-                        :key="value"
-                        :value="value"
+                                {{ optionsError }}
+                            </p>
+                            <p
+                                v-else-if="!options.length"
+                                class="text-sm text-muted-foreground"
+                            >
+                                This product has no batches.
+                            </p>
+                            <label
+                                v-for="option in visibleOptions"
+                                :key="option.publicId"
+                                class="flex min-h-10 items-center gap-3 rounded-full border border-input bg-card px-3.5 py-2 text-[14px]"
+                                :class="option.recalled ? 'opacity-60' : ''"
+                            >
+                                <input
+                                    v-model="start.batches"
+                                    type="checkbox"
+                                    class="size-4 shrink-0"
+                                    :value="option.publicId"
+                                    :disabled="option.recalled"
+                                />
+                                <span class="min-w-0 truncate">
+                                    <span class="font-medium">{{
+                                        option.batchNumber
+                                    }}</span
+                                    ><span
+                                        v-if="option.expiry"
+                                        class="text-muted-foreground"
+                                    >
+                                        · exp {{ option.expiry }}</span
+                                    ><span class="text-muted-foreground">
+                                        ·
+                                        {{
+                                            option.recalled
+                                                ? 'Already recalled'
+                                                : `${totalOnHand(option)} left`
+                                        }}</span
+                                    >
+                                </span>
+                            </label>
+                            <InputError
+                                id="recall-batches-error"
+                                :message="startErrors.batch_public_ids"
+                            />
+                        </fieldset>
+                    </div>
+                    <div
+                        class="flex flex-wrap items-center gap-1.5"
+                        role="group"
+                        aria-label="Reason"
+                        :aria-describedby="
+                            startErrors.reason ? 'recall-reason-error' : undefined
+                        "
                     >
-                        {{ label }}
-                    </option>
-                </select>
-                <InputError
-                    id="recall-reason-error"
-                    :message="startErrors.reason"
-                />
-                <label class="block text-sm font-medium" for="recall-reference"
-                    >Notice reference (optional)</label
-                >
-                <p
-                    id="recall-reference-hint"
-                    class="text-sm text-muted-foreground"
-                >
-                    The supplier's or regulator's notice number. No patient
-                    names or IC numbers. Only those who start or lift recalls
-                    see it.
-                </p>
-                <Input
-                    id="recall-reference"
-                    v-model="start.reference"
-                    maxlength="60"
-                    class="min-h-11"
-                    :aria-describedby="
-                        startErrors.reference
-                            ? 'recall-reference-hint recall-reference-error'
-                            : 'recall-reference-hint'
-                    "
-                />
-                <InputError
-                    id="recall-reference-error"
-                    :message="startErrors.reference"
-                />
-                <label class="block text-sm font-medium" for="recall-note"
-                    >Note{{
-                        start.reason === 'other' ? '' : ' (optional)'
-                    }}</label
-                >
-                <p id="recall-note-hint" class="text-sm text-muted-foreground">
-                    No patient names or IC numbers.
-                </p>
-                <textarea
-                    id="recall-note"
-                    v-model="start.note"
-                    maxlength="300"
-                    rows="3"
-                    class="w-full rounded-[10px] border border-input bg-field-fill p-3 text-sm text-foreground"
-                    :aria-describedby="
-                        startErrors.note
-                            ? 'recall-note-hint recall-note-error'
-                            : 'recall-note-hint'
-                    "
-                    :aria-invalid="startErrors.note ? 'true' : undefined"
-                />
-                <InputError
-                    id="recall-note-error"
-                    :message="startErrors.note"
-                />
-                <p
-                    v-if="start.batches.length"
-                    class="rounded-xl border border-warning/25 bg-warning-wash p-3 text-sm font-medium text-warning-strong"
-                    data-testid="recall-confirm"
-                >
-                    {{ startSummary }}
-                </p>
+                        <span class="mr-1 text-[13px] text-muted-foreground"
+                            >Reason</span
+                        >
+                        <button
+                            v-for="(label, value) in reasons"
+                            :key="value"
+                            type="button"
+                            class="rounded-full border px-3 py-1.5 text-[13px] font-medium"
+                            :class="
+                                start.reason === value
+                                    ? 'border-primary/45 bg-primary/10 text-primary'
+                                    : 'border-input bg-card'
+                            "
+                            :aria-pressed="start.reason === value"
+                            @click="start.reason = value"
+                        >
+                            {{ label }}
+                        </button>
+                    </div>
+                    <InputError
+                        id="recall-reason-error"
+                        :message="startErrors.reason"
+                    />
+                    <label class="flex flex-col gap-1.5" for="recall-note"
+                        ><span class="text-[13px] text-muted-foreground"
+                            >What happened{{
+                                start.reason === 'other' ? '' : ' (optional)'
+                            }}</span
+                        ></label
+                    >
+                    <Input
+                        id="recall-note"
+                        v-model="start.note"
+                        maxlength="300"
+                        class="min-h-10"
+                        placeholder="What the notice or the staff found"
+                        :aria-describedby="
+                            startErrors.note ? 'recall-note-error' : undefined
+                        "
+                        :aria-invalid="startErrors.note ? 'true' : undefined"
+                    />
+                    <InputError
+                        id="recall-note-error"
+                        :message="startErrors.note"
+                    />
+                    <label class="flex flex-col gap-1.5" for="recall-reference"
+                        ><span class="text-[13px] text-muted-foreground"
+                            >Notice reference (optional)</span
+                        ></label
+                    >
+                    <Input
+                        id="recall-reference"
+                        v-model="start.reference"
+                        maxlength="60"
+                        class="min-h-10"
+                        placeholder="e.g. supplier notice number"
+                        :aria-describedby="
+                            startErrors.reference
+                                ? 'recall-reference-hint recall-reference-error'
+                                : 'recall-reference-hint'
+                        "
+                    />
+                    <p
+                        id="recall-reference-hint"
+                        class="text-xs text-muted-foreground"
+                    >
+                        No patient names or IC numbers. Only those who start or
+                        lift recalls see it.
+                    </p>
+                    <InputError
+                        id="recall-reference-error"
+                        :message="startErrors.reference"
+                    />
+                    <div
+                        v-if="start.batches.length"
+                        class="rounded-[14px] bg-warning-wash px-3 py-2.5 text-[13px] text-warning-strong"
+                        data-testid="recall-confirm"
+                    >
+                        <p class="font-semibold">{{ nowAtLine }}</p>
+                        <p>
+                            {{ startSummary }} "Affected bills" lists the bills
+                            that already took it, for the doctor to decide on
+                            follow-up.
+                        </p>
+                    </div>
+                </div>
                 <div
-                    class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"
+                    class="sticky bottom-0 flex gap-2.5 border-t bg-card px-5 py-3"
                 >
                     <Button
                         type="button"
-                        variant="outline"
-                        class="min-h-11 lg:min-h-9"
+                        variant="secondary"
+                        class="min-h-11 flex-1 rounded-full font-semibold lg:min-h-10"
                         @click="startOpen = false"
                         >Cancel</Button
                     >
                     <Button
                         type="submit"
                         variant="destructive"
-                        class="min-h-11 lg:min-h-9"
+                        class="min-h-11 flex-[2] rounded-full font-semibold lg:min-h-10"
                         :disabled="busy"
-                        >Start recall</Button
+                        >Hold at every branch</Button
                     >
                 </div>
             </form>

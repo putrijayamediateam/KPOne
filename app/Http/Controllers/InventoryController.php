@@ -8,7 +8,9 @@ use App\Domain\Clinical\Dispensary\Services\DispensaryListService;
 use App\Domain\Organisation\Inventory\Models\InventorySku;
 use App\Domain\Organisation\Inventory\Services\CentralStoreService;
 use App\Domain\Organisation\Inventory\Services\DifferenceReportService;
+use App\Domain\Organisation\Inventory\Models\InventoryLocation;
 use App\Domain\Organisation\Inventory\Services\GovernedStockService;
+use App\Domain\Organisation\Inventory\Services\SupplierReturnService;
 use App\Domain\Organisation\Inventory\Services\HandCostPageService;
 use App\Domain\Organisation\Inventory\Services\InventoryControlService;
 use App\Domain\Organisation\Inventory\Services\InventoryDirectoryService;
@@ -285,7 +287,7 @@ class InventoryController extends Controller
      * Run test (owner, 21 Dec 2026, prototype "Stock adjustment" pop-up): what this person may record, by the same rules
      * as Update stock, and with ?sku= the batches of that SKU they may write off. JSON, read only.
      */
-    public function stockAdjustment(Request $request, InventoryOperationsDirectoryService $operations, BranchAccessService $branches, GovernedStockService $governed, DispensaryListService $dispensary): JsonResponse
+    public function stockAdjustment(Request $request, InventoryOperationsDirectoryService $operations, BranchAccessService $branches, GovernedStockService $governed, DispensaryListService $dispensary, SupplierReturnService $returns): JsonResponse
     {
         $actor = $request->user();
         $directory = $operations->directory($actor);
@@ -294,6 +296,9 @@ class InventoryController extends Controller
         $data = $request->validate(['sku' => ['nullable', 'uuid'], 'patient' => ['nullable', 'string', 'max:80']]);
         $permissions = $directory['permissions'];
         $recordReturn = $actor->can('dispensary.update.branch');
+        // A direct move between places (InventoryMovementService::transfer); other transfers go through store requests.
+        $move = $actor->can('inventory.transfer.branch');
+        $batches = isset($data['sku']) ? $governed->adjustableBatches($actor, $branch, $data['sku'], (bool) $permissions['recordUsage'] || $move) : [];
         // Returned by patient (owner pick A, 21 Dec): the completed cases of the last 90 days that match, to open one and record the return.
         $cases = $recordReturn && mb_strlen(trim($data['patient'] ?? '')) >= 2
             ? array_map(fn (array $row): array => array_intersect_key($row, array_flip(['publicId', 'patientName', 'patientNumber', 'visitNumber', 'completedOn', 'medicineCount', 'caseUrl'])),
@@ -311,9 +316,17 @@ class InventoryController extends Controller
                 'receiveOrders' => $actor->can('inventory.receiving.branch'),
                 'returns' => $actor->can('inventory.supplier_returns.request.branch'),
                 'recordReturn' => $recordReturn,
-                'transfer' => $permissions['createRequests'] || $permissions['dispatchTransfers'],
+                'transfer' => $permissions['createRequests'] || $permissions['dispatchTransfers'] || $move,
+                'move' => $move,
             ],
-            'batches' => isset($data['sku']) ? $governed->adjustableBatches($actor, $branch, $data['sku']) : [],
+            'batches' => $batches,
+            // Returned to supplier from the pop-up: each batch's newest returnable receipt lot at this branch.
+            'returnLots' => (object) $returns->returnLotsForBatches($actor, $branch, array_values(array_unique(array_column($batches, 'batchId')))),
+            // Transfer from the pop-up: the places stock may move to (this branch's locations; the Central store for those allowed).
+            'locations' => $move ? InventoryLocation::query()->where('organisation_id', $actor->organisation_id)->where('is_active', true)
+                ->where(fn ($q) => $q->where('branch_id', $branch->id)->when($actor->hasRole('ca_supervisor') && $actor->can('inventory.transfer.organisation'), fn ($w) => $w->orWhereNull('branch_id')))
+                ->orderByRaw('branch_id IS NULL')->orderBy('name')->get(['public_id', 'name', 'branch_id'])
+                ->map(fn (InventoryLocation $l): array => ['publicId' => (string) $l->public_id, 'name' => (string) $l->name, 'central' => $l->branch_id === null])->values()->all() : [],
             'cases' => $cases,
         ]);
     }

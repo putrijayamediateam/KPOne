@@ -21,7 +21,13 @@ final class SupplierReturnController extends Controller
         try {
             $service->request($request->user(), $request->only(['expected_branch_id', 'retry_key', 'receipt_lot_id', 'unit', 'quantity', 'reason', 'supplier_reference']));
         } catch (ValidationException $e) {
-            throw $e->redirectTo(route('inventory.supplier-returns'));
+            // Requested from the Stock adjustment pop-up (owner, 22 Dec 2026): the person stays on the page they were on.
+            throw $e->redirectTo($request->input('from') === 'adjustment' ? url()->previous() : route('inventory.supplier-returns'));
+        }
+        if ($request->input('from') === 'adjustment') {
+            Inertia::flash('toast', ['type' => 'success', 'message' => 'Return request made. Another person approves it; stock leaves when it is sent.']);
+
+            return back();
         }
 
         return to_route('inventory.supplier-returns');

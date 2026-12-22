@@ -536,6 +536,26 @@ final class SupplierReturnService
     }
 
     /** Verified, uncorrected receipt lots that entered stock at this branch (accepted or quarantined). */
+    /**
+     * Stock adjustment pop-up (owner, 22 Dec 2026): the newest returnable receipt lot of each batch at this branch,
+     * so "Returned to supplier" can be requested from the pop-up. The request itself is checked again in request().
+     *
+     * @param  list<int>  $batchIds
+     * @return array<int, int> batch id => receipt lot id
+     */
+    public function returnLotsForBatches(User $actor, Branch $branch, array $batchIds): array
+    {
+        if ($batchIds === [] || ! $actor->can(self::REQUEST)) {
+            return [];
+        }
+        $lots = [];
+        foreach ($this->returnableLots($actor, $branch)->whereIn('lot.inventory_batch_id', $batchIds)->orderBy('lot.id')->get(['lot.id', 'lot.inventory_batch_id']) as $row) {
+            $lots[(int) $row->inventory_batch_id] = (int) $row->id;
+        }
+
+        return $lots;
+    }
+
     private function returnableLots(User $actor, Branch $branch): Builder
     {
         return DB::table('inventory_receipt_lots as lot')

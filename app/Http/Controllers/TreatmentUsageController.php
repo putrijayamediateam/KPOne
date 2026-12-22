@@ -21,7 +21,13 @@ final class TreatmentUsageController extends Controller
         try {
             $service->record($request->user(), $request->only(['expected_branch_id', 'retry_key', 'location_id', 'batch_id', 'unit', 'quantity', 'kind', 'reason', 'room_id']));
         } catch (ValidationException $e) {
-            throw $e->redirectTo(route('inventory.treatment-usage'));
+            // Saved from the Stock adjustment pop-up (owner, 22 Dec 2026): the person stays on the page they were on.
+            throw $e->redirectTo($request->input('from') === 'adjustment' ? url()->previous() : route('inventory.treatment-usage'));
+        }
+        if ($request->input('from') === 'adjustment') {
+            Inertia::flash('toast', ['type' => 'success', 'message' => 'Stock out saved.']);
+
+            return back();
         }
 
         return to_route('inventory.treatment-usage');
