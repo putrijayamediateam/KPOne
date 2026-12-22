@@ -350,6 +350,8 @@ final class PermissionCatalogue
                 'patients.view.organisation',
                 'patients.create.organisation',
                 'patients.update.organisation',
+                // Rebuild page 7 (owner, 22 Dec 2026, "buat bagi ca boleh"): the CA corrects and retires IC / passport.
+                'patients.identifiers.manage.organisation',
                 'patients.merge.propose.organisation',
                 'visits.view.branch',
                 'visits.history.view.branch',
