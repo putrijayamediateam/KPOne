@@ -515,7 +515,7 @@ onBeforeUnmount(() => compareRequest?.abort());
             @update:open="(open) => !open && closeCompare()"
         >
             <DialogContent
-                class="max-h-[calc(100vh-48px)] gap-3 overflow-y-auto rounded-[20px] sm:max-w-[640px]"
+                class="max-h-[calc(100vh-48px)] gap-3 overflow-y-auto rounded-[20px] p-5 sm:max-w-[640px]"
                 data-testid="open-merge-request"
             >
                 <template v-if="request">
@@ -594,7 +594,7 @@ onBeforeUnmount(() => compareRequest?.abort());
                                     (r) => r.label !== 'Name',
                                 )"
                                 :key="row.label"
-                                class="flex justify-between gap-3 border-b border-black/5 py-1.5 dark:border-white/5"
+                                class="flex justify-between gap-3 border-b border-black/5 py-1 dark:border-white/5"
                             >
                                 <span>{{ row.label }}</span>
                                 <b class="text-right">{{ row[block.side] }}</b>
@@ -611,7 +611,7 @@ onBeforeUnmount(() => compareRequest?.abort());
                                     (r) => r.same !== null,
                                 )"
                                 :key="row.label"
-                                class="flex justify-between gap-3 border-b border-black/5 py-1.5 dark:border-white/5"
+                                class="flex justify-between gap-3 border-b border-black/5 py-1 dark:border-white/5"
                             >
                                 <span>{{ row.label }}</span>
                                 <b>{{ row.same ? 'Same' : 'Differs' }}</b>
@@ -647,7 +647,7 @@ onBeforeUnmount(() => compareRequest?.abort());
                             </ul>
                             <div
                                 v-else
-                                class="flex justify-between gap-3 border-b border-black/5 py-1.5 dark:border-white/5"
+                                class="flex justify-between gap-3 border-b border-black/5 py-1 dark:border-white/5"
                             >
                                 <span class="flex items-center gap-1.5"
                                     ><Check
