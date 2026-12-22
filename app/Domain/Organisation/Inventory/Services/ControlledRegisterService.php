@@ -67,7 +67,7 @@ final class ControlledRegisterService
         $checks = $ids === [] ? collect() : DB::table('inventory_controlled_register_checks as c')->where('c.branch_id', $branch->id)->whereIn('c.inventory_sku_id', $ids)
             ->whereRaw('c.sequence = (select max(x.sequence) from inventory_controlled_register_checks x where x.branch_id = c.branch_id and x.inventory_sku_id = c.inventory_sku_id)')
             ->leftJoin(self::REASON_TABLE.' as r', 'r.controlled_register_check_id', '=', 'c.id')
-            ->get(['c.inventory_sku_id', 'c.through_movement_id', 'c.checked_at', 'c.outcome', 'c.checked_by_user_id', 'c.reason', 'r.reason as added_reason'])->keyBy('inventory_sku_id');
+            ->get(['c.inventory_sku_id', 'c.sequence', 'c.through_movement_id', 'c.checked_at', 'c.outcome', 'c.checked_by_user_id', 'c.reason', 'r.reason as added_reason'])->keyBy('inventory_sku_id');
 
         $names = app(InventoryStaffNames::class)->resolver($actor, $checks->pluck('checked_by_user_id'));
 
@@ -102,7 +102,9 @@ final class ControlledRegisterService
                     'balance' => $blind ? null : self::quantity($row === null ? 0 : (int) $row->balance), 'blind' => $blind, 'status' => $status,
                     'lastCheckedOn' => $check === null ? null : $this->local($branch, (string) $check->checked_at)->format('j M Y'), 'lastOutcome' => $check?->outcome,
                     // STK-40b: the last check differs and its reason has not been added yet.
-                    'reasonNeeded' => $check !== null && $check->outcome === 'differs' && $check->reason === null && $check->added_reason === null];
+                    'reasonNeeded' => $check !== null && $check->outcome === 'differs' && $check->reason === null && $check->added_reason === null,
+                    // Owner, 22 Dec 2026 (prototype "Check" pop-up): what the list's pop-up sends back; check() checks both again.
+                    'seenMovementId' => $newest, 'seenCheckSequence' => $check === null ? 0 : (int) $check->sequence];
             })->sortBy(fn (array $row): string => strtolower($row['medicine'].' '.$row['skuCode']))->all()),
         ];
     }

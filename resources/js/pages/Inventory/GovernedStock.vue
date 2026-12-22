@@ -274,6 +274,8 @@ const starting = ref<string | null>(null);
 // UI parity: "Start count" on a class opens the detailed counts due list, where each item starts its own blind count.
 function showDue() {
     view.value = 'due';
+    // Owner, 22 Dec 2026: the count opens in the Stock take pop-up.
+    sheetPopup.value = props.stock.mode === 'count';
     void nextTick(() =>
         document
             .getElementById('counts-due-heading')
@@ -585,6 +587,12 @@ const differenceOf = (row: Case) =>
 // in the URL so a search or a page change keeps it; the server ignores it.
 type View = 'cases' | 'due' | 'targets';
 const urlView = new URLSearchParams(page.url.split('?')[1] ?? '').get('view');
+// Owner, 22 Dec 2026: Stock take from the Stock list (?sheet=1) opens the count sheet as a centred pop-up.
+const sheetPopup = ref(
+    props.stock.mode === 'count' &&
+        new URLSearchParams(page.url.split('?')[1] ?? '').get('sheet') === '1',
+);
+const closeSheetPopup = () => (sheetPopup.value = false);
 // Run test (owner, 21 Dec 2026): the write-off page is the prototype's one list; new write-offs start in Stock adjustment.
 const view = ref<View>(
     props.stock.mode === 'writeoff'
@@ -1102,6 +1110,10 @@ const targetColumns =
                 </div>
             </section>
         </template>
+        <!-- Owner, 22 Dec 2026 ("fix bagi sama mcm prototype"): Stock take (the header button, or ?sheet=1) shows the count
+             sheet and counting in a centred pop-up; display: contents keeps the page layout otherwise. -->
+        <!-- prettier-ignore -->
+        <div :class="sheetPopup ? 'fixed inset-0 z-50 overflow-y-auto bg-black/40 p-4 sm:p-8' : 'contents'" :role="sheetPopup ? 'dialog' : undefined" :aria-modal="sheetPopup ? 'true' : undefined" :aria-label="sheetPopup ? 'Stock take' : undefined" data-testid="stock-take-popup" @keydown.esc="closeSheetPopup" @click.self="closeSheetPopup"><div :class="sheetPopup ? 'mx-auto grid max-w-5xl gap-3 rounded-[22px] bg-background p-4 shadow-xl sm:p-5' : 'contents'"><div v-if="sheetPopup" class="flex items-start justify-between gap-3"><div><h2 class="text-[19px] font-bold">Stock take</h2><p class="text-xs text-muted-foreground">Weekly or monthly. Stock is updated only when the count is finished.</p></div><Button type="button" variant="outline" size="sm" class="min-h-11 rounded-full lg:min-h-8" @click="closeSheetPopup">Close</Button></div>
         <!-- Page review 54 (layout C): the views as tiles, search and scanning in a blue hero; one line per row below. -->
         <!-- UI parity (owner, 19 Dec 2026): the prototype's white card with its heading, in place of the blue hero. -->
         <section
@@ -2041,6 +2053,9 @@ const targetColumns =
                 </button>
             </div>
         </section>
+        <!-- prettier-ignore -->
+        </div></div>
+
         <Dialog v-model:open="open"
             ><DialogContent
                 :show-close-button="false"

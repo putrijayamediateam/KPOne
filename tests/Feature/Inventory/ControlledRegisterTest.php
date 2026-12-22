@@ -99,6 +99,29 @@ final class ControlledRegisterTest extends VisitTestCase
         $this->assertSame([1, '2', '0', 'You'], [$row['movesSince'], $row['inSince'], $row['outSince'], $row['lastCheckedBy']]);
     }
 
+    public function test_the_list_pop_up_checks_with_the_rows_own_markers_and_stays_on_the_list(): void
+    {
+        $f = $this->controlled('10.000');
+        $viewer = $this->actorAt('finance_officer');
+        $row = $this->actingAs($viewer)->get(route('inventory.controlled-register'))->viewData('page')['props']['register']['rows'][0];
+        $register = $this->registerPage($viewer, $f['sku']->public_id);
+        // Owner, 22 Dec 2026: the list row carries what the register page would send.
+        $this->assertSame([$register['newestMovementId'], 0], [$row['seenMovementId'], $row['seenCheckSequence']]);
+
+        $this->actingAs($viewer)->post(route('inventory.controlled-register.check', ['sku' => $f['sku']->public_id]),
+            ['expected_branch_id' => $this->branch->id, 'from' => 'list', 'idempotency_key' => (string) Str::uuid(),
+                'seen_movement_id' => $row['seenMovementId'], 'seen_check_sequence' => $row['seenCheckSequence'], 'counted' => '10'])
+            ->assertRedirect(route('inventory.controlled-register'));
+        $row = $this->actingAs($viewer)->get(route('inventory.controlled-register'))->viewData('page')['props']['register']['rows'][0];
+        $this->assertSame(['checked', 'matches', 1], [$row['status'], $row['lastOutcome'], $row['seenCheckSequence']]);
+
+        // A stale row (someone checked since) is refused back on the list.
+        $this->actingAs($this->actorAt('director'))->post(route('inventory.controlled-register.check', ['sku' => $f['sku']->public_id]),
+            ['expected_branch_id' => $this->branch->id, 'from' => 'list', 'idempotency_key' => (string) Str::uuid(),
+                'seen_movement_id' => $row['seenMovementId'], 'seen_check_sequence' => 0, 'counted' => '10'])
+            ->assertRedirect(route('inventory.controlled-register'))->assertSessionHasErrors('seen_check_sequence');
+    }
+
     public function test_the_register_runs_a_balance_with_in_out_and_moves_between_branch_locations(): void
     {
         $f = $this->controlled('10.000');

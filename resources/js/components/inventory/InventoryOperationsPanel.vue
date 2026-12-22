@@ -610,6 +610,10 @@ const openPurchaseOrderRow = (publicId: string) => {
     pickedPurchaseOrderId.value = publicId;
     poOpen.value = true;
 };
+const openReceive = (publicId: string) => {
+    openPurchaseOrderRow(publicId);
+    scrollToId(`quick-receipt-${publicId}`);
+};
 const poItems = (row: DocumentRow) =>
     row.lines
         .slice(0, 2)
@@ -1330,6 +1334,7 @@ const createStockRequest = () =>
             retry_key: stockRequest.key,
         },
         () => {
+            requestFormOpen.value = false;
             stockRequest.key = crypto.randomUUID();
             stockRequest.source = '';
             stockRequest.destination = '';
@@ -1777,8 +1782,9 @@ const saveReorder = () =>
                                         "
                                         >Submit</Button
                                     >
-                                    <!-- Owner, 19 Dec 2026 (card, option A): Supplier deliveries opens from here. -->
-                                    <ActionLink
+                                    <!-- Owner, 22 Dec 2026 ("fix bagi sama mcm prototype"): Receive and count opens this PO's
+                                         pop-up at its receipt form, instead of the Supplier deliveries page. -->
+                                    <Button
                                         v-if="
                                             operations.permissions
                                                 .receiveGoods &&
@@ -1787,12 +1793,12 @@ const saveReorder = () =>
                                                 'partially_received',
                                             ].includes(row.status)
                                         "
-                                        href="/inventory/receiving"
+                                        type="button"
                                         size="sm"
-                                        variant="default"
                                         class="mr-1.5 min-h-11 rounded-full lg:min-h-8"
                                         data-testid="po-receive"
-                                        >Receive and count</ActionLink
+                                        @click.stop="openReceive(row.publicId)"
+                                        >Receive and count</Button
                                     >
                                     <Button
                                         type="button"
@@ -2868,8 +2874,7 @@ const saveReorder = () =>
                             type="button"
                             size="sm"
                             variant="outline"
-                            :aria-expanded="requestFormOpen"
-                            @click="requestFormOpen = !requestFormOpen"
+                            @click="requestFormOpen = true"
                             >Request stock</Button
                         >
                     </div>
@@ -3211,98 +3216,122 @@ const saveReorder = () =>
                     />
                 </aside>
                 </div></div>
-                <form
+                <!-- Owner, 22 Dec 2026 ("fix bagi sama mcm prototype"): Request stock is a centred pop-up. -->
+                <Dialog
                     v-if="operations.permissions.createRequests"
-                    v-show="requestFormOpen"
-                    id="store-request"
-                    class="col-span-full grid scroll-mt-4 gap-2 rounded-[10px] bg-card-quiet p-3 sm:grid-cols-2"
-                    @submit.prevent="createStockRequest"
+                    v-model:open="requestFormOpen"
                 >
-                    <div
-                        v-if="storeOffDayWarning"
-                        role="status"
-                        class="flex gap-2 rounded-[10px] border border-warning/25 bg-warning-wash px-3 py-2 text-[13px] text-warning-strong sm:col-span-2"
-                        data-testid="store-off-day-warning"
+                    <DialogContent
+                        class="max-h-[calc(100dvh-2rem)] gap-3 overflow-y-auto rounded-[22px] p-5 sm:max-w-[560px]"
+                        data-testid="store-request-dialog"
                     >
-                        <AlertTriangle
-                            class="mt-0.5 size-4 shrink-0"
-                            aria-hidden="true"
-                        />
-                        <span>{{ storeOffDayWarning }}</span>
-                    </div>
-                    <InventorySearchSelect
-                        v-model="stockRequest.source"
-                        label="Source location"
-                        :options="locationOptions"
-                        kind="locations"
-                        context="operations"
-                        :expected-branch-id="operations.expectedBranchId"
-                    />
-                    <InventorySearchSelect
-                        v-model="stockRequest.destination"
-                        label="Destination location"
-                        :options="locationOptions"
-                        kind="locations"
-                        context="operations"
-                        :expected-branch-id="operations.expectedBranchId"
-                    />
-                    <fieldset
-                        v-for="(line, index) in stockRequest.lines"
-                        :key="line.key"
-                        class="grid gap-2 rounded-[10px] bg-card-quiet p-3 sm:col-span-2 sm:grid-cols-[1fr_1fr_auto]"
-                    >
-                        <legend class="px-1 text-[13px] font-semibold">
-                            Request line {{ index + 1 }}
-                        </legend>
-                        <InventorySearchSelect
-                            v-model="line.sku"
-                            :label="`Requested SKU ${index + 1}`"
-                            :options="skuOptions"
-                            kind="skus"
-                            context="operations"
-                            :expected-branch-id="operations.expectedBranchId"
-                        />
-                        <div class="flex flex-col gap-1">
-                            <Input
-                                v-model="line.quantity"
-                                :aria-label="`Requested quantity ${index + 1}`"
-                                :aria-describedby="
-                                    sourceStockText(String(line.sku))
-                                        ? `source-stock-${line.key}`
-                                        : undefined
-                                "
-                                placeholder="Quantity"
-                                required
-                            />
-                            <p
-                                v-if="sourceStockText(String(line.sku))"
-                                :id="`source-stock-${line.key}`"
-                                class="text-[12px] text-muted-foreground"
-                                data-testid="source-stock"
+                        <DialogHeader>
+                            <DialogTitle class="text-[19px] font-bold"
+                                >Request stock</DialogTitle
                             >
-                                {{ sourceStockText(String(line.sku)) }}
-                            </p>
-                        </div>
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            :disabled="stockRequest.lines.length === 1"
-                            @click="removeStockRequestLine(index)"
-                            >Remove</Button
+                            <DialogDescription class="text-xs"
+                                >Request stock from the Central store. HQ sends
+                                it on a transfer DO, or gives a reason if it
+                                cannot.</DialogDescription
+                            >
+                        </DialogHeader>
+                        <form
+                            id="store-request"
+                            class="grid min-w-0 gap-2 sm:grid-cols-2"
+                            @submit.prevent="createStockRequest"
                         >
-                    </fieldset>
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        :disabled="busy"
-                        @click="addStockRequestLine"
-                        >Add request line</Button
-                    >
-                    <Button type="submit" :disabled="busy" class="sm:col-span-2"
-                        >Submit stock request</Button
-                    >
-                </form>
+                            <div
+                                v-if="storeOffDayWarning"
+                                role="status"
+                                class="flex gap-2 rounded-[10px] border border-warning/25 bg-warning-wash px-3 py-2 text-[13px] text-warning-strong sm:col-span-2"
+                                data-testid="store-off-day-warning"
+                            >
+                                <AlertTriangle
+                                    class="mt-0.5 size-4 shrink-0"
+                                    aria-hidden="true"
+                                />
+                                <span>{{ storeOffDayWarning }}</span>
+                            </div>
+                            <InventorySearchSelect
+                                v-model="stockRequest.source"
+                                label="Source location"
+                                :options="locationOptions"
+                                kind="locations"
+                                context="operations"
+                                :expected-branch-id="
+                                    operations.expectedBranchId
+                                "
+                            />
+                            <InventorySearchSelect
+                                v-model="stockRequest.destination"
+                                label="Destination location"
+                                :options="locationOptions"
+                                kind="locations"
+                                context="operations"
+                                :expected-branch-id="
+                                    operations.expectedBranchId
+                                "
+                            />
+                            <fieldset
+                                v-for="(line, index) in stockRequest.lines"
+                                :key="line.key"
+                                class="grid gap-2 rounded-[10px] bg-card-quiet p-3 sm:col-span-2 sm:grid-cols-[1fr_1fr_auto]"
+                            >
+                                <legend class="px-1 text-[13px] font-semibold">
+                                    Request line {{ index + 1 }}
+                                </legend>
+                                <InventorySearchSelect
+                                    v-model="line.sku"
+                                    :label="`Requested SKU ${index + 1}`"
+                                    :options="skuOptions"
+                                    kind="skus"
+                                    context="operations"
+                                    :expected-branch-id="
+                                        operations.expectedBranchId
+                                    "
+                                />
+                                <div class="flex flex-col gap-1">
+                                    <Input
+                                        v-model="line.quantity"
+                                        :aria-label="`Requested quantity ${index + 1}`"
+                                        :aria-describedby="
+                                            sourceStockText(String(line.sku))
+                                                ? `source-stock-${line.key}`
+                                                : undefined
+                                        "
+                                        placeholder="Quantity"
+                                        required
+                                    />
+                                    <p
+                                        v-if="sourceStockText(String(line.sku))"
+                                        :id="`source-stock-${line.key}`"
+                                        class="text-[12px] text-muted-foreground"
+                                        data-testid="source-stock"
+                                    >
+                                        {{ sourceStockText(String(line.sku)) }}
+                                    </p>
+                                </div>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="ghost"
+                                    :disabled="stockRequest.lines.length === 1"
+                                    @click="removeStockRequestLine(index)"
+                                    >Remove</Button
+                                >
+                            </fieldset>
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                :disabled="busy"
+                                @click="addStockRequestLine"
+                                >Add request line</Button
+                            >
+                            <!-- prettier-ignore -->
+                            <Button type="submit" :disabled="busy" class="sm:col-span-2">Send request</Button>
+                        </form>
+                    </DialogContent>
+                </Dialog>
             </section>
         </div>
 

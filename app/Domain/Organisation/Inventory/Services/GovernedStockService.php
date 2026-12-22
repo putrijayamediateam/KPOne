@@ -423,22 +423,26 @@ final class GovernedStockService
      *
      * @return array<int, array<string, mixed>>
      */
-    public function adjustableBatches(User $actor, Branch $branch, string $skuPublicId): array
+    public function adjustableBatches(User $actor, Branch $branch, string $skuPublicId, bool $usage = false): array
     {
         $adjust = $actor->can(InventoryControlService::ADJUST_PERMISSION);
+        // Stock adjustment pop-up (owner, 22 Dec 2026): a treatment-room recorder sees this branch's batches too.
+        $branchRows = $adjust || $usage;
         $central = self::mayUseCentral($actor) && ($adjust || $actor->can(InventoryControlService::CENTRAL_ADJUST_PERMISSION));
-        if (! $adjust && ! $central) {
+        if (! $branchRows && ! $central) {
             return [];
         }
 
         return DB::table('inventory_stock_balances as r')->join('inventory_locations as l', 'l.id', '=', 'r.inventory_location_id')->join('inventory_skus as s', 's.id', '=', 'r.inventory_sku_id')
             ->join('inventory_batches as b', 'b.id', '=', 'r.inventory_batch_id')
             ->where('r.organisation_id', $actor->organisation_id)->where('s.public_id', strtolower($skuPublicId))->where('l.is_active', true)->where('s.is_active', true)->where('r.quantity', '>', 0)
-            ->where(fn ($q) => $q->when($adjust, fn ($w) => $w->where('l.branch_id', $branch->id))->when($central, fn ($w) => $w->orWhereNull('l.branch_id')))
+            ->where(fn ($q) => $q->when($branchRows, fn ($w) => $w->where('l.branch_id', $branch->id))->when($central, fn ($w) => $w->orWhereNull('l.branch_id')))
             ->orderByRaw('l.branch_id IS NULL')->orderBy('b.expiry_date')->orderBy('r.id')
-            ->get(['r.id', 'r.lock_version', 'r.quantity', 's.stock_unit', 'b.batch_number', 'b.expiry_date', 'l.name as location', 'l.branch_id'])
+            ->get(['r.id', 'r.lock_version', 'r.quantity', 's.stock_unit', 's.public_id as sku_public_id', 'b.id as batch_id', 'b.public_id as batch_public_id', 'b.batch_number', 'b.expiry_date', 'l.id as location_id', 'l.public_id as location_public_id', 'l.name as location', 'l.branch_id'])
             ->map(fn (object $row): array => ['balanceId' => (int) $row->id, 'balanceVersion' => (int) $row->lock_version, 'quantity' => (string) $row->quantity, 'unit' => (string) $row->stock_unit,
                 'batch' => (string) $row->batch_number, 'expiry' => (string) $row->expiry_date, 'location' => (string) $row->location,
+                'batchId' => (int) $row->batch_id, 'batchPublicId' => (string) $row->batch_public_id, 'skuPublicId' => (string) $row->sku_public_id,
+                'locationId' => (int) $row->location_id, 'locationPublicId' => (string) $row->location_public_id, 'central' => $row->branch_id === null,
                 'place' => $row->branch_id === null ? 'Central store (HQ)' : (string) $branch->name])->values()->all();
     }
 
