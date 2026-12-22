@@ -54,11 +54,5 @@ test('spaces, hyphens and underscores name the same status', () => {
     assert.equal(statusTone('serving'), 'accent');
 });
 
-test('the Patient directory no longer swaps the waiting and serving colours', () => {
-    const page = read('resources/js/pages/Patient/Index.vue');
-    const badge = page.match(
-        /<StatusBadge\s+:status="patient\.status"[\s\S]*?\/>/,
-    );
-    assert.ok(badge);
-    assert.doesNotMatch(badge[0], /:tone=/);
-});
+// The Patient directory no longer swaps the waiting and serving colours. Left (owner, 22 Dec 2026, rebuild page 7):
+// the directory has no status badges; today's statuses are on the Registration board.

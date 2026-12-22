@@ -100,4 +100,32 @@ class PatientDirectoryTest extends PatientTestCase
             'search_type' => 'name',
         ])->assertOk()->assertJsonPath('total', 1);
     }
+
+    public function test_rebuilt_patients_pages_carry_the_recent_list_record_summary_and_merge_tab_props(): void
+    {
+        // Rebuild page 7 (owner, 22 Dec 2026): the left pane's recent list, the record's fact tiles and the Merge
+        // requests tab under the same Patients header.
+        $director = $this->actor();
+        $patient = $this->createPatient($director);
+
+        $this->actingAs($director)->get(route('patients.index'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->component('Patient/Index')->has('recent')->has('frameCounts'));
+
+        $this->actingAs($director)->get(route('patients.show', $patient))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->component('Patient/Show')
+                ->has('summary.visitsThisYear')
+                ->where('summary.lastVisit', null)
+                ->has('summary.phone')
+                ->has('recent')
+                ->where('canSeeMergeRequests', true));
+
+        $this->actingAs($director)->get(route('patient-merges.index'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->component('Patient/MergeRequests')
+                ->has('frameCounts')
+                ->where('canSeeMergeRequests', true)
+                ->missing('directory'));
+    }
 }

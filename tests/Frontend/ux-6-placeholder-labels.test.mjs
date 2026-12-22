@@ -54,9 +54,10 @@ for (const [path, model, name] of [
         'cancelForm.cancellation_reason',
         'Cancellation reason',
     ],
+    // Rebuild page 7 (owner, 22 Dec 2026): the passport country box moved to the directory's left pane.
     [
-        'resources/js/pages/Patient/Index.vue',
-        'form.issuing_country_code',
+        'resources/js/components/patient/PatientDirectoryPane.vue',
+        'country',
         'Passport issuing country (2-letter code)',
     ],
     [

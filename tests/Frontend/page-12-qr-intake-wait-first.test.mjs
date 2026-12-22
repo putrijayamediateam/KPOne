@@ -18,6 +18,7 @@ test('each form shows when it was sent, in the prototype columns', () => {
     for (const heading of ['Name', 'Reason', 'Coverage', 'Sent at', 'Status']) {
         assert.match(table, new RegExp(`<span>${heading}</span>`));
     }
+
     assert.match(
         table,
         /grid-cols-\[1\.6fr_1\.3fr_0\.9fr_0\.8fr_1\.2fr_0\.7fr\]/,

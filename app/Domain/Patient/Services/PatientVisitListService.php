@@ -138,4 +138,33 @@ final class PatientVisitListService
             ->mapWithKeys(fn (mixed $at, mixed $id): array => [(int) $id => CarbonImmutable::parse((string) $at, 'UTC')->toIso8601String()])
             ->all();
     }
+
+    /**
+     * Rebuild page 7 (owner, 22 Dec 2026): the kept ids of the patients last seen at the active branch, newest visit
+     * first, with that visit's time. Same rule as {@see self::lastVisitAt()}.
+     *
+     * @return array<int, string>
+     */
+    public function recentKeptIds(User $actor, int $limit): array
+    {
+        $branch = $this->branches->activeBranch($actor);
+
+        if ($branch === null || ! $actor->can('visits.view.branch') || ! $this->branches->canView($actor, $branch)) {
+            return [];
+        }
+
+        return Visit::query()
+            ->join('patients', 'patients.id', '=', 'visits.patient_id')
+            ->where('visits.organisation_id', $actor->organisation_id)
+            ->where('visits.branch_id', $branch->id)
+            ->where('visits.status', '!=', Visit::STATUS_CANCELLED)
+            ->groupBy(DB::raw('COALESCE(patients.merged_into_patient_id, patients.id)'))
+            ->selectRaw('COALESCE(patients.merged_into_patient_id, patients.id) AS kept_id, MAX(visits.registered_at) AS last_at')
+            ->orderByDesc('last_at')
+            ->limit($limit)
+            ->toBase()
+            ->pluck('last_at', 'kept_id')
+            ->mapWithKeys(fn (mixed $at, mixed $id): array => [(int) $id => CarbonImmutable::parse((string) $at, 'UTC')->toIso8601String()])
+            ->all();
+    }
 }

@@ -38,7 +38,7 @@ test('the pages that had their own back variants now use BackLink', () => {
         'Visits/History',
         'Pricing/PriceHistory',
         'Staff/Show',
-        'Patient/Show',
+        // Patient/Show left (owner, 22 Dec 2026, rebuild page 7): the prototype's Patients tabs, no back button.
         'RegistrationReview/Index',
         // Page review B4 (4 Dec 2026): the clinical document pages.
         'MedicalCertificates/Index',

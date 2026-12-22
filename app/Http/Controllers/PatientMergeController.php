@@ -45,8 +45,9 @@ class PatientMergeController extends Controller
     {
         return Inertia::render('Patient/MergeRequests', [
             'requests' => $directory->inbox($request->user()),
-            // Page review (owner, 4 Dec 2026): a popup over the blurred Patient directory.
-            'directory' => Inertia::defer(fn () => $this->patientDirectoryProps($request)),
+            // Rebuild page 7 (owner, 22 Dec 2026): a tab of the Patients page, with the same header as the directory.
+            'frameCounts' => $this->patientFrameCounts($request),
+            'canSeeMergeRequests' => true,
         ]);
     }
 

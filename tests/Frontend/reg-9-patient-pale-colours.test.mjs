@@ -52,6 +52,7 @@ test('warning notices use the warning tokens', () => {
             assert.ok(source.includes(token), `${path} ${token}`);
         }
     }
+
     // Rebuild page 2 (owner, 21 Dec 2026): Register visit's notices are the prototype's amber, with a dark variant.
     for (const path of [
         'resources/js/pages/Patient/Create.vue',

@@ -44,8 +44,13 @@ test('REG-3: the comparison shows masked identity only', () => {
 });
 
 test('REG-3: the patient directory links to merge requests for permitted staff', () => {
-    assert.match(index, /v-if="canSeeMergeRequests"/);
-    assert.match(index, /href="\/patient-merges"/);
+    // Rebuild page 7 (owner, 22 Dec 2026): Merge requests is a tab in the Patients header.
+    const frame = read('resources/js/components/patient/PatientsFrame.vue');
+    assert.match(index, /:can-see-merge-requests="canSeeMergeRequests"/);
+    assert.match(
+        frame,
+        /props\.canSeeMergeRequests[\s\S]*?href: '\/patient-merges'/,
+    );
 });
 
 test('REG-3: merge screens use English labels', () => {

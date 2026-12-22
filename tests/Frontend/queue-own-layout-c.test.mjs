@@ -71,18 +71,22 @@ test('an opened row is soft grey in every cell, on the queue and on Registration
     }
 });
 
-test('the Patients page shows Registration board and Online Check-in Requests only to people who may open them', () => {
+// Rebuild page 7 (owner, 22 Dec 2026): the pills live in the Patients header and are named as in the prototype.
+test('the Patients page shows Registration board and Check-in requests only to people who may open them', () => {
     const patients = readFileSync(
-        new URL('../../resources/js/pages/Patient/Index.vue', import.meta.url),
+        new URL(
+            '../../resources/js/components/patient/PatientsFrame.vue',
+            import.meta.url,
+        ),
         'utf8',
     );
     assert.match(
         patients,
-        /label: 'Online Check-in Requests',[\s\S]*?show: permissions\.includes\('public_intakes\.review\.branch'\)/,
+        /label: 'Check-in requests',[\s\S]*?show: permissions\.value\.includes\('public_intakes\.review\.branch'\)/,
     );
     assert.match(
         patients,
-        /label: 'Registration board',[\s\S]*?show: permissions\.includes\('visits\.view\.branch'\)/,
+        /label: 'Registration board',[\s\S]*?show: permissions\.value\.includes\('visits\.view\.branch'\)/,
     );
-    assert.match(patients, /\]\.filter\(\(tab\) => tab\.show\)/);
+    assert.match(patients, /\]\.filter\(\(pill\) => pill\.show\)/);
 });
