@@ -13,7 +13,6 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { CompactPagination } from '@/components/ui/pagination';
-import { StatusBadge } from '@/components/ui/status';
 import { requestJson } from '@/lib/json-client';
 
 // STK-25: a recall blocks named batches of one SKU at every branch at once. It moves no stock.
@@ -400,13 +399,24 @@ const nowAtLine = computed(() => {
         : 'Now at: none on hand';
 });
 defineExpose({ openStart });
+// Prototype: "33 bottles"; the stored unit is singular.
+const unitWord = (recall: {
+    stockUnit: string;
+    dispensed?: { quantity?: string } | null;
+}): string => {
+    const unit = recall.stockUnit.toLowerCase();
+
+    return Number(recall.dispensed?.quantity ?? 0) === 1 || unit.endsWith('s')
+        ? unit
+        : `${unit}s`;
+};
 </script>
 
 <template>
     <!-- Owner, 21 Dec 2026 (prototype): one card with the recalls as a table: batch, reason, since, where it is now,
              what was already dispensed, status, and Release, Return to supplier, Write off and Affected bills. -->
     <section
-        class="flex flex-col gap-2.5 rounded-2xl bg-card p-4 text-sm shadow-card dark:ring-1 dark:ring-white/5"
+        class="flex flex-col gap-2.5 rounded-[18px] bg-card p-4 text-sm shadow-card dark:ring-1 dark:ring-white/5"
         aria-labelledby="recalls-title"
         data-testid="recalls-card"
     >
@@ -446,14 +456,14 @@ defineExpose({ openStart });
                 aria-label="Recalls"
             >
                 <thead>
-                    <tr class="text-left text-xs text-muted-foreground">
-                        <th class="px-2 py-2 font-medium">Batch</th>
-                        <th class="px-2 py-2 font-medium">Reason</th>
-                        <th class="px-2 py-2 font-medium">Since</th>
-                        <th class="px-2 py-2 font-medium">Current location</th>
-                        <th class="px-2 py-2 font-medium">Already dispensed</th>
-                        <th class="px-2 py-2 font-medium">Status</th>
-                        <th class="px-2 py-2 font-medium">
+                    <tr class="text-left text-muted-foreground">
+                        <th class="p-2 font-medium">Batch</th>
+                        <th class="p-2 font-medium">Reason</th>
+                        <th class="p-2 font-medium">Since</th>
+                        <th class="p-2 font-medium">Current location</th>
+                        <th class="p-2 font-medium">Already dispensed</th>
+                        <th class="p-2 font-medium">Status</th>
+                        <th class="p-2 font-medium">
                             <span class="sr-only">Actions</span>
                         </th>
                     </tr>
@@ -462,10 +472,10 @@ defineExpose({ openStart });
                     <tr
                         v-for="recall in recalls.recalls.rows"
                         :key="recall.publicId"
-                        class="border-t border-border align-top"
+                        class="border-t border-black/[0.07] align-top dark:border-white/10"
                         data-testid="recall-card"
                     >
-                        <td class="px-2 py-2.5">
+                        <td class="px-2 py-[9px]">
                             <span class="block font-semibold">{{
                                 recall.skuCode
                             }}</span>
@@ -478,7 +488,7 @@ defineExpose({ openStart });
                                 }}</span
                             >
                         </td>
-                        <td class="px-2 py-2.5">
+                        <td class="px-2 py-[9px]">
                             <span class="block">{{
                                 reasons[recall.reason] ?? recall.reason
                             }}</span>
@@ -492,16 +502,20 @@ defineExpose({ openStart });
                                 }}</span
                             >
                         </td>
-                        <td class="px-2 py-2.5 whitespace-nowrap">
-                            {{ recall.startedOn.split(',')[0] }}
-                            <span class="block text-xs text-muted-foreground">{{
-                                recall.startedBy
-                            }}</span>
+                        <td
+                            class="px-2 py-[9px] whitespace-nowrap"
+                            :title="`${recall.startedOn} · ${recall.startedBy}`"
+                        >
+                            {{
+                                recall.startedOn
+                                    .split(',')[0]
+                                    .replace(/ \d{4}$/, '')
+                            }}
                         </td>
-                        <td class="px-2 py-2.5">
+                        <td class="px-2 py-[9px] text-xs">
                             {{ whereNow(recall) }}
                         </td>
-                        <td class="px-2 py-2.5">
+                        <td class="px-2 py-[9px] text-xs">
                             {{ recall.dispensed?.bills ?? 0 }}
                             {{
                                 (recall.dispensed?.bills ?? 0) === 1
@@ -509,22 +523,22 @@ defineExpose({ openStart });
                                     : 'bills'
                             }},
                             {{ recall.dispensed?.quantity ?? '0' }}
-                            {{ recall.stockUnit }}
+                            {{ unitWord(recall) }}
                         </td>
-                        <td class="px-2 py-2.5">
-                            <StatusBadge
-                                :status="recall.status"
-                                :label="
+                        <td class="px-2 py-[9px]">
+                            <span
+                                class="rounded-full px-[9px] py-0.5 text-xs font-semibold"
+                                :class="
+                                    recall.status === 'active'
+                                        ? 'bg-[#c7141f]/10 text-[#c7141f] dark:text-red-300'
+                                        : 'bg-black/5 text-muted-foreground dark:bg-white/10'
+                                "
+                                >{{
                                     recall.status === 'active'
                                         ? 'On hold, all branches'
                                         : `Lifted ${recall.liftedOn?.split(',')[0] ?? ''}`
-                                "
-                                :tone="
-                                    recall.status === 'active'
-                                        ? 'danger'
-                                        : 'neutral'
-                                "
-                            />
+                                }}</span
+                            >
                             <span
                                 v-if="
                                     recall.status === 'lifted' &&
@@ -537,9 +551,9 @@ defineExpose({ openStart });
                                 }}</span
                             >
                         </td>
-                        <td class="px-2 py-2.5">
+                        <td class="px-2 py-[9px]">
                             <div
-                                class="flex flex-wrap justify-end gap-1.5"
+                                class="flex justify-end gap-1.5 whitespace-nowrap"
                                 data-testid="recall-next-steps"
                             >
                                 <template
@@ -548,16 +562,15 @@ defineExpose({ openStart });
                                         recall.status === 'active'
                                     "
                                 >
-                                    <span
-                                        v-if="recall.startedByYou"
-                                        class="self-center text-xs text-warning"
-                                        >You started this recall, so another
-                                        person must lift it.</span
-                                    >
                                     <button
-                                        v-else
                                         type="button"
-                                        class="inline-flex min-h-9 items-center rounded-full border border-primary/35 px-3 text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                        :disabled="recall.startedByYou"
+                                        :title="
+                                            recall.startedByYou
+                                                ? 'You started this recall, so another person must lift it.'
+                                                : undefined
+                                        "
+                                        class="inline-flex min-h-9 items-center rounded-full border border-primary/35 bg-card px-3 py-[5px] text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default disabled:opacity-50 lg:min-h-0"
                                         :aria-label="`Lift the recall of ${recall.medicine}`"
                                         @click="openLift(recall)"
                                     >
@@ -568,13 +581,13 @@ defineExpose({ openStart });
                                     <Link
                                         v-if="recalls.can.returnToSupplier"
                                         href="/inventory/supplier-returns"
-                                        class="inline-flex min-h-9 items-center rounded-full border border-primary/35 px-3 text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                        class="inline-flex min-h-9 items-center rounded-full border border-primary/35 bg-card px-3 py-[5px] text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default disabled:opacity-50 lg:min-h-0"
                                         >Return to supplier</Link
                                     >
                                     <Link
                                         v-if="recalls.can.writeOff"
                                         href="/inventory/writeoffs"
-                                        class="inline-flex min-h-9 items-center rounded-full border border-primary/35 px-3 text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                        class="inline-flex min-h-9 items-center rounded-full border border-primary/35 bg-card px-3 py-[5px] text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default disabled:opacity-50 lg:min-h-0"
                                         >Write off stock</Link
                                     >
                                 </template>
@@ -590,7 +603,7 @@ defineExpose({ openStart });
                                 >
                                 <Link
                                     :href="affectedHref(recall)"
-                                    class="inline-flex min-h-9 items-center rounded-full border border-primary/35 px-3 text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                    class="inline-flex min-h-9 items-center rounded-full border border-primary/35 bg-card px-3 py-[5px] text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default disabled:opacity-50 lg:min-h-0"
                                     >Affected bills</Link
                                 >
                             </div>
