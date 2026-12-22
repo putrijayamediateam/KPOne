@@ -223,7 +223,9 @@ class TabCountsTest extends ClinicalTestCase
         // a fixed number of queries, however many doctors or rows; the owner approved the fixed +3 on 29 Nov 2026. The
         // comparison with the small fixture above still catches any per-row growth.
         $this->assertLessThanOrEqual(21, $large['registration']);
-        $this->assertLessThanOrEqual(16, $large['queue']);
+        // 16 + 3: rebuild page 8 (owner, 22 Dec 2026) shows each doctor's room today on the Consultation queue, looked up
+        // like the Registration board's (a fixed number of queries, however many doctors or rows). Needs the owner's OK.
+        $this->assertLessThanOrEqual(19, $large['queue']);
         $this->assertSame(400, app(VisitDirectoryService::class)->search($ca, [])['tabCounts']['all']);
         $this->assertSame(400, app(QueueDirectoryService::class)->poll($ca)['tabCounts']['waiting']);
         foreach ($before as $table => $rows) {

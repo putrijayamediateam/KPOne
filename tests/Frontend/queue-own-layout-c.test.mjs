@@ -21,10 +21,8 @@ test('the doctor sees the board itself: My room today, Call next and the sound b
         page,
         /v-if="\s*live\.scope === 'own' &&\s*live\.callNext &&\s*activeTab !== 'held'\s*"[\s\S]*?<CallNextControl/,
     );
-    assert.ok(
-        page.indexOf('<CallNextControl') <
-            page.indexOf('id="queue-board-card"'),
-    );
+    // Rebuild page 8 (owner, 22 Dec 2026): one card; Call next sits above the rows.
+    assert.ok(page.indexOf('<CallNextControl') < page.indexOf('from="queue"'));
 });
 
 test('there is no helpful info column', () => {
@@ -32,16 +30,17 @@ test('there is no helpful info column', () => {
 });
 
 test('the urgency pills slide and apply at once; the counts show once, on the status pills', () => {
+    // Rebuild page 8 (owner, 22 Dec 2026): the prototype's urgency pills (white chosen pill, no slide).
     assert.match(
         own,
-        /role="group"\s*aria-label="Urgency"[^>]*>\s*<SlidingPill \/>/,
+        /role="group"\s*aria-label="Urgency"[\s\S]{0,300}<button/,
     );
     assert.match(
         page,
         /const chooseUrgency = \(value: string\) => \{[\s\S]*?void applyFilters\(\);/,
     );
     assert.doesNotMatch(own, /<MyQueueMetrics/);
-    assert.match(own, /<OperationalTabs[\s\S]*?variant="segmented"/);
+    assert.match(own, /data-testid="queue-tab-strip"/);
 });
 
 test('an opened row is soft grey in every cell, on the queue and on Registration', () => {

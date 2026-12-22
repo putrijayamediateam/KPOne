@@ -759,7 +759,7 @@ class VisitDirectoryService
             'patientNumber' => $visit->patient->patient_number,
             'patientName' => $visit->patient->full_name,
             // Prototype row line "KP-000877 · 45 M · Cough and flu": age in years and the sex initial.
-            'patientAgeSex' => $this->ageSex($visit->patient->date_of_birth, $visit->patient->sex, $branch->timezone),
+            'patientAgeSex' => self::ageSex($visit->patient->date_of_birth, $visit->patient->sex, $branch->timezone),
             'visitType' => $visit->visit_type,
             'registeredAt' => $visit->registered_at->setTimezone($branch->timezone)->format('H:i'),
             'registeredAtDate' => $visit->registered_at->setTimezone($branch->timezone)->format('Y-m-d'),
@@ -814,7 +814,7 @@ class VisitDirectoryService
         ];
     }
 
-    private function ageSex(mixed $dateOfBirth, ?string $sex, string $timezone): ?string
+    public static function ageSex(mixed $dateOfBirth, ?string $sex, string $timezone): ?string
     {
         $initial = match ($sex) {
             'male' => 'M',

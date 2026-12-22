@@ -112,11 +112,9 @@ test('the own-scope page keeps the filters, the sound switch, Call next, paging 
     );
 
     for (const text of [
-        'variant="segmented"',
-        'Urgent first, then by arrival',
-        'Live · every 3 seconds',
+        // Rebuild page 8 (owner, 22 Dec 2026): the prototype's status pills; no "Live" line and no Reset button.
+        'role="tablist"',
         '@click="chooseUrgency(option.value)"',
-        '>Reset</Button',
         'Notification sound:',
         'My room today',
         '<CallNextControl',

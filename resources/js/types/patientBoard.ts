@@ -23,6 +23,8 @@ export type PatientBoardRow = {
     canWhatsapp: boolean;
     /** The doctor's room today for a waiting consultation, shown as "Call in to Room N"; null or absent when none. */
     callRoom?: string | null;
+    /** Rebuild page 8: the Consultation queue's "Doctor and room" column. */
+    doctorRoom?: string | null;
     /** The expanded row's read-only facts: the phone is masked by the server; the member reference is the Panel's own text. */
     details?: {
         phone: string | null;

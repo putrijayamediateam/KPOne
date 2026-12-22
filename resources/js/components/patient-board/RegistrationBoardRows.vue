@@ -190,10 +190,18 @@ const coverageChip = (row: PatientBoardRow) =>
         ? 'bg-[#ececf0] text-[#3a3a3c] dark:bg-white/10 dark:text-zinc-300'
         : 'bg-[#fff4dc] text-[#7a4f00] dark:bg-amber-500/15 dark:text-amber-300';
 // "N min here" (prototype); past an hour it reads "1 hr 5 min" so it fits the column.
+// Rebuild page 8: the Consultation queue's Duration column reads "33 min" (no "here"), never red.
 const minutesHere = (minutes: number) =>
     minutes >= 60
         ? `${Math.floor(minutes / 60)} hr ${minutes % 60} min`
-        : `${minutes} min here`;
+        : props.from === 'queue'
+          ? `${minutes} min`
+          : `${minutes} min here`;
+const onQueue = () => props.from === 'queue';
+const doctorCell = (row: PatientBoardRow) =>
+    [doctorDisplayName(row.doctorName), onQueue() ? row.doctorRoom : null]
+        .filter(Boolean)
+        .join(' · ');
 const ended = (row: PatientBoardRow) =>
     row.statusTone === 'cancelled' || row.statusTone === 'removed';
 const stepTime = (row: PatientBoardRow) => {
@@ -213,6 +221,7 @@ const stepTime = (row: PatientBoardRow) => {
 };
 // Prototype: red past 20 minutes at an open step.
 const late = (row: PatientBoardRow) =>
+    !onQueue() &&
     !row.completedAt &&
     !ended(row) &&
     (row.stepMinutes ?? row.waitingMinutes ?? 0) > 20;
@@ -245,10 +254,16 @@ const subLine = (row: PatientBoardRow) =>
             >
                 <span role="columnheader">No.</span>
                 <span role="columnheader">Patient</span>
-                <span role="columnheader">Coverage</span>
-                <span role="columnheader">Doctor</span>
+                <span role="columnheader">{{
+                    onQueue() ? 'Payment' : 'Coverage'
+                }}</span>
+                <span role="columnheader">{{
+                    onQueue() ? 'Doctor and room' : 'Doctor'
+                }}</span>
                 <span role="columnheader">Status</span>
-                <span role="columnheader">Time at this step</span>
+                <span role="columnheader">{{
+                    onQueue() ? 'Duration' : 'Time at this step'
+                }}</span>
             </div>
             <div
                 v-for="row in rows"
@@ -292,7 +307,7 @@ const subLine = (row: PatientBoardRow) =>
                     role="cell"
                     data-label="Doctor"
                     class="line-clamp-2 min-w-0 text-[13px]"
-                    >{{ doctorDisplayName(row.doctorName) }}</span
+                    >{{ doctorCell(row) }}</span
                 >
                 <span
                     role="cell"

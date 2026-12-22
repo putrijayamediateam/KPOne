@@ -10,12 +10,14 @@ use App\Domain\Clinical\Triage\TriagePermissions;
 use App\Domain\Clinical\Triage\TriageZoneProjection;
 use App\Domain\Organisation\Models\Branch;
 use App\Domain\Patient\Services\VisitWhatsAppEligibility;
+use App\Domain\Queue\Display\DoctorRoomService;
 use App\Domain\Queue\Models\QueueEntry;
 use App\Domain\Queue\QueueNumberFormat;
 use App\Domain\Queue\QueueWaitingOrder;
 use App\Domain\Queue\Readiness\CallHoldProjection;
 use App\Domain\Queue\Treatment\TreatmentStepProjection;
 use App\Domain\Visit\Policies\VisitPolicy;
+use App\Domain\Visit\Services\VisitDirectoryService;
 use App\Domain\Visit\Services\VisitDoctorEligibilityService;
 use App\Domain\Visit\Services\VisitReasonService;
 use App\Models\User;
@@ -152,7 +154,7 @@ class QueueDirectoryService
                     'visit_type',
                 ])
                 ->with([
-                    'patient:id,organisation_id,patient_number,full_name,mobile_phone',
+                    'patient:id,organisation_id,patient_number,full_name,mobile_phone,date_of_birth,sex',
                     'assignedDoctor:id,name',
                     'reasonAssignments.reason:id,public_id,name',
                     'clinicalEncounter.holds',
@@ -180,7 +182,16 @@ class QueueDirectoryService
         // TRI-1c: the zone chip, only for CA, CA Supervisor and the patient's own doctor (one query).
         $triageZones = app(TriageZoneProjection::class)->forVisits($actor, $entries
             ->map(fn (QueueEntry $entry): array => TriageZoneProjection::subject($entry->visit, $entry))->all());
+        // Rebuild page 8 (owner, 22 Dec 2026, prototype "Doctor and room"): each open row's doctor's room today, the room
+        // Call In itself resolves, looked up once per distinct doctor on this page.
+        $rooms = app(DoctorRoomService::class);
+        $doctorIds = $entries->filter(fn (QueueEntry $entry): bool => $entry->status !== QueueEntry::STATUS_REMOVED)
+            ->map(fn (QueueEntry $entry): ?int => $entry->visit->assigned_doctor_user_id === null ? null : (int) $entry->visit->assigned_doctor_user_id)
+            ->filter()->unique()->values()->all();
+        $roomNames = $doctorIds === [] ? [] : array_map(fn ($room): ?string => $room?->name, $rooms->roomsFor($doctorIds, $branch, $rooms->operationalDate($branch)));
         foreach ($entries as $entry) {
+            $entry->setRelation('doctorRoom', $entry->status === QueueEntry::STATUS_REMOVED ? null
+                : ($roomNames[(int) $entry->visit->assigned_doctor_user_id] ?? null));
             $entry->setRelation('callReadiness', $readiness[$entry->id] ?? null);
             $entry->setRelation('treatmentProgress', $treatment[$entry->id] ?? null);
             $entry->setRelation('triageZone', $triageZones[$entry->visit_id] ?? null);
@@ -386,6 +397,8 @@ class QueueDirectoryService
             'operationalDate' => $entry->operational_date->toDateString(),
             'patientNumber' => $visit->patient->patient_number,
             'patientName' => $visit->patient->full_name,
+            'patientAgeSex' => VisitDirectoryService::ageSex($visit->patient->date_of_birth, $visit->patient->sex, $branch->timezone),
+            'doctorRoom' => $entry->relationLoaded('doctorRoom') ? $entry->getRelation('doctorRoom') : null,
             'visitNumber' => $visit->visit_number,
             'visitReasonExcerpt' => ($summary = $this->visitReasons->summary($visit)) ? Str::limit($summary, 80) : null,
             'doctorName' => $visit->assignedDoctor?->name,
