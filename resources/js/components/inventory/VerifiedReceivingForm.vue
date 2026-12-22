@@ -14,8 +14,10 @@ const props = defineProps<{
     row: InventoryDocument;
     branchId: number;
     nonce: string;
+    // Page 5 (owner, 22 Dec 2026): opened from the Delivery problems card, the problem section starts open.
+    problemStart?: boolean;
 }>();
-const problemOpen = ref(false);
+const problemOpen = ref(props.problemStart === true);
 // One look for every box here, the same as the house Input and the quick receipt beside it.
 const field =
     'h-9 w-full min-w-0 rounded-full border border-input bg-field-fill px-3 text-sm text-foreground max-lg:h-11 dark:bg-field-fill/30';
@@ -175,6 +177,14 @@ watch(
     () => {
         form.reset();
         form.clearErrors();
+    },
+);
+watch(
+    () => props.problemStart,
+    (start) => {
+        if (start) {
+            problemOpen.value = true;
+        }
     },
 );
 </script>

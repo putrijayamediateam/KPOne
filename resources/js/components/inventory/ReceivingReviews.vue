@@ -236,21 +236,31 @@ watch(
             {{ error }}
         </p>
         <section
-            class="flex min-w-0 flex-col gap-2.5 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+            class="flex min-w-0 flex-col gap-2.5 rounded-[18px] bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
             aria-labelledby="delivery-problems-title"
             data-testid="po-delivery-problems"
         >
-            <div>
-                <h2 id="delivery-problems-title" class="text-base font-bold">
-                    Delivery problems
-                </h2>
-                <p class="text-xs text-muted-foreground">
-                    When receiving, "Problem with this delivery?" records
-                    damaged, short or wrong stock. Items not on the PO go to
-                    Receiving reviews. Another person (Director, CA Supervisor
-                    or Finance) approves the exception before the receipt posts.
-                    One line can have several lots (batch + expiry), up to 20.
-                </p>
+            <div class="flex flex-wrap items-start justify-between gap-2.5">
+                <div class="min-w-0 flex-1">
+                    <h2
+                        id="delivery-problems-title"
+                        class="text-base font-bold"
+                    >
+                        Delivery problems
+                    </h2>
+                    <p
+                        class="text-xs text-[#6e6e73] dark:text-muted-foreground"
+                    >
+                        When receiving, "Problem with this delivery?" records
+                        damaged, short or wrong stock. Items not on the PO go to
+                        Receiving reviews. Another person (Director, CA
+                        Supervisor or Finance) approves the exception before the
+                        receipt posts. One line can have several lots (batch +
+                        expiry), up to 20.
+                    </p>
+                </div>
+                <!-- Page 5 (owner, 22 Dec 2026): "Problem with this delivery?" on the card too. -->
+                <slot name="problem-action" />
             </div>
             <p
                 v-if="!problemRows.length"

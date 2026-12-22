@@ -80,6 +80,8 @@ const props = defineProps<{
     storeDay?: StoreRequestDay | null;
     // STK-47: the Central store link, for warehouse holders only (the server checks too).
     canViewCentralStore?: boolean;
+    // Page 5 (owner, 22 Dec 2026): the Delivery problems card asks to open this PO at its problem section.
+    problemRequest?: { publicId: string; at: number } | null;
     // Owner, 8 Dec 2026 (page 44): the Stock page shows these blocks under its section pills. Without it, all show.
     section?: 'receive' | 'transfers';
     // Menus 2 and 3 (15 Dec 2026): on Transfer stock or Purchase orders every action returns there (the server reads `from`).
@@ -637,6 +639,18 @@ const openReceive = (publicId: string) => {
     openPurchaseOrderRow(publicId);
     scrollToId(`quick-receipt-${publicId}`);
 };
+// Page 5 (owner, 22 Dec 2026): the Delivery problems card opens a PO's receive form at its problem section.
+const problemPurchaseOrderId = ref<string | null>(null);
+watch(
+    () => props.problemRequest,
+    (request) => {
+        if (request) {
+            problemPurchaseOrderId.value = request.publicId;
+            openPurchaseOrderRow(request.publicId);
+            scrollToId(`split-lots-${request.publicId}`);
+        }
+    },
+);
 const poItems = (row: DocumentRow) =>
     row.lines
         .slice(0, 2)
@@ -2387,6 +2401,7 @@ const saveReorder = () =>
                         :row="row"
                         :branch-id="operations.expectedBranchId"
                         :nonce="receiptMemoryContext.sessionNonce"
+                        :problem-start="problemPurchaseOrderId === row.publicId"
                     />
                 </article>
                 <aside
