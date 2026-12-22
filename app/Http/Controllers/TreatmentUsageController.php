@@ -27,7 +27,7 @@ final class TreatmentUsageController extends Controller
         if ($request->input('from') === 'adjustment') {
             Inertia::flash('toast', ['type' => 'success', 'message' => 'Stock out saved.']);
 
-            return back();
+            return redirect()->to(url()->previous());
         }
 
         return to_route('inventory.treatment-usage');

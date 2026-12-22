@@ -34,7 +34,7 @@ class InventoryMovementController extends Controller
         }
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Stock transferred.']);
         if ($request->input('from') === 'adjustment') {
-            return back();
+            return redirect()->to(url()->previous());
         }
 
         return to_route('inventory.index');

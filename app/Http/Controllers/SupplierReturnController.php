@@ -27,7 +27,7 @@ final class SupplierReturnController extends Controller
         if ($request->input('from') === 'adjustment') {
             Inertia::flash('toast', ['type' => 'success', 'message' => 'Return request made. Another person approves it; stock leaves when it is sent.']);
 
-            return back();
+            return redirect()->to(url()->previous());
         }
 
         return to_route('inventory.supplier-returns');
