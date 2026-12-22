@@ -515,18 +515,22 @@ onBeforeUnmount(() => compareRequest?.abort());
             @update:open="(open) => !open && closeCompare()"
         >
             <DialogContent
-                class="max-h-[calc(100vh-48px)] overflow-y-auto rounded-[20px] sm:max-w-[640px]"
+                class="max-h-[calc(100vh-48px)] gap-3 overflow-y-auto rounded-[20px] sm:max-w-[640px]"
                 data-testid="open-merge-request"
             >
                 <template v-if="request">
-                    <DialogTitle class="text-[19px] font-bold"
-                        >Compare records</DialogTitle
-                    >
-                    <DialogDescription
-                        class="text-[13px] text-[#6e6e73] dark:text-zinc-400"
-                        >Asked by {{ request.proposedBy }} ·
-                        {{ shortDate(request.proposedAt) }}</DialogDescription
-                    >
+                    <div>
+                        <DialogTitle class="text-[19px] font-bold"
+                            >Compare records</DialogTitle
+                        >
+                        <DialogDescription
+                            class="mt-0.5 text-[13px] text-[#6e6e73] dark:text-zinc-400"
+                            >Asked by {{ request.proposedBy }} ·
+                            {{
+                                shortDate(request.proposedAt)
+                            }}</DialogDescription
+                        >
+                    </div>
                     <dl class="grid grid-cols-2 gap-2 text-[13px]">
                         <div
                             class="rounded-[12px] bg-[#f5f5f7] px-3 py-2 dark:bg-muted"
@@ -733,14 +737,17 @@ onBeforeUnmount(() => compareRequest?.abort());
         <!-- Ask for a merge: name the record to keep; its Record history sends the request. -->
         <Dialog :open="askOpen" @update:open="(open) => (askOpen = open)">
             <DialogContent class="rounded-[20px] sm:max-w-[440px]">
-                <DialogTitle class="text-[19px] font-bold"
-                    >Ask for a merge</DialogTitle
-                >
-                <DialogDescription
-                    class="text-[13px] text-[#6e6e73] dark:text-zinc-400"
-                    >Another person approves. Type the record to keep; its
-                    Record history opens with the merge form.</DialogDescription
-                >
+                <div>
+                    <DialogTitle class="text-[19px] font-bold"
+                        >Ask for a merge</DialogTitle
+                    >
+                    <DialogDescription
+                        class="mt-0.5 text-[13px] text-[#6e6e73] dark:text-zinc-400"
+                        >Another person approves. Type the record to keep; its
+                        Record history opens with the merge
+                        form.</DialogDescription
+                    >
+                </div>
                 <form class="flex flex-col gap-3" @submit.prevent="submitAsk">
                     <label
                         class="flex flex-col gap-1 text-[13px] font-semibold"
