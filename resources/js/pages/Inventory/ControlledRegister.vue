@@ -1,8 +1,18 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
+import InputError from '@/components/InputError.vue';
 import { ActionLink } from '@/components/ui/action-link';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatusBadge } from '@/components/ui/status';
 
@@ -24,6 +34,8 @@ type Row = {
     inSince: string | null;
     outSince: string | null;
     lastCheckedBy: string | null;
+    seenMovementId: number;
+    seenCheckSequence: number;
 };
 
 const props = defineProps<{
@@ -85,6 +97,59 @@ const statusTone = (row: Row) =>
         : row.status === 'no_longer_controlled'
           ? ('neutral' as const)
           : ('warning' as const);
+
+// Owner, 22 Dec 2026 ("fix bagi sama mcm prototype"): Check opens the prototype's pop-up on the list. The count is
+// blind (the balance is not shown); the server records it, matching or not, and a difference gets its reason on the
+// register page, as before. Someone who may not check this register now is told why, with the register's link.
+const checking = ref<Row | null>(null);
+const counted = ref('');
+const checkKey = ref('');
+const checkErrors = ref<Record<string, string>>({});
+const checkBusy = ref(false);
+const openCheck = (row: Row) => {
+    checking.value = row;
+    counted.value = '';
+    checkKey.value = crypto.randomUUID();
+    checkErrors.value = {};
+};
+const saveCheck = () => {
+    const row = checking.value;
+
+    if (!row) {
+        return;
+    }
+
+    checkErrors.value = {};
+
+    if (counted.value.trim() === '') {
+        checkErrors.value = {
+            counted: 'Enter the quantity counted on the shelf.',
+        };
+
+        return;
+    }
+
+    router.post(
+        `/inventory/controlled-register/${row.skuPublicId}/checks`,
+        {
+            expected_branch_id: props.register.expectedBranchId,
+            from: 'list',
+            idempotency_key: checkKey.value,
+            seen_movement_id: row.seenMovementId,
+            seen_check_sequence: row.seenCheckSequence,
+            counted: counted.value.trim(),
+        },
+        {
+            preserveScroll: true,
+            onStart: () => (checkBusy.value = true),
+            onFinish: () => (checkBusy.value = false),
+            onSuccess: () => (checking.value = null),
+            onError: (bag) =>
+                (checkErrors.value = bag as Record<string, string>),
+        },
+    );
+};
+const checkError = computed(() => Object.values(checkErrors.value)[0] ?? '');
 </script>
 
 <template>
@@ -323,14 +388,15 @@ const statusTone = (row: Row) =>
                             <td
                                 class="px-2 py-2.5 text-right whitespace-nowrap"
                             >
-                                <ActionLink
-                                    :href="`/inventory/controlled-register/${row.skuPublicId}`"
+                                <Button
+                                    type="button"
                                     variant="outline"
                                     size="sm"
                                     class="rounded-full border-primary/40 text-primary"
                                     :aria-label="`Check ${row.medicine}`"
-                                    @click.stop
-                                    >Check</ActionLink
+                                    data-testid="cd-row-check"
+                                    @click.stop="openCheck(row)"
+                                    >Check</Button
                                 >
                             </td>
                         </tr>
@@ -338,5 +404,84 @@ const statusTone = (row: Row) =>
                 </table>
             </div>
         </section>
+
+        <Dialog
+            :open="checking !== null"
+            @update:open="(open) => !open && (checking = null)"
+        >
+            <DialogContent
+                class="gap-3 rounded-[22px] p-5 sm:max-w-[420px]"
+                data-testid="cd-check-dialog"
+            >
+                <DialogHeader>
+                    <DialogTitle class="text-[19px] font-bold"
+                        >Check {{ checking?.skuCode }}</DialogTitle
+                    >
+                    <DialogDescription class="text-xs"
+                        >{{ checking?.medicine }} ·
+                        {{ register.branchName }}</DialogDescription
+                    >
+                </DialogHeader>
+                <template v-if="checking && !checking.blind">
+                    <p
+                        role="alert"
+                        class="rounded-[14px] bg-warning-wash px-3 py-2.5 text-[13px] text-warning-strong"
+                    >
+                        You cannot check this register now: another person
+                        checks after you counted or moved this medicine, and
+                        only staff who may check registers can.
+                    </p>
+                    <ActionLink
+                        :href="`/inventory/controlled-register/${checking.skuPublicId}`"
+                        variant="outline"
+                        class="rounded-full"
+                        >Open register</ActionLink
+                    >
+                </template>
+                <form
+                    v-else-if="checking"
+                    class="grid gap-3"
+                    @submit.prevent="saveCheck"
+                >
+                    <div
+                        class="grid gap-2 rounded-[18px] bg-muted/60 px-3.5 py-3"
+                    >
+                        <label
+                            for="cd-count"
+                            class="text-[13px] text-muted-foreground"
+                            >Count the shelf, then type how many
+                            {{ checking.stockUnit }}s you see</label
+                        >
+                        <Input
+                            id="cd-count"
+                            v-model="counted"
+                            inputmode="decimal"
+                            maxlength="20"
+                            placeholder="0"
+                        />
+                        <InputError :message="checkError" />
+                    </div>
+                    <p class="text-xs text-muted-foreground">
+                        The check does not change stock. A difference is fixed
+                        through Stock take.
+                    </p>
+                    <div class="flex gap-2.5">
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            class="min-h-11 flex-1 rounded-full font-semibold lg:min-h-10"
+                            @click="checking = null"
+                            >Close</Button
+                        >
+                        <Button
+                            type="submit"
+                            class="min-h-11 flex-[2] rounded-full font-semibold lg:min-h-10"
+                            :disabled="checkBusy"
+                            >Save check</Button
+                        >
+                    </div>
+                </form>
+            </DialogContent>
+        </Dialog>
     </main>
 </template>

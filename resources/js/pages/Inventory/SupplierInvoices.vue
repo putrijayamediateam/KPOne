@@ -1155,7 +1155,7 @@ const decisionError = computed(() =>
 
             <!-- UI parity: the bill (or Record an invoice) opens in a centred pop-up; its content keeps its indentation. -->
             <!-- prettier-ignore -->
-            <div v-show="billOpen || recordOpen" class="fixed inset-0 z-50 overflow-y-auto bg-black/40 p-4 sm:p-8" role="dialog" aria-modal="true" aria-label="Supplier bill" data-testid="bill-popup" @keydown.esc="closePopup" @click.self="closePopup"><div class="mx-auto flex max-w-4xl flex-col gap-2"><div v-if="!recordOpen" class="flex justify-end"><Button type="button" variant="outline" size="sm" class="min-h-11 rounded-full bg-card lg:min-h-8" @click="closePopup">Close</Button></div>
+            <div v-show="billOpen || recordOpen" class="fixed inset-0 z-50 overflow-y-auto bg-black/40 p-4 sm:p-8" role="dialog" aria-modal="true" aria-label="Supplier bill" data-testid="bill-popup" @keydown.esc="closePopup" @click.self="closePopup"><div class="mx-auto flex min-h-full max-w-4xl flex-col justify-center gap-2"><div v-if="!recordOpen" class="flex justify-end"><Button type="button" variant="outline" size="sm" class="min-h-11 rounded-full bg-card lg:min-h-8" @click="closePopup">Close</Button></div>
             <section
                 class="flex min-w-0 flex-col gap-2 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                 :aria-label="recordOpen ? 'Record an invoice' : 'Invoice'"

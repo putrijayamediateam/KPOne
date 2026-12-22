@@ -9,12 +9,12 @@ import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
 import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
@@ -636,21 +636,24 @@ const saveDay = () =>
             </p>
         </section>
 
-        <Sheet v-model:open="sheetOpen">
-            <SheetContent
-                class="w-full gap-0 overflow-y-auto sm:max-w-md"
+        <!-- Owner, 22 Dec 2026 ("fix bagi sama mcm prototype"): a centred pop-up, not a side panel. -->
+        <Dialog v-model:open="sheetOpen">
+            <DialogContent
+                class="max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto rounded-[22px] p-0 sm:max-w-md"
                 data-testid="central-store-day-sheet"
             >
-                <SheetHeader class="px-4 pt-5 pr-12 pb-3">
-                    <SheetTitle>Store request day</SheetTitle>
-                    <SheetDescription
-                        >This only reminds and warns. It never blocks a
-                        request.</SheetDescription
+                <DialogHeader class="px-5 pt-4 pb-3">
+                    <DialogTitle class="text-[19px] font-bold"
+                        >Store request day</DialogTitle
                     >
-                </SheetHeader>
+                    <DialogDescription
+                        >This only reminds and warns. It never blocks a
+                        request.</DialogDescription
+                    >
+                </DialogHeader>
                 <form
                     id="central-store-day-form"
-                    class="flex flex-1 flex-col gap-3 px-4 pb-4"
+                    class="flex flex-1 flex-col gap-3 px-5 pb-4"
                     @submit.prevent="saveDay"
                 >
                     <!-- What the chosen day means; follows the pills, saved only on Save. -->
@@ -710,7 +713,7 @@ const saveDay = () =>
                     <InputError :message="generalError" />
                 </form>
                 <div
-                    class="sticky bottom-0 z-10 mt-auto flex gap-2 border-t bg-background px-4 py-3"
+                    class="sticky bottom-0 z-10 mt-auto flex gap-2 border-t bg-background px-5 py-3"
                     data-testid="central-store-day-foot"
                 >
                     <Button
@@ -728,7 +731,7 @@ const saveDay = () =>
                         >Save</Button
                     >
                 </div>
-            </SheetContent>
-        </Sheet>
+            </DialogContent>
+        </Dialog>
     </main>
 </template>
