@@ -44,8 +44,12 @@ class SuggestedOrderRestockCardTest extends VisitTestCase
         config(['agents.prepare_enabled' => true]);
         $this->get(route('inventory.reorder-suggestions'))->assertInertia(fn (Assert $page) => $page->where('suggestions.agentRestock.0.cannotReason', null));
 
-        // A role without the inbox permission never receives the card.
+        // The Store Admin sees the card (owner, 22 Dec 2026) but cannot make a store request, so the button says why.
         $this->selectBranch($this->actor('store_admin'));
+        $this->get(route('inventory.reorder-suggestions'))->assertInertia(fn (Assert $page) => $page->whereNot('suggestions.agentRestock.0.cannotReason', null));
+
+        // A role without the inbox permission never receives the card.
+        $this->selectBranch($this->actor('ca'));
         $this->get(route('inventory.reorder-suggestions'))->assertInertia(fn (Assert $page) => $page->where('suggestions.agentRestock', null));
     }
 

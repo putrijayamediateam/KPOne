@@ -56,7 +56,8 @@ final class AgentPermissions
             self::VIEW => ['director', 'administrator', 'technical_admin'],
             self::MANAGE => ['director'],
             self::ASSISTANT => ['director'],
-            self::PROPOSALS_VIEW => ['director', 'ca_supervisor', 'finance_officer'],
+            // Store Admin (owner, 22 Dec 2026, "dua2 saya okay dan approve"): sees the agent's restock card on Suggested order, as in the prototype.
+            self::PROPOSALS_VIEW => ['director', 'ca_supervisor', 'finance_officer', 'store_admin'],
             self::DAILY_SUMMARY_VIEW => ['director', 'ca_supervisor', 'finance_officer', 'administrator'],
             self::CONNECTOR_USE => ['director'],
             self::CHAT_USE => ['director'],
