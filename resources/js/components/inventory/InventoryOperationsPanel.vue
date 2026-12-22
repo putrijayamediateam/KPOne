@@ -2435,9 +2435,18 @@ const saveReorder = () =>
                                 <X class="size-4" aria-hidden="true" />
                             </button>
                         </div>
-                        <div class="flex flex-wrap items-end gap-2.5">
+                        <div class="flex flex-wrap items-start gap-2.5">
+                            <ReceiptPhotoPicker
+                                button
+                                class="lg:pt-5"
+                                :model-value="receiptPhotos[row.publicId] ?? []"
+                                :label="`${row.number} quick receipt delivery order photos`"
+                                @update:model-value="
+                                    receiptPhotos[row.publicId] = $event
+                                "
+                            />
                             <label
-                                class="flex max-w-[280px] min-w-0 flex-1 basis-[220px] flex-col gap-1"
+                                class="flex min-w-0 flex-1 basis-[220px] flex-col gap-1"
                                 ><span class="text-xs text-[#6e6e73] dark:text-muted-foreground"
                                     >Delivery order (DO) or supplier invoice
                                     number</span
@@ -2449,14 +2458,6 @@ const saveReorder = () =>
                                     :class="receiveBox"
                                     :aria-label="`${row.number} delivery reference`"
                             /></label>
-                            <ReceiptPhotoPicker
-                                class="min-w-0 flex-1 basis-[260px]"
-                                :model-value="receiptPhotos[row.publicId] ?? []"
-                                :label="`${row.number} quick receipt delivery order photos`"
-                                @update:model-value="
-                                    receiptPhotos[row.publicId] = $event
-                                "
-                            />
                         </div>
                         <div class="flex justify-end">
                             <button
