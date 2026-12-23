@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { Info, Search, TriangleAlert } from '@lucide/vue';
+import { ChevronRight, Info, Search, TriangleAlert } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Button } from '@/components/ui/button';
@@ -8,13 +8,13 @@ import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogFooter,
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
 import { OperationalSelect } from '@/components/ui/select';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { StatusBadge } from '@/components/ui/status';
 
 import { openRow } from '@/composables/useRowLink';
@@ -568,40 +568,30 @@ watch(
                                 >
                             </td>
                             <td
-                                class="min-w-[180px] px-1.5 py-[9px] text-right [&>button]:my-0.5"
+                                class="px-1.5 py-[9px] text-right whitespace-nowrap"
                             >
-                                <template v-if="waitingCost(row)?.canCheck"
-                                    ><button
-                                        type="button"
-                                        class="mr-1.5 inline-flex min-h-11 items-center rounded-full bg-[#006ae0] px-3 py-[5px] text-xs font-semibold text-white hover:bg-[#006ae0]/90 lg:min-h-0"
-                                        data-testid="hand-cost-row-match"
-                                        @click.stop="
-                                            check(
-                                                row,
-                                                waitingCost(row)!,
-                                                'accepted',
-                                            )
-                                        "
-                                    >
-                                        Matches invoice</button
-                                    ><button
-                                        type="button"
-                                        class="mr-1.5 inline-flex min-h-11 items-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold text-[#006ae0] hover:bg-primary/10 lg:min-h-0"
-                                        @click.stop="
-                                            check(
-                                                row,
-                                                waitingCost(row)!,
-                                                'rejected',
-                                            )
-                                        "
-                                    >
-                                        Send back
-                                    </button></template
-                                >
+                                <!-- Owner, 23 Dec 2026: one button per row; the row itself opens the entry. -->
                                 <button
-                                    v-if="row.canEnter && !waitingCost(row)"
+                                    v-if="waitingCost(row)?.canCheck"
                                     type="button"
-                                    class="mr-1.5 inline-flex min-h-11 items-center rounded-full bg-[#006ae0] px-3 py-[5px] text-xs font-semibold text-white hover:bg-[#006ae0]/90 lg:min-h-0"
+                                    class="inline-flex min-h-11 items-center rounded-full bg-[#006ae0] px-3 py-[5px] text-xs font-semibold text-white hover:bg-[#006ae0]/90 lg:min-h-0"
+                                    data-testid="hand-cost-row-match"
+                                    @click.stop="
+                                        check(
+                                            row,
+                                            waitingCost(row)!,
+                                            'accepted',
+                                        )
+                                    "
+                                >
+                                    Check
+                                </button>
+                                <button
+                                    v-else-if="
+                                        row.canEnter && !waitingCost(row)
+                                    "
+                                    type="button"
+                                    class="inline-flex min-h-11 items-center rounded-full bg-[#006ae0] px-3 py-[5px] text-xs font-semibold text-white hover:bg-[#006ae0]/90 lg:min-h-0"
                                     data-testid="hand-cost-row-enter"
                                     @click.stop="start(row)"
                                 >
@@ -611,13 +601,10 @@ watch(
                                             : 'Enter cost'
                                     }}
                                 </button>
-                                <button
-                                    type="button"
-                                    class="inline-flex min-h-11 items-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold text-[#006ae0] hover:bg-primary/10 lg:min-h-0"
-                                    @click.stop="choose(row)"
-                                >
-                                    Open
-                                </button>
+                                <ChevronRight
+                                    class="ml-1 inline size-4 align-middle text-[#6e6e73]"
+                                    aria-hidden="true"
+                                />
                             </td>
                         </tr>
                     </tbody>
@@ -1074,7 +1061,8 @@ watch(
         "
     >
         <DialogContent
-            class="max-h-[90dvh] overflow-y-auto [&>button]:size-11"
+            class="max-h-[90dvh] gap-3 overflow-y-auto rounded-[18px] p-5 sm:max-w-[420px] [&>button]:size-11"
+            data-testid="hand-cost-check"
             @escape-key-down="
                 (event) => {
                     if (decision.processing) event.preventDefault();
@@ -1086,88 +1074,137 @@ watch(
                 }
             "
         >
-            <DialogHeader
-                ><DialogTitle>{{
-                    checking?.status === 'accepted'
-                        ? 'Accept this cost?'
-                        : 'Reject this cost?'
-                }}</DialogTitle
-                ><DialogDescription>{{
-                    checking?.status === 'accepted'
-                        ? 'Check the item and the total before accepting.'
-                        : 'Give a reason so another entry can be prepared.'
-                }}</DialogDescription></DialogHeader
+            <DialogHeader class="pr-8"
+                ><DialogTitle class="text-base font-bold"
+                    >Check cost for {{ checking?.row.skuCode }}</DialogTitle
+                ><DialogDescription class="text-xs"
+                    >{{ checking?.row.item }} · Batch
+                    {{ checking?.row.batch }} ·
+                    {{ trimQuantity(checking?.row.quantity ?? '') }}
+                    {{ checking?.row.unit }}</DialogDescription
+                ></DialogHeader
             >
-            <form v-if="checking" class="grid gap-4" @submit.prevent="decide">
+            <form
+                v-if="checking"
+                class="flex flex-col gap-3"
+                @submit.prevent="decide"
+            >
+                <dl class="grid grid-cols-3 gap-2 text-xs">
+                    <div class="rounded-[10px] bg-muted/60 p-2.5">
+                        <dt class="text-[#6e6e73] dark:text-muted-foreground">
+                            Cost entered
+                        </dt>
+                        <dd class="font-semibold tabular-nums">
+                            RM {{ shortRm(checking.cost.perUnit) }} /
+                            {{ singular(checking.row.unit) }}
+                        </dd>
+                    </div>
+                    <div class="rounded-[10px] bg-muted/60 p-2.5">
+                        <dt class="text-[#6e6e73] dark:text-muted-foreground">
+                            Invoice
+                        </dt>
+                        <dd class="font-semibold break-words">
+                            {{ checking.cost.reference ?? '—' }}
+                        </dd>
+                    </div>
+                    <div class="rounded-[10px] bg-muted/60 p-2.5">
+                        <dt class="text-[#6e6e73] dark:text-muted-foreground">
+                            Last paid
+                        </dt>
+                        <dd class="font-semibold tabular-nums">
+                            {{
+                                checking.row.lastPaid
+                                    ? `RM ${checking.row.lastPaid}`
+                                    : '—'
+                            }}
+                        </dd>
+                    </div>
+                </dl>
+                <p class="text-xs text-[#6e6e73] dark:text-muted-foreground">
+                    Total RM {{ checking.cost.total }} · entered by
+                    {{ checking.cost.enteredBy }}
+                </p>
+                <div
+                    class="relative grid grid-cols-2 gap-1 rounded-full bg-muted p-[3px]"
+                    role="radiogroup"
+                    aria-label="Your check"
+                >
+                    <SlidingPill />
+                    <button
+                        v-for="[value, label] in [
+                            ['accepted', 'Matches invoice'],
+                            ['rejected', 'Send back'],
+                        ] as const"
+                        :key="value"
+                        type="button"
+                        role="radio"
+                        :aria-checked="checking.status === value"
+                        class="min-h-11 rounded-full text-[13px] font-semibold lg:min-h-[34px]"
+                        :class="
+                            checking.status === value
+                                ? 'text-foreground'
+                                : 'text-muted-foreground'
+                        "
+                        :disabled="decision.processing"
+                        @click="
+                            checking.status = value;
+                            decision.status = value;
+                        "
+                    >
+                        {{ label }}
+                    </button>
+                </div>
                 <p
                     v-if="checking.status === 'accepted'"
-                    class="flex gap-2 rounded-xl bg-warning-wash p-3 text-sm text-foreground"
+                    class="flex gap-1.5 text-xs text-[#8a5a00] dark:text-amber-200"
                 >
                     <TriangleAlert
-                        class="mt-0.5 size-4 shrink-0"
+                        class="mt-px size-3.5 shrink-0"
                         aria-hidden="true"
                     />This changes earlier months: the average is worked out
                     again from the start.
                 </p>
-                <p class="text-sm">
-                    {{ checking.row.item }} · Batch {{ checking.row.batch
-                    }}<br />{{ trimQuantity(checking.row.quantity) }}
-                    {{ checking.row.unit }}<br /><span class="tabular-nums"
-                        >Total paid RM {{ checking.cost.total }} · RM
-                        {{ checking.cost.perUnit }} per
-                        {{ checking.row.unit }}</span
-                    >
-                </p>
-                <p
-                    v-if="decision.hasErrors"
-                    role="alert"
-                    tabindex="-1"
-                    class="rounded-xl bg-destructive/10 p-3 text-sm text-destructive"
-                >
-                    {{ Object.values(decision.errors).join(' ') }}
-                </p>
-                <label
-                    v-if="checking.status === 'rejected'"
-                    class="grid gap-1 text-sm"
-                    ><span>Reason for rejection</span
+                <label v-else class="flex flex-col gap-1 text-xs"
+                    ><span class="block font-medium">Why send it back?</span
                     ><textarea
                         v-model="decision.reason"
                         required
                         maxlength="200"
-                        rows="3"
-                        class="rounded-2xl border border-input bg-background p-3"
+                        rows="2"
+                        class="w-full min-w-0 rounded-[10px] !border-[1px] border-0 border-[#8a8a93] bg-card px-2.5 py-2 text-[13px] dark:border-white/25"
                         :disabled="decision.processing"
                         :aria-invalid="!!decision.errors.reason"
-                    /><span class="text-muted-foreground"
-                        >{{ decision.reason.length }} / 200 · Do not include
-                        patient details.</span
-                    ></label
+                    />
+                </label>
+                <p
+                    v-if="decision.hasErrors"
+                    role="alert"
+                    tabindex="-1"
+                    class="rounded-[10px] bg-[#fdecec] p-2.5 text-xs text-[#c7141f] dark:bg-red-500/15 dark:text-red-200"
                 >
-                <DialogFooter
-                    ><Button
+                    {{ Object.values(decision.errors).join(' ') }}
+                </p>
+                <div class="flex gap-2">
+                    <button
                         type="button"
-                        variant="outline"
-                        class="min-h-11"
+                        class="min-h-11 flex-1 rounded-full bg-muted text-[13px] font-semibold"
                         :disabled="decision.processing"
                         @click="checking = null"
-                        >Cancel</Button
-                    ><Button
+                    >
+                        Back
+                    </button>
+                    <button
                         type="submit"
-                        class="min-h-11"
+                        class="min-h-11 flex-[1.5] rounded-full bg-[#006ae0] text-[13px] font-semibold text-white disabled:opacity-50"
                         :disabled="
                             decision.processing ||
                             (checking.status === 'rejected' &&
                                 !decision.reason.trim())
                         "
-                        >{{
-                            decision.processing
-                                ? 'Saving…'
-                                : checking.status === 'accepted'
-                                  ? 'Accept cost'
-                                  : 'Reject cost'
-                        }}</Button
-                    ></DialogFooter
-                >
+                    >
+                        {{ decision.processing ? 'Saving…' : 'Save' }}
+                    </button>
+                </div>
             </form>
         </DialogContent>
     </Dialog>
