@@ -27,6 +27,7 @@ import {
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageFrame } from '@/components/ui/page-frame';
 import { CompactPagination } from '@/components/ui/pagination';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState } from '@/components/ui/state';
 import { OperationalTable } from '@/components/ui/table';
 
@@ -303,6 +304,7 @@ const labelError = (index: number) =>
                 @scroll.passive="updateTabFade"
                 @focusin="revealFocusedTab"
             >
+                <SlidingPill />
                 <Link
                     v-for="(label, type) in tabs"
                     :key="type"

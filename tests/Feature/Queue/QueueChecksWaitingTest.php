@@ -22,9 +22,7 @@ class QueueChecksWaitingTest extends ClinicalTestCase
     private function sendForCheck(array $f): void
     {
         $this->selectBranch($f['ca'], $f['visit']->branch);
-        app(DispensaryService::class)->sendForDoctorCheck($f['ca'], $f['case']->refresh(), [
-            'expected_branch_id' => $f['visit']->branch_id, 'case_lock_version' => $f['case']->refresh()->lock_version, 'retry_key' => (string) Str::uuid(),
-        ]);
+        $this->waitingForCheck($f['case'], $f['ca']);
     }
 
     private function payloadCount(User $actor): mixed

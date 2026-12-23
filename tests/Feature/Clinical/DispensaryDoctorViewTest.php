@@ -33,9 +33,7 @@ class DispensaryDoctorViewTest extends ClinicalTestCase
         $this->switchOn($f['visit']->branch);
         $this->selectBranch($f['ca'], $f['visit']->branch);
 
-        return app(DispensaryService::class)->sendForDoctorCheck($f['ca'], $f['case']->refresh(), [
-            'expected_branch_id' => $f['visit']->branch_id, 'case_lock_version' => $f['case']->refresh()->lock_version, 'retry_key' => (string) Str::uuid(),
-        ]);
+        return $this->waitingForCheck($f['case'], $f['ca']);
     }
 
     /** @param array<string, mixed> $f */
@@ -157,7 +155,7 @@ class DispensaryDoctorViewTest extends ClinicalTestCase
             'dispensary.start', 'dispensary.items.update', 'dispensary.items.add', 'dispensary.items.edit', 'dispensary.items.remove',
             'dispensary.medicines.search', 'dispensary.medicines.by-sku', 'dispensary.services.add', 'dispensary.services.edit',
             'dispensary.services.remove', 'dispensary.services.search', 'dispensary.otc-allergy', 'dispensary.otc-allergy-records',
-            'dispensary.return-to-doctor', 'dispensary.send-for-check', 'dispensary.complete', 'dispensary.labels.print',
+            'dispensary.return-to-doctor', 'dispensary.complete', 'dispensary.labels.print',
             'dispensary.items.label.print', 'dispensary.call', 'dispensary.returns.record', 'dispensary.returns.check',
         ] as $name) {
             $route = Route::getRoutes()->getByName($name);

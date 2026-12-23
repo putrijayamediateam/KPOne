@@ -770,49 +770,10 @@ class DispensaryService
                 if ($handoff->otc_allergy_confirmed_at === null && $this->settings()->lockedAllergyQuestionRequired($branch)) {
                     throw ValidationException::withMessages(['allergy_safety' => 'Ask the patient about allergy and record the answer before completing.']);
                 }
-                // DSP-23 (Hakim): the branch switch is read under lock, so a page opened while the check was off can't skip it.
-                if ($case->doctor_check_required === true || $this->settings()->lockedDoctorCheckRequired($branch)) {
-                    $this->needsReload();
-                }
                 $this->safety->assertCurrent($encounter, $profile, $review, $plan, $handoff, $items);
             }
             $this->assertItemsReady($items);
             $this->dispenseAndComplete($actor, $branch, $case, $handoff, $items, $actor, now()->utc(), false);
-        });
-    }
-
-    /**
-     * DSP-23: with the branch's doctor's check on, the CA sends the prepared case to the attending doctor instead of
-     * completing it. Every Complete check runs except the stock movements; nothing is dispensed until Verify.
-     *
-     * @param  array<string,mixed>  $attributes
-     */
-    public function sendForDoctorCheck(User $actor, DispensaryCase $case, array $attributes): DispensaryCase
-    {
-        $retryKey = $this->retryKey($attributes);
-        $done = DispensaryCase::query()->whereKey($case->id)->where('organisation_id', $actor->organisation_id)->first();
-        // A replay of the same key never sends again, even after a Send back made the case Dispensing (Hakim).
-        if ($done && $done->sent_for_check_retry_key === $retryKey && $done->sent_for_check_by_user_id === $actor->id) {
-            return $done->fresh(['handoffs.items']) ?? $done;
-        }
-
-        return $this->caTransaction($actor, $case, $attributes, 'dispensary.complete.branch', function ($context) use ($retryKey): void {
-            [$actor,$branch,$case,$handoff,$items,$visit,$queue,$encounter,$plan,$profile,$review] = $context;
-            $this->refuseOtc($case);
-            $this->assertCaReady($actor, $case, $handoff, $visit, $queue, $encounter);
-            // The frozen flag stays for the life of the case; otherwise the switch decides, read under lock.
-            if ($case->doctor_check_required !== true && ! $this->settings()->lockedDoctorCheckRequired($branch)) {
-                $this->needsReload();
-            }
-            $this->safety->assertCurrent($encounter, $profile, $review, $plan, $handoff, $items);
-            $this->assertItemsReady($items);
-            $this->lockedAllocations($actor, $branch, $items, false);
-            $case->forceFill([
-                'status' => DispensaryCase::STATUS_AWAITING_DOCTOR_CHECK, 'doctor_check_required' => true,
-                'sent_for_check_at' => now()->utc(), 'sent_for_check_by_user_id' => $actor->id,
-                'sent_for_check_retry_key' => $retryKey, 'lock_version' => $case->lock_version + 1,
-            ])->save();
-            $this->audit->record('dispensary.sent_for_doctor_check', $case, ['record_version' => $case->lock_version], $actor, $branch);
         });
     }
 

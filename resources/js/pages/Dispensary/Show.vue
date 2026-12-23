@@ -1556,11 +1556,6 @@ const completeBlockedReason = computed(() => {
 
     return '';
 });
-// DSP-23: with the branch's doctor's check on, Complete becomes "Send to doctor for check"; the server reads the
-// switch again under lock and refuses a stale page.
-const checkRequired = computed(
-    () => !isOtc.value && props.dispensary.doctorCheck?.required === true,
-);
 const waitingForCheck = computed(
     () => props.dispensary.doctorCheck?.waiting === true,
 );
@@ -1573,17 +1568,6 @@ const sendBackReasonLabels: Record<string, string> = {
 };
 const completeCase = () => {
     caseAction('complete');
-};
-// UI-P0-10 (S-08): one retry key per attempt, kept if the send fails so a retry cannot send the case twice;
-// a new key only after it went through.
-let sendForCheckKey: string | null = null;
-const sendForCheck = () => {
-    sendForCheckKey ??= crypto.randomUUID();
-    caseAction(
-        'send-for-check',
-        { retry_key: sendForCheckKey },
-        () => (sendForCheckKey = null),
-    );
 };
 // DSP-CARD-1: the medicine card (owner's demo, 27 Nov). Presentation only: Save line, Remove and the inputs call
 // the same endpoints with the same payloads as before.
@@ -3995,9 +3979,7 @@ const exceptionStatusLabels: Record<string, string> = {
                             data-testid="dispensary-complete-open"
                             @click="confirming = true"
                             ><CheckCircle2 class="size-4" />{{
-                                checkRequired
-                                    ? 'Send to doctor for check'
-                                    : confirmLabel
+                                confirmLabel
                             }}</Button
                         >
                         <p
@@ -4016,20 +3998,12 @@ const exceptionStatusLabels: Record<string, string> = {
                     class="rounded-xl border border-info/25 bg-info-wash p-4 text-sm"
                     data-testid="dispensary-verify"
                 >
-                    <p class="font-medium">
-                        {{
-                            checkRequired
-                                ? 'Send to the doctor for check'
-                                : 'Verify before completing'
-                        }}
-                    </p>
+                    <p class="font-medium">Verify before completing</p>
                     <p class="mb-2 text-xs text-muted-foreground">
                         {{
-                            checkRequired
-                                ? "The doctor checks the prepared medicine before the visit goes to billing. The stock is taken out only when the doctor verifies. You can't change the case while it waits."
-                                : isOtc
-                                  ? 'There is no doctor on an OTC visit. Completing now records your verification of the list below and takes the stock out.'
-                                  : 'The doctor has verified the order. Completing now records your verification of the final list below and takes the stock out.'
+                            isOtc
+                                ? 'There is no doctor on an OTC visit. Completing now records your verification of the list below and takes the stock out.'
+                                : 'The doctor has verified the order. Completing now records your verification of the final list below and takes the stock out.'
                         }}
                     </p>
                     <div class="mt-3 flex flex-wrap gap-2">
@@ -4037,14 +4011,9 @@ const exceptionStatusLabels: Record<string, string> = {
                             size="sm"
                             :disabled="busy"
                             data-testid="dispensary-complete-confirm"
-                            @click="
-                                checkRequired ? sendForCheck() : completeCase()
-                            "
-                            ><CheckCircle2 class="size-4" />{{
-                                checkRequired
-                                    ? 'Confirm and send'
-                                    : 'Confirm and complete'
-                            }}</Button
+                            @click="completeCase"
+                            ><CheckCircle2 class="size-4" />Confirm and
+                            complete</Button
                         >
                         <Button
                             size="sm"

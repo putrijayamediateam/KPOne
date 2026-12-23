@@ -7,7 +7,6 @@ use App\Domain\Clinical\Dispensary\Models\DispensaryCase;
 use App\Domain\Clinical\Dispensary\Services\DispensaryDoctorCheckDirectory;
 use App\Domain\Clinical\Dispensary\Services\DispensaryService;
 use App\Http\Requests\DispensaryDoctorCheckRequest;
-use App\Http\Requests\SendForDoctorCheckRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -17,18 +16,6 @@ use Inertia\Response;
 /** DSP-23: the doctor checks prepared medicine before payment (owner decision 14; answers 10 to 13). */
 class DispensaryDoctorCheckController extends Controller
 {
-    public function send(SendForDoctorCheckRequest $request, DispensaryCase $dispensaryCase, DispensaryService $service): RedirectResponse
-    {
-        try {
-            $service->sendForDoctorCheck($request->user(), $dispensaryCase, $request->validated());
-        } catch (ValidationException $exception) {
-            throw $exception->redirectTo(route('dispensary.show', $dispensaryCase));
-        }
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Sent to the doctor for check.']);
-
-        return to_route('dispensary.show', $dispensaryCase);
-    }
-
     public function verify(DispensaryDoctorCheckRequest $request, DispensaryCase $dispensaryCase, DispensaryService $service): RedirectResponse
     {
         try {

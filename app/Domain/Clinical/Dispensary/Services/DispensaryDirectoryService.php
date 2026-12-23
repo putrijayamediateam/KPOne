@@ -153,7 +153,8 @@ class DispensaryDirectoryService
         $prepared = $case->sent_for_check_by_user_id === $actor->id || $case->current_handler_user_id === $actor->id;
 
         return [
-            'required' => $case->doctor_check_required === true || app(DispensarySettingsService::class)->doctorCheckRequired($branch),
+            // Owner, 23 Dec 2026: the doctor's check is removed; only cases already waiting still show it.
+            'required' => $waiting,
             'waiting' => $waiting,
             'sentAt' => $waiting ? $directory->time($case->sent_for_check_at, $branch) : null,
             'sentBy' => $waiting ? User::query()->whereKey($case->sent_for_check_by_user_id)->value('name') : null,

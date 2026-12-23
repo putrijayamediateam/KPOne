@@ -27,6 +27,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -52,7 +53,7 @@ class DispensaryDoctorCheckTest extends ClinicalTestCase
     {
         $this->selectBranch($f['ca'], $f['visit']->branch);
 
-        return app(DispensaryService::class)->sendForDoctorCheck($f['ca'], $f['case']->refresh(), $this->base($f));
+        return $this->waitingForCheck($f['case'], $f['ca']);
     }
 
     /** @param array<string, mixed> $f */
@@ -83,25 +84,15 @@ class DispensaryDoctorCheckTest extends ClinicalTestCase
         $this->assertSame(0, BranchDispensarySetting::query()->where('doctor_check_required', true)->count());
     }
 
-    public function test_with_the_switch_on_the_ca_sends_and_the_doctor_verifies_then_stock_moves(): void
+    // Owner, 23 Dec 2026: the doctor's check is removed. A case that was already waiting is still verified and dispensed.
+    public function test_a_case_already_waiting_is_verified_by_the_doctor_then_stock_moves(): void
     {
         $f = $this->prepared();
-        $this->switchOn($f['visit']->branch);
         $balance = InventoryStockBalance::query()->where('inventory_location_id', $f['location']->id)->sole()->quantity;
-
-        try {
-            app(DispensaryService::class)->complete($f['ca'], $f['case'], ['expected_branch_id' => $f['visit']->branch_id, 'case_lock_version' => $f['case']->lock_version]);
-            $this->fail('Complete must be refused once the branch needs the doctor\'s check.');
-        } catch (ValidationException $exception) {
-            $this->assertStringContainsString('Reload the page', $exception->errors()['case'][0]);
-        }
 
         $case = $this->sendCase($f);
         $this->assertSame(DispensaryCase::STATUS_AWAITING_DOCTOR_CHECK, $case->status);
-        $this->assertTrue($case->doctor_check_required);
-        $this->assertSame($f['ca']->id, $case->sent_for_check_by_user_id);
         $this->assertSame(0, $this->dispenseMoves(), 'nothing is dispensed until the doctor verifies');
-        $this->assertSame(1, AuditLog::query()->where('event', 'dispensary.sent_for_doctor_check')->count());
 
         $verified = $this->verify($f);
 
@@ -129,7 +120,6 @@ class DispensaryDoctorCheckTest extends ClinicalTestCase
             fn () => app(DispensaryService::class)->removeItem($f['ca'], $case->refresh(), $item, ['expected_branch_id' => $f['visit']->branch_id, 'case_lock_version' => $case->refresh()->lock_version, 'item_lock_version' => $item->lock_version]),
             fn () => app(DispensaryService::class)->complete($f['ca'], $case->refresh(), ['expected_branch_id' => $f['visit']->branch_id, 'case_lock_version' => $case->refresh()->lock_version]),
             fn () => app(DispensaryService::class)->returnToDoctor($f['ca'], $case->refresh(), ['expected_branch_id' => $f['visit']->branch_id, 'case_lock_version' => $case->refresh()->lock_version]),
-            fn () => app(DispensaryService::class)->sendForDoctorCheck($f['ca'], $case->refresh(), $this->base($f)),
         ];
         foreach ($attempts as $index => $attempt) {
             try {
@@ -142,7 +132,7 @@ class DispensaryDoctorCheckTest extends ClinicalTestCase
         $this->assertSame(0, $this->dispenseMoves());
     }
 
-    public function test_send_back_returns_the_case_to_the_ca_with_the_reason_and_the_check_stays_after_the_switch_is_off(): void
+    public function test_send_back_returns_the_case_to_the_ca_with_the_reason_and_the_ca_then_completes_it(): void
     {
         $f = $this->prepared();
         $this->switchOn($f['visit']->branch);
@@ -155,16 +145,7 @@ class DispensaryDoctorCheckTest extends ClinicalTestCase
         } catch (ValidationException $exception) {
             $this->assertArrayHasKey('note', $exception->errors());
         }
-        $sentAt = $f['case']->refresh()->sent_for_check_at;
-        $sendKey = $f['case']->sent_for_check_retry_key;
         $back = app(DispensaryService::class)->sendBackDoctorCheck($f['doctor'], $f['case']->refresh(), $this->base($f, ['reason' => 'wrong_quantity', 'note' => 'Synthetic note: two tablets, not three']));
-
-        // Hakim: replaying the CA's original Send after the Send back sends nothing again.
-        $this->selectBranch($f['ca'], $f['visit']->branch);
-        $replayed = app(DispensaryService::class)->sendForDoctorCheck($f['ca'], $f['case']->refresh(), [...$this->base($f), 'retry_key' => $sendKey]);
-        $this->assertSame(DispensaryCase::STATUS_DISPENSING, $replayed->status);
-        $this->assertEquals($sentAt, $replayed->sent_for_check_at);
-        $this->selectBranch($f['doctor'], $f['visit']->branch);
 
         $this->assertSame(DispensaryCase::STATUS_DISPENSING, $back->status);
         $this->assertSame($f['ca']->id, $back->current_handler_user_id);
@@ -179,7 +160,7 @@ class DispensaryDoctorCheckTest extends ClinicalTestCase
         $this->selectBranch($f['ca'], $f['visit']->branch);
         $this->get(route('dispensary.show', $f['case']))->assertInertia(fn (Assert $page) => $page
             ->where('dispensary.doctorCheck.sentBack.reason', 'wrong_quantity')
-            ->where('dispensary.doctorCheck.required', true));
+            ->where('dispensary.doctorCheck.required', false));
 
         // The database keeps the flag one way too (Hakim).
         try {
@@ -189,30 +170,21 @@ class DispensaryDoctorCheckTest extends ClinicalTestCase
             $this->assertStringContainsString('keeps needing it', $exception->getMessage());
         }
 
-        // Turning the switch off doesn't release this case: the next submit is still Send to doctor.
-        BranchDispensarySetting::query()->where('branch_id', $f['visit']->branch_id)->update(['doctor_check_required' => false]);
-        try {
-            app(DispensaryService::class)->complete($f['ca'], $f['case']->refresh(), ['expected_branch_id' => $f['visit']->branch_id, 'case_lock_version' => $f['case']->refresh()->lock_version]);
-            $this->fail('A case that needed the check keeps needing it.');
-        } catch (ValidationException) {
-        }
-        $this->sendCase($f);
-        $this->assertSame(DispensaryCase::STATUS_COMPLETED, $this->verify($f)->status);
+        // Owner, 23 Dec 2026: with the check removed, the CA completes the sent-back case directly.
+        $done = app(DispensaryService::class)->complete($f['ca'], $f['case']->refresh(), ['expected_branch_id' => $f['visit']->branch_id, 'case_lock_version' => $f['case']->refresh()->lock_version]);
+        $this->assertSame(DispensaryCase::STATUS_COMPLETED, $done->status);
         $this->assertSame(1, $this->dispenseMoves());
     }
 
-    public function test_a_page_opened_with_the_check_on_cannot_send_after_it_is_turned_off(): void
+    // Owner, 23 Dec 2026: the CA can no longer send a case, and Complete works even where the old switch was on.
+    public function test_the_ca_can_no_longer_send_and_complete_ignores_the_old_switch(): void
     {
         $f = $this->prepared();
-        $this->switchOn($f['visit']->branch, false);
+        $this->switchOn($f['visit']->branch);
+        $this->assertFalse(Route::has('dispensary.send-for-check'));
 
-        try {
-            $this->sendCase($f);
-            $this->fail('Send must be refused when the branch no longer needs the check.');
-        } catch (ValidationException $exception) {
-            $this->assertStringContainsString('Reload the page', $exception->errors()['case'][0]);
-        }
-        $this->assertSame(DispensaryCase::STATUS_DISPENSING, $f['case']->refresh()->status);
+        $done = app(DispensaryService::class)->complete($f['ca'], $f['case']->refresh(), ['expected_branch_id' => $f['visit']->branch_id, 'case_lock_version' => $f['case']->refresh()->lock_version]);
+        $this->assertSame(DispensaryCase::STATUS_COMPLETED, $done->status);
     }
 
     public function test_verify_is_refused_for_another_doctor_a_stale_page_and_another_branch(): void
@@ -349,7 +321,7 @@ class DispensaryDoctorCheckTest extends ClinicalTestCase
         $this->selectBranch($f['supervisor'], $f['visit']->branch);
         $case = DispensaryCase::query()->whereKey($f['case']->id)->sole();
         DB::table('dispensary_cases')->where('id', $case->id)->update(['current_handler_user_id' => $f['supervisor']->id]);
-        app(DispensaryService::class)->sendForDoctorCheck($f['supervisor'], $case->refresh(), $this->base($f));
+        $this->waitingForCheck($case, $f['supervisor']);
 
         try {
             $this->verify($f, $f['supervisor'], ['override_reason' => 'doctor_emergency']);
@@ -510,30 +482,26 @@ class DispensaryDoctorCheckTest extends ClinicalTestCase
         $this->assertSame(1, $waiting['rows'][0]['controlledCount']);
     }
 
-    public function test_the_switch_is_turned_on_by_the_director_or_the_branch_ca_supervisor_with_a_key_and_audit(): void
+    // Owner, 23 Dec 2026: the switch is gone. Saving it is refused; the allergy question still saves with a key and audit.
+    public function test_the_doctors_check_switch_is_refused_and_the_allergy_question_still_saves(): void
     {
         $director = $this->actor('director');
         $this->selectBranch($director, $this->branch);
-        $key = (string) Str::uuid();
-        $payload = ['expected_branch_id' => $this->branch->id, 'doctor_check_required' => true, 'lock_version' => 1, 'retry_key' => $key];
-
-        app(DispensarySettingsService::class)->setDoctorCheck($director, $payload);
-        app(DispensarySettingsService::class)->setDoctorCheck($director, $payload);
-
-        $row = BranchDispensarySetting::query()->where('branch_id', $this->branch->id)->sole();
-        $this->assertTrue($row->doctor_check_required);
-        $this->assertSame(2, $row->lock_version);
-        $audit = AuditLog::query()->where('event', 'dispensary.settings_changed')->sole();
-        $this->assertSame(['doctor_check_required' => true, 'record_version' => 2], $audit->metadata);
-
-        $supervisor = $this->actor('ca_supervisor');
-        $this->selectBranch($supervisor, $this->branch);
-        $this->get(route('dispensary-settings.show'))->assertOk()->assertInertia(fn (Assert $page) => $page->component('Dispensary/Settings')->where('settings.doctorCheckRequired', true)->where('labels.size', '100 × 62 mm')->where('labels.controlledMarker', 'Ubat Terkawal/Controlled Medicine'));
-        $this->put(route('dispensary-settings.update'), ['expected_branch_id' => $this->branch->id, 'doctor_check_required' => false, 'lock_version' => 1, 'retry_key' => (string) Str::uuid()])
+        $this->get(route('dispensary-settings.show'))->assertOk()->assertInertia(fn (Assert $page) => $page->component('Dispensary/Settings')
+            ->missing('settings.doctorCheckRequired')->missing('canOpenDoctorChecks')
+            ->where('labels.size', '100 × 62 mm')->where('labels.controlledMarker', 'Ubat Terkawal/Controlled Medicine'));
+        $this->put(route('dispensary-settings.update'), ['expected_branch_id' => $this->branch->id, 'doctor_check_required' => true, 'lock_version' => 1, 'retry_key' => (string) Str::uuid()])
             ->assertRedirect(route('dispensary-settings.show'))->assertSessionHasErrors('doctor_check_required');
-        $this->put(route('dispensary-settings.update'), ['expected_branch_id' => $this->branch->id, 'doctor_check_required' => false, 'lock_version' => 2, 'retry_key' => (string) Str::uuid()])
-            ->assertRedirect(route('dispensary-settings.show'));
-        $this->assertFalse($row->refresh()->doctor_check_required);
+        $this->assertFalse((bool) BranchDispensarySetting::query()->where('branch_id', $this->branch->id)->value('doctor_check_required'));
+
+        $key = (string) Str::uuid();
+        $payload = ['expected_branch_id' => $this->branch->id, 'allergy_question_required' => true, 'lock_version' => 1, 'retry_key' => $key];
+        app(DispensarySettingsService::class)->setDoctorCheck($director, $payload);
+        app(DispensarySettingsService::class)->setDoctorCheck($director, $payload);
+        $row = BranchDispensarySetting::query()->where('branch_id', $this->branch->id)->sole();
+        $this->assertTrue($row->allergy_question_required);
+        $this->assertSame(2, $row->lock_version);
+        $this->assertSame(['allergy_question_required' => true, 'record_version' => 2], AuditLog::query()->where('event', 'dispensary.settings_changed')->sole()->metadata);
 
         foreach (['ca', 'resident_doctor', 'finance_officer', 'administrator'] as $role) {
             $other = $this->actor($role);
@@ -542,7 +510,7 @@ class DispensaryDoctorCheckTest extends ClinicalTestCase
         }
     }
 
-    public function test_cl3_settings_show_who_last_changed_the_switch_and_the_waiting_link_only_to_the_supervisor(): void
+    public function test_cl3_settings_show_who_last_changed_a_switch(): void
     {
         // CLOCK-5: start on the hand-checked day, before the accounts are built, so their branch assignments are
         // already effective when the test travels to 02:41 UTC below.
@@ -550,22 +518,15 @@ class DispensaryDoctorCheckTest extends ClinicalTestCase
         $supervisor = $this->actor('ca_supervisor');
         $this->selectBranch($supervisor, $this->branch);
         // Never changed: the starting row has no person.
-        $this->get(route('dispensary-settings.show'))->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->where('settings.lastChanged', null)->where('canOpenDoctorChecks', true));
+        $this->get(route('dispensary-settings.show'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('settings.lastChanged', null));
 
         // Hand-checked example: turned on at 02:41 UTC on 30 Nov 2026 = 10:41 AM in Kuala Lumpur.
         $this->assertSame('Asia/Kuala_Lumpur', $this->branch->timezone);
         $this->travelTo(CarbonImmutable::parse('2026-11-30 02:41:00', 'UTC'));
-        app(DispensarySettingsService::class)->setDoctorCheck($supervisor, ['expected_branch_id' => $this->branch->id, 'doctor_check_required' => true, 'lock_version' => 1, 'retry_key' => (string) Str::uuid()]);
+        app(DispensarySettingsService::class)->setDoctorCheck($supervisor, ['expected_branch_id' => $this->branch->id, 'allergy_question_required' => true, 'lock_version' => 1, 'retry_key' => (string) Str::uuid()]);
         $this->get(route('dispensary-settings.show'))->assertInertia(fn (Assert $page) => $page
             ->where('settings.lastChanged.at', '30 Nov 2026, 10:41 AM')
             ->where('settings.lastChanged.by', $supervisor->name));
-
-        // The Director may change the switch but does not hold the waiting list's permission, so gets no link.
-        $director = $this->actor('director');
-        $this->selectBranch($director, $this->branch);
-        $this->get(route('dispensary-settings.show'))->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->where('canOpenDoctorChecks', false)->where('settings.lastChanged.by', $supervisor->name));
 
         // Branch scope: another branch's switch was not changed, so it shows nobody.
         $other = Branch::query()->where('organisation_id', $this->branch->organisation_id)->whereKeyNot($this->branch->id)->firstOrFail();

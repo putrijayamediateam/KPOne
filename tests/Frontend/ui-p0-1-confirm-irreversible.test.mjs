@@ -53,11 +53,6 @@ const confirmed = [
         /`Remove the statement uploaded/,
     ],
     [
-        'resources/js/pages/Dispensary/Settings.vue',
-        /@click="pressSwitch"/,
-        /`Turn off the doctor's check at \$\{branch\.name\}\?`/,
-    ],
-    [
         'resources/js/pages/BillingApprovalLimits/Index.vue',
         /@click="\s*clearing = \{ row, capability: 'panel' \}\s*"/,
         /Clear \$\{clearing\?\.row\.name/,

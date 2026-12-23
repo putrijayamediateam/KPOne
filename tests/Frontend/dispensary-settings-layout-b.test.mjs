@@ -18,19 +18,16 @@ test('the page uses the Settings header on the Dispensary settings tab', () => {
     assert.match(template, /<SettingsFrame current="dispensary" \/>/);
 });
 
-test('the switch sits in its own tile and still saves with the same payload', () => {
-    assert.match(template, /data-testid="doctor-check-setting"/);
-    assert.match(page, /doctor_check_required: !on\.value/);
+// Owner, 23 Dec 2026: the doctor's check is removed; the allergy switch is the page's only switch.
+test('the allergy switch sits in its own tile and still saves with the same payload', () => {
+    assert.doesNotMatch(template, /data-testid="doctor-check-setting"/);
+    assert.match(template, /data-testid="allergy-question-setting"/);
+    assert.match(page, /allergy_question_required: !askOn\.value/);
     assert.match(page, /lock_version: props\.settings\.lockVersion/);
-    assert.match(template, /aria-labelledby="doctor-check-label"/);
-    assert.match(template, /aria-describedby="doctor-check-help"/);
+    assert.match(template, /aria-labelledby="allergy-question-label"/);
 });
 
 test('no role list and no outlined cards', () => {
     assert.doesNotMatch(template, /Who can change it/);
     assert.doesNotMatch(template, /border-dashed|rounded-xl border bg-card/);
-    assert.match(
-        template,
-        /Turning it off doesn't release cases already waiting for the\s+doctor\./,
-    );
 });

@@ -1339,7 +1339,7 @@ const closeClass =
                                         inForce &&
                                         String(inForce.childAgeLimitYears) !==
                                             entry.child_age_limit_years.trim()
-                                            ? '!bg-[#e8f0fe] dark:!bg-blue-500/15'
+                                            ? '!bg-[#e8f0fe] dark:bg-blue-500/15!'
                                             : '',
                                     ]"
                                 />
@@ -1502,7 +1502,7 @@ const closeClass =
                                                                 direction,
                                                                 zone,
                                                             )
-                                                                ? '!bg-[#e8f0fe] dark:!bg-blue-500/15'
+                                                                ? '!bg-[#e8f0fe] dark:bg-blue-500/15!'
                                                                 : '!bg-white dark:!bg-card',
                                                         ]"
                                                     /><span
