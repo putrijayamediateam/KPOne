@@ -99,6 +99,8 @@ const opening = reactive<{
     lines: {},
 });
 const openError = ref('');
+// Page 8 (owner, 23 Dec 2026): the page's "+ Supplier claim" and "Ask for credit note" start a claim here.
+defineExpose({ startOpen: () => startOpen() });
 const startOpen = () => {
     Object.assign(opening, {
         open: true,
