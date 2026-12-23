@@ -3,10 +3,12 @@
 // and moves it Open → Sent → Credit note received → Closed; Open or Sent may close with a reason. KPJaya sends nothing.
 // Others who see the bill see its claims read only; amounts only for people who see cost.
 import { router, usePage } from '@inertiajs/vue3';
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { DateField } from '@/components/ui/date-field';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { StatusBadge } from '@/components/ui/status';
@@ -19,12 +21,15 @@ type BillLine = {
     item: string;
     stockUnit: string;
     invoicedQuantity: string;
+    invoicedSen?: number;
 };
 
 const props = defineProps<{
     bill: {
         publicId: string;
         number: string;
+        supplier?: string;
+        totalSen?: number;
         status: string;
         lines: BillLine[];
         claims: Claim[];
@@ -99,6 +104,28 @@ const opening = reactive<{
     lines: {},
 });
 const openError = ref('');
+const box =
+    'h-11 w-full min-w-0 rounded-[10px] !border-[1px] border-0 border-[#8a8a93] bg-card px-2.5 text-[13px] lg:h-[34px] dark:border-white/25';
+// The claimed amount follows the ticked lines' RM until the person types their own.
+const claimedTyped = ref(false);
+watch(
+    () =>
+        props.bill.lines
+            .filter((l) => opening.lines[l.lineId]?.on)
+            .map((l) => opening.lines[l.lineId].amount),
+    (amounts) => {
+        if (claimedTyped.value) {
+            return;
+        }
+
+        const sen = amounts.reduce(
+            (sum, value) => sum + Math.round(Number(value || 0) * 100),
+            0,
+        );
+        opening.claimed =
+            Number.isFinite(sen) && sen > 0 ? (sen / 100).toFixed(2) : '';
+    },
+);
 // Page 8 (owner, 23 Dec 2026): the page's "+ Supplier claim" and "Ask for credit note" start a claim here.
 defineExpose({ startOpen: () => startOpen() });
 const startOpen = () => {
@@ -118,6 +145,7 @@ const startOpen = () => {
         ),
     });
     openError.value = '';
+    claimedTyped.value = false;
 };
 const submitOpen = () => {
     const picked = props.bill.lines
@@ -394,124 +422,216 @@ const stepServerError = computed(() =>
         </template>
     </div>
 
-    <OperationalConfirmDialog
+    <!-- Page 8 (owner pick A, 23 Dec 2026): reason pills, one table of bill lines, the claimed amount adds itself up. -->
+    <Dialog
         :open="opening.open"
-        :title="`Open a claim on invoice ${bill.number}?`"
-        description="This records the claim in KPJaya. Send it to the supplier yourself; KPJaya sends nothing."
-        confirm-label="Open claim"
-        :processing="busy"
-        :error="openError || openServerError"
         @update:open="(open) => !open && (opening.open = false)"
-        @confirm="submitOpen"
     >
-        <div class="space-y-3" data-testid="claim-form">
-            <fieldset class="space-y-1">
-                <legend class="mb-1 text-sm font-medium">
-                    Reason (required)
-                </legend>
-                <label
-                    v-for="reason in reasons"
-                    :key="reason.value"
-                    class="flex min-h-11 items-center gap-2 text-sm lg:min-h-9"
-                >
-                    <input
-                        v-model="opening.reason"
-                        type="radio"
-                        name="claim-reason"
-                        :value="reason.value"
-                        class="size-4"
-                    />
-                    {{ reason.label }}
-                </label>
-            </fieldset>
-            <label class="grid gap-1.5 text-[13px] font-medium" for="claim-note"
-                ><span
-                    >Note{{
-                        opening.reason === 'other'
-                            ? ' (required)'
-                            : ' (optional)'
-                    }}</span
-                >
-                <Input
-                    id="claim-note"
-                    v-model="opening.note"
-                    maxlength="200"
-                    class="h-11 lg:h-9"
-                />
-                <span class="text-[12.5px] font-normal text-muted-foreground"
-                    >{{ opening.note.length }} / 200 · no patient details</span
-                >
-            </label>
-            <fieldset class="space-y-2">
-                <legend class="mb-1 text-sm font-medium">
-                    Bill lines (pick at least one)
-                </legend>
-                <div
-                    v-for="line in bill.lines"
-                    :key="line.lineId"
-                    class="grid gap-2 rounded-xl bg-muted/50 p-2"
-                >
-                    <label
-                        class="flex min-h-11 items-center gap-2 text-sm lg:min-h-9"
-                    >
-                        <input
-                            v-model="opening.lines[line.lineId].on"
-                            type="checkbox"
-                            class="size-4"
-                        />
-                        {{ line.item }} · billed
-                        {{ trimQuantity(line.invoicedQuantity) }}
-                        {{ line.stockUnit }}
-                    </label>
-                    <div
-                        v-if="opening.lines[line.lineId].on"
-                        class="grid grid-cols-2 gap-2"
-                    >
-                        <label class="grid gap-1 text-[12.5px]"
-                            ><span>Quantity ({{ line.stockUnit }})</span>
-                            <Input
-                                v-model="opening.lines[line.lineId].quantity"
-                                inputmode="decimal"
-                                class="h-11 lg:h-9"
-                        /></label>
-                        <label
-                            v-if="showAmounts"
-                            class="grid gap-1 text-[12.5px]"
-                            ><span>Amount (RM)</span>
-                            <Input
-                                v-model="opening.lines[line.lineId].amount"
-                                inputmode="decimal"
-                                class="h-11 lg:h-9"
-                        /></label>
-                    </div>
-                </div>
-            </fieldset>
-            <label
-                class="grid gap-1.5 text-[13px] font-medium"
-                for="claim-amount"
-                ><span>Amount claimed (RM, required)</span>
-                <Input
-                    id="claim-amount"
-                    v-model="opening.claimed"
-                    inputmode="decimal"
-                    placeholder="0.00"
-                    class="h-11 lg:h-9"
-                />
-            </label>
-            <label
-                v-if="holdable"
-                class="flex min-h-11 items-center gap-2 text-sm lg:min-h-9"
-                data-testid="claim-hold"
+        <DialogContent
+            class="max-h-[90vh] gap-3 overflow-y-auto sm:max-w-[600px]"
+            aria-labelledby="claim-heading"
+        >
+            <form
+                class="flex flex-col gap-3"
+                data-testid="claim-form"
+                @submit.prevent="submitOpen"
             >
-                <input v-model="opening.hold" type="checkbox" class="size-4" />
-                Hold the bill too (off the unpaid list until you release it)
-            </label>
-            <p v-else class="text-[12.5px] text-muted-foreground">
-                The bill cannot be held now: it is already on hold, paid, or not
-                yet matched or accepted.
-            </p>
-        </div>
-    </OperationalConfirmDialog>
+                <div>
+                    <h2 id="claim-heading" class="text-[17px] font-bold">
+                        Supplier claim
+                    </h2>
+                    <p
+                        class="text-[13px] text-[#6e6e73] dark:text-muted-foreground"
+                    >
+                        {{
+                            [
+                                bill.number,
+                                bill.supplier,
+                                showAmounts && bill.totalSen != null
+                                    ? money(bill.totalSen)
+                                    : null,
+                            ]
+                                .filter(Boolean)
+                                .join(' · ')
+                        }}
+                    </p>
+                </div>
+                <fieldset>
+                    <legend class="mb-1.5 text-[13px] font-semibold">
+                        Why?
+                    </legend>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button
+                            v-for="reason in reasons"
+                            :key="reason.value"
+                            type="button"
+                            class="inline-flex min-h-11 items-center rounded-full border px-3 py-[5px] text-xs font-semibold lg:min-h-0"
+                            :class="
+                                opening.reason === reason.value
+                                    ? 'border-[#006ae0] bg-[#006ae0] text-white'
+                                    : 'border-[rgba(0,122,255,0.35)] bg-card text-[#006ae0] hover:bg-primary/10'
+                            "
+                            :aria-pressed="opening.reason === reason.value"
+                            @click="opening.reason = reason.value"
+                        >
+                            {{ reason.label }}
+                        </button>
+                    </div>
+                </fieldset>
+                <table class="w-full border-collapse text-[13px]">
+                    <thead>
+                        <tr
+                            class="text-left text-[13px] text-[#6e6e73] dark:text-muted-foreground"
+                        >
+                            <th class="w-8 px-1.5 py-[9px]">
+                                <span class="sr-only">Claim this line</span>
+                            </th>
+                            <th class="px-1.5 py-[9px] font-medium">
+                                Bill line
+                            </th>
+                            <th class="w-24 px-1.5 py-[9px] font-medium">
+                                Qty
+                            </th>
+                            <th
+                                v-if="showAmounts"
+                                class="w-28 px-1.5 py-[9px] font-medium"
+                            >
+                                RM
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="line in bill.lines"
+                            :key="line.lineId"
+                            class="align-middle [&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10"
+                        >
+                            <td class="px-1.5 py-[9px]">
+                                <Checkbox
+                                    :model-value="opening.lines[line.lineId].on"
+                                    :aria-label="`Claim ${line.item}`"
+                                    @update:model-value="
+                                        (on) =>
+                                            (opening.lines[line.lineId].on =
+                                                on === true)
+                                    "
+                                />
+                            </td>
+                            <td class="px-1.5 py-[9px]">
+                                {{ line.item }}
+                                <span
+                                    class="block text-xs text-[#6e6e73] dark:text-muted-foreground"
+                                    >billed
+                                    {{ trimQuantity(line.invoicedQuantity) }}
+                                    {{ line.stockUnit
+                                    }}<template
+                                        v-if="
+                                            showAmounts &&
+                                            line.invoicedSen != null
+                                        "
+                                    >
+                                        ·
+                                        {{ money(line.invoicedSen) }}</template
+                                    ></span
+                                >
+                            </td>
+                            <td class="px-1.5 py-[9px]">
+                                <input
+                                    v-model="
+                                        opening.lines[line.lineId].quantity
+                                    "
+                                    inputmode="decimal"
+                                    :aria-label="`Quantity (${line.stockUnit}) for ${line.item}`"
+                                    :class="box"
+                                    @input="
+                                        opening.lines[line.lineId].on = true
+                                    "
+                                />
+                            </td>
+                            <td v-if="showAmounts" class="px-1.5 py-[9px]">
+                                <input
+                                    v-model="opening.lines[line.lineId].amount"
+                                    inputmode="decimal"
+                                    :aria-label="`Amount in RM for ${line.item}`"
+                                    :class="box"
+                                    @input="
+                                        opening.lines[line.lineId].on = true
+                                    "
+                                />
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div class="grid gap-3 sm:grid-cols-[1fr_2fr]">
+                    <label class="block text-[13px]" for="claim-amount"
+                        ><span class="block font-medium"
+                            >Amount claimed (RM)</span
+                        ><input
+                            id="claim-amount"
+                            v-model="opening.claimed"
+                            inputmode="decimal"
+                            placeholder="0.00"
+                            :class="['mt-1', box]"
+                            @input="claimedTyped = true"
+                    /></label>
+                    <label class="block text-[13px]" for="claim-note"
+                        ><span class="block font-medium"
+                            >Note{{
+                                opening.reason === 'other'
+                                    ? ' (required)'
+                                    : ' (optional)'
+                            }}</span
+                        ><input
+                            id="claim-note"
+                            v-model="opening.note"
+                            maxlength="200"
+                            placeholder="No patient details"
+                            :class="['mt-1', box]"
+                    /></label>
+                </div>
+                <label
+                    v-if="holdable"
+                    class="flex min-h-11 items-center gap-2 text-[13px] lg:min-h-0"
+                    data-testid="claim-hold"
+                >
+                    <Checkbox
+                        :model-value="opening.hold"
+                        @update:model-value="
+                            (on) => (opening.hold = on === true)
+                        "
+                    />
+                    Hold the bill until the supplier answers
+                </label>
+                <p
+                    v-else
+                    class="text-xs text-[#6e6e73] dark:text-muted-foreground"
+                >
+                    The bill cannot be held now: it is already on hold, paid, or
+                    not yet matched or accepted.
+                </p>
+                <InputError :message="openError || openServerError" />
+                <p class="text-xs text-[#6e6e73] dark:text-muted-foreground">
+                    KPJaya records the claim; you send it to the supplier
+                    yourself.
+                </p>
+                <div class="flex justify-end gap-2">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        class="min-h-11 rounded-full lg:min-h-9"
+                        @click="opening.open = false"
+                        >Cancel</Button
+                    >
+                    <Button
+                        type="submit"
+                        class="min-h-11 rounded-full lg:min-h-9"
+                        :disabled="busy"
+                        >Open claim</Button
+                    >
+                </div>
+            </form>
+        </DialogContent>
+    </Dialog>
 
     <OperationalConfirmDialog
         :open="stepping.claim !== null"

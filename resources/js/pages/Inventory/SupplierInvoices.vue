@@ -947,9 +947,10 @@ const decisionError = computed(() =>
                                     {{ claimReasons[row.claim.reason] }}:
                                     {{
                                         row.claim.lines
-                                            .map(
-                                                (line) =>
-                                                    `${line.quantity ?? ''} ${line.stockUnit} ${line.item}`,
+                                            .map((line) =>
+                                                line.quantity
+                                                    ? `${line.quantity} ${line.stockUnit} ${line.item}`
+                                                    : line.item,
                                             )
                                             .join(', ')
                                     }}
