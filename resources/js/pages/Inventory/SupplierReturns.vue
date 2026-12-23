@@ -14,6 +14,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { PageHeader } from '@/components/ui/page-header';
+import { OperationalSelect } from '@/components/ui/select';
 import { formatDate, formatDateTime } from '@/lib/presentation';
 import {
     rmToSen,
@@ -33,6 +34,7 @@ type Lot = {
     returnable: string;
     outcome: string;
     sku_code: string;
+    item?: string | null;
     stock_unit: string;
     batch_number: string;
     expiry_date: string;
@@ -122,6 +124,7 @@ type Delivery = {
 type DeliveryLot = {
     id: number;
     sku_code: string;
+    item?: string | null;
     stock_unit: string;
     batch_number: string;
     expiry_date: string;
@@ -157,6 +160,13 @@ const selectedReturnId = ref<number | null>(null);
 const multiOpen = ref(false);
 const scanOpen = ref(false);
 const lotsOpen = ref(false);
+// Page 7 (owner, 23 Dec 2026): pick the stock and fill the return in the same small pop-up.
+const picked = ref<Lot | null>(null);
+watch(lotsOpen, (isOpen) => {
+    if (!isOpen) {
+        picked.value = null;
+    }
+});
 // UI parity (owner, 18 Dec 2026): the prototype's Returns table; Open shows the chosen return in a centred pop-up.
 const returnOpen = ref(false);
 const openReturn = (id: number) => {
@@ -477,10 +487,10 @@ function showRequest(lot: Lot) {
     form.receipt_lot_id = lot.id;
     form.unit = lot.stock_unit;
     form.quantity = lot.returnable;
-    label.value = `${lot.sku_code} · batch ${lot.batch_number} · ${lot.supplier} · delivery ${lot.delivery_reference} · up to ${lot.returnable} ${lot.stock_unit}`;
+    form.quantity = qty(lot.returnable);
     operation.value = 'request';
     endpoint.value = '/inventory/supplier-returns';
-    open.value = true;
+    picked.value = lot;
 }
 function showAction(row: ReturnRow, action: SupplierReturnAction) {
     form.reset();
@@ -536,6 +546,7 @@ function submit() {
         preserveScroll: true,
         onSuccess: () => {
             open.value = false;
+            lotsOpen.value = false;
         },
     });
 }
@@ -1366,76 +1377,236 @@ watch(
         </Dialog>
         <Dialog v-model:open="lotsOpen">
             <DialogContent
-                class="max-h-[90vh] space-y-3 overflow-y-auto sm:max-w-2xl"
+                class="max-h-[90vh] gap-3 overflow-y-auto sm:max-w-[640px]"
                 aria-labelledby="lots-heading"
+                data-testid="return-stock-popup"
             >
-                <h2 id="lots-heading" class="text-[15px] font-semibold">
-                    Received stock you can return ({{ returns.lots.total }})
-                </h2>
-                <p
-                    v-if="returns.lots.rows.length === 0"
-                    class="text-sm text-muted-foreground"
-                >
-                    No returnable stock from verified deliveries at this branch.
-                </p>
-                <div
-                    v-for="lot in returns.lots.rows"
-                    :key="lot.id"
-                    class="flex flex-wrap items-center justify-between gap-2 rounded-[10px] bg-card-quiet p-3 text-sm"
-                >
-                    <span class="min-w-0 flex-1"
-                        >{{ lot.sku_code }} · batch
-                        {{ lot.batch_number }} (expires
-                        <span class="whitespace-nowrap">{{
-                            formatDate(lot.expiry_date)
-                        }}</span
-                        >) · {{ lot.supplier }} · delivery
-                        {{ lot.delivery_reference }} · received
-                        {{ lot.received_quantity }} {{ lot.stock_unit }}
-                        <span v-if="lot.outcome === 'quarantined'">
-                            (quarantined)</span
+                <div>
+                    <h2 id="lots-heading" class="text-[17px] font-bold">
+                        Return to supplier
+                    </h2>
+                    <p
+                        class="text-[13px] text-[#6e6e73] dark:text-muted-foreground"
+                    >
+                        {{
+                            picked
+                                ? 'Finance approves before anything leaves the branch.'
+                                : `Received stock you can return (${returns.lots.total}). Pick one.`
+                        }}
+                    </p>
+                </div>
+                <template v-if="!picked">
+                    <p
+                        v-if="returns.lots.rows.length === 0"
+                        class="text-[13px] text-muted-foreground"
+                    >
+                        No returnable stock from verified deliveries at this
+                        branch.
+                    </p>
+                    <table v-else class="w-full border-collapse text-[13px]">
+                        <thead>
+                            <tr
+                                class="text-left text-[13px] text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                <th class="px-1.5 py-[9px] font-medium">
+                                    Product
+                                </th>
+                                <th class="px-1.5 py-[9px] font-medium">
+                                    Batch
+                                </th>
+                                <th class="px-1.5 py-[9px] font-medium">
+                                    Supplier
+                                </th>
+                                <th
+                                    class="px-1.5 py-[9px] text-right font-medium"
+                                >
+                                    Can return
+                                </th>
+                                <th class="px-1.5 py-[9px]">
+                                    <span class="sr-only">Pick</span>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="lot in returns.lots.rows"
+                                :key="lot.id"
+                                class="align-top [&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10"
+                                :data-testid="`return-lot-${lot.id}`"
+                            >
+                                <td
+                                    class="px-1.5 py-[9px]"
+                                    :title="lot.sku_code"
+                                >
+                                    {{ lot.item || lot.sku_code }}
+                                    <span
+                                        v-if="lot.outcome === 'quarantined'"
+                                        class="ml-1 rounded-full bg-[#fff4dc] px-2 py-0.5 text-xs font-semibold text-[#8a5a00] dark:bg-amber-500/15 dark:text-amber-300"
+                                        >Quarantined</span
+                                    >
+                                </td>
+                                <td class="px-1.5 py-[9px] whitespace-nowrap">
+                                    {{ lot.batch_number }}
+                                    <span
+                                        class="block text-xs text-[#6e6e73] dark:text-muted-foreground"
+                                        >Exp
+                                        {{ formatDate(lot.expiry_date) }}</span
+                                    >
+                                </td>
+                                <td class="px-1.5 py-[9px]">
+                                    {{ lot.supplier }}
+                                    <span
+                                        class="block text-xs text-[#6e6e73] dark:text-muted-foreground"
+                                        >DO {{ lot.delivery_reference }}</span
+                                    >
+                                </td>
+                                <td
+                                    class="px-1.5 py-[9px] text-right whitespace-nowrap"
+                                    :title="`Received ${qty(lot.received_quantity)} · on hand ${qty(lot.on_hand)}`"
+                                >
+                                    {{ qty(lot.returnable) }}
+                                    {{ lot.stock_unit }}
+                                </td>
+                                <td class="px-1.5 py-[9px] text-right">
+                                    <button
+                                        type="button"
+                                        class="inline-flex min-h-11 items-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold text-[#006ae0] hover:bg-primary/10 disabled:opacity-50 lg:min-h-0"
+                                        :disabled="Number(lot.returnable) <= 0"
+                                        @click="showRequest(lot)"
+                                    >
+                                        Return
+                                    </button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div
+                        v-if="returns.lots.lastPage > 1"
+                        class="flex items-center justify-end gap-2 text-[13px]"
+                    >
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            class="rounded-full"
+                            :disabled="returns.lots.page <= 1"
+                            @click="
+                                search(
+                                    returns.returns.page,
+                                    returns.lots.page - 1,
+                                )
+                            "
+                            >Previous</Button
                         >
-                        · on hand {{ lot.on_hand }} · can return
-                        {{ lot.returnable }}</span
-                    >
-                    <button
-                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
-                        :disabled="lot.returnable === '0.000'"
-                        @click="
-                            lotsOpen = false;
-                            showRequest(lot);
-                        "
-                    >
-                        Request return
-                    </button>
-                </div>
-                <div
-                    v-if="returns.lots.lastPage > 1"
-                    class="flex flex-wrap gap-2"
+                        <span
+                            >Page {{ returns.lots.page }} of
+                            {{ returns.lots.lastPage }}</span
+                        >
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            class="rounded-full"
+                            :disabled="
+                                returns.lots.page >= returns.lots.lastPage
+                            "
+                            @click="
+                                search(
+                                    returns.returns.page,
+                                    returns.lots.page + 1,
+                                )
+                            "
+                            >Next</Button
+                        >
+                    </div>
+                </template>
+                <form
+                    v-else
+                    class="flex flex-col gap-3"
+                    @submit.prevent="submit"
                 >
-                    <button
-                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
-                        :disabled="returns.lots.page <= 1"
-                        @click="
-                            search(returns.returns.page, returns.lots.page - 1)
+                    <div
+                        class="rounded-[10px] bg-[#f5f9ff] px-3 py-2.5 text-[13px] dark:bg-blue-500/10"
+                        data-testid="return-picked"
+                    >
+                        <p class="font-semibold">
+                            {{ picked.item || picked.sku_code }} · batch
+                            {{ picked.batch_number }}
+                        </p>
+                        <p class="text-[#6e6e73] dark:text-muted-foreground">
+                            {{ picked.supplier }} · DO
+                            {{ picked.delivery_reference }} · expires
+                            {{ formatDate(picked.expiry_date) }} · up to
+                            {{ qty(picked.returnable) }} {{ picked.stock_unit }}
+                        </p>
+                    </div>
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <label class="block text-[13px]"
+                            ><span class="font-medium"
+                                >Quantity ({{ form.unit }})</span
+                            ><input
+                                v-model="form.quantity"
+                                inputmode="decimal"
+                                required
+                                :aria-invalid="!!form.errors.quantity"
+                                class="mt-1 h-11 w-full min-w-0 rounded-[10px] !border-[1px] border-0 border-[#8a8a93] bg-card px-2.5 text-[13px] lg:h-[34px] dark:border-white/25"
+                        /></label>
+                        <div class="text-[13px]">
+                            <span id="return-reason-label" class="font-medium"
+                                >Reason</span
+                            >
+                            <OperationalSelect
+                                v-model="form.reason"
+                                class="mt-1"
+                                label="Reason"
+                                labelledby="return-reason-label"
+                                :options="
+                                    returns.reasons.map((reason) => ({
+                                        value: reason,
+                                        label:
+                                            supplierReturnReasonLabels[
+                                                reason
+                                            ] ?? reason,
+                                    }))
+                                "
+                            />
+                        </div>
+                    </div>
+                    <InputError :message="form.errors.quantity" />
+                    <InputError :message="form.errors.reason" />
+                    <label class="block text-[13px]"
+                        ><span class="font-medium"
+                            >Supplier return ref. (optional)</span
+                        ><input
+                            v-model="form.supplier_reference"
+                            maxlength="100"
+                            class="mt-1 h-11 w-full min-w-0 rounded-[10px] !border-[1px] border-0 border-[#8a8a93] bg-card px-2.5 text-[13px] lg:h-[34px] dark:border-white/25"
+                    /></label>
+                    <InputError :message="form.errors.supplier_reference" />
+                    <InputError
+                        :message="
+                            form.errors.receipt_lot_id ??
+                            form.errors.unit ??
+                            form.errors.expected_branch_id
                         "
-                    >
-                        Previous
-                    </button>
-                    <span class="self-center text-sm"
-                        >Page {{ returns.lots.page }} of
-                        {{ returns.lots.lastPage }}</span
-                    >
-                    <button
-                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
-                        :disabled="returns.lots.page >= returns.lots.lastPage"
-                        @click="
-                            search(returns.returns.page, returns.lots.page + 1)
-                        "
-                    >
-                        Next
-                    </button>
-                </div>
+                    />
+                    <div class="flex justify-end gap-2 pt-1">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            class="min-h-11 rounded-full lg:min-h-9"
+                            @click="picked = null"
+                            >Back</Button
+                        >
+                        <Button
+                            type="submit"
+                            class="min-h-11 rounded-full lg:min-h-9"
+                            :disabled="form.processing"
+                            data-testid="return-send"
+                            >Send for approval</Button
+                        >
+                    </div>
+                </form>
             </DialogContent>
         </Dialog>
         <Dialog v-model:open="open">
