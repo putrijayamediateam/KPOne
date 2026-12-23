@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import BillingHubTabs from '@/components/billing/BillingHubTabs.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
@@ -43,13 +44,19 @@ const props = defineProps<{
 }>();
 
 const panel = computed(() => props.work.mode === 'panel');
+// Billing and Panel build, page 1 (from the prototype): one Billing page with its pill tabs; the subtitle names the list
+// and the branch.
 const title = computed(() =>
     panel.value ? 'Panel responsibility' : 'Billing desk',
 );
 const description = computed(() =>
     panel.value
         ? `${props.work.branch} · Current Panel responsibility reviews`
-        : `${props.work.branch} · ${props.work.total} finalized ${props.work.total === 1 ? 'invoice' : 'invoices'}`,
+        : `Finalized invoices · ${props.work.branch}`,
+);
+const countLine = computed(
+    () =>
+        `${props.work.total} ${props.work.total === 1 ? 'invoice' : 'invoices'}`,
 );
 // One branch on every row: the page subtitle already names it, so the Branch column is shown only when rows differ.
 const singleBranch = computed(
@@ -76,13 +83,15 @@ const turnPage = (page: number) =>
 <template>
     <Head :title="title" />
     <main class="w-full space-y-4 px-4 py-6 sm:px-6 lg:px-8">
-        <PageHeader :title="title" :description="description">
+        <PageHeader title="Billing" :description="description">
             <template v-if="panel" #actions>
                 <ActionLink href="/workspace" variant="secondary">
                     Return to Workspace
                 </ActionLink>
             </template>
         </PageHeader>
+
+        <BillingHubTabs :current="panel ? 'panel' : 'desk'" />
 
         <p
             v-if="panel"
@@ -190,98 +199,101 @@ const turnPage = (page: number) =>
             </ul>
         </section>
 
-        <OperationalTable
+        <section
             v-else
-            :label="title"
-            :columns="columnCount"
-            min-width="900px"
-            fit
-            data-testid="billing-desk-list"
+            aria-labelledby="billing-desk-title"
+            class="rounded-[18px] bg-card px-3.5 pt-3.5 pb-2 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+            data-testid="billing-desk-card"
         >
-            <template #head>
-                <tr>
-                    <th scope="col">Patient</th>
-                    <th v-if="!singleBranch" scope="col" data-priority="low">
-                        Branch
-                    </th>
-                    <th
-                        v-for="part in PARTS"
-                        :key="part.key"
-                        scope="col"
-                        class="text-right"
-                    >
-                        {{ part.label }}
-                    </th>
-                    <th scope="col" class="text-right">Total</th>
-                    <th scope="col" class="text-right">
-                        <span class="sr-only">Action</span>
-                    </th>
-                </tr>
-            </template>
+            <h2
+                id="billing-desk-title"
+                class="text-[15px] font-semibold tracking-[-0.01em]"
+            >
+                Finalized invoices
+            </h2>
+            <p class="mb-2 text-[12px] text-muted-foreground">
+                {{ countLine }}
+            </p>
+            <OperationalTable
+                :label="title"
+                :columns="columnCount"
+                min-width="900px"
+                fit
+                class="!rounded-none !border-0 !shadow-none [&_thead]:!bg-transparent [&_thead]:!text-[12.5px] [&_thead]:!font-medium"
+                data-testid="billing-desk-list"
+            >
+                <template #head>
+                    <tr>
+                        <th scope="col">Patient</th>
+                        <th
+                            v-if="!singleBranch"
+                            scope="col"
+                            data-priority="low"
+                        >
+                            Branch
+                        </th>
+                        <th v-for="part in PARTS" :key="part.key" scope="col">
+                            {{ part.label }}
+                        </th>
+                        <th scope="col">Total</th>
+                        <th scope="col">Action</th>
+                    </tr>
+                </template>
 
-            <template #body>
-                <tr
-                    v-for="row in work.data"
-                    :key="row.invoiceNumber"
-                    class="cursor-pointer"
-                    data-testid="billing-desk-row"
-                    @click="openRow($event, row.reviewUrl)"
-                >
-                    <td>
-                        <span class="block font-medium text-foreground">{{
-                            row.patientName
-                        }}</span>
-                        <span class="block text-xs text-muted-foreground"
-                            >{{ row.visitNumber }} ·
-                            <span class="font-mono">{{
-                                row.invoiceNumber
-                            }}</span></span
-                        >
-                    </td>
-                    <td v-if="!singleBranch">{{ row.branch }}</td>
-                    <template v-if="row.state">
-                        <td
-                            v-for="part in PARTS"
-                            :key="part.key"
-                            class="text-right whitespace-nowrap tabular-nums"
-                            :class="
-                                row.state[part.key] > 0
-                                    ? part.key === 'due_now'
-                                        ? 'font-semibold text-warning-strong'
-                                        : 'text-foreground'
-                                    : 'text-muted-foreground'
-                            "
-                        >
-                            <template v-if="row.state[part.key] > 0">{{
-                                myr(row.state[part.key])
-                            }}</template
-                            ><span v-else
-                                ><span aria-hidden="true">–</span
-                                ><span class="sr-only">{{
-                                    myr(row.state[part.key])
-                                }}</span></span
+                <template #body>
+                    <tr
+                        v-for="row in work.data"
+                        :key="row.invoiceNumber"
+                        class="cursor-pointer"
+                        data-testid="billing-desk-row"
+                        @click="openRow($event, row.reviewUrl)"
+                    >
+                        <td>
+                            <span
+                                class="block text-[14px] font-semibold text-foreground"
+                                >{{ row.patientName }}</span
+                            >
+                            <span
+                                class="block text-[12px] text-muted-foreground"
+                                >{{ row.visitNumber }} ·
+                                {{ row.invoiceNumber }}</span
                             >
                         </td>
-                        <td
-                            class="text-right font-semibold whitespace-nowrap tabular-nums"
-                        >
-                            {{ myr(row.state.total) }}
+                        <td v-if="!singleBranch">{{ row.branch }}</td>
+                        <template v-if="row.state">
+                            <td
+                                v-for="part in PARTS"
+                                :key="part.key"
+                                class="whitespace-nowrap tabular-nums"
+                                :class="
+                                    part.key === 'due_now'
+                                        ? 'text-[14px] font-semibold text-foreground'
+                                        : 'text-foreground'
+                                "
+                            >
+                                {{ myr(row.state[part.key]) }}
+                            </td>
+                            <td
+                                class="whitespace-nowrap text-foreground tabular-nums"
+                            >
+                                {{ myr(row.state.total) }}
+                            </td>
+                        </template>
+                        <td>
+                            <ActionLink
+                                :href="row.reviewUrl"
+                                variant="secondary"
+                                size="sm"
+                                class="min-h-11 rounded-full px-3.5 font-semibold lg:min-h-8"
+                                :aria-label="`Review ${row.invoiceNumber}`"
+                            >
+                                Review
+                            </ActionLink>
                         </td>
-                    </template>
-                    <td class="text-right">
-                        <ActionLink
-                            :href="row.reviewUrl"
-                            variant="secondary"
-                            size="sm"
-                            class="min-h-11 rounded-full px-4 lg:min-h-9"
-                            :aria-label="`Review ${row.invoiceNumber}`"
-                        >
-                            Review
-                        </ActionLink>
-                    </td>
-                </tr>
-            </template>
-        </OperationalTable>
+                    </tr>
+                </template>
+            </OperationalTable>
+        </section>
 
         <CompactPagination
             v-if="work.total > 0"

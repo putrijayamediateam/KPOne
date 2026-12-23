@@ -27,17 +27,17 @@ final class ShellMenu
         // Registration board's Dispensing tab, so it has no row; Dispensary settings and the waiting-room display moved to
         // Settings, Clinic settings.
         'front_desk' => ['Front desk', 'clipboard', [
-            ['Registration board', ['/registration', '/registration-review', '/follow-ups', '/patients']],
+            // Billing and Panel build (owner, 22 Dec 2026, card A): Awaiting billing is only a Registration board tab.
+            ['Registration board', ['/registration', '/registration-review', '/follow-ups', '/patients', '/registration?tab=billing']],
         ]],
         'consultation' => ['Consultation', 'stethoscope', [
             ['Consultation queue', ['/queue']],
         ]],
+        // Billing and Panel build (owner, 22 Dec 2026, card A, from the prototype): two menus, Billing and Panel; each page is a
+        // pill tab on the pages themselves (BillingHubTabs, PanelHubTabs).
         'billing' => ['Billing and Panel', 'receipt', [
-            ['Billing desk', ['/financial-work', '/panel-responsibility']],
-            ['Awaiting billing', ['/registration?tab=billing']],
-            ['Collect and close', ['/pay-later-collections', '/cash-closings', '/payment-reconciliations']],
-            ['Panel claims', ['/panel-claims', '/panel-claims/follow-up', '/panel-invoices', '/panel-remittances', '/panel-payment-corrections']],
-            ['Panel setup', ['/checkout-settings', '/panel-price-changes', '/panel-medicine-lists']],
+            ['Billing', ['/financial-work', '/panel-responsibility', '/pay-later-collections', '/cash-closings', '/payment-reconciliations']],
+            ['Panel', ['/panel-claims', '/panel-claims/follow-up', '/panel-invoices', '/panel-remittances', '/panel-payment-corrections', '/checkout-settings', '/panel-price-changes', '/panel-medicine-lists']],
         ]],
         // Inventory build, slice 2, then the owner on 18 Dec 2026 (3:39pm, from the prototype): Inventory is one side panel
         // row with three menus, Product & service (catalogue and prices), Inventory (the five page tabs of inventory-hubs.ts)
@@ -75,7 +75,7 @@ final class ShellMenu
     /** Inventory hub pages that are not menu rows, so the open hub still lights on them (the pages of inventory-hubs.ts). */
     /** PNL-MED-2: the Medicine lookup is a Panel claims tab with no menu row of its own. */
     // The Dispensing tab's pages (Returns to check, a dispensing case) belong to the Registration board's row.
-    private const BILLING_MATCH = ['Panel claims' => ['/panel-medicines'], 'Registration board' => ['/dispensary']];
+    private const BILLING_MATCH = ['Panel' => ['/panel-medicines'], 'Billing' => ['/cash-closings/month'], 'Registration board' => ['/dispensary']];
 
     private const INVENTORY_MATCH = [
         'Inventory' => ['/inventory/reorder-levels', '/inventory/stock-review', '/inventory/batch-holds', '/inventory/recalls', '/inventory/treatment-usage',
@@ -118,8 +118,8 @@ final class ShellMenu
             }
         }
 
-        // The Awaiting billing board is a tab of the Registration board, so no Clinic Management row names it: it gets its own
-        // hub, behind the permission of the tab itself.
+        // The Awaiting billing board is a tab of the Registration board, so no Clinic Management row names it: it sits in the
+        // Registration board row, behind the permission of the tab itself.
         if ($actor->can('visits.view.branch') && $actor->can('billing.view.branch')) {
             $links[] = ['title' => 'Awaiting billing', 'href' => route('registration.index', ['tab' => 'billing'], absolute: false)];
         }

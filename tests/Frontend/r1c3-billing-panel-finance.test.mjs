@@ -32,7 +32,8 @@ test('Panel and Finance work queues compile with operational table and action se
     assert.doesNotMatch(work, /underline/);
     // Page 117 layout A (owner, 10 Dec 2026): the table has a column per invoice part, counted from PARTS.
     assert.match(work, /:columns="columnCount"/);
-    assert.match(work, /text-right[^\n]*tabular-nums/);
+    // Billing and Panel build, page 1 (prototype): amounts sit left in their columns, like the prototype's table.
+    assert.match(work, /class="whitespace-nowrap tabular-nums"/);
 });
 
 test('Billing and Completed Visit compile with distinct read-only and governed settlement presentation', () => {

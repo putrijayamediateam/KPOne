@@ -13,9 +13,11 @@ const page = readFileSync(
 test('page 117 Billing desk: no Return button on the finance list, branch and count as the description', () => {
     assert.match(page, /<template v-if="panel" #actions>/);
     assert.match(page, /'Billing desk'/);
+    // Billing and Panel build, page 1 (prototype): the subtitle names the list and the branch; the count sits on the card.
+    assert.match(page, /`Finalized invoices · \$\{props\.work\.branch\}`/);
     assert.match(
         page,
-        /finalized \$\{props\.work\.total === 1 \? 'invoice' : 'invoices'\}/,
+        /\$\{props\.work\.total === 1 \? 'invoice' : 'invoices'\}/,
     );
 });
 
@@ -32,11 +34,8 @@ test('page 117 Billing desk layout A: one fitted table with a column per part, T
     assert.match(page, />\s*Total\s*<\/th>/);
     assert.match(page, /@click="openRow\(\$event, row\.reviewUrl\)"/);
     assert.match(page, /:aria-label="`Review \$\{row\.invoiceNumber\}`"/);
-    // An empty part shows a dash but is still read out as an amount.
-    assert.match(
-        page,
-        /<span aria-hidden="true">–<\/span\s*><span class="sr-only">/,
-    );
+    // Billing and Panel build, page 1 (prototype): every part shows its amount, RM 0.00 included.
+    assert.match(page, /\{\{ myr\(row\.state\[part\.key\]\) \}\}/);
     assert.doesNotMatch(page, /money-bar/);
 });
 
