@@ -1059,6 +1059,8 @@ if (typeof window !== 'undefined') {
         openStoreRequest();
     } else if (hash.startsWith('#stock-request-')) {
         pickedStockRequestId.value = hash.slice('#stock-request-'.length);
+        // Page 10: on the On the way table, an Open from Requests from branches opens the transfer pop-up.
+        transferOpen.value = props.transferTable === true;
         scrollToId(hash.slice(1));
     }
 }
@@ -1072,6 +1074,48 @@ const transferRows = computed(() =>
               : true,
     ),
 );
+// Page 10 (owner, 22 Dec 2026): the prototype's plain status chips on On the way.
+const transferChip = (row: DocumentRow): { label: string; tone: string } => {
+    const short = (row.differences ?? []).filter(
+        (d) => d.status === 'open',
+    ).length;
+
+    if (short > 0) {
+        return {
+            label: 'Received, short (HQ notified)',
+            tone: 'bg-[#fdecec] text-[#c7141f] dark:bg-destructive/15 dark:text-destructive',
+        };
+    }
+
+    const words: Record<string, [string, string]> = {
+        requested: [
+            'Waiting',
+            'bg-[#fff4dc] text-[#8a5a00] dark:bg-warning/15 dark:text-warning',
+        ],
+        approved: [
+            'Approved',
+            'bg-[#e8f0fe] text-[#1a4fa0] dark:bg-primary/15 dark:text-primary',
+        ],
+        dispatched: [
+            'On the way',
+            'bg-[#fff4dc] text-[#8a5a00] dark:bg-warning/15 dark:text-warning',
+        ],
+        received: [
+            'Received',
+            'bg-[#e9f8ee] text-[#1d7a3a] dark:bg-success/15 dark:text-success',
+        ],
+        rejected: [
+            'Rejected',
+            'bg-[#fdecec] text-[#c7141f] dark:bg-destructive/15 dark:text-destructive',
+        ],
+    };
+    const [label, tone] = words[row.status] ?? [
+        row.status,
+        'bg-muted text-muted-foreground',
+    ];
+
+    return { label, tone };
+};
 // On the way (prototype parity): "Item × quantity" per line, as the prototype's Items column.
 const transferItems = (row: DocumentRow) =>
     row.lines
@@ -3307,17 +3351,41 @@ const saveReorder = () =>
                     data-testid="transfer-table"
                 >
                     <table class="w-full text-left text-[13px]">
-                        <thead class="text-xs text-muted-foreground">
-                            <tr class="border-b">
-                                <th class="px-2 py-2 font-medium">
+                        <thead>
+                            <tr>
+                                <th
+                                    class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                >
                                     Transfer DO
                                 </th>
-                                <th class="px-2 py-2 font-medium">From</th>
-                                <th class="px-2 py-2 font-medium">To</th>
-                                <th class="px-2 py-2 font-medium">Items</th>
-                                <th class="px-2 py-2 font-medium">Sent</th>
-                                <th class="px-2 py-2 font-medium">Status</th>
-                                <th class="px-2 py-2">
+                                <th
+                                    class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                >
+                                    From
+                                </th>
+                                <th
+                                    class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                >
+                                    To
+                                </th>
+                                <th
+                                    class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                >
+                                    Items
+                                </th>
+                                <th
+                                    class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                >
+                                    Sent
+                                </th>
+                                <th
+                                    class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                >
+                                    Status
+                                </th>
+                                <th
+                                    class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                >
                                     <span class="sr-only">Open</span>
                                 </th>
                             </tr>
@@ -3326,7 +3394,7 @@ const saveReorder = () =>
                             <tr v-if="transferRows.length === 0">
                                 <td
                                     colspan="7"
-                                    class="px-2 py-3 text-muted-foreground"
+                                    class="px-1.5 py-[9px] text-muted-foreground"
                                 >
                                     Nothing on the way.
                                 </td>
@@ -3334,32 +3402,36 @@ const saveReorder = () =>
                             <tr
                                 v-for="row in transferRows"
                                 :key="`transfer-row-${row.publicId}`"
-                                class="border-b last:border-b-0"
+                                class="[&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10"
                             >
                                 <td
-                                    class="px-2 py-2.5 font-semibold whitespace-nowrap"
+                                    class="px-1.5 py-[9px] font-semibold whitespace-nowrap"
                                 >
                                     {{ row.number }}
                                 </td>
-                                <td class="px-2 py-2.5">{{ row.source }}</td>
-                                <td class="px-2 py-2.5">
+                                <td class="px-1.5 py-[9px]">
+                                    {{ row.source }}
+                                </td>
+                                <td class="px-1.5 py-[9px]">
                                     {{ row.destination }}
                                 </td>
-                                <td class="px-2 py-2.5 text-xs">
+                                <td class="px-1.5 py-[9px] text-xs">
                                     {{ transferItems(row) }}
                                 </td>
-                                <td class="px-2 py-2.5 whitespace-nowrap">
+                                <td class="px-1.5 py-[9px] whitespace-nowrap">
                                     {{ row.sentOn ?? '—' }}
                                 </td>
-                                <td class="px-2 py-2.5">
-                                    <StatusBadge :status="row.status" />
+                                <td class="px-1.5 py-[9px]">
+                                    <span
+                                        class="inline-flex rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap"
+                                        :class="transferChip(row).tone"
+                                        >{{ transferChip(row).label }}</span
+                                    >
                                 </td>
-                                <td class="px-2 py-2.5 text-right">
+                                <td class="px-1.5 py-[9px] text-right">
                                     <Button
                                         type="button"
-                                        size="sm"
-                                        variant="outline"
-                                        class="min-h-11 rounded-full lg:min-h-8"
+                                        class="inline-flex h-auto min-h-11 items-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold text-[#006ae0] hover:bg-primary/10 lg:min-h-0"
                                         :aria-label="`Open ${row.number}`"
                                         @click="openTransferRow(row.publicId)"
                                         >Open</Button

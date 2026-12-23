@@ -465,7 +465,7 @@ final class CentralStoreService
         $rows = $open
             ->join('inventory_locations as destination', fn ($j) => $j->on('destination.id', '=', 'request.destination_location_id')->on('destination.organisation_id', '=', 'request.organisation_id'))
             ->orderBy('request.requested_at')->orderBy('request.id')->limit(self::REQUEST_CAP)
-            ->selectRaw('request.public_id, request.request_number, request.status, request.requested_at, request.requesting_branch_id, source.name as source_name, destination.name as destination_name,
+            ->selectRaw('request.public_id, request.request_number, request.status, request.requested_at, request.requesting_branch_id, request.lock_version, request.ai_proposal_id, source.name as source_name, destination.name as destination_name,
                 (SELECT COUNT(*) FROM inventory_stock_request_lines line WHERE line.stock_request_id = request.id) as line_count,
                 request.requested_by_user_id,
                 (SELECT string_agg(item.generic_name || \' × \' || trim_scale(line.requested_quantity::numeric)::text || \' \' || sku.stock_unit, \', \' ORDER BY line.id)
@@ -475,6 +475,10 @@ final class CentralStoreService
         // UI parity (prototype "Items" and "By" columns); names follow the existing staff visibility rule.
         $name = $viewer === null ? fn (): ?string => null : app(InventoryStaffNames::class)->resolver($viewer, $rows->pluck('requested_by_user_id'));
         $zones = Branch::query()->where('organisation_id', $organisationId)->get(['id', 'timezone'])->keyBy('id');
+        // Page 10 (owner, 22 Dec 2026): Approve and Reject on the row, offered only where StockRequestService::decision allows them:
+        // a waiting request of the viewer's active branch, approver permission; the service still checks everything again.
+        $decideBranchId = $viewer !== null && $viewer->can(StockRequestService::APPROVE_PERMISSION) && $viewer->can(StockRequestService::WAREHOUSE_PERMISSION)
+            ? $this->branches->activeBranch($viewer)?->id : null;
         $active = [];
         foreach ($branches as $branch) {
             $active[$branch->id] = true;
@@ -491,6 +495,9 @@ final class CentralStoreService
                 'from' => (string) $row->source_name, 'to' => (string) $row->destination_name, 'lineCount' => (int) $row->line_count,
                 'items' => (string) ($row->items ?? ''), 'by' => $name($row->requested_by_user_id === null ? null : (int) $row->requested_by_user_id),
                 'href' => '/inventory/transfers#stock-request-'.$row->public_id,
+                'branchId' => $branchId, 'lockVersion' => (int) $row->lock_version,
+                'canDecide' => $decideBranchId === $branchId && (string) $row->status === StockRequest::STATUS_REQUESTED
+                    && ! ($row->ai_proposal_id !== null && (int) $row->requested_by_user_id === $viewer?->id),
             ];
             if (isset($active[$branchId])) {
                 $byBranch[$branchId][] = $item;

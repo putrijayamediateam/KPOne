@@ -221,6 +221,9 @@ final class CentralStoreTest extends VisitTestCase
         $this->assertSame(['requested', 'approved'], array_column($groups[$this->branch->name]['rows'], 'status'));
         $this->assertSame([$second->public_id], array_column($groups[$this->other->name]['rows'], 'publicId'));
         $this->assertSame('/inventory/transfers#stock-request-'.$first->public_id, $groups[$this->branch->name]['rows'][0]['href']);
+        // Page 10: Approve and Reject show only on a waiting request of the viewer's active branch.
+        $this->assertSame([true, false], array_column($groups[$this->branch->name]['rows'], 'canDecide'));
+        $this->assertSame([false], array_column($groups[$this->other->name]['rows'], 'canDecide'));
     }
 
     public function test_sent_this_week_follows_the_branch_local_week_and_counts_rejected_requests(): void

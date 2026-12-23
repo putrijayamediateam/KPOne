@@ -67,6 +67,9 @@ type RequestRow = {
     items: string;
     by: string | null;
     href: string;
+    branchId: number;
+    lockVersion: number;
+    canDecide: boolean;
 };
 type WeekCard = {
     branchId: number;
@@ -134,17 +137,49 @@ const weekWords = (card: WeekCard): string =>
         ? `Sent ${card.sentOn}${card.sentBy ? ` by ${card.sentBy}` : ''}`
         : 'Not sent yet';
 
+// Page 10 (owner, 22 Dec 2026): the prototype's plain chips.
 const statusWords: Record<RequestRow['status'], string> = {
-    requested: 'Waiting for approval',
+    requested: 'Waiting',
     approved: 'Approved',
-    dispatched: 'Dispatched',
-    received_with_differences: 'Received with differences',
+    dispatched: 'Sent',
+    received_with_differences: 'Received, short',
 };
-const statusTone: Record<RequestRow['status'], Tone> = {
-    requested: 'warning',
-    approved: 'neutral',
-    dispatched: 'neutral',
-    received_with_differences: 'warning',
+const statusChip: Record<RequestRow['status'], string> = {
+    requested:
+        'bg-[#fff4dc] text-[#8a5a00] dark:bg-warning/15 dark:text-warning',
+    approved:
+        'bg-[#e8f0fe] text-[#1a4fa0] dark:bg-primary/15 dark:text-primary',
+    dispatched:
+        'bg-[#e9f8ee] text-[#1d7a3a] dark:bg-success/15 dark:text-success',
+    received_with_differences:
+        'bg-[#fdecec] text-[#c7141f] dark:bg-destructive/15 dark:text-destructive',
+};
+// "Wed 23 Dec 2026" -> "23 Dec", like the prototype.
+const shortDate = (value: string) => value.split(' ').slice(1, 3).join(' ');
+
+// Page 10: Approve and Reject on the row, through the same routes as Transfer stock; the server checks everything again.
+const deciding = ref(false);
+const rejecting = ref<RequestRow | null>(null);
+const rejectReason = ref('');
+const decide = (row: RequestRow, action: 'approve' | 'reject', extra = {}) =>
+    router.post(
+        `/inventory/stock-requests/${row.publicId}/${action}`,
+        {
+            expected_branch_id: row.branchId,
+            lock_version: row.lockVersion,
+            ...extra,
+        },
+        {
+            preserveScroll: true,
+            onStart: () => (deciding.value = true),
+            onFinish: () => (deciding.value = false),
+            onSuccess: () => (rejecting.value = null),
+        },
+    );
+const approve = (row: RequestRow) => decide(row, 'approve');
+const startReject = (row: RequestRow) => {
+    rejectReason.value = '';
+    rejecting.value = row;
 };
 
 const levelWords = (cell: BranchCell, unit: string): string =>
@@ -567,16 +602,42 @@ const saveDay = () =>
             </p>
             <div v-else class="overflow-x-auto">
                 <table class="w-full text-left text-[13px]">
-                    <thead class="text-xs text-muted-foreground">
-                        <tr class="border-b">
-                            <th class="px-2 py-2 font-medium">Request</th>
-                            <th class="px-2 py-2 font-medium">Branch</th>
-                            <th class="px-2 py-2 font-medium">Items</th>
-                            <th class="px-2 py-2 font-medium">By</th>
-                            <th class="px-2 py-2 font-medium">Date</th>
-                            <th class="px-2 py-2 font-medium">Status</th>
-                            <th class="px-2 py-2">
-                                <span class="sr-only">Open</span>
+                    <thead>
+                        <tr>
+                            <th
+                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                Request
+                            </th>
+                            <th
+                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                Branch
+                            </th>
+                            <th
+                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                Items
+                            </th>
+                            <th
+                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                By
+                            </th>
+                            <th
+                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                Date
+                            </th>
+                            <th
+                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                Status
+                            </th>
+                            <th
+                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                <span class="sr-only">Actions</span>
                             </th>
                         </tr>
                     </thead>
@@ -588,38 +649,64 @@ const saveDay = () =>
                             <tr
                                 v-for="row in group.rows"
                                 :key="row.publicId"
-                                class="border-b align-top last:border-b-0"
+                                class="align-top [&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10"
                                 data-testid="central-store-request"
                             >
                                 <td
-                                    class="px-2 py-2.5 font-semibold whitespace-nowrap"
+                                    class="px-1.5 py-[9px] font-semibold whitespace-nowrap"
                                 >
                                     {{ row.number }}
                                 </td>
-                                <td class="px-2 py-2.5">{{ group.branch }}</td>
-                                <td class="px-2 py-2.5 text-xs">
+                                <td class="px-1.5 py-[9px]">
+                                    {{ group.branch }}
+                                </td>
+                                <td class="px-1.5 py-[9px] text-xs">
                                     {{
                                         row.items ||
                                         `${row.lineCount} ${row.lineCount === 1 ? 'line' : 'lines'}`
                                     }}
                                 </td>
-                                <td class="px-2 py-2.5">{{ row.by ?? '—' }}</td>
-                                <td class="px-2 py-2.5 whitespace-nowrap">
-                                    {{ row.requestedOn }}
+                                <td class="px-1.5 py-[9px]">
+                                    {{ row.by ?? '—' }}
                                 </td>
-                                <td class="px-2 py-2.5">
-                                    <StatusBadge
-                                        :status="row.status"
-                                        :tone="statusTone[row.status]"
-                                        :label="statusWords[row.status]"
-                                    />
+                                <td class="px-1.5 py-[9px] whitespace-nowrap">
+                                    {{ shortDate(row.requestedOn) }}
                                 </td>
-                                <td class="px-2 py-2.5 text-right">
-                                    <Link
-                                        :href="row.href"
-                                        class="inline-flex min-h-9 items-center rounded-full border px-3.5 text-[13px] font-semibold hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                        >Open</Link
+                                <td class="px-1.5 py-[9px] whitespace-nowrap">
+                                    <span
+                                        class="inline-flex rounded-full px-2 py-0.5 text-xs font-semibold"
+                                        :class="statusChip[row.status]"
+                                        >{{ statusWords[row.status] }}</span
                                     >
+                                </td>
+                                <td
+                                    class="px-1.5 py-[9px] text-right whitespace-nowrap"
+                                >
+                                    <span class="inline-flex gap-1.5">
+                                        <Button
+                                            v-if="row.canDecide"
+                                            type="button"
+                                            :disabled="deciding"
+                                            class="inline-flex h-auto min-h-11 items-center rounded-full bg-[#006ae0] px-3 py-[5px] text-xs font-semibold text-white hover:bg-[#006ae0]/90 lg:min-h-0"
+                                            data-testid="central-store-approve"
+                                            @click="approve(row)"
+                                            >Approve</Button
+                                        >
+                                        <Button
+                                            v-if="row.canDecide"
+                                            type="button"
+                                            :disabled="deciding"
+                                            class="inline-flex h-auto min-h-11 items-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold text-[#006ae0] hover:bg-primary/10 lg:min-h-0"
+                                            data-testid="central-store-reject"
+                                            @click="startReject(row)"
+                                            >Reject</Button
+                                        >
+                                        <Link
+                                            :href="row.href"
+                                            class="inline-flex h-auto min-h-11 items-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold text-[#006ae0] hover:bg-primary/10 lg:min-h-0"
+                                            >Open</Link
+                                        >
+                                    </span>
                                 </td>
                             </tr>
                         </template>
@@ -635,6 +722,54 @@ const saveDay = () =>
                 {{ store.requestsMore }} more.
             </p>
         </section>
+
+        <Dialog
+            :open="rejecting !== null"
+            @update:open="(open) => !open && (rejecting = null)"
+        >
+            <DialogContent
+                class="sm:max-w-[420px]"
+                data-testid="central-store-reject-dialog"
+            >
+                <DialogHeader>
+                    <DialogTitle>Reject {{ rejecting?.number }}</DialogTitle>
+                    <DialogDescription
+                        >The branch sees your reason.</DialogDescription
+                    >
+                </DialogHeader>
+                <label class="grid gap-1 text-[13px]">
+                    <span class="font-medium">Reason</span>
+                    <textarea
+                        v-model="rejectReason"
+                        rows="3"
+                        maxlength="300"
+                        class="w-full min-w-0 rounded-[10px] !border-[1px] border-0 border-[#6e6e73] bg-card px-2.5 py-2 text-[13px] dark:border-white/25"
+                    />
+                </label>
+                <div class="flex justify-end gap-2">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        class="rounded-full"
+                        @click="rejecting = null"
+                        >Back</Button
+                    >
+                    <Button
+                        type="button"
+                        variant="destructive"
+                        class="rounded-full"
+                        :disabled="deciding || rejectReason.trim() === ''"
+                        @click="
+                            rejecting &&
+                            decide(rejecting, 'reject', {
+                                reason: rejectReason.trim(),
+                            })
+                        "
+                        >Reject</Button
+                    >
+                </div>
+            </DialogContent>
+        </Dialog>
 
         <!-- Owner, 22 Dec 2026 ("fix bagi sama mcm prototype"): a centred pop-up, not a side panel. -->
         <Dialog v-model:open="sheetOpen">
