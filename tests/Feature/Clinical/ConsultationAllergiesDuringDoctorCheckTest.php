@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Clinical;
 
-use App\Domain\Clinical\Dispensary\Services\DispensaryService;
 use App\Domain\Clinical\Models\PatientAllergyProfile;
 use App\Domain\Clinical\Models\PatientAllergyRecord;
 use App\Domain\Clinical\Services\PatientAllergyService;

@@ -84,6 +84,7 @@ for (const [name, page, label] of [
             ),
         );
         assert.doesNotMatch(page, /<table/);
+
         // Settings rebuild (owner OK pending, 22 Dec 2026): Preset diagnoses follows the prototype: Diagnosis | ICD-10 code | Status.
         if (name === 'Preset diagnoses') {
             assert.match(page, /<th>Diagnosis<\/th>/);
@@ -92,6 +93,7 @@ for (const [name, page, label] of [
             assert.match(page, /<th>Name<\/th>/);
             assert.match(page, /<th class="w-24 text-right">Actions<\/th>/);
         }
+
         assert.match(page, /<th class="w-44">Status<\/th>/);
         assert.match(
             page,

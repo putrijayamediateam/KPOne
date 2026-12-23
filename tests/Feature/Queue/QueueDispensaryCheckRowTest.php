@@ -3,10 +3,8 @@
 namespace Tests\Feature\Queue;
 
 use App\Domain\Clinical\Dispensary\Models\DispensaryCase;
-use App\Domain\Clinical\Dispensary\Services\DispensaryService;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Tests\Feature\Clinical\ClinicalTestCase;
 use Tests\Support\DoctorCheckFixtures;
 

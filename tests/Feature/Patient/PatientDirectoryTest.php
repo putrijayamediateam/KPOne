@@ -5,6 +5,7 @@ namespace Tests\Feature\Patient;
 use App\Domain\Identity\Models\StaffProfile;
 use App\Domain\Organisation\Models\Branch;
 use App\Domain\Organisation\Models\Department;
+use Illuminate\Support\Facades\DB;
 use Tests\Support\StaffBranchAssignmentBootstrapper;
 
 class PatientDirectoryTest extends PatientTestCase
@@ -140,12 +141,12 @@ class PatientDirectoryTest extends PatientTestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page->where('summary.allergies', []));
 
-        $log = \Illuminate\Support\Facades\DB::table('audit_logs')->where('event', 'patient.allergies.viewed')->sole();
+        $log = DB::table('audit_logs')->where('event', 'patient.allergies.viewed')->sole();
         $this->assertSame($director->id, (int) $log->actor_user_id);
         $this->assertSame(['ids' => ['patient' => $patient->patient_number]], json_decode($log->metadata, true));
 
         $doctor = $this->actor('resident_doctor');
         $this->actingAs($doctor)->get(route('patients.show', $patient))->assertOk();
-        $this->assertSame(1, \Illuminate\Support\Facades\DB::table('audit_logs')->where('event', 'patient.allergies.viewed')->count());
+        $this->assertSame(1, DB::table('audit_logs')->where('event', 'patient.allergies.viewed')->count());
     }
 }
