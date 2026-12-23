@@ -296,7 +296,7 @@ const checkError = computed(() => Object.values(checkErrors.value)[0] ?? '');
                 No medicine needs a reason for a difference.
             </p>
             <div v-else class="overflow-x-auto">
-                <table class="w-full text-left text-[13px]">
+                <table class="w-full border-collapse text-left text-[13px]">
                     <caption class="sr-only">
                         Controlled medicines
                     </caption>
@@ -350,10 +350,11 @@ const checkError = computed(() => Object.values(checkErrors.value)[0] ?? '');
                         <tr
                             v-for="row in shown"
                             :key="row.skuPublicId"
-                            class="cursor-pointer align-top hover:bg-muted/40 [&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10"
+                            class="cursor-pointer align-middle hover:bg-muted/40 [&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10"
                             :class="
-                                selected?.skuPublicId === row.skuPublicId
-                                    ? 'row-chosen'
+                                selected?.skuPublicId === row.skuPublicId &&
+                                shown.length > 1
+                                    ? 'bg-[#e8f0fe]/60 dark:bg-blue-500/10'
                                     : ''
                             "
                             @click="selectedSku = row.skuPublicId"
@@ -361,7 +362,7 @@ const checkError = computed(() => Object.values(checkErrors.value)[0] ?? '');
                             <td class="px-1.5 py-2.5">
                                 <button
                                     type="button"
-                                    class="text-left font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                    class="text-left text-[13px] font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                     :aria-pressed="
                                         selected?.skuPublicId ===
                                         row.skuPublicId
@@ -371,13 +372,18 @@ const checkError = computed(() => Object.values(checkErrors.value)[0] ?? '');
                                     {{ row.skuCode }}
                                 </button>
                                 <span
-                                    class="block text-xs text-muted-foreground"
+                                    class="block text-xs text-[#6e6e73] dark:text-muted-foreground"
                                     >{{ row.medicine }}</span
                                 >
                             </td>
                             <td class="px-1.5 py-2.5">{{ row.branch }}</td>
                             <td
-                                class="px-1.5 py-2.5 text-right font-semibold whitespace-nowrap tabular-nums"
+                                class="px-1.5 py-2.5 text-right whitespace-nowrap tabular-nums"
+                                :class="
+                                    row.blind
+                                        ? 'text-xs text-[#6e6e73] dark:text-muted-foreground'
+                                        : 'font-semibold'
+                                "
                             >
                                 {{
                                     row.blind
@@ -385,10 +391,10 @@ const checkError = computed(() => Object.values(checkErrors.value)[0] ?? '');
                                         : `${row.balance} ${row.stockUnit}`
                                 }}
                             </td>
-                            <td class="px-1.5 py-2.5 tabular-nums">
+                            <td class="px-1.5 py-2.5 text-xs tabular-nums">
                                 {{ movesWords(row) }}
                             </td>
-                            <td class="px-1.5 py-2.5">
+                            <td class="px-1.5 py-2.5 text-xs">
                                 {{ lastCheckWords(row) }}
                             </td>
                             <td class="px-1.5 py-2.5">
