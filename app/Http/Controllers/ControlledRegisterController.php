@@ -41,7 +41,8 @@ final class ControlledRegisterController extends Controller
 
     public function check(Request $request, string $sku, ControlledRegisterService $service): RedirectResponse
     {
-        $back = route('inventory.controlled-register.show', ['sku' => $sku]);
+        // Checked from the list's pop-up (owner, 22 Dec 2026): the person stays on the list.
+        $back = $request->input('from') === 'list' ? route('inventory.controlled-register') : route('inventory.controlled-register.show', ['sku' => $sku]);
         try {
             $service->check($request->user(), $sku, $request->only(['expected_branch_id', 'idempotency_key', 'seen_movement_id', 'seen_check_sequence', 'counted']));
         } catch (ValidationException $e) {

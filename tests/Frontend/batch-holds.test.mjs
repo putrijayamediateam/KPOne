@@ -9,7 +9,7 @@ test('branch hold dialogs are English, independent, bounded and clear on branch 
     for (const text of [
         'Place safety hold',
         'Release hold',
-        'Controlled reason',
+        '<span>Reason</span',
         // Owner, 21 Dec 2026 (prototype): the batch picker inside Place safety hold, and the recall card beside it.
         'Search SKU or batch',
         'Start a recall',

@@ -15,13 +15,6 @@ import {
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
-import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { StatusBadge } from '@/components/ui/status';
 
@@ -845,7 +838,7 @@ watch(
             @change="visit"
         />
     </main>
-    <Sheet
+    <Dialog
         :open="selected !== null"
         @update:open="
             (open) => {
@@ -853,8 +846,8 @@ watch(
             }
         "
     >
-        <SheetContent
-            class="w-full! gap-0 overflow-y-auto sm:max-w-lg! [&>button]:size-11"
+        <DialogContent
+            class="max-h-[90vh] gap-0 overflow-y-auto p-0 sm:max-w-lg [&>button]:size-11"
             data-testid="hand-cost-sheet"
             @escape-key-down="
                 (event) => {
@@ -867,14 +860,14 @@ watch(
                 }
             "
         >
-            <SheetHeader class="px-4 pt-5 pr-12 pb-3"
-                ><SheetTitle>{{
+            <DialogHeader class="px-4 pt-5 pr-12 pb-3"
+                ><DialogTitle>{{
                     selected?.acceptedId ? 'Replace cost' : 'Enter cost'
-                }}</SheetTitle
-                ><SheetDescription
+                }}</DialogTitle
+                ><DialogDescription
                     >A second person must check this before it counts. Accepted
-                    history is never edited.</SheetDescription
-                ></SheetHeader
+                    history is never edited.</DialogDescription
+                ></DialogHeader
             >
             <form
                 v-if="selected"
@@ -1068,8 +1061,8 @@ watch(
                     }}</Button
                 >
             </div>
-        </SheetContent>
-    </Sheet>
+        </DialogContent>
+    </Dialog>
 
     <Dialog
         :open="checking !== null"

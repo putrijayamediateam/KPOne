@@ -320,7 +320,7 @@ final class StockListService
      * @param  array<int, \stdClass>  $lines
      * @return array<int, array{number:string,href:?string}>
      */
-    private function documents(User $actor, array $lines): array
+    public function documents(User $actor, array $lines): array
     {
         $organisationId = (int) $actor->organisation_id;
         $byType = fn (string $type): array => array_values(array_unique(array_map(fn (\stdClass $line): string => (string) $line->reference_public_id,
@@ -360,7 +360,8 @@ final class StockListService
             }
             $number = $numbers[$line->reference_type.':'.$line->reference_public_id] ?? null;
             if ($number !== null) {
-                $documents[(int) $line->id] = ['number' => $number, 'href' => null];
+                // Run test (owner, 21 Dec 2026): a goods receipt's PO number opens that order, as the prototype links it.
+                $documents[(int) $line->id] = ['number' => $number, 'href' => $line->reference_type === 'inventory_goods_receipt' ? '/inventory/purchase-orders?po='.rawurlencode($number) : null];
             }
         }
 

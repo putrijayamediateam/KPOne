@@ -18,6 +18,7 @@ const reasons: Record<string, string> = {
     wrong_reason: 'Wrong reason',
     not_needed: 'Not needed',
     other: 'Other',
+    stock_changed: 'Stock changed after the snapshot',
 };
 </script>
 

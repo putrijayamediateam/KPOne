@@ -43,7 +43,7 @@ final class RfqController extends Controller
                 $result = $service->convert($request->user(), $round, $request->only(['expected_branch_id', 'lock_version', 'idempotency_key', 'state_token']));
                 $left = count($result['leftOff']);
 
-                return redirect($back)->with('success', 'Draft purchase order made. Submit it from Inventory > Operations.'.($left > 0 ? " {$left} ".($left === 1 ? 'item was' : 'items were').' left off.' : ''));
+                return redirect($back)->with('success', 'Draft purchase order made. Submit it from Inventory › Purchasing › Purchase orders.'.($left > 0 ? " {$left} ".($left === 1 ? 'item was' : 'items were').' left off.' : ''));
             }
             $service->cancelRound($request->user(), $round, $request->only(['expected_branch_id', 'lock_version', 'state_token', 'reason', 'note']));
         } catch (ValidationException $e) {

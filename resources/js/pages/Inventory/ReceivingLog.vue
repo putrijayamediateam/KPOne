@@ -46,6 +46,16 @@ const rows = computed(() =>
             .join(' · '),
     ]),
 );
+// Run test fix (21 Dec 2026): the PO number opens that order on Purchase orders.
+const links = computed(() =>
+    props.log.rows.map((r) => [
+        null,
+        null,
+        `/inventory/purchase-orders?po=${encodeURIComponent(r.orderNumber)}`,
+        null,
+        null,
+    ]),
+);
 const keep = computed(() => ({
     period: props.period.key,
     from: props.period.key === 'pick' ? props.period.from : undefined,
@@ -62,7 +72,7 @@ const visit = (page: number) =>
 <template>
     <Head title="Receiving log" />
     <main class="w-full space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
-        <PageHeader title="Reports" />
+        <PageHeader title="Reports" hide-branch />
         <InventoryBranchPicker />
         <InventoryHubTabs hub="receiving" current="log" />
         <InventoryReportCard
@@ -77,6 +87,7 @@ const visit = (page: number) =>
                 { h: 'Note' },
             ]"
             :rows="rows"
+            :links="links"
             empty-text="No deliveries were received in this period."
         >
             <CompactPagination

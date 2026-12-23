@@ -81,7 +81,7 @@ function send() {
             class="max-h-[90dvh] overflow-y-auto"
             data-testid="return-case-dialog"
             ><DialogHeader
-                ><DialogTitle>Return this case</DialogTitle
+                ><DialogTitle>Reject this case</DialogTitle
                 ><DialogDescription>
                     This sends the case back. Nothing changes in stock. The
                     proposer can start a new one.</DialogDescription
@@ -143,7 +143,7 @@ function send() {
                         :aria-disabled="!picked || form.processing"
                         data-testid="return-case-confirm"
                     >
-                        Return case
+                        Reject case
                     </button>
                 </div>
             </form></DialogContent

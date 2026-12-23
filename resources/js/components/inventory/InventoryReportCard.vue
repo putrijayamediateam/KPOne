@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 import { Download } from '@lucide/vue';
 import { ref } from 'vue';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
@@ -24,6 +24,8 @@ const props = defineProps<{
     downloadHref?: string | null;
     cols: ReportColumn[];
     rows: string[][];
+    /** Run test fix (21 Dec 2026): an optional link per cell, beside rows (null for plain text). */
+    links?: (string | null)[][];
     emptyText?: string;
     keep?: Record<string, string | number | null | undefined>;
     /** A file name to download the table shown, built in the browser, for a report with no server download. */
@@ -189,7 +191,13 @@ function pick(): void {
                                 c === 0 ? 'font-semibold' : '',
                             ]"
                         >
-                            {{ cell }}
+                            <Link
+                                v-if="links?.[r]?.[c]"
+                                :href="links[r][c] as string"
+                                class="font-medium text-primary hover:underline"
+                                >{{ cell }}</Link
+                            >
+                            <template v-else>{{ cell }}</template>
                         </td>
                     </tr>
                 </tbody>

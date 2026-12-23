@@ -100,6 +100,12 @@ class UnifiedCatalogueSetupTest extends ClinicalTestCase
         ])->assertSessionHasErrors('prices');
         $this->assertDatabaseMissing('medicine_catalogue_items', ['code' => 'UNIFIED-MED-PANEL']);
         $this->assertSame('Synthetic category', $medicine->category);
+        // Run test (owner, 21 Dec 2026): the product card's average cost tile shows only to those who may see cost.
+        $this->get(route('medicines.index', ['search' => 'UNIFIED-MED']))->assertInertia(fn ($page) => $page
+            ->where('medicines.data.0.stock.skuCode', 'UNIFIED-MED-SKU')->where('medicines.data.0.stock.averageCostMilliSen', null));
+        $this->actingAs($this->grantPermissions($actor, ['inventory.cost.view.organisation']));
+        $this->get(route('medicines.index', ['search' => 'UNIFIED-MED']))->assertInertia(fn ($page) => $page
+            ->where('medicines.data.0.stock.averageCostMilliSen', 100000));
     }
 
     public function test_catalogue_creation_reuses_an_existing_inventory_sku_without_duplicating_it(): void

@@ -12,7 +12,7 @@ test('verified receiving exposes bounded split lots and the required delivery an
         'Delivery note or supplier invoice reference',
         'Real expiry date',
         'Physical quantity counted',
-        'Controlled reason',
+        '<span>Reason</span',
         'Request exception approval',
         'maximum 20',
         'min-h-11',

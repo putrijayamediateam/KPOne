@@ -53,7 +53,7 @@ final class ProcurementService
             $order->forceFill([
                 'public_id' => (string) Str::uuid(), 'organisation_id' => $lockedActor->organisation_id,
                 'supplier_id' => $supplier->id, 'destination_location_id' => $destination->id,
-                'order_number' => 'PO-'.now()->utc()->format('Ym').'-'.Str::upper(Str::random(8)),
+                'order_number' => InventoryNumbers::next('PO', $lockedActor->organisation_id),
                 'status' => PurchaseOrder::STATUS_DRAFT, 'lock_version' => 1, 'created_by_user_id' => $lockedActor->id,
             ])->save();
             $this->replaceDraftLines($order, $lines, $skus);

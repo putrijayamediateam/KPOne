@@ -2,6 +2,7 @@
 import { Link, router } from '@inertiajs/vue3';
 import { ArrowDownUp, ChevronDown, List, Lock, ScanBarcode } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import StockAdjustmentDialog from '@/components/inventory/StockAdjustmentDialog.vue';
 import StockMovementDialog from '@/components/inventory/StockMovementDialog.vue';
 import type { MovementTarget } from '@/components/inventory/StockMovementDialog.vue';
 
@@ -49,10 +50,13 @@ const props = defineProps<{
     list: StockList;
     canTake: boolean;
     canAdjust: boolean;
+    // Run test (owner, 21 Dec 2026): with the branch, Stock adjustment opens the prototype's pop-up here.
+    expectedBranchId?: number | null;
     canDownload?: boolean;
 }>();
 
 const movement = ref<MovementTarget | null>(null);
+const adjusting = ref(false);
 
 const open = ref<string | null>(null);
 const toggle = (code: string): void => {
@@ -200,14 +204,24 @@ function unitLabel(product: StockListProduct): string {
             <span class="mr-auto" />
             <Link
                 v-if="canTake"
-                href="/inventory/counts"
+                href="/inventory/counts?sheet=1"
                 class="inline-flex min-h-11 items-center gap-2 rounded-full border border-primary/35 bg-card px-4 text-[14px] font-semibold text-primary hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-10"
                 data-testid="stock-take"
                 ><ScanBarcode class="size-4" aria-hidden="true" />Stock
                 take</Link
             >
+            <button
+                v-if="canAdjust && expectedBranchId"
+                type="button"
+                class="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-[18px] text-[14px] font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-10"
+                data-testid="stock-adjustment"
+                @click="adjusting = true"
+            >
+                <ArrowDownUp class="size-4" aria-hidden="true" />Stock
+                adjustment
+            </button>
             <Link
-                v-if="canAdjust"
+                v-else-if="canAdjust"
                 href="/inventory/update-stock"
                 class="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-[18px] text-[14px] font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-10"
                 data-testid="stock-adjustment"
@@ -513,6 +527,11 @@ function unitLabel(product: StockListProduct): string {
             :can-adjust="canAdjust"
             :can-download="canDownload === true"
             @close="movement = null"
+        />
+        <StockAdjustmentDialog
+            v-if="expectedBranchId"
+            v-model:open="adjusting"
+            :expected-branch-id="expectedBranchId"
         />
     </div>
 </template>

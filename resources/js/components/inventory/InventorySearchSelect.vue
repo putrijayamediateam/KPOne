@@ -201,6 +201,14 @@ const clear = () => {
     emit('update:modelValue', '');
     close();
 };
+// Esc closes an open list only; it must not also close the pop-up the picker sits in.
+const onEsc = (event: KeyboardEvent) => {
+    if (open.value) {
+        event.stopPropagation();
+    }
+
+    close();
+};
 const onBlur = () => {
     // A pick by mouse finishes before the box loses focus (pointerdown is prevented on the list).
     close();
@@ -270,7 +278,7 @@ onBeforeUnmount(() => clearTimeout(timer));
                 @keydown.down.prevent="move(1)"
                 @keydown.up.prevent="move(-1)"
                 @keydown.enter.prevent="onEnter"
-                @keydown.esc="close()"
+                @keydown.esc="onEsc"
             />
             <button
                 v-if="hasValue && !disabled && !editing"

@@ -41,7 +41,7 @@ final class PurchaseRequestController extends Controller
             if ($action === 'convert') {
                 $service->convert($request->user(), $purchaseRequest, $request->only(['expected_branch_id', 'lock_version', 'supplier_public_id', 'lines']));
 
-                Inertia::flash('toast', ['type' => 'success', 'message' => 'Draft purchase order created. Submit it from Inventory > Operations.']);
+                Inertia::flash('toast', ['type' => 'success', 'message' => 'Draft purchase order created. Submit it from Inventory › Purchasing › Purchase orders.']);
 
                 return redirect(route('inventory.purchase-requests', ['tab' => 'converted']));
             }

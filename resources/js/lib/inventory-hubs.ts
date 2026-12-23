@@ -22,6 +22,8 @@ export type InventoryPage = {
     key: string;
     label: string;
     href: string;
+    // Run test (owner, 21 Dec 2026): a page the prototype has no pill for; it opens from a small link instead.
+    extra?: boolean;
 };
 
 export type InventoryTabGroup = {
@@ -88,6 +90,7 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
                     {
                         key: 'reorder',
                         label: 'Suggested order',
+                        extra: true,
                         href: '/inventory/reorder-suggestions',
                         anyOf: VIEW,
                         legacy: ['purchasing.reorder'],
@@ -113,6 +116,7 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
                     {
                         key: 'requests',
                         label: 'Purchase requests',
+                        extra: true,
                         href: '/inventory/purchase-requests',
                         anyOf: [
                             'inventory.purchase_requests.create.branch',
@@ -431,13 +435,16 @@ export function inventoryTabGroups(
                 .filter((page) =>
                     page.anyOf.some((name) => permissions.includes(name)),
                 )
-                .map(({ key, label, href }) => ({ key, label, href }));
+                .map(({ key, label, href, extra }) =>
+                    extra ? { key, label, href, extra } : { key, label, href },
+                );
 
             return {
                 key: group.key,
                 label:
                     staff && group.staffLabel ? group.staffLabel : group.label,
-                href: pages[0]?.href ?? '',
+                href:
+                    (pages.find((page) => !page.extra) ?? pages[0])?.href ?? '',
                 pages,
             };
         })

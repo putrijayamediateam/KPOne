@@ -113,7 +113,16 @@ final class OpeningImportTest extends VisitTestCase
             ->assertInertia(fn ($page) => $page->where('import.branches.0.name', $this->branch->name)->where('import.branches.0.active', true)
                 ->where('import.branches.0.lines', $lines)->where('import.branches.0.signed', 0)->where('import.branches.0.status', 'wait')
                 ->where('import.branches.0.note', "Uploaded by You, {$lines} waiting for sign-off by another person")
-                ->where('import.checklist.openingsToSign', $lines));
+                ->where('import.checklist.openingsToSign', $lines)
+                ->where('import.pendingOpenings', fn ($rows): bool => count($rows) === $lines && collect($rows)->firstWhere('publicId', $opening)['canVerify'] === false));
+
+        // Run test fix: another person signs off from the card's pop-up and stays on the Opening stock page.
+        $director = $this->staff('director');
+        $sku = DB::table('stock_movements as m')->join('inventory_skus as s', 's.id', '=', 'm.inventory_sku_id')->where('m.public_id', $opening)->first(['s.public_id', 's.stock_unit']);
+        app(InventoryReadinessService::class)->verify($director, 'unit', $sku->public_id, ['expected_branch_id' => $this->branch->id, 'base_unit' => $sku->stock_unit, 'lock_version' => 0, 'retry_key' => (string) Str::uuid()]);
+        $this->actingAs($director)->post(route('inventory.readiness.verify', ['opening', $opening]), ['expected_branch_id' => $this->branch->id, 'lock_version' => 0, 'retry_key' => (string) Str::uuid(), 'from' => 'opening'])
+            ->assertSessionHasNoErrors()->assertRedirect(route('inventory.opening-import'));
+        $this->assertSame(1, DB::table('inventory_opening_verifications')->count());
     }
 
     public function test_every_problem_is_shown_on_its_row_and_nothing_is_recorded(): void

@@ -18,14 +18,14 @@ use Inertia\Response;
 
 final class GovernedStockController extends Controller
 {
-    public function counts(Request $request, GovernedStockService $service, CycleCountService $cycle, BranchAccessService $branches): Response
+    public function counts(Request $request, GovernedStockService $service, CycleCountService $cycle, BranchAccessService $branches, StockControlSummaryService $summary): Response
     {
         $stock = $service->page($request->user(), 'count', $request->query());
         $branch = $branches->activeBranch($request->user());
         abort_unless($branch !== null, 403);
 
         // STK-23: counts due by ABC class, after page() has checked the viewer and the branch.
-        return Inertia::render('Inventory/GovernedStock', ['stock' => [...$stock, 'cycle' => $cycle->due($request->user(), $branch, max(1, $request->integer('cycle_page', 1)))], 'canDownload' => InventoryReportExportService::mayDownload($request->user(), 'count-results')]);
+        return Inertia::render('Inventory/GovernedStock', ['stock' => [...$stock, 'cycle' => $cycle->due($request->user(), $branch, max(1, $request->integer('cycle_page', 1))), 'takes' => $summary->stockTakes($request->user())], 'canDownload' => InventoryReportExportService::mayDownload($request->user(), 'count-results')]);
     }
 
     /** STK-23: open STK-5 count cases for every batch of a SKU at a location. */
@@ -46,7 +46,9 @@ final class GovernedStockController extends Controller
     public function startCycleCount(Request $request, CycleCountService $cycle): RedirectResponse
     {
         try {
-            $opened = $cycle->start($request->user(), $request->only(['expected_branch_id', 'retry_key', 'sku_public_id', 'location_public_id']));
+            $opened = $request->has('class')
+                ? $cycle->startClass($request->user(), $request->only(['expected_branch_id', 'retry_key', 'class', 'central']))
+                : $cycle->start($request->user(), $request->only(['expected_branch_id', 'retry_key', 'sku_public_id', 'location_public_id']));
         } catch (ValidationException $e) {
             throw $e->redirectTo(route('inventory.governed-counts'));
         }
@@ -76,9 +78,14 @@ final class GovernedStockController extends Controller
     {
         $destination = $kind === 'count' ? 'inventory.governed-counts' : 'inventory.governed-writeoffs';
         try {
-            $service->propose($request->user(), $kind, $request->all());
+            $id = $service->propose($request->user(), $kind, $request->all());
         } catch (ValidationException $e) {
             throw $e->redirectTo(route($destination));
+        }
+        if ($kind === 'writeoff') {
+            // Prototype wording (owner, 21 Dec 2026).
+            $number = GovernedStockService::writeoffNumbers((int) $request->user()->organisation_id, [$id])[$id] ?? 'Write-off';
+            Inertia::flash('toast', ['type' => 'success', 'message' => "Write-off {$number} waits for another person to approve. Stock leaves only after approval."]);
         }
 
         return to_route($destination);

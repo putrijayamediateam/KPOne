@@ -29,9 +29,13 @@ class InventoryMovementController extends Controller
         try {
             $service->transfer($request->user(), $request->validated());
         } catch (ValidationException $exception) {
-            throw $this->stayOnInventory($exception);
+            // Saved from the Stock adjustment pop-up (owner, 22 Dec 2026): the person stays on the page they were on.
+            throw $request->input('from') === 'adjustment' ? $exception->redirectTo(url()->previous()) : $this->stayOnInventory($exception);
         }
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Stock transferred.']);
+        if ($request->input('from') === 'adjustment') {
+            return redirect()->to(url()->previous());
+        }
 
         return to_route('inventory.index');
     }
