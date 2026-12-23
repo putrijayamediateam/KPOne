@@ -46,14 +46,14 @@ test('the room type uses the app dropdown, not a native select whose arrow clips
     );
 });
 
-test('rebuild page 12: prototype cards Calling, Posters, Rooms and Screen content; call mode and rooms in pop-ups', () => {
+test('rebuild page 12 (owner pick C): one What the TV shows card with one Save, Posters and Rooms side by side, rooms in pop-ups', () => {
     assert.match(settings, /<SettingsFrame\s+current="display"/);
-    for (const title of ['Calling', 'Posters', 'Rooms', 'Screen content']) {
+    for (const title of ['What the TV shows', 'Posters', 'Rooms']) {
         assert.match(settings, new RegExp(`font-bold">${title}</h2>`), title);
     }
-    assert.match(settings, /:open="editingCall"/);
+    assert.match(settings, /data-testid="tv-today-line"/);
     assert.match(settings, /:open="addingRoom \|\| editingId !== null"/);
-    // The screen content form stays on the page with its Save button.
+    // The call mode and the screen content share one form and one Save button.
     assert.match(settings, /<form\s+id="screen-content-form"/);
     assert.match(settings, /form="screen-content-form"/);
 });
