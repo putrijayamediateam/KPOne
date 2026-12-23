@@ -22,7 +22,8 @@ const catalogue = hubs;
 
 test('Prescribing Options and Suppliers are Catalogue hub tabs with no Price tier item', () => {
     // Owner, 21 Dec 2026 (card A): Prescribing options is a Clinic settings tab.
-    assert.match(page, /<ClinicSettingsTabs current="options" \/>/);
+    // Settings rebuild (owner OK pending, 23 Dec 2026): the shared Settings header carries the clinic settings tabs.
+    assert.match(page, /<SettingsFrame current="options" \/>/);
 
     for (const [source, key] of [
         [page, 'options'],

@@ -107,8 +107,9 @@ for (const [name, page, label] of [
         // or the shared Switch with the same Active / Archived words. Both appear twice (cards and table).
         const shared = (page.match(/<Switch\b/g) ?? []).length;
 
-        // Settings rebuild (owner OK pending, 22 Dec 2026): Preset diagnoses shows a status chip like the prototype.
-        if (name === 'Preset diagnoses') {
+        // Settings rebuild (owner OK, 22 Dec 2026): Preset diagnoses shows a status chip like the prototype;
+        // Prescribing Options follows it (owner OK pending, 23 Dec 2026).
+        if (name === 'Preset diagnoses' || name === 'Prescribing Options') {
             assert.equal(
                 (page.match(/data-testid="status-word"/g) ?? []).length,
                 2,

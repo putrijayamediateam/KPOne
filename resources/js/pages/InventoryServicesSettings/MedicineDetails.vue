@@ -10,14 +10,12 @@ import {
     watch,
 } from 'vue';
 import InputError from '@/components/InputError.vue';
-import ClinicSettingsTabs from '@/components/settings/ClinicSettingsTabs.vue';
+import SettingsFrame from '@/components/settings/SettingsFrame.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogFooter,
-    DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
 import {
@@ -27,10 +25,9 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
-import { PageHeader } from '@/components/ui/page-header';
+import { PageFrame } from '@/components/ui/page-frame';
 import { CompactPagination } from '@/components/ui/pagination';
 import { EmptyState } from '@/components/ui/state';
-import { Switch } from '@/components/ui/switch';
 import { OperationalTable } from '@/components/ui/table';
 
 type Option = {
@@ -167,20 +164,21 @@ watch(
 const tabCounts = computed(
     () => props.counts[props.type] ?? { active: 0, archived: 0 },
 );
-// Below the xl width the Add panel sits under the list: the header button brings it into view.
-const addPanel = ref<HTMLElement | null>(null);
+// Settings rebuild (22 Dec 2026): Add opens as a pop-up, like Consultation settings.
+const adding = ref(false);
 const openAdd = () => {
-    addPanel.value?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    addPanel.value?.querySelector<HTMLInputElement>('input')?.focus({
-        preventScroll: true,
-    });
+    resetAdd();
+    adding.value = true;
 };
 const save = () =>
     addForm.post(
         `/inventory-services-settings/medicine-details/${dialogType.value}`,
         {
             preserveScroll: true,
-            onSuccess: () => resetAdd(),
+            onSuccess: () => {
+                resetAdd();
+                adding.value = false;
+            },
         },
     );
 const openRename = (option: Option) => {
@@ -253,63 +251,77 @@ const confirmArchive = () => {
         applyToggle(option);
     }
 };
+const statusChip = (option: Option) =>
+    option.active
+        ? {
+              label: 'Active',
+              tone: 'bg-[#e9f8ee] text-[#1d7a3a] dark:bg-emerald-500/15 dark:text-emerald-300',
+          }
+        : {
+              label: 'Archived',
+              tone: 'bg-black/[0.06] text-[#3a3a3c] dark:bg-white/10 dark:text-zinc-300',
+          };
+const inputClass =
+    'mt-1.5 h-10 w-full rounded-[10px] border-0 !border-[1px] border-solid !border-[#c7c7cc] !bg-white px-3 text-[14px] font-normal shadow-none dark:!border-white/20 dark:!bg-card';
+const closeClass =
+    'grid size-[34px] shrink-0 place-items-center rounded-full bg-black/[0.06] text-[18px] dark:bg-white/10';
 const labelError = (index: number) =>
     (addForm.errors as Record<string, string>)[`labels.${index}`];
 </script>
 
 <template>
     <Head title="Prescribing options" />
-    <main
-        class="flex w-full flex-col gap-4 px-4 py-4 text-sm sm:px-6 lg:px-8 lg:py-6"
-    >
-        <PageHeader class="text-base" title="Prescribing options" />
-        <ClinicSettingsTabs current="options" />
-        <section class="flex min-w-0 flex-col gap-4">
-            <div
-                class="flex min-w-0 flex-col gap-3 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
-                data-testid="options-hero"
-            >
-                <div>
-                    <h2 class="text-[15px] font-semibold">
-                        Prescribing Options
-                    </h2>
-                    <p class="text-[12.5px] text-muted-foreground">
+    <PageFrame width="default">
+        <SettingsFrame current="options" />
+        <section
+            class="flex min-w-0 flex-col gap-4 rounded-[18px] bg-card p-5 shadow-card dark:ring-1 dark:ring-white/5"
+        >
+            <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                    <h2 class="text-[15px] font-bold">Prescribing options</h2>
+                    <p class="mt-0.5 text-[12px] text-muted-foreground">
                         Set up your drug groups, dosage units and instructions.
                     </p>
                 </div>
-                <nav
-                    ref="tabStrip"
-                    aria-label="Prescribing Options tabs"
-                    class="flex max-w-full [scrollbar-width:none] gap-1.5 overflow-x-auto"
-                    :class="
-                        moreTabsRight
-                            ? '[mask-image:linear-gradient(to_right,#000_calc(100%-2.5rem),transparent)] xl:[mask-image:none]'
-                            : ''
-                    "
-                    data-testid="medicine-details-tabs"
-                    @scroll.passive="updateTabFade"
-                    @focusin="revealFocusedTab"
+                <Button
+                    class="min-h-11 shrink-0 lg:min-h-9"
+                    data-testid="add-option"
+                    @click="openAdd"
+                    >Add new</Button
                 >
-                    <Link
-                        v-for="(label, type) in tabs"
-                        :key="type"
-                        :href="`/inventory-services-settings/medicine-details?type=${type}`"
-                        :aria-current="props.type === type ? 'page' : undefined"
-                        :class="[
-                            'flex min-h-11 shrink-0 items-center gap-3 rounded-full px-4 text-[13px] font-medium capitalize lg:min-h-8',
-                            props.type === type
-                                ? 'bg-card ring-2 ring-primary/60'
-                                : 'bg-card/70 hover:bg-card',
-                        ]"
-                        ><span class="normal-case">{{ label }}</span
-                        ><span
-                            class="rounded-full bg-primary px-1.5 text-xs leading-[18px] font-semibold text-primary-foreground tabular-nums"
-                            :data-testid="`tab-count-${type}`"
-                            >{{ counts[type]?.active ?? 0 }}</span
-                        ></Link
-                    >
-                </nav>
             </div>
+            <nav
+                ref="tabStrip"
+                aria-label="Prescribing Options tabs"
+                class="flex max-w-full [scrollbar-width:none] gap-0.5 self-start overflow-x-auto rounded-full bg-muted p-[3px]"
+                :class="
+                    moreTabsRight
+                        ? '[mask-image:linear-gradient(to_right,#000_calc(100%-2.5rem),transparent)] xl:[mask-image:none]'
+                        : ''
+                "
+                data-testid="medicine-details-tabs"
+                @scroll.passive="updateTabFade"
+                @focusin="revealFocusedTab"
+            >
+                <Link
+                    v-for="(label, type) in tabs"
+                    :key="type"
+                    :href="`/inventory-services-settings/medicine-details?type=${type}`"
+                    :aria-current="props.type === type ? 'page' : undefined"
+                    :class="[
+                        'flex min-h-11 shrink-0 items-center gap-3 rounded-full px-4 text-[13px] font-medium capitalize lg:min-h-8',
+                        props.type === type
+                            ? 'bg-card font-semibold text-foreground shadow-card'
+                            : 'text-muted-foreground',
+                    ]"
+                    ><span class="normal-case">{{ label }}</span
+                    ><span
+                        class="rounded-full bg-primary px-1.5 text-xs leading-[18px] font-semibold text-primary-foreground tabular-nums"
+                        :data-testid="`tab-count-${type}`"
+                        >{{ counts[type]?.active ?? 0 }}</span
+                    ></Link
+                >
+            </nav>
             <p
                 v-if="generalError"
                 role="alert"
@@ -317,14 +329,10 @@ const labelError = (index: number) =>
             >
                 {{ generalError }}
             </p>
-            <div
-                class="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start"
-            >
-                <div
-                    class="min-w-0 md:rounded-2xl md:bg-card md:p-4 md:shadow-card md:dark:ring-1 md:dark:ring-white/5"
-                >
+            <div class="min-w-0">
+                <div class="min-w-0">
                     <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-                        <h3 class="text-base font-semibold">{{ title }}</h3>
+                        <h3 class="text-[14px] font-semibold">{{ title }}</h3>
                         <span
                             class="text-[12.5px] text-muted-foreground"
                             data-testid="tab-summary"
@@ -384,13 +392,6 @@ const labelError = (index: number) =>
                                     <circle cx="10.5" cy="10.5" r="6.5" />
                                     <path d="m16 16 4 4" /></svg
                             ></Button>
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                class="xl:hidden"
-                                @click="openAdd"
-                                >Add new</Button
-                            >
                         </div>
                     </div>
 
@@ -415,14 +416,12 @@ const labelError = (index: number) =>
                             >
                                 {{ option.label }}
                             </p>
-                            <Switch
-                                :model-value="option.active"
-                                :label="`${option.active ? 'Archive' : 'Restore'} ${option.label}`"
-                                on-word="Active"
-                                off-word="Archived"
-                                :disabled="busy !== null"
-                                @update:model-value="toggle(option)"
-                            />
+                            <span
+                                class="rounded-full px-2 py-0.5 text-[12px] font-semibold"
+                                :class="statusChip(option).tone"
+                                data-testid="status-word"
+                                >{{ statusChip(option).label }}</span
+                            >
                             <DropdownMenu>
                                 <DropdownMenuTrigger as-child>
                                     <Button
@@ -448,6 +447,10 @@ const labelError = (index: number) =>
                                         v-if="option.active"
                                         @select="toggle(option)"
                                         >Archive</DropdownMenuItem
+                                    ><DropdownMenuItem
+                                        v-else
+                                        @select="toggle(option)"
+                                        >Restore</DropdownMenuItem
                                     >
                                 </DropdownMenuContent>
                             </DropdownMenu>
@@ -471,22 +474,20 @@ const labelError = (index: number) =>
                             </template>
                             <template #body>
                                 <tr v-for="option in options" :key="option.id">
-                                    <td class="[overflow-wrap:anywhere]">
+                                    <td
+                                        class="font-semibold [overflow-wrap:anywhere]"
+                                    >
                                         {{ option.label }}
                                     </td>
                                     <td>
-                                        <div class="flex items-center gap-3">
-                                            <Switch
-                                                :model-value="option.active"
-                                                :label="`${option.active ? 'Archive' : 'Restore'} ${option.label}`"
-                                                on-word="Active"
-                                                off-word="Archived"
-                                                :disabled="busy !== null"
-                                                @update:model-value="
-                                                    toggle(option)
-                                                "
-                                            />
-                                        </div>
+                                        <span
+                                            class="inline-flex rounded-full px-2 py-0.5 text-[12px] font-semibold"
+                                            :class="statusChip(option).tone"
+                                            data-testid="status-word"
+                                            >{{
+                                                statusChip(option).label
+                                            }}</span
+                                        >
                                     </td>
                                     <td class="text-right">
                                         <DropdownMenu>
@@ -514,6 +515,10 @@ const labelError = (index: number) =>
                                                     v-if="option.active"
                                                     @select="toggle(option)"
                                                     >Archive</DropdownMenuItem
+                                                ><DropdownMenuItem
+                                                    v-else
+                                                    @select="toggle(option)"
+                                                    >Restore</DropdownMenuItem
                                                 >
                                             </DropdownMenuContent>
                                         </DropdownMenu>
@@ -531,78 +536,80 @@ const labelError = (index: number) =>
                         @change="go"
                     />
                 </div>
-                <aside
-                    id="add-option-panel"
-                    ref="addPanel"
-                    aria-label="Add new"
-                    class="grid min-w-0 scroll-mt-20 gap-4"
-                >
-                    <form
-                        class="grid gap-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
-                        @submit.prevent="save"
-                    >
-                        <h2 class="text-base font-semibold">
-                            Add {{ title?.toLowerCase() }}
-                        </h2>
-                        <p class="text-[12.5px] text-muted-foreground">
-                            {{
-                                batch
-                                    ? `You can add more than one ${title?.toLowerCase()} at one time`
-                                    : 'Add an option for future selections.'
-                            }}
-                        </p>
-                        <label
-                            v-for="(_, index) in addForm.labels"
-                            :key="index"
-                            class="grid gap-2 text-sm"
-                            ><span>{{ title }} name</span
-                            ><input
-                                v-model="addForm.labels[index]"
-                                required
-                                maxlength="200"
-                                :placeholder="`Enter ${title?.toLowerCase()} name`"
-                                class="h-11 rounded-md border bg-background px-3" /><InputError
-                                :message="labelError(index)"
-                        /></label>
-                        <InputError
-                            :message="addForm.errors.labels"
-                        /><InputError :message="generalError" /><Button
-                            v-if="batch"
-                            type="button"
-                            variant="outline"
-                            class="w-fit"
-                            :disabled="
-                                addForm.labels.length >= 20 ||
-                                addForm.processing
-                            "
-                            @click="addForm.labels.push('')"
-                            >Add more {{ title?.toLowerCase() }}</Button
-                        >
-                        <p class="text-xs text-muted-foreground">
-                            A name that already exists, active or archived, is
-                            refused.
-                        </p>
-                        <Button type="submit" :disabled="addForm.processing"
-                            >Add new</Button
-                        >
-                    </form>
-                    <section
-                        class="grid gap-2 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
-                    >
-                        <h2 class="text-[15px] font-semibold">Good to know</h2>
-                        <p class="rounded-xl bg-card-quiet p-3 text-[13px]">
-                            Renaming changes the picker for new prescriptions.
-                            Medicines already saved keep the words they were
-                            saved with.
-                        </p>
-                        <p class="rounded-xl bg-card-quiet p-3 text-[13px]">
-                            Archive hides an option from the picker. Nothing is
-                            deleted, and you can restore it.
-                        </p>
-                    </section>
-                </aside>
             </div>
         </section>
+        <Dialog :open="adding" @update:open="adding = $event">
+            <DialogContent
+                class="max-h-[92dvh] overflow-y-auto p-5 sm:max-w-[480px]"
+                :show-close-button="false"
+                data-testid="add-option-dialog"
+            >
+                <form class="grid gap-3" @submit.prevent="save">
+                    <div class="flex items-start justify-between gap-2">
+                        <DialogTitle as="h2" class="text-[19px] font-bold">
+                            Add {{ title?.toLowerCase() }}
+                        </DialogTitle>
+                        <button
+                            type="button"
+                            :class="closeClass"
+                            aria-label="Close"
+                            @click="adding = false"
+                        >
+                            ×
+                        </button>
+                    </div>
+                    <DialogDescription class="text-sm text-muted-foreground">
+                        {{
+                            batch
+                                ? `You can add more than one ${title?.toLowerCase()} at one time`
+                                : 'Add an option for future selections.'
+                        }}
+                    </DialogDescription>
+                    <label
+                        v-for="(_, index) in addForm.labels"
+                        :key="index"
+                        class="block text-[12px] font-semibold"
+                        ><span>{{ title }} name</span
+                        ><input
+                            v-model="addForm.labels[index]"
+                            required
+                            maxlength="200"
+                            :placeholder="`Enter ${title?.toLowerCase()} name`"
+                            class="mt-1.5"
+                            :class="inputClass" /><InputError
+                            :message="labelError(index)"
+                    /></label>
+                    <InputError :message="addForm.errors.labels" /><InputError
+                        :message="generalError"
+                    /><Button
+                        v-if="batch"
+                        type="button"
+                        variant="outline"
+                        class="w-fit"
+                        :disabled="
+                            addForm.labels.length >= 20 || addForm.processing
+                        "
+                        @click="addForm.labels.push('')"
+                        >Add more {{ title?.toLowerCase() }}</Button
+                    >
+                    <p class="text-xs text-muted-foreground">
+                        A name that already exists, active or archived, is
+                        refused.
+                    </p>
+                    <div class="flex justify-end gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            :disabled="addForm.processing"
+                            @click="adding = false"
+                            >Cancel</Button
+                        ><Button type="submit" :disabled="addForm.processing"
+                            >Add new</Button
+                        >
+                    </div>
+                </form>
+            </DialogContent>
+        </Dialog>
         <OperationalConfirmDialog
             :open="archiving !== null"
             :title="`Archive this ${title?.toLowerCase() ?? 'option'}?`"
@@ -616,38 +623,54 @@ const labelError = (index: number) =>
             "
             @confirm="confirmArchive"
         />
-    </main>
-    <Dialog v-model:open="renaming"
-        ><DialogContent class="sm:max-w-lg"
-            ><DialogHeader
-                ><DialogTitle>Rename {{ title?.toLowerCase() }}</DialogTitle
-                ><DialogDescription
-                    >Changes future selections only. Saved medicines and
-                    prescriptions keep their text.</DialogDescription
-                ></DialogHeader
+    </PageFrame>
+    <Dialog v-model:open="renaming">
+        <DialogContent
+            class="p-5 sm:max-w-[480px]"
+            :show-close-button="false"
+            data-testid="rename-option-dialog"
+        >
+            <div class="flex items-start justify-between gap-2">
+                <DialogTitle as="h2" class="text-[19px] font-bold"
+                    >Rename {{ title?.toLowerCase() }}</DialogTitle
+                >
+                <button
+                    type="button"
+                    :class="closeClass"
+                    aria-label="Close"
+                    @click="renaming = false"
+                >
+                    ×
+                </button>
+            </div>
+            <DialogDescription class="text-sm text-muted-foreground"
+                >Changes future selections only. Saved medicines and
+                prescriptions keep their text.</DialogDescription
             >
             <form class="grid gap-4" @submit.prevent="rename">
-                <label class="grid gap-2 text-sm"
+                <label class="block text-[12px] font-semibold"
                     ><span>{{ title }} name</span
                     ><input
                         v-model="renameForm.label"
                         required
                         maxlength="200"
-                        class="h-11 rounded-md border bg-background px-3" /></label
+                        class="mt-1.5"
+                        :class="inputClass" /></label
                 ><InputError :message="renameForm.errors.label" /><InputError
                     :message="generalError"
-                /><DialogFooter
-                    ><Button
+                />
+                <div class="flex justify-end gap-2">
+                    <Button
                         type="button"
-                        variant="ghost"
+                        variant="outline"
                         :disabled="renameForm.processing"
                         @click="renaming = false"
                         >Cancel</Button
                     ><Button type="submit" :disabled="renameForm.processing"
                         >Save</Button
-                    ></DialogFooter
-                >
-            </form></DialogContent
-        ></Dialog
-    >
+                    >
+                </div>
+            </form>
+        </DialogContent>
+    </Dialog>
 </template>
