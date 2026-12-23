@@ -81,6 +81,8 @@ final class HandCostPageTest extends VisitTestCase
         $this->assertTrue($page['rows'][0]['history'][0]['canCheck']);
         $this->assertSame('Opening stock, '.$this->branch->name, $page['rows'][0]['source']);
         $this->assertFalse($page['rows'][0]['canEnter']);
+        $this->assertSame('Opening stock', $page['rows'][0]['from']);
+        $this->assertSame(['needs_cost' => 0, 'waiting' => 1, 'accepted' => 0, 'all' => $page['total']], $page['counts']);
         $this->post(route('inventory.hand-costs.decide', $cost->public_id), $this->decision())->assertRedirect(route('inventory.hand-costs.index'));
         $this->selectBranch($finance);
         $page = app(HandCostPageService::class)->page($finance, []);
