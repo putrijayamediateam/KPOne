@@ -20,7 +20,13 @@ type TabKey =
     | 'dispensary'
     | 'display';
 
-defineProps<{ current: TabKey }>();
+// Display settings is per branch: it passes its branches and listens for a change of branch.
+const props = defineProps<{
+    current: TabKey;
+    branches?: Array<{ id: number; name: string }>;
+    branchId?: number;
+}>();
+const emit = defineEmits<{ branch: [id: string] }>();
 
 const page = usePage();
 const branchName = computed(
@@ -55,7 +61,21 @@ const pills = computed(() => {
                 templates, dispensary and waiting-room display
             </div>
         </div>
-        <div v-if="branchName" class="w-40">
+        <div v-if="props.branches?.length" class="w-40">
+            <OperationalSelect
+                label="Branch"
+                trigger-class="border-0 !h-[38px] !rounded-[10px] !border-[1px] border-solid !border-[#007aff] !bg-white font-bold shadow-[0_1px_4px_rgba(0,0,0,0.08)] dark:!bg-card"
+                :model-value="String(props.branchId)"
+                :options="
+                    props.branches.map((item) => ({
+                        value: String(item.id),
+                        label: item.name,
+                    }))
+                "
+                @update:model-value="emit('branch', String($event))"
+            />
+        </div>
+        <div v-else-if="branchName" class="w-40">
             <OperationalSelect
                 label="Branch"
                 trigger-class="border-0 !h-[38px] !rounded-[10px] !border-[1px] border-solid !border-[#007aff] !bg-white font-bold shadow-[0_1px_4px_rgba(0,0,0,0.08)] dark:!bg-card"

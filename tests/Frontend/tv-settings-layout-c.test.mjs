@@ -26,12 +26,11 @@ test('the preview uses fictional sample calls only, never feed or patient data',
     assert.match(preview, /fictional sample calls only/);
 });
 
-test('the right panel keeps a Show/Hide switch and the page has no outlined cards', () => {
+test('the TV preview keeps a Show/Hide switch and the page has no outlined cards', () => {
     assert.match(settings, /@click="showSide = !showSide"/);
     assert.match(settings, /<aside\s+v-if="showSide"/);
     assert.doesNotMatch(settings, /rounded-\[14px\] border/);
     assert.doesNotMatch(settings, /border-dashed/);
-    assert.doesNotMatch(settings, /rounded-\[10px\]/);
     assert.match(
         settings,
         /has-\[:checked\]:bg-primary\/10 has-\[:checked\]:ring-\[1\.5px\]/,
@@ -47,26 +46,16 @@ test('the room type uses the app dropdown, not a native select whose arrow clips
     );
 });
 
-test('Rooms, Screen content and Posters are sliding pill tabs; the screen content form stays on the page', () => {
-    // The shared tab strip: sliding pill, arrow keys, and a sideways scroll on a phone.
-    assert.match(
-        settings,
-        /<OperationalTabs\s+v-model="tab"\s+:tabs="tabs"\s+label="TV settings"\s+variant="pill"/,
-    );
-
-    for (const value of ['rooms', 'content', 'posters']) {
-        assert.match(
-            settings,
-            new RegExp(
-                `v-show="tab === '${value}'"\\s*id="tv-panel-${value}"\\s*role="tabpanel"`,
-            ),
-            value,
-        );
+test('rebuild page 12: prototype cards Calling, Posters, Rooms and Screen content; call mode and rooms in pop-ups', () => {
+    assert.match(settings, /<SettingsFrame\s+current="display"/);
+    for (const title of ['Calling', 'Posters', 'Rooms', 'Screen content']) {
+        assert.match(settings, new RegExp(`font-bold">${title}</h2>`), title);
     }
-
-    // v-if would take the form away from the call-mode radios and the top Save button.
-    assert.doesNotMatch(settings, /v-if="tab ===/);
-    assert.match(settings, /tab\.value = 'content';/);
+    assert.match(settings, /:open="editingCall"/);
+    assert.match(settings, /:open="addingRoom \|\| editingId !== null"/);
+    // The screen content form stays on the page with its Save button.
+    assert.match(settings, /<form\s+id="screen-content-form"/);
+    assert.match(settings, /form="screen-content-form"/);
 });
 
 test('the TV panel no longer lists who can change the screen', () => {

@@ -74,81 +74,84 @@ const calls = computed(() => {
         };
     });
 });
-
-const time = new Date().toLocaleTimeString('en-GB', {
-    hour: '2-digit',
-    minute: '2-digit',
-});
 </script>
 
 <template>
+    <!-- Rebuild page 12 (owner, 23 Dec 2026): the prototype's large dark TV preview at the top of Display settings. -->
     <div
-        class="flex aspect-video flex-col overflow-hidden rounded-xl bg-[radial-gradient(120%_120%_at_0%_0%,#14284d_0%,#0a0f1c_55%,#06080f_100%)] text-[9px] text-white"
+        class="grid gap-5 rounded-[18px] bg-[#0c2a4d] p-6 text-white lg:grid-cols-[minmax(0,1fr)_400px]"
         role="img"
-        :aria-label="`Preview of the waiting-room TV: now calling ${calls[0].label}, ${calls[0].room}`"
+        :aria-label="`Preview of the waiting-room TV at ${branchName}: now calling ${calls[0].label}, ${calls[0].room}`"
         data-testid="tv-live-preview"
     >
-        <div class="flex items-center justify-between px-2.5 py-1.5">
-            <span class="truncate font-semibold"
-                >Klinik Putrijaya
-                <span class="font-normal text-[#cfd8ea]">{{
-                    branchName
-                }}</span></span
+        <div class="flex min-w-0 flex-col">
+            <span
+                class="text-[14px] font-bold tracking-[0.08em] text-[#8cc8ff] uppercase"
+                >Now calling</span
             >
-            <span class="font-bold tabular-nums">{{ time }}</span>
-        </div>
-        <div class="grid min-h-0 flex-1 grid-cols-[3fr_2fr] gap-1.5 px-2.5">
-            <div class="flex min-h-0 flex-col gap-1.5">
+            <span
+                class="mt-1 truncate leading-none font-black tracking-[-0.02em]"
+                :class="mode === 'name' ? 'text-[52px]' : 'text-[88px]'"
+                >{{ mode === 'name' ? calls[0].full : calls[0].number }}</span
+            >
+            <span class="mt-4 truncate text-[26px] font-bold"
+                >{{ calls[0].room
+                }}<template v-if="mode === 'short_name'">
+                    · {{ calls[0].short }}</template
+                ></span
+            >
+            <div class="mt-auto flex flex-col gap-2.5 pt-8">
                 <div
-                    class="flex flex-1 flex-col items-center justify-center rounded-lg bg-[linear-gradient(160deg,rgba(0,122,255,0.55),rgba(0,98,204,0.25))] px-1.5 text-center shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)]"
-                >
-                    <span class="text-[#bfe0ff]">Now calling</span>
-                    <span
-                        class="w-full truncate leading-tight font-black"
-                        :class="mode === 'number' ? 'text-xl' : 'text-[13px]'"
-                        >{{ calls[0].label }}</span
-                    >
-                    <span class="w-full truncate font-bold text-[#bfe0ff]">{{
-                        calls[0].room
-                    }}</span>
-                </div>
-                <div
-                    v-if="posterUrl"
-                    class="h-[38%] overflow-hidden rounded-lg bg-white/[0.06] ring-1 ring-white/10 ring-inset"
+                    class="flex items-center gap-3 rounded-[12px] bg-white/10 px-3.5 py-2.5 text-[15px]"
                 >
                     <img
+                        v-if="posterUrl"
                         :src="posterUrl"
                         alt=""
-                        class="h-full w-full object-contain"
+                        class="h-9 w-14 shrink-0 rounded-[6px] object-cover"
                     />
+                    <span class="truncate">{{
+                        posterUrl
+                            ? 'Poster: shown between calls'
+                            : 'Poster: none uploaded yet'
+                    }}</span>
                 </div>
+                <p
+                    class="m-0 truncate rounded-[12px] bg-white/10 px-3.5 py-2.5 text-[15px]"
+                    data-testid="tv-live-preview-ticker"
+                >
+                    {{
+                        tickerText.trim() ||
+                        'Thank you for choosing Klinik Putrijaya.'
+                    }}
+                </p>
             </div>
-            <ol
-                class="min-w-0 rounded-lg bg-white/[0.06] px-2 py-1 ring-1 ring-white/10 ring-inset"
+        </div>
+        <div class="flex min-w-0 flex-col rounded-[14px] bg-white/[0.08] p-4">
+            <span
+                class="text-[14px] font-bold tracking-[0.08em] text-[#8cc8ff] uppercase"
+                >Last called</span
             >
-                <li class="pb-0.5 font-semibold">Previous calls</li>
+            <ol class="m-0 mt-2 list-none p-0">
                 <li
                     v-for="call in calls.slice(1)"
                     :key="call.number"
-                    class="flex justify-between gap-1 border-t border-white/[0.07] py-1"
+                    class="flex items-baseline justify-between gap-3 border-t border-white/15 py-2.5 first:border-t-0"
                 >
                     <!-- The number or name keeps up to 60% of the line; the room shortens first. -->
-                    <span class="max-w-[60%] shrink-0 truncate font-semibold">{{
-                        call.label
-                    }}</span>
-                    <span class="min-w-0 truncate text-right text-[#9fb0cc]">{{
-                        call.room
-                    }}</span>
+                    <span
+                        class="max-w-[60%] shrink-0 truncate text-[20px] font-bold"
+                        >{{ call.label }}</span
+                    >
+                    <span
+                        class="min-w-0 truncate text-right text-[16px] font-semibold text-[#8cc8ff]"
+                        >{{ call.room }}</span
+                    >
                 </li>
             </ol>
+            <p class="m-0 mt-auto pt-4 text-[14px] text-[#cfe0f5]">
+                Sample calls, no patient data.
+            </p>
         </div>
-        <p
-            class="mt-1.5 truncate bg-white/[0.06] px-2.5 py-1 text-[#dfe8f8]"
-            data-testid="tv-live-preview-ticker"
-        >
-            {{
-                tickerText.trim() || 'Thank you for choosing Klinik Putrijaya.'
-            }}
-        </p>
     </div>
 </template>
