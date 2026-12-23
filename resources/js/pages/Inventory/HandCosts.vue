@@ -446,50 +446,52 @@ watch(
                 Nothing needs a cost.
             </p>
             <div v-else class="overflow-x-auto">
-                <table class="w-full text-left text-[13px]">
+                <table
+                    class="w-full min-w-[1000px] table-fixed text-left text-[13px]"
+                >
                     <thead>
                         <tr>
                             <th
-                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                class="w-[18%] px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
                             >
                                 SKU
                             </th>
                             <th
-                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                class="w-[7%] px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
                             >
                                 Qty
                             </th>
                             <th
-                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                class="w-[22%] px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
                             >
                                 Source
                             </th>
                             <th
-                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                class="w-[10%] px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
                             >
                                 Cost entered
                             </th>
                             <th
-                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                class="w-[9%] px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
                             >
                                 Invoice
                             </th>
                             <th
-                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                class="w-[9%] px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
                             >
                                 Last price paid
                             </th>
                             <th
-                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                class="w-[9%] px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
                             >
                                 Entered by
                             </th>
                             <th
-                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                class="w-[13%] px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
                             >
                                 Status
                             </th>
-                            <th class="px-2 py-2">
+                            <th class="w-[235px] px-1.5 py-[9px]">
                                 <span class="sr-only">Actions</span>
                             </th>
                         </tr>
@@ -551,7 +553,7 @@ watch(
                                 >
                             </td>
                             <td
-                                class="px-1.5 py-[9px] text-right whitespace-nowrap"
+                                class="py-[9px] pr-1.5 pl-3 text-right [&>button]:mb-1.5"
                             >
                                 <template v-if="waitingCost(row)?.canCheck">
                                     <button

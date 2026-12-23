@@ -80,7 +80,7 @@ final class HandCostPageService
                 'originalBasis' => 'Original entry: '.($row->unit_cost_sen === null ? 'No cost recorded' : ($row->cost_source === 'estimate' ? 'Estimate RM '.self::money((int) $row->unit_cost_sen).' each' : 'Pre-STK-10B cost RM '.self::money((int) $row->unit_cost_sen).' each')),
                 'source' => $row->movement_type === StockMovement::TYPE_OPENING ? 'Opening stock, '.($row->branch_name ?? 'Organisation store')
                     // Run-test fix (owner, 21 Dec 2026): a delivery received against a PO carries the PO's estimate; say so.
-                    : ($row->cost_source === 'estimate' && $row->unit_cost_sen !== null ? 'Delivery at the PO estimate only' : 'Delivery without a price').($row->delivery_reference ? ', DO '.$row->delivery_reference : '').', '.($row->branch_name ?? 'Organisation store'),
+                    : ($row->cost_source === 'estimate' && $row->unit_cost_sen !== null ? 'Delivery at the PO estimate only' : 'Delivery without a price').($row->delivery_reference ? ', '.(str_starts_with(strtoupper($row->delivery_reference), 'DO') ? '' : 'DO ').$row->delivery_reference : '').', '.($row->branch_name ?? 'Organisation store'),
                 'lastPaidSen' => $row->last_paid_sen === null ? null : (int) $row->last_paid_sen,
                 'lastPaid' => $row->last_paid_sen === null ? null : self::money((int) $row->last_paid_sen),
                 'reversed' => (int) $row->reversed > 0, 'canEnter' => $actor->can(HandCostService::ENTER) && $waiting === null && (int) $row->reversed === 0,
