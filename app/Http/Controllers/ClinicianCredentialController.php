@@ -40,9 +40,19 @@ final class ClinicianCredentialController
             $actor = $authority->lock($actor, $branch, 'catalogue.settings.manage.organisation');
             abort_unless($actor->getAllPermissions()->contains('name', 'catalogue.settings.manage.organisation'), 403);
 
-            return $templates->revisions();
+            // Rebuild page 12 (owner, 23 Dec 2026): the prototype lists the Referral and Attendance letters beside the MC.
+            $letters = [];
+            foreach (['referral' => 'Referral letter', 'attendance' => 'Attendance confirmation'] as $kind => $name) {
+                $row = DB::table("{$kind}_template_revisions")->where('language', 'en')->orderByDesc('revision')->first();
+                if ($row !== null) {
+                    $letters[] = ['kind' => $kind, 'name' => $name, 'revision' => $row->revision, 'productionApproved' => (bool) $row->production_approved,
+                        'wording' => json_decode($row->wording, true, flags: JSON_THROW_ON_ERROR)];
+                }
+            }
+
+            return ['revisions' => $templates->revisions(), 'letters' => $letters];
         });
 
-        return Inertia::render('MedicalCertificateTemplates/Index', ['revisions' => $data]);
+        return Inertia::render('MedicalCertificateTemplates/Index', $data);
     }
 }
