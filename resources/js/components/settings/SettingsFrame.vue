@@ -57,8 +57,8 @@ const pills = computed(() => {
                 Clinic settings
             </h1>
             <div class="mt-0.5 text-[13px] text-[#6e6e73] dark:text-zinc-400">
-                Business details, registration, consultation, triage, MC
-                templates, dispensary and waiting-room display
+                Business details, registration, consultation, documents,
+                dispensary and waiting-room TV
             </div>
         </div>
         <div v-if="props.branches?.length" class="w-40">
