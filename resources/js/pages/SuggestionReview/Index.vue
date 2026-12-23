@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { Head, router, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
-import BackLink from '@/components/BackLink.vue';
-import ClinicSettingsTabs from '@/components/settings/ClinicSettingsTabs.vue';
+import SettingsFrame from '@/components/settings/SettingsFrame.vue';
 import { Button } from '@/components/ui/button';
-import { PageHeader } from '@/components/ui/page-header';
+import { PageFrame } from '@/components/ui/page-frame';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 
 type Draft = {
@@ -71,8 +70,8 @@ const approve = (
     );
 };
 
-// Layout B (owner, 9 Dec 2026): Diagnoses and Phrases are two sliding pills beside the title, one list at a time,
-// with the review rules in a side panel that can be hidden.
+// Settings rebuild (23 Dec 2026): one card like Consultation settings; Diagnoses and Phrases are pills inside it and the
+// review rules sit under the title (no help panel).
 type Tab = 'diagnoses' | 'phrases';
 const tab = ref<Tab>(
     props.draftTotal === 0 && props.phraseDraftTotal > 0
@@ -91,223 +90,217 @@ const tabs = computed(() => [
         count: props.phraseDraftTotal,
     },
 ]);
-const showHelp = ref(true);
 const CARD =
-    'min-w-0 rounded-2xl bg-card p-4 shadow-card sm:p-5 dark:ring-1 dark:ring-white/5';
+    'min-w-0 rounded-[18px] bg-card p-5 shadow-card dark:ring-1 dark:ring-white/5';
 const PILL =
     'inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8';
 const OWN =
-    'inline-flex rounded-full bg-warning-wash px-3 py-1 text-[12.5px] text-warning';
+    'inline-flex rounded-full bg-[#fff4dc] px-2.5 py-0.5 text-[12px] font-semibold text-[#8a5a00] dark:bg-amber-500/15 dark:text-amber-300';
 </script>
 
 <template>
     <Head title="Review clinical suggestions" />
-    <div
-        class="flex w-full min-w-0 flex-1 flex-col gap-4 px-4 py-4 text-[14px] leading-[1.45] md:px-5"
-    >
-        <PageHeader title="Review clinical suggestions">
-            <template #back>
-                <BackLink href="/clinic-management" label="Clinic Management" />
-            </template>
-            <template #title-extra>
-                <div
-                    role="tablist"
-                    aria-label="Suggestion lists"
-                    class="relative inline-flex max-w-full items-center gap-0.5 rounded-full bg-muted p-1"
-                >
-                    <SlidingPill remember="suggestion-review-tabs" />
-                    <button
-                        v-for="t in tabs"
-                        :key="t.value"
-                        type="button"
-                        role="tab"
-                        :aria-selected="tab === t.value"
-                        :aria-controls="`review-${t.value}`"
-                        :class="[
-                            PILL,
-                            tab === t.value
-                                ? 'font-semibold text-foreground'
-                                : '',
-                        ]"
-                        @click="tab = t.value"
-                    >
-                        {{ t.label
-                        }}<span
-                            class="rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold text-primary-foreground tabular-nums"
-                            >{{ t.count }}</span
-                        >
-                    </button>
-                </div>
-            </template>
-            <template #description>
-                {{ waiting }} waiting for your approval. Only approved items are
-                offered to doctors while they type.
-            </template>
-            <template #actions>
+    <PageFrame width="default">
+        <SettingsFrame current="suggestions" />
+        <section :class="CARD" aria-labelledby="review-title">
+            <h2 id="review-title" class="text-[15px] font-bold">
+                Review clinical suggestions
+            </h2>
+            <p class="mt-0.5 text-[12px] text-muted-foreground">
+                {{ waiting }} waiting for your approval · only approved items
+                are offered to doctors while they type · you cannot approve an
+                item you entered or changed
+            </p>
+            <div
+                role="tablist"
+                aria-label="Suggestion lists"
+                class="relative mt-4 inline-flex max-w-full items-center gap-0.5 rounded-full bg-muted p-[3px]"
+            >
+                <SlidingPill remember="suggestion-review-tabs" />
                 <button
-                    v-if="!showHelp"
+                    v-for="t in tabs"
+                    :key="t.value"
                     type="button"
-                    class="inline-flex min-h-11 items-center rounded-full bg-muted px-4 text-sm font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                    @click="showHelp = true"
+                    role="tab"
+                    :aria-selected="tab === t.value"
+                    :aria-controls="`review-${t.value}`"
+                    :class="[
+                        PILL,
+                        tab === t.value
+                            ? 'bg-card font-semibold text-foreground shadow-card'
+                            : '',
+                    ]"
+                    @click="tab = t.value"
                 >
-                    Show how review works
+                    {{ t.label
+                    }}<span
+                        class="rounded-full bg-primary px-1.5 text-[12px] leading-[18px] font-semibold text-primary-foreground tabular-nums"
+                        >{{ t.count }}</span
+                    >
                 </button>
-            </template>
-        </PageHeader>
-        <ClinicSettingsTabs current="suggestions" />
-        <p v-if="error" role="alert" class="text-sm text-destructive">
-            {{ error }}
-        </p>
-        <div
-            class="grid min-w-0 items-start gap-4"
-            :class="showHelp && 'lg:grid-cols-[minmax(0,1fr)_300px]'"
-        >
-            <section
+            </div>
+            <p v-if="error" role="alert" class="mt-3 text-sm text-destructive">
+                {{ error }}
+            </p>
+            <div
                 v-show="tab === 'diagnoses'"
                 id="review-diagnoses"
                 role="tabpanel"
                 aria-labelledby="review-diagnoses-title"
-                :class="CARD"
+                class="mt-4"
             >
-                <h2 id="review-diagnoses-title" class="text-sm font-semibold">
-                    Diagnoses
-                    <span class="font-normal text-muted-foreground"
-                        >· {{ draftTotal }} waiting</span
-                    >
-                </h2>
+                <h3 id="review-diagnoses-title" class="sr-only">
+                    Diagnoses · {{ draftTotal }} waiting
+                </h3>
                 <p
                     v-if="drafts.length === 0"
-                    class="mt-3 rounded-2xl bg-muted px-4 py-6 text-center text-sm text-muted-foreground"
+                    class="rounded-[12px] bg-black/[0.04] px-4 py-6 text-center text-sm text-muted-foreground dark:bg-white/[0.06]"
                 >
                     No diagnoses are waiting. A diagnosis added in Consultation
                     settings appears here until a doctor approves it.
                 </p>
-                <ul v-else class="mt-2 divide-y divide-border/60">
-                    <li
-                        v-for="draft in drafts"
-                        :key="draft.id"
-                        class="flex flex-wrap items-center justify-between gap-3 py-3"
+                <table v-else class="w-full text-[14px]">
+                    <thead
+                        class="border-b text-left text-[12px] text-[#6e6e73] dark:text-zinc-400"
                     >
-                        <div class="min-w-0">
-                            <p class="text-sm font-medium break-words">
-                                {{ draft.name
-                                }}<span
-                                    v-if="draft.icd10Code"
-                                    class="font-normal text-muted-foreground"
-                                >
-                                    · ICD-10 {{ draft.icd10Code }}</span
-                                >
-                            </p>
-                            <p class="text-[13px] text-muted-foreground">
+                        <tr>
+                            <th scope="col" class="px-2.5 py-2 font-medium">
+                                Diagnosis
+                            </th>
+                            <th
+                                scope="col"
+                                class="w-32 px-2.5 py-2 font-medium"
+                            >
+                                ICD-10 code
+                            </th>
+                            <th scope="col" class="px-2.5 py-2 font-medium">
+                                Entered
+                            </th>
+                            <th scope="col" class="px-2.5 py-2">
+                                <span class="sr-only">Actions</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="draft in drafts"
+                            :key="draft.id"
+                            class="border-b last:border-b-0"
+                        >
+                            <td class="px-2.5 py-3 font-semibold break-words">
+                                {{ draft.name }}
+                            </td>
+                            <td class="px-2.5 py-3 tabular-nums">
+                                {{ draft.icd10Code ?? '·' }}
+                            </td>
+                            <td
+                                class="px-2.5 py-3 text-[12px] text-muted-foreground"
+                            >
                                 {{ draft.enteredLabel }}
-                            </p>
-                        </div>
-                        <span v-if="draft.ownEntry" :class="OWN"
-                            >You entered this, so someone else approves
-                            it.</span
-                        >
-                        <Button
-                            v-else
-                            variant="outline"
-                            size="sm"
-                            class="min-h-9 rounded-full px-4 max-lg:min-h-11"
-                            :aria-label="`Approve ${draft.name}`"
-                            :disabled="busy !== null"
-                            @click="approve(draft, 'diagnoses')"
-                            >Approve</Button
-                        >
-                    </li>
-                </ul>
-            </section>
-            <section
+                            </td>
+                            <td class="px-2.5 py-3 text-right">
+                                <span v-if="draft.ownEntry" :class="OWN"
+                                    >You entered this, so someone else approves
+                                    it.</span
+                                >
+                                <Button
+                                    v-else
+                                    variant="outline"
+                                    size="sm"
+                                    class="min-h-9 rounded-full px-4 max-lg:min-h-11"
+                                    :aria-label="`Approve ${draft.name}`"
+                                    :disabled="busy !== null"
+                                    @click="approve(draft, 'diagnoses')"
+                                    >Approve</Button
+                                >
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div
                 v-show="tab === 'phrases'"
                 id="review-phrases"
                 role="tabpanel"
                 aria-labelledby="review-phrases-title"
-                :class="CARD"
+                class="mt-4"
             >
-                <h2 id="review-phrases-title" class="text-sm font-semibold">
-                    Phrases
-                    <span class="font-normal text-muted-foreground"
-                        >· {{ phraseDraftTotal }} waiting</span
-                    >
-                </h2>
+                <h3 id="review-phrases-title" class="sr-only">
+                    Phrases · {{ phraseDraftTotal }} waiting
+                </h3>
                 <p
                     v-if="phraseDrafts.length === 0"
-                    class="mt-3 rounded-2xl bg-muted px-4 py-6 text-center text-sm text-muted-foreground"
+                    class="rounded-[12px] bg-black/[0.04] px-4 py-6 text-center text-sm text-muted-foreground dark:bg-white/[0.06]"
                 >
                     No phrases are waiting. A phrase added or changed in
                     Prescribing phrases appears here until a doctor approves it.
                 </p>
-                <ul v-else class="mt-2 divide-y divide-border/60">
-                    <li
-                        v-for="phrase in phraseDrafts"
-                        :key="phrase.id"
-                        class="flex flex-wrap items-center justify-between gap-3 py-3"
+                <table v-else class="w-full text-[14px]">
+                    <thead
+                        class="border-b text-left text-[12px] text-[#6e6e73] dark:text-zinc-400"
                     >
-                        <div class="min-w-0">
-                            <p class="text-[13px] text-muted-foreground">
-                                {{ phrase.kindLabel }}
-                            </p>
-                            <p class="text-sm font-medium break-words">
-                                {{ phrase.labelEn }}
-                            </p>
-                            <p class="text-sm break-words">
+                        <tr>
+                            <th scope="col" class="px-2.5 py-2 font-medium">
+                                Phrase
+                            </th>
+                            <th scope="col" class="px-2.5 py-2 font-medium">
+                                Bahasa Melayu
+                            </th>
+                            <th scope="col" class="px-2.5 py-2 font-medium">
+                                Entered
+                            </th>
+                            <th scope="col" class="px-2.5 py-2">
+                                <span class="sr-only">Actions</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="phrase in phraseDrafts"
+                            :key="phrase.id"
+                            class="border-b last:border-b-0"
+                        >
+                            <td class="px-2.5 py-3 break-words">
+                                <span class="block font-semibold">{{
+                                    phrase.labelEn
+                                }}</span>
+                                <span
+                                    class="block text-[12px] text-muted-foreground"
+                                    >{{ phrase.kindLabel }}</span
+                                >
+                            </td>
+                            <td class="px-2.5 py-3 break-words">
                                 {{ phrase.labelMs }}
-                            </p>
-                            <p class="text-[13px] text-muted-foreground">
+                            </td>
+                            <td
+                                class="px-2.5 py-3 text-[12px] text-muted-foreground"
+                            >
                                 {{ phrase.enteredLabel }}
-                            </p>
-                        </div>
-                        <span v-if="phrase.ownEntry" :class="OWN"
-                            >You entered this, so someone else approves
-                            it.</span
-                        >
-                        <Button
-                            v-else
-                            variant="outline"
-                            size="sm"
-                            class="min-h-9 rounded-full px-4 max-lg:min-h-11"
-                            :aria-label="`Approve ${phrase.labelEn}`"
-                            :disabled="busy !== null"
-                            @click="approve(phrase, 'phrases')"
-                            >Approve</Button
-                        >
-                    </li>
-                </ul>
-            </section>
-            <section
-                v-if="showHelp"
-                aria-labelledby="review-help-title"
-                :class="CARD"
-                data-test="review-help"
-            >
-                <div class="flex items-center justify-between gap-2">
-                    <h2 id="review-help-title" class="text-sm font-semibold">
-                        How review works
-                    </h2>
-                    <button
-                        type="button"
-                        class="inline-flex min-h-11 items-center rounded-full px-3 text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
-                        @click="showHelp = false"
-                    >
-                        Hide
-                    </button>
-                </div>
-                <ul class="mt-2 divide-y divide-border/60 text-sm [&>li]:py-2">
-                    <li>
-                        Doctors are offered only approved diagnoses and phrases
-                        while they type.
-                    </li>
-                    <li class="text-muted-foreground">
-                        You cannot approve an item that you entered or changed.
-                    </li>
-                    <li class="text-muted-foreground">
-                        A phrase whose wording is changed comes back here for
-                        approval.
-                    </li>
-                </ul>
-            </section>
-        </div>
-    </div>
+                            </td>
+                            <td class="px-2.5 py-3 text-right">
+                                <span v-if="phrase.ownEntry" :class="OWN"
+                                    >You entered this, so someone else approves
+                                    it.</span
+                                >
+                                <Button
+                                    v-else
+                                    variant="outline"
+                                    size="sm"
+                                    class="min-h-9 rounded-full px-4 max-lg:min-h-11"
+                                    :aria-label="`Approve ${phrase.labelEn}`"
+                                    :disabled="busy !== null"
+                                    @click="approve(phrase, 'phrases')"
+                                    >Approve</Button
+                                >
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                <p class="mt-3 text-[12px] text-muted-foreground">
+                    A phrase whose wording is changed comes back here for
+                    approval.
+                </p>
+            </div>
+        </section>
+    </PageFrame>
 </template>
