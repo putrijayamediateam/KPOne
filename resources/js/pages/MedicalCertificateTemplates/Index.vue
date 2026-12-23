@@ -53,7 +53,8 @@ const rows = computed(() => [
             option,
             revision: props.revisions.find((r) => r.language === option.value),
         }))
-        .filter((row) => row.revision !== undefined)
+        // Her pick 1B (23 Dec): only approved MC wording is listed; a draft language still opens from its Preview button.
+        .filter((row) => row.revision?.productionApproved)
         .map((row) => ({
             key: `mc-${row.option.value}`,
             name: `Medical certificate (${row.option.label})`,
@@ -277,35 +278,44 @@ const closeClass =
                             Certificate.
                         </p>
                     </section>
-                    <section
-                        aria-labelledby="mc-fields-title"
-                        class="flex flex-col gap-2 rounded-[12px] bg-muted p-4"
+                    <details
+                        class="rounded-[12px] bg-muted px-4 py-3"
+                        data-testid="mc-fields"
                     >
-                        <h3
-                            id="mc-fields-title"
-                            class="text-[13px] font-semibold"
+                        <summary
+                            class="cursor-pointer text-[13px] font-semibold"
                         >
-                            Allowlisted fields
-                        </h3>
-                        <ul class="flex flex-wrap gap-1.5">
-                            <li
-                                v-for="field in selected.mergeFields"
-                                :key="field"
-                                class="rounded-lg bg-card px-2 py-1 font-mono text-xs"
-                            >
-                                {{ field }}
-                            </li>
-                        </ul>
-                        <p class="text-[13px]">
-                            Diagnosis is not a merge field. No diagnosis is
-                            inserted automatically.
-                        </p>
-                        <p class="text-[12px] text-muted-foreground">
-                            System-controlled layout and plain-text wording. No
-                            editor, uploads or price to patient. Renderer
-                            {{ selected.rendererVersion }}
-                        </p>
-                    </section>
+                            Fields you can use ({{
+                                selected.mergeFields.length
+                            }})
+                        </summary>
+                        <section
+                            aria-labelledby="mc-fields-title"
+                            class="mt-2 flex flex-col gap-2"
+                        >
+                            <h3 id="mc-fields-title" class="sr-only">
+                                Allowlisted fields
+                            </h3>
+                            <ul class="flex flex-wrap gap-1.5">
+                                <li
+                                    v-for="field in selected.mergeFields"
+                                    :key="field"
+                                    class="rounded-lg bg-card px-2 py-1 font-mono text-xs"
+                                >
+                                    {{ field }}
+                                </li>
+                            </ul>
+                            <p class="text-[13px]">
+                                Diagnosis is not a merge field. No diagnosis is
+                                inserted automatically.
+                            </p>
+                            <p class="text-[12px] text-muted-foreground">
+                                System-controlled layout and plain-text wording.
+                                No editor, uploads or price to patient. Renderer
+                                {{ selected.rendererVersion }}
+                            </p>
+                        </section>
+                    </details>
                 </template>
 
                 <section
