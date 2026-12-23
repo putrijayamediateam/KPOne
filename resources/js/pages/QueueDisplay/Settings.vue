@@ -16,6 +16,8 @@ import { PageFrame } from '@/components/ui/page-frame';
 import { OperationalSelect } from '@/components/ui/select';
 import { formatClinicDayTime } from '@/lib/clinic-time';
 import type { DisplaySettings } from '@/lib/queue-display';
+import type { TvTheme, TvThemeChoice } from '@/lib/tv-themes';
+import { TV_THEMES, TV_THEME_OPTIONS } from '@/lib/tv-themes';
 
 type RoomKind = 'consultation' | 'dispensary' | 'treatment';
 type RoomRow = {
@@ -112,8 +114,15 @@ const settingsForm = useForm({
     youtube_url: props.youtubeUrl ?? '',
     poster_seconds: props.settings.posterSeconds,
     call_display_mode: props.settings.callDisplayMode ?? 'number',
+    tv_theme: (props.settings.theme ?? 'auto') as TvThemeChoice,
     lock_version: props.settings.lockVersion,
 });
+// TV themes (owner, 23 Dec 2026): the preview shows the chosen theme, or today's festival theme on Automatic.
+const previewTheme = computed<TvTheme>(() =>
+    settingsForm.tv_theme === 'auto'
+        ? (props.settings.autoTheme ?? 'normal')
+        : settingsForm.tv_theme,
+);
 // Q-3 (Yasmin's wording): the help text names the privacy level of the chosen mode.
 const callModeHelp = computed(
     () =>
@@ -135,6 +144,7 @@ watch(
                 youtube_url: youtubeUrl ?? '',
                 poster_seconds: settings.posterSeconds,
                 call_display_mode: settings.callDisplayMode ?? 'number',
+                tv_theme: settings.theme ?? 'auto',
                 lock_version: settings.lockVersion,
             });
             settingsForm.reset();
@@ -281,6 +291,7 @@ const removePoster = (posterId: string) => {
                 :rooms="previewRooms"
                 :ticker-text="settingsForm.ticker_text"
                 :poster-url="settings.posters[0]?.url ?? null"
+                :theme="previewTheme"
             />
         </aside>
 
@@ -334,7 +345,7 @@ const removePoster = (posterId: string) => {
                 <div>
                     <h2 class="m-0 text-[15px] font-bold">What the TV shows</h2>
                     <p class="m-0 text-[12px] text-muted-foreground">
-                        Calling and screen content · one Save for both
+                        Calling, theme and screen content · one Save for all
                     </p>
                 </div>
                 <Button
@@ -415,6 +426,29 @@ const removePoster = (posterId: string) => {
                 {{ callModeHelp }}
             </p>
             <InputError :message="settingsForm.errors.call_display_mode" />
+            <div class="mt-3 grid gap-1.5 md:max-w-[420px]">
+                <span
+                    id="tv-theme-label"
+                    class="text-[12px] text-muted-foreground"
+                    >TV theme</span
+                >
+                <OperationalSelect
+                    :model-value="settingsForm.tv_theme"
+                    label="TV theme"
+                    labelledby="tv-theme-label"
+                    :options="TV_THEME_OPTIONS"
+                    trigger-class="border-0 !h-10 !rounded-[10px] !border-[1px] border-solid !border-[#c7c7cc] !bg-white text-[14px] text-foreground shadow-none dark:!border-white/20 dark:!bg-card"
+                    @update:model-value="
+                        settingsForm.tv_theme = $event as TvThemeChoice
+                    "
+                />
+                <span class="text-[12px] text-muted-foreground"
+                    >Showing now: {{ TV_THEMES[previewTheme].label }}. Automatic
+                    switches by itself for Hari Raya, Chinese New Year,
+                    Deepavali, Christmas, and Merdeka to Malaysia Day.</span
+                >
+                <InputError :message="settingsForm.errors.tv_theme" />
+            </div>
             <form
                 id="screen-content-form"
                 class="mt-3 grid gap-3 md:grid-cols-[2fr_2fr_1fr]"

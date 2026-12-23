@@ -2,6 +2,9 @@
 import { computed } from 'vue';
 import type { CallDisplayMode, CallService } from '@/lib/queue-display';
 import { roomLabel } from '@/lib/queue-display';
+import type { TvTheme } from '@/lib/tv-themes';
+import { TV_THEMES } from '@/lib/tv-themes';
+import TvThemeBackdrop from './TvThemeBackdrop.vue';
 
 // Page review 19 (owner, 7 Dec 2026, layout C): a small copy of the waiting-room TV beside its settings. It follows
 // the unsaved form (call mode, rooms, scrolling text, first poster) and uses fictional sample calls only, never
@@ -12,7 +15,9 @@ const props = defineProps<{
     rooms: Array<{ kind: CallService; name: string }>;
     tickerText: string;
     posterUrl: string | null;
+    theme?: TvTheme;
 }>();
+const look = computed(() => TV_THEMES[props.theme ?? 'normal']);
 
 const samples: Array<{
     number: string;
@@ -79,14 +84,17 @@ const calls = computed(() => {
 <template>
     <!-- Rebuild page 12 (owner, 23 Dec 2026): the prototype's large dark TV preview at the top of Display settings. -->
     <div
-        class="grid gap-5 rounded-[18px] bg-[#0c2a4d] p-6 text-white lg:grid-cols-[minmax(0,1fr)_400px]"
+        class="relative grid gap-5 overflow-hidden rounded-[18px] p-6 text-white lg:grid-cols-[minmax(0,1fr)_400px]"
+        :style="{ background: look.background }"
         role="img"
         :aria-label="`Preview of the waiting-room TV at ${branchName}: now calling ${calls[0].label}, ${calls[0].room}`"
         data-testid="tv-live-preview"
     >
-        <div class="flex min-w-0 flex-col">
+        <TvThemeBackdrop :theme="theme ?? 'normal'" />
+        <div class="relative flex min-w-0 flex-col">
             <span
-                class="text-[14px] font-bold tracking-[0.08em] text-[#8cc8ff] uppercase"
+                class="text-[14px] font-bold tracking-[0.08em] uppercase"
+                :style="{ color: look.accent }"
                 >Now calling</span
             >
             <span
@@ -117,19 +125,28 @@ const calls = computed(() => {
                     }}</span>
                 </div>
                 <p
-                    class="m-0 truncate rounded-[12px] bg-white/10 px-3.5 py-2.5 text-[15px]"
+                    class="m-0 truncate rounded-[12px] px-3.5 py-2.5 text-[15px]"
+                    :style="{ background: look.ticker, color: look.tickerText }"
                     data-testid="tv-live-preview-ticker"
                 >
                     {{
-                        tickerText.trim() ||
-                        'Thank you for choosing Klinik Putrijaya.'
+                        [
+                            look.greeting,
+                            tickerText.trim() ||
+                                'Thank you for choosing Klinik Putrijaya.',
+                        ]
+                            .filter(Boolean)
+                            .join(' · ')
                     }}
                 </p>
             </div>
         </div>
-        <div class="flex min-w-0 flex-col rounded-[14px] bg-white/[0.08] p-4">
+        <div
+            class="relative flex min-w-0 flex-col rounded-[14px] bg-white/[0.08] p-4 ring-1 ring-white/15 backdrop-blur"
+        >
             <span
-                class="text-[14px] font-bold tracking-[0.08em] text-[#8cc8ff] uppercase"
+                class="text-[14px] font-bold tracking-[0.08em] uppercase"
+                :style="{ color: look.accent }"
                 >Last called</span
             >
             <ol class="m-0 mt-2 list-none p-0">
@@ -144,7 +161,8 @@ const calls = computed(() => {
                         >{{ call.label }}</span
                     >
                     <span
-                        class="min-w-0 truncate text-right text-[16px] font-semibold text-[#8cc8ff]"
+                        class="min-w-0 truncate text-right text-[16px] font-semibold"
+                        :style="{ color: look.accent }"
                         >{{ call.room }}</span
                     >
                 </li>
