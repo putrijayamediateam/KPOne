@@ -8,6 +8,9 @@ const list = read('resources/js/pages/Inventory/Rfqs.vue');
 const round = read('resources/js/pages/Inventory/RfqRound.vue');
 const print = read('resources/js/pages/Inventory/RfqPrint.vue');
 const lib = read('resources/js/lib/rfq.ts');
+const chooseDialog = read(
+    'resources/js/components/inventory/RfqChooseDialog.vue',
+);
 const quoteDialog = read(
     'resources/js/components/inventory/RfqQuoteDialog.vue',
 );
@@ -70,15 +73,16 @@ test('STK-48: a supplier that cannot supply every line shows "Total for N of M l
 
 test('STK-48: an expired quote shows Expired in warning tone and Choose needs the checkbox', () => {
     assert.match(round, /label="Expired"\s+tone="warning"/);
-    assert.match(round, /Still valid, confirmed with the supplier/);
-    assert.match(round, /'Tick to continue\.'/);
-    assert.match(round, /v-if="choosing\.quote\?\.expired"/);
+    // 23 Dec 2026: the Choose pop-up moved to RfqChooseDialog.vue, shared with the Quotations list.
+    assert.match(chooseDialog, /Still valid, confirmed with the supplier/);
+    assert.match(chooseDialog, /'Tick to continue\.'/);
+    assert.match(chooseDialog, /v-if="rfq\.quote\?\.expired"/);
 });
 
 test('STK-48: Choose shows the gap and the reasons as radios only when not the cheapest', () => {
-    assert.match(round, /more than the cheapest/);
-    assert.match(round, /<fieldset v-if="needsReason"/);
-    assert.match(round, /type="radio"/);
+    assert.match(chooseDialog, /more than the cheapest/);
+    assert.match(chooseDialog, /<fieldset v-if="needsReason"/);
+    assert.match(chooseDialog, /type="radio"/);
     assert.match(lib, /stock_availability: 'Stock availability'/);
 });
 

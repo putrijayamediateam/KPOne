@@ -31,8 +31,8 @@ const props = withDefaults(
         locale?: DateFieldLocale;
         placeholder?: string;
         calendarLabel?: string;
-        /** 'patient' gives the larger rounded look of the public QR form. */
-        look?: 'staff' | 'patient';
+        /** 'patient' gives the larger rounded look of the public QR form; 'box' the prototype's 40 px box (Register visit). */
+        look?: 'staff' | 'patient' | 'box';
     }>(),
     {
         modelValue: '',
@@ -166,7 +166,7 @@ const calendarValue = computed(() => normaliseIso(parseDisplayDate(text.value)) 
 
 <template>
     <div :class="cn('w-full', attrs.class as string)">
-        <div :class="cn('relative flex w-full items-center', props.look === 'patient' ? 'h-14' : 'h-9 max-sm:h-11')">
+        <div :class="cn('relative flex w-full items-center', props.look === 'patient' ? 'h-14' : props.look === 'box' ? 'h-10' : 'h-9 max-sm:h-11')">
         <input
             ref="input"
             v-bind="inputAttrs"
@@ -182,7 +182,9 @@ const calendarValue = computed(() => normaliseIso(parseDisplayDate(text.value)) 
                     'h-full w-full min-w-0 border border-input bg-card px-3 py-1 pr-11 text-base shadow-xs transition-[background-color,border-color,box-shadow] outline-none selection:bg-brand selection:text-brand-foreground placeholder:text-muted-foreground hover:border-foreground/25 read-only:bg-muted/70 read-only:text-muted-foreground disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:opacity-70 aria-invalid:border-destructive aria-invalid:ring-destructive/20 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring md:text-sm dark:bg-field-fill/30 dark:aria-invalid:ring-destructive/40',
                     props.look === 'patient'
                         ? 'rounded-t-[10px] rounded-b-[4px] border-0 border-b-2 border-input bg-card-quiet pt-5 shadow-none md:text-base'
-                        : 'rounded-full',
+                        : props.look === 'box'
+                          ? 'rounded-[10px] border-0 !border-[1px] border-solid !border-[#c7c7cc] bg-card text-[14px] shadow-none aria-invalid:!border-destructive md:text-[14px] dark:!border-white/20'
+                          : 'rounded-full',
                 )
             "
             @input="onInput"

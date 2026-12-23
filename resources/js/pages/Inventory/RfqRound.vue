@@ -3,10 +3,10 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, onMounted, reactive, ref } from 'vue';
 import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
+import RfqChooseDialog from '@/components/inventory/RfqChooseDialog.vue';
 import RfqQuoteDialog from '@/components/inventory/RfqQuoteDialog.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
     DialogContent,
@@ -21,7 +21,6 @@ import { StatusBadge } from '@/components/ui/status';
 import { Textarea } from '@/components/ui/textarea';
 import {
     cancelReasons,
-    chooseReasons,
     rfqStatusLabel,
     rfqStatusTone,
     rm,
@@ -168,70 +167,9 @@ const markSent = (r: Rfq) =>
 const quoting = ref<Rfq | null>(null);
 const openQuote = (r: Rfq) => (quoting.value = r);
 
-// Choose: the gap to the cheapest and a reason when it is not the cheapest.
+// Choose: the shared pop-up asks for a reason when it is not the cheapest.
 const choosing = ref<Rfq | null>(null);
-const choice = reactive({ reason: '', note: '', confirmed: false });
-const chooseErrors = ref<Record<string, string>>({});
-const openChoose = (r: Rfq) => {
-    choice.reason = '';
-    choice.note = '';
-    choice.confirmed = false;
-    chooseErrors.value = {};
-    choosing.value = r;
-};
-const needsReason = computed(
-    () => choosing.value !== null && !choosing.value.quote?.cheapestTotal,
-);
-const gapText = computed(() => {
-    const gap = choosing.value?.quote?.gapSen;
-
-    return gap !== null && gap !== undefined && gap > 0
-        ? `${rm(gap)} more than the cheapest`
-        : null;
-});
-const submitChoose = () => {
-    const r = choosing.value;
-
-    if (!r) {
-        return;
-    }
-
-    chooseErrors.value = {};
-
-    if (needsReason.value && !choice.reason) {
-        chooseErrors.value.reason = 'Choose a reason.';
-    }
-
-    if (choice.reason === 'other' && !choice.note.trim()) {
-        chooseErrors.value.note = 'Say why in a short note.';
-    }
-
-    if (r.quote?.expired && !choice.confirmed) {
-        chooseErrors.value.still_valid_confirmed = 'Tick to continue.';
-    }
-
-    if (Object.keys(chooseErrors.value).length) {
-        return;
-    }
-
-    post(
-        `/inventory/rfqs/${r.publicId}/choose`,
-        {
-            lock_version: r.lockVersion,
-            reason: needsReason.value ? choice.reason : null,
-            note: choice.reason === 'other' ? choice.note.trim() : null,
-            still_valid_confirmed: r.quote?.expired ? choice.confirmed : false,
-        },
-        (bag) => (chooseErrors.value = bag),
-        () => (choosing.value = null),
-    );
-};
-const chooseGeneral = computed(
-    () =>
-        Object.entries(chooseErrors.value).find(
-            ([key]) => !/^(reason|note|still_valid_confirmed)$/.test(key),
-        )?.[1] ?? null,
-);
+const openChoose = (r: Rfq) => (choosing.value = r);
 
 // Make purchase order: a confirm that lists the lines left off.
 const converting = ref(false);
@@ -879,100 +817,12 @@ onMounted(() => {
         />
 
         <!-- Choose. -->
-        <Dialog
-            :open="choosing !== null"
-            @update:open="(v: boolean) => !v && (choosing = null)"
-        >
-            <DialogContent class="sm:max-w-lg">
-                <DialogHeader>
-                    <DialogTitle>Choose {{ choosing?.supplier }}?</DialogTitle>
-                    <DialogDescription
-                        >Choosing is not an approval: the purchase order is
-                        still approved by a Director or Finance Officer who did
-                        not raise it.</DialogDescription
-                    >
-                </DialogHeader>
-                <form
-                    v-if="choosing"
-                    class="space-y-3"
-                    novalidate
-                    @submit.prevent="submitChoose"
-                >
-                    <p
-                        v-if="chooseGeneral"
-                        role="alert"
-                        class="text-sm text-destructive"
-                    >
-                        {{ chooseGeneral }}
-                    </p>
-                    <p v-if="gapText" class="text-sm" data-testid="rfq-gap">
-                        {{ gapText }}
-                    </p>
-                    <fieldset v-if="needsReason" class="space-y-2">
-                        <legend class="text-sm font-medium">
-                            This is not the cheapest quote. Why choose it?
-                        </legend>
-                        <label
-                            v-for="(label, value) in chooseReasons"
-                            :key="value"
-                            class="flex min-h-11 items-center gap-2 text-sm lg:min-h-9"
-                        >
-                            <input
-                                v-model="choice.reason"
-                                type="radio"
-                                name="choose-reason"
-                                :value="value"
-                                class="size-4 accent-primary"
-                            />
-                            {{ label }}
-                        </label>
-                        <InputError :message="chooseErrors.reason" />
-                    </fieldset>
-                    <div v-if="choice.reason === 'other'" class="space-y-1">
-                        <label for="choose-note" class="text-sm font-medium"
-                            >Note</label
-                        >
-                        <Textarea
-                            id="choose-note"
-                            v-model="choice.note"
-                            maxlength="200"
-                        />
-                        <InputError :message="chooseErrors.note" />
-                    </div>
-                    <div v-if="choosing.quote?.expired" class="space-y-1">
-                        <label class="flex min-h-11 items-center gap-2 text-sm">
-                            <Checkbox
-                                :model-value="choice.confirmed"
-                                @update:model-value="
-                                    (v) => (choice.confirmed = v === true)
-                                "
-                            />
-                            Still valid, confirmed with the supplier
-                        </label>
-                        <InputError
-                            :message="chooseErrors.still_valid_confirmed"
-                        />
-                    </div>
-                    <div
-                        class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"
-                    >
-                        <Button
-                            type="button"
-                            variant="outline"
-                            class="min-h-11 rounded-full lg:min-h-9"
-                            @click="choosing = null"
-                            >Back</Button
-                        >
-                        <Button
-                            type="submit"
-                            class="min-h-11 rounded-full lg:min-h-9"
-                            :disabled="busy"
-                            >Choose this quote</Button
-                        >
-                    </div>
-                </form>
-            </DialogContent>
-        </Dialog>
+        <RfqChooseDialog
+            :rfq="choosing"
+            :expected-branch-id="rfq.expectedBranchId"
+            :round-public-id="rfq.round.publicId"
+            @close="choosing = null"
+        />
 
         <OperationalConfirmDialog
             :open="converting"

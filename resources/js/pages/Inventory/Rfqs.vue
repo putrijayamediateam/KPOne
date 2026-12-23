@@ -4,6 +4,8 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import InventorySearchSelect from '@/components/inventory/InventorySearchSelect.vue';
+import RfqChooseDialog from '@/components/inventory/RfqChooseDialog.vue';
+import type { ChooseRfq } from '@/components/inventory/RfqChooseDialog.vue';
 import RfqQuoteDialog from '@/components/inventory/RfqQuoteDialog.vue';
 import type { QuoteRfq } from '@/components/inventory/RfqQuoteDialog.vue';
 import { Button } from '@/components/ui/button';
@@ -77,7 +79,7 @@ const props = defineProps<{
             stockUnit: string;
             quantity: string;
         }[];
-        rfqs: QuoteRfq[];
+        rfqs: (QuoteRfq & ChooseRfq)[];
     } | null;
 }>();
 
@@ -149,15 +151,17 @@ const roundFacts = (round: Round): [string, string][] => [
 ];
 // Pick B: Enter quote and Change quote open the small quote pop-up over this list.
 const page = usePage();
-const quoting = computed(() => {
+const openOnList = (act: 'quote' | 'choose') => {
     const query = new URLSearchParams(page.url.split('?')[1] ?? '');
 
-    return query.get('act') === 'quote'
+    return query.get('act') === act
         ? (props.quoteRound?.rfqs.find(
               (r) => r.publicId === query.get('rfq'),
           ) ?? null)
         : null;
-});
+};
+const quoting = computed(() => openOnList('quote'));
+const choosing = computed(() => openOnList('choose'));
 const closeQuote = () =>
     router.get(
         '/inventory/rfqs',
@@ -486,7 +490,8 @@ const submitStart = () => {
                                                 row.canChoose &&
                                                 rfqs.can.start
                                             "
-                                            :href="`${roundUrl(round)}?act=choose&rfq=${row.publicId}`"
+                                            :href="`/inventory/rfqs?tab=${rfqs.tab}&round=${round.publicId}&act=choose&rfq=${row.publicId}`"
+                                            preserve-scroll
                                             class="ml-1.5 inline-flex min-h-11 items-center rounded-full bg-[#006ae0] px-3 py-[5px] text-xs font-semibold text-white lg:min-h-0"
                                             data-testid="rfq-row-choose"
                                             >Choose</Link
@@ -533,6 +538,15 @@ const submitStart = () => {
             :round-public-id="quoteRound.round.publicId"
             :today="quoteRound.today"
             :valid-until-max="quoteRound.validUntilMax"
+            from="list"
+            :server-errors="page.props.errors as Record<string, string>"
+            @close="closeQuote"
+        />
+        <RfqChooseDialog
+            v-if="quoteRound"
+            :rfq="choosing"
+            :expected-branch-id="quoteRound.expectedBranchId"
+            :round-public-id="quoteRound.round.publicId"
             from="list"
             :server-errors="page.props.errors as Record<string, string>"
             @close="closeQuote"

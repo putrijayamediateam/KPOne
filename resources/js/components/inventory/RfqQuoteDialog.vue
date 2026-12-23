@@ -337,6 +337,8 @@ const box =
                         <DateField
                             v-model="quote.validUntil"
                             aria-label="Valid until"
+                            look="box"
+                            class="[&>div]:h-11 lg:[&>div]:h-[34px]"
                             :min="today"
                             :max="validUntilMax"
                         />
