@@ -130,16 +130,17 @@ function send() {
                     :key="field"
                     :message="message"
                 />
-                <div class="flex flex-wrap justify-end gap-2">
+                <!-- Page 13 (prototype): a grey Cancel and a wide blue button. -->
+                <div class="flex gap-2.5">
                     <button
                         type="button"
-                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
+                        class="inline-flex min-h-11 flex-1 items-center justify-center rounded-full bg-black/5 px-4 text-sm font-semibold whitespace-nowrap hover:bg-black/10 lg:min-h-10 dark:bg-white/10"
                         @click="emit('close')"
                     >
                         Cancel</button
                     ><button
                         type="submit"
-                        class="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-4 text-sm font-medium whitespace-nowrap text-primary-foreground hover:bg-primary/85 lg:min-h-9"
+                        class="inline-flex min-h-11 flex-[2] items-center justify-center rounded-full bg-[#006ae0] px-4 text-sm font-semibold whitespace-nowrap text-white hover:bg-[#006ae0]/90 aria-disabled:opacity-60 lg:min-h-10"
                         :aria-disabled="!picked || form.processing"
                         data-testid="return-case-confirm"
                     >

@@ -231,6 +231,14 @@ const caseChip = (
             : row.state === 'returned'
               ? { label: 'Returned', tone: 'neutral' }
               : { label: states[row.state] ?? row.state, tone: 'neutral' };
+// Page 13 (prototype chips).
+const chipTone: Record<'warning' | 'success' | 'neutral', string> = {
+    warning:
+        'bg-[#fff4dc] text-[#8a5a00] dark:bg-amber-500/20 dark:text-amber-200',
+    success:
+        'bg-[#e9f8ee] text-[#1d7a3a] dark:bg-green-500/20 dark:text-green-200',
+    neutral: 'bg-muted text-muted-foreground',
+};
 const q = ref(props.stock.q);
 const state = ref(props.stock.state);
 const open = ref(false);
@@ -753,8 +761,8 @@ const countColumns = computed(() =>
 );
 const writeoffColumns = computed(() =>
     wideActions.value
-        ? 'lg:grid-cols-[112px_minmax(120px,1.4fr)_90px_80px_100px_minmax(110px,1fr)_140px_210px]'
-        : 'lg:grid-cols-[112px_minmax(120px,1.4fr)_90px_80px_100px_minmax(110px,1fr)_140px_48px]',
+        ? 'lg:grid-cols-[100px_minmax(130px,1.4fr)_76px_72px_110px_minmax(130px,1.2fr)_140px_176px]'
+        : 'lg:grid-cols-[100px_minmax(130px,1.4fr)_76px_72px_110px_minmax(130px,1.2fr)_140px_48px]',
 );
 // Owner, 9 Dec 2026: a click anywhere on a case row opens its evidence history (the clock button stays for keyboard
 // users), through the shared row-link checks.
@@ -1521,7 +1529,7 @@ const targetColumns =
                           ]
                         : [
                               writeoffColumns,
-                              'border-t py-2 text-xs text-muted-foreground',
+                              'border-t py-[9px] text-[13px] text-[#6e6e73] dark:text-muted-foreground',
                           ]
                 "
                 aria-hidden="true"
@@ -1703,14 +1711,14 @@ const targetColumns =
                                     Approve</button
                                 ><button
                                     v-if="row.canReturn"
-                                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
+                                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold whitespace-nowrap text-[#006ae0] hover:bg-primary/10 lg:min-h-0"
                                     data-testid="case-return"
                                     @click="returning = row"
                                 >
                                     Reject</button
                                 ><button
                                     v-if="row.canReverse"
-                                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
+                                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold whitespace-nowrap text-[#006ae0] hover:bg-primary/10 lg:min-h-0"
                                     @click="showCase(row, 'reversal')"
                                 >
                                     Propose reversal</button
@@ -1810,7 +1818,7 @@ const targetColumns =
                     <li
                         v-for="row in stock.cases.rows"
                         :key="row.id"
-                        class="cursor-pointer px-4 py-3 hover:bg-muted/40 lg:py-2.5"
+                        class="cursor-pointer px-4 py-3 text-[13px] hover:bg-muted/40 lg:py-2.5"
                         @click="openHistory($event, row)"
                     >
                         <div
@@ -1831,7 +1839,7 @@ const targetColumns =
                                     :title="row.batch_number"
                                     >{{ row.sku_code }}</span
                                 ><span
-                                    class="block text-xs text-muted-foreground lg:truncate"
+                                    class="block text-xs text-[#6e6e73] lg:truncate dark:text-muted-foreground"
                                     >{{ row.item }}</span
                                 ></span
                             >
@@ -1851,27 +1859,27 @@ const targetColumns =
                                     : formatInventoryReason(row.reason)
                             }}</span>
                             <span
-                                class="min-w-0 text-[12.5px] text-muted-foreground lg:truncate"
+                                class="min-w-0 text-xs text-[#6e6e73] lg:truncate dark:text-muted-foreground"
                                 :title="peopleText(row, true)"
                                 data-testid="case-people"
                                 >{{ row.people?.proposer ?? 'Staff member'
                                 }}<template v-if="row.recordedAt">
-                                    · {{ formatDate(row.recordedAt) }}</template
+                                    · {{ shortDate(row.recordedAt) }}</template
                                 ></span
                             >
                             <span :title="states[row.state]">
-                                <StatusBadge
-                                    :status="row.state"
-                                    :label="caseChip(row).label"
-                                    :tone="caseChip(row).tone"
-                                />
+                                <span
+                                    class="inline-flex rounded-full px-[9px] py-0.5 text-xs font-semibold whitespace-nowrap"
+                                    :class="chipTone[caseChip(row).tone]"
+                                    >{{ caseChip(row).label }}</span
+                                >
                             </span>
                             <span
                                 class="mt-1 flex flex-wrap items-center gap-2 lg:mt-0 lg:flex-nowrap lg:justify-end"
                             >
                                 <button
                                     v-if="row.canCount"
-                                    class="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-3 text-sm font-medium whitespace-nowrap text-primary-foreground hover:bg-primary/85 lg:min-h-9"
+                                    class="inline-flex min-h-11 items-center justify-center rounded-full bg-[#006ae0] px-3 py-[5px] text-xs font-semibold whitespace-nowrap text-white hover:bg-[#006ae0]/90 lg:min-h-0"
                                     @click="
                                         showCase(
                                             row,
@@ -1888,20 +1896,20 @@ const targetColumns =
                                     }}</button
                                 ><button
                                     v-if="row.canApprove"
-                                    class="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-3 text-sm font-medium whitespace-nowrap text-primary-foreground hover:bg-primary/85 lg:min-h-9"
+                                    class="inline-flex min-h-11 items-center justify-center rounded-full bg-[#006ae0] px-3 py-[5px] text-xs font-semibold whitespace-nowrap text-white hover:bg-[#006ae0]/90 lg:min-h-0"
                                     @click="showCase(row, 'approved')"
                                 >
                                     Approve</button
                                 ><button
                                     v-if="row.canReturn"
-                                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
+                                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold whitespace-nowrap text-[#006ae0] hover:bg-primary/10 lg:min-h-0"
                                     data-testid="case-return"
                                     @click="returning = row"
                                 >
                                     Reject</button
                                 ><button
                                     v-if="row.canReverse"
-                                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
+                                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold whitespace-nowrap text-[#006ae0] hover:bg-primary/10 lg:min-h-0"
                                     @click="showCase(row, 'reversal')"
                                 >
                                     Propose reversal</button
