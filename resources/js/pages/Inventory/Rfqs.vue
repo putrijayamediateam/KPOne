@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, reactive, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import InventorySearchSelect from '@/components/inventory/InventorySearchSelect.vue';
-import { ActionLink } from '@/components/ui/action-link';
+import RfqQuoteDialog from '@/components/inventory/RfqQuoteDialog.vue';
+import type { QuoteRfq } from '@/components/inventory/RfqQuoteDialog.vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
 import {
@@ -18,7 +19,6 @@ import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
 import { OperationalSelect } from '@/components/ui/select';
-import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { openRow } from '@/composables/useRowLink';
 import type { RfqStatus, RoundState } from '@/lib/rfq';
 import type { InventoryPrefill } from '@/types/inventory-operations';
@@ -65,6 +65,20 @@ const props = defineProps<{
         // Menu 3: Reorder suggestions' "Quote" hands over the ticked lines and their location.
         prefill?: InventoryPrefill | null;
     };
+    // The round whose quote pop-up is open over the list (?round=).
+    quoteRound?: {
+        expectedBranchId: number;
+        today: string;
+        validUntilMax: string;
+        round: { publicId: string };
+        lines: {
+            id: number;
+            item: string;
+            stockUnit: string;
+            quantity: string;
+        }[];
+        rfqs: QuoteRfq[];
+    } | null;
 }>();
 
 const tabLabel: Record<Tab, string> = {
@@ -124,6 +138,32 @@ const canQuoteRow = (round: Round, row: Row) =>
     props.rfqs.can.start &&
     props.rfqs.can.seePrices &&
     ['draft', 'sent', 'quoted'].includes(row.status);
+// Pick C: "Details" under the first RFQ shows the round's facts and every RFQ number.
+const details = reactive<Record<string, boolean>>({});
+const roundFacts = (round: Round): [string, string][] => [
+    ['Deliver to', round.location],
+    ['Quote by', round.quoteBy],
+    ['Started by', round.startedBy],
+    ['Quotes', quotesText(round)],
+    ['RFQs', round.rfqs.map((r) => r.number).join(', ')],
+];
+// Pick B: Enter quote and Change quote open the small quote pop-up over this list.
+const page = usePage();
+const quoting = computed(() => {
+    const query = new URLSearchParams(page.url.split('?')[1] ?? '');
+
+    return query.get('act') === 'quote'
+        ? (props.quoteRound?.rfqs.find(
+              (r) => r.publicId === query.get('rfq'),
+          ) ?? null)
+        : null;
+});
+const closeQuote = () =>
+    router.get(
+        '/inventory/rfqs',
+        { tab: props.rfqs.tab },
+        { preserveScroll: true, preserveState: true, replace: true },
+    );
 const quotesText = (round: Round) =>
     `${round.quotesIn} of ${round.suppliers} ${round.suppliers === 1 ? 'quote' : 'quotes'} in`;
 
@@ -300,21 +340,21 @@ const submitStart = () => {
                     >+ Request quotes</Button
                 >
             </div>
+            <!-- Inventory page 6 (owner pick C, 23 Dec 2026): the status choice is an underline row, like the Inventory tabs. -->
             <div
-                class="relative flex w-fit gap-0.5 rounded-full bg-muted p-[3px]"
+                class="flex gap-[18px] border-b border-black/[0.08] dark:border-white/10"
                 role="group"
                 aria-label="Quote rounds by status"
             >
-                <SlidingPill />
                 <button
                     v-for="tile in tiles"
                     :key="tile.value"
                     type="button"
-                    class="rounded-full px-3 py-1 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    class="-mb-px min-h-11 border-b-2 py-1.5 text-[13px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-0"
                     :class="
                         rfqs.tab === tile.value
-                            ? 'bg-card shadow-sm'
-                            : 'text-muted-foreground hover:text-foreground'
+                            ? 'border-[#006ae0] font-semibold text-[#006ae0]'
+                            : 'border-transparent text-muted-foreground hover:text-foreground'
                     "
                     :aria-pressed="rfqs.tab === tile.value"
                     data-testid="rfq-tile"
@@ -353,97 +393,150 @@ const submitStart = () => {
                         :key="round.publicId"
                     >
                         <tbody data-testid="rfq-round-row">
-                            <tr
+                            <template
                                 v-for="(row, index) in round.rfqs"
                                 :key="row.publicId"
-                                class="cursor-pointer align-top hover:bg-muted/40"
-                                :class="
-                                    index === 0
-                                        ? '[&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10'
-                                        : ''
-                                "
-                                data-testid="rfq-supplier-row"
-                                @click="openRow($event, roundUrl(round))"
                             >
-                                <td class="px-2 py-[9px] whitespace-nowrap">
-                                    <span class="font-semibold">{{
-                                        row.number
-                                    }}</span>
-                                    <span
-                                        v-if="index === 0"
-                                        class="block text-xs text-[#6e6e73]"
-                                        :title="`Started by ${round.startedBy} · ${quotesText(round)} · quote by ${round.quoteBy} · to ${round.location}`"
-                                        >{{ shortDate(round.startedOn) }}</span
-                                    >
-                                </td>
-                                <td
-                                    class="px-2 py-[9px] text-xs text-[#3a3a3c] dark:text-foreground/80"
+                                <tr
+                                    class="cursor-pointer align-top hover:bg-muted/40"
+                                    :class="
+                                        index === 0
+                                            ? '[&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10'
+                                            : ''
+                                    "
+                                    data-testid="rfq-supplier-row"
+                                    @click="openRow($event, roundUrl(round))"
                                 >
-                                    <template v-if="index === 0">{{
-                                        itemsText(round.items)
-                                    }}</template>
-                                </td>
-                                <td class="px-2 py-[9px]">
-                                    {{ row.supplier }}
-                                </td>
-                                <td class="px-2 py-[9px] tabular-nums">
-                                    <template v-if="row.price"
-                                        >{{ row.price
-                                        }}<template v-if="row.lowest">
-                                            · lowest</template
-                                        ></template
+                                    <td class="px-2 py-[9px] whitespace-nowrap">
+                                        <template v-if="index === 0">
+                                            <span class="block font-semibold">{{
+                                                row.number
+                                            }}</span>
+                                            <span
+                                                class="block text-xs text-[#6e6e73]"
+                                                >{{
+                                                    shortDate(round.startedOn)
+                                                }}</span
+                                            >
+                                            <button
+                                                type="button"
+                                                class="min-h-11 text-xs font-semibold text-[#006ae0] lg:min-h-0"
+                                                :aria-expanded="
+                                                    !!details[round.publicId]
+                                                "
+                                                data-testid="rfq-details-toggle"
+                                                @click.stop="
+                                                    details[round.publicId] =
+                                                        !details[round.publicId]
+                                                "
+                                            >
+                                                Details
+                                                {{
+                                                    details[round.publicId]
+                                                        ? '▴'
+                                                        : '▾'
+                                                }}
+                                            </button>
+                                        </template>
+                                    </td>
+                                    <td
+                                        class="px-2 py-[9px] text-xs text-[#3a3a3c] dark:text-foreground/80"
                                     >
-                                    <template v-else>—</template>
-                                </td>
-                                <td class="px-2 py-[9px]">
-                                    <span
-                                        class="inline-flex rounded-full px-[9px] py-[2px] text-xs font-semibold"
-                                        :class="rowChip[row.status]"
-                                        >{{ rowLabel[row.status] }}</span
+                                        <template v-if="index === 0">{{
+                                            itemsText(round.items)
+                                        }}</template>
+                                    </td>
+                                    <td class="px-2 py-[9px]">
+                                        {{ row.supplier }}
+                                    </td>
+                                    <td class="px-2 py-[9px] tabular-nums">
+                                        <template v-if="row.price"
+                                            >{{ row.price
+                                            }}<template v-if="row.lowest">
+                                                · lowest</template
+                                            ></template
+                                        >
+                                        <template v-else>—</template>
+                                    </td>
+                                    <td class="px-2 py-[9px]">
+                                        <span
+                                            class="inline-flex rounded-full px-[9px] py-[2px] text-xs font-semibold"
+                                            :class="rowChip[row.status]"
+                                            >{{ rowLabel[row.status] }}</span
+                                        >
+                                    </td>
+                                    <td
+                                        class="px-2 py-[7px] text-right whitespace-nowrap"
                                     >
-                                </td>
-                                <td
-                                    class="px-2 py-[7px] text-right whitespace-nowrap"
+                                        <Link
+                                            v-if="canQuoteRow(round, row)"
+                                            :href="`/inventory/rfqs?tab=${rfqs.tab}&round=${round.publicId}&act=quote&rfq=${row.publicId}`"
+                                            preserve-scroll
+                                            class="ml-1.5 inline-flex min-h-11 items-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold text-[#006ae0] lg:min-h-0"
+                                            data-testid="rfq-row-quote"
+                                            >{{
+                                                row.status === 'quoted'
+                                                    ? 'Change quote'
+                                                    : 'Enter quote'
+                                            }}</Link
+                                        >
+                                        <Link
+                                            v-if="
+                                                round.status === 'open' &&
+                                                row.canChoose &&
+                                                rfqs.can.start
+                                            "
+                                            :href="`${roundUrl(round)}?act=choose&rfq=${row.publicId}`"
+                                            class="ml-1.5 inline-flex min-h-11 items-center rounded-full bg-[#006ae0] px-3 py-[5px] text-xs font-semibold text-white lg:min-h-0"
+                                            data-testid="rfq-row-choose"
+                                            >Choose</Link
+                                        >
+                                    </td>
+                                </tr>
+                                <tr
+                                    v-if="
+                                        index === 0 && details[round.publicId]
+                                    "
+                                    data-testid="rfq-details"
                                 >
-                                    <Link
-                                        v-if="canQuoteRow(round, row)"
-                                        :href="`${roundUrl(round)}?act=quote&rfq=${row.publicId}`"
-                                        class="ml-1.5 inline-flex min-h-11 items-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold text-[#006ae0] lg:min-h-0"
-                                        data-testid="rfq-row-quote"
-                                        >{{
-                                            row.status === 'quoted'
-                                                ? 'Change quote'
-                                                : 'Enter quote'
-                                        }}</Link
-                                    >
-                                    <Link
-                                        v-if="
-                                            round.status === 'open' &&
-                                            row.canChoose &&
-                                            rfqs.can.start
-                                        "
-                                        :href="`${roundUrl(round)}?act=choose&rfq=${row.publicId}`"
-                                        class="ml-1.5 inline-flex min-h-11 items-center rounded-full bg-[#006ae0] px-3 py-[5px] text-xs font-semibold text-white lg:min-h-0"
-                                        data-testid="rfq-row-choose"
-                                        >Choose</Link
-                                    >
-                                    <ActionLink
-                                        v-if="
-                                            index === 0 && !rfqs.can.seePrices
-                                        "
-                                        :href="roundUrl(round)"
-                                        variant="outline"
-                                        size="sm"
-                                        class="rounded-full"
-                                        >Open</ActionLink
-                                    >
-                                </td>
-                            </tr>
+                                    <td colspan="6" class="px-2 pb-2">
+                                        <dl
+                                            class="flex flex-wrap gap-x-7 gap-y-2 rounded-xl bg-[#f5f5f7] px-3 py-2.5 dark:bg-white/5"
+                                        >
+                                            <div
+                                                v-for="fact in roundFacts(
+                                                    round,
+                                                )"
+                                                :key="fact[0]"
+                                            >
+                                                <dt
+                                                    class="text-xs text-[#6e6e73]"
+                                                >
+                                                    {{ fact[0] }}
+                                                </dt>
+                                                <dd>{{ fact[1] }}</dd>
+                                            </div>
+                                        </dl>
+                                    </td>
+                                </tr>
+                            </template>
                         </tbody>
                     </template>
                 </table>
             </div>
         </section>
+        <RfqQuoteDialog
+            v-if="quoteRound"
+            :rfq="quoting"
+            :lines="quoteRound.lines"
+            :expected-branch-id="quoteRound.expectedBranchId"
+            :round-public-id="quoteRound.round.publicId"
+            :today="quoteRound.today"
+            :valid-until-max="quoteRound.validUntilMax"
+            from="list"
+            :server-errors="page.props.errors as Record<string, string>"
+            @close="closeQuote"
+        />
         <CompactPagination
             v-if="rfqs.rounds.lastPage > 1"
             :current-page="rfqs.rounds.page"

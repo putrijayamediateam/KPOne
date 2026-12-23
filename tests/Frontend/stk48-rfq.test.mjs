@@ -8,6 +8,9 @@ const list = read('resources/js/pages/Inventory/Rfqs.vue');
 const round = read('resources/js/pages/Inventory/RfqRound.vue');
 const print = read('resources/js/pages/Inventory/RfqPrint.vue');
 const lib = read('resources/js/lib/rfq.ts');
+const quoteDialog = read(
+    'resources/js/components/inventory/RfqQuoteDialog.vue',
+);
 const panel = read(
     'resources/js/components/inventory/InventoryOperationsPanel.vue',
 );
@@ -79,18 +82,25 @@ test('STK-48: Choose shows the gap and the reasons as radios only when not the c
     assert.match(lib, /stock_availability: 'Stock availability'/);
 });
 
-test('STK-48: Record quote has one block per line with a live price per stock unit and the KPJaya note once', () => {
-    assert.match(round, /Stock units in one pack \(\{\{/);
-    assert.match(round, /unitHint\(/);
+// Owner pick B (23 Dec 2026): the quote form is the small pop-up in RfqQuoteDialog.vue.
+test('STK-48: Record quote has one row per line with a live price per stock unit and the KPJaya note once', () => {
+    assert.match(
+        quoteDialog,
+        /stock units in one pack \(\$\{line\.stockUnit\}\)/,
+    );
+    assert.match(quoteDialog, /unitHint\(/);
     assert.match(
         lib,
         /return `= \$\{rmFour\(hundredth\)\} per \$\{stockUnit\}`;/,
     );
-    assert.match(round, /\{\{ quote\.reference\.length \}\} \/ 60/);
-    assert.match(round, />Save quote</);
+    assert.match(quoteDialog, /maxlength="60"/);
+    assert.match(quoteDialog, />Save</);
     assert.equal(
-        [...round.matchAll(/KPJaya does not\s+send\s+or receive anything\./g)]
-            .length,
+        [
+            ...quoteDialog.matchAll(
+                /KPJaya does not\s+send\s+or receive anything\./g,
+            ),
+        ].length,
         1,
     );
 });

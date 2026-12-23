@@ -35,7 +35,9 @@ test('rounds are a table with one row per supplier', () => {
     assert.match(page, /data-testid="rfq-supplier-row"/);
     assert.match(page, /'Change quote'[\s\S]{0,80}'Enter quote'/);
     assert.match(page, />Choose<\/Link/);
-    assert.match(page, />Open<\/ActionLink/);
+    // Pick C (23 Dec 2026): Details shows the round's facts; no Open button.
+    assert.match(page, /data-testid="rfq-details-toggle"/);
+    assert.match(page, /\['Deliver to', round\.location\]/);
     assert.match(page, /open: 'No open quote rounds\.'/);
     assert.match(page, /v-if="rfqs\.rounds\.lastPage > 1"/);
 });

@@ -3,10 +3,10 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, onMounted, reactive, ref } from 'vue';
 import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
+import RfqQuoteDialog from '@/components/inventory/RfqQuoteDialog.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { DateField } from '@/components/ui/date-field';
 import {
     Dialog,
     DialogContent,
@@ -14,18 +14,14 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
-import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { StatusBadge } from '@/components/ui/status';
 import { Textarea } from '@/components/ui/textarea';
 import {
     cancelReasons,
     chooseReasons,
-    packThousandths,
-    priceSen,
     rfqStatusLabel,
     rfqStatusTone,
     rm,
@@ -33,7 +29,6 @@ import {
     roundStateLabel,
     roundStateTone,
     tieBreakWords,
-    unitHint,
 } from '@/lib/rfq';
 import type { RfqStatus, RoundState } from '@/lib/rfq';
 
@@ -169,172 +164,9 @@ const markSent = (r: Rfq) =>
         (bag) => (pageError.value = Object.values(bag)[0] ?? ''),
     );
 
-// Record a quote: one block per line, live price per stock unit.
-type QuoteLine = { cannot: boolean; price: string; pack: string };
+// Record a quote (owner pick B, 23 Dec 2026): the small pop-up shared with the Quotations list.
 const quoting = ref<Rfq | null>(null);
-const quote = reactive({
-    lead: '',
-    validUntil: '',
-    reference: '',
-    lines: {} as Record<number, QuoteLine>,
-    key: crypto.randomUUID(),
-});
-const quoteErrors = ref<Record<string, string>>({});
-const openQuote = (r: Rfq) => {
-    quote.lead = r.quote ? String(r.quote.leadTimeDays) : '';
-    quote.validUntil = r.quote && !r.quote.expired ? r.quote.validUntilIso : '';
-    quote.reference = r.quote?.reference ?? '';
-    quote.lines = Object.fromEntries(
-        props.rfq.lines.map((l) => {
-            const cell = r.cells[l.id];
-
-            return [
-                l.id,
-                {
-                    cannot: cell?.cannotSupply ?? false,
-                    price:
-                        cell?.packPriceSen !== undefined
-                            ? `${Math.trunc(cell.packPriceSen / 100)}.${String(cell.packPriceSen % 100).padStart(2, '0')}`
-                            : '',
-                    pack: cell?.packSize ?? '',
-                },
-            ];
-        }),
-    );
-    quote.key = crypto.randomUUID();
-    quoteErrors.value = {};
-    quoting.value = r;
-};
-// Side panel preview: a rough total for the asked quantities, worked out on screen only (never sent).
-const quotePreview = computed(() => {
-    const lines = props.rfq.lines;
-    let priced = 0;
-    let cannot = 0;
-    let totalSen = 0;
-
-    for (const l of lines) {
-        const q = quote.lines[l.id];
-
-        if (!q) {
-            continue;
-        }
-
-        if (q.cannot) {
-            cannot++;
-            continue;
-        }
-
-        const sen = priceSen(q.price);
-        const thousandths = packThousandths(q.pack);
-        const quantity = Number(l.quantity);
-
-        if (sen === null || thousandths === null || !(quantity > 0)) {
-            continue;
-        }
-
-        priced++;
-        totalSen += (sen * quantity * 1000) / thousandths;
-    }
-
-    const valid = /^\d{4}-\d{2}-\d{2}$/.test(quote.validUntil)
-        ? new Date(`${quote.validUntil}T00:00:00Z`).toLocaleDateString(
-              'en-GB',
-              {
-                  day: 'numeric',
-                  month: 'short',
-                  year: 'numeric',
-                  timeZone: 'UTC',
-              },
-          )
-        : null;
-    const lead = /^\d+$/.test(quote.lead.trim()) ? Number(quote.lead) : null;
-
-    return {
-        total: priced ? rm(Math.round(totalSen)) : null,
-        line: `${priced} of ${lines.length} ${lines.length === 1 ? 'line' : 'lines'} priced${cannot ? ` · ${cannot} can't supply` : ''}`,
-        chips: [
-            lead === null
-                ? null
-                : `${lead} ${lead === 1 ? 'day' : 'days'} lead time`,
-            valid ? `Valid to ${valid}` : null,
-        ].filter((c): c is string => c !== null),
-    };
-});
-const quoteGeneral = computed(
-    () =>
-        Object.entries(quoteErrors.value).find(
-            ([key]) =>
-                !/^(lines\.\d+\.|lead_time_days$|valid_until$|quote_reference$)/.test(
-                    key,
-                ),
-        )?.[1] ?? null,
-);
-const saveQuote = () => {
-    const r = quoting.value;
-
-    if (!r) {
-        return;
-    }
-
-    quoteErrors.value = {};
-
-    if (!/^\d{1,3}$/.test(quote.lead.trim())) {
-        quoteErrors.value.lead_time_days = 'Enter the lead time in whole days.';
-    }
-
-    if (!quote.validUntil) {
-        quoteErrors.value.valid_until =
-            'Choose the date the quote is valid until.';
-    }
-
-    props.rfq.lines.forEach((l, index) => {
-        const line = quote.lines[l.id];
-
-        if (!line.cannot && !/^\d{1,6}(\.\d{1,2})?$/.test(line.price.trim())) {
-            quoteErrors.value[`lines.${index}.pack_price`] =
-                'Enter the pack price in RM, for example 12.00.';
-        }
-
-        if (
-            !line.cannot &&
-            (!/^\d{1,6}(\.\d{1,3})?$/.test(line.pack.trim()) ||
-                Number(line.pack) <= 0)
-        ) {
-            quoteErrors.value[`lines.${index}.pack_size`] =
-                'Enter how many stock units are in one pack.';
-        }
-    });
-
-    if (Object.keys(quoteErrors.value).length) {
-        return;
-    }
-
-    post(
-        `/inventory/rfqs/${r.publicId}/quote`,
-        {
-            lock_version: r.lockVersion,
-            idempotency_key: quote.key,
-            lead_time_days: quote.lead.trim(),
-            valid_until: quote.validUntil,
-            quote_reference: quote.reference.trim() || null,
-            lines: props.rfq.lines.map((l) => ({
-                line_id: l.id,
-                cannot_supply: quote.lines[l.id].cannot,
-                pack_price: quote.lines[l.id].cannot
-                    ? null
-                    : quote.lines[l.id].price.trim(),
-                pack_size: quote.lines[l.id].cannot
-                    ? null
-                    : quote.lines[l.id].pack.trim(),
-            })),
-        },
-        (bag) => {
-            quoteErrors.value = bag;
-            quote.key = crypto.randomUUID();
-        },
-        () => (quoting.value = null),
-    );
-};
+const openQuote = (r: Rfq) => (quoting.value = r);
 
 // Choose: the gap to the cheapest and a reason when it is not the cheapest.
 const choosing = ref<Rfq | null>(null);
@@ -1036,261 +868,15 @@ onMounted(() => {
         </div>
 
         <!-- Record quote. -->
-        <Dialog
-            :open="quoting !== null"
-            @update:open="(v: boolean) => !v && (quoting = null)"
-        >
-            <DialogContent
-                class="max-h-[90vh] gap-0 overflow-y-auto p-0 sm:max-w-lg"
-                data-testid="rfq-quote-sheet"
-            >
-                <DialogHeader class="px-4 pt-5 pr-12 pb-3">
-                    <DialogTitle
-                        >Quote from {{ quoting?.supplier }}</DialogTitle
-                    >
-                    <DialogDescription
-                        >This records the supplier's answer. KPJaya does not
-                        send or receive anything.</DialogDescription
-                    >
-                </DialogHeader>
-                <form
-                    v-if="quoting"
-                    id="rfq-quote-form"
-                    class="flex flex-1 flex-col gap-3 px-4 pb-4"
-                    novalidate
-                    @submit.prevent="saveQuote"
-                >
-                    <p
-                        v-if="quoteGeneral"
-                        role="alert"
-                        class="text-sm text-destructive"
-                    >
-                        {{ quoteGeneral }}
-                    </p>
-                    <!-- What will be saved; it follows the form. -->
-                    <div
-                        class="flex flex-col gap-0.5 rounded-[20px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] px-4 py-3.5 text-white dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]"
-                        aria-live="polite"
-                        data-testid="rfq-quote-preview"
-                    >
-                        <p class="text-base font-semibold tabular-nums">
-                            {{
-                                quotePreview.total
-                                    ? `About ${quotePreview.total}`
-                                    : 'No prices yet'
-                            }}
-                        </p>
-                        <p class="text-[12.5px] text-white/85">
-                            {{ quotePreview.line
-                            }}<template v-if="quotePreview.total">
-                                · for the asked quantities</template
-                            >
-                        </p>
-                        <p
-                            v-if="quotePreview.chips.length"
-                            class="mt-1 flex flex-wrap gap-1.5"
-                        >
-                            <span
-                                v-for="c in quotePreview.chips"
-                                :key="c"
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
-                                >{{ c }}</span
-                            >
-                        </p>
-                    </div>
-                    <section
-                        v-for="(line, index) in rfq.lines"
-                        :key="line.id"
-                        class="flex min-w-0 flex-col gap-2.5 rounded-[18px] bg-muted/50 px-4 py-3"
-                        data-testid="rfq-quote-line"
-                    >
-                        <h3 class="text-sm font-semibold">
-                            {{ line.item }} · {{ line.quantity }}
-                            {{ line.stockUnit }}
-                        </h3>
-                        <div
-                            class="relative inline-flex w-fit max-w-full rounded-full bg-muted p-[3px]"
-                            role="group"
-                            :aria-label="`Can the supplier supply ${line.item}?`"
-                        >
-                            <SlidingPill />
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                class="min-h-11 rounded-full sm:min-h-8"
-                                :class="
-                                    !quote.lines[line.id].cannot
-                                        ? 'bg-card text-foreground shadow-card hover:bg-card hover:text-foreground'
-                                        : 'text-muted-foreground'
-                                "
-                                :aria-pressed="!quote.lines[line.id].cannot"
-                                @click="quote.lines[line.id].cannot = false"
-                                >Supplying</Button
-                            >
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                class="min-h-11 rounded-full sm:min-h-8"
-                                :class="
-                                    quote.lines[line.id].cannot
-                                        ? 'bg-card text-foreground shadow-card hover:bg-card hover:text-foreground'
-                                        : 'text-muted-foreground'
-                                "
-                                :aria-pressed="quote.lines[line.id].cannot"
-                                @click="quote.lines[line.id].cannot = true"
-                                >Can't supply</Button
-                            >
-                        </div>
-                        <template v-if="!quote.lines[line.id].cannot">
-                            <div class="grid grid-cols-2 gap-3">
-                                <div class="flex flex-col gap-1.5">
-                                    <label
-                                        :for="`quote-price-${index}`"
-                                        class="text-[12.5px] font-medium"
-                                        >Pack price (RM)</label
-                                    >
-                                    <Input
-                                        :id="`quote-price-${index}`"
-                                        v-model="quote.lines[line.id].price"
-                                        inputmode="decimal"
-                                        class="max-lg:min-h-11"
-                                    />
-                                    <InputError
-                                        :message="
-                                            quoteErrors[
-                                                `lines.${index}.pack_price`
-                                            ]
-                                        "
-                                    />
-                                </div>
-                                <div class="flex flex-col gap-1.5">
-                                    <label
-                                        :for="`quote-pack-${index}`"
-                                        class="text-[12.5px] font-medium"
-                                        >Stock units in one pack ({{
-                                            line.stockUnit
-                                        }})</label
-                                    >
-                                    <Input
-                                        :id="`quote-pack-${index}`"
-                                        v-model="quote.lines[line.id].pack"
-                                        inputmode="decimal"
-                                        class="max-lg:min-h-11"
-                                    />
-                                    <InputError
-                                        :message="
-                                            quoteErrors[
-                                                `lines.${index}.pack_size`
-                                            ]
-                                        "
-                                    />
-                                </div>
-                            </div>
-                            <p
-                                class="text-[12.5px] text-muted-foreground tabular-nums"
-                                aria-live="polite"
-                            >
-                                {{
-                                    unitHint(
-                                        quote.lines[line.id].price,
-                                        quote.lines[line.id].pack,
-                                        line.stockUnit,
-                                    ) ?? ' '
-                                }}
-                            </p>
-                        </template>
-                    </section>
-                    <section
-                        class="flex flex-col gap-3 rounded-[18px] bg-muted/50 px-4 py-3"
-                    >
-                        <h3 class="text-sm font-semibold">Terms</h3>
-                        <div class="grid grid-cols-2 gap-3">
-                            <div class="flex flex-col gap-1.5">
-                                <label
-                                    for="quote-lead"
-                                    class="text-[12.5px] font-medium"
-                                    >Lead time (days)</label
-                                >
-                                <Input
-                                    id="quote-lead"
-                                    v-model="quote.lead"
-                                    inputmode="numeric"
-                                    class="max-lg:min-h-11"
-                                />
-                                <InputError
-                                    :message="quoteErrors.lead_time_days"
-                                />
-                            </div>
-                            <div class="flex flex-col gap-1.5">
-                                <label
-                                    for="quote-valid"
-                                    class="text-[12.5px] font-medium"
-                                    >Valid until</label
-                                >
-                                <DateField
-                                    id="quote-valid"
-                                    v-model="quote.validUntil"
-                                    :min="rfq.today"
-                                    :max="rfq.validUntilMax"
-                                    class="max-lg:min-h-11"
-                                />
-                                <p class="text-xs text-muted-foreground">
-                                    From today to one year ahead.
-                                </p>
-                                <InputError
-                                    :message="quoteErrors.valid_until"
-                                />
-                            </div>
-                        </div>
-                        <div class="flex flex-col gap-1.5">
-                            <label
-                                for="quote-reference"
-                                class="text-[12.5px] font-medium"
-                                >Supplier quote reference (optional)</label
-                            >
-                            <Input
-                                id="quote-reference"
-                                v-model="quote.reference"
-                                maxlength="60"
-                                class="max-lg:min-h-11"
-                                aria-describedby="quote-reference-count"
-                            />
-                            <p
-                                id="quote-reference-count"
-                                class="text-xs text-muted-foreground"
-                            >
-                                {{ quote.reference.length }} / 60
-                            </p>
-                            <InputError
-                                :message="quoteErrors.quote_reference"
-                            />
-                        </div>
-                    </section>
-                </form>
-                <div
-                    class="sticky bottom-0 z-10 mt-auto flex gap-2 border-t bg-background px-4 py-3"
-                    data-testid="rfq-quote-foot"
-                >
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        class="min-h-11 flex-1"
-                        @click="quoting = null"
-                        >Cancel</Button
-                    >
-                    <Button
-                        type="submit"
-                        form="rfq-quote-form"
-                        class="min-h-11 flex-[2]"
-                        :disabled="busy"
-                        data-testid="rfq-save-quote"
-                        >Save quote</Button
-                    >
-                </div>
-            </DialogContent>
-        </Dialog>
+        <RfqQuoteDialog
+            :rfq="quoting"
+            :lines="rfq.lines"
+            :expected-branch-id="rfq.expectedBranchId"
+            :round-public-id="rfq.round.publicId"
+            :today="rfq.today"
+            :valid-until-max="rfq.validUntilMax"
+            @close="quoting = null"
+        />
 
         <!-- Choose. -->
         <Dialog

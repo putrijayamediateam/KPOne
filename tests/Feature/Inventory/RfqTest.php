@@ -480,6 +480,12 @@ final class RfqTest extends VisitTestCase
             ->assertRedirect(route('inventory.rfqs.round', ['round' => $round]))->assertSessionHasErrors('status');
         $this->actingAs($f['finance'])->post(route('inventory.rfqs.act', ['rfq' => $rfq->public_id, 'action' => 'sent']), ['expected_branch_id' => $this->branch->id, 'lock_version' => (int) $rfq->lock_version, 'round_public_id' => $round])
             ->assertRedirect(route('inventory.rfqs.round', ['round' => $round]))->assertSessionHasNoErrors();
+        // Inventory page 6 (23 Dec 2026): the list opens the quote pop-up over itself and comes back to the list.
+        $listed = $this->actingAs($f['finance'])->get(route('inventory.rfqs', ['round' => $round, 'act' => 'quote', 'rfq' => $rfq->public_id]))->assertOk()->viewData('page')['props'];
+        $this->assertSame($round, $listed['quoteRound']['round']['publicId']);
+        $this->assertNull($this->actingAs($f['finance'])->get(route('inventory.rfqs'))->viewData('page')['props']['quoteRound']);
+        $this->actingAs($f['finance'])->post(route('inventory.rfqs.act', ['rfq' => $rfq->public_id, 'action' => 'quote']), ['expected_branch_id' => $this->branch->id, 'lock_version' => 1, 'round_public_id' => $round, 'from' => 'list'])
+            ->assertRedirect(route('inventory.rfqs', ['round' => $round, 'act' => 'quote', 'rfq' => $rfq->public_id]))->assertSessionHasErrors();
     }
 
     public function test_review_fixes_bind_convert_to_the_page_and_keep_keys_suppliers_and_amounts_safe(): void
