@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
 import { Search } from '@lucide/vue';
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
+import { OperationalSelect } from '@/components/ui/select';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
@@ -26,6 +27,7 @@ import { trimQuantity } from '@/lib/supplier-terms';
 // only, with the weekly request day. No cost or value is shown here.
 type Tone = 'neutral' | 'success' | 'warning' | 'danger';
 type StoreRow = {
+    skuPublicId: string;
     skuCode: string;
     itemName: string;
     stockUnit: string;
@@ -48,12 +50,20 @@ type BranchCell = {
     days?: number | null;
 };
 type BranchRow = {
+    skuPublicId: string;
     skuCode: string;
     itemName: string;
     stockUnit: string;
     shortAnywhere: boolean;
     storeUsable: string;
     branches: BranchCell[];
+};
+type RequestLine = {
+    skuPublicId: string;
+    name: string;
+    unit: string;
+    quantity: string;
+    storeHas: string;
 };
 type RequestRow = {
     publicId: string;
@@ -70,6 +80,8 @@ type RequestRow = {
     branchId: number;
     lockVersion: number;
     canDecide: boolean;
+    canDispatch: boolean;
+    lines: RequestLine[];
 };
 type WeekCard = {
     branchId: number;
@@ -99,6 +111,15 @@ const props = defineProps<{
         };
         requests: Array<{ branch: string; rows: RequestRow[] }>;
         requestsMore: number;
+        canDispatch: boolean;
+        canBuy: boolean;
+        storeLocationPublicId: string | null;
+        storeProducts: Array<{
+            skuPublicId: string;
+            name: string;
+            unit: string;
+            usable: string;
+        }>;
     };
 }>();
 
@@ -194,36 +215,211 @@ const plural = (unit: string) =>
 const shortDays = (cell: BranchCell) =>
     typeof cell.days === 'number' &&
     cell.days < ((props.store.targetDays ?? 21) * 2) / 3;
-const remaining = (row: BranchRow) => {
+// Page 10 (owner, 23 Dec 2026, "yes buat"): the Central store makes transfer DOs itself, as the prototype does.
+const BOX =
+    'h-11 w-20 min-w-0 rounded-[10px] !border-[1px] border-0 border-[#8a8a93] bg-card px-2.5 text-right text-[13px] tabular-nums lg:h-[34px] dark:border-white/25';
+const sending = ref(false);
+const sendError = ref('');
+const send = (
+    branchId: number,
+    lines: Array<{ sku_public_id: string; quantity: string }>,
+    request: RequestRow | null,
+    done: () => void,
+) =>
+    router.post(
+        '/inventory/central-store/send',
+        {
+            branch_id: branchId,
+            request_public_id: request?.publicId ?? null,
+            lock_version: request?.lockVersion ?? null,
+            idempotency_key: crypto.randomUUID(),
+            lines,
+            tab: props.store.filters.tab,
+        },
+        {
+            preserveScroll: true,
+            onStart: () => {
+                sending.value = true;
+                sendError.value = '';
+            },
+            onFinish: () => (sending.value = false),
+            onSuccess: done,
+            onError: (errors) =>
+                (sendError.value = Object.values(errors).join(' ')),
+        },
+    );
+
+// Send to branches: every top-up is a box to change; the numbers stay while you page through the list.
+const edits = reactive<Record<string, string>>({});
+const seen = reactive<Record<string, BranchRow>>({});
+watch(
+    () => props.store.branchStock.rows,
+    (rows) => rows.forEach((row) => (seen[row.skuPublicId] = row)),
+    { immediate: true },
+);
+const cellKey = (row: BranchRow, branchId: number) =>
+    `${row.skuPublicId}:${branchId}`;
+const planValue = (row: BranchRow, cell: BranchCell) =>
+    edits[cellKey(row, cell.branchId)] ?? whole(cell.topUp ?? '0');
+const planLines = (branchId: number) =>
+    Object.values(seen)
+        .map((row) => {
+            const cell = row.branches.find((c) => c.branchId === branchId);
+
+            return {
+                sku_public_id: row.skuPublicId,
+                quantity: cell
+                    ? String(Number(planValue(row, cell)) || 0)
+                    : '0',
+            };
+        })
+        .filter((line) => Number(line.quantity) > 0);
+const planRemaining = (row: BranchRow) => {
     const sent = row.branches.reduce(
-        (sum, cell) => sum + Number(cell.topUp ?? 0),
+        (sum, cell) => sum + (Number(planValue(row, cell)) || 0),
         0,
     );
 
-    return trimQuantity(
-        String(
-            Math.max(
-                0,
-                Math.round((Number(row.storeUsable) - sent) * 1000) / 1000,
+    return Math.round((Number(row.storeUsable) - sent) * 1000) / 1000;
+};
+const branchButtons = computed(() =>
+    props.store.branchStock.branches.map((branch) => ({
+        ...branch,
+        count: planLines(branch.id).length,
+    })),
+);
+const createDoFor = (branchId: number) =>
+    send(branchId, planLines(branchId), null, () =>
+        Object.keys(seen).forEach((sku) => (edits[`${sku}:${branchId}`] = '0')),
+    );
+
+// The DO pop-up: a new transfer DO, or a branch's request approved (or sent) with its numbers checked.
+type DoLine = {
+    skuPublicId: string;
+    name: string;
+    unit: string;
+    has: string;
+    quantity: string;
+    asked?: string;
+};
+const doForm = ref<{
+    request: RequestRow | null;
+    branchId: number | '';
+    lines: DoLine[];
+} | null>(null);
+const productOf = (skuPublicId: string) =>
+    props.store.storeProducts.find((p) => p.skuPublicId === skuPublicId);
+const newTransferDo = () => {
+    sendError.value = '';
+    doForm.value = { request: null, branchId: '', lines: [] };
+};
+const openRequestDo = (row: RequestRow) => {
+    sendError.value = '';
+    doForm.value = {
+        request: row,
+        branchId: row.branchId,
+        lines: row.lines.map((line) => ({
+            skuPublicId: line.skuPublicId,
+            name: line.name,
+            unit: line.unit,
+            has: line.storeHas,
+            asked: whole(line.quantity),
+            quantity: String(
+                Math.min(
+                    Number(line.quantity),
+                    Math.floor(Number(line.storeHas)),
+                ),
             ),
-        ),
+        })),
+    };
+};
+const addProduct = (skuPublicId: string | number) => {
+    const product = productOf(String(skuPublicId));
+
+    if (doForm.value && product) {
+        doForm.value.lines.push({
+            skuPublicId: product.skuPublicId,
+            name: product.name,
+            unit: product.unit,
+            has: product.usable,
+            quantity: '',
+        });
+    }
+};
+const addOptions = computed(() =>
+    props.store.storeProducts
+        .filter(
+            (p) =>
+                !doForm.value?.lines.some(
+                    (l) => l.skuPublicId === p.skuPublicId,
+                ),
+        )
+        .map((p) => ({ value: p.skuPublicId, label: p.name })),
+);
+const branchOptions = computed(() =>
+    props.store.branchStock.branches.map((b) => ({
+        value: b.id,
+        label: b.name,
+    })),
+);
+const saveDo = () => {
+    const form = doForm.value;
+
+    if (!form || form.branchId === '') {
+        sendError.value = 'Pick a branch.';
+
+        return;
+    }
+
+    send(
+        Number(form.branchId),
+        form.lines.map((line) => ({
+            sku_public_id: line.skuPublicId,
+            quantity: String(Number(line.quantity) || 0),
+        })),
+        form.request,
+        () => (doForm.value = null),
     );
 };
-const sendSummary = computed(() =>
-    props.store.branchStock.branches
-        .map((branch) => {
-            const count = props.store.branchStock.rows.filter((row) =>
-                row.branches.some(
-                    (cell) =>
-                        cell.branchId === branch.id &&
-                        Number(cell.topUp ?? 0) > 0,
-                ),
-            ).length;
 
-            return `${branch.name} ${count} ${count === 1 ? 'item' : 'items'}`;
-        })
-        .join(' · '),
+// Review in plan: the request beside what the branch has and what the suggestion says, on Send to branches.
+const reviewId = ref(
+    typeof window === 'undefined'
+        ? null
+        : new URLSearchParams(window.location.search).get('review'),
 );
+const reviewing = computed(
+    () =>
+        props.store.requests
+            .flatMap((group) => group.rows)
+            .find((row) => row.publicId === reviewId.value) ?? null,
+);
+const reviewInPlan = (row: RequestRow) =>
+    router.get('/inventory/central-store', {
+        tab: 'branches',
+        review: row.publicId,
+    });
+const reviewCell = (line: RequestLine) => {
+    const cell = seen[line.skuPublicId]?.branches.find(
+        (c) => c.branchId === reviewing.value?.branchId,
+    );
+
+    return cell
+        ? `${whole(cell.topUp ?? '0')} suggested · ${cell.days === null || cell.days === undefined ? 'no use yet' : `has ${cell.days} days`}`
+        : 'No suggestion';
+};
+
+// Buy for Central store: what the store lacks for this request goes to a new draft PO, the Suggested order way.
+const lacking = (row: RequestRow) =>
+    row.lines.filter((line) => Number(line.storeHas) < Number(line.quantity));
+const buyForStore = (row: RequestRow) =>
+    router.get('/inventory/purchase-orders', {
+        location: props.store.storeLocationPublicId,
+        lines: lacking(row).map(
+            (line) =>
+                `${line.skuPublicId}:${(Number(line.quantity) - Number(line.storeHas)).toFixed(3)}`,
+        ),
+    });
 // The request-day sheet: one setting, weekday radios only (revision 2 drops the cut-off time).
 const sheetOpen = ref(false);
 const saving = ref(false);
@@ -455,6 +651,14 @@ const saveDay = () =>
                         use. Store request day: {{ store.requestDay.name }}.
                     </p>
                 </div>
+                <Button
+                    v-if="store.canDispatch"
+                    type="button"
+                    class="inline-flex h-auto min-h-11 items-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-4 py-[9px] text-[13px] font-semibold text-[#006ae0] hover:bg-primary/10"
+                    data-testid="central-store-new-do"
+                    @click="newTransferDo"
+                    >+ New transfer DO</Button
+                >
                 <form class="relative" role="search" @submit.prevent="visit()">
                     <label class="sr-only" for="central-store-search"
                         >Search medicine or SKU</label
@@ -474,15 +678,67 @@ const saveDay = () =>
                     <Button type="submit" class="sr-only">Search</Button>
                 </form>
             </div>
+            <div
+                v-if="reviewing"
+                class="flex flex-col gap-2 rounded-[14px] bg-[#e8f0fe] p-3 dark:bg-primary/15"
+                data-testid="central-store-review"
+            >
+                <p
+                    class="text-[13px] font-semibold text-[#1a4fa0] dark:text-primary"
+                >
+                    Checking {{ reviewing.number }} from {{ reviewing.to }}
+                    against the suggestion
+                </p>
+                <ul class="flex flex-col gap-1 text-[13px]">
+                    <li
+                        v-for="line in reviewing.lines"
+                        :key="line.skuPublicId"
+                        class="flex flex-wrap justify-between gap-x-3"
+                    >
+                        <span class="font-medium"
+                            >{{ line.name }} ×
+                            {{ quantity(line.quantity, line.unit) }}</span
+                        >
+                        <span class="text-[#6e6e73] dark:text-muted-foreground"
+                            >{{ reviewCell(line) }} · Central store has
+                            {{ whole(line.storeHas) }}</span
+                        >
+                    </li>
+                </ul>
+                <div class="flex flex-wrap justify-end gap-2">
+                    <Link
+                        href="/inventory/central-store?tab=requests"
+                        class="inline-flex h-auto min-h-11 items-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold text-[#006ae0] hover:bg-primary/10 lg:min-h-0"
+                        >Back to requests</Link
+                    >
+                    <Button
+                        v-if="reviewing.canDispatch"
+                        type="button"
+                        class="inline-flex h-auto min-h-11 items-center rounded-full bg-[#006ae0] px-3 py-[5px] text-xs font-semibold text-white hover:bg-[#006ae0]/90 lg:min-h-0"
+                        @click="openRequestDo(reviewing)"
+                        >{{
+                            reviewing.status === 'requested'
+                                ? 'Approve and create DO'
+                                : 'Create DO'
+                        }}</Button
+                    >
+                </div>
+            </div>
             <div class="overflow-x-auto">
                 <table
                     class="w-full text-left text-[13px]"
                     aria-label="Send to branches"
                 >
-                    <thead class="text-xs text-muted-foreground">
-                        <tr class="border-b">
-                            <th class="px-2 py-2 font-medium">Product</th>
-                            <th class="px-2 py-2 text-right font-medium">
+                    <thead>
+                        <tr>
+                            <th
+                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                Product
+                            </th>
+                            <th
+                                class="px-1.5 py-[9px] text-left text-right text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            >
                                 <Link
                                     href="/inventory/central-store?tab=store"
                                     class="underline-offset-2 hover:underline"
@@ -493,11 +749,13 @@ const saveDay = () =>
                             <th
                                 v-for="branch in store.branchStock.branches"
                                 :key="branch.id"
-                                class="px-2 py-2 text-center font-medium"
+                                class="px-1.5 py-[9px] text-left text-right text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
                             >
                                 To {{ branch.name }}
                             </th>
-                            <th class="px-2 py-2 text-right font-medium">
+                            <th
+                                class="px-1.5 py-[9px] text-left text-right text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            >
                                 Remaining at HQ
                             </th>
                         </tr>
@@ -514,9 +772,9 @@ const saveDay = () =>
                         <tr
                             v-for="row in store.branchStock.rows"
                             :key="row.skuCode"
-                            class="border-b align-top last:border-b-0"
+                            class="align-top [&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10"
                         >
-                            <td class="px-2 py-2.5">
+                            <td class="px-1.5 py-[9px]">
                                 <div class="font-semibold break-words">
                                     {{ row.itemName }}
                                 </div>
@@ -525,19 +783,32 @@ const saveDay = () =>
                                     {{ plural(row.stockUnit) }}
                                 </div>
                             </td>
-                            <td class="px-2 py-2.5 text-right tabular-nums">
+                            <td class="px-1.5 py-[9px] text-right tabular-nums">
                                 {{ whole(row.storeUsable) }}
                             </td>
                             <td
                                 v-for="cell in row.branches"
                                 :key="cell.branchId"
-                                class="px-2 py-2.5 text-center tabular-nums"
+                                class="px-1.5 py-[9px] text-right tabular-nums"
                                 :title="levelWords(cell, row.stockUnit)"
                             >
-                                <span
-                                    class="inline-flex min-w-20 justify-center rounded-lg border px-3 py-1.5 font-medium"
-                                    >{{ whole(cell.topUp ?? '0') }}</span
-                                >
+                                <input
+                                    v-if="store.canDispatch"
+                                    type="number"
+                                    min="0"
+                                    inputmode="numeric"
+                                    :value="planValue(row, cell)"
+                                    :aria-label="`Quantity of ${row.itemName} to send to ${cell.branch}`"
+                                    :class="BOX"
+                                    @input="
+                                        edits[cellKey(row, cell.branchId)] = (
+                                            $event.target as HTMLInputElement
+                                        ).value
+                                    "
+                                />
+                                <span v-else class="font-medium">{{
+                                    whole(cell.topUp ?? '0')
+                                }}</span>
                                 <div
                                     class="text-xs"
                                     :class="
@@ -555,9 +826,14 @@ const saveDay = () =>
                                 </div>
                             </td>
                             <td
-                                class="px-2 py-2.5 text-right font-semibold tabular-nums"
+                                class="px-1.5 py-[9px] text-right font-semibold tabular-nums"
+                                :class="
+                                    planRemaining(row) < 0
+                                        ? 'text-[#c7141f] dark:text-destructive'
+                                        : ''
+                                "
                             >
-                                {{ remaining(row) }}
+                                {{ planRemaining(row) }}
                             </td>
                         </tr>
                     </tbody>
@@ -566,12 +842,40 @@ const saveDay = () =>
             <div
                 class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"
             >
-                <span>{{ sendSummary }}</span>
-                <span
+                <span class="mr-auto">{{
+                    branchButtons
+                        .map(
+                            (b) =>
+                                `${b.name} ${b.count} ${b.count === 1 ? 'item' : 'items'}`,
+                        )
+                        .join(' · ')
+                }}</span>
+                <template v-if="store.canDispatch">
+                    <Button
+                        v-for="branch in branchButtons"
+                        :key="branch.id"
+                        type="button"
+                        :disabled="sending || branch.count === 0"
+                        class="inline-flex h-auto min-h-11 items-center rounded-full px-4 py-[9px] text-[13px] font-semibold"
+                        :class="
+                            branch.count
+                                ? 'bg-[#006ae0] text-white hover:bg-[#006ae0]/90'
+                                : 'bg-black/[0.06] text-muted-foreground dark:bg-white/10'
+                        "
+                        data-testid="central-store-create-do"
+                        @click="createDoFor(branch.id)"
+                        >Create DO for {{ branch.name
+                        }}{{ branch.count ? ` (${branch.count})` : '' }}</Button
+                    >
+                </template>
+                <span v-else
                     >To send, approve the branch's request under Requests from
                     branches, or move stock on Transfer stock.</span
                 >
             </div>
+            <p v-if="sendError && !doForm" class="text-[13px] text-destructive">
+                {{ sendError }}
+            </p>
             <CompactPagination
                 v-if="store.branchStock.lastPage > 1"
                 :current-page="store.branchStock.page"
@@ -682,15 +986,37 @@ const saveDay = () =>
                                 <td
                                     class="px-1.5 py-[9px] text-right whitespace-nowrap"
                                 >
-                                    <span class="inline-flex gap-1.5">
+                                    <span
+                                        class="inline-flex flex-wrap justify-end gap-1.5"
+                                    >
                                         <Button
-                                            v-if="row.canDecide"
+                                            v-if="
+                                                row.canDispatch ||
+                                                (row.canDecide &&
+                                                    row.status === 'requested')
+                                            "
                                             type="button"
-                                            :disabled="deciding"
+                                            :disabled="deciding || sending"
                                             class="inline-flex h-auto min-h-11 items-center rounded-full bg-[#006ae0] px-3 py-[5px] text-xs font-semibold text-white hover:bg-[#006ae0]/90 lg:min-h-0"
                                             data-testid="central-store-approve"
-                                            @click="approve(row)"
-                                            >Approve</Button
+                                            @click="
+                                                row.canDispatch
+                                                    ? openRequestDo(row)
+                                                    : approve(row)
+                                            "
+                                            >{{
+                                                row.status === 'approved'
+                                                    ? 'Create DO'
+                                                    : 'Approve'
+                                            }}</Button
+                                        >
+                                        <Button
+                                            v-if="row.canDispatch"
+                                            type="button"
+                                            class="inline-flex h-auto min-h-11 items-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold text-[#006ae0] hover:bg-primary/10 lg:min-h-0"
+                                            data-testid="central-store-review-plan"
+                                            @click="reviewInPlan(row)"
+                                            >Review in plan</Button
                                         >
                                         <Button
                                             v-if="row.canDecide"
@@ -701,7 +1027,23 @@ const saveDay = () =>
                                             @click="startReject(row)"
                                             >Reject</Button
                                         >
+                                        <Button
+                                            v-if="
+                                                store.canBuy &&
+                                                row.status !== 'dispatched' &&
+                                                lacking(row).length
+                                            "
+                                            type="button"
+                                            class="inline-flex h-auto min-h-11 items-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold text-[#006ae0] hover:bg-primary/10 lg:min-h-0"
+                                            data-testid="central-store-buy"
+                                            @click="buyForStore(row)"
+                                            >Buy for Central store</Button
+                                        >
                                         <Link
+                                            v-if="
+                                                !row.canDispatch &&
+                                                !row.canDecide
+                                            "
                                             :href="row.href"
                                             class="inline-flex h-auto min-h-11 items-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold text-[#006ae0] hover:bg-primary/10 lg:min-h-0"
                                             >Open</Link
@@ -722,6 +1064,135 @@ const saveDay = () =>
                 {{ store.requestsMore }} more.
             </p>
         </section>
+
+        <!-- Page 10 (owner, 23 Dec 2026): New transfer DO, or Approve (or Create DO for) a branch's request. -->
+        <Dialog
+            :open="doForm !== null"
+            @update:open="(open) => !open && (doForm = null)"
+        >
+            <DialogContent
+                v-if="doForm"
+                class="sm:max-w-[560px]"
+                data-testid="central-store-do-dialog"
+            >
+                <DialogHeader>
+                    <DialogTitle>{{
+                        doForm.request
+                            ? `${doForm.request.status === 'requested' ? 'Approve' : 'Send'} ${doForm.request.number}`
+                            : 'New transfer DO'
+                    }}</DialogTitle>
+                    <DialogDescription>{{
+                        doForm.request
+                            ? 'Adjust quantities if needed, then create the DO. The branch can see what was sent.'
+                            : 'Select a branch and the products to send from the Central store.'
+                    }}</DialogDescription>
+                </DialogHeader>
+                <div v-if="!doForm.request" class="grid gap-1 text-[13px]">
+                    <span id="do-branch-label" class="font-medium">Branch</span>
+                    <OperationalSelect
+                        v-model="doForm.branchId"
+                        :options="branchOptions"
+                        label="Branch"
+                        labelledby="do-branch-label"
+                        placeholder="Pick a branch"
+                        trigger-class="h-11 rounded-[10px] border-0 !border-[1px] border-solid border-[#8a8a93] !bg-card px-2.5 text-[13px] font-normal shadow-none data-[size=default]:h-11 lg:h-[34px] lg:data-[size=default]:h-[34px] dark:border-white/25"
+                    />
+                </div>
+                <p v-else class="text-[13px]">
+                    To
+                    <span class="font-semibold">{{ doForm.request.to }}</span>
+                </p>
+                <ul
+                    class="flex flex-col gap-1 rounded-[14px] bg-black/[0.03] p-2 dark:bg-white/5"
+                >
+                    <li
+                        v-if="doForm.lines.length === 0"
+                        class="px-1 py-2 text-[13px] text-[#6e6e73] dark:text-muted-foreground"
+                    >
+                        Add the products to send.
+                    </li>
+                    <li
+                        v-for="(line, index) in doForm.lines"
+                        :key="line.skuPublicId"
+                        class="flex items-center gap-2 rounded-[10px] bg-card px-2.5 py-2"
+                    >
+                        <span class="min-w-0 flex-1 text-[13px]">
+                            <span class="block font-semibold">{{
+                                line.name
+                            }}</span>
+                            <span
+                                class="block text-xs text-[#6e6e73] dark:text-muted-foreground"
+                                >{{
+                                    line.asked ? `Asked ${line.asked} · ` : ''
+                                }}Central store has
+                                {{ quantity(line.has, line.unit) }}</span
+                            >
+                        </span>
+                        <input
+                            v-model="line.quantity"
+                            type="number"
+                            min="0"
+                            inputmode="numeric"
+                            :aria-label="`Quantity of ${line.name} to send`"
+                            :class="BOX"
+                        />
+                        <span
+                            class="w-14 text-xs text-[#6e6e73] dark:text-muted-foreground"
+                            >{{ plural(line.unit) }}</span
+                        >
+                        <button
+                            v-if="!doForm.request"
+                            type="button"
+                            class="inline-flex size-11 items-center justify-center rounded-full text-muted-foreground hover:bg-muted lg:size-8"
+                            :aria-label="`Remove ${line.name}`"
+                            @click="doForm.lines.splice(index, 1)"
+                        >
+                            ×
+                        </button>
+                    </li>
+                </ul>
+                <div v-if="!doForm.request" class="grid gap-1 text-[13px]">
+                    <span id="do-add-label" class="sr-only">Add a product</span>
+                    <OperationalSelect
+                        :model-value="''"
+                        :options="addOptions"
+                        label="Add a product"
+                        labelledby="do-add-label"
+                        placeholder="Add a product…"
+                        trigger-class="h-11 rounded-[10px] border-0 !border-[1px] border-solid border-[#8a8a93] !bg-card px-2.5 text-[13px] font-normal shadow-none data-[size=default]:h-11 lg:h-[34px] lg:data-[size=default]:h-[34px] dark:border-white/25"
+                        data-testid="central-store-do-add"
+                        @update:model-value="addProduct"
+                    />
+                </div>
+                <p v-if="sendError" class="text-[13px] text-destructive">
+                    {{ sendError }}
+                </p>
+                <p class="text-xs text-[#6e6e73] dark:text-muted-foreground">
+                    Batches leave first expiry first. Held batches never go out.
+                </p>
+                <div class="grid grid-cols-[1fr_2fr] gap-2">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        class="rounded-full"
+                        @click="doForm = null"
+                        >Cancel</Button
+                    >
+                    <Button
+                        type="button"
+                        class="rounded-full bg-[#006ae0] text-white hover:bg-[#006ae0]/90"
+                        :disabled="sending"
+                        data-testid="central-store-do-save"
+                        @click="saveDo"
+                        >{{
+                            doForm.request?.status === 'requested'
+                                ? 'Approve and create DO'
+                                : 'Create DO'
+                        }}</Button
+                    >
+                </div>
+            </DialogContent>
+        </Dialog>
 
         <Dialog
             :open="rejecting !== null"

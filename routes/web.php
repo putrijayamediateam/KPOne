@@ -1122,6 +1122,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('inventory/stock-health', [StockHealthController::class, 'index'])->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.stock-health');
         // STK-47 and STK-60: the central store HQ view (read only) and its weekly request day (the one write).
         Route::get('inventory/central-store', [CentralStoreController::class, 'index'])->middleware(['permission:inventory.warehouse.organisation,inventory.references.manage.organisation', 'sensitive.no-store'])->name('inventory.central-store');
+        Route::post('inventory/central-store/send', [CentralStoreController::class, 'send'])->middleware(['permission:inventory.transfers.dispatch.branch', 'sensitive.no-store', 'throttle:20,1'])->name('inventory.central-store.send');
         Route::put('inventory/central-store/request-day', [CentralStoreController::class, 'updateRequestDay'])->middleware(['permission:inventory.references.manage.organisation', 'sensitive.no-store', 'throttle:20,1'])->name('inventory.central-store.request-day');
         Route::get('inventory/branch-replenishment', [BranchReplenishmentController::class, 'index'])->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.branch-replenishment');
         Route::get('inventory/skus', [SkuEditController::class, 'index'])->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.skus');

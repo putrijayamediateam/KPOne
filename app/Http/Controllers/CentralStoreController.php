@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Organisation\Inventory\Services\CentralStoreDispatchService;
 use App\Domain\Organisation\Inventory\Services\CentralStoreService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,5 +29,20 @@ final class CentralStoreController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Request day saved.']);
 
         return to_route('inventory.central-store');
+    }
+
+    /** Page 10 (owner, 23 Dec 2026): Create DO for a branch, a new transfer DO, or approve and send a store request. */
+    public function send(Request $request, CentralStoreDispatchService $service): RedirectResponse
+    {
+        $back = route('inventory.central-store', ['tab' => $request->input('tab') === 'requests' ? 'requests' : 'branches']);
+        try {
+            $sent = $service->send($request->user(), $request->only(['branch_id', 'request_public_id', 'lock_version', 'idempotency_key', 'lines']));
+        } catch (ValidationException $exception) {
+            throw $exception->redirectTo($back);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => $sent->request_number.' sent. The branch counts it on arrival.']);
+
+        return redirect($back);
     }
 }

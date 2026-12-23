@@ -1067,11 +1067,14 @@ if (typeof window !== 'undefined') {
 
 const transferRows = computed(() =>
     props.operations.stockRequests.filter((row) =>
-        transferTab.value === 'into'
-            ? row.atDestination === true
-            : transferTab.value === 'from'
-              ? row.atSource === true
-              : true,
+        // Page 10 (owner, 23 Dec 2026, "betulkan"): On the way lists only transfers already sent, like the prototype.
+        props.transferTable
+            ? ['dispatched', 'received'].includes(row.status)
+            : transferTab.value === 'into'
+              ? row.atDestination === true
+              : transferTab.value === 'from'
+                ? row.atSource === true
+                : true,
     ),
 );
 // Page 10 (owner, 22 Dec 2026): the prototype's plain status chips on On the way.
@@ -3361,11 +3364,6 @@ const saveReorder = () =>
                                 <th
                                     class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
                                 >
-                                    From
-                                </th>
-                                <th
-                                    class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
-                                >
                                     To
                                 </th>
                                 <th
@@ -3393,7 +3391,7 @@ const saveReorder = () =>
                         <tbody>
                             <tr v-if="transferRows.length === 0">
                                 <td
-                                    colspan="7"
+                                    colspan="6"
                                     class="px-1.5 py-[9px] text-muted-foreground"
                                 >
                                     Nothing on the way.
@@ -3408,9 +3406,6 @@ const saveReorder = () =>
                                     class="px-1.5 py-[9px] font-semibold whitespace-nowrap"
                                 >
                                     {{ row.number }}
-                                </td>
-                                <td class="px-1.5 py-[9px]">
-                                    {{ row.source }}
                                 </td>
                                 <td class="px-1.5 py-[9px]">
                                     {{ row.destination }}

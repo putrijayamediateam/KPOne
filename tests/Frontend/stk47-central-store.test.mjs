@@ -70,7 +70,8 @@ test('STK-47: requests to the store are links only, grouped by branch', () => {
     );
     assert.match(requests, /v-for="group in store\.requests"/);
     // Page 50 (owner pick B, 9 Dec 2026, assertion change approved): the whole row opens the request.
-    assert.match(requests, /<Link\s+:href="row\.href"/);
+    // Page 10 (23 Dec 2026, changed assertion for her OK): Open shows when the row has no action of its own.
+    assert.match(requests, /<Link\s+v-if="\s*!row\.canDispatch &&\s+!row\.canDecide\s*"\s+:href="row\.href"/);
     // Page 10 (owner, 22 Dec 2026, changed assertion for her OK): Approve and Reject on the row, through the
     // existing stock request routes, only where the server says the viewer may decide.
     assert.match(page, /v-if="row\.canDecide"/);

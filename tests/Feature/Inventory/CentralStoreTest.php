@@ -7,6 +7,7 @@ use App\Domain\Audit\AuditRecorder;
 use App\Domain\Organisation\Inventory\Models\InventoryBatch;
 use App\Domain\Organisation\Inventory\Models\InventoryLocation;
 use App\Domain\Organisation\Inventory\Models\StockRequest;
+use App\Domain\Organisation\Inventory\Services\CentralStoreDispatchService;
 use App\Domain\Organisation\Inventory\Services\CentralStoreService;
 use App\Domain\Organisation\Inventory\Services\InventoryBatchHoldService;
 use App\Domain\Organisation\Inventory\Services\InventoryRecallService;
@@ -466,5 +467,63 @@ final class CentralStoreTest extends VisitTestCase
         $store = $this->page($requester, ['tab' => 'requests']);
         $this->assertSame(0, $store['requestsMore']);
         $this->assertSame([['branch' => 'Other branches', 'ids' => [$old->public_id]]], array_map(fn (array $group) => ['branch' => $group['branch'], 'ids' => array_column($group['rows'], 'publicId')], $store['requests']));
+    }
+
+    /**
+     * @param  array<string, mixed>  $extra
+     */
+    private function sendDo(User $actor, Branch $to, string $quantity, array $extra = []): StockRequest
+    {
+        return app(CentralStoreDispatchService::class)->send($actor, ['branch_id' => $to->id, 'idempotency_key' => (string) Str::uuid(),
+            'lines' => [['sku_public_id' => $this->f['sku']->public_id, 'quantity' => $quantity]], ...$extra]);
+    }
+
+    private function storeQuantity(InventoryBatch $batch): string
+    {
+        return (string) DB::table('inventory_stock_balances')->where('inventory_location_id', $this->store->id)->where('inventory_batch_id', $batch->id)->value('quantity');
+    }
+
+    public function test_page_10_the_central_store_makes_a_transfer_do_first_expiry_first_and_a_retry_returns_it(): void
+    {
+        $sooner = $this->batch(now($this->branch->timezone)->addDays(60)->toDateString());
+        $this->balance($this->store, $sooner, '8.000');
+        $sender = $this->staff('ca_supervisor');
+        $key = (string) Str::uuid();
+        $attributes = ['branch_id' => $this->branch->id, 'idempotency_key' => $key, 'lines' => [['sku_public_id' => $this->f['sku']->public_id, 'quantity' => '6']]];
+
+        $sent = app(CentralStoreDispatchService::class)->send($sender, $attributes);
+
+        $this->assertSame(StockRequest::STATUS_DISPATCHED, $sent->status);
+        $this->assertSame($this->f['location']->id, $sent->destination_location_id);
+        $this->assertSame($sooner->id, $sent->lines->first()->inventory_batch_id);
+        $this->assertSame('2.000', $this->storeQuantity($sooner));
+        $this->assertSame($sent->id, app(CentralStoreDispatchService::class)->send($sender, $attributes)->id);
+        $this->assertSame('2.000', $this->storeQuantity($sooner));
+        // 9 is more than the sooner batch has, so the next batch that holds it all goes; 100 is more than any batch.
+        $this->assertSame($this->f['batch']->id, $this->sendDo($sender, $this->branch, '9')->lines->first()->inventory_batch_id);
+        $this->expectException(ValidationException::class);
+        $this->sendDo($sender, $this->branch, '100');
+    }
+
+    public function test_page_10_only_the_central_store_may_send_and_a_waiting_request_is_approved_and_sent_in_one_step(): void
+    {
+        $this->actingAs($this->staff('ca'))->post(route('inventory.central-store.send'), ['branch_id' => $this->branch->id])->assertForbidden();
+        $theirDispensary = $this->location($this->other, 'Synthetic other dispensary', InventoryLocation::TYPE_DISPENSARY);
+        $waiting = $this->storeRequest($this->staff('ca_supervisor', $this->other), $this->other, $theirDispensary);
+        $sender = $this->staff('ca_supervisor');
+
+        try {
+            $this->sendDo($sender, $this->other, '6', ['request_public_id' => $waiting->public_id, 'lock_version' => $waiting->lock_version]);
+            $this->fail('More than asked was sent.');
+        } catch (ValidationException) {
+        }
+        $sent = $this->sendDo($sender, $this->other, '3', ['request_public_id' => $waiting->public_id, 'lock_version' => $waiting->lock_version]);
+
+        $this->assertSame($waiting->id, $sent->id);
+        $this->assertSame(StockRequest::STATUS_DISPATCHED, $sent->status);
+        $this->assertSame($sender->id, (int) $sent->decided_by_user_id);
+        $this->assertSame('other', $sent->lines->first()->dispatch_reason);
+        $this->assertSame('67.000', $this->storeQuantity($this->f['batch']));
+        $this->assertDatabaseHas('audit_logs', ['event' => 'inventory.stock_request.approved', 'subject_id' => $waiting->id]);
     }
 }
