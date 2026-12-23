@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Access\BranchAccessService;
+use App\Domain\Clinical\Dispensary\Labels\DrugLabelLayout;
 use App\Domain\Clinical\Dispensary\Services\DispensarySettingsService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,6 +24,11 @@ class DispensarySettingsController extends Controller
             'settings' => $settings->current($branch),
             // CL3: the link to the waiting list shows only for someone who may open it (the CA Supervisor).
             'canOpenDoctorChecks' => $request->user()->can('dispensary.doctor_check.override.branch'),
+            // Rebuild page 12 (owner, 23 Dec 2026): the prototype's Labels card, read from the label layout itself.
+            'labels' => [
+                'size' => DrugLabelLayout::DRUG_LABEL_PAGE_SIZE['width'].' × '.DrugLabelLayout::DRUG_LABEL_PAGE_SIZE['height'].' mm',
+                'controlledMarker' => DrugLabelLayout::CONTROLLED_MARKER,
+            ],
         ]);
     }
 

@@ -528,7 +528,7 @@ class DispensaryDoctorCheckTest extends ClinicalTestCase
 
         $supervisor = $this->actor('ca_supervisor');
         $this->selectBranch($supervisor, $this->branch);
-        $this->get(route('dispensary-settings.show'))->assertOk()->assertInertia(fn (Assert $page) => $page->component('Dispensary/Settings')->where('settings.doctorCheckRequired', true));
+        $this->get(route('dispensary-settings.show'))->assertOk()->assertInertia(fn (Assert $page) => $page->component('Dispensary/Settings')->where('settings.doctorCheckRequired', true)->where('labels.size', '100 × 62 mm')->where('labels.controlledMarker', 'Ubat Terkawal/Controlled Medicine'));
         $this->put(route('dispensary-settings.update'), ['expected_branch_id' => $this->branch->id, 'doctor_check_required' => false, 'lock_version' => 1, 'retry_key' => (string) Str::uuid()])
             ->assertRedirect(route('dispensary-settings.show'))->assertSessionHasErrors('doctor_check_required');
         $this->put(route('dispensary-settings.update'), ['expected_branch_id' => $this->branch->id, 'doctor_check_required' => false, 'lock_version' => 2, 'retry_key' => (string) Str::uuid()])

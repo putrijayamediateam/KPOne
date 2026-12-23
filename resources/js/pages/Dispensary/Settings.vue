@@ -1,13 +1,10 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
-import { ArrowRight } from '@lucide/vue';
 import { computed, ref } from 'vue';
-import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
-import ClinicSettingsTabs from '@/components/settings/ClinicSettingsTabs.vue';
+import SettingsFrame from '@/components/settings/SettingsFrame.vue';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageFrame } from '@/components/ui/page-frame';
-import { PageHeader } from '@/components/ui/page-header';
 
 /**
  * DSP-23 (owner answer 12 = A): the branch's "doctor checks prepared medicine" switch. The Director and the branch's
@@ -25,26 +22,12 @@ const props = defineProps<{
         lastChanged?: { by: string | null; at: string } | null;
     };
     canOpenDoctorChecks?: boolean;
+    labels: { size: string; controlledMarker: string };
 }>();
 
 const busy = ref(false);
 const errors = ref<Record<string, string>>({});
 const on = computed(() => props.settings.doctorCheckRequired);
-// Page review 33 (owner, 8 Dec 2026, B): where the doctor's check sits between the CA and billing.
-const steps = computed(() => [
-    {
-        key: 'ca',
-        label: 'CA prepares',
-        sub: on.value ? '' : 'Stock comes out here',
-    },
-    {
-        key: 'doctor',
-        label: 'Doctor verifies',
-        sub: on.value ? 'Stock comes out here' : 'Skipped while off',
-    },
-    { key: 'billing', label: 'Billing', sub: '' },
-]);
-
 // UI-P0-1: turning the doctor's check off removes a safety step, so that direction is confirmed first.
 const confirmingOff = ref(false);
 const pressSwitch = () => {
@@ -95,182 +78,212 @@ const toggleAsk = () => {
         },
     );
 };
+// Rebuild page 12 (owner, 23 Dec 2026): the prototype's two cards, Labels and "Dispense, then pay". Both switches
+// stay as tiles in the second card and save exactly as before.
+const CARD =
+    'min-w-0 rounded-[18px] bg-card p-5 shadow-card dark:ring-1 dark:ring-white/5';
+const TILE = 'rounded-[12px] bg-black/[0.035] px-3 py-2.5 dark:bg-white/5';
+const TILE_LABEL = 'block text-[12px] text-muted-foreground';
+const TILE_VALUE = 'block text-[15px] font-semibold';
 </script>
 
 <template>
     <Head title="Dispensary settings" />
-    <PageFrame width="narrow">
-        <PageHeader title="Dispensary settings" :description="branch.name">
-            <template #back>
-                <BackLink
-                    href="/clinic-management"
-                    label="Clinic management"
-                    data-testid="dispensary-settings-back"
-                />
-            </template>
-        </PageHeader>
-        <ClinicSettingsTabs current="dispensary" />
-        <!-- Page review 33 (B): one blue card with the switch and the path a consultation case takes. -->
-        <section
-            class="rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 text-sm shadow-card sm:p-5 dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.30),rgba(0,98,204,0.10))] dark:ring-1 dark:ring-white/5"
-            data-testid="doctor-check-setting"
+    <PageFrame width="default">
+        <SettingsFrame current="dispensary" />
+        <div
+            class="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"
         >
-            <div class="flex items-start justify-between gap-4">
-                <div class="min-w-0">
-                    <h2 class="text-base font-semibold">Doctor's check</h2>
-                    <p id="doctor-check-label" class="text-muted-foreground">
-                        Doctor checks prepared medicine before payment
-                    </p>
-                </div>
-                <div class="flex shrink-0 items-center gap-2">
-                    <button
-                        type="button"
-                        role="switch"
-                        :aria-checked="on"
-                        aria-labelledby="doctor-check-label"
-                        aria-describedby="doctor-check-help"
-                        :disabled="busy"
-                        class="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60 lg:h-[26px]"
-                        data-testid="doctor-check-switch"
-                        @click="pressSwitch"
-                    >
-                        <span
-                            class="flex h-[26px] w-11 items-center rounded-full p-0.5 transition-colors"
-                            :class="
-                                on ? 'bg-success' : 'bg-muted-foreground/40'
-                            "
-                            aria-hidden="true"
+            <section
+                :class="CARD"
+                aria-labelledby="labels-title"
+                data-testid="labels-card"
+            >
+                <h2 id="labels-title" class="text-[15px] font-bold">Labels</h2>
+                <p class="text-[12px] text-muted-foreground">
+                    Drug label print
+                </p>
+                <dl class="mt-3 grid gap-2">
+                    <div :class="TILE">
+                        <dt :class="TILE_LABEL">Size</dt>
+                        <dd :class="TILE_VALUE">{{ labels.size }}</dd>
+                    </div>
+                    <div :class="TILE">
+                        <dt :class="TILE_LABEL">Printer</dt>
+                        <dd :class="TILE_VALUE">
+                            The computer's default printer
+                        </dd>
+                    </div>
+                    <div :class="TILE">
+                        <dt :class="TILE_LABEL">Prints</dt>
+                        <dd :class="TILE_VALUE">
+                            Clinic, patient, medicine, directions, date
+                        </dd>
+                    </div>
+                    <div :class="TILE">
+                        <dt :class="TILE_LABEL">Controlled marker</dt>
+                        <dd :class="TILE_VALUE">
+                            {{ labels.controlledMarker }}
+                        </dd>
+                    </div>
+                </dl>
+            </section>
+            <section :class="CARD" aria-labelledby="dispense-pay-title">
+                <h2 id="dispense-pay-title" class="text-[15px] font-bold">
+                    Dispense, then pay
+                </h2>
+                <p class="text-[12px] text-muted-foreground">
+                    {{ branch.name }}
+                </p>
+                <div class="mt-3 grid gap-2 sm:grid-cols-2">
+                    <div :class="TILE">
+                        <span :class="TILE_LABEL">One page</span>
+                        <span :class="TILE_VALUE"
+                            >Dispense, then "Confirm bill and take RM X"</span
                         >
+                    </div>
+                    <div :class="TILE">
+                        <span :class="TILE_LABEL">Batch picked</span>
+                        <span :class="TILE_VALUE">Earliest expiry first</span>
+                    </div>
+                    <div
+                        :class="TILE"
+                        class="flex items-start justify-between gap-3"
+                        data-testid="allergy-question-setting"
+                    >
+                        <div class="min-w-0">
+                            <span :class="TILE_LABEL">Allergy check</span>
+                            <span :class="TILE_VALUE">{{
+                                askOn
+                                    ? 'Asked on every case'
+                                    : 'Asked on OTC cases only'
+                            }}</span>
+                            <span id="allergy-question-label" class="sr-only"
+                                >Ask the patient about allergy on every case
+                                before Complete</span
+                            >
+                            <InputError
+                                :message="errors.allergy_question_required"
+                            />
+                        </div>
+                        <div class="flex shrink-0 items-center gap-2">
+                            <button
+                                type="button"
+                                role="switch"
+                                :aria-checked="askOn"
+                                aria-labelledby="allergy-question-label"
+                                :disabled="busy"
+                                class="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60 lg:h-[26px]"
+                                data-testid="allergy-question-switch"
+                                @click="toggleAsk"
+                            >
+                                <span
+                                    class="flex h-[26px] w-11 items-center rounded-full p-0.5 transition-colors"
+                                    :class="
+                                        askOn
+                                            ? 'bg-success'
+                                            : 'bg-muted-foreground/40'
+                                    "
+                                    aria-hidden="true"
+                                >
+                                    <span
+                                        class="block size-[22px] rounded-full bg-background shadow transition-transform"
+                                        :class="
+                                            askOn
+                                                ? 'translate-x-[18px]'
+                                                : 'translate-x-0'
+                                        "
+                                    />
+                                </span>
+                            </button>
+                            <span class="w-7 font-medium" aria-hidden="true">{{
+                                askOn ? 'On' : 'Off'
+                            }}</span>
+                        </div>
+                    </div>
+                    <div
+                        :class="TILE"
+                        class="flex items-start justify-between gap-3"
+                        data-testid="doctor-check-setting"
+                    >
+                        <div class="min-w-0">
+                            <span :class="TILE_LABEL">Doctor's check</span>
+                            <span id="doctor-check-label" :class="TILE_VALUE"
+                                >Doctor checks prepared medicine before
+                                payment</span
+                            >
                             <span
-                                class="block size-[22px] rounded-full bg-background shadow transition-transform"
-                                :class="
-                                    on ? 'translate-x-[18px]' : 'translate-x-0'
+                                id="doctor-check-help"
+                                class="block text-[12px] text-muted-foreground"
+                                >Consultation visits only. OTC visits go
+                                straight to billing.</span
+                            >
+                            <InputError
+                                :message="
+                                    errors.doctor_check_required ??
+                                    errors.expected_branch_id
                                 "
                             />
-                        </span>
-                    </button>
-                    <span class="w-7 font-medium" aria-hidden="true">{{
-                        on ? 'On' : 'Off'
-                    }}</span>
+                        </div>
+                        <div class="flex shrink-0 items-center gap-2">
+                            <button
+                                type="button"
+                                role="switch"
+                                :aria-checked="on"
+                                aria-labelledby="doctor-check-label"
+                                aria-describedby="doctor-check-help"
+                                :disabled="busy"
+                                class="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60 lg:h-[26px]"
+                                data-testid="doctor-check-switch"
+                                @click="pressSwitch"
+                            >
+                                <span
+                                    class="flex h-[26px] w-11 items-center rounded-full p-0.5 transition-colors"
+                                    :class="
+                                        on
+                                            ? 'bg-success'
+                                            : 'bg-muted-foreground/40'
+                                    "
+                                    aria-hidden="true"
+                                >
+                                    <span
+                                        class="block size-[22px] rounded-full bg-background shadow transition-transform"
+                                        :class="
+                                            on
+                                                ? 'translate-x-[18px]'
+                                                : 'translate-x-0'
+                                        "
+                                    />
+                                </span>
+                            </button>
+                            <span class="w-7 font-medium" aria-hidden="true">{{
+                                on ? 'On' : 'Off'
+                            }}</span>
+                        </div>
+                    </div>
                 </div>
-            </div>
-            <InputError
-                :message="
-                    errors.doctor_check_required ?? errors.expected_branch_id
-                "
-            />
-            <ol
-                class="mt-4 grid items-center gap-2 sm:grid-cols-[1fr_auto_1fr_auto_1fr]"
-                aria-label="What happens to a consultation case"
-                data-testid="doctor-check-flow"
-            >
-                <template v-for="(step, index) in steps" :key="step.key">
-                    <li
-                        class="rounded-xl px-3 py-2.5 text-center transition-[opacity,box-shadow]"
-                        :class="[
-                            step.key === 'doctor' && on
-                                ? 'bg-card font-semibold ring-2 ring-primary'
-                                : 'bg-card/70 dark:bg-white/5',
-                            step.key === 'doctor' && !on && 'opacity-60',
-                        ]"
-                    >
-                        <span class="block">{{ step.label }}</span>
-                        <span
-                            v-if="step.sub"
-                            class="block text-xs font-normal text-muted-foreground"
-                            >{{ step.sub }}</span
-                        >
-                    </li>
-                    <ArrowRight
-                        v-if="index < steps.length - 1"
-                        class="mx-auto size-4 rotate-90 text-muted-foreground sm:rotate-0"
-                        aria-hidden="true"
-                    />
-                </template>
-            </ol>
-            <p
-                id="doctor-check-help"
-                class="mt-3 text-xs text-muted-foreground"
-            >
-                Consultation visits only. OTC visits go straight to billing.
-            </p>
-        </section>
-        <section
-            class="flex items-start justify-between gap-4 rounded-2xl bg-card p-4 text-sm shadow-card sm:p-5 dark:ring-1 dark:ring-white/5"
-            data-testid="allergy-question-setting"
-        >
-            <div class="min-w-0">
-                <h2 class="text-base font-semibold">Allergy question</h2>
-                <p id="allergy-question-label" class="text-muted-foreground">
-                    Ask the patient about allergy on every case before Complete
-                </p>
-                <p class="mt-1 text-xs text-muted-foreground">
-                    Off: asked on OTC cases only.
-                </p>
-                <InputError :message="errors.allergy_question_required" />
-            </div>
-            <div class="flex shrink-0 items-center gap-2">
-                <button
-                    type="button"
-                    role="switch"
-                    :aria-checked="askOn"
-                    aria-labelledby="allergy-question-label"
-                    :disabled="busy"
-                    class="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60 lg:h-[26px]"
-                    data-testid="allergy-question-switch"
-                    @click="toggleAsk"
+                <!-- CL3: who last changed a switch, the person first, then the time. -->
+                <p
+                    class="mt-3 text-[12px] text-muted-foreground"
+                    data-testid="doctor-check-last-changed"
                 >
-                    <span
-                        class="flex h-[26px] w-11 items-center rounded-full p-0.5 transition-colors"
-                        :class="askOn ? 'bg-success' : 'bg-muted-foreground/40'"
-                        aria-hidden="true"
+                    Last changed:
+                    <template v-if="settings.lastChanged"
+                        ><template v-if="settings.lastChanged.by"
+                            >{{ settings.lastChanged.by }} · </template
+                        >{{ settings.lastChanged.at }}</template
                     >
-                        <span
-                            class="block size-[22px] rounded-full bg-background shadow transition-transform"
-                            :class="
-                                askOn ? 'translate-x-[18px]' : 'translate-x-0'
-                            "
-                        />
-                    </span>
-                </button>
-                <span class="w-7 font-medium" aria-hidden="true">{{
-                    askOn ? 'On' : 'Off'
-                }}</span>
-            </div>
-        </section>
-        <!-- CL3 (demo DispensarySettings): who last changed the switch. -->
-        <dl
-            class="flex min-h-13 items-center justify-between gap-3 rounded-2xl bg-card px-4 text-sm shadow-card sm:px-5 dark:ring-1 dark:ring-white/5"
-            data-testid="doctor-check-last-changed"
-        >
-            <dt
-                class="shrink-0 text-[12.5px] whitespace-nowrap text-muted-foreground"
-            >
-                Last changed
-            </dt>
-            <dd class="text-right">
-                <!-- CL3 (Daniel): the person first, then the time. -->
-                <template v-if="settings.lastChanged"
-                    ><template v-if="settings.lastChanged.by"
-                        ><span class="font-medium">{{
-                            settings.lastChanged.by
-                        }}</span>
-                        ·
-                    </template>
-                    <span class="whitespace-nowrap">{{
-                        settings.lastChanged.at
-                    }}</span></template
+                    <template v-else>Not changed yet</template>
+                </p>
+                <p
+                    class="text-[12px] text-muted-foreground"
+                    data-testid="doctor-check-note"
                 >
-                <template v-else>Not changed yet</template>
-            </dd>
-        </dl>
-        <!-- Owner (7 Dec 2026): no "who can change this" list on settings screens; keep the one fact staff need. -->
-        <p
-            class="-mt-2 text-[12.5px] text-muted-foreground"
-            data-testid="doctor-check-note"
-        >
-            Turning it off doesn't release cases already waiting for the doctor.
-        </p>
+                    Turning it off doesn't release cases already waiting for the
+                    doctor.
+                </p>
+            </section>
+        </div>
         <OperationalConfirmDialog
             v-model:open="confirmingOff"
             :title="`Turn off the doctor's check at ${branch.name}?`"
