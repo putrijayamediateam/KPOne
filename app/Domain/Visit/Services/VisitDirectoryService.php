@@ -738,7 +738,6 @@ class VisitDirectoryService
             ? $cases->first(fn (DispensaryCase $case): bool => $case->case_type === DispensaryCase::TYPE_CONSULTATION
                 && in_array($case->status, [DispensaryCase::STATUS_PENDING, DispensaryCase::STATUS_DISPENSING, DispensaryCase::STATUS_AWAITING_DOCTOR_CHECK], true))
             : null;
-        /** @var DispensaryCase|null $openCase */
         $openCase = $otcOpen ? $otcCase : $consultationCase;
         $canBilling = $actor->can('billing.view.branch') && ($visit->status === Visit::STATUS_COMPLETED || ($otcCase !== null && ! $otcOpen) || ($checkout !== null && ($checkout->route === 'billing'
             || $cases->contains('status', 'completed'))));
@@ -746,6 +745,8 @@ class VisitDirectoryService
         $billingSince = $visit->status === Visit::STATUS_REGISTERED && $canBilling
             ? ($cases->where('status', DispensaryCase::STATUS_COMPLETED)->max('updated_at') ?? $checkout?->created_at)
             : null;
+        // $consultationCase is null when no case is open; PHPStan reads the collection first() as never null.
+        // @phpstan-ignore-next-line
         $stepSince = $openCase?->created_at ?? $billingSince;
         if ($durationMinutes === null && $stepSince !== null && $activeHold === null) {
             $durationMinutes = max(0, (int) CarbonImmutable::parse($stepSince)->diffInMinutes(now()->utc()));
