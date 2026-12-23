@@ -1542,7 +1542,7 @@ watch(
                     </div>
                     <div class="grid gap-3 sm:grid-cols-2">
                         <label class="block text-[13px]"
-                            ><span class="font-medium"
+                            ><span class="block font-medium"
                                 >Quantity ({{ form.unit }})</span
                             ><input
                                 v-model="form.quantity"
@@ -1552,15 +1552,16 @@ watch(
                                 class="mt-1 h-11 w-full min-w-0 rounded-[10px] !border-[1px] border-0 border-[#8a8a93] bg-card px-2.5 text-[13px] lg:h-[34px] dark:border-white/25"
                         /></label>
                         <div class="text-[13px]">
-                            <span id="return-reason-label" class="font-medium"
+                            <span
+                                id="return-reason-label"
+                                class="block font-medium"
                                 >Reason</span
                             >
                             <OperationalSelect
                                 v-model="form.reason"
-                                class="mt-1"
                                 label="Reason"
                                 labelledby="return-reason-label"
-                                trigger-class="h-11 rounded-[10px] border-0 !border-[1px] border-solid border-[#8a8a93] !bg-card px-2.5 text-[13px] font-normal shadow-none data-[size=default]:h-11 lg:h-[34px] lg:data-[size=default]:h-[34px] dark:border-white/25"
+                                trigger-class="mt-1 h-11 rounded-[10px] border-0 !border-[1px] border-solid border-[#8a8a93] !bg-card px-2.5 text-[13px] font-normal shadow-none data-[size=default]:h-11 lg:h-[34px] lg:data-[size=default]:h-[34px] dark:border-white/25"
                                 :options="
                                     returns.reasons.map((reason) => ({
                                         value: reason,
