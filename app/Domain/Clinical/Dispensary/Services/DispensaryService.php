@@ -939,17 +939,6 @@ class DispensaryService
         }
     }
 
-    private function needsReload(): never
-    {
-        throw ValidationException::withMessages(['case' => 'This branch\'s doctor\'s check setting changed. Reload the page.']);
-    }
-
-    /** @param array<string,mixed> $attributes */
-    private function retryKey(array $attributes): string
-    {
-        return (string) validator($attributes, ['retry_key' => ['required', 'uuid']])->validate()['retry_key'];
-    }
-
     private function settings(): DispensarySettingsService
     {
         return app(DispensarySettingsService::class);

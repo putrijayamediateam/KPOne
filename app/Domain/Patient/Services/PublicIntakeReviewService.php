@@ -669,6 +669,7 @@ class PublicIntakeReviewService
             : 'Self-pay';
     }
 
+    /** @return array<string, mixed> */
     private function summary(PublicPatientIntake $intake): array
     {
         $payload = Arr::wrap($intake->encrypted_payload);

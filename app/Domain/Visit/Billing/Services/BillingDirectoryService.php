@@ -151,6 +151,7 @@ class BillingDirectoryService
         return $case && $handoff ? app(DispensingBillPreview::class)->forHandoff($case, $handoff) : null;
     }
 
+    /** @return list<array{number: string, totalSen: int, voidedAt: string|null, voidedBy: string, receipts: list<array{number: string, amountSen: int, method: string, status: string}>}> */
     private function voidedInvoices(User $actor, Visit $visit, string $timezone): array
     {
         $voided = Invoice::query()->where('visit_id', $visit->id)->where('status', 'voided')->orderBy('id')->get();

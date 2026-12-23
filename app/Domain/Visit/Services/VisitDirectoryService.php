@@ -738,6 +738,7 @@ class VisitDirectoryService
             ? $cases->first(fn (DispensaryCase $case): bool => $case->case_type === DispensaryCase::TYPE_CONSULTATION
                 && in_array($case->status, [DispensaryCase::STATUS_PENDING, DispensaryCase::STATUS_DISPENSING, DispensaryCase::STATUS_AWAITING_DOCTOR_CHECK], true))
             : null;
+        /** @var DispensaryCase|null $openCase */
         $openCase = $otcOpen ? $otcCase : $consultationCase;
         $canBilling = $actor->can('billing.view.branch') && ($visit->status === Visit::STATUS_COMPLETED || ($otcCase !== null && ! $otcOpen) || ($checkout !== null && ($checkout->route === 'billing'
             || $cases->contains('status', 'completed'))));

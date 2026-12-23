@@ -188,7 +188,7 @@ class QueueDirectoryService
         $doctorIds = $entries->filter(fn (QueueEntry $entry): bool => $entry->status !== QueueEntry::STATUS_REMOVED)
             ->map(fn (QueueEntry $entry): ?int => $entry->visit->assigned_doctor_user_id === null ? null : (int) $entry->visit->assigned_doctor_user_id)
             ->filter()->unique()->values()->all();
-        $roomNames = $doctorIds === [] ? [] : array_map(fn ($room): ?string => $room?->name, $rooms->roomsFor($doctorIds, $branch, $rooms->operationalDate($branch)));
+        $roomNames = $doctorIds === [] ? [] : array_map(fn ($room): ?string => $room?->name, $rooms->roomsFor(array_values($doctorIds), $branch, $rooms->operationalDate($branch)));
         foreach ($entries as $entry) {
             $entry->setRelation('doctorRoom', $entry->status === QueueEntry::STATUS_REMOVED ? null
                 : ($roomNames[(int) $entry->visit->assigned_doctor_user_id] ?? null));
