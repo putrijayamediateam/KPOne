@@ -445,7 +445,9 @@ const saveEdit = () => {
             panel_note_panel_id: coverageType === 'panel' ? panelId : '',
             panel_note_idempotency_key: crypto.randomUUID(),
             ...(e.key === 'Visit notes' ? { visit_note: e.val } : {}),
-            from: 'board',
+            from: props.from === 'queue' ? 'queue' : 'board',
+            board_tab:
+                new URLSearchParams(window.location.search).get('tab') ?? '',
         },
         {
             preserveScroll: true,

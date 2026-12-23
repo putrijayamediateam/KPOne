@@ -36,12 +36,14 @@ class VisitController extends Controller
     public function update(UpdateVisitRequest $request, Visit $visit, VisitAdministrationService $administration): RedirectResponse
     {
         $data = $request->validated();
-        unset($data['from']);
+        unset($data['from'], $data['board_tab']);
         $administration->update($visit, $data, $request->user());
-        if ($request->input('from') === 'board') {
+        $from = $request->input('from');
+        if ($from === 'board' || $from === 'queue') {
             Inertia::flash('toast', ['type' => 'success', 'message' => 'Saved. Queue number kept. The change is in the visit log.']);
+            $tab = $request->input('board_tab');
 
-            return back();
+            return to_route($from === 'queue' ? 'queue.index' : 'registration.index', is_string($tab) && $tab !== '' ? ['tab' => $tab] : []);
         }
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Visit updated.')]);
 
