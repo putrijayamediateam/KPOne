@@ -1560,6 +1560,7 @@ watch(
                                 class="mt-1"
                                 label="Reason"
                                 labelledby="return-reason-label"
+                                trigger-class="h-11 rounded-[10px] border-0 !border-[1px] border-solid border-[#8a8a93] !bg-card px-2.5 text-[13px] font-normal shadow-none data-[size=default]:h-11 lg:h-[34px] lg:data-[size=default]:h-[34px] dark:border-white/25"
                                 :options="
                                     returns.reasons.map((reason) => ({
                                         value: reason,
