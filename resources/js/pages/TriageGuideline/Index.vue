@@ -238,11 +238,92 @@ const startFromInForce = () => {
     const limits = emptyLimits();
 
     for (const l of v.limits) {
-        limits[key(l.age_band, l.reading, l.direction, l.zone)] = l.limit_value;
+        // "160.00" is typed back as "160", like the guideline card shows it.
+        limits[key(l.age_band, l.reading, l.direction, l.zone)] = String(
+            Number(l.limit_value),
+        );
     }
 
     entry.limits = limits;
 };
+// Owner pick B (23 Dec 2026): the entry starts from the version in force, changed boxes turn blue and the footer counts
+// the changes; red flags and yellow signs are chips with × and + Add.
+const showChildren = ref(false);
+const newSign = ref({ red_flags: '', yellow_signs: '' });
+const openEnter = () => {
+    if (
+        props.inForce &&
+        !entry.isDirty &&
+        entry.red_flags.filter(Boolean).length === 0
+    ) {
+        startFromInForce();
+    }
+
+    section.value = 'enter';
+};
+const addSign = (field: 'red_flags' | 'yellow_signs') => {
+    const text = newSign.value[field].trim();
+
+    if (text === '' || entry[field].length >= 12) {
+        return;
+    }
+
+    entry[field] = [...entry[field].filter(Boolean), text];
+    newSign.value[field] = '';
+};
+const entryChanged = (
+    band: string,
+    reading: string,
+    direction: string,
+    zone: string,
+) => {
+    if (props.inForce === null) {
+        return false;
+    }
+
+    const now = (
+        entry.limits[key(band, reading, direction, zone)] ?? ''
+    ).trim();
+    const was = limitText(props.inForce.limits, band, reading, direction, zone);
+
+    return now === '' || was === '' ? now !== was : Number(now) !== Number(was);
+};
+const entryChangeCount = computed(() => {
+    const from = props.inForce;
+
+    if (!from) {
+        return 0;
+    }
+
+    const limits = BANDS.flatMap((b) =>
+        props.readings.flatMap((r) =>
+            COLUMNS.filter((c) =>
+                entryChanged(b.value, r, c.direction, c.zone),
+            ),
+        ),
+    ).length;
+    const list = (now: string[], was: string[]) => {
+        const clean = now.map((x) => x.trim()).filter(Boolean);
+
+        return (
+            clean.filter((x) => !was.includes(x)).length +
+            was.filter((x) => !clean.includes(x)).length
+        );
+    };
+
+    return (
+        limits +
+        list(entry.red_flags, from.redFlags) +
+        list(entry.yellow_signs, from.yellowSigns) +
+        (String(from.childAgeLimitYears) !== entry.child_age_limit_years.trim()
+            ? 1
+            : 0)
+    );
+});
+const limitBox =
+    'h-9 w-[84px] rounded-[10px] border-0 !border-[1px] border-solid !border-[#c7c7cc] px-2.5 text-[13px] tabular-nums shadow-none dark:!border-white/20';
+const fieldBox =
+    'mt-1.5 h-10 w-full rounded-[10px] border-0 !border-[1px] border-solid !border-[#c7c7cc] !bg-white px-3 text-[14px] shadow-none dark:!border-white/20 dark:!bg-card';
 const submitEntry = () => {
     entry
         .transform((data) => ({
@@ -463,7 +544,7 @@ const closeClass =
                 <Button
                     class="mt-3 min-h-11 lg:min-h-9"
                     data-testid="enter-version"
-                    @click="section = 'enter'"
+                    @click="openEnter"
                     >Enter a new version</Button
                 >
                 <p
@@ -592,7 +673,7 @@ const closeClass =
                     <Button
                         variant="outline"
                         class="min-h-11 shrink-0 lg:min-h-9"
-                        @click="section = 'enter'"
+                        @click="openEnter"
                         >Propose a change</Button
                     >
                 </div>
@@ -1168,7 +1249,11 @@ const closeClass =
                             as="h2"
                             class="text-[19px] font-bold"
                         >
-                            Enter a new version
+                            {{
+                                inForce
+                                    ? 'Propose a change'
+                                    : 'Enter a new version'
+                            }}
                         </DialogTitle>
                         <button
                             type="button"
@@ -1179,45 +1264,42 @@ const closeClass =
                             ×
                         </button>
                     </div>
-                    <DialogDescription class="sr-only"
-                        >Type the guideline from the doctor's signed paper
-                        copy.</DialogDescription
+                    <DialogDescription
+                        class="mt-0.5 text-[12px] text-muted-foreground"
                     >
+                        <template v-if="inForce"
+                            >Started from version {{ inForce.versionNumber }}
+                            · blue boxes changed from version
+                            {{ inForce.versionNumber }} · type it from the
+                            doctor's signed paper copy</template
+                        ><template v-else
+                            >Type it from the doctor's signed paper
+                            copy</template
+                        >
+                    </DialogDescription>
                     <p v-if="draft" class="mt-2 text-sm text-muted-foreground">
                         Version {{ draft.versionNumber }} is waiting for
                         approval. Approve or discard it before entering another.
                     </p>
                     <form
                         v-else
-                        class="mt-3 space-y-5"
+                        class="mt-4 space-y-4"
                         novalidate
                         @submit.prevent="submitEntry"
                     >
-                        <p class="text-sm text-muted-foreground">
-                            Type it from the signed paper copy. A limit counts
-                            at or past its value. The yellow limit must be
-                            nearer normal than the red one; leave a box blank
-                            for no limit.
-                            <button
-                                v-if="inForce"
-                                type="button"
-                                class="font-medium text-link underline"
-                                @click="startFromInForce"
-                            >
-                                Start from version {{ inForce.versionNumber }}
-                            </button>
-                        </p>
-                        <div class="grid gap-3 sm:grid-cols-3">
-                            <div class="grid gap-1.5">
+                        <div
+                            class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_120px]"
+                        >
+                            <div>
                                 <label
                                     for="tg-doctor"
-                                    class="text-[13px] font-medium"
+                                    class="block text-[12px] font-semibold"
                                     >Signing doctor</label
                                 >
                                 <input
                                     id="tg-doctor"
                                     v-model="entry.approving_doctor_name"
-                                    class="h-11 rounded-md border border-input bg-field-fill px-3 text-sm lg:h-9"
+                                    :class="fieldBox"
                                 />
                                 <InputError
                                     :message="
@@ -1225,32 +1307,41 @@ const closeClass =
                                     "
                                 />
                             </div>
-                            <div class="grid gap-1.5">
+                            <div>
                                 <label
                                     for="tg-signed"
-                                    class="text-[13px] font-medium"
+                                    class="block text-[12px] font-semibold"
                                     >Signed on</label
                                 >
                                 <DateField
                                     id="tg-signed"
                                     v-model="entry.doctor_signed_on"
+                                    class="mt-1.5"
+                                    look="box"
                                     calendar-label="Choose the signature date"
                                 />
                                 <InputError
                                     :message="entry.errors.doctor_signed_on"
                                 />
                             </div>
-                            <div class="grid gap-1.5">
+                            <div>
                                 <label
                                     for="tg-child"
-                                    class="text-[13px] font-medium"
-                                    >Child means under (years)</label
+                                    class="block text-[12px] font-semibold"
+                                    >Child under (years)</label
                                 >
                                 <input
                                     id="tg-child"
                                     v-model="entry.child_age_limit_years"
                                     inputmode="numeric"
-                                    class="h-11 rounded-md border border-input bg-field-fill px-3 text-sm lg:h-9"
+                                    :class="[
+                                        fieldBox,
+                                        inForce &&
+                                        String(inForce.childAgeLimitYears) !==
+                                            entry.child_age_limit_years.trim()
+                                            ? '!bg-[#e8f0fe] dark:!bg-blue-500/15'
+                                            : '',
+                                    ]"
                                 />
                                 <InputError
                                     :message="
@@ -1258,64 +1349,6 @@ const closeClass =
                                     "
                                 />
                             </div>
-                        </div>
-                        <div class="grid gap-4 md:grid-cols-2">
-                            <fieldset
-                                v-for="list in [
-                                    {
-                                        field: 'red_flags',
-                                        title: 'Red flags (1 to 12)',
-                                        min: 1,
-                                    },
-                                    {
-                                        field: 'yellow_signs',
-                                        title: 'Yellow signs (up to 12)',
-                                        min: 0,
-                                    },
-                                ] as const"
-                                :key="list.field"
-                                class="space-y-2"
-                            >
-                                <legend class="text-[13px] font-semibold">
-                                    {{ list.title }}
-                                </legend>
-                                <div
-                                    v-for="(_, i) in entry[list.field]"
-                                    :key="i"
-                                    class="flex gap-2"
-                                >
-                                    <input
-                                        v-model="entry[list.field][i]"
-                                        :aria-label="`${list.field === 'red_flags' ? 'Red flag' : 'Yellow sign'} ${i + 1}`"
-                                        class="h-11 min-w-0 flex-1 rounded-md border border-input bg-field-fill px-3 text-sm lg:h-9"
-                                    />
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        class="h-11 shrink-0 lg:h-9"
-                                        :disabled="
-                                            entry[list.field].length <= list.min
-                                        "
-                                        :aria-label="`Remove ${list.field === 'red_flags' ? 'red flag' : 'yellow sign'} ${i + 1}`"
-                                        @click="entry[list.field].splice(i, 1)"
-                                        >Remove</Button
-                                    >
-                                </div>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    class="h-11 lg:h-9"
-                                    :disabled="entry[list.field].length >= 12"
-                                    @click="entry[list.field].push('')"
-                                    >Add
-                                    {{
-                                        list.field === 'red_flags'
-                                            ? 'red flag'
-                                            : 'yellow sign'
-                                    }}</Button
-                                >
-                                <InputError :message="firstError(list.field)" />
-                            </fieldset>
                         </div>
                         <!-- Below 768 px each reading is a stacked card (Lead UI/UX Designer, 20 Nov). -->
                         <div
@@ -1359,37 +1392,44 @@ const closeClass =
                         </div>
                         <div
                             v-for="band in BANDS"
+                            v-show="band.value === 'adult' || showChildren"
                             :key="band.value"
-                            class="hidden overflow-x-auto md:block md:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] lg:[mask-image:none]"
+                            class="hidden overflow-x-auto md:block"
                         >
-                            <table
-                                class="w-full min-w-[620px] overflow-hidden rounded-lg text-sm"
-                            >
+                            <table class="w-full text-[14px]">
                                 <caption
-                                    class="mb-2 text-left text-[15px] font-semibold"
+                                    v-if="band.value === 'child'"
+                                    class="pb-1 text-left text-[12px] font-semibold text-muted-foreground"
                                 >
+                                    Children under
                                     {{
-                                        band.label
+                                        entry.child_age_limit_years
                                     }}
-                                    · limits
                                 </caption>
                                 <thead
-                                    class="border-y bg-card-quiet text-left text-[13px] text-muted-foreground"
+                                    class="border-b text-left text-[12px] text-[#6e6e73] dark:text-zinc-400"
                                 >
                                     <tr>
                                         <th
                                             scope="col"
-                                            class="px-3 py-2 font-semibold"
+                                            class="w-[24%] px-2.5 py-2 font-medium"
                                         >
                                             Reading
                                         </th>
                                         <th
-                                            v-for="c in COLUMNS"
-                                            :key="c.label"
+                                            v-for="zone in [
+                                                'yellow',
+                                                'red',
+                                            ] as const"
+                                            :key="zone"
                                             scope="col"
-                                            class="px-3 py-2 font-semibold"
+                                            class="px-2.5 py-2 font-medium"
                                         >
-                                            {{ c.label }}
+                                            {{
+                                                zone === 'yellow'
+                                                    ? 'Yellow'
+                                                    : 'Red'
+                                            }}
                                         </th>
                                     </tr>
                                 </thead>
@@ -1401,34 +1441,166 @@ const closeClass =
                                     >
                                         <th
                                             scope="row"
-                                            class="px-3 py-1.5 text-left font-normal"
+                                            class="px-2.5 py-2 text-left font-bold"
                                         >
-                                            {{ READING_LABELS[r] }}
+                                            {{ SHORT_LABELS[r] ?? r }}
+                                            <span
+                                                class="text-[12px] font-normal text-muted-foreground"
+                                                >{{
+                                                    READING_LABELS[r]?.match(
+                                                        /\(([^)]*)\)/,
+                                                    )?.[1]
+                                                }}</span
+                                            >
                                         </th>
                                         <td
-                                            v-for="c in COLUMNS"
-                                            :key="c.label"
-                                            class="px-3 py-1.5"
+                                            v-for="zone in [
+                                                'yellow',
+                                                'red',
+                                            ] as const"
+                                            :key="zone"
+                                            class="px-2.5 py-2"
                                         >
-                                            <input
-                                                v-model="
-                                                    entry.limits[
-                                                        key(
-                                                            band.value,
-                                                            r,
-                                                            c.direction,
-                                                            c.zone,
-                                                        )
-                                                    ]
-                                                "
-                                                inputmode="decimal"
-                                                :aria-label="`${band.label}, ${READING_LABELS[r]}, ${c.label}`"
-                                                class="h-11 w-full min-w-20 rounded-md border border-input bg-field-fill px-2 text-right text-sm tabular-nums lg:h-9"
-                                            />
+                                            <div
+                                                class="flex items-center gap-1.5 text-[12px] whitespace-nowrap text-muted-foreground"
+                                            >
+                                                <template
+                                                    v-for="direction in [
+                                                        'very_low',
+                                                        'very_high',
+                                                    ] as const"
+                                                    :key="direction"
+                                                >
+                                                    <span
+                                                        v-if="
+                                                            direction ===
+                                                            'very_low'
+                                                        "
+                                                        >Under</span
+                                                    ><span v-else class="ml-1.5"
+                                                        >or</span
+                                                    >
+                                                    <input
+                                                        v-model="
+                                                            entry.limits[
+                                                                key(
+                                                                    band.value,
+                                                                    r,
+                                                                    direction,
+                                                                    zone,
+                                                                )
+                                                            ]
+                                                        "
+                                                        inputmode="decimal"
+                                                        placeholder="—"
+                                                        :aria-label="`${band.label}, ${READING_LABELS[r]}, ${direction === 'very_low' ? 'very low' : 'very high'} · ${zone}`"
+                                                        :class="[
+                                                            limitBox,
+                                                            entryChanged(
+                                                                band.value,
+                                                                r,
+                                                                direction,
+                                                                zone,
+                                                            )
+                                                                ? '!bg-[#e8f0fe] dark:!bg-blue-500/15'
+                                                                : '!bg-white dark:!bg-card',
+                                                        ]"
+                                                    /><span
+                                                        v-if="
+                                                            direction ===
+                                                            'very_high'
+                                                        "
+                                                        >or more</span
+                                                    >
+                                                </template>
+                                            </div>
                                         </td>
                                     </tr>
                                 </tbody>
                             </table>
+                        </div>
+                        <button
+                            type="button"
+                            class="hidden text-[12px] font-semibold text-link md:block"
+                            @click="showChildren = !showChildren"
+                        >
+                            {{
+                                showChildren
+                                    ? 'Hide children limits'
+                                    : '+ Children limits'
+                            }}
+                        </button>
+                        <div class="grid gap-4 md:grid-cols-2">
+                            <fieldset
+                                v-for="list in [
+                                    {
+                                        field: 'red_flags',
+                                        title: 'Red flags (1 to 12)',
+                                        zone: 'red',
+                                    },
+                                    {
+                                        field: 'yellow_signs',
+                                        title: 'Yellow signs (up to 12)',
+                                        zone: 'yellow',
+                                    },
+                                ] as const"
+                                :key="list.field"
+                            >
+                                <legend class="text-[12px] font-semibold">
+                                    {{ list.title }}
+                                </legend>
+                                <ul class="mt-1.5 flex flex-wrap gap-1.5">
+                                    <template
+                                        v-for="(text, i) in entry[list.field]"
+                                        :key="`${list.field}-${i}`"
+                                    >
+                                        <li
+                                            v-if="text.trim()"
+                                            class="inline-flex items-center gap-1 rounded-full py-0.5 pr-1 pl-2.5 text-[12px] font-semibold"
+                                            :class="chipClass(list.zone)"
+                                        >
+                                            {{ text }}
+                                            <button
+                                                type="button"
+                                                class="grid size-5 place-items-center rounded-full hover:bg-black/10"
+                                                :aria-label="`Remove ${text}`"
+                                                @click="
+                                                    entry[list.field].splice(
+                                                        i,
+                                                        1,
+                                                    )
+                                                "
+                                            >
+                                                ×
+                                            </button>
+                                        </li>
+                                    </template>
+                                </ul>
+                                <div
+                                    v-if="entry[list.field].length < 12"
+                                    class="mt-2 flex items-center gap-2"
+                                >
+                                    <input
+                                        v-model="newSign[list.field]"
+                                        :aria-label="`New ${list.field === 'red_flags' ? 'red flag' : 'yellow sign'}`"
+                                        :placeholder="`Type a ${list.field === 'red_flags' ? 'red flag' : 'yellow sign'}`"
+                                        class="!mt-0"
+                                        :class="fieldBox"
+                                        @keydown.enter.prevent="
+                                            addSign(list.field)
+                                        "
+                                    />
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        class="h-10 shrink-0"
+                                        :disabled="!newSign[list.field].trim()"
+                                        @click="addSign(list.field)"
+                                        >+ Add</Button
+                                    >
+                                </div>
+                                <InputError :message="firstError(list.field)" />
+                            </fieldset>
                         </div>
                         <InputError
                             :message="
@@ -1436,17 +1608,47 @@ const closeClass =
                                 entry.errors.idempotency_key
                             "
                         />
-                        <Button
-                            type="submit"
-                            class="h-11 lg:h-9"
-                            :disabled="entry.processing"
+                        <div
+                            class="flex flex-wrap items-center justify-end gap-2 border-t pt-4"
                         >
-                            {{
-                                entry.processing
-                                    ? 'Saving…'
-                                    : 'Enter version for approval'
-                            }}
-                        </Button>
+                            <span
+                                v-if="inForce"
+                                class="mr-auto text-[13px] font-semibold text-link"
+                                data-testid="entry-change-count"
+                                >{{ entryChangeCount }}
+                                {{
+                                    entryChangeCount === 1
+                                        ? 'change'
+                                        : 'changes'
+                                }}
+                                <button
+                                    type="button"
+                                    class="ml-2 font-normal text-muted-foreground underline"
+                                    @click="startFromInForce"
+                                >
+                                    Start again from version
+                                    {{ inForce.versionNumber }}
+                                </button></span
+                            >
+                            <Button
+                                type="button"
+                                variant="outline"
+                                class="h-11 lg:h-9"
+                                @click="section = 'force'"
+                                >Cancel</Button
+                            >
+                            <Button
+                                type="submit"
+                                class="h-11 lg:h-9"
+                                :disabled="entry.processing"
+                            >
+                                {{
+                                    entry.processing
+                                        ? 'Saving…'
+                                        : 'Send for approval'
+                                }}
+                            </Button>
+                        </div>
                     </form>
                 </section>
             </DialogContent>
