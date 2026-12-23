@@ -654,7 +654,7 @@ const saveDay = () =>
                 <Button
                     v-if="store.canDispatch"
                     type="button"
-                    class="inline-flex h-auto min-h-11 items-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-4 py-[9px] text-[13px] font-semibold text-[#006ae0] hover:bg-primary/10"
+                    class="inline-flex h-9 min-h-0 items-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3.5 py-0 text-[13px] font-semibold text-[#006ae0] hover:bg-primary/10"
                     data-testid="central-store-new-do"
                     @click="newTransferDo"
                     >+ New transfer DO</Button
@@ -856,7 +856,7 @@ const saveDay = () =>
                         :key="branch.id"
                         type="button"
                         :disabled="sending || branch.count === 0"
-                        class="inline-flex h-auto min-h-11 items-center rounded-full px-4 py-[9px] text-[13px] font-semibold"
+                        class="inline-flex h-9 min-h-0 items-center rounded-full border-0 px-3.5 py-0 text-[13px] font-semibold shadow-none disabled:opacity-100"
                         :class="
                             branch.count
                                 ? 'bg-[#006ae0] text-white hover:bg-[#006ae0]/90'
