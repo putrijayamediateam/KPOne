@@ -10,29 +10,33 @@ const show = readFileSync(
 );
 const between = (from, to) => show.slice(show.indexOf(from), show.indexOf(to));
 
-test('the title line uses the shared back button and the errors show as tints', () => {
+// Billing and Panel rebuild page 7 (owner, 24 Dec 2026): the claim is a pop-up over the Claims list, laid out like the
+// prototype: a Claim stages card with four grey tiles, a Next step card whose buttons open centred pop-ups, then the
+// summary and invoice items; documents, payments, remarks, logs and issued packs on the right.
+test('the claim opens as a pop-up over the Claims list, with a close button and tinted errors', () => {
     assert.match(
         show,
-        /<BackLink\s+href="\/panel-claims"\s+label="Panel claims"/,
+        /<BoardDialogFrame close-href="\/panel-claims" width="1180px">/,
     );
+    assert.match(show, /<ClaimsList v-bind="list" backdrop \/>/);
     assert.match(show, /Panel claim \{\{ claim\.claimNo \}\}/);
+    assert.match(show, /aria-label="Close"/);
     assert.doesNotMatch(
         show,
         /PageHeader|rounded-xl border bg-card|rounded-md border/,
     );
-    assert.equal(show.match(/bg-destructive\/10/g)?.length, 2);
+    assert.equal(show.match(/bg-destructive\/10/g)?.length, 3);
 });
 
-test('the blue top card holds the patient, the stages and the four amounts, and prints plain', () => {
-    const hero = between('data-testid="claim-hero"', '<PanelClaimVersions');
+test('the Claim stages card holds the status, the stages and the four amounts', () => {
+    const hero = between(
+        'data-testid="claim-hero"',
+        'data-testid="claim-next-step"',
+    );
 
-    assert.match(hero, /rgba\(0,122,255,0\.16\)/);
-    assert.match(hero, /dark:bg-\[linear-gradient/);
-    assert.match(hero, /print:bg-none/);
-    assert.match(hero, /claim\.patientName/);
+    assert.match(hero, /Claim stages/);
     assert.match(hero, /<StatusBadge :status="claim\.status" \/>/);
     assert.match(hero, /<ClaimJourney\s+:status="claim\.status"/);
-    assert.equal(hero.match(/bg-card\/70/g)?.length, 4);
 
     for (const amount of [
         'claim.claimAmountSen',
@@ -44,12 +48,23 @@ test('the blue top card holds the patient, the stages and the four amounts, and 
     }
 });
 
-test('the next step comes before the logs, and the logs are one timeline', () => {
+test('the next step comes before the logs, and each step opens its form in a pop-up', () => {
     assert.ok(
         show.indexOf('data-testid="claim-next-step"') <
             show.indexOf('data-testid="claim-logs"'),
     );
-    assert.match(show, /border-l-2 border-border/);
+    assert.match(show, /@click="openForm = step\.key"/);
+    for (const key of [
+        'submit',
+        'query',
+        'decision',
+        'remit',
+        'amount',
+        'remarks',
+        'note',
+    ]) {
+        assert.match(show, new RegExp(`openForm === '${key}'`), key);
+    }
 });
 
 test('the forms use the shared fields', () => {

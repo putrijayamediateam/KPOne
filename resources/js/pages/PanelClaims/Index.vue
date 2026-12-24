@@ -32,6 +32,8 @@ type PageSet<T> = {
 type Figure = { count: number; amountSen: number };
 
 type Props = {
+    /** Drawn blurred behind a claim's pop-up: no page title. */
+    backdrop?: boolean;
     work: {
         branch: { id: number; name: string; today: string };
         summary: Record<
@@ -718,7 +720,7 @@ const visitTypeLabel = (value: string) =>
 </script>
 
 <template>
-    <Head title="Panel claims" />
+    <Head v-if="!backdrop" title="Panel claims" />
     <main class="w-full space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
         <header class="flex flex-wrap items-center justify-between gap-3">
             <div>

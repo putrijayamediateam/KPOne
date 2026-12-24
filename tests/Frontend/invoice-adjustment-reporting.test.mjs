@@ -64,5 +64,6 @@ test('claim distinguishes saved invoice amounts from the claim-only adjustment',
 
     assert.match(raw, /Original subtotal \(snapshot\)/);
     assert.match(raw, /Claim-only adjustment/);
-    assert.equal((raw.match(/class="min-w-0 space-y-6"/g) ?? []).length, 2);
+    // Billing and Panel page 7 (owner, 24 Dec 2026): the two columns of the claim pop-up.
+    assert.equal((raw.match(/class="min-w-0 space-y-4"/g) ?? []).length, 2);
 });

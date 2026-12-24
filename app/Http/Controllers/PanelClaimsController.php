@@ -207,7 +207,11 @@ class PanelClaimsController extends Controller
         abort_unless($actor instanceof User, 403);
 
         // PNL-25: the frozen packs that include this claim (null for someone without the claims permission here).
-        return Inertia::render('PanelClaims/Show', $directory->show($actor, $claim) + ['issuedPacks' => $issued->forClaim($actor, $claim)]);
+        // Billing and Panel rebuild page 7 (owner, 24 Dec 2026): the claim opens as a pop-up over the Claims list (deferred).
+        return Inertia::render('PanelClaims/Show', $directory->show($actor, $claim) + [
+            'issuedPacks' => $issued->forClaim($actor, $claim),
+            'list' => Inertia::defer(fn () => ['work' => $directory->search($actor, 1, 1)]),
+        ]);
     }
 
     public function adjustAmount(Request $request, PanelClaim $claim, PanelClaimService $claims): RedirectResponse

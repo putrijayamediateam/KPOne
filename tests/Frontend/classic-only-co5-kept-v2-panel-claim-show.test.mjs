@@ -56,7 +56,8 @@ test('Classic claim page keeps its wording', () => {
         'Logs',
         // Page review 109 (owner, 8 Dec 2026): Billed to and Patient details became one Patient block.
         'Patient',
-        'Member reference:',
+        // Billing and Panel page 7 (owner, 24 Dec 2026): the member reference is its own tile.
+        'Member reference',
         'Panel claim number',
         'Invoice number',
         'Created date',

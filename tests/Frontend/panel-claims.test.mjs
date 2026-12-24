@@ -114,7 +114,8 @@ test('Claim page follows the Yezza layout: summary, items, documents, payments, 
     for (const text of [
         'Copy link',
         'Download PDF',
-        'Edit panel claim',
+        // Billing and Panel page 7 (owner, 24 Dec 2026): Edit panel claim gave way to the Next step and Remarks buttons.
+        'Edit claim amount',
         'Panel claim submission due date',
         'Verification link',
         'View invoice',

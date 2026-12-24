@@ -44,7 +44,8 @@ test('the Panel hub tabs are the shared page-tabs kind, one tab per page the vie
 });
 
 test('Panel claims has one header, the hub tabs and no header shortcut buttons', () => {
-    assert.match(index, /<Head title="Panel claims" \/>/);
+    // Billing and Panel page 7 (owner, 24 Dec 2026): no title when drawn behind a claim's pop-up.
+    assert.match(index, /<Head v-if="!backdrop" title="Panel claims" \/>/);
     assert.match(index, /<PanelHubTabs hub="claims" current="claims" \/>/);
     assert.doesNotMatch(index, />Follow-up list</);
     assert.doesNotMatch(index, />Record Panel payment</);

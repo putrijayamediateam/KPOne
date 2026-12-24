@@ -39,10 +39,14 @@ test('Panel claim page wraps long references, document names and notes', () => {
         claimShow,
         /v-if="event\.externalReference"\s*class="[^"]*\bwrap-anywhere\b/,
     );
-    assert.match(claimShow, /v-if="event\.note" class="[^"]*\bwrap-anywhere\b/);
     assert.match(
         claimShow,
-        /class="[^"]*\bwrap-anywhere\b[^"]*"\s*>\s*Member reference:/,
+        /v-if="event\.note"\s*class="[^"]*\bwrap-anywhere\b/,
+    );
+    // Billing and Panel page 7 (owner, 24 Dec 2026): the member reference is its own tile.
+    assert.match(
+        claimShow,
+        /class="[^"]*\bwrap-anywhere\b[^"]*"\s*>\s*\{\{ claim\.memberReference/,
     );
 });
 

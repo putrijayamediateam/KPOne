@@ -55,13 +55,16 @@ onBeforeUnmount(() => {
 
 <template>
     <div
-        v-if="board"
+        v-if="board || $slots.backdrop"
         aria-hidden="true"
         inert
         class="pointer-events-none absolute inset-y-0 right-0 left-0 overflow-hidden blur-[2px] select-none lg:left-[var(--shell-offset,72px)]"
         data-testid="board-dialog-backdrop"
     >
-        <RegistrationBoard v-if="board" v-bind="board" backdrop />
+        <!-- Billing and Panel page 7: a page that opens from another list draws that list here. -->
+        <slot name="backdrop">
+            <RegistrationBoard v-if="board" v-bind="board" backdrop />
+        </slot>
     </div>
     <div
         aria-hidden="true"
