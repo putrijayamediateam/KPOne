@@ -26,9 +26,8 @@ test('DSP-27: the list is read only; rows open the case, and Done today reprints
     assert.match(page, /target="_blank" rel="noopener noreferrer"/);
 });
 
-test('DSP-27: row actions are outline buttons, and the doctor-check tab says who checks', () => {
+test('DSP-27: row actions are outline buttons', () => {
     assert.ok(!page.includes('variant="secondary"'));
-    assert.match(page, /The doctor checks these on the consultation page\./);
 });
 
 test('DSP-27: the list refreshes itself only while the browser tab is visible', () => {
@@ -36,12 +35,7 @@ test('DSP-27: the list refreshes itself only while the browser tab is visible', 
     assert.match(page, /router\.reload\(\{ only: \['list'\] \}\)/);
 });
 
-test('DSP-27 (Daniel): the check tab warns above the search, and waiting time uses the Q-1 tones with words', () => {
-    assert.ok(
-        page.indexOf('data-testid="dispensary-check-note"') <
-            page.indexOf('role="search"'),
-    );
-    assert.match(page, /<Info aria-hidden="true" \/>/);
+test('DSP-27 (Daniel): waiting time uses the Q-1 tones with words', () => {
     assert.match(page, /waitingTone\(row\.waitingMinutes\)/);
     assert.match(page, /amber: 'font-medium text-warning-strong'/);
     assert.match(page, /red: 'font-semibold text-destructive'/);

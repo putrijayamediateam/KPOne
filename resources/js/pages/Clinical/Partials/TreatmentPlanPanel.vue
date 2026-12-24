@@ -488,11 +488,6 @@ const allergyReady = computed(
         props.allergies.status !== 'unknown' &&
         props.allergies.encounterReview?.isCurrent === true,
 );
-// DSP-30 (Hakim): while the doctor's check of prepared medicine waits, the allergy list is read only and nothing here
-// can be saved, so the medicine search stays closed too.
-const allergiesReadOnly = computed(
-    () => props.allergies?.readOnlyReason === 'doctor_check',
-);
 // Demo Consultation: "10 tablet", not "10.000 tablet", on the row card. Display only; the saved value is unchanged.
 const quantityLabel = (value: string | number | null | undefined) =>
     value === null || value === undefined || value === ''
@@ -500,9 +495,7 @@ const quantityLabel = (value: string | number | null | undefined) =>
         : String(value).includes('.')
           ? String(value).replace(/\.?0+$/, '')
           : String(value);
-const medicineSearchOpen = computed(
-    () => allergyReady.value && !allergiesReadOnly.value,
-);
+const medicineSearchOpen = computed(() => allergyReady.value);
 const formError = computed(() => {
     const errors = form.errors as Record<string, string>;
 
@@ -1183,12 +1176,6 @@ defineExpose({
                             ref="medicineInput"
                             v-model="medicineQuery"
                             class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:opacity-70"
-                            :disabled="allergiesReadOnly"
-                            :aria-describedby="
-                                allergiesReadOnly
-                                    ? 'medicine-search-closed'
-                                    : undefined
-                            "
                             autocomplete="off"
                             @keyup.enter.prevent="search('medicines')"
                         />
@@ -1206,16 +1193,6 @@ defineExpose({
                         /><Search v-else class="size-4" /> Search
                     </Button>
                 </div>
-                <!-- DSP-30 (Daniel): say why the search is closed while the medicine waits for the doctor's check. -->
-                <p
-                    v-if="allergiesReadOnly"
-                    id="medicine-search-closed"
-                    class="text-xs text-muted-foreground"
-                    data-testid="medicine-search-closed"
-                >
-                    Medicine search is closed while the medicine waits for your
-                    check.
-                </p>
                 <div
                     v-if="medicineResults.length"
                     class="divide-y overflow-hidden rounded-2xl bg-card-quiet"

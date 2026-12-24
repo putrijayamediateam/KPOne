@@ -39,8 +39,6 @@ export type QueueRow = {
     removalReason: string | null;
     visitStatus: 'registered' | 'cancelled' | 'completed';
     returnedFromDispensary: boolean;
-    /** Q-13: the doctor's own removed row whose dispensary case waits for the doctor's check. */
-    dispensaryCheckWaiting?: boolean;
     waitingMinutes: number | null;
     visitLockVersion: number;
     queueLockVersion: number;
@@ -60,8 +58,6 @@ export type QueuePollSnapshot = {
         serving: number;
         removed: number;
     };
-    /** Q-15: dispensary cases waiting for this doctor's check (0 for everyone else). */
-    checksWaiting?: number;
     /** CL3-QUEUE: serving entries whose consultation is on hold (the On Hold tab count). */
     heldCount?: number;
     scope: 'branch' | 'own';
