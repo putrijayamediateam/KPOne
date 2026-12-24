@@ -554,7 +554,7 @@ final class CentralStoreTest extends VisitTestCase
             try {
                 $this->storeRequest($ca, $this->branch, $destination);
                 $this->fail('A CA sent store stock outside their own branch.');
-            } catch (HttpException|\Illuminate\Auth\Access\AuthorizationException) {
+            } catch (HttpException|AuthorizationException) {
                 $this->addToAssertionCount(1);
             }
         }
