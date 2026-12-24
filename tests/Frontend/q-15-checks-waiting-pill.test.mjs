@@ -7,9 +7,6 @@ import test from 'node:test';
 const read = (path) =>
     readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const tabs = read('resources/js/components/ui/tabs/OperationalTabs.vue');
-const queue = read('resources/js/pages/Queue/Index.vue');
-const types = read('resources/js/types/queue.ts');
-const service = read('app/Domain/Queue/Services/QueueDirectoryService.php');
 const template = tabs.slice(tabs.indexOf('<template>'));
 
 test('the shared tabs render the pill only when a tab has a badge, after the count, with an sr-only sentence', () => {
