@@ -49,7 +49,7 @@ test('BIL-32: a locked receipt has no separate Reverse recording error button', 
                 /billing\.can\.reverse && receipt\.status === 'posted' && !lockedReceiptIds\.has\( ?receipt\.publicId,? ?\)/g,
             ) ?? []
         ).length,
-        3,
+        2,
     );
 });
 

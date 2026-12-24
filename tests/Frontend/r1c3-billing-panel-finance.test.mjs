@@ -56,7 +56,8 @@ test('Billing hierarchy uses shared controls without raw underlined operational 
         billing,
         /<BackLink\s+v-else-if="billing\.backLink"\s+:href="billing\.backLink\.href"/,
     );
-    assert.match(billing, /<OperationalTabs/);
+    // Gaya 2 (owner, 24 Dec 2026): one item list, no invoice tabs; issued copies sit in More about this bill.
+    assert.doesNotMatch(billing, /<OperationalTabs/);
     assert.match(billing, /<BillingChargeRows v-else :lines="lines"/);
     assert.match(billing, /<OperationalSelect[\s\S]*label="Payment method"/);
     assert.match(billing, /<OperationalSelect[\s\S]*label="Verified Panel"/);

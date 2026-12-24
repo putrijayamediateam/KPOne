@@ -164,11 +164,11 @@ const decide = () => {
 
 <template>
     <section
-        class="rounded-xl border bg-card p-4 text-[13px]"
+        class="rounded-[20px] bg-white px-5 py-4 text-[13px] shadow-[0_1px_2px_rgba(16,24,40,0.05)] dark:bg-card dark:ring-1 dark:ring-white/5"
         data-testid="receipt-refunds"
     >
         <header class="pb-2">
-            <h2 class="font-medium">Refunds</h2>
+            <h2 class="text-[15px] font-semibold">Refunds</h2>
             <p
                 v-if="refunds.visitCompleted"
                 class="text-xs text-muted-foreground"
@@ -201,11 +201,11 @@ const decide = () => {
         <article
             v-for="receipt in refunds.receipts"
             :key="receipt.publicId"
-            class="space-y-2 border-t py-3 last:pb-0"
+            class="mt-2 space-y-3 rounded-[14px] bg-[#f8f9fc] p-3 dark:bg-white/5"
             data-testid="refund-receipt"
         >
-            <p class="text-sm">
-                <span class="font-medium">{{ receipt.number }}</span>
+            <p class="text-[13.5px]">
+                <span class="font-semibold">{{ receipt.number }}</span>
                 · {{ receipt.method }} · {{ myr(receipt.amountSen) }} ·
                 {{
                     receipt.kind === 'after_completion'
@@ -334,7 +334,7 @@ const decide = () => {
             </div>
             <form
                 v-if="receipt.canRecord"
-                class="flex flex-wrap items-end gap-2"
+                class="grid gap-2 sm:grid-cols-2"
                 @submit.prevent="
                     record(
                         receipt.publicId,
@@ -351,7 +351,7 @@ const decide = () => {
                         v-model="form(receipt.publicId).amount"
                         inputmode="decimal"
                         autocomplete="off"
-                        class="h-11 w-32 rounded-md border border-input bg-background px-2 text-sm tabular-nums sm:h-9"
+                        class="h-11 w-full rounded-[12px]! !border-[1px] border-0 border-[#e5e7eb] bg-white px-3 text-sm tabular-nums dark:bg-background"
                         :placeholder="`Up to ${myr(receipt.refundableSen)}`"
                         required
                         :aria-invalid="amountProblem(receipt) !== ''"
@@ -373,7 +373,7 @@ const decide = () => {
                     <span>Given back by</span>
                     <select
                         v-model="form(receipt.publicId).method"
-                        class="h-11 rounded-md border border-input bg-background px-2 text-sm sm:h-9"
+                        class="h-11 rounded-[12px]! !border-[1px] border-0 border-[#e5e7eb] bg-white px-3 text-sm dark:bg-background"
                         required
                     >
                         <option value="">Choose</option>
@@ -390,7 +390,7 @@ const decide = () => {
                     <span>Reason</span>
                     <select
                         v-model="form(receipt.publicId).reason"
-                        class="h-11 rounded-md border border-input bg-background px-2 text-sm sm:h-9"
+                        class="h-11 rounded-[12px]! !border-[1px] border-0 border-[#e5e7eb] bg-white px-3 text-sm dark:bg-background"
                         required
                     >
                         <option value="">Choose</option>
@@ -408,8 +408,7 @@ const decide = () => {
                 </label>
                 <Button
                     type="submit"
-                    size="sm"
-                    class="max-sm:min-h-11"
+                    class="h-11 w-full rounded-[14px] bg-[#0a66e4] font-semibold hover:bg-[#0a66e4]/90 sm:col-span-2 dark:bg-primary"
                     data-touch-target
                     :disabled="
                         busy[receipt.publicId] ||

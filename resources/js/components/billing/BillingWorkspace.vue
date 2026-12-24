@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, router, usePage } from '@inertiajs/vue3';
 import {
+    ChevronRight,
     Banknote,
     CalendarClock,
     Check,
@@ -50,7 +51,6 @@ import {
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { OperationalSelect } from '@/components/ui/select';
 import { StatusBadge } from '@/components/ui/status';
-import { OperationalTabs } from '@/components/ui/tabs';
 import { formatDate } from '@/lib/presentation';
 import type {
     BillingPage,
@@ -68,12 +68,6 @@ const responsibilityTotals: Array<[keyof BillingState, string]> = [
     ['self_pay', 'Self-pay received'],
     ['panel', 'Panel responsibility'],
     ['deferred', 'Pay later still owed'],
-];
-const invoiceTabs = [
-    { value: 'all', label: 'All' },
-    { value: 'items', label: 'Items' },
-    { value: 'services', label: 'Services' },
-    { value: 'documents', label: 'Documents' },
 ];
 const page = usePage();
 const busy = ref(false);
@@ -210,7 +204,6 @@ const openReversal = (receipt: Receipt) => {
     reversalOpen.value = true;
 };
 const error = ref('');
-const tab = ref('all');
 const form = reactive({
     amount: '',
     responsibility_amount: '',
@@ -323,16 +316,7 @@ const panelOptions = computed(() => [
     })),
 ]);
 const panel = computed(() => props.billing.panel?.panelName);
-const lines = computed(
-    () =>
-        props.billing.invoice?.lines.filter(
-            (l) =>
-                tab.value === 'all' ||
-                (tab.value === 'items'
-                    ? l.type === 'medicine'
-                    : l.type !== 'medicine'),
-        ) ?? [],
-);
+const lines = computed(() => props.billing.invoice?.lines ?? []);
 // DSP-PAY-1: `after` runs once the request succeeded and the page holds the new figures.
 const post = (
     url: string,
@@ -574,7 +558,12 @@ const reverse = (receipt: Receipt) =>
                     :label="billing.backLink.label"
                 />
                 <h1
-                    class="text-[26px] leading-tight font-semibold tracking-[-0.02em]"
+                    class="leading-tight tracking-[-0.02em]"
+                    :class="
+                        manage
+                            ? 'text-[26px] font-semibold'
+                            : 'text-[24px] font-bold text-[#17171c] dark:text-foreground'
+                    "
                 >
                     {{
                         manage
@@ -587,8 +576,10 @@ const reverse = (receipt: Receipt) =>
                 <span
                     class="min-w-0 text-[13px] break-words text-muted-foreground"
                     data-testid="billing-subline"
-                    >{{ billing.branch }} · {{ billing.patient.name }} ·
-                    {{ billing.visit.visitNumber
+                    >{{ billing.branch }} ·
+                    <template v-if="manage"
+                        >{{ billing.patient.name }} · </template
+                    >{{ billing.visit.visitNumber
                     }}<template v-if="manage">
                         ·
                         <span class="whitespace-nowrap">{{
@@ -596,7 +587,7 @@ const reverse = (receipt: Receipt) =>
                         }}</span></template
                     ></span
                 >
-                <StatusBadge :status="billing.visit.status" />
+                <StatusBadge v-if="manage" :status="billing.visit.status" />
                 <span
                     v-if="isCompleted"
                     class="text-[13px] text-muted-foreground"
@@ -606,11 +597,6 @@ const reverse = (receipt: Receipt) =>
                     class="flex w-full flex-wrap items-center gap-2 lg:ml-auto lg:w-auto lg:justify-end"
                     data-testid="billing-header-actions"
                 >
-                    <InvoiceActivityDrawer
-                        v-if="!manage"
-                        :context="billing.activity"
-                        :notes-context="billing.notes"
-                    />
                     <ActionLink
                         v-if="!manage && billing.panelClaim"
                         :href="billing.panelClaim.href"
@@ -633,13 +619,14 @@ const reverse = (receipt: Receipt) =>
                             :url="`${invoiceBase}/issue`"
                             label="Print invoice"
                             variant="outline"
+                            soft
                             return-to="billing"
                     /></template>
                     <Button
                         v-if="!manage"
                         variant="outline"
                         size="icon"
-                        class="rounded-full"
+                        class="size-10 rounded-[12px] border-0 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.06)] hover:bg-white/80 dark:bg-card"
                         aria-label="More about this bill"
                         data-testid="billing-more-button"
                         @click="moreOpen = true"
@@ -719,13 +706,16 @@ const reverse = (receipt: Receipt) =>
                                     },
                                 ]"
                                 :key="tile.label"
-                                class="flex justify-between gap-3 py-1 text-[13.5px]"
+                                v-show="
+                                    tile.label === 'Invoice total' ||
+                                    tile.value !== 0
+                                "
+                                class="flex justify-between gap-3 py-1.5 text-[13.5px] text-[#dbe8ff]"
                             >
-                                <dt class="text-white/80">
-                                    {{ tile.label }}
-                                </dt>
+                                <dt>{{ tile.label }}</dt>
                                 <dd class="whitespace-nowrap tabular-nums">
-                                    {{ myr(tile.value) }}
+                                    {{ tile.label === 'Paid' ? '− ' : ''
+                                    }}{{ myr(tile.value) }}
                                 </dd>
                             </div>
                         </dl>
@@ -766,6 +756,29 @@ const reverse = (receipt: Receipt) =>
                         class="grid min-w-0 gap-3"
                         data-testid="billing-more"
                     >
+                        <div class="flex flex-wrap gap-2">
+                            <InvoiceActivityDrawer
+                                v-if="!manage"
+                                :context="billing.activity"
+                                :notes-context="billing.notes"
+                            />
+                        </div>
+                        <p
+                            v-if="
+                                billing.can.print && !billing.can.printInvoice
+                            "
+                            class="text-[13px] text-muted-foreground"
+                            data-testid="panel-no-invoice-print"
+                        >
+                            Panel patient: no invoice is printed. A receipt
+                            prints only for cash the patient paid.
+                        </p>
+                        <IssuedCopies
+                            v-if="billing.issuedCopies"
+                            :copies="billing.issuedCopies"
+                            :base="base"
+                            :return-to="manage ? 'payments' : 'billing'"
+                        />
                         <template v-if="billing.invoice"
                             ><InvoiceAdjustmentDialog
                                 v-if="!manage"
@@ -927,7 +940,14 @@ const reverse = (receipt: Receipt) =>
                     >
                     <div class="min-w-0 flex-1">
                         <h2 class="text-[15px] font-semibold break-words">
-                            {{ billing.patient.name }}
+                            <a
+                                v-if="billing.patient.profileUrl"
+                                :href="billing.patient.profileUrl"
+                                class="hover:text-primary"
+                                >{{ billing.patient.name }}</a
+                            ><template v-else>{{
+                                billing.patient.name
+                            }}</template>
                         </h2>
                         <p class="text-[13px] text-muted-foreground">
                             {{ billing.patient.patientNumber }} ·
@@ -944,12 +964,19 @@ const reverse = (receipt: Receipt) =>
                             :foreign="billing.patient.foreign"
                         />
                     </div>
-                    <ActionLink
-                        v-if="billing.patient.profileUrl"
-                        :href="billing.patient.profileUrl"
-                        variant="outline"
-                        class="rounded-full"
-                        >View profile</ActionLink
+                    <span
+                        class="rounded-[8px] px-2 py-[3px] text-[12px] font-semibold whitespace-nowrap"
+                        :class="
+                            billing.invoice?.status === 'finalized'
+                                ? 'bg-[#e9f8ee] text-[#1d7a3a] dark:bg-success/15 dark:text-success'
+                                : 'bg-[#fff4dc] text-[#8a5a00] dark:bg-warning/15 dark:text-warning'
+                        "
+                        data-testid="billing-invoice-heading"
+                        >{{
+                            billing.invoice
+                                ? `${billing.invoice.number ?? 'Draft Invoice'} · ${billing.invoice.status === 'finalized' ? 'Finalized' : 'Draft'}`
+                                : 'Awaiting billing'
+                        }}</span
                     >
                 </div>
 
@@ -974,129 +1001,32 @@ const reverse = (receipt: Receipt) =>
                         >Open family bill</ActionLink
                     >
                 </div>
-                <div
-                    class="mx-5 mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t pt-3 pb-1"
-                    data-testid="billing-invoice-heading"
+                <p
+                    v-if="!billing.invoice"
+                    class="px-4 py-6 text-xs text-muted-foreground"
                 >
-                    <h2 class="text-[15px] font-semibold">Invoice</h2>
-                    <span class="text-[13px] text-muted-foreground">{{
-                        billing.invoice
-                            ? (billing.invoice.number ?? 'Draft Invoice')
-                            : 'Awaiting billing'
+                    Awaiting billing. Build the draft from completed fulfilment
+                    and confirmed services. No stock is moved here.
+                </p>
+                <BillingChargeRows v-else :lines="lines" :panel="panel" list />
+                <div
+                    v-if="billing.invoice"
+                    class="mx-5 flex min-h-12 items-center justify-between border-t border-[#f0f2f6] pt-3 pb-4 text-[14px] font-bold dark:border-border"
+                    data-testid="billing-invoice-total"
+                >
+                    <span>Invoice total</span
+                    ><span class="whitespace-nowrap tabular-nums">{{
+                        myr(billing.invoice.state.total)
                     }}</span>
-                    <StatusBadge
-                        v-if="billing.invoice"
-                        :status="billing.invoice.status"
-                    />
-                    <OperationalTabs
-                        v-model="tab"
-                        :tabs="invoiceTabs"
-                        label="Invoice content"
-                        class="w-full sm:ml-auto sm:w-auto"
-                    />
-                </div>
-                <template v-if="tab !== 'documents'"
-                    ><p
-                        v-if="!billing.invoice"
-                        class="px-4 py-6 text-xs text-muted-foreground"
-                    >
-                        Awaiting billing. Build the draft from completed
-                        fulfilment and confirmed services. No stock is moved
-                        here.
-                    </p>
-                    <BillingChargeRows v-else :lines="lines" :panel="panel" />
-                    <div
-                        v-if="billing.invoice"
-                        class="mx-4 flex min-h-11 items-center justify-between border-t py-2 text-sm font-semibold"
-                        data-testid="billing-invoice-total"
-                    >
-                        <span>Invoice Total</span
-                        ><span class="whitespace-nowrap tabular-nums">{{
-                            myr(billing.invoice.state.total)
-                        }}</span>
-                    </div>
-                </template>
-                <div v-else class="space-y-3 p-4">
-                    <p
-                        v-if="billing.can.print && !billing.can.printInvoice"
-                        class="text-[13px] text-muted-foreground"
-                        data-testid="panel-no-invoice-print"
-                    >
-                        Panel patient: no invoice is printed. A receipt prints
-                        only for cash the patient paid.
-                    </p>
-                    <div
-                        v-for="receipt in billing.payments"
-                        :key="receipt.publicId"
-                        class="flex flex-wrap items-center justify-between gap-2 border-t pt-3"
-                    >
-                        <div class="min-w-0">
-                            <p class="font-medium tabular-nums">
-                                {{ receipt.number }} ·
-                                {{ myr(receipt.amountSen) }}
-                            </p>
-                            <p class="text-xs text-muted-foreground">
-                                {{ receipt.method }} · {{ receipt.receivedAt }}
-                            </p>
-                            <p
-                                v-if="receipt.refundedSen"
-                                class="text-xs text-muted-foreground tabular-nums"
-                                data-testid="payment-refunded"
-                            >
-                                Refunded {{ myr(receipt.refundedSen) }} ·
-                                {{
-                                    myr(receipt.amountSen - receipt.refundedSen)
-                                }}
-                                kept
-                            </p>
-                            <p
-                                v-if="receipt.recordedBy"
-                                class="text-xs break-words text-muted-foreground"
-                            >
-                                Recorded by {{ receipt.recordedBy }}
-                            </p>
-                            <StatusBadge
-                                class="mt-1"
-                                :status="receipt.status"
-                            />
-                        </div>
-                        <div class="flex flex-wrap gap-2">
-                            <IssuePrintButton
-                                v-if="billing.can.print"
-                                :url="`${invoiceBase}/receipts/${receipt.publicId}/issue`"
-                                label="Print receipt"
-                                :return-to="manage ? 'payments' : 'billing'"
-                            />
-                            <Button
-                                v-if="
-                                    billing.can.reverse &&
-                                    receipt.status === 'posted' &&
-                                    !lockedReceiptIds.has(receipt.publicId)
-                                "
-                                variant="secondary"
-                                size="sm"
-                                :disabled="busy"
-                                @click="openReversal(receipt)"
-                            >
-                                Reverse recording error
-                            </Button>
-                        </div>
-                    </div>
-                    <IssuedCopies
-                        v-if="billing.issuedCopies"
-                        :copies="billing.issuedCopies"
-                        :base="base"
-                        :return-to="manage ? 'payments' : 'billing'"
-                    />
                 </div>
                 <div
                     v-if="billing.can.build && billing.invoice"
                     class="flex flex-wrap gap-2 border-t p-3"
                 >
                     <Button
-                        variant="secondary"
+                        variant="outline"
                         size="sm"
-                        class="rounded-full"
+                        class="rounded-[12px]"
                         :disabled="busy"
                         @click="post(`${base}/build`)"
                         >Refresh draft</Button
@@ -1409,12 +1339,23 @@ const reverse = (receipt: Receipt) =>
                         :class="manage ? 'px-4 pt-4 pb-3' : 'px-5 pt-4 pb-1'"
                     >
                         <h3 class="font-semibold">Payments</h3>
-                        <div class="flex gap-2">
+                        <span
+                            v-if="!manage"
+                            class="text-[13px] text-muted-foreground"
+                            >{{ billing.payments.length }}
+                            {{
+                                billing.payments.length === 1
+                                    ? 'receipt'
+                                    : 'receipts'
+                            }}</span
+                        >
+                        <div v-if="manage" class="flex gap-2">
                             <DropdownMenu
                                 v-if="
-                                    billing.can.pay ||
-                                    billing.can.panelPropose ||
-                                    billing.can.deferPropose
+                                    manage &&
+                                    (billing.can.pay ||
+                                        billing.can.panelPropose ||
+                                        billing.can.deferPropose)
                                 "
                                 ><DropdownMenuTrigger as-child
                                     ><Button
@@ -1595,6 +1536,7 @@ const reverse = (receipt: Receipt) =>
                                 :url="`${invoiceBase}/receipts/${receipt.publicId}/issue`"
                                 label="Print receipt"
                                 variant="outline"
+                                icon
                                 :return-to="manage ? 'payments' : 'billing'"
                             /><Button
                                 v-if="
@@ -1605,7 +1547,7 @@ const reverse = (receipt: Receipt) =>
                                 type="button"
                                 variant="outline"
                                 size="icon"
-                                class="rounded-[10px]"
+                                class="size-8 rounded-[10px] border-[#e5e7eb] bg-white text-foreground/80 shadow-none hover:bg-muted dark:border-border dark:bg-card"
                                 title="Reverse recording error"
                                 :disabled="busy"
                                 @click="openReversal(receipt)"
@@ -1636,87 +1578,6 @@ const reverse = (receipt: Receipt) =>
                     :context="billing.activity"
                     class="rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                 />
-                <div
-                    v-for="kind in ['panel', 'deferment'] as const"
-                    :key="kind"
-                    :class="
-                        billing[kind] &&
-                        'space-y-1 rounded-[16px] bg-card p-4 shadow-[0_1px_2px_rgba(16,24,40,0.05)] dark:ring-1 dark:ring-white/5'
-                    "
-                >
-                    <template v-if="billing[kind]"
-                        ><div class="flex items-center justify-between gap-3">
-                            <p class="text-xs font-medium">
-                                {{ kind === 'panel' ? 'Panel' : 'Pay later' }}
-                                · {{ myr(billing[kind]!.amountSen) }}
-                            </p>
-                            <StatusBadge :status="billing[kind]!.status" />
-                        </div>
-                        <p class="text-xs text-muted-foreground">
-                            {{ billing[kind]!.reason }}
-                        </p>
-                        <p v-if="billing[kind]!.panelName" class="text-xs">
-                            {{ billing[kind]!.panelName
-                            }}<span v-if="billing[kind]!.memberReference">
-                                · {{ billing[kind]!.memberReference }}</span
-                            >
-                        </p>
-                        <p
-                            v-if="
-                                kind === 'deferment' &&
-                                billing[kind]!.status === 'approved' &&
-                                billing[kind]!.remainingSen === 0
-                            "
-                            class="flex items-center gap-1 text-xs font-medium text-success"
-                            data-testid="pay-later-settled"
-                        >
-                            <Check class="size-3.5" aria-hidden="true" />
-                            <span>Paid in full · nothing left to collect</span>
-                        </p>
-                        <p v-else-if="billing[kind]!.dueDate" class="text-xs">
-                            <template
-                                v-if="
-                                    kind === 'deferment' &&
-                                    billing[kind]!.status === 'approved' &&
-                                    billing[kind]!.remainingSen !== null &&
-                                    billing[kind]!.remainingSen! <
-                                        billing[kind]!.amountSen
-                                "
-                                >{{ myr(billing[kind]!.remainingSen!) }}
-                                still to collect ·
-                            </template>
-                            Due {{ formatDate(billing[kind]!.dueDate) }}
-                        </p>
-                        <p
-                            v-if="billing[kind]!.status === 'proposed'"
-                            class="text-xs text-muted-foreground"
-                            data-testid="proposal-hint"
-                        >
-                            {{
-                                (
-                                    kind === 'panel'
-                                        ? billing.can.panelApprove
-                                        : billing.can.deferApprove
-                                )
-                                    ? 'Check the details, then press Approve.'
-                                    : 'Waiting for approval. Someone with approval rights must press Approve before this counts.'
-                            }}
-                        </p>
-                        <Button
-                            v-if="
-                                billing[kind]!.status === 'proposed' &&
-                                (kind === 'panel'
-                                    ? billing.can.panelApprove
-                                    : billing.can.deferApprove)
-                            "
-                            variant="secondary"
-                            size="sm"
-                            :disabled="busy"
-                            @click="approve(kind, billing[kind]!)"
-                            >Approve</Button
-                        ></template
-                    >
-                </div>
                 <div
                     v-if="billing.panelVisitLimit?.over"
                     role="note"
@@ -1773,23 +1634,32 @@ const reverse = (receipt: Receipt) =>
                 />
                 <details
                     v-if="!manage && billing.can.void"
-                    class="space-y-2 rounded-[16px] bg-card p-4 shadow-[0_1px_2px_rgba(16,24,40,0.05)] dark:ring-1 dark:ring-white/5"
+                    class="group space-y-3 rounded-[20px] bg-white px-5 py-4 shadow-[0_1px_2px_rgba(16,24,40,0.05)] dark:bg-card dark:ring-1 dark:ring-white/5"
                 >
-                    <summary class="cursor-pointer">
-                        Governed correction
+                    <summary
+                        class="flex cursor-pointer list-none items-center gap-2 font-semibold [&::-webkit-details-marker]:hidden"
+                    >
+                        <ChevronRight
+                            class="size-4 text-muted-foreground transition-transform group-open:rotate-90"
+                            aria-hidden="true"
+                        />Governed correction
+                        <span
+                            class="ml-auto text-[12.5px] font-normal text-muted-foreground"
+                            >Void and reissue</span
+                        >
                     </summary>
-                    <p class="text-xs">
+                    <p class="text-[12.5px] text-muted-foreground">
                         Recording errors only. No refunds or post-completion
                         accounting correction.
                     </p>
-                    <label class="block"
+                    <label class="grid gap-1 text-[12.5px] font-medium"
                         ><span>Reason</span
                         ><textarea
                             v-model="form.reason"
-                            class="billing-input"
+                            class="billing-input min-h-20 rounded-[12px]! !border-[1px] border-0 border-[#e5e7eb] bg-white px-3 py-2 text-[14px] dark:bg-background"
                             maxlength="500"
                         /></label
-                    ><label class="flex gap-2"
+                    ><label class="flex items-center gap-2 text-[13px]"
                         ><input
                             v-model="form.recording_error_only"
                             type="checkbox"
@@ -1797,8 +1667,7 @@ const reverse = (receipt: Receipt) =>
                     ><Button
                         v-if="billing.can.void"
                         variant="outline"
-                        size="sm"
-                        class="text-destructive"
+                        class="h-11 w-full rounded-[14px] border-destructive/30 bg-white font-semibold text-destructive hover:bg-destructive/5 dark:bg-card"
                         :disabled="busy || !form.reason"
                         @click="
                             error = '';
@@ -1851,10 +1720,7 @@ const reverse = (receipt: Receipt) =>
                 />
                 <p
                     class="text-xs text-muted-foreground"
-                    :class="
-                        !manage &&
-                        'rounded-[18px] bg-card p-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)] dark:ring-1 dark:ring-white/5'
-                    "
+                    :class="!manage && 'px-1'"
                 >
                     Billing never deducts stock. Panel and approved pay later
                     are not cash receipts.
@@ -1901,7 +1767,7 @@ const reverse = (receipt: Receipt) =>
                                     :class="
                                         form.method === method.code
                                             ? 'border-primary bg-primary/10 font-semibold text-primary'
-                                            : 'border-border bg-card text-foreground hover:bg-muted dark:bg-white/10'
+                                            : 'border-[#e5e7eb] bg-white text-foreground hover:bg-muted dark:border-border dark:bg-white/10'
                                     "
                                     :disabled="busy"
                                     @click="chooseMethod(method)"
@@ -1919,7 +1785,7 @@ const reverse = (receipt: Receipt) =>
                             <button
                                 v-if="billing.can.deferPropose"
                                 type="button"
-                                class="pay-tile flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-[14px] border-[1.5px] border-border bg-card px-1 py-2 text-center text-[12.5px] font-semibold text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:bg-white/10"
+                                class="pay-tile flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-[14px] border-[1.5px] border-[#e5e7eb] bg-white px-1 py-2 text-center text-[12.5px] font-semibold text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:border-border dark:bg-white/10"
                                 :disabled="busy"
                                 data-testid="billing-pay-later-tile"
                                 @click="openEntry('deferment')"
@@ -1936,7 +1802,7 @@ const reverse = (receipt: Receipt) =>
                         <Button
                             v-if="billing.can.pay && form.method && dueNowText"
                             type="button"
-                            class="h-12 w-full rounded-[14px] text-[15px] font-bold"
+                            class="h-12 w-full rounded-[14px] bg-[#0a66e4] text-[15px] font-bold hover:bg-[#0a66e4]/90 dark:bg-primary"
                             :disabled="busy"
                             data-testid="billing-take-payment"
                             @click="startPayment"
@@ -1947,13 +1813,12 @@ const reverse = (receipt: Receipt) =>
                                 )?.name
                             }}</Button
                         >
-                        <div class="flex flex-wrap gap-2">
+                        <div class="grid gap-2">
                             <Button
                                 v-if="billing.can.pay"
                                 type="button"
-                                variant="ghost"
-                                size="sm"
-                                class="rounded-full"
+                                variant="outline"
+                                class="h-11 w-full rounded-[14px] border-[#e5e7eb] bg-white text-[14px] font-semibold dark:border-border dark:bg-card"
                                 :disabled="busy"
                                 data-testid="billing-pay-with-record"
                                 @click="startPayment"
@@ -1963,8 +1828,7 @@ const reverse = (receipt: Receipt) =>
                                 v-if="billing.can.panelPropose"
                                 type="button"
                                 variant="outline"
-                                size="sm"
-                                class="rounded-full"
+                                class="h-11 w-full rounded-[14px] border-[#e5e7eb] bg-white text-[14px] font-semibold dark:border-border dark:bg-card"
                                 :disabled="busy"
                                 @click="openEntry('panel')"
                                 >Propose Panel responsibility</Button
@@ -2018,6 +1882,100 @@ const reverse = (receipt: Receipt) =>
                         >Build invoice</Button
                     >
                 </template>
+                <div
+                    v-for="kind in ['panel', 'deferment'] as const"
+                    :key="kind"
+                    :class="
+                        billing[kind] &&
+                        (billing[kind]!.status === 'proposed'
+                            ? 'space-y-1 rounded-[16px] bg-[#fff8eb] p-[14px] text-[13px] dark:bg-warning/10'
+                            : 'space-y-1 rounded-[16px] bg-white p-[14px] text-[13px] shadow-[0_1px_2px_rgba(16,24,40,0.05)] dark:bg-card')
+                    "
+                >
+                    <template v-if="billing[kind]"
+                        ><div class="flex items-center justify-between gap-3">
+                            <p class="font-bold">
+                                {{ kind === 'panel' ? 'Panel' : 'Pay later' }}
+                                {{ myr(billing[kind]!.amountSen)
+                                }}<template
+                                    v-if="billing[kind]!.status === 'proposed'"
+                                >
+                                    · waiting for approval</template
+                                >
+                            </p>
+                            <StatusBadge
+                                v-if="billing[kind]!.status !== 'proposed'"
+                                :status="billing[kind]!.status"
+                            />
+                        </div>
+                        <p class="text-xs text-muted-foreground">
+                            {{ billing[kind]!.reason }}
+                        </p>
+                        <p
+                            v-if="billing[kind]!.panelName"
+                            class="text-muted-foreground"
+                        >
+                            {{ billing[kind]!.panelName
+                            }}<span v-if="billing[kind]!.memberReference">
+                                · {{ billing[kind]!.memberReference }}</span
+                            >
+                        </p>
+                        <p
+                            v-if="
+                                kind === 'deferment' &&
+                                billing[kind]!.status === 'approved' &&
+                                billing[kind]!.remainingSen === 0
+                            "
+                            class="flex items-center gap-1 text-xs font-medium text-success"
+                            data-testid="pay-later-settled"
+                        >
+                            <Check class="size-3.5" aria-hidden="true" />
+                            <span>Paid in full · nothing left to collect</span>
+                        </p>
+                        <p v-else-if="billing[kind]!.dueDate" class="text-xs">
+                            <template
+                                v-if="
+                                    kind === 'deferment' &&
+                                    billing[kind]!.status === 'approved' &&
+                                    billing[kind]!.remainingSen !== null &&
+                                    billing[kind]!.remainingSen! <
+                                        billing[kind]!.amountSen
+                                "
+                                >{{ myr(billing[kind]!.remainingSen!) }}
+                                still to collect ·
+                            </template>
+                            Due {{ formatDate(billing[kind]!.dueDate) }}
+                        </p>
+                        <p
+                            v-if="billing[kind]!.status === 'proposed'"
+                            class="text-xs text-muted-foreground"
+                            data-testid="proposal-hint"
+                        >
+                            {{
+                                (
+                                    kind === 'panel'
+                                        ? billing.can.panelApprove
+                                        : billing.can.deferApprove
+                                )
+                                    ? 'Check the details, then press Approve.'
+                                    : 'Waiting for approval. Someone with approval rights must press Approve before this counts.'
+                            }}
+                        </p>
+                        <Button
+                            v-if="
+                                billing[kind]!.status === 'proposed' &&
+                                (kind === 'panel'
+                                    ? billing.can.panelApprove
+                                    : billing.can.deferApprove)
+                            "
+                            size="sm"
+                            class="mt-2 rounded-[12px]"
+                            :disabled="busy"
+                            @click="approve(kind, billing[kind]!)"
+                            >Approve</Button
+                        ></template
+                    >
+                </div>
             </section>
         </div>
 
