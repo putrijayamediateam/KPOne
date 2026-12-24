@@ -92,7 +92,7 @@ final class ProposalInbox
             ->whereIn('s.public_id', $pending->map(fn (AiProposal $p): string => (string) ($p->payload['sku_public_id'] ?? ''))->filter()->unique()->values()->all())
             ->pluck('i.generic_name', 's.public_id');
 
-        return $pending->groupBy('ai_agent_run_id')->map(function ($group) use ($actor, $branch, $names): array {
+        return array_values($pending->groupBy('ai_agent_run_id')->map(function ($group) use ($actor, $branch, $names): array {
             $first = $group->first();
             $reasons = $group->map(function (AiProposal $p) use ($actor): ?string {
                 $offer = $this->proposals->prepareOffer($actor, $p);
@@ -109,7 +109,7 @@ final class ProposalInbox
                 // Every suggestion in the run must be decidable and preparable here, or the buttons stay off with the reason.
                 'cannotReason' => $reasons->first(),
             ];
-        })->values()->all();
+        })->all());
     }
 
     /**

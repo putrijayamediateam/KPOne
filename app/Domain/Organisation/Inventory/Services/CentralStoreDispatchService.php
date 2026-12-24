@@ -129,7 +129,6 @@ final class CentralStoreDispatchService
 
                     continue;
                 }
-                $sku ??= InventorySku::query()->findOrFail($line->inventory_sku_id);
                 $batch = $this->firstExpiringBatch($locked, $branch, $source, $sku, $sent);
                 $quantity = StockUnitQuantity::format($sent);
                 $this->movements->recordTransferDispatch($locked, $source, $sku, $batch, $quantity, $request->public_id);

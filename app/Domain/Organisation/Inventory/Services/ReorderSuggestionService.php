@@ -207,7 +207,8 @@ final class ReorderSuggestionService
         $store = InventoryLocation::query()->where('organisation_id', $organisationId)->whereNull('branch_id')->where('is_active', true)
             ->where('type', '<>', InventoryLocation::TYPE_DISPENSARY_RETURNS)->orderBy('name')->orderBy('id')->first();
         $locationIds = DB::table('inventory_locations')->where('organisation_id', $organisationId)->where('is_active', true)
-            ->where('type', '<>', InventoryLocation::TYPE_DISPENSARY_RETURNS)->pluck('id')->map(fn ($id): int => (int) $id)->all();
+            ->where('type', '<>', InventoryLocation::TYPE_DISPENSARY_RETURNS)->pluck('id')->map(fn ($id): int => (int) $id)->values()->all();
+        $locationIds = array_values($locationIds);
         // shortcut: usable stock uses the active branch's safety holds only (holds are per branch); a hold at another branch still counts as stock.
         $totals = DB::table('inventory_stock_balances as balance')
             ->joinSub(app(InventoryBatchEligibility::class)->query($organisationId, $branch), 'e', fn ($j) => $j->on('e.id', '=', 'balance.inventory_batch_id')->on('e.organisation_id', '=', 'balance.organisation_id'))
@@ -225,7 +226,8 @@ final class ReorderSuggestionService
             ->havingRaw('COALESCE(t.eligible, 0) <= SUM(r.reorder_level)')
             ->orderBy('s.sku_code')
             ->selectRaw('s.id as sku_id, s.sku_code, s.public_id as sku_public_id, i.generic_name as item, s.stock_unit, SUM(r.reorder_level)::text as reorder_level, NULL::text as max_level, COALESCE(t.eligible, 0)::text as quantity')
-            ->get()->all();
+            ->get()->values()->all();
+        $low = array_values($low);
         $central = $store === null ? 0 : (int) $store->id;
         foreach ($low as $row) {
             $row->location_id = $central;
@@ -237,7 +239,7 @@ final class ReorderSuggestionService
             $summed = [];
             foreach ($keyed as $key => $value) {
                 $sku = (int) explode(':', (string) $key)[1];
-                $summed[$central.':'.$sku] = ($summed[$central.':'.$sku] ?? 0) + $value;
+                $summed[$central.':'.$sku] = ($summed[$central.':'.$sku] ?? 0) + (int) $value;
             }
 
             return $summed;

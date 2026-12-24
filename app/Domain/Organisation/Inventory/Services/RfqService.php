@@ -702,7 +702,7 @@ final class RfqService
             ->where('cannot_supply', false)->get(['rfq_quote_id', 'pack_price_sen', 'pack_size'])->keyBy('rfq_quote_id') : collect();
         $hasChosen = $rfqs->contains(fn (stdClass $q): bool => $q->status === 'chosen');
 
-        return $rfqs->map(function (stdClass $q) use ($comparison, $single, $prices, $hasChosen): array {
+        return array_values($rfqs->map(function (stdClass $q) use ($comparison, $single, $prices, $hasChosen): array {
             $total = $comparison['totals'][(int) $q->id] ?? null;
             $cell = $single->get((int) $q->current_quote_id);
             $price = match (true) {
@@ -714,7 +714,7 @@ final class RfqService
             return ['publicId' => $q->public_id, 'number' => $q->rfq_number, 'supplier' => $q->supplier, 'status' => $q->status, 'price' => $price,
                 'lowest' => $price !== null && ($comparison['cheapestTotal'] ?? null) === (int) $q->id,
                 'canChoose' => $prices && ! $hasChosen && $q->status === 'quoted' && ($total['supplied'] ?? 0) > 0];
-        })->values()->all();
+        })->all());
     }
 
     private static function packText(int $thousandths): string

@@ -137,7 +137,7 @@ final class CentralStoreService
      * request day, and whether today is the request day in the active branch's own time zone. Null for someone who cannot
      * send a stock request to the store (see canSendToStore), or when the organisation has no store.
      *
-     * @return array{dayName: string, isRequestDay: bool, storeLocationPublicIds: list<string>, reminder: ?array{message: string, href: string}}|null
+     * @return array{dayName: string, isRequestDay: bool, storeLocationPublicIds: list<string>, reminder: ?array{message: string, href: string}, lowStock?: list<array{skuPublicId: string, locationPublicId: string, item: string, skuCode: string, stockUnit: string, onHand: string, reorderLevel: string, suggested: string}>}|null
      */
     public function requestFormContext(User $actor, Branch $branch, bool $withLowStock = false): ?array
     {
@@ -172,7 +172,7 @@ final class CentralStoreService
             return [];
         }
 
-        return app(InventoryStockReviewService::class)->lowStockQuery($actor, $branch)
+        return array_values(app(InventoryStockReviewService::class)->lowStockQuery($actor, $branch)
             ->addSelect(['s.public_id as sku_public_id', 'l.public_id as location_public_id', 'r.max_level'])
             ->orderBy('i.generic_name')->orderBy('s.sku_code')->orderBy('l.id')->limit(100)->get()
             ->map(function (\stdClass $row): array {
@@ -187,7 +187,7 @@ final class CentralStoreService
                     'onHand' => StockUnitQuantity::format($onHand), 'reorderLevel' => StockUnitQuantity::format(StockUnitQuantity::scaled((string) $row->reorder_level, true)),
                     'suggested' => StockUnitQuantity::format($suggested),
                 ];
-            })->values()->all();
+            })->all());
     }
 
     /**
@@ -491,6 +491,7 @@ final class CentralStoreService
      * inactive branch under "Other branches", so nothing is hidden). Links only.
      *
      * @param  list<Branch>  $branches  the active branches, by name
+     * @param  array<array-key, mixed>  $storeHas  usable Central store stock by SKU public id
      * @return array{groups: list<array{branch: string, rows: list<array<string, mixed>>}>, more: int}
      */
     private function openRequests(int $organisationId, array $branches, ?User $viewer = null, array $storeHas = [], bool $canDispatch = false): array
@@ -552,7 +553,7 @@ final class CentralStoreService
                 'lines' => $linesBy[(string) $row->public_id] ?? [],
                 // Page 10: the Central store may approve and send a waiting request, or send an approved one, in one step.
                 'canDispatch' => $canDispatch && ((string) $row->status === StockRequest::STATUS_APPROVED
-                    || ((string) $row->status === StockRequest::STATUS_REQUESTED && $canApproveAll && ! ($row->ai_proposal_id !== null && (int) $row->requested_by_user_id === $viewer?->id))),
+                    || ((string) $row->status === StockRequest::STATUS_REQUESTED && $canApproveAll && ! ($row->ai_proposal_id !== null && (int) $row->requested_by_user_id === $viewer->id))),
             ];
             if (isset($active[$branchId])) {
                 $byBranch[$branchId][] = $item;

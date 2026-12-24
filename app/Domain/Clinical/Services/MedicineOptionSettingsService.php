@@ -40,7 +40,7 @@ final class MedicineOptionSettingsService
             ->orderBy('label')->orderBy('id')->get(['option_type', 'label'])->groupBy('option_type');
 
         return array_map(function (string $type) use ($rows): array {
-            $labels = ($rows[$type] ?? collect())->pluck('label')->all();
+            $labels = array_values(array_map(fn ($label): string => (string) $label, ($rows[$type] ?? collect())->pluck('label')->all()));
 
             return ['type' => $type, 'label' => self::TABS[$type], 'options' => array_slice($labels, 0, 8), 'more' => max(0, count($labels) - 8)];
         }, $types);
