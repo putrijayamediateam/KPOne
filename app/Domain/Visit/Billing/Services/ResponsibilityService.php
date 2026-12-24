@@ -105,6 +105,37 @@ class ResponsibilityService
         }
     }
 
+    /**
+     * Billing page 5 (owner, 24 Dec 2026, card A): the Panel share the CA just proposed while confirming the bill after
+     * dispensing is approved by the system, with no approval limit, so the visit can complete at the counter. Only the
+     * proposer's own current proposal, within what is due; marked approved_automatically and audited. The Panel Officer
+     * checks it on the claim before sending.
+     */
+    public function approveAutomatically(User $actor, Visit $visit, Invoice $invoice, string $publicId): void
+    {
+        DB::transaction(function () use ($actor, $visit, $invoice, $publicId): void {
+            [$actor, $visit, $branch] = $this->context->lock($actor, $visit, $visit->branch_id, 'coverage.propose.branch');
+            $this->guardDay($branch, $visit, $invoice);
+            $panelId = CoverageAllocation::query()->where('public_id', $publicId)->where('invoice_id', $invoice->id)->value('panel_id');
+            $panelActive = DB::table('panels')->where('id', $panelId)->where('organisation_id', $actor->organisation_id)->where('is_active', true)->lockForUpdate()->first() !== null;
+            $invoice = Invoice::query()->whereKey($invoice->id)->where('visit_id', $visit->id)->lockForUpdate()->firstOrFail();
+            $this->ledger->requireMutable($invoice, $invoice->lock_version);
+            $this->ledger->lock($invoice);
+            $proposal = CoverageAllocation::query()->where('public_id', $publicId)->where('invoice_id', $invoice->id)->lockForUpdate()->firstOrFail();
+            $state = $this->ledger->state($invoice);
+            if ($visit->status !== Visit::STATUS_REGISTERED || ! $panelActive || $proposal->status !== 'proposed' || $proposal->requested_by_user_id !== $actor->id
+                || $proposal->expected_invoice_version !== $invoice->lock_version || $proposal->amount_sen > $state['due_now']) {
+                $this->invalid();
+            }
+            $proposal->forceFill(['status' => 'approved', 'approved_by_user_id' => $actor->id, 'approved_at' => now()->utc(), 'approved_automatically' => true, 'lock_version' => $proposal->lock_version + 1])->save();
+            $invoice->forceFill(['lock_version' => $invoice->lock_version + 1])->save();
+            $this->ledger->state($invoice);
+            $this->audit->record('billing.responsibility_auto_approved', $invoice, ['record_version' => $invoice->lock_version], $actor, $branch);
+        }, 3);
+
+        app(PanelClaimAutoCreator::class)->afterApproval($actor, $publicId);
+    }
+
     /** @return class-string<CoverageAllocation>|class-string<PatientReceivable> */
     private function model(string $kind): string
     {

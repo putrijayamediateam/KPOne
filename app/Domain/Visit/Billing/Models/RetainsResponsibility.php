@@ -17,7 +17,7 @@ trait RetainsResponsibility
             }
             $allowed = ['status', 'current_invoice_guard', 'lock_version', 'updated_at'];
             if ($from === 'proposed' && $to === 'approved') {
-                $allowed = [...$allowed, 'approved_by_user_id', 'approved_at'];
+                $allowed = [...$allowed, 'approved_by_user_id', 'approved_at', 'approved_automatically'];
             }
             if ($record instanceof PatientReceivable && $from === 'approved' && $to === 'approved') {
                 $allowed = [...$allowed, 'remaining_sen', 'last_payment_id', 'settled_at'];

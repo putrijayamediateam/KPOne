@@ -15,8 +15,9 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 /**
  * Clinic operation (owner, 20 Dec 2026, from the prototype): when the CA confirms the bill of a Panel visit that went
  * through Dispensary, the Panel's share (the consultation, services and the medicines the Panel pays, capped at its limit
- * a visit) is proposed for them through ResponsibilityService, with the usual checks. It is only a proposal: approval
- * stays on the Billing page, by someone within their approval limit. Nothing happens when a Panel share already exists,
+ * a visit) is proposed for them through ResponsibilityService, with the usual checks. Billing page 5 (owner, 24 Dec 2026,
+ * card A): the system then approves it at once (marked approved automatically); the Panel Officer checks it on the claim.
+ * Nothing happens when a Panel share already exists,
  * the person may not propose, or the proposal is refused; the Billing page then offers Propose as before.
  */
 final class DispensingPanelShare
@@ -46,8 +47,10 @@ final class DispensingPanelShare
             .($preview['overLimitSen'] > 0 ? '; above the Panel limit a visit' : '').'.';
 
         try {
-            $this->responsibility->propose($actor, $visit, $invoice, 'panel', ['expected_branch_id' => $visit->branch_id, 'lock_version' => $invoice->lock_version,
+            $proposal = $this->responsibility->propose($actor, $visit, $invoice, 'panel', ['expected_branch_id' => $visit->branch_id, 'lock_version' => $invoice->lock_version,
                 'amount_sen' => (string) $amount, 'reason' => $reason, 'panel_id' => $visit->panel_id, 'member_reference' => $visit->coverage_member_reference]);
+            // Billing page 5 (owner, 24 Dec 2026, card A): approved at once, so the visit can complete at the counter.
+            $this->responsibility->approveAutomatically($actor, $visit, $invoice, $proposal->public_id);
         } catch (ValidationException|HttpExceptionInterface) {
             // Left to the Billing page's Propose, which shows the reason.
         }
