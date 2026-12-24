@@ -48,7 +48,7 @@ class ClinicianCredentialsTest extends VisitTestCase
                 $this->assertDoesNotMatchRegularExpression('/from\s+"?(patients|patient_identifiers|visits|clinical_encounters)"?\b/i', $query['query']);
             }
             if ($settings) {
-                $response->assertInertia(fn (Assert $p) => $p->component('MedicalCertificateTemplates/Index')->has('revisions', 2)->missing('patients')->missing('visits'));
+                $response->assertInertia(fn (Assert $p) => $p->component('MedicalCertificateTemplates/Index')->has('revisions', 2)->has('letters', 2)->where('letters.0.name', 'Referral letter')->missing('patients')->missing('visits'));
                 $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
             }
             $groups = app(ClinicManagementNavigation::class)->groups($actor);

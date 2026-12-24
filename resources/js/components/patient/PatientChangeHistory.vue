@@ -1,9 +1,5 @@
 <script setup lang="ts">
-import { FileClock } from '@lucide/vue';
 import { nextTick, ref, watch } from 'vue';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state';
 
 export type PatientChangeHistoryRow = {
     id: number;
@@ -34,7 +30,7 @@ const nextCursor = ref<string | null>(props.history.nextCursor);
 const loading = ref(false);
 const failed = ref(false);
 const rowRefs = ref<Record<number, HTMLElement | null>>({});
-const olderButton = ref<{ $el?: HTMLElement } | null>(null);
+const olderButton = ref<HTMLButtonElement | null>(null);
 // One live region that is always on the page, so screen readers announce each status change.
 const announcement = ref('');
 const REQUEST_TIMEOUT_MS = 15000;
@@ -109,7 +105,7 @@ const loadOlder = async () => {
         announcement.value = 'Could not load older changes. Try again.';
         await nextTick();
         // Keep keyboard users on the button they pressed, now reading "Try again".
-        olderButton.value?.$el?.focus();
+        olderButton.value?.focus();
     } finally {
         window.clearTimeout(timeout);
         loading.value = false;
@@ -118,122 +114,111 @@ const loadOlder = async () => {
 </script>
 
 <template>
+    <!-- Rebuild page 7 (owner, 22 Dec 2026): the prototype's "Change history" card, a When | What changed | By table. -->
     <section
-        class="rounded-lg border bg-card"
         aria-labelledby="patient-history-heading"
         data-test="patient-change-history"
     >
-        <div class="border-b px-5 py-4">
-            <h2
-                id="patient-history-heading"
-                class="flex items-center gap-2 font-semibold"
-            >
-                <FileClock class="size-4" aria-hidden="true" /> Change history
-            </h2>
-            <p class="mt-1 text-xs text-muted-foreground">
-                Shows which details changed, not the old or new values.
-            </p>
+        <h2 id="patient-history-heading" class="text-[15px] font-bold">
+            Change history
+        </h2>
+        <p class="text-[12px] text-[#6e6e73] dark:text-zinc-400">
+            Newest first · which details changed, not the old or new values
+        </p>
+
+        <div
+            v-if="!rows.length"
+            class="p-5 text-center text-[#6e6e73] dark:text-zinc-400"
+        >
+            No changes recorded yet.
         </div>
 
-        <div v-if="!rows.length" class="p-5">
-            <EmptyState
-                title="No changes recorded yet."
-                description="Changes made after this record was created will appear here."
-            />
-        </div>
-
-        <ol v-else class="divide-y text-sm" aria-label="Patient change history">
-            <li
-                v-for="row in rows"
-                :key="row.id"
-                :ref="(el) => (rowRefs[row.id] = el as HTMLElement | null)"
-                tabindex="-1"
-                class="grid min-w-0 gap-1 px-5 py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring md:grid-cols-[minmax(0,1fr)_auto] md:gap-4"
-            >
-                <span class="sr-only">{{ spoken(row) }}</span>
-                <div class="min-w-0 space-y-1" aria-hidden="true">
-                    <p class="font-medium break-words">
-                        {{ row.label }}
-                        <span
-                            v-if="
-                                !row.isThisRecord &&
-                                row.recordNumber &&
-                                !row.keptPatientNumber
-                            "
-                            class="font-normal text-muted-foreground tabular-nums"
-                        >
-                            From {{ row.recordNumber }}</span
-                        >
-                    </p>
-                    <div v-if="row.fields.length" class="flex flex-wrap gap-1">
-                        <Badge
-                            v-for="field in row.fields"
-                            :key="field"
-                            variant="outline"
-                            class="text-xs break-words whitespace-normal"
-                            >{{ field }}</Badge
-                        >
-                    </div>
-                    <p
-                        v-if="row.keptPatientNumber && row.mergedPatientNumber"
-                        class="text-xs break-all text-foreground tabular-nums"
-                    >
-                        Kept {{ row.keptPatientNumber }} · merged
-                        {{ row.mergedPatientNumber }}
-                    </p>
-                </div>
-                <p
-                    class="text-xs text-muted-foreground md:text-right"
+        <div v-else class="mt-2 overflow-x-auto">
+            <div class="min-w-95">
+                <div
+                    class="grid grid-cols-[0.9fr_1.8fr_1fr] gap-2 px-2.5 py-2 text-[12px] font-semibold text-[#6e6e73] dark:text-zinc-400"
                     aria-hidden="true"
                 >
-                    <span class="break-words">{{ row.actorName }}</span>
-                    <span class="md:hidden"> · </span
-                    ><br class="hidden md:inline" />
-                    <time :datetime="row.occurredAt">{{
-                        row.occurredAtLocal
-                    }}</time>
-                </p>
-            </li>
-        </ol>
+                    <span>When</span><span>What changed</span><span>By</span>
+                </div>
+                <ol class="text-[14px]" aria-label="Patient change history">
+                    <li
+                        v-for="row in rows"
+                        :key="row.id"
+                        :ref="
+                            (el) => (rowRefs[row.id] = el as HTMLElement | null)
+                        "
+                        tabindex="-1"
+                        class="grid grid-cols-[0.9fr_1.8fr_1fr] items-center gap-2 border-t border-black/[0.07] p-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-white/10"
+                    >
+                        <span class="sr-only">{{ spoken(row) }}</span>
+                        <time
+                            :datetime="row.occurredAt"
+                            class="font-bold"
+                            aria-hidden="true"
+                            >{{ row.occurredAtLocal }}</time
+                        >
+                        <span class="min-w-0 break-words" aria-hidden="true"
+                            >{{ row.label
+                            }}<template v-if="row.fields.length">
+                                · {{ row.fields.join(', ') }}</template
+                            ><template
+                                v-if="
+                                    !row.isThisRecord &&
+                                    row.recordNumber &&
+                                    !row.keptPatientNumber
+                                "
+                            >
+                                · from {{ row.recordNumber }}</template
+                            ><template
+                                v-if="
+                                    row.keptPatientNumber &&
+                                    row.mergedPatientNumber
+                                "
+                            >
+                                · kept {{ row.keptPatientNumber }}, merged
+                                {{ row.mergedPatientNumber }}</template
+                            ></span
+                        >
+                        <span class="min-w-0 break-words" aria-hidden="true">{{
+                            row.actorName
+                        }}</span>
+                    </li>
+                </ol>
+            </div>
+        </div>
 
         <div
             v-if="rows.length"
-            class="flex flex-wrap items-center justify-between gap-2 border-t px-5 py-3"
+            class="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-[10px] bg-[#f5f5f7] px-2.5 py-2 text-[12px] text-[#3a3a3c] dark:bg-white/5 dark:text-zinc-300"
         >
             <p class="sr-only" aria-live="polite" role="status">
                 {{ announcement }}
             </p>
-            <!-- The live region above makes the only announcement; these show the same state on screen. -->
-            <div v-if="loading" aria-hidden="true">
-                <LoadingState label="Loading older changes…" />
-            </div>
-            <div v-else-if="failed" aria-hidden="true" class="min-w-0">
-                <ErrorState
-                    title="Could not load older changes"
-                    message="Check the connection, then press Try again."
-                />
-            </div>
-            <p
-                v-else-if="!nextCursor"
-                aria-hidden="true"
-                class="text-xs text-muted-foreground"
+            <span v-if="loading" aria-hidden="true"
+                >Loading older changes…</span
             >
-                All changes shown.
-            </p>
-            <span v-else />
-            <Button
+            <span v-else-if="failed" aria-hidden="true"
+                >Could not load older changes. Check the connection, then press
+                Try again.</span
+            >
+            <span v-else-if="!nextCursor" aria-hidden="true"
+                >Old values are kept. All changes shown.</span
+            >
+            <span v-else aria-hidden="true"
+                >Old values are kept. Older changes load on request.</span
+            >
+            <button
                 v-if="nextCursor"
-                type="button"
-                variant="outline"
-                size="sm"
-                class="min-h-11 aria-disabled:opacity-50 md:min-h-0"
                 ref="olderButton"
+                type="button"
+                class="rounded-full border border-black/15 bg-white px-3 py-1.5 text-[13px] font-bold text-[#1d1d1f] aria-disabled:opacity-50 dark:border-white/15 dark:bg-card dark:text-foreground"
                 :aria-disabled="loading"
                 data-test="patient-history-older"
                 @click="loadOlder"
             >
                 {{ failed ? 'Try again' : 'Show older changes' }}
-            </Button>
+            </button>
         </div>
     </section>
 </template>

@@ -56,6 +56,7 @@ test('DSP-26: the case page removes the actions card and CA instructions for a v
         show,
         /<div v-if="!dispensary\.viewOnly" class="flex min-w-0 flex-wrap items-center gap-2 rounded-xl bg-muted\/60 p-3 text-sm" data-testid="dispensary-actions"/,
     );
+    // Clinic operation rebuild (owner, 22 Dec 2026, page 10): the counts are the "Save every line" chip, only for whoever can update.
     assert.match(
         show,
         /<p v-if="!dispensary\.viewOnly" class="text-xs"> Correct the case, then send it to the doctor again\./,
@@ -63,7 +64,7 @@ test('DSP-26: the case page removes the actions card and CA instructions for a v
     assert.match(
         show,
         // Page review 27 (C): the saved and scanned counts moved to "Ready to complete?", shown only to whoever can update.
-        /<template v-if="dispensary\.can\.update && progressSegments\.length"/,
+        /\.\.\.\(props\.dispensary\.can\.update && progressSegments\.value\.length/,
     );
 });
 
@@ -74,7 +75,8 @@ test('DSP-26: the CA\u2019s header is unchanged and the viewer gets its own', ()
     );
     assert.match(
         show,
-        /<PageHeader v-else class="mb-4 border-b pb-3" title="Dispensing" description="Check each line, save it, then complete\."/,
+        // Clinic operation rebuild (owner, 22 Dec 2026, page 10): the CA's head is the prototype's pop-up head.
+        /<header v-else class="relative mb-4 pr-12" data-testid="dispensary-header"/,
     );
 });
 

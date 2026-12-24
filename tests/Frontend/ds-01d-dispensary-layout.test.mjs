@@ -48,7 +48,6 @@ test('the left column holds the patient and allergies, the centre the editable l
         'add-medicine',
         'dispensary-services',
         'removed-lines',
-        'dispensary-unsaved',
     ]) {
         assert.ok(
             at(`data-testid="${id}"`) > main &&

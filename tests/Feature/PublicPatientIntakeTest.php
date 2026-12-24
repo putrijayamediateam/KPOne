@@ -1322,6 +1322,47 @@ SQL);
         $this->assertSame(0, Visit::query()->count());
     }
 
+    public function test_auto_doctor_and_the_purpose_reason_are_used_when_the_ca_leaves_them(): void
+    {
+        // Rebuild page 5 (owner, 22 Dec 2026): "Auto (recommended)" and no reason picker, as in the prototype.
+        [$token, $session] = $this->publicSession();
+        $this->postJson(route('public-intake.submit'), $this->payload($session))->assertCreated();
+        $intake = PublicPatientIntake::query()->sole();
+        $doctor = $this->actor('resident_doctor');
+        $this->selectBranch($this->actor('ca'));
+
+        $this->post(route('registration-review.accept', $intake->public_id), [
+            'lock_version' => $intake->lock_version, 'idempotency_key' => (string) Str::uuid(), 'resolution' => 'create',
+            'duplicate_override' => true, 'priority' => 'normal', 'coverage_type' => 'self_pay', 'coverage_verified' => true,
+            'assigned_doctor_user_id' => '', 'visit_reason_public_ids' => [],
+        ])->assertSessionHasNoErrors();
+
+        $visit = Visit::query()->sole();
+        $this->assertSame($doctor->id, $visit->assigned_doctor_user_id);
+        $this->assertSame('See a doctor / illness', app(VisitReasonService::class)->presentation($visit)['primary']);
+    }
+
+    public function test_the_typed_fix_note_reaches_the_patient_and_never_the_audit(): void
+    {
+        [$token, $session] = $this->publicSession();
+        $this->postJson(route('public-intake.submit'), $this->payload($session))->assertCreated();
+        $intake = PublicPatientIntake::query()->sole();
+        $this->selectBranch($this->actor('ca'));
+
+        $this->post(route('registration-review.correction-required', $intake->public_id), [
+            'lock_version' => 1, 'note' => 'Synthetic: type your full IC number',
+        ])->assertRedirect();
+        $this->assertSame('Synthetic: type your full IC number', $intake->refresh()->review_note);
+        $this->get(route('public-intake.status'))
+            ->assertInertia(fn (Assert $page) => $page->where('status.state', 'correction_required')->where('status.note', 'Synthetic: type your full IC number'));
+
+        $this->post(route('registration-review.reject', $intake->public_id), [
+            'lock_version' => $intake->lock_version, 'category' => 'other_controlled', 'note' => 'Synthetic: came to the counter instead',
+        ])->assertRedirect();
+        $this->assertSame('Synthetic: came to the counter instead', $intake->refresh()->review_note);
+        $this->assertStringNotContainsString('Synthetic:', AuditLog::query()->get()->pluck('metadata')->map(fn ($m) => json_encode($m))->implode("\n"));
+    }
+
     public function test_a_consultation_intake_still_requires_purpose_and_complaint(): void
     {
         [$token, $session] = $this->publicSession();

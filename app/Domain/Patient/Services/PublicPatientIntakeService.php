@@ -256,6 +256,8 @@ class PublicPatientIntakeService
                 PublicPatientIntake::STATUS_REJECTED => 'Pendaftaran ini tidak dapat diteruskan. Sila hadir ke kaunter klinik.',
                 default => 'Pautan status ini telah tamat. Sila hadir ke kaunter klinik.',
             },
+            // Rebuild page 5 (owner, 22 Dec 2026): what the counter asked the patient to fix, as the CA typed it.
+            'note' => $state === PublicPatientIntake::STATUS_CORRECTION_REQUIRED ? $intake->review_note : null,
             'branch' => $session->branch->name,
             'visitKind' => $otc !== null ? 'otc' : 'consultation',
             'called' => $calledToDispensary || ($intake->queueEntry?->status === QueueEntry::STATUS_SERVING && $accepted),

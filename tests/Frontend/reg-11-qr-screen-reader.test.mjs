@@ -31,10 +31,12 @@ test('each branch map link names its branch and says it opens a new tab', () => 
 });
 
 test('every Verify link on the QR intake list names the intake it opens', () => {
-    const links = table.match(/>Verify<\/Link/g);
+    // Rebuild page 5 (owner, 22 Dec 2026): one prototype list, so one row link, reading "Review" like the
+    // prototype; its accessible name still names the intake.
+    const links = table.match(/>Review<\/Link/g);
 
-    assert.equal(links?.length, 4);
-    assert.equal(table.match(/:aria-label="verifyLabel\(item\)"/g)?.length, 4);
+    assert.equal(links?.length, 1);
+    assert.equal(table.match(/:aria-label="verifyLabel\(item\)"/g)?.length, 1);
     assert.match(
         table,
         /return `Verify \$\{item\.summary\?\.name \?\? 'intake'\}`/,

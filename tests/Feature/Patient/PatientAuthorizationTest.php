@@ -43,7 +43,8 @@ class PatientAuthorizationTest extends PatientTestCase
         return [
             'director' => ['director', [...$write, 'patients.identifiers.manage.organisation']],
             'resident doctor' => ['resident_doctor', $read],
-            'ca' => ['ca', $write],
+            // Rebuild page 7 (owner, 22 Dec 2026): the CA manages identifiers too.
+            'ca' => ['ca', [...$write, 'patients.identifiers.manage.organisation']],
             'ca supervisor' => ['ca_supervisor', [...$write, 'patients.identifiers.manage.organisation']],
             'technical admin' => ['technical_admin', []],
         ];

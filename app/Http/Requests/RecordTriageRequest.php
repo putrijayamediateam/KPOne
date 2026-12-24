@@ -38,6 +38,7 @@ class RecordTriageRequest extends FormRequest
             'yellow_sign_codes.*' => ['string'],
             'chosen_zone' => ['nullable', 'string'],
             'override_reason_code' => ['nullable', 'string'],
+            'tell_doctor' => ['sometimes', 'boolean'],
             'idempotency_key' => ['required', 'string'],
         ];
     }

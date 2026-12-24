@@ -14,9 +14,10 @@ const controller = read('app/Http/Controllers/RegistrationController.php');
 
 test('the toggle and the panel exist only when the server sent the counts', () => {
     assert.match(index, /branchesToday: BranchesToday \| null;/);
+    // Rebuild page 1 (owner, 21 Dec 2026): "All branches" is an option in the prototype's branch box.
     assert.match(
         index,
-        /v-if="branchesToday"\s+role="group"\s+aria-label="Branch view"/,
+        /\.\.\.\(branchesToday\s*\?\s*\[\{ value: 'all', label: 'All branches' \}\]/,
     );
     assert.match(
         index,

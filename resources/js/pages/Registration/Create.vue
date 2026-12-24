@@ -1,14 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import {
-    Check,
-    ChevronDown,
-    History,
-    LoaderCircle,
-    Search,
-    UserPlus,
-    X,
-} from '@lucide/vue';
+import { Check, LoaderCircle, Search } from '@lucide/vue';
 import {
     computed,
     defineAsyncComponent,
@@ -22,7 +14,6 @@ import InputError from '@/components/InputError.vue';
 import FamilyPanel from '@/components/patient/FamilyPanel.vue';
 import MergedFromNote from '@/components/patient/MergedFromNote.vue';
 import WhatsAppLink from '@/components/patient/WhatsAppLink.vue';
-import { Button } from '@/components/ui/button';
 import { OperationalSelect } from '@/components/ui/select';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import VisitReasonPicker from '@/components/visit/VisitReasonPicker.vue';
@@ -199,9 +190,9 @@ const doctorCards = computed(() =>
     ),
 );
 const chipToneClass = {
-    ok: 'bg-success-wash text-success',
-    warn: 'bg-warning-wash text-warning-strong',
-    mute: 'bg-muted text-muted-foreground',
+    ok: 'bg-[#e3f4e8] text-[#1d6b34] dark:bg-green-950 dark:text-green-300',
+    warn: 'bg-[#fff4dc] text-[#7a4f00] dark:bg-amber-950 dark:text-amber-300',
+    mute: 'bg-[#ececf0] text-[#6e6e73] dark:bg-muted dark:text-muted-foreground',
 } as const;
 const panelOptions = computed(() => [
     { value: '', label: 'Select Panel' },
@@ -550,13 +541,11 @@ type PreviousVisit = {
 const previousVisits = ref<{ count: number; visits: PreviousVisit[] } | null>(
     null,
 );
-const historyOpen = ref(false);
 let historyController: AbortController | null = null;
 const loadPreviousVisits = async (patientNumber: string) => {
     historyController?.abort();
     historyController = null;
     previousVisits.value = null;
-    historyOpen.value = false;
 
     if (patientNumber === '') {
         return;
@@ -627,9 +616,15 @@ const visitLine = (visit: PreviousVisit): string =>
     ].join(' · ');
 const visitStatus = (visit: PreviousVisit) =>
     visit.status === 'completed'
-        ? { label: 'Completed', tone: 'bg-success/12 text-success' }
+        ? {
+              label: 'Completed',
+              tone: 'bg-[#e3f4e8] text-[#1d6b34] dark:bg-green-950 dark:text-green-300',
+          }
         : visit.status === 'cancelled'
-          ? { label: 'Cancelled', tone: 'bg-muted text-muted-foreground' }
+          ? {
+                label: 'Cancelled',
+                tone: 'bg-[#ececf0] text-[#6e6e73] dark:bg-muted dark:text-muted-foreground',
+            }
           : { label: 'Open', tone: 'bg-primary/10 text-primary' };
 // Demo row line: KP number · masked IC or phone · age and sex.
 const patientLine = (patient: PatientRegistrationSummary): string => {
@@ -647,27 +642,40 @@ const patientLine = (patient: PatientRegistrationSummary): string => {
         ? patient.sex[0].toUpperCase() + patient.sex.slice(1)
         : '';
 
+    // The prototype's "IC ••••4412": the kind of identifier, then its masked value.
+    const kind = { nric: 'IC', passport: 'Passport' }[
+        patient.identifier?.type ?? ''
+    ];
+    const idLabel = patient.identifier?.maskedValue
+        ? `${kind ?? 'ID'} ${patient.identifier.maskedValue}`
+        : (patient.maskedPhone ?? 'No identifier');
+
     return [
         patient.patientNumber,
-        patient.identifier?.maskedValue ??
-            patient.maskedPhone ??
-            'No identifier',
-        [age === null ? 'DOB unknown' : `${age} y`, sex]
+        idLabel,
+        [age === null ? 'DOB unknown' : String(age), sex[0] ?? '']
             .filter(Boolean)
-            .join(' · '),
+            .join(' '),
     ].join(' · ');
 };
-// Clean Look demo controls: choice pills (they slide, SlidingPill) and tick rows (KPJaya's own words).
+// Rebuild page 2 (owner, 21 Dec 2026): the prototype's pill tracks, small bold labels and boxed fields.
+const labClass =
+    'mb-1 block text-[12px] font-semibold text-[#3a3a3c] dark:text-foreground/80';
+const trackClass =
+    'relative inline-flex max-w-full flex-wrap gap-0.5 rounded-full bg-black/[0.06] p-[3px] dark:bg-white/10';
 const choiceClass = (on: boolean) =>
-    `inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8${on ? ' text-foreground' : ''}`;
+    `relative inline-flex min-h-11 items-center rounded-full px-3.5 py-1.5 text-[13px] font-semibold whitespace-nowrap focus-visible:ring-2 focus-visible:ring-[#007aff] focus-visible:outline-none lg:min-h-8 ${on ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`;
+// 44 px tall below 1024 px, as every touch target on the visit pages.
+const checkRowClass =
+    'flex min-h-11 items-center gap-2 self-start text-left text-[13px] lg:min-h-8';
+const fieldClass =
+    'h-10 w-full rounded-[10px] border-[1px] border-solid border-[#c7c7cc] bg-card px-3 dark:border-white/20';
+const fieldSelectClass =
+    'border-0 !h-10 !rounded-[10px] !border-[1px] border-solid !border-[#c7c7cc] bg-card dark:!border-white/20';
 const priorityOptions = [
     { value: 'normal', label: 'Normal' },
     { value: 'urgent', label: 'Urgent' },
 ] as const;
-const checkRowClass =
-    'flex min-h-11 w-full items-center gap-3 rounded-[10px] bg-muted/60 px-2.5 py-1.5 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
-const tickClass = (on: boolean) =>
-    `flex size-[22px] shrink-0 items-center justify-center rounded-[7px] ${on ? 'bg-primary text-primary-foreground' : 'bg-card text-transparent ring-[1.5px] ring-border ring-inset'}`;
 watch(
     () => form.visit_type,
     (type) => {
@@ -678,7 +686,6 @@ watch(
 );
 const visitReady = computed(() => selectedPatient.value !== null);
 const dialogDateLabel = new Date().toLocaleDateString('en-GB', {
-    weekday: 'long',
     day: 'numeric',
     month: 'short',
 });
@@ -747,9 +754,15 @@ const checkSummary = computed(() => {
 // Layout B: one line in the footer instead of the old "Check and register" list; the patient is on the left.
 const footerSummary = computed(() =>
     checkSummary.value
-        .filter((item) => !['Patient', 'Urgency'].includes(item.label))
-        .map((item) => item.value)
-        .filter((value) => value !== '—')
+        .filter((item) => item.label !== 'Urgency')
+        .map((item) =>
+            item.label === 'Visit Reason'
+                ? (selectedVisitReasons.value[0]?.name ??
+                  (form.visit_type === 'otc'
+                      ? 'Buy medicine'
+                      : 'No reason yet'))
+                : item.value,
+        )
         .join(' · '),
 );
 </script>
@@ -774,7 +787,11 @@ const footerSummary = computed(() =>
         >
             <PatientProfile v-bind="profile" backdrop />
         </div>
-        <div aria-hidden="true" class="fixed inset-0 z-20 bg-black/30"></div>
+        <!-- Rebuild page 2 (owner, 21 Dec 2026): the prototype's one pop-up area, a dimmed and blurred screen and a centred white dialog. -->
+        <div
+            aria-hidden="true"
+            class="fixed inset-0 z-40 bg-black/[0.28] backdrop-blur-[4px]"
+        ></div>
         <main
             ref="dialog"
             role="dialog"
@@ -782,16 +799,18 @@ const footerSummary = computed(() =>
             aria-labelledby="register-visit-title"
             :class="
                 visitReady
-                    ? 'w-[min(1080px,calc(100%-32px))]'
-                    : 'w-[min(760px,calc(100%-32px))]'
+                    ? 'w-[min(1080px,calc(100vw-24px))]'
+                    : 'w-[min(760px,calc(100vw-24px))]'
             "
-            class="relative z-30 mx-auto my-10 flex max-h-[calc(100vh-80px)] flex-col gap-4 overflow-hidden rounded-[20px] border border-white/65 bg-card/95 px-6 pt-[22px] pb-6 shadow-[0_24px_64px_rgba(0,0,0,0.18),0_2px_8px_rgba(0,0,0,0.06)] backdrop-blur-xl max-sm:rounded-b-none max-sm:px-4"
+            class="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100vh-40px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[22px] bg-card text-[14px] leading-[1.45] shadow-[0_18px_50px_rgba(0,0,0,0.18),0_1px_2px_rgba(0,0,0,0.06)]"
         >
-            <header class="flex shrink-0 items-start gap-3">
-                <div class="flex min-w-0 flex-col gap-1">
+            <header
+                class="flex shrink-0 items-start justify-between gap-2.5 px-5 pt-[18px] pb-2.5"
+            >
+                <div class="min-w-0">
                     <h1
                         id="register-visit-title"
-                        class="text-[19px] font-semibold tracking-[-0.01em] text-foreground"
+                        class="text-[19px] font-bold text-foreground"
                     >
                         Register visit
                     </h1>
@@ -803,250 +822,230 @@ const footerSummary = computed(() =>
                 <Link
                     :href="closeHref"
                     aria-label="Close"
-                    class="ml-auto flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-foreground hover:bg-muted/70 max-lg:size-11"
-                    ><X class="size-4"
-                /></Link>
+                    class="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-black/[0.06] text-[18px] text-foreground hover:bg-black/10 dark:bg-white/10"
+                    >×</Link
+                >
             </header>
 
             <div
-                :class="{
-                    'lg:grid lg:grid-cols-[260px_minmax(0,1fr)] lg:items-start':
-                        visitReady,
-                }"
-                class="-m-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-1"
+                class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 pt-1.5 pb-4"
             >
                 <section
                     v-if="!selectedPatient"
-                    class="shrink-0 overflow-hidden rounded-[14px] bg-card shadow-card"
+                    class="flex shrink-0 flex-col gap-2.5 rounded-[14px] bg-card px-[18px] py-4 shadow-[0_1px_3px_rgba(0,0,0,0.08)]"
                 >
-                    <div
-                        class="flex flex-wrap items-center gap-2.5 px-5 pt-[18px] pb-3"
-                    >
+                    <div class="flex flex-wrap items-center gap-2.5">
                         <h2 class="text-[15px] font-semibold">1. Patient</h2>
                         <!-- Owner, 4 Dec 2026: the demo's Find / New switch; New patient opens the full Create patient form and comes back here. -->
                         <div
                             role="group"
                             aria-label="Patient"
-                            class="ml-auto inline-flex gap-0.5 rounded-full bg-muted p-[3px]"
+                            class="relative ml-auto inline-flex gap-0.5 rounded-full bg-black/[0.06] p-[3px] dark:bg-white/10"
                         >
                             <SlidingPill />
                             <span
                                 aria-current="true"
-                                class="inline-flex min-h-8 items-center rounded-full bg-card px-3.5 text-[12.5px] font-semibold text-foreground shadow-sm"
+                                class="inline-flex items-center rounded-full bg-card px-3.5 py-1.5 text-[12.5px] font-semibold text-foreground shadow-[0_1px_3px_rgba(0,0,0,0.12)]"
                                 >Find patient</span
                             >
                             <Link
                                 :href="createPatientHref"
-                                class="inline-flex min-h-8 items-center rounded-full px-3.5 text-[12.5px] font-medium text-muted-foreground hover:text-foreground max-lg:min-h-11"
+                                class="inline-flex items-center rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold text-muted-foreground hover:text-foreground"
                                 >New patient</Link
                             >
                         </div>
                     </div>
-                    <div class="flex flex-col gap-2.5 px-5 pb-[18px]">
-                        <form class="relative" @submit.prevent="searchPatients">
-                            <label class="grid gap-1.5" for="patient-search"
-                                ><span class="sr-only">Find the patient</span
-                                ><span class="relative block"
-                                    ><Search
-                                        class="pointer-events-none absolute top-1/2 left-4 size-[18px] -translate-y-1/2 text-muted-foreground" /><input
-                                        id="patient-search"
-                                        aria-describedby="patient-search-help"
-                                        v-model="patientQuery"
-                                        autofocus
-                                        autocomplete="off"
-                                        aria-controls="patient-results"
-                                        aria-label="Search Patient"
-                                        class="h-12 w-full rounded-[14px] border border-transparent bg-background pr-11 pl-11 text-[15px] transition-colors placeholder:text-muted-foreground hover:border-border focus-visible:border-ring focus-visible:bg-card focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:outline-none"
-                                        placeholder="Name, IC, phone or KP number"
-                                        @keydown="
-                                            handlePatientSearchKeydown
-                                        " /><LoaderCircle
-                                        v-if="searching"
-                                        class="absolute top-1/2 right-4 size-[18px] -translate-y-1/2 animate-spin text-muted-foreground" /></span
-                            ></label>
-                        </form>
-                        <p
-                            id="patient-search-help"
-                            class="px-1 text-[12px] text-muted-foreground"
-                        >
-                            Search for the patient first. If there is no match,
-                            create the patient, then come back here to register
-                            the visit.
-                        </p>
-                        <div
-                            v-if="patientResults.length"
-                            class="mt-1 flex items-center gap-2 px-1"
-                        >
-                            <p
-                                id="patient-results-heading"
-                                class="text-[12px] font-semibold tracking-[0.04em] text-muted-foreground uppercase"
-                            >
-                                {{
-                                    showingRecent
-                                        ? 'Recent patients'
-                                        : 'Search results'
-                                }}
-                                · {{ patientResults.length }} shown
-                            </p>
-                        </div>
-                        <InputError
-                            :message="
-                                patientSearchError || errorFor('patient_number')
-                            "
-                        />
-                        <div
-                            id="patient-results"
-                            v-if="patientResults.length"
-                            role="listbox"
-                            aria-labelledby="patient-results-heading"
-                            class="flex flex-col gap-0.5"
-                        >
-                            <div
-                                v-for="(patient, index) in visibleResults"
-                                :key="patient.patientNumber"
-                                class="flex items-center"
-                            >
-                                <button
-                                    type="button"
-                                    role="option"
-                                    :aria-selected="activeResultIndex === index"
-                                    :class="
-                                        activeResultIndex === index
-                                            ? 'bg-primary/8 dark:bg-primary/16'
-                                            : 'hover:bg-muted/35'
-                                    "
-                                    class="group flex min-h-14 w-full items-center gap-3 rounded-[12px] px-2.5 py-2 text-left transition-colors"
-                                    @mouseenter="activeResultIndex = index"
-                                    @click="selectPatient(patient)"
-                                >
-                                    <span
-                                        aria-hidden="true"
-                                        class="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[12.5px] font-semibold text-primary"
-                                        >{{ initials(patient.fullName) }}</span
-                                    >
-                                    <span class="min-w-0 flex-1">
-                                        <span
-                                            class="block truncate font-medium"
-                                            >{{ patient.fullName }}</span
-                                        >
-                                        <span
-                                            class="text-[12.5px] text-muted-foreground"
-                                            >{{ patientLine(patient) }}</span
-                                        >
-                                        <MergedFromNote
-                                            :numbers="patient.mergedFrom ?? []"
-                                        />
-                                    </span>
-                                    <span
-                                        v-if="patient.lastVisitAt"
-                                        class="hidden shrink-0 text-[12.5px] text-muted-foreground sm:inline"
-                                        >{{ lastVisitLabel(patient) }}</span
-                                    >
-                                    <span
-                                        class="inline-flex h-8 shrink-0 items-center rounded-full bg-primary/10 px-3.5 text-[12.5px] font-semibold text-primary group-hover:bg-primary group-hover:text-primary-foreground"
-                                        >Choose</span
-                                    >
-                                </button>
-                                <WhatsAppLink
-                                    v-if="!patient.identifier"
-                                    :can-whatsapp="patient.canWhatsapp"
-                                    :route-key="patient.patientNumber"
-                                />
-                            </div>
-                        </div>
-                        <p
-                            v-if="
-                                !searching &&
-                                patientResults.length === 0 &&
-                                patientQuery.trim().length > 0
-                            "
-                            class="text-sm text-muted-foreground"
-                        >
-                            {{
-                                patientQuery.trim().length < 3
-                                    ? 'Enter at least 3 characters.'
-                                    : 'No matching Patient found.'
-                            }}
-                        </p>
-                        <p
-                            v-else-if="showingRecent && !patientResults.length"
-                            class="text-sm text-muted-foreground"
-                        >
-                            No Patients yet.
-                        </p>
-                        <button
-                            v-if="
-                                showingRecent &&
-                                !showAllRecent &&
-                                patientResults.length > visibleResults.length
-                            "
-                            type="button"
-                            class="inline-flex min-h-9 items-center self-start rounded-full px-3 text-[13px] font-medium text-primary hover:bg-primary/8 max-lg:min-h-11"
-                            @click="showAllRecent = true"
-                        >
-                            Show all {{ patientResults.length }} recent patients
-                        </button>
-                        <Link
-                            :href="createPatientHref"
-                            class="mt-1 flex min-h-12 items-center justify-center gap-2 rounded-[14px] border border-dashed border-primary/35 text-[14px] font-semibold text-primary transition-colors hover:border-primary hover:bg-primary/6"
-                            ><UserPlus class="size-[18px]" />
-                            {{
-                                patientQuery.trim()
-                                    ? `Not found? Create “${patientQuery.trim()}” as a new patient`
-                                    : 'Not found? Create a new patient'
-                            }}</Link
-                        >
-                    </div>
-                </section>
-                <!-- Page review (owner, 7 Dec 2026): layout B, the chosen patient and their previous visits on the left. -->
-                <aside
-                    v-else
-                    aria-label="Chosen patient"
-                    class="flex flex-col gap-3 lg:sticky lg:top-0"
-                >
+                    <form @submit.prevent="searchPatients">
+                        <label
+                            for="patient-search"
+                            class="flex h-12 items-center gap-2.5 rounded-[14px] bg-[#f5f5f7] px-4 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#007aff] dark:bg-muted"
+                            ><span class="sr-only">Find the patient</span
+                            ><Search
+                                aria-hidden="true"
+                                class="size-[18px] shrink-0 text-muted-foreground" /><input
+                                id="patient-search"
+                                aria-describedby="patient-search-help"
+                                v-model="patientQuery"
+                                autofocus
+                                autocomplete="off"
+                                aria-controls="patient-results"
+                                aria-label="Search Patient"
+                                class="min-w-0 flex-1 border-0 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground"
+                                placeholder="Name, IC, phone or KP number"
+                                @keydown="
+                                    handlePatientSearchKeydown
+                                " /><LoaderCircle
+                                v-if="searching"
+                                class="size-[18px] shrink-0 animate-spin text-muted-foreground"
+                        /></label>
+                    </form>
+                    <p
+                        id="patient-search-help"
+                        class="text-[12px] text-muted-foreground"
+                    >
+                        Search for the patient first. If there is no match,
+                        create the patient, then come back here to register the
+                        visit.
+                    </p>
+                    <p
+                        v-if="patientResults.length"
+                        id="patient-results-heading"
+                        class="text-[12px] font-semibold tracking-[0.04em] text-muted-foreground uppercase"
+                    >
+                        {{
+                            showingRecent ? 'Recent patients' : 'Search results'
+                        }}
+                        · {{ visibleResults.length }} shown
+                    </p>
+                    <InputError
+                        :message="
+                            patientSearchError || errorFor('patient_number')
+                        "
+                    />
                     <div
-                        class="rounded-[14px] bg-primary/6 px-3.5 py-3 dark:bg-primary/12"
+                        id="patient-results"
+                        v-if="patientResults.length"
+                        role="listbox"
+                        aria-labelledby="patient-results-heading"
+                        class="flex flex-col"
                     >
                         <div
-                            class="flex items-center gap-3 lg:flex-col lg:py-2 lg:text-center"
+                            v-for="(patient, index) in visibleResults"
+                            :key="patient.patientNumber"
+                            class="flex items-center"
                         >
-                            <span
-                                aria-hidden="true"
-                                class="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-[13px] font-semibold text-primary-foreground max-sm:hidden lg:size-14 lg:text-base"
-                                >{{ initials(selectedPatient.fullName) }}</span
+                            <button
+                                type="button"
+                                role="option"
+                                :aria-selected="activeResultIndex === index"
+                                :class="
+                                    activeResultIndex === index
+                                        ? 'bg-black/[0.035] dark:bg-white/5'
+                                        : 'hover:bg-black/[0.035] dark:hover:bg-white/5'
+                                "
+                                class="flex w-full items-center gap-3 rounded-[12px] px-2.5 py-2 text-left"
+                                @mouseenter="activeResultIndex = index"
+                                @click="selectPatient(patient)"
                             >
-                            <div class="min-w-0 flex-1">
-                                <div
-                                    class="font-semibold text-foreground lg:text-[16px]"
+                                <span
+                                    aria-hidden="true"
+                                    class="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#006ae0]/10 text-[12.5px] font-semibold text-[#006ae0] dark:text-primary"
+                                    >{{ initials(patient.fullName) }}</span
                                 >
-                                    {{ selectedPatient.fullName }}
-                                </div>
-                                <div
-                                    class="text-[12.5px] text-muted-foreground"
-                                >
-                                    {{ patientLine(selectedPatient) }}
-                                    <WhatsAppLink
-                                        v-if="!selectedPatient.identifier"
-                                        :can-whatsapp="
-                                            selectedPatient.canWhatsapp
-                                        "
-                                        :route-key="
-                                            selectedPatient.patientNumber
-                                        "
+                                <span class="min-w-0 flex-1">
+                                    <span
+                                        class="block truncate font-semibold"
+                                        >{{ patient.fullName }}</span
+                                    >
+                                    <span
+                                        class="text-[12.5px] text-muted-foreground"
+                                        >{{ patientLine(patient) }}</span
+                                    >
+                                    <MergedFromNote
+                                        :numbers="patient.mergedFrom ?? []"
                                     />
-                                </div>
+                                </span>
+                                <span
+                                    v-if="patient.lastVisitAt"
+                                    class="hidden shrink-0 text-[12.5px] text-muted-foreground sm:inline"
+                                    >{{ lastVisitLabel(patient) }}</span
+                                >
+                                <span
+                                    class="shrink-0 rounded-full bg-[#006ae0]/10 px-3.5 py-1.5 text-[12.5px] font-semibold text-[#006ae0] dark:text-primary"
+                                    >Choose</span
+                                >
+                            </button>
+                            <WhatsAppLink
+                                v-if="!patient.identifier"
+                                :can-whatsapp="patient.canWhatsapp"
+                                :route-key="patient.patientNumber"
+                            />
+                        </div>
+                    </div>
+                    <p
+                        v-if="
+                            !searching &&
+                            patientResults.length === 0 &&
+                            patientQuery.trim().length > 0
+                        "
+                        class="text-[13px] text-muted-foreground"
+                    >
+                        {{
+                            patientQuery.trim().length < 3
+                                ? 'Enter at least 3 characters.'
+                                : 'No matching Patient found.'
+                        }}
+                    </p>
+                    <p
+                        v-else-if="showingRecent && !patientResults.length"
+                        class="text-[13px] text-muted-foreground"
+                    >
+                        No Patients yet.
+                    </p>
+                    <button
+                        v-if="
+                            showingRecent &&
+                            !showAllRecent &&
+                            patientResults.length > visibleResults.length
+                        "
+                        type="button"
+                        class="self-start text-[13px] font-medium text-[#006ae0] hover:underline dark:text-primary"
+                        @click="showAllRecent = true"
+                    >
+                        Show all {{ patientResults.length }} recent patients
+                    </button>
+                    <Link
+                        :href="createPatientHref"
+                        class="flex min-h-12 items-center justify-center rounded-[14px] border-[1px] border-dashed border-[#006ae0]/40 font-semibold text-[#006ae0] hover:bg-[#006ae0]/5 dark:text-primary"
+                        >{{
+                            patientQuery.trim()
+                                ? `Not found? Create “${patientQuery.trim()}” as a new patient`
+                                : 'Not found? Create a new patient'
+                        }}</Link
+                    >
+                </section>
+                <div v-else class="flex flex-wrap items-start gap-3.5">
+                    <!-- Rebuild page 2 (owner, 21 Dec 2026): the prototype's chosen patient column, three white cards. -->
+                    <aside
+                        aria-label="Chosen patient"
+                        class="flex max-w-[280px] flex-[1_1_240px] flex-col gap-2.5 max-sm:max-w-none"
+                    >
+                        <section
+                            class="rounded-[14px] bg-card p-3.5 shadow-[0_1px_3px_rgba(0,0,0,0.08)]"
+                        >
+                            <div class="flex items-center gap-2.5">
+                                <span
+                                    aria-hidden="true"
+                                    class="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#006ae0]/10 font-bold text-[#006ae0] dark:text-primary"
+                                    >{{
+                                        initials(selectedPatient.fullName)
+                                    }}</span
+                                >
+                                <span class="min-w-0 flex-1">
+                                    <span class="block font-bold">{{
+                                        selectedPatient.fullName
+                                    }}</span>
+                                    <span
+                                        class="text-[12px] text-muted-foreground"
+                                        >{{
+                                            patientLine(selectedPatient)
+                                        }}</span
+                                    >
+                                </span>
                             </div>
                             <div
                                 v-if="previousVisits"
                                 data-testid="register-visit-patient-counts"
-                                class="grid w-full grid-cols-2 gap-2 max-lg:hidden"
+                                class="mt-2.5 flex gap-2"
                             >
-                                <p class="rounded-[10px] bg-card/80 px-2 py-2">
-                                    <span
-                                        class="block text-[16px] font-semibold"
-                                        >{{ previousVisits.count }}</span
+                                <p
+                                    class="flex-1 rounded-[10px] bg-[#f5f5f7] px-2 py-1.5 dark:bg-muted"
+                                >
+                                    <span class="block font-bold">{{
+                                        previousVisits.count
+                                    }}</span
                                     ><span
-                                        class="text-[12px] text-muted-foreground"
+                                        class="text-[11px] text-muted-foreground"
                                         >{{
                                             previousVisits.count === 1
                                                 ? 'visit here'
@@ -1054,147 +1053,112 @@ const footerSummary = computed(() =>
                                         }}</span
                                     >
                                 </p>
-                                <p class="rounded-[10px] bg-card/80 px-2 py-2">
-                                    <span
-                                        class="block text-[16px] font-semibold"
-                                        >{{ sinceLastVisit }}</span
+                                <p
+                                    class="flex-1 rounded-[10px] bg-[#f5f5f7] px-2 py-1.5 dark:bg-muted"
+                                >
+                                    <span class="block font-bold">{{
+                                        sinceLastVisit
+                                    }}</span
                                     ><span
-                                        class="text-[12px] text-muted-foreground"
+                                        class="text-[11px] text-muted-foreground"
                                         >since last</span
                                     >
                                 </p>
                             </div>
-                            <button
-                                type="button"
-                                class="min-h-9 shrink-0 rounded-full bg-card px-4 text-[13px] font-semibold text-primary shadow-sm hover:bg-card/80 max-lg:min-h-11 max-sm:px-3"
-                                @click="changePatient"
-                            >
-                                Change
-                            </button>
-                        </div>
-                    </div>
-                    <section
-                        v-if="previousVisits"
-                        aria-labelledby="previous-visits-heading"
-                        data-testid="register-visit-previous-visits"
-                        class="rounded-[14px] bg-card px-4 py-3.5 shadow-card"
-                    >
-                        <div class="flex flex-wrap items-center gap-x-2">
-                            <History
-                                aria-hidden="true"
-                                class="size-4 shrink-0 text-muted-foreground"
-                            />
+                            <div class="mt-2 flex items-center gap-3">
+                                <button
+                                    type="button"
+                                    class="text-[13px] font-semibold text-[#006ae0] hover:underline dark:text-primary"
+                                    @click="changePatient"
+                                >
+                                    Change
+                                </button>
+                                <a
+                                    v-if="
+                                        !selectedPatient.identifier &&
+                                        selectedPatient.canWhatsapp
+                                    "
+                                    :href="`/patient-contact/patient/${encodeURIComponent(selectedPatient.patientNumber)}/whatsapp`"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    referrerpolicy="no-referrer"
+                                    title="Open WhatsApp chat — your browser will share this saved number with WhatsApp"
+                                    class="text-[13px] font-semibold text-[#1d7a3a] hover:underline dark:text-green-400"
+                                    >WhatsApp chat</a
+                                >
+                            </div>
+                        </section>
+                        <section
+                            v-if="previousVisits"
+                            aria-labelledby="previous-visits-heading"
+                            data-testid="register-visit-previous-visits"
+                            class="rounded-[14px] bg-card p-3.5 shadow-[0_1px_3px_rgba(0,0,0,0.08)]"
+                        >
                             <h3
                                 id="previous-visits-heading"
-                                class="text-[13.5px] font-semibold"
+                                class="text-[13px] font-semibold"
                             >
                                 Previous visits here
                             </h3>
-                            <button
-                                v-if="previousVisits.visits.length"
-                                type="button"
-                                class="flex min-h-11 min-w-0 basis-full items-center justify-between gap-1 text-[13px] text-muted-foreground lg:hidden"
-                                :aria-expanded="historyOpen"
-                                aria-controls="previous-visits-list"
-                                @click="historyOpen = !historyOpen"
-                            >
-                                <span class="truncate">{{ historyLine }}</span>
-                                <ChevronDown
-                                    aria-hidden="true"
-                                    :class="{ 'rotate-180': historyOpen }"
-                                    class="size-4 shrink-0 transition-transform"
-                                />
-                            </button>
-                        </div>
-                        <p
-                            v-if="!previousVisits.visits.length"
-                            class="mt-1.5 text-[12.5px] text-muted-foreground"
-                        >
-                            No visits at this branch yet.
-                        </p>
-                        <ol
-                            v-else
-                            id="previous-visits-list"
-                            :class="{ 'max-lg:hidden': !historyOpen }"
-                            class="mt-3 ml-1 flex flex-col gap-3 border-l-2 border-border pl-3.5"
-                        >
-                            <li
-                                v-for="visit in previousVisits.visits"
-                                :key="visit.visitNumber"
-                                class="relative text-[13px]"
-                            >
-                                <span
-                                    aria-hidden="true"
-                                    :class="
-                                        visit.status === 'cancelled'
-                                            ? 'bg-muted-foreground/40'
-                                            : 'bg-primary'
-                                    "
-                                    class="absolute top-1.5 -left-[19px] size-2 rounded-full"
-                                ></span>
-                                <div
-                                    class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5"
+                            <p class="mb-1 text-[12px] text-muted-foreground">
+                                {{ historyLine }}
+                            </p>
+                            <ol id="previous-visits-list">
+                                <li
+                                    v-for="visit in previousVisits.visits"
+                                    :key="visit.visitNumber"
+                                    class="border-t border-black/[0.07] py-1.5 text-[12.5px] dark:border-white/10"
                                 >
-                                    <span class="font-semibold">{{
-                                        shortDate(visit.registeredAt)
-                                    }}</span>
-                                    <span
-                                        :class="{
-                                            'text-muted-foreground line-through':
-                                                visit.status === 'cancelled',
-                                        }"
-                                        class="min-w-0 break-words"
-                                        >· {{ visitTitle(visit) }}</span
-                                    >
-                                    <span
-                                        :class="visitStatus(visit).tone"
-                                        class="rounded-full px-1.5 text-xs font-semibold"
-                                        >{{ visitStatus(visit).label }}</span
-                                    >
-                                </div>
-                                <div class="text-[12px] text-muted-foreground">
-                                    {{ visitLine(visit) }}
-                                </div>
-                            </li>
-                        </ol>
-                        <Link
-                            v-if="previousVisits.visits.length >= 4"
-                            :class="{ 'max-lg:hidden': !historyOpen }"
-                            :href="`/patients/${encodeURIComponent(selectedPatient.patientNumber)}`"
-                            class="mt-3 inline-flex min-h-9 items-center text-[12.5px] font-semibold text-primary hover:underline max-lg:min-h-11"
-                            >See all on the profile ›</Link
-                        >
-                    </section>
-                    <FamilyPanel
-                        v-if="selectedPatient"
-                        :patient-number="selectedPatient.patientNumber"
-                        :patient-name="selectedPatient.fullName"
-                        :branch-id="options.branch.id"
-                    />
-                </aside>
+                                    <div>
+                                        <b>{{
+                                            shortDate(visit.registeredAt)
+                                        }}</b>
+                                        ·
+                                        <span
+                                            :class="{
+                                                'text-muted-foreground line-through':
+                                                    visit.status ===
+                                                    'cancelled',
+                                            }"
+                                            >{{ visitTitle(visit) }}</span
+                                        >
+                                        <span
+                                            :class="visitStatus(visit).tone"
+                                            class="rounded-full px-[7px] py-px text-[11px] font-bold"
+                                            >{{
+                                                visitStatus(visit).label
+                                            }}</span
+                                        >
+                                    </div>
+                                    <div class="text-muted-foreground">
+                                        {{ visitLine(visit) }}
+                                    </div>
+                                </li>
+                            </ol>
+                            <Link
+                                :href="`/patients/${encodeURIComponent(selectedPatient.patientNumber)}`"
+                                class="mt-1 inline-block text-[12.5px] font-semibold text-[#006ae0] hover:underline dark:text-primary"
+                                >See all on the profile ›</Link
+                            >
+                        </section>
+                        <FamilyPanel
+                            v-if="selectedPatient"
+                            :patient-number="selectedPatient.patientNumber"
+                            :patient-name="selectedPatient.fullName"
+                            :branch-id="options.branch.id"
+                        />
+                    </aside>
 
-                <form
-                    v-if="visitReady"
-                    id="register-visit-form"
-                    class="flex shrink-0 flex-col gap-4"
-                    @submit.prevent="submit"
-                >
-                    <section class="rounded-[14px] bg-card shadow-card">
-                        <div class="px-5 pt-[18px] pb-3">
-                            <h2 class="text-[15px] font-semibold">Visit</h2>
-                        </div>
-                        <div
-                            class="grid gap-[14px] px-5 pb-[18px] md:grid-cols-2"
-                        >
-                            <fieldset class="grid content-start gap-1.5">
-                                <legend
-                                    class="mb-1.5 text-[13px] text-foreground/80"
-                                >
-                                    Visit type
-                                </legend>
-                                <div
-                                    class="relative inline-flex max-w-full flex-wrap items-center gap-0.5 justify-self-start rounded-full bg-muted p-1"
-                                >
+                    <form
+                        id="register-visit-form"
+                        class="flex flex-[999_1_420px] flex-col gap-3.5 rounded-[14px] bg-card px-[18px] py-4 shadow-[0_1px_3px_rgba(0,0,0,0.08)]"
+                        @submit.prevent="submit"
+                    >
+                        <h2 class="text-[15px] font-semibold">Visit</h2>
+                        <div class="flex flex-wrap gap-[18px]">
+                            <fieldset>
+                                <legend :class="labClass">Visit type</legend>
+                                <div :class="trackClass">
                                     <SlidingPill />
                                     <button
                                         type="button"
@@ -1230,15 +1194,9 @@ const footerSummary = computed(() =>
                                 </div>
                             </fieldset>
                             <!-- Redesign round 2 (owner, 9 Dec 2026, layout B): Urgent is a pill beside the visit type, as on Edit visit. -->
-                            <fieldset class="grid content-start gap-1.5">
-                                <legend
-                                    class="mb-1.5 text-[13px] text-foreground/80"
-                                >
-                                    Priority
-                                </legend>
-                                <div
-                                    class="relative inline-flex max-w-full flex-wrap items-center gap-0.5 justify-self-start rounded-full bg-muted p-1"
-                                >
+                            <fieldset>
+                                <legend :class="labClass">Priority</legend>
+                                <div :class="trackClass">
                                     <SlidingPill />
                                     <button
                                         v-for="option in priorityOptions"
@@ -1258,247 +1216,224 @@ const footerSummary = computed(() =>
                                     </button>
                                 </div>
                             </fieldset>
-                            <div class="grid gap-1.5 md:col-span-2">
-                                <span class="text-[13px] text-foreground/80"
-                                    >Visit Reason · up to 5, the first is the
-                                    main one
-                                    <span
-                                        v-if="form.visit_type === 'otc'"
-                                        class="text-muted-foreground"
-                                        >(optional)</span
-                                    ></span
-                                >
-                                <VisitReasonPicker
-                                    chips
-                                    :chip-limit="4"
-                                    v-model="form.visit_reason_public_ids"
-                                    v-model:selected="selectedVisitReasons"
-                                    :error="errorFor('visit_reason_public_ids')"
-                                />
-                            </div>
-                            <div class="grid content-start gap-2 md:col-span-2">
-                                <span
-                                    id="assigned-doctor-label"
-                                    class="text-[13px] text-foreground/80"
-                                    >Doctor
-                                    <span
-                                        v-if="form.visit_type === 'otc'"
-                                        class="text-muted-foreground"
-                                        >(optional)</span
-                                    ></span
-                                >
-                                <!-- Clean Look demo: doctors as cards (name, today's note, a chip); the same field and choices as before. -->
-                                <div
-                                    id="assigned-doctor"
-                                    role="radiogroup"
-                                    aria-labelledby="assigned-doctor-label"
-                                    :aria-invalid="
-                                        !!form.errors.assigned_doctor_user_id
+                        </div>
+                        <div>
+                            <span :class="labClass"
+                                >Visit Reason · up to 5, the first is the main
+                                one
+                                <template v-if="form.visit_type === 'otc'"
+                                    >(optional)</template
+                                ></span
+                            >
+                            <VisitReasonPicker
+                                chips
+                                v-model="form.visit_reason_public_ids"
+                                v-model:selected="selectedVisitReasons"
+                                :error="errorFor('visit_reason_public_ids')"
+                            />
+                        </div>
+                        <div>
+                            <span id="assigned-doctor-label" :class="labClass"
+                                >Doctor
+                                <template v-if="form.visit_type === 'otc'"
+                                    >(optional)</template
+                                ></span
+                            >
+                            <!-- Clean Look demo: doctors as cards (name, today's note, a chip); the same field and choices as before. -->
+                            <div
+                                id="assigned-doctor"
+                                role="radiogroup"
+                                aria-labelledby="assigned-doctor-label"
+                                :aria-invalid="
+                                    !!form.errors.assigned_doctor_user_id
+                                "
+                                class="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2"
+                            >
+                                <button
+                                    v-for="option in doctorCards"
+                                    :key="String(option.value)"
+                                    type="button"
+                                    role="radio"
+                                    :aria-checked="
+                                        form.assigned_doctor_user_id ===
+                                        option.value
                                     "
-                                    class="grid gap-1.5 sm:grid-cols-2"
+                                    :class="
+                                        form.assigned_doctor_user_id ===
+                                        option.value
+                                            ? 'border-[#007aff] bg-[#007aff]/[0.06]'
+                                            : 'border-black/[0.08] bg-card dark:border-white/15'
+                                    "
+                                    class="rounded-[12px] border-2 border-solid px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007aff]"
+                                    @click="
+                                        form.assigned_doctor_user_id =
+                                            option.value
+                                    "
                                 >
-                                    <button
-                                        v-for="option in doctorCards"
-                                        :key="String(option.value)"
-                                        type="button"
-                                        role="radio"
-                                        :aria-checked="
-                                            form.assigned_doctor_user_id ===
-                                            option.value
-                                        "
-                                        :class="
-                                            form.assigned_doctor_user_id ===
-                                            option.value
-                                                ? 'bg-primary/8'
-                                                : 'bg-card ring-1 ring-border/70 ring-inset hover:bg-muted/40'
-                                        "
-                                        class="flex min-h-[52px] w-full items-center gap-3 rounded-[10px] px-2.5 py-1.5 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                        @click="
-                                            form.assigned_doctor_user_id =
-                                                option.value
-                                        "
-                                    >
-                                        <span class="min-w-0 flex-1">
-                                            <span class="block font-semibold">{{
-                                                option.name
-                                            }}</span>
-                                            <span
-                                                v-if="option.note"
-                                                class="text-[12.5px] text-muted-foreground"
-                                                >{{ option.note }}</span
-                                            >
-                                        </span>
-                                        <span
+                                    <span
+                                        class="flex items-center justify-between gap-1.5"
+                                        ><b>{{ option.name }}</b
+                                        ><span
                                             v-if="option.chip"
                                             :class="chipToneClass[option.tone]"
-                                            class="inline-flex shrink-0 items-center rounded-full px-[9px] py-0.5 text-xs font-semibold whitespace-nowrap"
+                                            class="rounded-full px-2 py-px text-[11px] font-bold whitespace-nowrap"
                                             >{{ option.chip }}</span
-                                        >
-                                    </button>
-                                </div>
-                                <InputError
-                                    :message="
-                                        errorFor('assigned_doctor_user_id')
-                                    "
-                                />
-                                <p
-                                    v-if="
-                                        autoNotice &&
-                                        form.visit_type === 'consultation'
-                                    "
-                                    class="text-xs text-muted-foreground"
-                                >
-                                    {{ autoNotice }}
-                                </p>
-                                <p
-                                    v-if="selectedDoctorHasNoRoom"
-                                    class="text-xs text-muted-foreground"
-                                >
-                                    This doctor has no room today, so they
-                                    cannot call the patient until they choose
-                                    one.
-                                </p>
-                                <div
-                                    v-if="showReason"
-                                    class="grid gap-1"
-                                    role="group"
-                                    aria-labelledby="doctor-override-label"
-                                >
+                                        ></span
+                                    >
                                     <span
-                                        id="doctor-override-label"
-                                        class="text-sm font-medium"
-                                        >Reason for choosing a doctor</span
-                                    >
-                                    <p
-                                        v-if="
-                                            !form.errors.doctor_override_reason
-                                        "
-                                        id="doctor-override-help"
-                                        class="text-xs text-muted-foreground"
-                                    >
-                                        <template v-if="recommended"
-                                            >Auto would pick
-                                            {{ recommended.name }}.
-                                        </template>
-                                        Pick a reason to continue.
-                                    </p>
-                                    <OperationalSelect
-                                        trigger-class="max-lg:min-h-11"
-                                        id="doctor-override-reason"
-                                        v-model="form.doctor_override_reason"
-                                        label="Reason for choosing a doctor"
-                                        :invalid="
-                                            !!form.errors.doctor_override_reason
-                                        "
-                                        :options="overrideReasonOptions"
-                                    />
-                                    <InputError
-                                        :message="
-                                            errorFor('doctor_override_reason')
-                                        "
-                                    />
-                                </div>
-                            </div>
-                            <fieldset class="grid content-start gap-1.5">
-                                <legend
-                                    class="mb-1.5 text-[13px] text-foreground/80"
-                                >
-                                    Coverage
-                                </legend>
-                                <div
-                                    class="relative inline-flex max-w-full flex-wrap items-center gap-0.5 justify-self-start rounded-full bg-muted p-1"
-                                >
-                                    <SlidingPill />
-                                    <button
-                                        type="button"
-                                        :aria-pressed="
-                                            form.coverage_type === 'self_pay'
-                                        "
-                                        :class="
-                                            choiceClass(
-                                                form.coverage_type ===
-                                                    'self_pay',
-                                            )
-                                        "
-                                        @click="form.coverage_type = 'self_pay'"
-                                    >
-                                        Self-pay
-                                    </button>
-                                    <button
-                                        type="button"
-                                        :aria-pressed="
-                                            form.coverage_type === 'panel'
-                                        "
-                                        :class="
-                                            choiceClass(
-                                                form.coverage_type === 'panel',
-                                            )
-                                        "
-                                        @click="form.coverage_type = 'panel'"
-                                    >
-                                        Panel
-                                    </button>
-                                </div>
-                                <p
-                                    v-if="form.coverage_type === 'self_pay'"
-                                    class="text-[12.5px] text-muted-foreground"
-                                >
-                                    The patient pays at the counter after the
-                                    visit.
-                                </p>
-                            </fieldset>
-                            <div class="grid content-end gap-1.5">
-                                <button
-                                    v-if="
-                                        canMarkNotReady &&
-                                        form.visit_type === 'consultation'
-                                    "
-                                    type="button"
-                                    role="checkbox"
-                                    :aria-checked="form.not_ready"
-                                    :class="checkRowClass"
-                                    class="self-end"
-                                    @click="form.not_ready = !form.not_ready"
-                                >
-                                    <span
-                                        aria-hidden="true"
-                                        :class="tickClass(form.not_ready)"
-                                        ><Check class="size-3.5"
-                                    /></span>
-                                    <span class="flex-1 text-[13px]"
-                                        >Not ready to call yet (e.g. waiting for
-                                        Panel)</span
+                                        class="block text-[12px] text-muted-foreground"
+                                        >{{ option.note }}</span
                                     >
                                 </button>
-                                <InputError :message="errorFor('not_ready')" />
                             </div>
-                            <div
-                                v-if="form.coverage_type === 'panel'"
-                                class="grid gap-4 md:col-span-2 md:grid-cols-2 md:items-start"
+                            <InputError
+                                :message="errorFor('assigned_doctor_user_id')"
+                            />
+                            <p
+                                v-if="
+                                    autoNotice &&
+                                    form.visit_type === 'consultation'
+                                "
+                                class="mt-1.5 text-[12px] text-muted-foreground"
                             >
-                                <label
-                                    class="grid min-w-0 content-start gap-1"
-                                    for="panel-id"
-                                    ><span
-                                        class="text-[13px] text-foreground/80"
-                                        >Panel</span
+                                {{ autoNotice }}
+                            </p>
+                            <p
+                                v-if="selectedDoctorHasNoRoom"
+                                class="mt-1.5 rounded-[8px] bg-[#fff4dc] px-2 py-1.5 text-[12px] text-[#7a4f00] dark:bg-amber-950 dark:text-amber-300"
+                            >
+                                This doctor has no room today, so they cannot
+                                call the patient until they choose one.
+                            </p>
+                            <div
+                                v-if="showReason"
+                                class="mt-2"
+                                role="group"
+                                aria-labelledby="doctor-override-label"
+                            >
+                                <span
+                                    id="doctor-override-label"
+                                    :class="labClass"
+                                    >Reason for choosing a doctor</span
+                                >
+                                <p
+                                    v-if="!form.errors.doctor_override_reason"
+                                    id="doctor-override-help"
+                                    class="mb-1 text-[12px] text-muted-foreground"
+                                >
+                                    <template v-if="recommended"
+                                        >Auto would pick {{ recommended.name }}.
+                                    </template>
+                                    Pick a reason to continue.
+                                </p>
+                                <OperationalSelect
+                                    :trigger-class="fieldSelectClass"
+                                    id="doctor-override-reason"
+                                    v-model="form.doctor_override_reason"
+                                    label="Reason for choosing a doctor"
+                                    :invalid="
+                                        !!form.errors.doctor_override_reason
+                                    "
+                                    :options="overrideReasonOptions"
+                                />
+                                <InputError
+                                    :message="
+                                        errorFor('doctor_override_reason')
+                                    "
+                                />
+                            </div>
+                        </div>
+                        <fieldset>
+                            <legend :class="labClass">Coverage</legend>
+                            <div :class="trackClass">
+                                <SlidingPill />
+                                <button
+                                    type="button"
+                                    :aria-pressed="
+                                        form.coverage_type === 'self_pay'
+                                    "
+                                    :class="
+                                        choiceClass(
+                                            form.coverage_type === 'self_pay',
+                                        )
+                                    "
+                                    @click="form.coverage_type = 'self_pay'"
+                                >
+                                    Self-pay
+                                </button>
+                                <button
+                                    type="button"
+                                    :aria-pressed="
+                                        form.coverage_type === 'panel'
+                                    "
+                                    :class="
+                                        choiceClass(
+                                            form.coverage_type === 'panel',
+                                        )
+                                    "
+                                    @click="form.coverage_type = 'panel'"
+                                >
+                                    Panel
+                                </button>
+                            </div>
+                            <p
+                                v-if="form.coverage_type === 'self_pay'"
+                                class="mt-1 text-[12px] text-muted-foreground"
+                            >
+                                The patient pays at the counter after the visit.
+                            </p>
+                        </fieldset>
+                        <template
+                            v-if="
+                                canMarkNotReady &&
+                                form.visit_type === 'consultation'
+                            "
+                        >
+                            <button
+                                type="button"
+                                role="checkbox"
+                                :aria-checked="form.not_ready"
+                                :class="checkRowClass"
+                                @click="form.not_ready = !form.not_ready"
+                            >
+                                <span
+                                    aria-hidden="true"
+                                    :class="
+                                        form.not_ready
+                                            ? 'bg-[#007aff] text-white'
+                                            : 'bg-card text-transparent'
+                                    "
+                                    class="flex size-5 shrink-0 items-center justify-center rounded-[6px] border-2 border-solid border-[#007aff]"
+                                    ><Check class="size-3.5" stroke-width="3.5"
+                                /></span>
+                                Not ready to call yet (e.g. waiting for Panel)
+                            </button>
+                            <InputError :message="errorFor('not_ready')" />
+                        </template>
+                        <template v-if="form.coverage_type === 'panel'">
+                            <div
+                                class="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-2.5"
+                            >
+                                <label class="min-w-0" for="panel-id"
+                                    ><span :class="labClass">Panel</span
                                     ><OperationalSelect
                                         id="panel-id"
                                         v-model="form.panel_id"
                                         label="Panel"
                                         :invalid="!!form.errors.panel_id"
                                         :options="panelOptions"
-                                        trigger-class="h-10 max-lg:min-h-11" /><span
-                                        class="text-xs text-muted-foreground"
+                                        :trigger-class="
+                                            fieldSelectClass
+                                        " /><span
+                                        class="text-[11px] text-muted-foreground"
                                         >Active Panels only</span
                                     ><InputError
                                         :message="errorFor('panel_id')"
                                 /></label>
                                 <label
-                                    class="grid min-w-0 content-start gap-1"
+                                    class="min-w-0"
                                     for="coverage-member-reference"
-                                    ><span
-                                        class="text-[13px] text-foreground/80"
+                                    ><span :class="labClass"
                                         >Member/staff reference (optional)</span
                                     ><input
                                         id="coverage-member-reference"
@@ -1508,8 +1443,8 @@ const footerSummary = computed(() =>
                                                 .coverage_member_reference
                                         "
                                         autocomplete="off"
-                                        class="h-10 w-full rounded-[9px] border border-input bg-card px-3 text-[13.5px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-lg:h-11" /><span
-                                        class="text-xs text-muted-foreground"
+                                        :class="fieldClass" /><span
+                                        class="text-[11px] text-muted-foreground"
                                         >Typed from the patient's Panel
                                         card</span
                                     ><InputError
@@ -1519,102 +1454,81 @@ const footerSummary = computed(() =>
                                             )
                                         "
                                 /></label>
-                                <label
-                                    class="grid gap-1 md:col-span-2"
-                                    for="coverage-panel-note"
-                                >
-                                    <span class="text-[13px] text-foreground/80"
-                                        >Panel note (optional)</span
-                                    >
-                                    <textarea
-                                        id="coverage-panel-note"
-                                        aria-label="Panel note (optional)"
-                                        aria-describedby="coverage-panel-note-count"
-                                        v-model="form.coverage_panel_note"
-                                        rows="2"
-                                        maxlength="500"
-                                        class="w-full resize-y rounded-[10px] border border-input bg-field-fill px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                        data-testid="registration-panel-note"
-                                    />
-                                    <span
-                                        id="coverage-panel-note-count"
-                                        class="text-xs text-muted-foreground"
-                                        >{{ form.coverage_panel_note.length }} /
-                                        500</span
-                                    >
-                                    <InputError
-                                        :message="
-                                            errorFor('coverage_panel_note') ||
-                                            errorFor(
-                                                'panel_note_idempotency_key',
-                                            )
-                                        "
-                                    />
-                                </label>
                             </div>
-                        </div>
-                    </section>
-
-                    <label
-                        v-if="errorFor('confirm_repeat')"
-                        class="flex items-start gap-3 rounded-lg border border-warning/25 bg-warning/10 p-4 text-sm text-warning-strong"
-                        ><input
-                            v-model="form.confirm_repeat"
-                            type="checkbox"
-                            class="mt-1"
-                        /><span
-                            ><strong>Repeat Visit warning:</strong>
-                            {{ errorFor('confirm_repeat') }}</span
-                        ></label
-                    >
-                    <InputError :message="errorFor('expected_branch_id')" />
-                </form>
-            </div>
-            <div
-                :class="{ 'border-t border-border/70 pt-3': visitReady }"
-                class="flex shrink-0 flex-wrap items-center justify-end gap-2 pt-1"
-            >
-                <Button
-                    as-child
-                    variant="ghost"
-                    size="lg"
-                    class="ml-auto min-h-11 rounded-full bg-muted px-[18px] hover:bg-muted/70"
-                    ><Link :href="closeHref">Cancel</Link></Button
-                >
+                            <label for="coverage-panel-note">
+                                <span :class="labClass"
+                                    >Panel note (optional)</span
+                                >
+                                <textarea
+                                    id="coverage-panel-note"
+                                    aria-label="Panel note (optional)"
+                                    aria-describedby="coverage-panel-note-count"
+                                    v-model="form.coverage_panel_note"
+                                    rows="2"
+                                    maxlength="500"
+                                    class="w-full rounded-[10px] border-[1px] border-solid border-[#c7c7cc] bg-card px-2.5 py-2 dark:border-white/20"
+                                    data-testid="registration-panel-note"
+                                />
+                                <span
+                                    id="coverage-panel-note-count"
+                                    class="block text-[11px] text-muted-foreground"
+                                    >{{ form.coverage_panel_note.length }} /
+                                    500</span
+                                >
+                                <InputError
+                                    :message="
+                                        errorFor('coverage_panel_note') ||
+                                        errorFor('panel_note_idempotency_key')
+                                    "
+                                />
+                            </label>
+                        </template>
+                        <button
+                            v-if="errorFor('confirm_repeat')"
+                            type="button"
+                            role="checkbox"
+                            :aria-checked="form.confirm_repeat"
+                            class="flex items-start gap-2 rounded-[10px] bg-[#fff4dc] px-2.5 py-2 text-left text-[13px] text-[#7a4f00] dark:bg-amber-950 dark:text-amber-300"
+                            @click="form.confirm_repeat = !form.confirm_repeat"
+                        >
+                            <span
+                                aria-hidden="true"
+                                class="flex size-[18px] shrink-0 items-center justify-center rounded-[5px] border-2 border-solid border-current text-[11px] font-extrabold"
+                                >{{ form.confirm_repeat ? '✓' : '' }}</span
+                            ><span
+                                ><b>Repeat Visit warning:</b>
+                                {{ errorFor('confirm_repeat') }}</span
+                            >
+                        </button>
+                        <InputError :message="errorFor('expected_branch_id')" />
+                    </form>
+                </div>
                 <!-- Redesign round 2 (owner, 9 Dec 2026, layout B): what will be saved, in the dark island with Register visit. -->
                 <div
-                    :class="
-                        visitReady
-                            ? 'rounded-[26px] bg-[#1c1c1e] py-1 pr-1 pl-4 text-[#f5f5f7] shadow-[0_8px_24px_rgba(0,0,0,0.18)] ring-1 ring-white/10 dark:bg-[#2c2c2e]'
-                            : ''
-                    "
-                    class="flex max-w-full min-w-0 items-center gap-3 max-sm:w-full max-sm:justify-between"
+                    v-if="visitReady"
+                    class="flex items-center gap-2.5 rounded-[26px] bg-[#1c1c1e] py-1 pr-1 pl-4 text-[#f5f5f7] dark:bg-[#2c2c2e]"
                 >
-                    <div
-                        v-if="visitReady"
+                    <p
                         data-testid="register-visit-summary"
-                        class="min-w-0"
+                        class="min-w-0 flex-1 truncate text-[13px]"
                     >
-                        <p class="truncate text-[13px] font-medium">
-                            {{ footerSummary
-                            }}<template v-if="form.priority === 'urgent'">
-                                · Urgent</template
-                            ><template
-                                v-if="
-                                    form.not_ready &&
-                                    form.visit_type === 'consultation'
-                                "
-                            >
-                                · Not ready to call</template
-                            >
-                        </p>
-                    </div>
-                    <Button
+                        {{ footerSummary
+                        }}<template v-if="form.priority === 'urgent'">
+                            · Urgent</template
+                        ><template
+                            v-if="
+                                form.not_ready &&
+                                form.visit_type === 'consultation'
+                            "
+                        >
+                            · Not ready to call</template
+                        >
+                    </p>
+                    <button
                         type="submit"
                         form="register-visit-form"
-                        size="lg"
-                        class="min-h-11 min-w-40 rounded-full px-5 font-semibold lg:min-h-9"
-                        :disabled="form.processing || !visitReady"
+                        class="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#007aff] px-5 py-2.5 font-bold text-white disabled:opacity-50"
+                        :disabled="form.processing"
                     >
                         <LoaderCircle
                             v-if="form.processing"
@@ -1623,7 +1537,7 @@ const footerSummary = computed(() =>
                         {{
                             form.processing ? 'Registering…' : 'Register visit'
                         }}
-                    </Button>
+                    </button>
                 </div>
             </div>
         </main>

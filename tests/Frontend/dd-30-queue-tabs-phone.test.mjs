@@ -10,10 +10,16 @@ const page = read('resources/js/pages/Queue/Index.vue');
 test("on phones the branch board and the doctor's queue use the same status pills, with 44 px tabs", () => {
     // Redesign round 2 (owner, 9 Dec 2026, layout C): both views take the Registration board's segmented status pills.
     // Clinic operation (owner, 19 Dec 2026): one board for both views, so one strip.
+    // Rebuild page 8 (owner, 22 Dec 2026): the strip is the Registration board's own status pills (they wrap, so no
+    // sideways scroll on a phone).
     const strips = page.match(
-        /ref="tabStrip"\s*class="min-w-0"\s*data-testid="queue-tab-strip"\s*>\s*<OperationalTabs\s*:model-value="activeTab"\s*variant="segmented"/g,
+        /ref="tabStrip"\s*role="tablist"[^>]*data-testid="queue-tab-strip"/g,
     );
     assert.equal(strips?.length, 1);
+    assert.match(
+        page,
+        /data-testid="queue-tab-strip"[\s\S]{0,40}<button[\s\S]{0,400}rounded-full px-\[11px\] py-1\.5 text-\[13px\] font-semibold/,
+    );
 
     const tabs = read('resources/js/components/ui/tabs/OperationalTabs.vue');
     assert.match(tabs, /max-lg:h-11/);

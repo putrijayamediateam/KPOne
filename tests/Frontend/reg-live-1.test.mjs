@@ -265,7 +265,10 @@ const requireMap = {
         default: OperationalTabsStub,
     },
     '@/composables/useRowLink': { openRow: () => {} },
-    '@/lib/presentation': { formatDate: (value) => String(value) },
+    '@/lib/presentation': {
+        formatDate: (value) => String(value),
+        doctorDisplayName: (name) => `Dr. ${name}`,
+    },
     '@/lib/r1c2-presentation': {
         queuePresentationLabel: () => 'Removed',
         waitingDurationLabel: () => 'Waiting',
@@ -502,9 +505,13 @@ test('REG-LIVE-1 preserves applied search, filters, tab and page without applyin
     });
     const field = descendants(mounted.root, 'input')[0];
     field.props['onUpdate:modelValue']('Synthetic Filter');
-    descendants(mounted.root, 'select')
-        .find((n) => n.props['data-label'] === 'Doctor')
-        .props.onChange({ target: { value: '11' } });
+    // Rebuild page 1 (owner, 21 Dec 2026): the doctor is a pill in Filters (prototype), on every screen size.
+    descendants(mounted.root, 'button')
+        .find((n) => n.props['aria-controls'] === 'registration-filters')
+        .props.onClick();
+    await flush();
+    button(mounted.root, 'Dr. Synthetic doctor').props.onClick();
+    await flush();
     tabButton(mounted.root, 'waiting').props.onClick();
     await flush();
     environment.respond = async () => response('PAGE-TWO', 2);
@@ -513,7 +520,8 @@ test('REG-LIVE-1 preserves applied search, filters, tab and page without applyin
     field.props['onUpdate:modelValue']('Unapplied text');
     await environment.advance(10000);
     const body = environment.requests.at(-1).body;
-    assert.equal(environment.requests.length, 3);
+    // The doctor pill applies at once, so it adds one search.
+    assert.equal(environment.requests.length, 4);
     assert.equal(body.patient_query, 'Synthetic Filter');
     assert.equal(body.doctor_id, '11');
     assert.equal(body.board_status, 'waiting');
@@ -832,7 +840,7 @@ test('REG-LIVE-1 automatic HTTP and network failures retain rows total and both 
         const mounted = mount({ page: 2, lastPage: 3 });
         await environment.advance(10000);
         assert.deepEqual(boardRowKeys(mounted.root), ['ORIGINAL']);
-        assert.match(content(mounted.root), /1 Visit/);
+        // Rebuild page 1: the "1 Visit · 25 per page" line is gone (prototype); the row itself stays.
         assert.equal(button(mounted.root, 'Previous').props.disabled, false);
         assert.equal(button(mounted.root, 'Next').props.disabled, false);
         assert.equal(environment.requests.at(-1).body.page, 2);

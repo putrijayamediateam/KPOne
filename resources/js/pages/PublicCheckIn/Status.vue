@@ -17,6 +17,7 @@ const props = defineProps<{
     status: {
         state: string;
         message: string;
+        note?: string | null;
         branch: string;
         visitKind?: string;
         called?: boolean;
@@ -335,6 +336,13 @@ onBeforeUnmount(() => {
                     </h1>
                     <p class="mx-auto max-w-sm leading-7 text-muted-foreground">
                         {{ status.message }}
+                    </p>
+                    <p
+                        v-if="status.note"
+                        class="mx-auto max-w-sm rounded-xl bg-[#fff4dc] px-3 py-2 text-left text-sm leading-6 text-[#7a4f00] dark:bg-warning/15 dark:text-warning"
+                        data-testid="intake-correction-note"
+                    >
+                        <b>Perlu dibetulkan:</b> {{ status.note }}
                     </p>
                 </div>
                 <div

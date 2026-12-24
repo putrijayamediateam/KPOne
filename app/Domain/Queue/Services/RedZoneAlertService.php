@@ -46,7 +46,7 @@ class RedZoneAlertService
         return $actor->is_active && $actor->hasRole('resident_doctor') && $actor->can('queue.call.own');
     }
 
-    /** @return list<array{visitNumber: string, queueNumber: string, waitingMinutes: int, takenBy: string|null, mine: bool, canTake: bool}> */
+    /** @return list<array{visitNumber: string, queueNumber: string, waitingMinutes: int, takenBy: string|null, mine: bool, canTake: bool, told: bool}> */
     public function alerts(User $actor, int $expectedBranchId): array
     {
         $branch = $this->branches->activeBranch($actor);
@@ -70,8 +70,12 @@ class RedZoneAlertService
             ->get()->keyBy('queue_entry_id');
         $names = User::query()->whereIn('id', $claims->pluck('claimed_by_user_id')->unique())->pluck('name', 'id');
         $mayTake = $this->mayTake($actor);
+        // The latest zone of each visit: not red means triage asked for the doctor without a red zone.
+        $told = DB::table('visit_triage_assessments as t')->whereIn('t.visit_id', $entries->pluck('visit_id'))
+            ->whereRaw('t.sequence = (select max(s.sequence) from visit_triage_assessments s where s.visit_id = t.visit_id)')
+            ->pluck('t.chosen_zone', 't.visit_id');
 
-        return array_values($entries->map(function (QueueEntry $entry) use ($claims, $names, $mayTake, $actor): array {
+        return array_values($entries->map(function (QueueEntry $entry) use ($claims, $names, $mayTake, $actor, $told): array {
             $claim = $claims->get($entry->id);
             $taken = $claim !== null && (int) $claim->claimed_by_user_id === (int) $entry->visit->assigned_doctor_user_id;
 
@@ -82,6 +86,7 @@ class RedZoneAlertService
                 'takenBy' => $taken ? (isset($names[$claim->claimed_by_user_id]) ? (string) $names[$claim->claimed_by_user_id] : null) : null,
                 'mine' => $taken && (int) $claim->claimed_by_user_id === $actor->id,
                 'canTake' => $mayTake && ! $taken,
+                'told' => $told->get($entry->visit_id) !== 'red',
             ];
         })->all());
     }
@@ -177,7 +182,8 @@ class RedZoneAlertService
             ->where('queue_entries.status', QueueEntry::STATUS_WAITING)
             ->where('visits.status', Visit::STATUS_REGISTERED)
             ->where('visits.visit_type', 'consultation')
-            ->whereRaw("(select t.chosen_zone from visit_triage_assessments t where t.visit_id = visits.id and t.organisation_id = visits.organisation_id order by t.sequence desc limit 1) = 'red'")
+            // Red, or triage ticked "Tell the doctor now" (owner, 22 Dec 2026), on the latest save.
+            ->whereRaw("(select t.chosen_zone = 'red' or t.tell_doctor from visit_triage_assessments t where t.visit_id = visits.id and t.organisation_id = visits.organisation_id order by t.sequence desc limit 1)")
             ->whereNotExists(fn ($flag) => $flag->selectRaw('1')->from('queue_call_holds')
                 ->whereColumn('queue_call_holds.queue_entry_id', 'queue_entries.id')->whereNull('queue_call_holds.closed_at'));
     }

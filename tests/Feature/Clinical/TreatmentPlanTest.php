@@ -433,7 +433,8 @@ class TreatmentPlanTest extends ClinicalTestCase
             $this->assertStringNotContainsString($mutation, $labels);
         }
         $workspace = file_get_contents(resource_path('js/pages/Dispensary/Show.vue'));
-        $this->assertStringContainsString('Print all labels', $workspace);
+        // Rebuild page 10 (owner, 24 Dec 2026, assertion 231): the prototype's button reads "Print labels".
+        $this->assertStringContainsString('Print labels', $workspace);
         // Owner-approved 2026-11-06 (Daniel's sentence-case nit): the single-label button reads "Print label".
         $this->assertStringContainsString('Print label', $workspace);
         $board = file_get_contents(resource_path('js/components/patient-board/PatientBoard.vue'));

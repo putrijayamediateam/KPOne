@@ -1,14 +1,10 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
-import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
-import ClinicSettingsTabs from '@/components/settings/ClinicSettingsTabs.vue';
+import SettingsFrame from '@/components/settings/SettingsFrame.vue';
 import { Button } from '@/components/ui/button';
 import { PageFrame } from '@/components/ui/page-frame';
-import { PageHeader } from '@/components/ui/page-header';
-import { StatusBadge } from '@/components/ui/status';
-import { Switch } from '@/components/ui/switch';
 
 const props = defineProps<{
     branchId: number;
@@ -143,14 +139,6 @@ const submit = () => {
         },
     });
 };
-// Page review (owner pick C, 9 Dec 2026): sections on the left, the switches in the middle and the fixed facts on the right.
-const section = ref<'details' | 'doctor'>('details');
-const sections = computed(() => [
-    { key: 'details' as const, label: 'Patient details' },
-    ...(props.autoAssign?.canManage
-        ? [{ key: 'doctor' as const, label: 'Doctor assignment' }]
-        : []),
-]);
 const fixedRows = [
     { label: 'Name', note: 'Required by system' },
     { label: 'Phone number', note: 'Required by system' },
@@ -162,311 +150,226 @@ const appliesTo = [
     { k: 'Registration · Quick create', v: 'New patients only' },
     { k: 'Patients · Create patient', v: 'New patients only' },
 ];
-const chosenCount = computed(
-    () => choices.filter((choice) => form[choice.key]).length,
-);
+// Rebuild page 12 (owner, 22 Dec 2026): the prototype's Required details table. "Make required" / "Make optional"
+// saves at once, with the same lock version and retry key as before.
+const toggle = (key: (typeof choices)[number]['key']) => {
+    form[key] = !form[key];
+    submit();
+};
+// The prototype's Turn on / Turn off saves the switch at once.
+const toggleAuto = () => {
+    autoForm.enabled = !(props.autoAssign?.enabled ?? false);
+    saveAuto();
+};
+const autoTiles = computed(() => [
+    { k: 'Status', v: props.autoAssign?.enabled ? 'On' : 'Off' },
+    {
+        k: 'How',
+        v: "Next free doctor on today's roster; if every doctor is busy, one of them",
+    },
+    { k: 'Where this applies', v: 'Register visit and Accept a check-in' },
+    { k: 'Branch', v: props.autoAssign?.branchName ?? '' },
+]);
 const cardClass =
-    'min-w-0 rounded-2xl bg-card p-4 shadow-card sm:p-5 dark:ring-1 dark:ring-white/5';
+    'min-w-0 rounded-[18px] bg-card p-5 shadow-card dark:ring-1 dark:ring-white/5';
 </script>
 
 <template>
     <Head title="Registration settings" />
-    <PageFrame>
-        <PageHeader title="Registration settings">
-            <template #back>
-                <BackLink href="/clinic-management" label="Clinic Management" />
-            </template>
-            <template #description>
-                These settings apply to new patient registration across the
-                organisation. Existing patient records and visits are unchanged.
-            </template>
-        </PageHeader>
-        <ClinicSettingsTabs current="registration" />
-        <div
-            class="grid min-w-0 items-start gap-4 lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_320px]"
-        >
-            <nav
-                aria-label="Registration settings sections"
-                class="flex min-w-0 [scrollbar-width:none] gap-1 overflow-x-auto rounded-2xl bg-card p-2 shadow-card lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:flex-col lg:overflow-visible lg:p-3 dark:ring-1 dark:ring-white/5"
+    <PageFrame width="default">
+        <SettingsFrame current="registration" />
+        <div class="grid min-w-0 items-start gap-4 lg:grid-cols-2">
+            <form
+                id="registration-settings-form"
+                :class="cardClass"
+                novalidate
+                data-test="registration-top-card"
+                @submit.prevent="submit"
             >
-                <button
-                    v-for="item in sections"
-                    :key="item.key"
-                    type="button"
-                    :aria-current="section === item.key ? 'true' : undefined"
-                    :class="[
-                        'flex min-h-11 shrink-0 items-center gap-2 rounded-[10px] px-3 text-left text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-10',
-                        section === item.key
-                            ? 'bg-primary/10 font-semibold text-link'
-                            : 'text-foreground hover:bg-muted',
-                    ]"
-                    @click="section = item.key"
-                >
-                    <span class="flex-1">{{ item.label }}</span>
-                    <span
-                        v-if="
-                            (item.key === 'details' && requirementsDirty) ||
-                            (item.key === 'doctor' && autoDirty)
-                        "
-                        class="size-2 rounded-full bg-warning"
-                        aria-label="Unsaved change"
-                    />
-                </button>
-            </nav>
-
-            <div
-                v-show="section === 'details'"
-                class="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-1"
-            >
-                <div
-                    class="rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 shadow-card sm:p-5 dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.30),rgba(0,98,204,0.10))]"
-                    data-test="registration-top-card"
-                >
-                    <div
-                        class="flex flex-wrap items-center justify-between gap-3"
-                    >
-                        <p class="text-[17px] font-semibold">
-                            <span class="tabular-nums">{{
-                                fixedRows.length + chosenCount
-                            }}</span>
-                            of
-                            {{ fixedRows.length + choices.length }} details
-                            required
-                        </p>
-                        <div class="flex items-center gap-3">
-                            <span
-                                v-if="requirementsDirty"
-                                role="status"
-                                class="text-[12.5px] text-muted-foreground"
-                                >Unsaved changes</span
-                            >
-                            <Button
-                                type="submit"
-                                form="registration-settings-form"
-                                class="min-h-11 lg:min-h-9"
-                                :disabled="form.processing"
-                                >{{
-                                    form.processing
-                                        ? 'Saving…'
-                                        : 'Save requirements'
-                                }}</Button
-                            >
-                        </div>
-                    </div>
-                    <ul
-                        class="mt-3 grid grid-cols-3 gap-3"
-                        aria-label="Required details"
-                    >
-                        <li class="rounded-xl bg-card/70 p-3">
-                            <span
-                                class="block text-xl font-semibold tabular-nums"
-                                >{{ fixedRows.length }}</span
-                            >
-                            <span class="text-[13px] text-muted-foreground"
-                                >Always required</span
-                            >
-                        </li>
-                        <li class="rounded-xl bg-card/70 p-3">
-                            <span
-                                class="block text-xl font-semibold tabular-nums"
-                                >{{ chosenCount }}</span
-                            >
-                            <span class="text-[13px] text-muted-foreground"
-                                >Required by you</span
-                            >
-                        </li>
-                        <li class="rounded-xl bg-card/70 p-3">
-                            <span
-                                class="block text-xl font-semibold tabular-nums"
-                                >{{ choices.length - chosenCount }}</span
-                            >
-                            <span class="text-[13px] text-muted-foreground"
-                                >Optional</span
-                            >
-                        </li>
-                    </ul>
-                </div>
-                <form
-                    id="registration-settings-form"
-                    :class="cardClass"
-                    class="space-y-3"
-                    novalidate
-                    @submit.prevent="submit"
-                >
-                    <h2 class="text-[17px] font-semibold">
-                        Choose which details are required in patient
-                        registration
-                    </h2>
-                    <div class="divide-y">
-                        <div
-                            v-for="choice in choices"
-                            :key="choice.key"
-                            class="flex min-h-[68px] items-center justify-between gap-4 py-2"
+                <h2 class="text-[15px] font-bold">Required details</h2>
+                <p class="mt-0.5 text-[12px] text-muted-foreground">
+                    Always required by KPJaya, or required by you
+                </p>
+                <table class="mt-3 w-full text-[13px]">
+                    <thead>
+                        <tr
+                            class="border-b border-black/10 text-left text-[12px] text-[#6e6e73] dark:border-white/10 dark:text-zinc-400"
                         >
-                            <div class="min-w-0">
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <span class="text-sm font-medium">{{
-                                        choice.label
-                                    }}</span>
-                                    <StatusBadge
-                                        :status="
-                                            form[choice.key]
-                                                ? 'required'
-                                                : 'optional'
-                                        "
-                                        :label="
-                                            form[choice.key]
-                                                ? 'Required'
-                                                : 'Optional'
-                                        "
-                                        :tone="
-                                            form[choice.key]
-                                                ? 'success'
-                                                : 'neutral'
-                                        "
-                                    />
-                                </div>
-                                <p
-                                    :id="`${choice.key}-help`"
-                                    class="text-[12.5px] text-muted-foreground"
-                                >
-                                    {{ choice.help }}
-                                </p>
-                            </div>
-                            <Switch
-                                :model-value="form[choice.key]"
-                                :label="`${choice.label} required`"
-                                hide-word
-                                @update:model-value="form[choice.key] = $event"
-                            />
-                        </div>
-                    </div>
-                    <InputError
-                        :message="
-                            form.errors.lock_version ||
-                            errorFor('settings') ||
-                            form.errors.expected_branch_id ||
-                            form.errors.idempotency_key ||
-                            form.errors.require_date_of_birth ||
-                            form.errors.require_nationality ||
-                            form.errors.require_email ||
-                            form.errors.require_address
-                        "
-                    />
-                    <Button
-                        v-if="
-                            form.errors.lock_version ||
-                            form.errors.expected_branch_id
-                        "
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        @click="reloadLatest"
-                        >Reload latest settings</Button
-                    >
-                    <p v-if="saved" role="status" class="text-sm">
-                        Registration settings saved.
-                    </p>
-                </form>
-            </div>
-
-            <div
-                v-show="section === 'details'"
-                class="grid min-w-0 gap-4 lg:col-start-2 xl:col-start-3 xl:row-start-1"
-            >
-                <section :class="cardClass" aria-labelledby="fixed-heading">
-                    <h2 id="fixed-heading" class="text-[15px] font-semibold">
-                        Always required
-                    </h2>
-                    <ul class="mt-2 divide-y text-sm">
-                        <li
+                            <th class="px-2.5 py-2 font-semibold">Detail</th>
+                            <th class="px-2.5 py-2 font-semibold">Rule</th>
+                            <th class="px-2.5 py-2">
+                                <span class="sr-only">Change</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
                             v-for="row in fixedRows"
                             :key="row.label"
-                            class="flex items-center justify-between gap-3 py-2"
+                            class="border-b border-black/5 dark:border-white/5"
                         >
-                            <span>{{ row.label }}</span>
-                            <span
-                                class="text-right text-[12.5px] text-muted-foreground"
-                                >{{ row.note }}</span
-                            >
-                        </li>
-                    </ul>
-                </section>
-                <section :class="cardClass" aria-labelledby="applies-heading">
-                    <h2 id="applies-heading" class="text-[15px] font-semibold">
-                        Where these apply
-                    </h2>
-                    <ul class="mt-2 divide-y text-sm">
-                        <li
-                            v-for="row in appliesTo"
-                            :key="row.k"
-                            class="grid gap-0.5 py-2"
+                            <td class="px-2.5 py-3 text-[14px] font-bold">
+                                {{ row.label }}
+                            </td>
+                            <td class="px-2.5 py-3">
+                                <span
+                                    class="rounded-full bg-black/[0.06] px-2 py-0.5 text-[12px] font-bold text-[#3a3a3c] dark:bg-white/10 dark:text-zinc-300"
+                                    >Always required</span
+                                ><span
+                                    v-if="row.note !== 'Required by system'"
+                                    class="ml-1.5 text-[12px] text-muted-foreground"
+                                    >{{
+                                        row.note.replace('Required; ', '')
+                                    }}</span
+                                >
+                                <span class="sr-only">{{ row.note }}</span>
+                            </td>
+                            <td />
+                        </tr>
+                        <tr
+                            v-for="choice in choices"
+                            :key="choice.key"
+                            class="border-b border-black/5 last:border-0 dark:border-white/5"
                         >
-                            <span>{{ row.k }}</span>
-                            <span class="text-[12.5px] text-muted-foreground">{{
-                                row.v
-                            }}</span>
-                        </li>
-                    </ul>
-                </section>
-            </div>
-
+                            <td class="px-2.5 py-3">
+                                <span
+                                    class="text-[14px] font-bold"
+                                    :title="choice.help"
+                                    >{{ choice.label }}</span
+                                >
+                                <span
+                                    :id="`${choice.key}-help`"
+                                    class="sr-only"
+                                    >{{ choice.help }}</span
+                                >
+                            </td>
+                            <td class="px-2.5 py-3">
+                                <span
+                                    class="rounded-full px-2 py-0.5 text-[12px] font-bold"
+                                    :class="
+                                        form[choice.key]
+                                            ? 'bg-[#e8f0fe] text-[#006ae0] dark:bg-blue-500/15 dark:text-blue-300'
+                                            : 'bg-[#fff4dc] text-[#8a5a00] dark:bg-amber-500/15 dark:text-amber-300'
+                                    "
+                                    >{{
+                                        form[choice.key]
+                                            ? 'Required by you'
+                                            : 'Optional'
+                                    }}</span
+                                >
+                            </td>
+                            <td class="px-2.5 py-3 text-right">
+                                <button
+                                    type="button"
+                                    class="text-[13px] font-bold text-[#006ae0] hover:underline disabled:opacity-50 dark:text-blue-300"
+                                    :aria-describedby="`${choice.key}-help`"
+                                    :disabled="form.processing"
+                                    @click="toggle(choice.key)"
+                                >
+                                    {{
+                                        form[choice.key]
+                                            ? 'Make optional'
+                                            : 'Make required'
+                                    }}<span class="sr-only">
+                                        : {{ choice.label }}</span
+                                    >
+                                </button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                <p class="mt-3 text-[12px] text-muted-foreground">
+                    Applies to new patients only:
+                    {{ appliesTo.map((row) => row.k).join(', ') }}. Existing
+                    patient records and visits are unchanged.
+                </p>
+                <InputError
+                    :message="
+                        form.errors.lock_version ||
+                        errorFor('settings') ||
+                        form.errors.expected_branch_id ||
+                        form.errors.idempotency_key ||
+                        form.errors.require_date_of_birth ||
+                        form.errors.require_nationality ||
+                        form.errors.require_email ||
+                        form.errors.require_address
+                    "
+                />
+                <Button
+                    v-if="
+                        form.errors.lock_version ||
+                        form.errors.expected_branch_id
+                    "
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    class="mt-2"
+                    @click="reloadLatest"
+                    >Reload latest settings</Button
+                >
+                <p
+                    v-if="requirementsDirty && !form.processing"
+                    class="mt-2 text-xs font-medium text-warning-strong"
+                >
+                    Not saved yet.
+                </p>
+                <p v-if="saved" role="status" class="mt-2 text-[13px]">
+                    Registration settings saved.
+                </p>
+            </form>
             <section
                 v-if="autoAssign?.canManage"
-                v-show="section === 'doctor'"
+                :class="cardClass"
                 aria-labelledby="auto-assign-heading"
-                class="min-w-0 lg:col-start-2 lg:row-start-1 xl:col-end-4"
             >
-                <form
-                    :class="cardClass"
-                    class="space-y-3"
-                    novalidate
-                    @submit.prevent="saveAuto"
-                >
-                    <h2
-                        id="auto-assign-heading"
-                        class="text-[17px] font-semibold"
-                    >
-                        Assign the doctor automatically
-                        <span class="font-normal text-muted-foreground"
-                            >({{ autoAssign.branchName }})</span
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <h2
+                            id="auto-assign-heading"
+                            class="text-[15px] font-bold"
                         >
-                    </h2>
-                    <p class="text-sm text-muted-foreground">
-                        When this is on, a visit registered without a doctor
-                        goes to the next free doctor on today's roster. The CA
-                        can still choose a doctor, with a reason. It is off by
-                        default.
-                    </p>
-                    <div
-                        class="flex min-h-11 items-center justify-between gap-3"
-                    >
-                        <span class="text-sm font-medium"
-                            >Assign the doctor automatically at this
-                            branch</span
-                        >
-                        <Switch
-                            :model-value="autoForm.enabled"
-                            label="Assign the doctor automatically at this branch"
-                            hide-word
-                            @update:model-value="autoForm.enabled = $event"
-                        />
+                            Doctor assignment
+                        </h2>
+                        <p class="mt-0.5 text-[12px] text-muted-foreground">
+                            Assign the doctor automatically at this branch
+                            (Director switch). It is off by default.
+                        </p>
                     </div>
-                    <p
-                        v-if="autoDirty"
-                        role="status"
-                        class="text-xs font-medium text-warning-strong"
-                    >
-                        Unsaved change. Press Save to keep it.
-                    </p>
-                    <InputError :message="autoForm.errors.lock_version" />
                     <Button
-                        type="submit"
+                        type="button"
+                        class="h-9 rounded-full px-4 text-[13px] font-bold"
                         :disabled="autoForm.processing"
-                        class="min-h-11 lg:min-h-9"
-                        >Save doctor assignment</Button
+                        data-testid="auto-assign-toggle"
+                        @click="toggleAuto"
+                        >{{
+                            autoAssign.enabled ? 'Turn off' : 'Turn on'
+                        }}</Button
                     >
-                </form>
+                </div>
+                <dl class="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <div
+                        v-for="tile in autoTiles"
+                        :key="tile.k"
+                        class="min-w-0 rounded-[12px] bg-black/[0.04] px-2.5 py-2 dark:bg-white/[0.06]"
+                    >
+                        <dt
+                            class="text-[12px] text-[#6e6e73] dark:text-zinc-400"
+                        >
+                            {{ tile.k }}
+                        </dt>
+                        <dd class="mt-0.5 text-[14px] font-bold break-words">
+                            {{ tile.v }}
+                        </dd>
+                    </div>
+                </dl>
+                <p
+                    v-if="autoDirty && !autoForm.processing"
+                    role="status"
+                    class="mt-2 text-xs font-medium text-warning-strong"
+                >
+                    Unsaved change. Press Save to keep it.
+                </p>
+                <InputError :message="autoForm.errors.lock_version" />
             </section>
         </div>
     </PageFrame>

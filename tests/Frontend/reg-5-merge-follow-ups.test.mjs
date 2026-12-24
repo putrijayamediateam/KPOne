@@ -6,7 +6,8 @@ import test from 'node:test';
 const read = (path) =>
     readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const note = read('resources/js/components/patient/MergedFromNote.vue');
-const index = read('resources/js/pages/Patient/Index.vue');
+// Rebuild page 7 (owner, 22 Dec 2026): the directory rows live in the left pane.
+const index = read('resources/js/components/patient/PatientDirectoryPane.vue');
 const picker = read('resources/js/pages/Registration/Create.vue');
 const show = read('resources/js/pages/Patient/Show.vue');
 const problems = read(
@@ -33,7 +34,8 @@ test('REG-5: search rows and the Registration picker show who was merged in', ()
 });
 
 test('REG-5: a merged guardian shows read only and only when the record has none', () => {
-    assert.match(show, /v-else-if="mergedGuardian"/);
+    // Rebuild page 7 (owner, 22 Dec 2026): the Guardian contact card names the merged record in its sub line.
+    assert.match(show, /v-if="!patient\.guardian && mergedGuardian"/);
     assert.match(show, /From merged record/);
     assert.match(show, /Read-only\./);
     assert.doesNotMatch(

@@ -48,17 +48,22 @@ test('the pop-up goes back to the visit and is titled Triage · queue number · 
         loose,
         /Triage<template v-if="visit\.queueNumber"> · \{\{ visit\.queueNumber \}\}<\/template > · \{\{ visit\.patientName \}\}/,
     );
-    assert.match(page, /data-testid="triage-patient-card"/);
-    assert.match(page, /data-testid="triage-patient-allergies"/);
+    // Rebuild page 4 (owner, 22 Dec 2026): "← Back to Visit A-002" as in the prototype; no allergies line in the pop-up.
+    assert.match(loose, />Back<\/span > to Visit/);
+    assert.doesNotMatch(page, /data-testid="triage-patient-card"/);
 });
 
-test('each reading is its own labelled field, four to a row, with the earlier reading shown', () => {
+test('each reading is its own labelled 40px box, four to a row, with no note under it', () => {
     assert.match(loose, /v-for="f in fields"/);
     assert.match(page, /grid-cols-2 gap-2\.5 sm:grid-cols-4/);
     assert.match(loose, /:for="`triage-\$\{f\.key\}`"/);
-    assert.match(page, /props\.latest\?\.readings\[key\] \?\? null/);
-    assert.match(loose, /Earlier \{\{ earlier\(f\.key\) \}\}/);
-    assert.match(page, /Retake: this reading crossed a limit/);
+    // Rebuild page 4 (owner, 22 Dec 2026): the prototype's plain boxes; the help line says to retake a crossed reading.
+    assert.match(
+        page,
+        /h-10 w-full min-w-0 rounded-\[10px\] border-\[1px\] border-solid/,
+    );
+    assert.doesNotMatch(loose, /Earlier \{\{ earlier\(f\.key\) \}\}/);
+    assert.doesNotMatch(page, /Retake: this reading crossed a limit/);
 });
 
 test('red flags and yellow signs are fields that open a list, more than one can be ticked', () => {
@@ -74,18 +79,27 @@ test('red flags and yellow signs are fields that open a list, more than one can 
 test('the suggested zone line takes its colour once something is entered, and says why', () => {
     assert.match(
         loose,
-        /assessment && anythingEntered \? zoneWash\(assessment\.zone\) : 'bg-muted\/60 text-foreground'/,
+        /assessment && anythingEntered \? zoneCard\(assessment\.zone\) : 'bg-muted\/60 text-foreground'/,
     );
     assert.match(
         loose,
         /Suggested zone: \{\{ zoneLabel\(assessment\.zone\) \}\}/,
     );
-    assert.match(page, /'A red flag is ticked\.'/);
-    assert.match(page, /past the \$\{result\.zone\} limit\./);
+    // Rebuild page 4 (owner, 22 Dec 2026): the prototype's solid colours and words ("Temperature 39.5 °C or more").
+    assert.match(page, /red: 'bg-\[#c7141f\] text-white'/);
+    assert.match(page, /`Red flag: \$\{signLabels\('red_flag_codes'\)\}`/);
+    assert.match(page, /'or more' : 'or less'/);
+    assert.match(page, /'All readings within limits'/);
+    assert.doesNotMatch(loose, /readings blank\./);
+});
+
+test("Tell the doctor now is a tick box that puts the patient on the doctors' alert", () => {
+    assert.match(page, /data-testid="triage-tell-doctor"/);
     assert.match(
-        loose,
-        /\{\{ missingNames\.length \}\} of \{\{ fields\.length \}\} readings blank\./,
+        page,
+        /Tell the doctor now \(an alert on the doctor's screen\)/,
     );
+    assert.match(page, /tell_doctor: false,/);
 });
 
 test('Zone to save is a select that starts on the suggested zone, with the reason beside it', () => {

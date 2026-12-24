@@ -48,6 +48,8 @@ class CallHoldService
             'call_hold_id' => [$clear ? 'required' : 'prohibited', 'integer', 'min:1'],
             'lock_version' => [$clear ? 'required' : 'nullable', 'integer', 'min:1'],
             'reason_code' => [$clear ? 'prohibited' : 'required', Rule::in(array_keys(self::REASONS))],
+            // Rebuild page 3 (owner, 22 Dec 2026): choosing another reason replaces the active flag in one step.
+            'replace_call_hold_id' => [$clear ? 'prohibited' : 'nullable', 'integer', 'min:1'],
             'idempotency_key' => ['required', 'uuid'],
             // Owner, 4 Dec 2026: the CA can record the Panel balance as the visit's Panel note while clearing the flag.
             'panel_note' => [$clear ? 'sometimes' : 'prohibited', 'nullable', 'string', 'max:500'],
@@ -59,7 +61,7 @@ class CallHoldService
         $branch = $authority->branch($actor, $data['expected_branch_id']);
         $entry = QueueEntry::query()->where('organisation_id', $actor->organisation_id)->where('branch_id', $branch->id)->where('visit_id', $visit->id)->firstOrFail();
         Gate::forUser($actor)->authorize($clear ? 'clearReadiness' : 'setReadiness', $entry);
-        $payload = ['action' => $clear ? 'clear' : 'set', 'entry' => $entry->id, 'queue_version' => (int) $data['queue_lock_version'], 'flag' => $data['call_hold_id'] ?? null, 'version' => $data['lock_version'] ?? null, 'reason' => $data['reason_code'] ?? null, 'note' => $noteGiven ? hash('sha256', (string) $note) : null, 'visit_version' => $noteGiven ? (int) $data['visit_lock_version'] : null];
+        $payload = ['action' => $clear ? 'clear' : 'set', 'entry' => $entry->id, 'queue_version' => (int) $data['queue_lock_version'], 'flag' => $data['call_hold_id'] ?? null, 'version' => $data['lock_version'] ?? null, 'reason' => $data['reason_code'] ?? null, 'replace' => $data['replace_call_hold_id'] ?? null, 'note' => $noteGiven ? hash('sha256', (string) $note) : null, 'visit_version' => $noteGiven ? (int) $data['visit_lock_version'] : null];
 
         return DB::transaction(function () use ($actor, $visit, $entry, $branch, $authority, $data, $payload, $clear, $noteGiven, $note): array {
             ConsultationLocks::users($actor->organisation_id, [$actor->id, $visit->assigned_doctor_user_id]);
@@ -89,7 +91,15 @@ class CallHoldService
                 }
                 $this->finish($flag, 'cleared', $actor, $visit->assigned_doctor_user_id);
             } else {
-                if ($flag) {
+                if ($flag && isset($data['replace_call_hold_id'])) {
+                    if ($flag->id !== (int) $data['replace_call_hold_id'] || $flag->lock_version !== (int) ($data['lock_version'] ?? 0)) {
+                        $this->refuse('The flag has changed. Reload the page.');
+                    }
+                    if ($flag->reason_code === $data['reason_code']) {
+                        $this->refuse('This queue entry is already marked not ready to call for that reason.');
+                    }
+                    $this->finish($flag, 'cleared', $actor, $visit->assigned_doctor_user_id);
+                } elseif ($flag) {
                     $this->refuse('This queue entry is already marked not ready to call.');
                 }
                 $flag = new CallHold;

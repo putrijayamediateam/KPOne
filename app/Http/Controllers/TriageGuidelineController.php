@@ -49,6 +49,9 @@ class TriageGuidelineController extends Controller
                 'id' => $v->id,
                 'versionNumber' => $v->version_number,
                 'status' => $v->status,
+                // Settings rebuild (22 Dec 2026): the prototype's Versions table names the signing doctor and date.
+                'approvingDoctorName' => $v->approving_doctor_name,
+                'doctorSignedOn' => $v->doctor_signed_on->format('j M Y'),
                 'enteredBy' => $names[$v->entered_by_user_id] ?? 'Staff member',
                 'enteredAt' => $v->entered_at->setTimezone($timezone)->format('j M Y'),
                 'approvedBy' => $v->approved_by_user_id ? ($names[$v->approved_by_user_id] ?? 'Staff member') : null,

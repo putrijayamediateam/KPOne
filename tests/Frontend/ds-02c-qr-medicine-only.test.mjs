@@ -25,7 +25,8 @@ test('staff review hides doctor and reasons for a medicine-only intake', () => {
     const review = read('resources/js/pages/RegistrationReview/Show.vue');
     assert.match(review, /const medicineOnly = computed/);
     assert.equal(
-        (review.match(/v-if="!medicineOnly"/g) ?? []).length >= 4,
+        // Rebuild page 5 (owner, 22 Dec 2026): the reason picker left with the prototype, so one fewer.
+        (review.match(/v-if="!medicineOnly"/g) ?? []).length >= 3,
         true,
     );
 });

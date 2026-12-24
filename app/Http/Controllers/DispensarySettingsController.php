@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Access\BranchAccessService;
+use App\Domain\Clinical\Dispensary\Labels\DrugLabelLayout;
 use App\Domain\Clinical\Dispensary\Services\DispensarySettingsService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,8 +22,11 @@ class DispensarySettingsController extends Controller
         return Inertia::render('Dispensary/Settings', [
             'branch' => ['id' => $branch->id, 'name' => $branch->name],
             'settings' => $settings->current($branch),
-            // CL3: the link to the waiting list shows only for someone who may open it (the CA Supervisor).
-            'canOpenDoctorChecks' => $request->user()->can('dispensary.doctor_check.override.branch'),
+            // Rebuild page 12 (owner, 23 Dec 2026): the prototype's Labels card, read from the label layout itself.
+            'labels' => [
+                'size' => DrugLabelLayout::DRUG_LABEL_PAGE_SIZE['width'].' × '.DrugLabelLayout::DRUG_LABEL_PAGE_SIZE['height'].' mm',
+                'controlledMarker' => DrugLabelLayout::CONTROLLED_MARKER,
+            ],
         ]);
     }
 
@@ -33,9 +37,7 @@ class DispensarySettingsController extends Controller
         } catch (ValidationException $exception) {
             throw $exception->redirectTo(route('dispensary-settings.show'));
         }
-        $message = $request->has('allergy_question_required')
-            ? ($row->allergy_question_required ? 'The allergy question is now asked on every case at this branch.' : 'The allergy question is now asked on OTC cases only at this branch.')
-            : ($row->doctor_check_required ? 'Doctor\'s check turned on for this branch.' : 'Doctor\'s check turned off for this branch.');
+        $message = $row->allergy_question_required ? 'The allergy question is now asked on every case at this branch.' : 'The allergy question is now asked on OTC cases only at this branch.';
         Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
 
         return to_route('dispensary-settings.show');

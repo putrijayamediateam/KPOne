@@ -2,51 +2,39 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-// Redesign round 2 (owner, 9 Dec 2026, layout B): the Patients list gets the dark island, the pills under the search
-// and today's patients as a slim strip.
-const page = readFileSync(
-    new URL('../../resources/js/pages/Patient/Index.vue', import.meta.url),
-    'utf8',
-);
+// Rebuild page 7 (owner, 22 Dec 2026): the prototype's Patients page. A left pane with the search box, "Search by" and
+// "Sort", "+ Create patient" and the list; the chosen record on the right. Replaces round 2's dark island, search pills
+// and today's strip (owner, 9 Dec 2026).
+const read = (path) =>
+    readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+const page = read('resources/js/pages/Patient/Index.vue');
+const pane = read('resources/js/components/patient/PatientDirectoryPane.vue');
+const frame = read('resources/js/components/patient/PatientsFrame.vue');
 
-test('a dark island at the right end of the view tabs row holds Merge requests, Create patient and Register visit', () => {
-    const start = page.indexOf('data-testid="patients-island"');
-    const island = page.slice(start, page.indexOf('</nav>', start));
-
-    assert.ok(start > page.indexOf('<nav'));
+test('the Patients header holds the Front desk pills and the Patient directory and Merge requests tabs', () => {
+    assert.match(page, /<PatientsFrame\s+active="dir"/);
     assert.match(
-        island,
-        /ml-auto[^"]*rounded-\[26px\] bg-\[#1c1c1e\][^"]*dark:bg-\[#2c2c2e\]/,
+        frame,
+        /props\.canSeeMergeRequests[\s\S]*?href: '\/patient-merges'/,
     );
-    assert.match(
-        island,
-        /v-if="canSeeMergeRequests"\s+href="\/patient-merges"/,
-    );
-    assert.match(island, /v-if="canCreate"[\s\S]*href="\/patients\/create"/);
-    assert.match(
-        island,
-        /v-if="canRegisterVisit"[\s\S]*href="\/registration\/create"/,
-    );
-    // Register visit shows once.
-    assert.equal(page.match(/href="\/registration\/create"/g)?.length, 1);
+    assert.doesNotMatch(page, /data-testid="patients-island"/);
 });
 
-test('the search box comes first with Search inside it, and the search type pills sit below', () => {
-    const form = page.slice(page.indexOf('<form'), page.indexOf('</form>'));
-
+test('the search box comes first, then Search type and Sort, then Create patient for those who may', () => {
     assert.ok(
-        form.indexOf('placeholder="Enter at least 3 characters"') <
-            form.indexOf('id="patient-search-type"'),
+        pane.indexOf('placeholder="Search name, IC or phone"') <
+            pane.indexOf('label="Search type"'),
     );
-    assert.match(
-        form,
-        /placeholder="Enter at least 3 characters"\s*\/><Button\s+type="submit"\s+class="absolute/,
+    assert.ok(
+        pane.indexOf('label="Search type"') <
+            pane.indexOf('href="/patients/create"'),
     );
+    assert.match(pane, /v-if="canCreate"\s+href="\/patients\/create"/);
 });
 
-test("today's patients are a strip of chips shown only when someone is on today's boards, and the page is full width", () => {
-    assert.match(page, /v-if="today && today\.length"/);
-    assert.match(page, /data-testid="patient-today"/);
+test('the list shows recent patients of the branch until a search runs, and the page is full width', () => {
+    assert.match(pane, /results\.value \?\? props\.recent \?\? \[\]/);
+    assert.match(pane, /data-testid="patient-directory-row"/);
     assert.doesNotMatch(page, /<aside/);
     assert.doesNotMatch(page, /border-dashed/);
 });

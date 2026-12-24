@@ -8,7 +8,8 @@ const show = readFileSync('resources/js/pages/Patient/Show.vue', 'utf8');
 
 test('profile detail row labels a passport as Passport', () => {
     assert.match(show, /type === 'passport' \? 'Passport' : 'IC'/);
-    assert.match(show, /'Add identifier'\s*:\s*'Add first identifier'/);
+    // Rebuild page 7 (owner, 22 Dec 2026): one blue "Add identifier" button on the Identifiers tab.
+    assert.match(show, />\s*Add identifier\s*</);
 });
 
 test('identifier form uses labelled type chips, not a native select', () => {
@@ -22,18 +23,16 @@ test('identifier form uses labelled type chips, not a native select', () => {
         /:aria-checked="\s*identifierForm\.identifier_type\s*===\s*option\.value\s*"/,
     );
     assert.match(show, /identifierIssuer\(/);
-    assert.match(show, />Cancel<\/Button/);
+    // Rebuild page 7 (owner, 22 Dec 2026): the prototype's pill buttons.
+    assert.match(show, /@click="cancelIdentifier"\s*>\s*Cancel\s*<\/button/);
     assert.match(show, /preserveScroll: true,\s*onSuccess/);
     assert.match(show, /useClearErrorsOnEdit\(identifierForm\)/);
 });
 
-// Redesign round 2 (owner OK 9 Dec 2026): the tabs are the segmented sliding pill.
-test('design B: profile card on the left, visits, identifiers and record history in tabs', () => {
-    assert.match(show, /lg:grid-cols-\[340px_minmax\(0,1fr\)\]/);
-    assert.match(
-        show,
-        /<OperationalTabs\s+v-model="tab"\s+:tabs="profileTabs"\s+label="Patient record"\s+variant="segmented"/,
-    );
+// Rebuild page 7 (owner, 22 Dec 2026): the record sits beside the directory pane; Visits, Identifiers and Record
+// history are pill tabs in one card. Replaces design B's left profile card (owner OK 9 Dec 2026).
+test('the record: visits, identifiers and record history in tabs', () => {
+    assert.match(show, /role="tablist"\s+aria-label="Patient record"/);
 
     for (const panel of ['Visits', 'Identifiers', 'Record history']) {
         assert.match(
@@ -42,12 +41,6 @@ test('design B: profile card on the left, visits, identifiers and record history
         );
     }
 
-    // An empty row offers "+ Add" only to someone who may edit; the missing identifier opens the Identifiers tab.
-    assert.match(
-        show,
-        /v-if="\s*row\.value === '—' && patient\.can\.update\s*"/,
-    );
-    assert.match(show, /@click="addFirstIdentifier"/);
     assert.doesNotMatch(show, /Hide helpful info/);
 });
 
@@ -82,7 +75,8 @@ test('Register visit from the profile opens over that profile and closes back to
     );
     assert.match(create, /<PatientProfile v-bind="profile" backdrop \/>/);
     assert.match(create, /router\.visit\(closeHref\)/);
-    assert.equal(create.match(/:href="closeHref"/g)?.length, 2);
+    // Rebuild page 2 (owner, 21 Dec 2026): like the prototype, only the × closes; there is no Cancel button.
+    assert.equal(create.match(/:href="closeHref"/g)?.length, 1);
     assert.match(create, /return_to_patient: true/);
 });
 

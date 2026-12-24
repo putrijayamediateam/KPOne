@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
-import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
-import ClinicSettingsTabs from '@/components/settings/ClinicSettingsTabs.vue';
+import SettingsFrame from '@/components/settings/SettingsFrame.vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { PageFrame } from '@/components/ui/page-frame';
-import { PageHeader } from '@/components/ui/page-header';
-import { StatusBadge } from '@/components/ui/status';
-import { openRow } from '@/composables/useRowLink';
 
 // TRI-1b: the triage guideline settings (Director, HR Manager). One person enters a version from the signed paper
 // copy; someone else checks it and approves it. KPJaya ships no clinical list. Wording and limits only.
@@ -53,6 +55,8 @@ const props = defineProps<{
         enteredAt: string;
         approvedBy: string | null;
         approvedAt: string | null;
+        approvingDoctorName: string;
+        doctorSignedOn: string;
     }>;
     readings: string[];
     // CL3: a replaced or discarded version opened from the Versions list (?version=id), read only.
@@ -104,11 +108,11 @@ const limitText = (
     )?.limit_value ?? '';
 const statusTone = (status: string) =>
     ({
-        approved: 'success',
-        draft: 'warning',
-        replaced: 'neutral',
-        discarded: 'neutral',
-    })[status] as 'success' | 'warning' | 'neutral';
+        approved:
+            'bg-[#e9f8ee] text-[#1d7a3a] dark:bg-emerald-500/15 dark:text-emerald-300',
+        draft: 'bg-[#fff4dc] text-[#8a5a00] dark:bg-amber-500/15 dark:text-amber-300',
+    })[status] ??
+    'bg-black/[0.06] text-[#3a3a3c] dark:bg-white/10 dark:text-zinc-300';
 const statusLabel = (status: string) =>
     ({
         approved: 'In force',
@@ -234,11 +238,92 @@ const startFromInForce = () => {
     const limits = emptyLimits();
 
     for (const l of v.limits) {
-        limits[key(l.age_band, l.reading, l.direction, l.zone)] = l.limit_value;
+        // "160.00" is typed back as "160", like the guideline card shows it.
+        limits[key(l.age_band, l.reading, l.direction, l.zone)] = String(
+            Number(l.limit_value),
+        );
     }
 
     entry.limits = limits;
 };
+// Owner pick B (23 Dec 2026): the entry starts from the version in force, changed boxes turn blue and the footer counts
+// the changes; red flags and yellow signs are chips with × and + Add.
+const showChildren = ref(false);
+const newSign = ref({ red_flags: '', yellow_signs: '' });
+const openEnter = () => {
+    if (
+        props.inForce &&
+        !entry.isDirty &&
+        entry.red_flags.filter(Boolean).length === 0
+    ) {
+        startFromInForce();
+    }
+
+    section.value = 'enter';
+};
+const addSign = (field: 'red_flags' | 'yellow_signs') => {
+    const text = newSign.value[field].trim();
+
+    if (text === '' || entry[field].length >= 12) {
+        return;
+    }
+
+    entry[field] = [...entry[field].filter(Boolean), text];
+    newSign.value[field] = '';
+};
+const entryChanged = (
+    band: string,
+    reading: string,
+    direction: string,
+    zone: string,
+) => {
+    if (props.inForce === null) {
+        return false;
+    }
+
+    const now = (
+        entry.limits[key(band, reading, direction, zone)] ?? ''
+    ).trim();
+    const was = limitText(props.inForce.limits, band, reading, direction, zone);
+
+    return now === '' || was === '' ? now !== was : Number(now) !== Number(was);
+};
+const entryChangeCount = computed(() => {
+    const from = props.inForce;
+
+    if (!from) {
+        return 0;
+    }
+
+    const limits = BANDS.flatMap((b) =>
+        props.readings.flatMap((r) =>
+            COLUMNS.filter((c) =>
+                entryChanged(b.value, r, c.direction, c.zone),
+            ),
+        ),
+    ).length;
+    const list = (now: string[], was: string[]) => {
+        const clean = now.map((x) => x.trim()).filter(Boolean);
+
+        return (
+            clean.filter((x) => !was.includes(x)).length +
+            was.filter((x) => !clean.includes(x)).length
+        );
+    };
+
+    return (
+        limits +
+        list(entry.red_flags, from.redFlags) +
+        list(entry.yellow_signs, from.yellowSigns) +
+        (String(from.childAgeLimitYears) !== entry.child_age_limit_years.trim()
+            ? 1
+            : 0)
+    );
+});
+const limitBox =
+    'h-9 w-[84px] rounded-[10px] border-0 !border-[1px] border-solid !border-[#c7c7cc] px-2.5 text-[13px] tabular-nums shadow-none dark:!border-white/20';
+const fieldBox =
+    'mt-1.5 h-10 w-full rounded-[10px] border-0 !border-[1px] border-solid !border-[#c7c7cc] !bg-white px-3 text-[14px] shadow-none dark:!border-white/20 dark:!bg-card';
 const submitEntry = () => {
     entry
         .transform((data) => ({
@@ -317,23 +402,9 @@ const firstError = (prefix: string) =>
 // Page review (owner pick C, 9 Dec 2026): sections on the left, one at a time in the middle, the two-person rule on the
 // right. Only the screen changed: the doctor's wording, the limits and the approval rule are as before.
 type Section = 'force' | 'draft' | 'enter' | 'versions';
-const section = ref<Section>(
-    props.selected ? 'versions' : props.draft ? 'draft' : 'force',
-);
-const sections = computed(() => [
-    { key: 'force' as const, label: 'In force', count: undefined },
-    {
-        key: 'draft' as const,
-        label: 'Waiting for approval',
-        count: props.draft ? 1 : 0,
-    },
-    { key: 'enter' as const, label: 'Enter a new version', count: undefined },
-    {
-        key: 'versions' as const,
-        label: 'Versions',
-        count: props.history.length,
-    },
-]);
+// Settings rebuild (22 Dec 2026): the prototype's Versions and Triage guideline cards; the waiting version, an
+// older version and the entry form open as pop-ups. 'force' means no pop-up is open.
+const section = ref<Section>(props.selected ? 'versions' : 'force');
 const detailSections = computed(() => {
     if (section.value === 'force') {
         return [
@@ -377,207 +448,413 @@ const versionHref = (v: (typeof props.history)[number]) =>
             ? '/triage-guideline'
             : `/triage-guideline?version=${v.id}`
         : null;
-const summary = computed(() => props.inForce ?? props.draft);
+const detailOpen = computed(
+    () =>
+        section.value === 'draft' ||
+        (section.value === 'versions' && props.selected !== null),
+);
+const closeDetail = () => {
+    if (section.value === 'versions' && props.selected) {
+        router.get('/triage-guideline', {}, { preserveScroll: true });
+    }
+
+    section.value = 'force';
+};
+const openVersion = (v: (typeof props.history)[number]) => {
+    if (v.status === 'draft') {
+        section.value = 'draft';
+    } else if (versionHref(v)) {
+        router.get(versionHref(v)!, {}, { preserveScroll: true });
+    }
+};
+// The prototype's Reading | Yellow | Red table: each zone joins its low and high limits ("Under 95", "38.00 or more").
+const UNITS: Record<string, string> = {
+    temperature_celsius: ' °C',
+    spo2_percent: '%',
+};
+const SHORT_LABELS: Record<string, string> = {
+    systolic_bp: 'Systolic BP',
+    diastolic_bp: 'Diastolic BP',
+    pulse_bpm: 'Pulse',
+    temperature_celsius: 'Temperature',
+    spo2_percent: 'SpO2',
+    weight_kg: 'Weight',
+    height_cm: 'Height',
+};
+const zoneLimits = (
+    detail: Detail,
+    band: string,
+    reading: string,
+    zone: 'yellow' | 'red',
+) =>
+    (['very_low', 'very_high'] as const)
+        .map((direction) => {
+            const value = limitText(
+                detail.limits,
+                band,
+                reading,
+                direction,
+                zone,
+            );
+            const unit = UNITS[reading] ?? '';
+            // "160.00" reads as "160", "39.50" as "39.5", like the prototype.
+            const shown = value === '' ? '' : String(Number(value));
+
+            return value === ''
+                ? ''
+                : direction === 'very_low'
+                  ? `Under ${shown}${unit}`
+                  : `${shown}${unit} or more`;
+        })
+        .filter(Boolean);
+const limitRows = (detail: Detail, band: string) =>
+    props.readings.filter(
+        (r) =>
+            zoneLimits(detail, band, r, 'yellow').length +
+                zoneLimits(detail, band, r, 'red').length >
+            0,
+    );
+const chipClass = (zone: 'yellow' | 'red') =>
+    zone === 'red'
+        ? 'bg-[#ffeceb] text-[#c7141f] dark:bg-red-500/15 dark:text-red-300'
+        : 'bg-[#fff4dc] text-[#8a5a00] dark:bg-amber-500/15 dark:text-amber-300';
 const cardClass =
-    'min-w-0 rounded-2xl bg-card p-4 shadow-card sm:p-5 dark:ring-1 dark:ring-white/5';
+    'min-w-0 rounded-[18px] bg-card p-5 shadow-card dark:ring-1 dark:ring-white/5';
+const closeClass =
+    'grid size-[34px] shrink-0 place-items-center rounded-full bg-black/[0.06] text-[18px] dark:bg-white/10';
 </script>
 
 <template>
     <Head title="Triage guideline" />
-    <PageFrame>
-        <PageHeader
-            title="Triage guideline"
-            description="Red flags, yellow signs and limits from the doctor's signed guideline. One person enters a version; someone else checks it against the signed copy and approves it."
-        >
-            <template #back>
-                <BackLink href="/clinic-management" label="Clinic Management" />
-            </template>
-        </PageHeader>
-        <ClinicSettingsTabs current="triage" />
+    <PageFrame width="default">
+        <SettingsFrame current="triage" />
 
         <div
-            class="grid min-w-0 items-start gap-4 lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_320px]"
+            class="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
         >
-            <nav
-                aria-label="Triage guideline sections"
-                class="flex min-w-0 gap-1 overflow-x-auto rounded-2xl bg-card p-2 shadow-card lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:flex-col lg:overflow-visible lg:p-3 dark:ring-1 dark:ring-white/5"
-            >
-                <button
-                    v-for="item in sections"
-                    :key="item.key"
-                    type="button"
-                    :aria-current="section === item.key ? 'true' : undefined"
-                    :class="[
-                        'flex min-h-11 shrink-0 items-center gap-2.5 rounded-[10px] px-3 text-left text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-10',
-                        section === item.key
-                            ? 'bg-primary/10 font-semibold text-link'
-                            : 'text-foreground hover:bg-muted',
-                    ]"
-                    @click="section = item.key"
+            <section :class="cardClass" aria-labelledby="history-heading">
+                <h2 id="history-heading" class="text-[15px] font-bold">
+                    Versions
+                </h2>
+                <p class="mt-0.5 text-[12px] text-muted-foreground">
+                    Only one version is in force. A new version needs the
+                    signing doctor and a second person (two-person rule). The
+                    person who entered a version can never approve it.
+                </p>
+                <Button
+                    class="mt-3 min-h-11 lg:min-h-9"
+                    data-testid="enter-version"
+                    @click="openEnter"
+                    >Enter a new version</Button
                 >
-                    <span class="flex-1">{{ item.label }}</span>
-                    <span
-                        v-if="item.count !== undefined"
-                        class="min-w-6 rounded-full bg-primary px-2 text-center text-[12.5px] font-semibold text-primary-foreground tabular-nums"
-                        >{{ item.count }}</span
-                    >
-                </button>
-            </nav>
-
-            <div
-                class="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-1"
-                :class="section === 'enter' && 'xl:col-end-4'"
-            >
-                <div
-                    v-if="section !== 'enter'"
-                    class="rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 shadow-card sm:p-5 dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.30),rgba(0,98,204,0.10))]"
-                    data-test="triage-top-card"
+                <p
+                    v-if="draft"
+                    class="mt-3 rounded-[12px] bg-[#fff4dc] px-3 py-2 text-[13px] text-[#8a5a00] dark:bg-amber-500/15 dark:text-amber-300"
                 >
-                    <div
-                        class="flex flex-wrap items-center justify-between gap-3"
+                    Version {{ draft.versionNumber }} is waiting for approval.
+                    <button
+                        type="button"
+                        class="font-semibold underline"
+                        @click="section = 'draft'"
                     >
-                        <p class="text-[17px] font-semibold">
-                            <template v-if="inForce"
-                                >Version {{ inForce.versionNumber }} in
-                                force</template
-                            >
-                            <template v-else>No version in force yet</template>
-                        </p>
-                        <Button
-                            variant="outline"
-                            class="min-h-11 lg:min-h-9"
-                            @click="section = 'enter'"
-                            >Enter a new version</Button
+                        Open it
+                    </button>
+                </p>
+                <p
+                    v-if="history.length === 0"
+                    class="mt-3 text-sm text-muted-foreground"
+                >
+                    No version entered yet.
+                </p>
+                <div v-else class="mt-3 overflow-x-auto">
+                    <table class="w-full text-[14px]">
+                        <thead
+                            class="border-b text-left text-[12px] text-[#6e6e73] dark:text-zinc-400"
                         >
-                    </div>
-                    <ul
-                        v-if="summary"
-                        class="mt-3 grid grid-cols-3 gap-3"
-                        aria-label="Guideline summary"
-                    >
-                        <li class="rounded-xl bg-card/70 p-3">
-                            <span
-                                class="block text-xl font-semibold tabular-nums"
-                                >{{ summary.redFlags.length }}</span
+                            <tr>
+                                <th scope="col" class="px-2.5 py-2 font-medium">
+                                    Version
+                                </th>
+                                <th scope="col" class="px-2.5 py-2 font-medium">
+                                    Signing doctor
+                                </th>
+                                <th scope="col" class="px-2.5 py-2 font-medium">
+                                    Signed on
+                                </th>
+                                <th scope="col" class="px-2.5 py-2 font-medium">
+                                    Entered by
+                                </th>
+                                <th scope="col" class="px-2.5 py-2 font-medium">
+                                    Status
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="v in history"
+                                :key="v.id"
+                                class="border-b last:border-b-0"
+                                :class="[
+                                    (v.status === 'draft' || versionHref(v)) &&
+                                        'cursor-pointer hover:bg-muted/40',
+                                    selected?.id === v.id && 'row-chosen',
+                                ]"
+                                @click="openVersion(v)"
                             >
-                            <span class="text-[13px] text-muted-foreground"
-                                >Red flags</span
-                            >
-                        </li>
-                        <li class="rounded-xl bg-card/70 p-3">
-                            <span
-                                class="block text-xl font-semibold tabular-nums"
-                                >{{ summary.yellowSigns.length }}</span
-                            >
-                            <span class="text-[13px] text-muted-foreground"
-                                >Yellow signs</span
-                            >
-                        </li>
-                        <li class="rounded-xl bg-card/70 p-3">
-                            <span
-                                class="block text-xl font-semibold tabular-nums"
-                                >Under {{ summary.childAgeLimitYears }}</span
-                            >
-                            <span class="text-[13px] text-muted-foreground"
-                                >Child age limit</span
-                            >
-                        </li>
-                    </ul>
-                    <p v-if="draft && section !== 'draft'" class="mt-3 text-sm">
-                        Version {{ draft.versionNumber }} is waiting for
-                        approval.
-                        <button
-                            type="button"
-                            class="font-medium text-link underline"
-                            @click="section = 'draft'"
-                        >
-                            Open it
-                        </button>
-                    </p>
+                                <td class="px-2.5 py-3 font-bold">
+                                    <Link
+                                        v-if="
+                                            v.status === 'replaced' ||
+                                            v.status === 'discarded'
+                                        "
+                                        :href="
+                                            versionHref(v) ??
+                                            '/triage-guideline'
+                                        "
+                                        preserve-scroll
+                                        :aria-current="
+                                            selected?.id === v.id
+                                                ? 'true'
+                                                : undefined
+                                        "
+                                        class="underline-offset-2 hover:underline"
+                                        @click.stop
+                                        >v{{ v.versionNumber }}</Link
+                                    ><template v-else
+                                        >v{{ v.versionNumber }}</template
+                                    >
+                                </td>
+                                <td class="px-2.5 py-3">
+                                    {{ v.approvingDoctorName }}
+                                </td>
+                                <td class="px-2.5 py-3 whitespace-nowrap">
+                                    {{ v.doctorSignedOn }}
+                                </td>
+                                <td class="px-2.5 py-3">
+                                    {{ v.enteredBy }}
+                                    <span
+                                        v-if="v.approvedBy"
+                                        class="block text-[12px] text-muted-foreground"
+                                        >Approved by {{ v.approvedBy }}</span
+                                    >
+                                </td>
+                                <td class="px-2.5 py-3">
+                                    <span
+                                        class="inline-flex rounded-full px-2 py-0.5 text-[12px] font-semibold whitespace-nowrap"
+                                        :class="statusTone(v.status)"
+                                        >{{ statusLabel(v.status) }}</span
+                                    >
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
+            </section>
 
-                <section
-                    v-if="section === 'versions'"
-                    :class="cardClass"
-                    aria-labelledby="history-heading"
-                >
-                    <h2 id="history-heading" class="text-[17px] font-semibold">
-                        Versions
-                    </h2>
-                    <p
-                        v-if="history.length === 0"
-                        class="mt-2 text-sm text-muted-foreground"
-                    >
-                        No version entered yet.
-                    </p>
-                    <ul v-else class="mt-2 divide-y text-sm">
-                        <li
-                            v-for="v in history"
-                            :key="v.id"
-                            class="grid gap-1 py-2.5"
-                            :class="[
-                                versionHref(v) &&
-                                    'cursor-pointer rounded-lg px-2',
-                                selected?.id === v.id
-                                    ? 'row-chosen pl-4'
-                                    : versionHref(v) && 'hover:bg-muted/40',
-                            ]"
-                            @click="openRow($event, versionHref(v))"
+            <section
+                :class="cardClass"
+                aria-labelledby="heading-force"
+                data-testid="guideline-in-force"
+            >
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <h2 id="heading-force" class="text-[15px] font-bold">
+                            Triage guideline
+                        </h2>
+                        <p
+                            v-if="inForce"
+                            class="mt-0.5 text-[12px] text-muted-foreground"
                         >
-                            <span
-                                class="flex flex-wrap items-center justify-between gap-2"
-                                ><Link
-                                    v-if="
-                                        v.status === 'replaced' ||
-                                        v.status === 'discarded'
-                                    "
-                                    :href="
-                                        versionHref(v) ?? '/triage-guideline'
-                                    "
-                                    preserve-scroll
-                                    :aria-current="
-                                        selected?.id === v.id
-                                            ? 'true'
-                                            : undefined
-                                    "
-                                    class="text-link underline"
-                                    :class="
-                                        selected?.id === v.id
-                                            ? 'font-semibold'
-                                            : 'font-medium'
-                                    "
-                                    >Version {{ v.versionNumber }}</Link
-                                ><span v-else class="font-medium"
-                                    >Version {{ v.versionNumber }}</span
-                                ><StatusBadge
-                                    :status="v.status"
-                                    :tone="statusTone(v.status)"
-                                    :label="statusLabel(v.status)"
-                            /></span>
-                            <span class="text-[12.5px] text-muted-foreground"
-                                >Entered by {{ v.enteredBy }},
-                                {{ v.enteredAt }}</span
+                            Version {{ inForce.versionNumber }} · signed by
+                            {{ inForce.approvingDoctorName }} on
+                            {{ inForce.doctorSignedOn }}
+                        </p>
+                    </div>
+                    <Button
+                        variant="outline"
+                        class="min-h-11 shrink-0 lg:min-h-9"
+                        @click="openEnter"
+                        >Propose a change</Button
+                    >
+                </div>
+                <p v-if="!inForce" class="mt-3 text-sm text-muted-foreground">
+                    No version is approved yet, so triage records readings only
+                    and suggests no zone.
+                </p>
+                <template v-else>
+                    <template v-for="band in BANDS" :key="band.value">
+                        <table
+                            v-if="limitRows(inForce, band.value).length"
+                            class="mt-3 w-full text-[14px]"
+                        >
+                            <caption
+                                v-if="band.value === 'child'"
+                                class="pb-1 text-left text-[12px] font-semibold text-muted-foreground"
                             >
-                            <span
-                                v-if="v.approvedBy"
-                                class="text-[12.5px] text-muted-foreground"
-                                >Approved by {{ v.approvedBy }},
-                                {{ v.approvedAt }}</span
+                                Children under
+                                {{
+                                    inForce.childAgeLimitYears
+                                }}
+                            </caption>
+                            <thead
+                                class="border-b text-left text-[12px] text-[#6e6e73] dark:text-zinc-400"
                             >
-                        </li>
-                    </ul>
-                </section>
+                                <tr>
+                                    <th
+                                        scope="col"
+                                        class="px-2.5 py-2 font-medium"
+                                    >
+                                        Reading
+                                    </th>
+                                    <th
+                                        scope="col"
+                                        class="px-2.5 py-2 font-medium"
+                                    >
+                                        Yellow
+                                    </th>
+                                    <th
+                                        scope="col"
+                                        class="px-2.5 py-2 font-medium"
+                                    >
+                                        Red
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr
+                                    v-for="r in limitRows(inForce, band.value)"
+                                    :key="r"
+                                    class="border-b last:border-b-0"
+                                >
+                                    <th
+                                        scope="row"
+                                        class="px-2.5 py-3 text-left font-bold"
+                                    >
+                                        {{ SHORT_LABELS[r] ?? r }}
+                                    </th>
+                                    <td
+                                        v-for="zone in [
+                                            'yellow',
+                                            'red',
+                                        ] as const"
+                                        :key="zone"
+                                        class="px-2.5 py-3"
+                                    >
+                                        <span
+                                            v-for="text in zoneLimits(
+                                                inForce,
+                                                band.value,
+                                                r,
+                                                zone,
+                                            )"
+                                            :key="text"
+                                            class="mr-1 inline-flex rounded-full px-2 py-0.5 text-[12px] font-semibold whitespace-nowrap"
+                                            :class="chipClass(zone)"
+                                            >{{ text }}</span
+                                        ><template
+                                            v-if="
+                                                !zoneLimits(
+                                                    inForce,
+                                                    band.value,
+                                                    r,
+                                                    zone,
+                                                ).length
+                                            "
+                                            >—</template
+                                        >
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </template>
+                    <div class="mt-4 grid gap-3 sm:grid-cols-2">
+                        <div>
+                            <h3 class="text-[12px] font-semibold">Red flags</h3>
+                            <ul class="mt-1.5 flex flex-wrap gap-1.5">
+                                <li
+                                    v-for="flag in inForce.redFlags"
+                                    :key="flag"
+                                    class="rounded-full px-2 py-0.5 text-[12px] font-semibold"
+                                    :class="chipClass('red')"
+                                >
+                                    {{ flag }}
+                                </li>
+                            </ul>
+                        </div>
+                        <div>
+                            <h3 class="text-[12px] font-semibold">
+                                Yellow signs
+                            </h3>
+                            <ul
+                                v-if="inForce.yellowSigns.length"
+                                class="mt-1.5 flex flex-wrap gap-1.5"
+                            >
+                                <li
+                                    v-for="sign in inForce.yellowSigns"
+                                    :key="sign"
+                                    class="rounded-full px-2 py-0.5 text-[12px] font-semibold"
+                                    :class="chipClass('yellow')"
+                                >
+                                    {{ sign }}
+                                </li>
+                            </ul>
+                            <p
+                                v-else
+                                class="mt-1 text-[13px] text-muted-foreground"
+                            >
+                                None
+                            </p>
+                        </div>
+                    </div>
+                    <p
+                        class="mt-4 rounded-[12px] bg-black/[0.04] px-3 py-2.5 text-[13px] text-[#3a3a3c] dark:bg-white/[0.06] dark:text-zinc-300"
+                        data-testid="guideline-two-person"
+                    >
+                        A zone goes down only after the reading is retaken and
+                        within limits, never while a red flag is ticked. Red
+                        alerts every resident doctor in the branch. Entered by
+                        {{ inForce.enteredBy
+                        }}<template v-if="inForceRow?.approvedBy"
+                            >, approved by {{ inForceRow.approvedBy }}</template
+                        >.
+                    </p>
+                </template>
+            </section>
+        </div>
 
+        <Dialog
+            :open="detailOpen"
+            @update:open="(open) => !open && closeDetail()"
+        >
+            <DialogContent
+                class="max-h-[92dvh] overflow-y-auto p-5 sm:max-w-[880px]"
+                :show-close-button="false"
+                data-testid="guideline-version-dialog"
+            >
+                <div class="flex items-start justify-between gap-2">
+                    <DialogTitle as="h2" class="text-[19px] font-bold"
+                        >Triage guideline version</DialogTitle
+                    >
+                    <button
+                        type="button"
+                        :class="closeClass"
+                        aria-label="Close"
+                        @click="closeDetail"
+                    >
+                        ×
+                    </button>
+                </div>
+                <DialogDescription class="sr-only"
+                    >A triage guideline version, read only unless it is waiting
+                    for approval.</DialogDescription
+                >
                 <template
                     v-for="section in detailSections"
                     :key="section.title"
                 >
                     <section
                         v-if="section.detail || section.empty"
-                        class="rounded-[14px] border bg-card p-4 shadow-card sm:p-5"
-                        :class="
-                            section.id === 'draft' ? 'max-xl:order-first' : ''
-                        "
+                        class="min-w-0"
                         :aria-labelledby="`heading-${section.id}`"
                     >
                         <h2
@@ -953,50 +1230,76 @@ const cardClass =
                         </template>
                     </section>
                 </template>
+            </DialogContent>
+        </Dialog>
 
-                <section
-                    v-if="section === 'enter'"
-                    class="rounded-[14px] border bg-card p-4 shadow-card sm:p-5"
-                    aria-labelledby="enter-heading"
-                >
-                    <h2 id="enter-heading" class="text-[17px] font-semibold">
-                        Enter a new version
-                    </h2>
+        <Dialog
+            :open="section === 'enter'"
+            @update:open="(open) => !open && (section = 'force')"
+        >
+            <DialogContent
+                class="max-h-[92dvh] overflow-y-auto p-5 sm:max-w-[1000px]"
+                :show-close-button="false"
+                data-testid="guideline-enter-dialog"
+            >
+                <section aria-labelledby="enter-heading">
+                    <div class="flex items-start justify-between gap-2">
+                        <DialogTitle
+                            id="enter-heading"
+                            as="h2"
+                            class="text-[19px] font-bold"
+                        >
+                            {{
+                                inForce
+                                    ? 'Propose a change'
+                                    : 'Enter a new version'
+                            }}
+                        </DialogTitle>
+                        <button
+                            type="button"
+                            :class="closeClass"
+                            aria-label="Close"
+                            @click="section = 'force'"
+                        >
+                            ×
+                        </button>
+                    </div>
+                    <DialogDescription
+                        class="mt-0.5 text-[12px] text-muted-foreground"
+                    >
+                        <template v-if="inForce"
+                            >Started from version {{ inForce.versionNumber }}
+                            · blue boxes changed from version
+                            {{ inForce.versionNumber }} · type it from the
+                            doctor's signed paper copy</template
+                        ><template v-else
+                            >Type it from the doctor's signed paper
+                            copy</template
+                        >
+                    </DialogDescription>
                     <p v-if="draft" class="mt-2 text-sm text-muted-foreground">
                         Version {{ draft.versionNumber }} is waiting for
                         approval. Approve or discard it before entering another.
                     </p>
                     <form
                         v-else
-                        class="mt-3 space-y-5"
+                        class="mt-4 space-y-4"
                         novalidate
                         @submit.prevent="submitEntry"
                     >
-                        <p class="text-sm text-muted-foreground">
-                            Type it from the signed paper copy. A limit counts
-                            at or past its value. The yellow limit must be
-                            nearer normal than the red one; leave a box blank
-                            for no limit.
-                            <button
-                                v-if="inForce"
-                                type="button"
-                                class="font-medium text-link underline"
-                                @click="startFromInForce"
-                            >
-                                Start from version {{ inForce.versionNumber }}
-                            </button>
-                        </p>
-                        <div class="grid gap-3 sm:grid-cols-3">
-                            <div class="grid gap-1.5">
+                        <div
+                            class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_120px]"
+                        >
+                            <div>
                                 <label
                                     for="tg-doctor"
-                                    class="text-[13px] font-medium"
+                                    class="block text-[12px] font-semibold"
                                     >Signing doctor</label
                                 >
                                 <input
                                     id="tg-doctor"
                                     v-model="entry.approving_doctor_name"
-                                    class="h-11 rounded-md border border-input bg-field-fill px-3 text-sm lg:h-9"
+                                    :class="fieldBox"
                                 />
                                 <InputError
                                     :message="
@@ -1004,32 +1307,41 @@ const cardClass =
                                     "
                                 />
                             </div>
-                            <div class="grid gap-1.5">
+                            <div>
                                 <label
                                     for="tg-signed"
-                                    class="text-[13px] font-medium"
+                                    class="block text-[12px] font-semibold"
                                     >Signed on</label
                                 >
                                 <DateField
                                     id="tg-signed"
                                     v-model="entry.doctor_signed_on"
+                                    class="mt-1.5"
+                                    look="box"
                                     calendar-label="Choose the signature date"
                                 />
                                 <InputError
                                     :message="entry.errors.doctor_signed_on"
                                 />
                             </div>
-                            <div class="grid gap-1.5">
+                            <div>
                                 <label
                                     for="tg-child"
-                                    class="text-[13px] font-medium"
-                                    >Child means under (years)</label
+                                    class="block text-[12px] font-semibold"
+                                    >Child under (years)</label
                                 >
                                 <input
                                     id="tg-child"
                                     v-model="entry.child_age_limit_years"
                                     inputmode="numeric"
-                                    class="h-11 rounded-md border border-input bg-field-fill px-3 text-sm lg:h-9"
+                                    :class="[
+                                        fieldBox,
+                                        inForce &&
+                                        String(inForce.childAgeLimitYears) !==
+                                            entry.child_age_limit_years.trim()
+                                            ? '!bg-[#e8f0fe] dark:bg-blue-500/15!'
+                                            : '',
+                                    ]"
                                 />
                                 <InputError
                                     :message="
@@ -1037,64 +1349,6 @@ const cardClass =
                                     "
                                 />
                             </div>
-                        </div>
-                        <div class="grid gap-4 md:grid-cols-2">
-                            <fieldset
-                                v-for="list in [
-                                    {
-                                        field: 'red_flags',
-                                        title: 'Red flags (1 to 12)',
-                                        min: 1,
-                                    },
-                                    {
-                                        field: 'yellow_signs',
-                                        title: 'Yellow signs (up to 12)',
-                                        min: 0,
-                                    },
-                                ] as const"
-                                :key="list.field"
-                                class="space-y-2"
-                            >
-                                <legend class="text-[13px] font-semibold">
-                                    {{ list.title }}
-                                </legend>
-                                <div
-                                    v-for="(_, i) in entry[list.field]"
-                                    :key="i"
-                                    class="flex gap-2"
-                                >
-                                    <input
-                                        v-model="entry[list.field][i]"
-                                        :aria-label="`${list.field === 'red_flags' ? 'Red flag' : 'Yellow sign'} ${i + 1}`"
-                                        class="h-11 min-w-0 flex-1 rounded-md border border-input bg-field-fill px-3 text-sm lg:h-9"
-                                    />
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        class="h-11 shrink-0 lg:h-9"
-                                        :disabled="
-                                            entry[list.field].length <= list.min
-                                        "
-                                        :aria-label="`Remove ${list.field === 'red_flags' ? 'red flag' : 'yellow sign'} ${i + 1}`"
-                                        @click="entry[list.field].splice(i, 1)"
-                                        >Remove</Button
-                                    >
-                                </div>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    class="h-11 lg:h-9"
-                                    :disabled="entry[list.field].length >= 12"
-                                    @click="entry[list.field].push('')"
-                                    >Add
-                                    {{
-                                        list.field === 'red_flags'
-                                            ? 'red flag'
-                                            : 'yellow sign'
-                                    }}</Button
-                                >
-                                <InputError :message="firstError(list.field)" />
-                            </fieldset>
                         </div>
                         <!-- Below 768 px each reading is a stacked card (Lead UI/UX Designer, 20 Nov). -->
                         <div
@@ -1138,37 +1392,44 @@ const cardClass =
                         </div>
                         <div
                             v-for="band in BANDS"
+                            v-show="band.value === 'adult' || showChildren"
                             :key="band.value"
-                            class="hidden overflow-x-auto md:block md:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] lg:[mask-image:none]"
+                            class="hidden overflow-x-auto md:block"
                         >
-                            <table
-                                class="w-full min-w-[620px] overflow-hidden rounded-lg text-sm"
-                            >
+                            <table class="w-full text-[14px]">
                                 <caption
-                                    class="mb-2 text-left text-[15px] font-semibold"
+                                    v-if="band.value === 'child'"
+                                    class="pb-1 text-left text-[12px] font-semibold text-muted-foreground"
                                 >
+                                    Children under
                                     {{
-                                        band.label
+                                        entry.child_age_limit_years
                                     }}
-                                    · limits
                                 </caption>
                                 <thead
-                                    class="border-y bg-card-quiet text-left text-[13px] text-muted-foreground"
+                                    class="border-b text-left text-[12px] text-[#6e6e73] dark:text-zinc-400"
                                 >
                                     <tr>
                                         <th
                                             scope="col"
-                                            class="px-3 py-2 font-semibold"
+                                            class="w-[24%] px-2.5 py-2 font-medium"
                                         >
                                             Reading
                                         </th>
                                         <th
-                                            v-for="c in COLUMNS"
-                                            :key="c.label"
+                                            v-for="zone in [
+                                                'yellow',
+                                                'red',
+                                            ] as const"
+                                            :key="zone"
                                             scope="col"
-                                            class="px-3 py-2 font-semibold"
+                                            class="px-2.5 py-2 font-medium"
                                         >
-                                            {{ c.label }}
+                                            {{
+                                                zone === 'yellow'
+                                                    ? 'Yellow'
+                                                    : 'Red'
+                                            }}
                                         </th>
                                     </tr>
                                 </thead>
@@ -1180,34 +1441,166 @@ const cardClass =
                                     >
                                         <th
                                             scope="row"
-                                            class="px-3 py-1.5 text-left font-normal"
+                                            class="px-2.5 py-2 text-left font-bold"
                                         >
-                                            {{ READING_LABELS[r] }}
+                                            {{ SHORT_LABELS[r] ?? r }}
+                                            <span
+                                                class="text-[12px] font-normal text-muted-foreground"
+                                                >{{
+                                                    READING_LABELS[r]?.match(
+                                                        /\(([^)]*)\)/,
+                                                    )?.[1]
+                                                }}</span
+                                            >
                                         </th>
                                         <td
-                                            v-for="c in COLUMNS"
-                                            :key="c.label"
-                                            class="px-3 py-1.5"
+                                            v-for="zone in [
+                                                'yellow',
+                                                'red',
+                                            ] as const"
+                                            :key="zone"
+                                            class="px-2.5 py-2"
                                         >
-                                            <input
-                                                v-model="
-                                                    entry.limits[
-                                                        key(
-                                                            band.value,
-                                                            r,
-                                                            c.direction,
-                                                            c.zone,
-                                                        )
-                                                    ]
-                                                "
-                                                inputmode="decimal"
-                                                :aria-label="`${band.label}, ${READING_LABELS[r]}, ${c.label}`"
-                                                class="h-11 w-full min-w-20 rounded-md border border-input bg-field-fill px-2 text-right text-sm tabular-nums lg:h-9"
-                                            />
+                                            <div
+                                                class="flex items-center gap-1.5 text-[12px] whitespace-nowrap text-muted-foreground"
+                                            >
+                                                <template
+                                                    v-for="direction in [
+                                                        'very_low',
+                                                        'very_high',
+                                                    ] as const"
+                                                    :key="direction"
+                                                >
+                                                    <span
+                                                        v-if="
+                                                            direction ===
+                                                            'very_low'
+                                                        "
+                                                        >Under</span
+                                                    ><span v-else class="ml-1.5"
+                                                        >or</span
+                                                    >
+                                                    <input
+                                                        v-model="
+                                                            entry.limits[
+                                                                key(
+                                                                    band.value,
+                                                                    r,
+                                                                    direction,
+                                                                    zone,
+                                                                )
+                                                            ]
+                                                        "
+                                                        inputmode="decimal"
+                                                        placeholder="—"
+                                                        :aria-label="`${band.label}, ${READING_LABELS[r]}, ${direction === 'very_low' ? 'very low' : 'very high'} · ${zone}`"
+                                                        :class="[
+                                                            limitBox,
+                                                            entryChanged(
+                                                                band.value,
+                                                                r,
+                                                                direction,
+                                                                zone,
+                                                            )
+                                                                ? '!bg-[#e8f0fe] dark:bg-blue-500/15!'
+                                                                : '!bg-white dark:!bg-card',
+                                                        ]"
+                                                    /><span
+                                                        v-if="
+                                                            direction ===
+                                                            'very_high'
+                                                        "
+                                                        >or more</span
+                                                    >
+                                                </template>
+                                            </div>
                                         </td>
                                     </tr>
                                 </tbody>
                             </table>
+                        </div>
+                        <button
+                            type="button"
+                            class="hidden text-[12px] font-semibold text-link md:block"
+                            @click="showChildren = !showChildren"
+                        >
+                            {{
+                                showChildren
+                                    ? 'Hide children limits'
+                                    : '+ Children limits'
+                            }}
+                        </button>
+                        <div class="grid gap-4 md:grid-cols-2">
+                            <fieldset
+                                v-for="list in [
+                                    {
+                                        field: 'red_flags',
+                                        title: 'Red flags (1 to 12)',
+                                        zone: 'red',
+                                    },
+                                    {
+                                        field: 'yellow_signs',
+                                        title: 'Yellow signs (up to 12)',
+                                        zone: 'yellow',
+                                    },
+                                ] as const"
+                                :key="list.field"
+                            >
+                                <legend class="text-[12px] font-semibold">
+                                    {{ list.title }}
+                                </legend>
+                                <ul class="mt-1.5 flex flex-wrap gap-1.5">
+                                    <template
+                                        v-for="(text, i) in entry[list.field]"
+                                        :key="`${list.field}-${i}`"
+                                    >
+                                        <li
+                                            v-if="text.trim()"
+                                            class="inline-flex items-center gap-1 rounded-full py-0.5 pr-1 pl-2.5 text-[12px] font-semibold"
+                                            :class="chipClass(list.zone)"
+                                        >
+                                            {{ text }}
+                                            <button
+                                                type="button"
+                                                class="grid size-5 place-items-center rounded-full hover:bg-black/10"
+                                                :aria-label="`Remove ${text}`"
+                                                @click="
+                                                    entry[list.field].splice(
+                                                        i,
+                                                        1,
+                                                    )
+                                                "
+                                            >
+                                                ×
+                                            </button>
+                                        </li>
+                                    </template>
+                                </ul>
+                                <div
+                                    v-if="entry[list.field].length < 12"
+                                    class="mt-2 flex items-center gap-2"
+                                >
+                                    <input
+                                        v-model="newSign[list.field]"
+                                        :aria-label="`New ${list.field === 'red_flags' ? 'red flag' : 'yellow sign'}`"
+                                        :placeholder="`Type a ${list.field === 'red_flags' ? 'red flag' : 'yellow sign'}`"
+                                        class="!mt-0"
+                                        :class="fieldBox"
+                                        @keydown.enter.prevent="
+                                            addSign(list.field)
+                                        "
+                                    />
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        class="h-10 shrink-0"
+                                        :disabled="!newSign[list.field].trim()"
+                                        @click="addSign(list.field)"
+                                        >+ Add</Button
+                                    >
+                                </div>
+                                <InputError :message="firstError(list.field)" />
+                            </fieldset>
                         </div>
                         <InputError
                             :message="
@@ -1215,69 +1608,50 @@ const cardClass =
                                 entry.errors.idempotency_key
                             "
                         />
-                        <Button
-                            type="submit"
-                            class="h-11 lg:h-9"
-                            :disabled="entry.processing"
+                        <div
+                            class="flex flex-wrap items-center justify-end gap-2 border-t pt-4"
                         >
-                            {{
-                                entry.processing
-                                    ? 'Saving…'
-                                    : 'Enter version for approval'
-                            }}
-                        </Button>
+                            <span
+                                v-if="inForce"
+                                class="mr-auto text-[13px] font-semibold text-link"
+                                data-testid="entry-change-count"
+                                >{{ entryChangeCount }}
+                                {{
+                                    entryChangeCount === 1
+                                        ? 'change'
+                                        : 'changes'
+                                }}
+                                <button
+                                    type="button"
+                                    class="ml-2 font-normal text-muted-foreground underline"
+                                    @click="startFromInForce"
+                                >
+                                    Start again from version
+                                    {{ inForce.versionNumber }}
+                                </button></span
+                            >
+                            <Button
+                                type="button"
+                                variant="outline"
+                                class="h-11 lg:h-9"
+                                @click="section = 'force'"
+                                >Cancel</Button
+                            >
+                            <Button
+                                type="submit"
+                                class="h-11 lg:h-9"
+                                :disabled="entry.processing"
+                            >
+                                {{
+                                    entry.processing
+                                        ? 'Saving…'
+                                        : 'Send for approval'
+                                }}
+                            </Button>
+                        </div>
                     </form>
                 </section>
-            </div>
-
-            <aside
-                v-if="section !== 'enter'"
-                aria-label="Two-person rule"
-                class="flex min-w-0 flex-col gap-3 lg:col-start-2 xl:col-start-3 xl:row-start-1"
-            >
-                <section
-                    class="rounded-[14px] border bg-card p-4 text-sm shadow-card sm:p-5"
-                    aria-labelledby="two-person-heading"
-                    data-testid="guideline-two-person"
-                >
-                    <h2
-                        id="two-person-heading"
-                        class="text-[15px] font-semibold"
-                    >
-                        Two-person rule
-                    </h2>
-                    <dl class="mt-2 divide-y">
-                        <div v-if="inForceRow" class="grid gap-0.5 py-2">
-                            <dt class="text-muted-foreground">
-                                Version
-                                {{ inForceRow.versionNumber }} entered by
-                            </dt>
-                            <dd class="font-medium">
-                                {{ inForceRow.enteredBy }}
-                            </dd>
-                        </div>
-                        <div v-if="inForceRow" class="grid gap-0.5 py-2">
-                            <dt class="text-muted-foreground">Approved by</dt>
-                            <dd class="font-medium">
-                                {{ inForceRow.approvedBy ?? '—' }}
-                            </dd>
-                        </div>
-                        <div v-if="draft" class="grid gap-0.5 py-2">
-                            <dt class="text-muted-foreground">
-                                Version {{ draft.versionNumber }} entered by
-                            </dt>
-                            <dd class="font-medium">
-                                {{ draft.enteredBy }}
-                            </dd>
-                        </div>
-                    </dl>
-                    <p class="mt-2 text-[12.5px] text-muted-foreground">
-                        The person who entered a version can never approve it.
-                        Approving replaces the version in force; every version
-                        is kept.
-                    </p>
-                </section>
-            </aside>
-        </div>
+            </DialogContent>
+        </Dialog>
     </PageFrame>
 </template>

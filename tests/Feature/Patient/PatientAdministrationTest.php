@@ -10,24 +10,29 @@ use Illuminate\Validation\ValidationException;
 
 class PatientAdministrationTest extends PatientTestCase
 {
-    public function test_ca_can_add_first_type_but_cannot_retire_or_replace_existing_identifier(): void
+    public function test_ca_can_add_correct_and_retire_an_identifier(): void
     {
+        // Rebuild page 7 (owner, 22 Dec 2026, "buat bagi ca boleh"): the CA may correct and retire IC / passport
+        // (was: CA correction denied).
         $ca = $this->actor('ca');
         $patient = $this->legacyPatient($ca);
         $service = app(PatientAdministrationService::class);
         $identifier = $service->addIdentifier($patient, ['identifier_type' => 'nric', 'value' => '900101011234'], $ca);
         $this->assertSame('900101011234', $identifier->normalized_value);
 
-        foreach (['replace', 'retire'] as $action) {
-            try {
-                $action === 'replace'
-                    ? $service->replaceIdentifier($patient, $identifier, ['identifier_type' => 'nric', 'value' => '900101011235'], $ca)
-                    : $service->retireIdentifier($patient, $identifier, $ca);
-                $this->fail('CA correction must be denied.');
-            } catch (AuthorizationException) {
-                $this->assertTrue(true);
-            }
-        }
+        $replacement = $service->replaceIdentifier($patient, $identifier, ['identifier_type' => 'nric', 'value' => '900101011235'], $ca);
+        $this->assertNotNull($identifier->fresh()->retired_at);
+        $service->retireIdentifier($patient, $replacement, $ca);
+        $this->assertNotNull($replacement->fresh()->retired_at);
+        $this->assertDatabaseHas('audit_logs', ['event' => 'patient.identifier.retired', 'actor_user_id' => $ca->id]);
+    }
+
+    public function test_a_role_without_identifier_rights_cannot_correct(): void
+    {
+        $director = $this->actor();
+        $patient = $this->createPatient($director, ['identifiers' => [['identifier_type' => 'nric', 'value' => '900101011234']]]);
+        $this->expectException(AuthorizationException::class);
+        app(PatientAdministrationService::class)->retireIdentifier($patient, $patient->identifiers->firstOrFail(), $this->actor('resident_doctor'));
     }
 
     public function test_supervisor_correction_retires_history_and_audits_both_steps(): void

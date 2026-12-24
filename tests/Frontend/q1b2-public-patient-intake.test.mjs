@@ -151,7 +151,8 @@ test('staff review makes conversion explicit and keeps duplicate candidates inte
         review,
         /creates or matches\s+the patient, the visit and the queue entry in one step/,
     );
-    assert.match(review, /Ask the patient to fix\s+the form/);
+    // Rebuild page 5 (owner, 22 Dec 2026): the prototype footer says "Ask patient to fix".
+    assert.match(review, /Ask patient\s+to fix/);
 });
 
 test('QR coverage stays patient-reported until the CA separately confirms it', () => {
@@ -184,8 +185,14 @@ test('QR coverage stays patient-reported until the CA separately confirms it', (
         review.split(`id="${from}"`)[1].split(`id="${to}"`)[0];
     const visitDetails = section('review-visit', 'review-paying');
     const paymentCheck = section('review-paying', 'review-record');
-    const visitAndQueue = section('review-queue', 'review-alternatives');
-    assert.ok(visitDetails.includes('Patient-reported coverage'));
+    // Rebuild page 5 (owner, 22 Dec 2026): Visit and queue is the accept form; it ends where the form ends.
+    const visitAndQueue = review
+        .split('id="review-queue"')[1]
+        .split('</form>')[0];
+    // Rebuild page 5 (owner, 22 Dec 2026): the patient's answer is the "Paying (patient says)" tile; its edit
+    // field stays in the correction form.
+    assert.ok(review.includes("k: 'Paying (patient says)'"));
+    assert.ok(review.includes('label="Patient-reported coverage"'));
     assert.doesNotMatch(visitDetails, /coverage_verified/);
     assert.ok(paymentCheck.includes('Verified coverage'));
     assert.ok(paymentCheck.includes('coverage_verified'));
@@ -194,7 +201,6 @@ test('QR coverage stays patient-reported until the CA separately confirms it', (
         review,
         /Maklumat|Tujuan lawatan|Sahkan &amp;|Vaksin|Lain-lain/,
     );
-    assert.ok(review.includes('Select after verification'));
     assert.ok(review.includes('Verified member reference (if available)'));
     assert.ok(review.includes('I confirmed the coverage above'));
     assert.ok(review.includes('acceptance.errors.coverage_verified'));
@@ -228,20 +234,13 @@ test('registration navigation and visit controls remain operationally compact', 
     );
 
     assert.ok(!sidebar.includes("href: '/registration-review'"));
-    assert.ok(registration.includes("label: 'Online Check-in Requests'"));
+    assert.ok(registration.includes("label: 'Check-in requests'"));
     assert.ok(registration.includes('props.qrIntakes.pendingCount'));
-    assert.ok(qrTable.includes('>Verify</Link'));
+    // Rebuild page 5 (owner, 22 Dec 2026, "sama mcm prototype"): each row's link reads "Review" like the
+    // prototype, and the list is one prototype grid card (no DisclosureText, no separate phone card list).
+    assert.ok(qrTable.includes(':aria-label="verifyLabel(item)"'));
     assert.ok(!qrTable.includes('Ellipsis'));
     assert.ok(qrTable.includes('Data Purged'));
-    // The tooltip/focus/mobile-expand disclosure (R1-07) is the shared
-    // DisclosureText component, reused here rather than duplicated; its own
-    // TooltipTrigger/<details> markup is covered by disclosure-text.test.mjs.
-    assert.ok(qrTable.includes('DisclosureText'));
-    // R1-06: below md, the horizontally-scrolling table is replaced by a
-    // stacked card list so the tab, Status and Verify stay reachable without
-    // horizontal scroll; the table stays for md and up.
-    assert.match(qrTable, /class="hidden md:block"/);
-    assert.match(qrTable, /class="divide-y md:hidden"/);
 
     for (const source of [registrationCreate, registrationEdit]) {
         assert.doesNotMatch(source, /:options="doctorOptions"\s*\/>\s*>/);

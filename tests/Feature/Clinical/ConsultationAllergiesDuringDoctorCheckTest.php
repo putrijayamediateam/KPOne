@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Clinical;
 
-use App\Domain\Clinical\Dispensary\Services\DispensaryService;
 use App\Domain\Clinical\Models\PatientAllergyProfile;
 use App\Domain\Clinical\Models\PatientAllergyRecord;
 use App\Domain\Clinical\Services\PatientAllergyService;
@@ -25,9 +24,7 @@ class ConsultationAllergiesDuringDoctorCheckTest extends ClinicalTestCase
     {
         $this->switchOn($f['visit']->branch);
         $this->selectBranch($f['ca'], $f['visit']->branch);
-        app(DispensaryService::class)->sendForDoctorCheck($f['ca'], $f['case']->refresh(), [
-            'expected_branch_id' => $f['visit']->branch_id, 'case_lock_version' => $f['case']->refresh()->lock_version, 'retry_key' => (string) Str::uuid(),
-        ]);
+        $this->waitingForCheck($f['case'], $f['ca']);
         $this->selectBranch($f['doctor'], $f['visit']->branch);
     }
 

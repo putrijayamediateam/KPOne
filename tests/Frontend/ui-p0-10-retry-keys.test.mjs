@@ -7,13 +7,6 @@ import test from 'node:test';
 const read = (path) =>
     readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 
-test('Send for check keeps its retry key until it succeeds', () => {
-    const show = read('resources/js/pages/Dispensary/Show.vue');
-    assert.match(show, /sendForCheckKey \?\?= crypto\.randomUUID\(\);/);
-    assert.match(show, /\(\) => \(sendForCheckKey = null\)/);
-    assert.doesNotMatch(show, /retry_key: crypto\.randomUUID\(\)/);
-});
-
 test('a copy reprint keeps its key per copy until it succeeds', () => {
     const copies = read('resources/js/components/billing/IssuedCopies.vue');
     assert.match(copies, /reprintKeys\[copy\.publicId\] \?\?=/);

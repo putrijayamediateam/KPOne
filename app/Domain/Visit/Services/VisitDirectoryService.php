@@ -23,6 +23,7 @@ use App\Domain\Queue\Models\QueueEntry;
 use App\Domain\Queue\Policies\QueueEntryPolicy;
 use App\Domain\Queue\QueueNumberFormat;
 use App\Domain\Queue\Readiness\CallHoldProjection;
+use App\Domain\Shared\PrintedPhone;
 use App\Domain\Visit\Assignment\DoctorAssignmentService;
 use App\Domain\Visit\Models\Panel;
 use App\Domain\Visit\Models\Visit;
@@ -72,7 +73,7 @@ class VisitDirectoryService
                 'visit_reason',
                 'assigned_doctor_user_id',
                 'coverage_type',
-                'coverage_panel_name_snapshot', 'coverage_panel_note', 'coverage_member_reference',
+                'coverage_panel_name_snapshot', 'coverage_panel_note', 'coverage_member_reference', 'visit_note',
                 'registered_at',
                 'status',
                 'lock_version',
@@ -95,7 +96,7 @@ class VisitDirectoryService
                 }
             })
             ->with([
-                'patient:id,organisation_id,patient_number,full_name,mobile_phone',
+                'patient:id,organisation_id,patient_number,full_name,mobile_phone,date_of_birth,sex',
                 'assignedDoctor:id,name',
                 'reasonAssignments.reason:id,public_id,name',
                 'queueEntry:id,organisation_id,branch_id,visit_id,operational_date,queue_number,status,queued_at,called_at,returned_from_dispensary_at,lock_version',
@@ -148,9 +149,9 @@ class VisitDirectoryService
         $actionHints = [];
         $visits = $paginator->getCollection();
         $checkouts = ConsultationCheckout::query()->where('organisation_id', $actor->organisation_id)->where('branch_id', $branch->id)
-            ->whereIn('current_visit_guard', $visits->map(fn (Visit $visit): int => $visit->id)->all())->get(['current_visit_guard', 'route'])->keyBy('current_visit_guard');
+            ->whereIn('current_visit_guard', $visits->map(fn (Visit $visit): int => $visit->id)->all())->get(['current_visit_guard', 'route', 'created_at'])->keyBy('current_visit_guard');
         $cases = DispensaryCase::query()->where('organisation_id', $actor->organisation_id)->where('branch_id', $branch->id)
-            ->whereIn('visit_id', $visits->map(fn (Visit $visit): int => $visit->id)->all())->orderBy('id')->get(['visit_id', 'public_id', 'case_type', 'status'])->groupBy('visit_id');
+            ->whereIn('visit_id', $visits->map(fn (Visit $visit): int => $visit->id)->all())->orderBy('id')->get(['visit_id', 'public_id', 'case_type', 'status', 'created_at', 'updated_at'])->groupBy('visit_id');
 
         $readinessIds = $paginator->getCollection()->map(fn ($visit) => $this->visibleQueueEntry($actor, $visit, $queueHints)?->id)->filter()->values()->all();
         $readiness = app(CallHoldProjection::class)->rows($actor, array_values($readinessIds));
@@ -160,6 +161,15 @@ class VisitDirectoryService
         // Registration board = demo, expanded row: when the latest triage was recorded, only for visits whose zone this
         // viewer may already see (the same gate as the zone chip), one query for the page.
         $triagedIds = collect($triageZones)->filter(fn (array $zone): bool => $zone['triaged'])->keys()->all();
+        // Rebuild page 3: the triage recorder (CA, CA Supervisor) also sees when triage was done on visits past Waiting.
+        $triageRecorder = $actor->can(TriagePermissions::RECORD_BRANCH);
+        if ($triageRecorder) {
+            // Waiting visits are already covered by the zone above; only add those past Waiting (no extra query when none).
+            $triagedIds = array_values(array_unique([...$triagedIds, ...$paginator->getCollection()
+                ->filter(fn (Visit $visit): bool => $visit->visit_type === 'consultation'
+                    && ($visit->status !== Visit::STATUS_REGISTERED || ($visit->queueEntry !== null && $visit->queueEntry->status !== QueueEntry::STATUS_WAITING)))
+                ->map(fn (Visit $visit): int => $visit->id)->values()->all()]));
+        }
         $triageTimes = $triagedIds === [] ? collect() : VisitTriageAssessment::query()
             ->from('visit_triage_assessments as t')
             ->where('t.organisation_id', $actor->organisation_id)
@@ -185,14 +195,14 @@ class VisitDirectoryService
 
         return [
             'data' => $paginator->getCollection()
-                ->map(function (Visit $visit) use ($actor, $branch, $eligibleDoctorIds, &$actionHints, $checkouts, $cases, $queueHints, $roomNames, $triageTimes): array {
+                ->map(function (Visit $visit) use ($actor, $branch, $eligibleDoctorIds, &$actionHints, $checkouts, $cases, $queueHints, $roomNames, $triageTimes, $triageZones, $triageRecorder): array {
                     $visit->setRelation('branch', $branch);
 
                     return [
                         ...$this->row($actor, $visit, $branch, $eligibleDoctorIds, $actionHints, $checkouts->get($visit->id), $cases->get($visit->id) ?? collect(), $queueHints),
                         'callRoom' => $visit->assigned_doctor_user_id !== null && $visit->queueEntry?->status === QueueEntry::STATUS_WAITING
                             ? ($roomNames[(int) $visit->assigned_doctor_user_id] ?? null) : null,
-                        'details' => $this->expandedDetails($visit, $branch, $triageTimes->get($visit->id)?->recorded_at),
+                        'details' => $this->expandedDetails($visit, $branch, $triageTimes->get($visit->id)?->recorded_at, $checkouts->get($visit->id), $cases->get($visit->id) ?? collect(), $triageRecorder || isset($triageZones[$visit->id]), Gate::forUser($actor)->allows('view', $visit->patient)),
                     ];
                 })
                 ->values(),
@@ -208,9 +218,13 @@ class VisitDirectoryService
      * here (last four digits only), the member reference is the Panel's own text, and the timeline is built from stored
      * timestamps in the branch's time zone. The triage step appears only when the zone itself is visible to this viewer.
      *
-     * @return array{phone: string|null, memberReference: string|null, timeline: list<array{at: string, what: string}>}
+     * Rebuild page 3 (owner, 21 Dec 2026): `journey` is the prototype's "Journey today": its fixed steps in order, each
+     * with its time (or none yet) and the minutes spent there (to the next step, or to now while the visit is open).
+     *
+     * @param  Collection<int, DispensaryCase>  $cases
+     * @return array{phone: string|null, memberReference: string|null, timeline: list<array{at: string, what: string}>, journey: list<array{what: string, at: string|null, minutes: int|null}>}
      */
-    private function expandedDetails(Visit $visit, Branch $branch, mixed $triageAt): array
+    private function expandedDetails(Visit $visit, Branch $branch, mixed $triageAt, ?ConsultationCheckout $checkout = null, ?Collection $cases = null, bool $triageVisible = false, bool $showPhone = false): array
     {
         $steps = [['Registered', $visit->registered_at]];
         $entry = $visit->queueEntry;
@@ -230,13 +244,55 @@ class VisitDirectoryService
             ->sortBy(fn (array $step) => CarbonImmutable::parse($step[1])->getTimestamp())->values();
 
         return [
-            'phone' => app(PatientIdentityService::class)->maskPhone($visit->patient->mobile_phone),
+            // Rebuild page 3 (owner, 22 Dec 2026): the whole number, as the prototype shows, for anyone who may open the
+            // patient's record (where the number is shown anyway); masked for everyone else.
+            'phone' => $showPhone ? PrintedPhone::format($visit->patient->mobile_phone) : app(PatientIdentityService::class)->maskPhone($visit->patient->mobile_phone),
             'memberReference' => $visit->coverage_type === 'panel' ? $visit->coverage_member_reference : null,
             'timeline' => array_values($steps->map(fn (array $step): array => [
                 'at' => CarbonImmutable::parse($step[1])->setTimezone($branch->timezone)->format('H:i'),
                 'what' => $step[0],
             ])->all()),
+            'journey' => $this->journey($visit, $branch, $triageAt, $checkout, $cases ?? collect(), $triageVisible),
         ];
+    }
+
+    /**
+     * @param  Collection<int, DispensaryCase>  $cases
+     * @return list<array{what: string, at: string|null, minutes: int|null}>
+     */
+    private function journey(Visit $visit, Branch $branch, mixed $triageAt, ?ConsultationCheckout $checkout, Collection $cases, bool $triageVisible): array
+    {
+        $completedCase = $cases->where('status', DispensaryCase::STATUS_COMPLETED)->max('updated_at');
+        $steps = array_filter([
+            ['Registered', $visit->registered_at],
+            // The triage step shows only where this viewer may see the zone (the same gate as the zone chip).
+            $triageVisible && ($triageAt !== null || $visit->visit_type !== 'otc') ? ['Triage done', $triageAt] : null,
+            $visit->visit_type !== 'otc' ? ['Called by doctor', $visit->queueEntry?->called_at] : null,
+            ['Dispensing', $cases->min('created_at')],
+            ['Bill ready', $completedCase ?? $checkout?->created_at],
+            ['Paid, completed', $visit->completed_at],
+        ]);
+        $times = array_values(array_map(fn (array $step): ?CarbonImmutable => $step[1] === null ? null : CarbonImmutable::parse($step[1]), $steps));
+        $open = $visit->status === Visit::STATUS_REGISTERED;
+        $out = [];
+        foreach (array_values($steps) as $i => $step) {
+            $at = $times[$i];
+            $next = null;
+            for ($j = $i + 1; $j < count($times); $j++) {
+                if ($times[$j] !== null) {
+                    $next = $times[$j];
+                    break;
+                }
+            }
+            $end = $next ?? ($open && $at !== null ? CarbonImmutable::now() : null);
+            $out[] = [
+                'what' => $step[0],
+                'at' => $at?->setTimezone($branch->timezone)->format('g:i A'),
+                'minutes' => $at !== null && $end !== null ? max(0, (int) $at->diffInMinutes($end)) : null,
+            ];
+        }
+
+        return $out;
     }
 
     /** @return array<literal-string, literal-string> */
@@ -248,6 +304,8 @@ class VisitDirectoryService
             'serving' => "visits.status = 'registered' AND EXISTS (SELECT 1 FROM queue_entries q WHERE q.visit_id = visits.id AND q.status = 'serving')",
             'completed' => "visits.status = 'completed'",
             'cancelled' => "visits.status = 'cancelled'",
+            // Clinic operation rebuild (owner, 21 Dec 2026): the prototype's OTC tab, every OTC visit of the day.
+            'otc' => "visits.visit_type = 'otc'",
             'billing' => "visits.status = 'registered' AND EXISTS (SELECT 1 FROM consultation_checkouts checkout WHERE checkout.current_visit_guard = visits.id AND (checkout.route = 'billing' OR EXISTS (SELECT 1 FROM dispensary_cases dc WHERE dc.visit_id = visits.id AND dc.status = 'completed')))",
             // TRI-1b: consultations waiting with no triage yet (TRI-1 section 3, step 2). OTC visits never appear.
             'triage' => "visits.status = 'registered' AND visits.visit_type = 'consultation' AND EXISTS (SELECT 1 FROM queue_entries q WHERE q.visit_id = visits.id AND q.status = 'waiting') AND NOT EXISTS (SELECT 1 FROM visit_triage_assessments t WHERE t.visit_id = visits.id)",
@@ -413,6 +471,7 @@ class VisitDirectoryService
             'priority' => $visit->priority,
             'visitReason' => $visit->visit_reason,
             'visitReasons' => $this->reasons->presentation($visit),
+            'visitNote' => $visit->visit_note,
             'doctor' => $visit->assignedDoctor?->only(['id', 'name']),
             'coverage' => [
                 'type' => $visit->coverage_type,
@@ -682,6 +741,16 @@ class VisitDirectoryService
         $openCase = $otcOpen ? $otcCase : $consultationCase;
         $canBilling = $actor->can('billing.view.branch') && ($visit->status === Visit::STATUS_COMPLETED || ($otcCase !== null && ! $otcOpen) || ($checkout !== null && ($checkout->route === 'billing'
             || $cases->contains('status', 'completed'))));
+        // Prototype "N min here": minutes since the open step began (dispensing case opened, or the bill became due).
+        $billingSince = $visit->status === Visit::STATUS_REGISTERED && $canBilling
+            ? ($cases->where('status', DispensaryCase::STATUS_COMPLETED)->max('updated_at') ?? $checkout?->created_at)
+            : null;
+        // $consultationCase is null when no case is open; PHPStan reads the collection first() as never null.
+        // @phpstan-ignore-next-line
+        $stepSince = $openCase?->created_at ?? $billingSince;
+        if ($durationMinutes === null && $stepSince !== null && $activeHold === null) {
+            $durationMinutes = max(0, (int) CarbonImmutable::parse($stepSince)->diffInMinutes(now()->utc()));
+        }
 
         return [
             'callHold' => $visit->getRelation('callReadiness'),
@@ -691,12 +760,15 @@ class VisitDirectoryService
             'visitNumber' => $visit->visit_number,
             'patientNumber' => $visit->patient->patient_number,
             'patientName' => $visit->patient->full_name,
+            // Prototype row line "KP-000877 · 45 M · Cough and flu": age in years and the sex initial.
+            'patientAgeSex' => self::ageSex($visit->patient->date_of_birth, $visit->patient->sex, $branch->timezone),
             'visitType' => $visit->visit_type,
             'registeredAt' => $visit->registered_at->setTimezone($branch->timezone)->format('H:i'),
             'registeredAtDate' => $visit->registered_at->setTimezone($branch->timezone)->format('Y-m-d'),
             'carryOver' => $visit->status === Visit::STATUS_REGISTERED
                 && $visit->registered_at->lt(now()->setTimezone($branch->timezone)->startOfDay()),
             'visitReasonExcerpt' => ($summary = $this->reasons->summary($visit)) ? Str::limit($summary, 80) : null,
+            'visitNote' => $visit->visit_note,
             'doctorName' => $visit->assignedDoctor?->name,
             'panelNote' => $visit->coverage_type === 'panel' ? $visit->coverage_panel_note : null,
             'coverageLabel' => $visit->coverage_type === 'panel'
@@ -742,6 +814,19 @@ class VisitDirectoryService
                 'openDispensary' => $openCase !== null && DispensaryDirectoryService::canView($actor),
             ],
         ];
+    }
+
+    public static function ageSex(mixed $dateOfBirth, ?string $sex, string $timezone): ?string
+    {
+        $initial = match ($sex) {
+            'male' => 'M',
+            'female' => 'F',
+            default => null,
+        };
+        $age = $dateOfBirth === null ? null : (int) CarbonImmutable::parse($dateOfBirth)->diffInYears(CarbonImmutable::now($timezone));
+        $parts = array_filter([$age === null ? null : (string) $age, $initial], fn (?string $part): bool => $part !== null);
+
+        return $parts === [] ? null : implode(' ', $parts);
     }
 
     private function visibleQueueEntry(User $actor, Visit $visit, ?\Closure $queueHints = null): ?QueueEntry

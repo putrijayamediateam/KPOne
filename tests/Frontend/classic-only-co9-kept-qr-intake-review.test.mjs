@@ -25,7 +25,9 @@ test('Classic QR intake review sends its requests and keeps its form keys', () =
         "priority: 'normal'",
         'coverage_verified: false',
         'confirm_repeat: false',
-        'category: rejectionCategory.value',
+        // Rebuild page 5 (owner, 22 Dec 2026): Reject sends a typed reason like the prototype.
+        "category: 'other_controlled'",
+        'note: noteText.value',
         'correction.lock_version = lockVersion;',
         'acceptance.lock_version = lockVersion;',
         'acceptance.coverage_verified = false;',

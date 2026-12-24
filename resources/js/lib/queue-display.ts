@@ -1,3 +1,4 @@
+import type { TvTheme, TvThemeChoice } from '@/lib/tv-themes';
 export type DisplayCall = {
     id: number;
     number: string;
@@ -18,6 +19,10 @@ export type DisplaySettings = {
     youtubeVideoId: string | null;
     posterSeconds: number;
     callDisplayMode?: CallDisplayMode;
+    // TV themes (owner, 23 Dec 2026): the branch's choice and the theme showing today.
+    theme?: TvThemeChoice;
+    activeTheme?: TvTheme;
+    autoTheme?: TvTheme;
     posters: Array<{ id: string; url: string }>;
     lockVersion: number;
 };

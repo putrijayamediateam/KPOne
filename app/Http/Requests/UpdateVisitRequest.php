@@ -31,6 +31,10 @@ class UpdateVisitRequest extends FormRequest
             'coverage_panel_note' => ['sometimes', 'nullable', 'string', 'max:500'],
             'panel_note_panel_id' => ['nullable', 'integer'],
             'panel_note_idempotency_key' => [Rule::requiredIf(fn (): bool => $this->exists('coverage_panel_note')), 'nullable', 'uuid'],
+            'visit_note' => ['sometimes', 'nullable', 'string', 'max:500'],
+            // Rebuild page 3: a change saved from the visit pop-up returns to the board instead of the visit page.
+            'from' => ['sometimes', 'nullable', 'in:board,queue'],
+            'board_tab' => ['sometimes', 'nullable', 'string', 'alpha_dash', 'max:30'],
             'organisation_id' => ['prohibited'],
             'branch_id' => ['prohibited'],
             'patient_id' => ['prohibited'],

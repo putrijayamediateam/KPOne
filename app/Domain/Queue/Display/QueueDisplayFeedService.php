@@ -8,6 +8,7 @@ use App\Domain\Queue\Models\OtcQueueEntry;
 use App\Domain\Queue\Models\QueueCall;
 use App\Domain\Queue\Models\QueueEntry;
 use App\Domain\Queue\QueueNumberFormat;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
 /**
@@ -69,16 +70,21 @@ class QueueDisplayFeedService
         ];
     }
 
-    /** @return array{tickerText: string|null, youtubeVideoId: string|null, posterSeconds: int, callDisplayMode: string, posters: list<array{id: string, url: string}>, lockVersion: int} */
+    /** @return array{tickerText: string|null, youtubeVideoId: string|null, posterSeconds: int, callDisplayMode: string, theme: string, activeTheme: string, autoTheme: string, posters: list<array{id: string, url: string}>, lockVersion: int} */
     public function settings(Branch $branch): array
     {
         $settings = BranchDisplaySetting::query()->where('branch_id', $branch->id)->first();
+        $today = CarbonImmutable::now($branch->timezone)->startOfDay();
 
         return [
             'tickerText' => $settings?->ticker_text,
             'youtubeVideoId' => $settings?->youtube_video_id,
             'posterSeconds' => $settings->poster_seconds ?? 10,
             'callDisplayMode' => $settings->call_display_mode ?? BranchDisplaySetting::MODE_NUMBER,
+            // TV themes (owner, 23 Dec 2026): the chosen theme and the one showing today at this branch.
+            'theme' => $settings->tv_theme ?? TvThemeCalendar::AUTO,
+            'activeTheme' => TvThemeCalendar::resolve($settings->tv_theme ?? TvThemeCalendar::AUTO, $today),
+            'autoTheme' => TvThemeCalendar::resolve(TvThemeCalendar::AUTO, $today),
             'posters' => array_values(collect($settings->posters ?? [])
                 ->map(fn (array $poster): array => [
                     'id' => $poster['id'],

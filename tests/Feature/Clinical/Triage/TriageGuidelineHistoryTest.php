@@ -43,7 +43,9 @@ class TriageGuidelineHistoryTest extends TriageTestCase
             ->where('selected.redFlags', ['Synthetic red flag one', 'Synthetic red flag two'])
             ->has('selected.limits', 4)
             ->where('inForce.id', $v2->id)
-            ->has('history', 3));
+            ->has('history', 3)
+            ->has('history.0.approvingDoctorName')
+            ->has('history.0.doctorSignedOn'));
     }
 
     public function test_a_discarded_version_opens_and_the_current_or_unknown_ones_add_nothing(): void

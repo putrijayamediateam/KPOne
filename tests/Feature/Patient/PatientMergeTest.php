@@ -384,4 +384,28 @@ class PatientMergeTest extends VisitTestCase
         $this->expectException(RuntimeException::class);
         $migration->down();
     }
+
+    public function test_asking_from_the_merge_requests_page_returns_there_with_the_reason_list(): void
+    {
+        // Rebuild page 7 (owner, 22 Dec 2026, "nak"): the two-record "Ask for a merge" pop-up on Merge requests.
+        $ca = $this->actor('ca');
+        $this->selectBranch($ca);
+        $kept = $this->patient();
+        $other = $this->patient();
+
+        $this->actingAs($ca)->get(route('patient-merges.index'))->assertOk()
+            ->assertInertia(fn ($page) => $page->where('mergeReasons.0.value', 'same_person_registered_twice'));
+
+        $this->actingAs($ca)->post(route('patients.merge-requests.store', $kept), [
+            'kind' => 'merge',
+            'other_patient_number' => $other->patient_number,
+            'reason_code' => 'same_person_registered_twice',
+            'expected_branch_id' => $this->branch->id,
+            'kept_lock_version' => $kept->refresh()->lock_version,
+            'other_lock_version' => $other->refresh()->lock_version,
+            'idempotency_key' => (string) Str::uuid(),
+            'from' => 'merges',
+        ])->assertRedirect(route('patient-merges.index'));
+        $this->assertSame(1, PatientMergeRequest::query()->where('kept_patient_id', $kept->id)->count());
+    }
 }

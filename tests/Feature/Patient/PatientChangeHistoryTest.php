@@ -58,7 +58,8 @@ class PatientChangeHistoryTest extends VisitTestCase
     public function test_other_roles_get_no_history_and_the_endpoint_refuses_them(): void
     {
         $patient = $this->patient();
-        foreach (['ca', 'resident_doctor'] as $role) {
+        // Rebuild page 7 (owner, 22 Dec 2026): the CA sees Record history now, so only the doctor is checked here.
+        foreach (['resident_doctor'] as $role) {
             $viewer = $this->actor($role);
             $this->selectBranch($viewer);
             $this->actingAs($viewer)->get('/patients/'.$patient->patient_number)->assertOk()
@@ -143,11 +144,12 @@ class PatientChangeHistoryTest extends VisitTestCase
             ->assertJsonPath('patientNumber', $kept->patient_number);
     }
 
-    public function test_the_permission_belongs_to_ca_supervisor_and_director_only_and_the_grant_is_additive(): void
+    public function test_the_permission_belongs_to_ca_ca_supervisor_director_and_medical_assistant_and_the_grant_is_additive(): void
     {
         $holders = Role::query()->whereHas('permissions', fn ($query) => $query->where('name', PatientChangeHistoryService::PERMISSION))
             ->orderBy('name')->pluck('name')->all();
-        $this->assertSame(['ca_supervisor', 'director'], $holders);
+        // Rebuild page 7 (owner, 22 Dec 2026): the CA (and so the Medical Assistant) hold it too.
+        $this->assertSame(['ca', 'ca_supervisor', 'director', 'medical_assistant'], $holders);
 
         Role::findByName('ca_supervisor', 'web')->revokePermissionTo(PatientChangeHistoryService::PERMISSION);
         app(PermissionRegistrar::class)->forgetCachedPermissions();
@@ -156,7 +158,7 @@ class PatientChangeHistoryTest extends VisitTestCase
         $migration->up();
 
         $this->assertTrue(Role::findByName('ca_supervisor', 'web')->hasPermissionTo(PatientChangeHistoryService::PERMISSION));
-        $this->assertFalse(Role::findByName('ca', 'web')->hasPermissionTo(PatientChangeHistoryService::PERMISSION));
+        $this->assertTrue(Role::findByName('ca', 'web')->hasPermissionTo(PatientChangeHistoryService::PERMISSION));
     }
 
     public function test_an_unchanged_date_of_birth_is_not_logged_as_changed(): void
