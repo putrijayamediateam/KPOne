@@ -234,7 +234,7 @@ final class ReorderSuggestionService
             $row->location = $store === null ? 'Central store' : $store->name;
             $row->location_public_id = $store?->public_id;
         }
-        $skuIds = array_values(array_map(fn (\stdClass $row): int => (int) $row->sku_id, $low));
+        $skuIds = array_map(fn (\stdClass $row): int => (int) $row->sku_id, $low);
         $bySku = function (array $keyed) use ($central): array {
             $summed = [];
             foreach ($keyed as $key => $value) {

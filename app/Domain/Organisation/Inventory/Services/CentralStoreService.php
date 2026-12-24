@@ -150,13 +150,17 @@ final class CentralStoreService
         }
         $weekday = $this->requestWeekday((int) $actor->organisation_id);
 
-        return [
+        $context = [
             'dayName' => self::DAY_NAMES[$weekday],
             'isRequestDay' => $this->today($branch)->isoWeekday() === $weekday,
             'storeLocationPublicIds' => array_map(fn (\stdClass $store): string => (string) $store->public_id, $stores),
             'reminder' => $this->reminderFor($actor),
-            ...($withLowStock ? ['lowStock' => $this->lowStockForRequest($actor, $branch)] : []),
         ];
+        if ($withLowStock) {
+            $context['lowStock'] = $this->lowStockForRequest($actor, $branch);
+        }
+
+        return $context;
     }
 
     /**
