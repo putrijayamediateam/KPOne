@@ -780,7 +780,7 @@ const clearFilters = () => {
                 :columns="8"
                 min-width="0px"
                 :loading="loading"
-                class="max-lg:[&_table]:block max-lg:[&_tbody]:block [&_tbody_td]:px-4 [&_tbody_td]:py-3 max-lg:[&_td]:static! max-lg:[&_td]:flex max-lg:[&_td]:w-auto! max-lg:[&_td]:min-w-0! max-lg:[&_td]:basis-full max-lg:[&_td]:items-start max-lg:[&_td]:justify-between max-lg:[&_td]:gap-3 max-lg:[&_td]:px-0! max-lg:[&_td]:py-1.5! max-lg:[&_td]:text-left max-lg:[&_td]:shadow-none! max-lg:[&_td]:before:shrink-0 max-lg:[&_td]:before:text-xs max-lg:[&_td]:before:text-muted-foreground max-lg:[&_td]:before:content-[attr(data-label)] max-lg:[&_td:not([data-label])]:basis-auto! max-lg:[&_td[data-label]+td:not([data-label])]:ml-auto max-lg:[&_thead]:hidden [&_thead_th]:px-4 [&_thead_th]:py-3 [&_thead_th]:text-xs [&_thead_th]:font-medium [&_thead_th]:text-muted-foreground max-lg:[&_tr]:flex max-lg:[&_tr]:flex-wrap max-lg:[&_tr]:items-center max-lg:[&_tr]:px-4 max-lg:[&_tr]:py-2"
+                class="max-lg:[&_table]:block max-lg:[&_tbody]:block [&_tbody_td]:px-2.5 [&_tbody_td]:py-2.5 max-lg:[&_td]:static! max-lg:[&_td]:flex max-lg:[&_td]:w-auto! max-lg:[&_td]:min-w-0! max-lg:[&_td]:basis-full max-lg:[&_td]:items-start max-lg:[&_td]:justify-between max-lg:[&_td]:gap-3 max-lg:[&_td]:px-0! max-lg:[&_td]:py-1.5! max-lg:[&_td]:text-left max-lg:[&_td]:shadow-none! max-lg:[&_td]:before:shrink-0 max-lg:[&_td]:before:text-xs max-lg:[&_td]:before:text-muted-foreground max-lg:[&_td]:before:content-[attr(data-label)] max-lg:[&_td:not([data-label])]:basis-auto! max-lg:[&_td[data-label]+td:not([data-label])]:ml-auto max-lg:[&_thead]:hidden [&_thead_th]:px-4 [&_thead_th]:py-3 [&_thead_th]:text-xs [&_thead_th]:font-medium [&_thead_th]:text-muted-foreground max-lg:[&_tr]:flex max-lg:[&_tr]:flex-wrap max-lg:[&_tr]:items-center max-lg:[&_tr]:px-4 max-lg:[&_tr]:py-2"
             >
                 <template #head
                     ><tr>
@@ -803,22 +803,24 @@ const clearFilters = () => {
                             data-label="Date & time"
                             class="text-[13px] whitespace-nowrap"
                         >
-                            {{ row.occurredAt }}
+                            {{ String(row.occurredAt).replace(/ \d{4},/, ',') }}
                         </td>
                         <td data-label="Branch" class="text-[13px]">
                             {{ inventory.branch }}
                         </td>
                         <td
                             data-label="Product / SKU"
-                            class="max-w-64 break-words whitespace-normal"
+                            class="max-w-60 break-words whitespace-normal"
                         >
-                            <div class="min-w-0 max-lg:text-right">
+                            <div
+                                class="min-w-0 max-lg:text-right lg:max-w-[13rem]"
+                            >
                                 <span
-                                    class="block font-medium"
+                                    class="block truncate font-medium"
                                     :title="String(row.itemName)"
                                     >{{ itemParts(row).name }}</span
                                 ><span
-                                    class="block text-xs text-muted-foreground"
+                                    class="block truncate text-xs text-muted-foreground"
                                     >{{ row.skuCode }} ·
                                     <span class="font-mono">{{
                                         row.batchNumber
@@ -836,21 +838,21 @@ const clearFilters = () => {
                                 :label="String(row.typeLabel)"
                             />
                         </td>
-                        <td
-                            data-label="Reference"
-                            class="max-w-56 break-words whitespace-normal"
-                        >
-                            <div class="min-w-0 max-lg:text-right">
+                        <td data-label="Reference" class="max-w-48">
+                            <div
+                                class="min-w-0 max-lg:text-right lg:max-w-[10rem]"
+                            >
                                 <Link
                                     v-if="row.referenceHref"
                                     :href="String(row.referenceHref)"
-                                    class="block font-semibold text-primary hover:underline"
+                                    class="block truncate font-semibold text-primary hover:underline"
                                     >{{ row.reference }}</Link
-                                ><span v-else class="block">{{
+                                ><span v-else class="block truncate">{{
                                     row.reference
                                 }}</span
                                 ><span
-                                    class="block text-xs text-muted-foreground"
+                                    class="block truncate text-xs text-muted-foreground"
+                                    :title="String(row.direction)"
                                     >{{ row.direction }}</span
                                 >
                             </div>
@@ -867,7 +869,7 @@ const clearFilters = () => {
                         >
                             {{ row.balance ?? '—' }}
                         </td>
-                        <td data-label="By" class="max-w-40 break-words">
+                        <td data-label="By" class="max-w-28 break-words">
                             <div class="min-w-0 max-lg:text-right">
                                 {{ row.by }}
                             </div>
