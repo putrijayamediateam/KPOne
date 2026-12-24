@@ -19,7 +19,7 @@ const hero = workspace.slice(
 test('the blue card holds the patient, the four figures, Due now and the way of paying, on Billing only', () => {
     assert.match(
         workspace,
-        /<section v-if="!manage" class="[^"]*lg:col-span-2 lg:col-start-2 lg:row-start-1[^"]*" data-testid="billing-hero"/,
+        /<section v-if="!manage" class="[^"]*lg:col-start-1 lg:row-start-1[^"]*" data-testid="billing-hero"/,
     );
 
     for (const label of ['Invoice total', 'Paid', 'Panel', 'Pay later']) {

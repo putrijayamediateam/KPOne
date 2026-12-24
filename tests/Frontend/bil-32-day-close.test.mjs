@@ -15,12 +15,14 @@ const workspace = () =>
     read('resources/js/components/billing/BillingWorkspace.vue');
 const notice = () => read('resources/js/components/billing/DayCloseNotice.vue');
 
-test('BIL-32: the day-close state is a full-width banner at the top, above the three columns', () => {
+test('BIL-32: the day-close state is a full-width banner at the top, above the columns', () => {
     const page = workspace();
     const banner = page.indexOf('data-testid="day-close-banner"');
-    const columns = page.indexOf('lg:grid-cols-[minmax(0,260px)');
+    const columns = page.indexOf(
+        'lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)]',
+    );
     assert.ok(banner > 0, 'banner present');
-    assert.ok(banner < columns, 'banner comes before the three columns');
+    assert.ok(banner < columns, 'banner comes before the columns');
     assert.match(
         page,
         /<TriangleAlert class="mt-0\.5 size-4 shrink-0" aria-hidden="true" \/>/,

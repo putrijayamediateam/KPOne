@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import {
     Banknote,
     CalendarClock,
@@ -16,7 +16,6 @@ import BillingCompletionDialog from '@/components/billing/BillingCompletionDialo
 import DayCloseNotice from '@/components/billing/DayCloseNotice.vue';
 import DispensePayDialog from '@/components/billing/DispensePayDialog.vue';
 import ForeignPatientNote from '@/components/billing/ForeignPatientNote.vue';
-import HelpfulInfo from '@/components/billing/HelpfulInfo.vue';
 import InvoiceActivityDrawer from '@/components/billing/InvoiceActivityDrawer.vue';
 import InvoiceActivityList from '@/components/billing/InvoiceActivityList.vue';
 import InvoiceAdjustmentDialog from '@/components/billing/InvoiceAdjustmentDialog.vue';
@@ -310,6 +309,22 @@ const panelOptions = computed(() => [
         value: panel.id,
         label: panel.name,
     })),
+]);
+const panel = computed(() => props.billing.panel?.panelName);
+// Billing and Panel build, page 5 (prototype): one bill, two tabs.
+const billTabs = computed(() => [
+    {
+        href: base.value,
+        label: isCompleted.value ? 'Bill' : 'Pay',
+        chosen: !props.manage,
+        testid: undefined,
+    },
+    {
+        href: base.value + '/payments',
+        label: 'Payments and corrections',
+        chosen: props.manage,
+        testid: 'billing-header-manage',
+    },
 ]);
 const lines = computed(
     () =>
@@ -613,14 +628,29 @@ const reverse = (receipt: Receipt) =>
                         class="rounded-full"
                         >Family bill</ActionLink
                     >
-                    <ActionLink
-                        v-if="!manage && billing.invoice"
-                        :href="`${base}/payments`"
-                        variant="outline"
-                        data-testid="billing-header-manage"
-                        class="rounded-full"
-                        >Manage payments</ActionLink
+                    <!-- Billing and Panel build, page 5 (prototype): one bill, two tabs. -->
+                    <nav
+                        v-if="billing.invoice"
+                        aria-label="This bill"
+                        class="relative inline-flex rounded-full bg-muted p-1"
+                        data-testid="billing-tabs"
                     >
+                        <SlidingPill remember="billing-bill" />
+                        <Link
+                            v-for="t in billTabs"
+                            :key="t.href"
+                            :href="t.href"
+                            class="inline-flex min-h-9 items-center rounded-full px-4 text-[14px] font-semibold whitespace-nowrap"
+                            :class="
+                                t.chosen
+                                    ? 'bg-card text-foreground shadow-card'
+                                    : 'text-muted-foreground hover:text-foreground'
+                            "
+                            :aria-current="t.chosen ? 'page' : undefined"
+                            :data-testid="t.testid"
+                            >{{ t.label }}</Link
+                        >
+                    </nav>
                     <template v-if="!manage && billing.invoice"
                         ><IssuePrintButton
                             v-if="billing.can.print && billing.can.printInvoice"
@@ -664,7 +694,7 @@ const reverse = (receipt: Receipt) =>
             :class="
                 manage
                     ? 'mx-auto grid w-full max-w-[1440px] gap-4 px-4 py-4 sm:px-6 lg:px-8'
-                    : 'grid min-w-0 items-start gap-4 px-4 py-4 sm:px-6 lg:grid-cols-[minmax(0,260px)_minmax(0,1fr)_minmax(0,300px)] lg:grid-rows-[auto_1fr] lg:px-8 xl:grid-cols-[minmax(0,290px)_minmax(0,1fr)_minmax(0,320px)]'
+                    : 'grid min-w-0 items-start gap-4 px-4 py-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)] lg:px-8'
             "
             data-testid="billing-columns"
         >
@@ -672,13 +702,12 @@ const reverse = (receipt: Receipt) =>
                  at the top, first on a phone too. Cash or Non-cash is chosen first, then the non-cash type. -->
             <section
                 v-if="!manage"
-                class="min-w-0 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 shadow-card sm:p-5 lg:col-span-2 lg:col-start-2 lg:row-start-1 dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.30),rgba(0,98,204,0.10))]"
+                class="min-w-0 rounded-[18px] bg-card p-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)] sm:p-5 lg:col-start-1 lg:row-start-1"
                 data-testid="billing-hero"
             >
-                <div
-                    class="flex flex-wrap items-start justify-between gap-x-6 gap-y-4"
-                >
-                    <div class="min-w-[14rem] flex-1">
+                <!-- Page 5 (prototype): name, then Due now, the four totals and the ways of paying, top to bottom. -->
+                <div class="flex flex-col gap-3">
+                    <div class="contents">
                         <div
                             class="flex flex-wrap items-center gap-x-3 gap-y-2"
                         >
@@ -709,7 +738,7 @@ const reverse = (receipt: Receipt) =>
                         />
                         <dl
                             v-if="billing.invoice"
-                            class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4"
+                            class="order-2 grid grid-cols-2 gap-2 sm:grid-cols-4"
                             data-testid="billing-hero-tiles"
                         >
                             <div
@@ -732,9 +761,9 @@ const reverse = (receipt: Receipt) =>
                                     },
                                 ]"
                                 :key="tile.label"
-                                class="flex flex-col-reverse rounded-xl bg-card/70 p-3 dark:bg-white/5"
+                                class="flex flex-col rounded-xl bg-muted/70 px-3 py-2.5 dark:bg-white/5"
                             >
-                                <dt class="text-xs text-muted-foreground">
+                                <dt class="text-[12px] text-muted-foreground">
                                     {{ tile.label }}
                                 </dt>
                                 <dd
@@ -745,15 +774,18 @@ const reverse = (receipt: Receipt) =>
                             </div>
                         </dl>
                     </div>
-                    <div class="flex w-full flex-col gap-3 sm:w-[300px]">
+                    <div class="contents [&>*]:order-3">
                         <template v-if="billing.invoice">
                             <div
-                                class="sm:text-right"
+                                class="!order-1 rounded-[14px] px-4 py-3"
+                                :class="
+                                    billing.invoice.state.due_now > 0
+                                        ? 'bg-warning-wash text-warning-strong'
+                                        : 'bg-muted/70 dark:bg-white/5'
+                                "
                                 data-testid="billing-due-now-hero"
                             >
-                                <p class="text-[13px] text-muted-foreground">
-                                    Due now
-                                </p>
+                                <p class="text-[13px] font-medium">Due now</p>
                                 <p
                                     class="text-[34px] leading-tight font-bold tracking-[-0.035em] whitespace-nowrap tabular-nums"
                                 >
@@ -927,7 +959,7 @@ const reverse = (receipt: Receipt) =>
             </section>
             <aside
                 v-if="!manage"
-                class="grid min-w-0 gap-3 max-lg:order-3 lg:col-start-1 lg:row-span-2 lg:row-start-1"
+                class="grid min-w-0 gap-3 max-lg:order-3 lg:col-start-2 lg:row-span-4 lg:row-start-1"
             >
                 <section
                     v-if="billing.waitingToPay"
@@ -1071,18 +1103,10 @@ const reverse = (receipt: Receipt) =>
                 >
                     <InvoiceActivityList :context="billing.activity" />
                 </div>
-                <HelpfulInfo
-                    about="Settles one patient's invoice at the counter: lines, payments, and a Panel or pay later share."
-                    :tips="[
-                        'Proposing only sends the request; someone with approval rights approves it.',
-                        'The first print is labelled ORIGINAL.',
-                    ]"
-                />
             </aside>
             <section
                 v-if="!manage"
-                class="min-w-0 overflow-hidden rounded-2xl bg-card shadow-card max-lg:order-1 dark:ring-1 dark:ring-white/5"
-                :class="!billing.invoice && 'lg:col-span-2'"
+                class="min-w-0 overflow-hidden rounded-[18px] bg-card shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)] max-lg:order-1 lg:col-start-1"
             >
                 <div
                     v-if="billing.familyBillUrl"
@@ -1135,7 +1159,7 @@ const reverse = (receipt: Receipt) =>
                         fulfilment and confirmed services. No stock is moved
                         here.
                     </p>
-                    <BillingChargeRows v-else :lines="lines" />
+                    <BillingChargeRows v-else :lines="lines" :panel="panel" />
                     <div
                         v-if="billing.invoice"
                         class="mx-4 flex min-h-11 items-center justify-between border-t py-2 text-sm font-semibold"
@@ -1321,7 +1345,7 @@ const reverse = (receipt: Receipt) =>
                 :class="
                     manage
                         ? 'space-y-4 xl:flow-root xl:[&>*:not([data-testid=billing-financial-summary])]:mr-[346px]'
-                        : 'space-y-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5'
+                        : 'grid items-start gap-3 sm:grid-cols-2 lg:col-start-1 sm:[&>*]:col-span-2'
                 "
                 data-testid="billing-financial"
             >
@@ -1331,12 +1355,57 @@ const reverse = (receipt: Receipt) =>
                     :class="
                         manage
                             ? 'rounded-2xl bg-card p-4 shadow-card xl:float-right xl:w-[330px] dark:ring-1 dark:ring-white/5'
-                            : 'max-lg:contents'
+                            : 'rounded-[18px] bg-card p-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)] sm:!col-span-1 dark:ring-1 dark:ring-white/5'
                     "
                     data-testid="billing-financial-summary"
                 >
-                    <template v-if="billing.invoice"
-                        ><div
+                    <template v-if="billing.invoice">
+                        <!-- Page 5 (prototype): the Pay tab keeps a short summary; the full rows stay on the next tab. -->
+                        <template v-if="!manage">
+                            <div class="flex items-start justify-between gap-3">
+                                <div>
+                                    <h2 class="font-semibold">
+                                        Financial summary
+                                    </h2>
+                                    <p class="text-xs text-muted-foreground">
+                                        {{
+                                            billing.invoice.number ??
+                                            'Draft Invoice'
+                                        }}
+                                    </p>
+                                </div>
+                                <InvoiceAdjustmentDialog
+                                    v-if="!manage"
+                                    :billing="billing"
+                                />
+                            </div>
+                            <dl
+                                class="divide-y border-t text-[13px]"
+                                data-testid="billing-pay-summary"
+                            >
+                                <div class="flex justify-between py-2">
+                                    <dt>Outstanding</dt>
+                                    <dd class="tabular-nums">
+                                        {{
+                                            myr(
+                                                outstandingSen(
+                                                    billing.invoice.state,
+                                                ),
+                                            )
+                                        }}
+                                    </dd>
+                                </div>
+                                <div
+                                    class="flex justify-between py-2 font-semibold"
+                                >
+                                    <dt>Due Now</dt>
+                                    <dd class="tabular-nums">
+                                        {{ myr(billing.invoice.state.due_now) }}
+                                    </dd>
+                                </div>
+                            </dl>
+                        </template>
+                        <div
                             v-if="manage"
                             class="flex items-start justify-between gap-3"
                         >
@@ -1444,10 +1513,6 @@ const reverse = (receipt: Receipt) =>
                                 </dd>
                             </div>
                         </dl>
-                        <InvoiceAdjustmentDialog
-                            v-if="!manage"
-                            :billing="billing"
-                        />
                         <p v-if="billing.invoice.correctionHold" role="status">
                             Correction hold — review required.
                         </p>
@@ -1487,7 +1552,7 @@ const reverse = (receipt: Receipt) =>
                     :class="
                         manage
                             ? 'rounded-2xl bg-card shadow-card dark:ring-1 dark:ring-white/5'
-                            : 'overflow-hidden rounded-lg border'
+                            : 'overflow-hidden rounded-[18px] bg-card shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)] sm:!col-span-1 dark:ring-1 dark:ring-white/5'
                     "
                     data-testid="billing-payments"
                 >
@@ -1755,6 +1820,10 @@ const reverse = (receipt: Receipt) =>
                 <div
                     v-for="kind in ['panel', 'deferment'] as const"
                     :key="kind"
+                    :class="
+                        billing[kind] &&
+                        'space-y-1 rounded-[18px] bg-card p-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)] sm:!col-span-1 dark:ring-1 dark:ring-white/5'
+                    "
                 >
                     <template v-if="billing[kind]"
                         ><div class="flex items-center justify-between gap-3">
@@ -1883,7 +1952,10 @@ const reverse = (receipt: Receipt) =>
                     v-if="!manage && billing.panelAdjustment"
                     :adjustment="billing.panelAdjustment"
                 />
-                <details v-if="!manage && billing.can.void">
+                <details
+                    v-if="!manage && billing.can.void"
+                    class="space-y-2 rounded-[18px] bg-card p-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)] sm:!col-span-1 dark:ring-1 dark:ring-white/5"
+                >
                     <summary class="cursor-pointer">
                         Governed correction
                     </summary>
@@ -1944,7 +2016,13 @@ const reverse = (receipt: Receipt) =>
                     :invoice-lock-version="billing.invoice.lockVersion"
                     :paid-receipt="paidReceipt"
                 />
-                <p class="text-xs text-muted-foreground">
+                <p
+                    class="text-xs text-muted-foreground"
+                    :class="
+                        !manage &&
+                        'rounded-[18px] bg-card p-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)] dark:ring-1 dark:ring-white/5'
+                    "
+                >
                     Billing never deducts stock. Panel and approved pay later
                     are not cash receipts.
                 </p>

@@ -67,9 +67,9 @@ test('billed rows render saved quantities and exact sen amounts without clinical
         2,
     );
     assert.match(html, /Synthetic &lt;medicine&gt;/);
-    assert.match(html, /2\.500 tablet × RM 1\.01/);
+    assert.match(html, /2\.500 tablet<\/td><td[^>]*>RM 1\.01/);
     assert.match(html, /RM 2\.53/);
-    assert.match(html, /1\.000 session × RM 23\.00/);
+    assert.match(html, /1\.000 session<\/td><td[^>]*>RM 23\.00/);
     assert.doesNotMatch(html, /CONFIDENTIAL|<input|<button/);
 });
 

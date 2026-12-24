@@ -53,7 +53,8 @@ class BillingController extends Controller
 
     public function payments(Request $request, Visit $visit, BillingDirectoryService $directory): Response
     {
-        return Inertia::render('Billing/Payments', ['billing' => $directory->detail($request->user(), $visit)]);
+        // Billing and Panel build, page 5: the second tab of the same bill pop-up, over the same board.
+        return Inertia::render('Billing/Payments', ['billing' => $directory->detail($request->user(), $visit), 'board' => Inertia::defer(fn () => app(VisitDirectoryService::class)->backdropBoard($request->user()))]);
     }
 
     public function family(Request $request, Visit $visit, FamilyBillService $service): Response

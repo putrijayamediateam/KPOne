@@ -31,18 +31,18 @@ test('Manage payments opens with one blue card: patient, Due now and the four re
 test('the summary floats right as a soft card on Manage, and Billing has a soft card column', () => {
     assert.match(
         workspace,
-        /manage\s+\? 'space-y-4 xl:flow-root xl:\[&>\*:not\(\[data-testid=billing-financial-summary\]\)\]:mr-\[346px\]'\s+: 'space-y-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white\/5'/,
+        /manage\s+\? 'space-y-4 xl:flow-root xl:\[&>\*:not\(\[data-testid=billing-financial-summary\]\)\]:mr-\[346px\]'\s+: 'grid items-start gap-3 sm:grid-cols-2 lg:col-start-1 sm:\[&>\*\]:col-span-2'/,
     );
     assert.match(
         workspace,
-        /manage\s+\? 'rounded-2xl bg-card p-4 shadow-card xl:float-right xl:w-\[330px\] dark:ring-1 dark:ring-white\/5'\s+: 'max-lg:contents'/,
+        /manage\s+\? 'rounded-2xl bg-card p-4 shadow-card xl:float-right xl:w-\[330px\] dark:ring-1 dark:ring-white\/5'\s+: 'rounded-\[18px\] bg-card p-4 [^']*sm:!col-span-1[^']*'/,
     );
 });
 
 test('receipts are soft rows on Manage, with the same print and reverse rules', () => {
     assert.match(
         workspace,
-        /manage\s+\? 'rounded-2xl bg-card shadow-card dark:ring-1 dark:ring-white\/5'\s+: 'overflow-hidden rounded-lg border'/,
+        /manage\s+\? 'rounded-2xl bg-card shadow-card dark:ring-1 dark:ring-white\/5'\s+: 'overflow-hidden rounded-\[18px\] bg-card [^']*sm:!col-span-1[^']*'/,
     );
     assert.doesNotMatch(workspace, /<table class="w-full text-left text-xs">/);
     assert.match(workspace, /'text-muted-foreground line-through'/);
