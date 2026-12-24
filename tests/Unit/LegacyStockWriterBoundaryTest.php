@@ -51,7 +51,7 @@ class LegacyStockWriterBoundaryTest extends TestCase
         $expected = [
             'debitForDispense' => ['app/Domain/Clinical/Dispensary/Services/DispensaryService.php'],
             'recordPurchaseReceipt' => ['app/Domain/Organisation/Inventory/Services/ProcurementService.php'],
-            'recordTransferDispatch' => ['app/Domain/Organisation/Inventory/Services/StockRequestService.php'],
+            'recordTransferDispatch' => ['app/Domain/Organisation/Inventory/Services/CentralStoreDispatchService.php', 'app/Domain/Organisation/Inventory/Services/StockRequestService.php'],
             'recordTransferReceipt' => ['app/Domain/Organisation/Inventory/Services/StockRequestService.php'],
             'recordReceiptCorrection' => ['app/Domain/Organisation/Inventory/Services/ReceiptCorrectionService.php'],
             'recordGovernedChange' => ['app/Domain/Organisation/Inventory/Services/GovernedStockService.php'],
