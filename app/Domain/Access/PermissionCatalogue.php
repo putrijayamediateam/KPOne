@@ -198,8 +198,6 @@ final class PermissionCatalogue
             'dispensary.return_to_doctor.branch',
             'dispensary.otc.create.branch',
             'dispensary.acknowledge_partial.own',
-            'dispensary.doctor_check.own',
-            'dispensary.doctor_check.override.branch',
             'dispensary.settings.manage.branch',
             'dispensary.view_readonly.organisation',
             'dispensary.view_readonly.branch',
@@ -737,10 +735,8 @@ final class PermissionCatalogue
         // only to the Central store, so only the Store Admin records a delivery.
         $roles['store_admin'][] = 'inventory.deliveries.record.branch';
 
-        // DSP-23 (owner answers 21 Nov 2026: P3, 12 = A, 13 = B): the attending doctor checks the prepared medicine; a
-        // CA Supervisor may check instead with a reason; the Director and CA Supervisor turn the branch switch on or off.
-        $roles['resident_doctor'][] = 'dispensary.doctor_check.own';
-        $roles['ca_supervisor'][] = 'dispensary.doctor_check.override.branch';
+        // DSP-23: the Director and CA Supervisor manage Dispensary settings. The doctor's check and its two permissions
+        // were removed by the owner (23 and 24 Dec 2026).
         foreach (['director', 'ca_supervisor'] as $holder) {
             $roles[$holder][] = 'dispensary.settings.manage.branch';
         }

@@ -20,8 +20,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 
 /**
- * DSP-27 (owner, 25 Nov 2026, Clean Look gap list B1 and B2): the branch's Dispensary list in three status tabs, with
- * counts: To prepare (pending and dispensing, consultation and medicine-only), Waiting for the doctor's check, and
+ * DSP-27 (owner, 25 Nov 2026, Clean Look gap list B1 and B2): the branch's Dispensary list in two status tabs, with
+ * counts: To prepare (pending and dispensing, consultation and medicine-only) and
  * Done today (completed since branch-local midnight). Read only: no lock, no write, no audit; the case page does the
  * work. The same read gate as the case page (DispensaryDirectoryService::canView), at the active branch only.
  */
@@ -29,11 +29,9 @@ final class DispensaryListService
 {
     public const TAB_PREPARE = 'prepare';
 
-    public const TAB_CHECK = 'check';
-
     public const TAB_DONE = 'done';
 
-    public const TABS = [self::TAB_PREPARE, self::TAB_CHECK, self::TAB_DONE];
+    public const TABS = [self::TAB_PREPARE, self::TAB_DONE];
 
     public const PER_PAGE = 25;
 
@@ -199,7 +197,6 @@ final class DispensaryListService
         $query = DispensaryCase::query()->where('organisation_id', $actor->organisation_id)->where('branch_id', $branch->id);
 
         return match ($tab) {
-            self::TAB_CHECK => $query->where('status', DispensaryCase::STATUS_AWAITING_DOCTOR_CHECK),
             self::TAB_DONE => $query->where('status', DispensaryCase::STATUS_COMPLETED)->where('completed_at', '>=', $from)->where('completed_at', '<', $to),
             default => $query->whereIn('status', [DispensaryCase::STATUS_PENDING, DispensaryCase::STATUS_DISPENSING]),
         };

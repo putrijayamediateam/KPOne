@@ -32,14 +32,6 @@ class DispensaryListTest extends ClinicalTestCase
     use DoctorCheckFixtures;
 
     /** @param array<string, mixed> $f */
-    private function sendCase(array $f): void
-    {
-        $this->switchOn($f['visit']->branch);
-        $this->selectBranch($f['ca'], $f['visit']->branch);
-        $this->waitingForCheck($f['case'], $f['ca']);
-    }
-
-    /** @param array<string, mixed> $f */
     private function completeCase(array $f): void
     {
         $this->selectBranch($f['ca'], $f['visit']->branch);
@@ -200,12 +192,10 @@ class DispensaryListTest extends ClinicalTestCase
         $preparing = $this->prepared();
         $done = $this->prepared();
         $this->completeCase($done);
-        $waiting = $this->prepared();
-        $this->sendCase($waiting);
 
         $this->listAs($preparing['ca'])->assertOk()->assertInertia(fn (Assert $page) => $page->component('Dispensary/Index')
             ->where('list.tab', 'prepare')
-            ->where('list.counts', ['prepare' => 1, 'check' => 1, 'done' => 1])
+            ->where('list.counts', ['prepare' => 1, 'done' => 1])
             ->has('list.rows', 1)
             ->where('list.rows.0.publicId', $preparing['case']->public_id)
             ->where('list.rows.0.status', DispensaryCase::STATUS_DISPENSING)
@@ -213,9 +203,6 @@ class DispensaryListTest extends ClinicalTestCase
             ->where('list.rows.0.medicineCount', 1)
             ->where('list.rows.0.labelUrl', null)
             ->where('list.rows.0.caseUrl', route('dispensary.show', $preparing['case'])));
-
-        $this->listAs($preparing['ca'], ['tab' => 'check'])->assertInertia(fn (Assert $page) => $page->has('list.rows', 1)
-            ->where('list.rows.0.publicId', $waiting['case']->public_id));
 
         $this->listAs($preparing['ca'], ['tab' => 'done'])->assertInertia(fn (Assert $page) => $page->has('list.rows', 1)
             ->where('list.rows.0.publicId', $done['case']->public_id)
@@ -311,7 +298,7 @@ class DispensaryListTest extends ClinicalTestCase
         $elsewhere = $this->actor('ca', $puchong);
 
         $this->listAs($elsewhere, [], $puchong)->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->where('list.counts', ['prepare' => 0, 'check' => 0, 'done' => 0])
+            ->where('list.counts', ['prepare' => 0, 'done' => 0])
             ->has('list.rows', 0));
         $this->assertNotNull($f['case']);
     }
@@ -321,7 +308,7 @@ class DispensaryListTest extends ClinicalTestCase
         $f = $this->prepared();
         $before = [AuditLog::query()->count(), DB::table('dispensary_cases')->get()->toArray()];
 
-        foreach (['prepare', 'check', 'done'] as $tab) {
+        foreach (['prepare', 'done'] as $tab) {
             $this->listAs($f['ca'], ['tab' => $tab])->assertOk();
         }
 

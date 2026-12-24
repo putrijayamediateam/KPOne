@@ -18,7 +18,6 @@
             <exclude>tests/Feature/Billing/PostgresPanelBulkVsDecisionRaceTest.php</exclude>
             <exclude>tests/Feature/Billing/PostgresPanelClaimPackIssueRaceTest.php</exclude>
             <exclude>tests/Feature/Clinical/PostgresDispensaryReturnTest.php</exclude>
-            <exclude>tests/Feature/Clinical/PostgresDispensaryDoctorCheckTest.php</exclude>
             <exclude>tests/Feature/Clinical/PostgresDispensaryPackTest.php</exclude>
             <exclude>tests/Feature/Clinical/PostgresDrugLabelPrintTest.php</exclude>
             <exclude>tests/Feature/Clinical/Triage/PostgresTriageContentionTest.php</exclude>
@@ -95,7 +94,6 @@
             <file>tests/Feature/Billing/PostgresPanelBulkClaimRegressionTest.php</file>
             <file>tests/Feature/Billing/PostgresPanelClaimPackIssueRaceTest.php</file>
             <file>tests/Feature/Clinical/PostgresDispensaryReturnTest.php</file>
-            <file>tests/Feature/Clinical/PostgresDispensaryDoctorCheckTest.php</file>
             <file>tests/Feature/Clinical/PostgresDispensaryPackTest.php</file>
             <file>tests/Feature/Clinical/PostgresDrugLabelPrintTest.php</file>
             <file>tests/Feature/Clinical/Triage/PostgresTriageContentionTest.php</file>
@@ -165,7 +163,6 @@
         <testsuite name="Contention1">
             <file>tests/Feature/Billing/PostgresPanelAdjustmentRegressionTest.php</file>
             <file>tests/Feature/Clinical/PostgresDispensaryReturnTest.php</file>
-            <file>tests/Feature/Clinical/PostgresDispensaryDoctorCheckTest.php</file>
             <file>tests/Feature/Clinical/PostgresDispensaryPackTest.php</file>
             <file>tests/Feature/Clinical/Triage/PostgresTriageContentionTest.php</file>
             <file>tests/Feature/HR/PostgresAttendanceContentionTest.php</file>

@@ -4,13 +4,7 @@
 // pays), Zone, Reason, Duration and the row's actions. Every action emits the same event, or opens the same link, as
 // the patient board's table, and the row menu is the same menu. The branch board keeps its table in PatientBoard.vue.
 import { Link, router } from '@inertiajs/vue3';
-import {
-    AlertTriangle,
-    ChevronRight,
-    Clock3,
-    Ellipsis,
-    LoaderCircle,
-} from '@lucide/vue';
+import { ChevronRight, Clock3, Ellipsis, LoaderCircle } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import WhatsAppLink from '@/components/patient/WhatsAppLink.vue';
 import CallReadinessActions from '@/components/queue/CallReadinessActions.vue';
@@ -124,7 +118,6 @@ const readinessCanAct = (row: PatientBoardRow) =>
     row.statusTone === 'waiting' &&
     (row.callHold?.active ? !!row.callHold.canClear : !!row.callHold?.canSet);
 const hasNotes = (row: PatientBoardRow) =>
-    !!row.dispensaryCheckWaiting ||
     !!row.callHold?.active ||
     !!row.callHold?.overridden ||
     readinessCanAct(row) ||
@@ -646,21 +639,6 @@ const triageTextClass = (zone: TriageZone | null) =>
                     >
                         <td colspan="7" class="px-3 pt-0 pb-2.5 lg:pl-[112px]">
                             <div class="flex flex-wrap items-center gap-1.5">
-                                <!-- Q-13: the doctor's own row whose dispensary case waits for the doctor's check. -->
-                                <span
-                                    v-if="row.dispensaryCheckWaiting"
-                                    class="flex items-start gap-1.5 rounded-md border border-warning/25 bg-warning/10 px-2 py-1 text-xs break-words text-warning-strong"
-                                    data-testid="dispensary-check-waiting"
-                                    ><AlertTriangle
-                                        class="mt-0.5 size-3.5 shrink-0"
-                                        aria-hidden="true"
-                                    /><span
-                                        ><span class="font-medium"
-                                            >Medicine ready for your check</span
-                                        >
-                                        · Open the consultation to verify.</span
-                                    ></span
-                                >
                                 <span
                                     v-if="
                                         row.callHold?.active ||

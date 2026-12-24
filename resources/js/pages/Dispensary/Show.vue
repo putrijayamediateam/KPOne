@@ -20,10 +20,8 @@ import { computed, nextTick, reactive, ref, watch } from 'vue';
 import BackLink from '@/components/BackLink.vue';
 import BoardDialogFrame from '@/components/board/BoardDialogFrame.vue';
 import AllergyMatchMark from '@/components/dispensary/AllergyMatchMark.vue';
-import DoctorCheckActions from '@/components/dispensary/DoctorCheckActions.vue';
 import PackQuantityField from '@/components/dispensary/PackQuantityField.vue';
 import PayerChangeDialog from '@/components/dispensary/PayerChangeDialog.vue';
-import SupervisorCheckNote from '@/components/dispensary/SupervisorCheckNote.vue';
 import ScanInput from '@/components/inventory/ScanInput.vue';
 import PanelMedicineWarnings from '@/components/PanelMedicineWarnings.vue';
 import ReadOnlyBanner from '@/components/ReadOnlyBanner.vue';
@@ -66,7 +64,6 @@ import type { Gs1Read, ScannedSku } from '@/lib/scan';
 import AllergyMatchWarning from '@/pages/Dispensary/Partials/AllergyMatchWarning.vue';
 import OtcAllergyRecordForm from '@/pages/Dispensary/Partials/OtcAllergyRecordForm.vue';
 import type RegistrationBoardPage from '@/pages/Registration/Index.vue';
-import type { DispensarySupervisorCheck } from '@/types';
 
 defineOptions({
     layout: { breadcrumbs: [{ title: 'Dispensing', href: '/registration' }] },
@@ -231,23 +228,6 @@ type Page = {
         doctorNote?: string | null;
         lastCall: { at: string; number: string; room: string | null } | null;
     };
-    // DSP-23: null on an OTC case.
-    doctorCheck?: {
-        required: boolean;
-        waiting: boolean;
-        sentAt: string | null;
-        sentBy: string | null;
-        sentBack: {
-            reason: string;
-            note: string | null;
-            by: string | null;
-            at: string | null;
-            checkedAs: 'doctor' | 'supervisor';
-        } | null;
-        canCheck: boolean;
-        preparedByYou: boolean;
-        supervisorCheck: DispensarySupervisorCheck | null;
-    } | null;
     // PKG-4b: the doctor's packages on a Self-pay visit and the quantity each line must reach.
     packages?: {
         name: string;
@@ -1556,16 +1536,6 @@ const completeBlockedReason = computed(() => {
 
     return '';
 });
-const waitingForCheck = computed(
-    () => props.dispensary.doctorCheck?.waiting === true,
-);
-const sendBackReasonLabels: Record<string, string> = {
-    wrong_medicine: 'Wrong medicine',
-    wrong_quantity: 'Wrong quantity',
-    wrong_batch: 'Wrong batch',
-    label_problem: 'Label problem',
-    other: 'Other',
-};
 const completeCase = () => {
     caseAction('complete');
 };
@@ -1934,84 +1904,6 @@ const exceptionStatusLabels: Record<string, string> = {
             class="mb-4"
             message="View only. You cannot change this case."
         />
-        <!-- DSP-23, Daniel's note 5: the waiting banner, with the hand-over instruction in a warning box. -->
-        <section
-            v-if="waitingForCheck"
-            class="mb-4 rounded-xl border bg-card-quiet p-4 text-sm"
-            role="status"
-            data-testid="doctor-check-waiting"
-        >
-            <p class="font-medium">
-                Waiting for {{ dispensary.doctor ?? 'the doctor' }}'s check
-                <template v-if="dispensary.doctorCheck?.sentAt">
-                    since {{ dispensary.doctorCheck.sentAt }}</template
-                >
-            </p>
-            <p class="text-xs text-muted-foreground">
-                Sent{{
-                    dispensary.doctorCheck?.sentBy
-                        ? ` by ${dispensary.doctorCheck.sentBy}`
-                        : ''
-                }}.<template v-if="dispensary.viewOnly">
-                    The doctor checks it on the consultation page.</template
-                ><template v-else>
-                    The case can't be changed while it waits. You can still
-                    print labels and call the patient.</template
-                >
-            </p>
-            <p
-                v-if="!dispensary.viewOnly"
-                class="mt-2 flex items-start gap-2 rounded-lg border border-warning/25 bg-warning-wash px-3 py-2 text-warning-strong"
-            >
-                <TriangleAlert
-                    class="mt-0.5 size-4 shrink-0"
-                    aria-hidden="true"
-                />
-                Do not hand over the medicine until the doctor has checked it.
-            </p>
-        </section>
-        <!-- DSP-23, Daniel's note 4: the doctor's reason, in a warning box, not red. -->
-        <section
-            v-if="dispensary.doctorCheck?.sentBack"
-            class="mb-4 flex items-start gap-2 rounded-xl border border-warning/25 bg-warning-wash p-4 text-sm text-warning-strong"
-            role="status"
-            data-testid="doctor-check-sent-back"
-        >
-            <TriangleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <div class="min-w-0">
-                <p class="font-medium">
-                    Sent back{{
-                        dispensary.doctorCheck.sentBack.by
-                            ? ` by ${dispensary.doctorCheck.sentBack.by}`
-                            : ''
-                    }}:
-                    {{
-                        sendBackReasonLabels[
-                            dispensary.doctorCheck.sentBack.reason
-                        ] ?? 'Other'
-                    }}
-                </p>
-                <p
-                    v-if="dispensary.doctorCheck.sentBack.note"
-                    class="break-words"
-                >
-                    {{ dispensary.doctorCheck.sentBack.note }}
-                </p>
-                <p v-if="!dispensary.viewOnly" class="text-xs">
-                    Correct the case, then send it to the doctor again.
-                </p>
-                <SupervisorCheckNote
-                    v-if="
-                        dispensary.doctorCheck.sentBack.checkedAs ===
-                            'supervisor' &&
-                        dispensary.doctorCheck.supervisorCheck
-                    "
-                    class="mt-2 text-foreground"
-                    :check="dispensary.doctorCheck.supervisorCheck"
-                />
-            </div>
-        </section>
-
         <!-- CL3 (Daniel): below 640 px the counts sit at the top, since the summary card comes after every medicine. -->
         <p
             v-if="!dispensary.viewOnly"
@@ -2162,14 +2054,6 @@ const exceptionStatusLabels: Record<string, string> = {
                         @click="callPatient"
                         ><Megaphone class="size-4" />Call patient</Button
                     >
-                    <p
-                        v-if="dispensary.tvCall?.canCall && waitingForCheck"
-                        class="text-xs text-muted-foreground"
-                        data-testid="doctor-check-call-help"
-                    >
-                        Do not hand over the medicine until the doctor has
-                        checked it.
-                    </p>
                     <Button
                         v-if="dispensary.can.start"
                         class="rounded-full px-4 font-bold max-sm:w-full"
@@ -4024,36 +3908,6 @@ const exceptionStatusLabels: Record<string, string> = {
                         >
                     </div>
                 </section>
-                <!-- DSP-23, owner answer 13 = B: a CA Supervisor who did not prepare the case may check instead. -->
-                <section
-                    v-if="dispensary.doctorCheck?.canCheck"
-                    class="flex flex-col gap-2 rounded-2xl bg-card p-4 text-sm shadow-card dark:ring-1 dark:ring-white/5"
-                    data-testid="doctor-check-supervisor"
-                >
-                    <h2 class="text-[15px] font-semibold">
-                        Check instead of the doctor
-                    </h2>
-                    <p class="text-xs text-muted-foreground">
-                        Only when the doctor can't check. You give a reason, and
-                        it is recorded.
-                    </p>
-                    <DoctorCheckActions
-                        :verify-url="`/dispensary/${dispensary.publicId}/doctor-check/verify`"
-                        :send-back-url="`/dispensary/${dispensary.publicId}/doctor-check/send-back`"
-                        :case-lock-version="dispensary.lockVersion"
-                        :expected-branch-id="branchId()"
-                        :doctor-name="dispensary.doctor"
-                        :subject="`${dispensary.patient.name} · ${visibleItems.length} ${visibleItems.length === 1 ? 'medicine' : 'medicines'}`"
-                        as-supervisor
-                    />
-                </section>
-                <p
-                    v-else-if="dispensary.doctorCheck?.preparedByYou"
-                    class="text-xs text-muted-foreground"
-                    data-testid="doctor-check-prepared-by-you"
-                >
-                    You prepared this case, so someone else must check it.
-                </p>
                 <div
                     v-if="dispensary.can.start || dispensary.can.complete"
                     class="h-28 sm:hidden"

@@ -23,7 +23,6 @@ import DiagnosisPresetPicker from '@/components/clinical/DiagnosisPresetPicker.v
 import FamilyWaitingCard from '@/components/clinical/FamilyWaitingCard.vue';
 import UnsavedClinicalWorkContinueDialog from '@/components/clinical/UnsavedClinicalWorkContinueDialog.vue';
 import UnsavedClinicalWorkDialog from '@/components/clinical/UnsavedClinicalWorkDialog.vue';
-import SupervisorCheckNote from '@/components/dispensary/SupervisorCheckNote.vue';
 import InputError from '@/components/InputError.vue';
 import RedZoneAlertBanner from '@/components/queue/RedZoneAlertBanner.vue';
 import TreatmentProgressActions from '@/components/queue/TreatmentProgressActions.vue';
@@ -44,7 +43,6 @@ import type AttendancePage from '@/pages/Attendance/Index.vue';
 import AllergyProblemPanel from '@/pages/Clinical/Partials/AllergyProblemPanel.vue';
 import ClinicalHistoryPanel from '@/pages/Clinical/Partials/ClinicalHistoryPanel.vue';
 import DispensaryAttentionPanel from '@/pages/Clinical/Partials/DispensaryAttentionPanel.vue';
-import DispensaryCheckPanel from '@/pages/Clinical/Partials/DispensaryCheckPanel.vue';
 import FollowUpPicker from '@/pages/Clinical/Partials/FollowUpPicker.vue';
 import PackageSuggestionsStrip from '@/pages/Clinical/Partials/PackageSuggestionsStrip.vue';
 import TreatmentPlanPanel from '@/pages/Clinical/Partials/TreatmentPlanPanel.vue';
@@ -2380,15 +2378,6 @@ const changeHoldState = (action: 'hold' | 'resume') => {
 
                 <DispensaryAttentionPanel
                     :items="clinical.dispensaryAttention"
-                />
-
-                <DispensaryCheckPanel
-                    v-if="clinical.dispensaryCheck"
-                    :check="clinical.dispensaryCheck"
-                />
-                <SupervisorCheckNote
-                    v-if="clinical.dispensaryCheckedInstead"
-                    :check="clinical.dispensaryCheckedInstead"
                 />
             </div>
             <div

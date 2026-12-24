@@ -38,8 +38,6 @@ export type PatientBoardRow = {
         }>;
     } | null;
     callHold?: CallReadiness | null;
-    /** Q-13: the doctor's own row whose dispensary case waits for the doctor's check. */
-    dispensaryCheckWaiting?: boolean;
     treatmentProgress?: TreatmentProgress | null;
     /** TRI-1c: only for CA, CA Supervisor and the patient's own doctor; null or absent for anyone else. */
     triage?: TriageZoneSummary | null;

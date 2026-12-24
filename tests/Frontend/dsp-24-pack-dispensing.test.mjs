@@ -121,14 +121,6 @@ test('DSP-24: the page sends the packs with the conversion version it showed, an
 
 test('DSP-24: the doctor, Completed, Invoices and returns screens show "2 bottles (120 ml)" when the line used bottles', () => {
     assert.match(
-        squash(
-            read(
-                'resources/js/pages/Clinical/Partials/DispensaryCheckPanel.vue',
-            ),
-        ),
-        /v-if="line\.prepared\.packText"/,
-    );
-    assert.match(
         squash(read('resources/js/pages/Dispensary/Review.vue')),
         /v-if="medicine\.dispensed\.packText"/,
     );
