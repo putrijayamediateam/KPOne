@@ -98,7 +98,11 @@ final class StockRequestService
                 }
             }
             [$source, $destination] = $this->lockLocations($lockedActor, (string) ($attributes['source_location_public_id'] ?? ''), (string) ($attributes['destination_location_public_id'] ?? ''));
-            $this->assertSourceAuthority($lockedActor, $branch, $source);
+            // Owner, 24 Dec 2026: branch staff may ask the Central store for stock into their own branch. Asking is all they
+            // get: approving, packing and sending from the store still need warehouse authority.
+            if (! ($source->branch_id === null && $destination->branch_id === $branch->id)) {
+                $this->assertSourceAuthority($lockedActor, $branch, $source);
+            }
             $this->assertRequestDestination($lockedActor, $branch, $source, $destination);
             // STK-11: a two-stage transfer never touches a patient returns location.
             if (in_array(InventoryLocation::TYPE_DISPENSARY_RETURNS, [$source->type, $destination->type], true)) {

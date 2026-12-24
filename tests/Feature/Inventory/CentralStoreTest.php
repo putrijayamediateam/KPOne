@@ -271,13 +271,16 @@ final class CentralStoreTest extends VisitTestCase
             ->where('storeDay.isRequestDay', false)->where('storeDay.dayName', 'Thursday')->where('storeDay.storeLocationPublicIds', [$this->store->public_id]));
         $this->assertNull($centralStore->reminderFor($finance));
         $this->actingAs($finance)->get(route('my-day'))->assertOk()->assertInertia(fn ($page) => $page->where('storeReminder', null));
-        // Owner decision 3 Dec 2026: a CA, Medical Assistant or Store Admin cannot send a request to the store, so none sees
-        // the reminder or the off-day context.
-        foreach (['ca', 'medical_assistant', 'store_admin'] as $role) {
+        // Owner, 24 Dec 2026 (replaces the 3 Dec decision): a CA or Medical Assistant may ask the store for stock, so they
+        // see the reminder and the request day. A Store Admin does not request stock, so sees neither.
+        foreach (['ca', 'medical_assistant'] as $role) {
             $other = $this->staff($role);
-            $this->assertNull($centralStore->reminderFor($other), $role);
-            $this->actingAs($other)->get(route('inventory.index'))->assertOk()->assertInertia(fn ($page) => $page->where('storeDay', null));
+            $this->assertSame($message, $centralStore->reminderFor($other)['message'] ?? null, $role);
+            $this->actingAs($other)->get(route('inventory.index'))->assertOk()->assertInertia(fn ($page) => $page->where('storeDay.dayName', 'Thursday'));
         }
+        $storeAdmin = $this->staff('store_admin');
+        $this->assertNull($centralStore->reminderFor($storeAdmin));
+        $this->actingAs($storeAdmin)->get(route('inventory.index'))->assertOk()->assertInertia(fn ($page) => $page->where('storeDay', null));
 
         // Once our branch has sent, it goes away for our branch only.
         $this->storeRequest($this->staff('ca_supervisor'), $this->branch, $this->f['location']);
@@ -525,5 +528,36 @@ final class CentralStoreTest extends VisitTestCase
         $this->assertSame('other', $sent->lines->first()->dispatch_reason);
         $this->assertSame('67.000', $this->storeQuantity($this->f['batch']));
         $this->assertDatabaseHas('audit_logs', ['event' => 'inventory.stock_request.approved', 'subject_id' => $waiting->id]);
+    }
+
+    public function test_the_request_stock_pop_up_lists_what_runs_low_here_with_a_suggested_quantity(): void
+    {
+        // The dispensary holds 20 plus 4.5; its reorder level is 30, so 5.5 short, suggested as 6 whole units.
+        $this->level($this->f['location'], '30.000');
+        $this->balance($this->f['location'], $this->batch(now($this->branch->timezone)->addYear()->toDateString()), '4.500');
+        $this->actingAs($this->staff('ca'))->get(route('inventory.transfers'))->assertOk()->assertInertia(fn ($page) => $page
+            ->where('storeDay.lowStock.0.skuPublicId', $this->f['sku']->public_id)->where('storeDay.lowStock.0.locationPublicId', $this->f['location']->public_id)
+            ->where('storeDay.lowStock.0.onHand', '24.500')->where('storeDay.lowStock.0.suggested', '6.000'));
+        // The Stock page does not build the list.
+        $this->actingAs($this->staff('ca'))->get(route('inventory.index'))->assertOk()->assertInertia(fn ($page) => $page->missing('storeDay.lowStock'));
+    }
+
+    public function test_a_ca_may_ask_the_store_for_stock_into_their_own_branch_only(): void
+    {
+        $ca = $this->staff('ca');
+        $request = $this->storeRequest($ca, $this->branch, $this->f['location']);
+        $this->assertSame([StockRequest::STATUS_REQUESTED, $this->store->id, $ca->id], [$request->status, (int) $request->source_location_id, (int) $request->requested_by_user_id]);
+
+        // Asking is all: the store's stock still never goes to another branch, nor store to store, on a CA's request.
+        $elsewhere = $this->location($this->other, 'Synthetic other branch store');
+        foreach ([$elsewhere, $this->location(null, 'Synthetic second store')] as $destination) {
+            try {
+                $this->storeRequest($ca, $this->branch, $destination);
+                $this->fail('A CA sent store stock outside their own branch.');
+            } catch (HttpException|\Illuminate\Auth\Access\AuthorizationException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+        $this->assertSame(1, StockRequest::query()->where('requested_by_user_id', $ca->id)->count());
     }
 }

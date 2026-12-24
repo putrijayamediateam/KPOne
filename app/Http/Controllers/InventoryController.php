@@ -182,7 +182,7 @@ class InventoryController extends Controller
             'waiting' => InventoryOperationsDirectoryService::waitingForActor($operationDirectory),
             'operations' => $operationDirectory,
             'receiptMemoryContext' => $this->receiptMemoryContext($request, $actor, $activeBranch),
-            'storeDay' => app(CentralStoreService::class)->requestFormContext($actor, $activeBranch),
+            'storeDay' => app(CentralStoreService::class)->requestFormContext($actor, $activeBranch, true),
             'canViewCentralStore' => CentralStoreService::canOpen($actor),
         ]);
     }

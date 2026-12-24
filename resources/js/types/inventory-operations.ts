@@ -154,6 +154,19 @@ export type StoreRequestDay = {
     isRequestDay: boolean;
     storeLocationPublicIds: string[];
     reminder: { message: string; href: string } | null;
+    // Owner pick C, 24 Dec 2026: what runs low at this branch, for the Request stock pop-up (Transfers page only).
+    lowStock?: StoreLowStockRow[];
+};
+
+export type StoreLowStockRow = {
+    skuPublicId: string;
+    locationPublicId: string;
+    item: string;
+    skuCode: string;
+    stockUnit: string;
+    onHand: string;
+    reorderLevel: string;
+    suggested: string;
 };
 
 export type InventoryReceiptMemoryContext = {

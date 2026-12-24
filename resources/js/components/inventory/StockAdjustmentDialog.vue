@@ -121,13 +121,13 @@ const REASONS: Reason[] = [
         supplierReturn: true,
     },
     {
-        label: 'Used in treatment room',
+        label: 'Treatment room use',
         kind: 'out',
         allowed: (c) => c.recordUsage,
         usage: 'usage',
     },
     {
-        label: 'Wasted in treatment room',
+        label: 'Treatment room wastage',
         kind: 'out',
         allowed: (c) => c.recordUsage,
         usage: 'waste',
@@ -215,6 +215,23 @@ const reasons = computed(() =>
 const reason = computed(
     () => reasons.value.find((r) => r.label === reasonLabel.value) ?? null,
 );
+// Owner picks, 24 Dec 2026: Reason is one tap. Treatment-room reasons show their purpose or cause as chips under the
+// reason's name; other reasons are plain chips.
+const usageReasons = computed(() => reasons.value.filter((r) => r.usage));
+const plainReasons = computed(() => reasons.value.filter((r) => !r.usage));
+function pickUsage(label: string, value: string): void {
+    reasonLabel.value = label;
+    subReason.value = value;
+}
+const chipClass = (on: boolean) =>
+    on
+        ? 'border-[rgba(0,122,255,0.45)] bg-[#e8f0fe] font-semibold text-[#1a4fa0] dark:bg-primary/15 dark:text-primary'
+        : 'border-black/10 bg-card dark:border-white/15';
+function step(by: number): void {
+    quantity.value = trimQuantity(
+        String(Math.max(0, quantityNumber.value + by)),
+    );
+}
 const batches = computed(() => options.value?.batches ?? []);
 const places = computed(() => {
     const names = [...new Set(batches.value.map((b) => b.place))];
@@ -305,7 +322,7 @@ const preview = computed(() => {
 
     const label =
         type.value === 'out' && reason.value
-            ? `Stock out (${reason.value.label.toLowerCase()})`
+            ? `Stock out (${reason.value.label.toLowerCase()}${reason.value.usage && subReasons.value[subReason.value] ? ` · ${subReasons.value[subReason.value].toLowerCase()}` : ''})`
             : kind;
     const to = destinations.value.find((l) => l.publicId === destination.value);
     const where = `${batch.value?.location ?? place.value}${isTransfer.value && to ? ` → ${to.name}` : ''}`;
@@ -317,13 +334,15 @@ const preview = computed(() => {
 const saveLabel = computed(() =>
     isPatientReturn.value
         ? 'Open case to record return'
-        : isWriteoff.value
-          ? 'Save stock out'
-          : savesHere.value
-            ? `Save ${(TYPES.find((t) => t.key === type.value)?.label ?? '').toLowerCase()}`
-            : isTransfer.value
-              ? 'Continue to transfers'
-              : 'Continue to receiving',
+        : savesHere.value && quantityNumber.value
+          ? `Save · ${trimQuantity(quantity.value)} ${unit.value}${quantityNumber.value === 1 ? '' : 's'} ${type.value === 'in' ? 'in' : type.value === 'out' ? 'out' : 'moved'}`
+          : isWriteoff.value
+            ? 'Save stock out'
+            : savesHere.value
+              ? `Save ${(TYPES.find((t) => t.key === type.value)?.label ?? '').toLowerCase()}`
+              : isTransfer.value
+                ? 'Continue to transfers'
+                : 'Continue to receiving',
 );
 
 async function load(sku: string | number, initial = false): Promise<void> {
@@ -380,7 +399,9 @@ watch(open, (now) => {
     void load(skuId.value, true);
 });
 watch(reasonLabel, () => {
-    subReason.value = Object.keys(subReasons.value)[0] ?? '';
+    if (!(subReason.value in subReasons.value)) {
+        subReason.value = Object.keys(subReasons.value)[0] ?? '';
+    }
 });
 watch(
     () => batch.value?.locationPublicId,
@@ -597,11 +618,13 @@ function save(): void {
 <template>
     <Dialog v-model:open="open">
         <DialogContent
-            class="max-h-[calc(100dvh-1rem)] overflow-y-auto p-0 sm:max-w-[600px]"
+            class="max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-[22px] p-0 sm:max-w-[480px]"
             data-testid="stock-adjustment-dialog"
         >
             <DialogHeader class="px-5 pt-5">
-                <DialogTitle>Stock adjustment</DialogTitle>
+                <DialogTitle class="text-[19px] font-bold"
+                    >Stock adjustment</DialogTitle
+                >
                 <DialogDescription class="sr-only"
                     >Stock in, stock out or transfer.</DialogDescription
                 >
@@ -658,28 +681,75 @@ function save(): void {
                     </div>
                     <div
                         v-if="!isTransfer"
-                        class="flex flex-wrap items-center gap-1.5"
+                        class="grid gap-1.5"
                         role="group"
                         aria-label="Reason"
+                        data-testid="adjustment-reason"
                     >
-                        <span class="mr-1 text-[13px] text-muted-foreground"
+                        <span class="text-xs text-muted-foreground"
                             >Reason</span
                         >
-                        <button
-                            v-for="r in reasons"
+                        <div
+                            v-for="r in usageReasons"
                             :key="r.label"
-                            type="button"
-                            class="rounded-full border px-3 py-1.5 text-[13px] font-medium"
-                            :class="
-                                reasonLabel === r.label
-                                    ? 'border-primary/40 bg-primary/10 text-primary'
-                                    : 'border-input'
-                            "
-                            :aria-pressed="reasonLabel === r.label"
-                            @click="reasonLabel = r.label"
+                            class="grid gap-1.5"
                         >
-                            {{ r.label }}
-                        </button>
+                            <span class="text-xs font-bold"
+                                >{{ r.label }}
+                                <span class="font-normal text-muted-foreground"
+                                    >·
+                                    {{
+                                        r.usage === 'usage'
+                                            ? 'Purpose'
+                                            : 'Cause'
+                                    }}</span
+                                ></span
+                            >
+                            <div class="flex flex-wrap gap-1.5">
+                                <button
+                                    v-for="(label, value) in USAGE_REASONS[
+                                        r.usage!
+                                    ]"
+                                    :key="value"
+                                    type="button"
+                                    class="rounded-full border px-3 py-1.5 text-[13px] font-medium"
+                                    :class="
+                                        chipClass(
+                                            reasonLabel === r.label &&
+                                                subReason === value,
+                                        )
+                                    "
+                                    :aria-pressed="
+                                        reasonLabel === r.label &&
+                                        subReason === value
+                                    "
+                                    @click="pickUsage(r.label, String(value))"
+                                >
+                                    {{ label }}
+                                </button>
+                            </div>
+                        </div>
+                        <span
+                            v-if="usageReasons.length && plainReasons.length"
+                            class="text-xs font-bold"
+                            >Other reasons</span
+                        >
+                        <div
+                            v-if="plainReasons.length"
+                            class="flex flex-wrap gap-1.5"
+                        >
+                            <button
+                                v-for="r in plainReasons"
+                                :key="r.label"
+                                type="button"
+                                class="rounded-full border px-3 py-1.5 text-[13px] font-medium"
+                                :class="chipClass(reasonLabel === r.label)"
+                                :aria-pressed="reasonLabel === r.label"
+                                @click="reasonLabel = r.label"
+                            >
+                                {{ r.label }}
+                            </button>
+                        </div>
                     </div>
                     <div
                         v-if="isPatientReturn"
@@ -769,36 +839,59 @@ function save(): void {
                                 @picked="pickSku"
                                 @update:model-value="chooseSku"
                             />
-                            <label
+                            <div
                                 v-if="savesHere"
-                                class="grid gap-1 text-[13px] text-muted-foreground"
-                                ><span>SKU</span
-                                ><select
-                                    v-model="balanceId"
-                                    class="min-h-10 rounded-full border border-input bg-field-fill px-3.5 text-[15px] text-foreground"
-                                    :disabled="placeBatches.length === 0"
+                                class="grid gap-1"
+                                role="group"
+                                aria-label="Batch"
+                                data-testid="adjustment-batches"
+                            >
+                                <span class="text-xs text-muted-foreground"
+                                    >Batch</span
                                 >
-                                    <option
-                                        v-if="placeBatches.length === 0"
-                                        value=""
-                                    >
-                                        {{
-                                            skuId === ''
-                                                ? 'Pick a product first'
-                                                : 'No stock here'
-                                        }}
-                                    </option>
-                                    <option
+                                <p
+                                    v-if="placeBatches.length === 0"
+                                    class="text-[13px] text-muted-foreground"
+                                >
+                                    {{
+                                        skuId === ''
+                                            ? 'Pick a product first'
+                                            : 'No stock here'
+                                    }}
+                                </p>
+                                <div v-else class="grid grid-cols-2 gap-2">
+                                    <button
                                         v-for="b in placeBatches"
                                         :key="b.balanceId"
-                                        :value="b.balanceId"
+                                        type="button"
+                                        class="rounded-[12px] border bg-card px-2.5 py-1.5 text-left"
+                                        :class="
+                                            balanceId === b.balanceId
+                                                ? 'border-2 border-[#006ae0] bg-[#f5f9ff] dark:bg-primary/10'
+                                                : 'border-black/10 dark:border-white/15'
+                                        "
+                                        :aria-pressed="
+                                            balanceId === b.balanceId
+                                        "
+                                        @click="balanceId = b.balanceId"
                                     >
-                                        {{ b.batch }} · exp {{ b.expiry }} ·
-                                        {{ trimQuantity(b.quantity) }} here ·
-                                        {{ b.location }}
-                                    </option>
-                                </select></label
-                            >
+                                        <span
+                                            class="block text-[13px] font-semibold"
+                                            >{{ b.batch }}</span
+                                        >
+                                        <span
+                                            class="block text-xs text-muted-foreground"
+                                            >exp {{ b.expiry }} ·
+                                            {{ trimQuantity(b.quantity) }}
+                                            here<template
+                                                v-if="places.length > 1"
+                                            >
+                                                · {{ b.location }}</template
+                                            ></span
+                                        >
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                         <div
                             class="grid min-w-0 gap-2 rounded-[18px] bg-muted/60 p-3.5"
@@ -851,11 +944,30 @@ function save(): void {
                                     v-if="savesHere"
                                     class="grid flex-[1_1_110px] gap-1 text-[13px] text-muted-foreground"
                                     ><span>Quantity ({{ unit }}s)</span
-                                    ><Input
-                                        v-model="quantity"
-                                        inputmode="decimal"
-                                        maxlength="16"
-                                /></label>
+                                    ><span
+                                        class="inline-flex w-fit items-center overflow-hidden rounded-full border border-black/15 dark:border-white/20"
+                                        ><button
+                                            type="button"
+                                            class="min-h-11 px-3 text-foreground lg:min-h-[34px]"
+                                            aria-label="Less"
+                                            @click="step(-1)"
+                                        >
+                                            −</button
+                                        ><input
+                                            v-model="quantity"
+                                            inputmode="decimal"
+                                            maxlength="16"
+                                            class="h-11 w-16 border-x border-black/10 bg-transparent text-center text-[13px] font-semibold text-foreground lg:h-[34px] dark:border-white/15"
+                                        /><button
+                                            type="button"
+                                            class="min-h-11 px-3 text-foreground lg:min-h-[34px]"
+                                            aria-label="More"
+                                            @click="step(1)"
+                                        >
+                                            +
+                                        </button></span
+                                    ></label
+                                >
                             </div>
                             <p
                                 v-if="savesHere && batch"
@@ -873,11 +985,9 @@ function save(): void {
                                 >
                             </p>
                             <label
-                                v-if="Object.keys(subReasons).length"
+                                v-if="reason?.supplierReturn"
                                 class="grid gap-1 text-[13px] text-muted-foreground"
-                                ><span>{{
-                                    reason?.supplierReturn ? 'Why' : 'What for'
-                                }}</span
+                                ><span>{{ 'Cause' }}</span
                                 ><select
                                     v-model="subReason"
                                     class="min-h-10 rounded-full border border-input bg-field-fill px-3.5 text-[15px] text-foreground"

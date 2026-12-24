@@ -139,7 +139,7 @@ final class CentralStoreService
      *
      * @return array{dayName: string, isRequestDay: bool, storeLocationPublicIds: list<string>, reminder: ?array{message: string, href: string}}|null
      */
-    public function requestFormContext(User $actor, Branch $branch): ?array
+    public function requestFormContext(User $actor, Branch $branch, bool $withLowStock = false): ?array
     {
         if (! $this->canSendToStore($actor)) {
             return null;
@@ -155,7 +155,39 @@ final class CentralStoreService
             'isRequestDay' => $this->today($branch)->isoWeekday() === $weekday,
             'storeLocationPublicIds' => array_map(fn (\stdClass $store): string => (string) $store->public_id, $stores),
             'reminder' => $this->reminderFor($actor),
+            ...($withLowStock ? ['lowStock' => $this->lowStockForRequest($actor, $branch)] : []),
         ];
+    }
+
+    /**
+     * Owner pick C, 24 Dec 2026: the Request stock pop-up opens on what is running low at this branch (at or below its
+     * reorder level), each with a suggested quantity up to the maximum (or the reorder level), in whole stock units.
+     * Nothing is saved until the person sends; the server still checks every line.
+     *
+     * @return list<array{skuPublicId: string, locationPublicId: string, item: string, skuCode: string, stockUnit: string, onHand: string, reorderLevel: string, suggested: string}>
+     */
+    private function lowStockForRequest(User $actor, Branch $branch): array
+    {
+        if (! $actor->can('inventory.view.branch')) {
+            return [];
+        }
+
+        return app(InventoryStockReviewService::class)->lowStockQuery($actor, $branch)
+            ->addSelect(['s.public_id as sku_public_id', 'l.public_id as location_public_id', 'r.max_level'])
+            ->orderBy('i.generic_name')->orderBy('s.sku_code')->orderBy('l.id')->limit(100)->get()
+            ->map(function (\stdClass $row): array {
+                $onHand = StockUnitQuantity::scaled((string) $row->quantity, true);
+                $target = StockUnitQuantity::scaled((string) ($row->max_level ?? $row->reorder_level), true);
+                // At least one whole unit, rounded up to whole units.
+                $suggested = max(1000, intdiv(max(0, $target - $onHand) + 999, 1000) * 1000);
+
+                return [
+                    'skuPublicId' => (string) $row->sku_public_id, 'locationPublicId' => (string) $row->location_public_id,
+                    'item' => (string) $row->item, 'skuCode' => (string) $row->sku_code, 'stockUnit' => (string) $row->stock_unit,
+                    'onHand' => StockUnitQuantity::format($onHand), 'reorderLevel' => StockUnitQuantity::format(StockUnitQuantity::scaled((string) $row->reorder_level, true)),
+                    'suggested' => StockUnitQuantity::format($suggested),
+                ];
+            })->values()->all();
     }
 
     /**
@@ -269,7 +301,8 @@ final class CentralStoreService
      */
     private function canSendToStore(User $actor): bool
     {
-        return $actor->can(StockRequestService::CREATE_PERMISSION) && $actor->can(StockRequestService::WAREHOUSE_PERMISSION);
+        // Owner, 24 Dec 2026: anyone who may request stock may ask the store (StockRequestService::create).
+        return $actor->can(StockRequestService::CREATE_PERMISSION);
     }
 
     /** @return list<\stdClass> active store locations (no branch), by name */
