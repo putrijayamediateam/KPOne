@@ -290,13 +290,18 @@ class BillingController extends Controller
 
     private function settlementDestination(Request $request, Visit $visit): string
     {
-        return route($request->input('return_to') === 'payments' ? 'billing.payments' : 'billing.show', $visit);
+        // Billing page 2: Approve from the Panel responsibility list returns to that list.
+        return match ($request->input('return_to')) {
+            'payments' => route('billing.payments', $visit),
+            'panel-responsibility' => route('clinic.panel-responsibility'),
+            default => route('billing.show', $visit),
+        };
     }
 
     private function stayOnSettlement(Request $request, Visit $visit, \Closure $action): void
     {
         try {
-            $request->validate(['return_to' => ['sometimes', 'string', 'in:billing,payments']]);
+            $request->validate(['return_to' => ['sometimes', 'string', 'in:billing,payments,panel-responsibility']]);
             $action();
         } catch (ValidationException $exception) {
             throw $exception->redirectTo($this->settlementDestination($request, $visit));

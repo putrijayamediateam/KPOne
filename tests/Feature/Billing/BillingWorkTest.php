@@ -74,6 +74,33 @@ class BillingWorkTest extends BillingTestCase
         $this->get(route('billing.work'))->assertOk()->assertInertia(fn (Assert $p) => $p->missing('work.approvalLimitSen')->missing('work.data.0.overLimit'));
     }
 
+    public function test_panel_responsibility_approves_a_share_within_the_readers_limit_from_the_list(): void
+    {
+        [, $ca, $visit, $invoice] = $this->finalizedFixture();
+        $panelActor = $this->actor('panel_officer');
+        $panel = Panel::factory()->create(['organisation_id' => $visit->organisation_id, 'name' => 'Synthetic Panel']);
+        $this->selectBranch($ca);
+        app(ResponsibilityService::class)->propose($ca, $visit, $invoice, 'panel', ['expected_branch_id' => $visit->branch_id, 'lock_version' => $invoice->lock_version, 'amount_sen' => 3000, 'reason' => 'Synthetic coverage', 'panel_id' => $panel->id, 'member_reference' => 'SYNTHETIC-1']);
+        $this->selectBranch($panelActor);
+
+        // No limit: Review only, with the Panel's name, the invoice total and who proposed it.
+        $this->get(route('clinic.panel-responsibility'))->assertOk()->assertInertia(fn (Assert $p) => $p
+            ->where('work.data.0.panelName', 'Synthetic Panel')->where('work.data.0.totalSen', $invoice->refresh()->total_sen)
+            ->where('work.data.0.proposedBy', fn ($v) => str_starts_with((string) $v, $ca->name))->where('work.data.0.approve', null));
+
+        DB::table('billing_approval_limits')->insert(['organisation_id' => $visit->organisation_id, 'branch_id' => $visit->branch_id, 'user_id' => $panelActor->id, 'capability' => 'panel', 'limit_sen' => 5000]);
+        $approve = null;
+        $this->get(route('clinic.panel-responsibility'))->assertOk()->assertInertia(function (Assert $p) use (&$approve) {
+            $p->has('work.data.0.approve.url');
+            $approve = $p->toArray()['props']['work']['data'][0]['approve'];
+        });
+        $this->post($approve['url'], ['expected_branch_id' => $approve['branchId'], 'lock_version' => $approve['lockVersion'],
+            'proposal_lock_version' => $approve['proposalLockVersion'], 'return_to' => 'panel-responsibility'])
+            ->assertRedirect(route('clinic.panel-responsibility'));
+        $this->assertSame('approved', DB::table('coverage_allocations')->where('invoice_id', $invoice->id)->value('status'));
+        $this->get(route('clinic.panel-responsibility'))->assertOk()->assertInertia(fn (Assert $p) => $p->where('work.data.0.status', 'approved')->where('work.data.0.approve', null));
+    }
+
     public function test_finance_navigation_has_financial_summary_only_and_no_new_operational_authority(): void
     {
         [, , $visit, $invoice] = $this->finalizedFixture();

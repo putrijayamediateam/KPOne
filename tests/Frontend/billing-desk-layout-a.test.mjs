@@ -11,7 +11,8 @@ const page = readFileSync(
 );
 
 test('page 117 Billing desk: no Return button on the finance list, branch and count as the description', () => {
-    assert.match(page, /<template v-if="panel" #actions>/);
+    // Billing and Panel build, page 2 (prototype): neither list has a Return to Workspace button.
+    assert.doesNotMatch(page, /#actions>/);
     assert.match(page, /'Billing desk'/);
     // Billing and Panel build, page 1 (prototype): the subtitle names the list and the branch; the count sits on the card.
     assert.match(page, /`Finalized invoices · \$\{props\.work\.branch\}`/);

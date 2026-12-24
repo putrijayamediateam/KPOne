@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 import BillingHubTabs from '@/components/billing/BillingHubTabs.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
 import { EmptyState } from '@/components/ui/state';
-import { StatusBadge } from '@/components/ui/status';
 import { OperationalTable } from '@/components/ui/table';
 import { openRow } from '@/composables/useRowLink';
 import { myr } from '@/types/billing';
@@ -33,6 +32,15 @@ const props = defineProps<{
             amountSen?: number;
             requestedAt?: string;
             overLimit?: boolean;
+            totalSen?: number;
+            panelName?: string | null;
+            proposedBy?: string | null;
+            approve?: {
+                url: string;
+                lockVersion: number;
+                proposalLockVersion: number;
+                branchId: number;
+            } | null;
             state?: FinancialState;
         }>;
         /** Panel mode only: the actor's own Panel approval limit at this branch (BP-01), read-only; null when none is set. */
@@ -51,7 +59,7 @@ const title = computed(() =>
 );
 const description = computed(() =>
     panel.value
-        ? `${props.work.branch} · Current Panel responsibility reviews`
+        ? 'Coverage responsibility review'
         : `Finalized invoices · ${props.work.branch}`,
 );
 const countLine = computed(
@@ -74,6 +82,30 @@ const PARTS = [
 const columnCount = computed(
     () => PARTS.length + 3 + (singleBranch.value ? 0 : 1),
 );
+type Row = (typeof props.work.data)[number];
+const page = usePage();
+const busy = ref<string | null>(null);
+// A refused approval comes back to this list with the service's message.
+const approveError = computed(
+    () => (page.props.errors as Record<string, string>)?.responsibility ?? '',
+);
+const approve = (row: Row) => {
+    if (!row.approve || busy.value) {
+        return;
+    }
+
+    busy.value = row.invoiceNumber;
+    router.post(
+        row.approve.url,
+        {
+            expected_branch_id: row.approve.branchId,
+            lock_version: row.approve.lockVersion,
+            proposal_lock_version: row.approve.proposalLockVersion,
+            return_to: 'panel-responsibility',
+        },
+        { preserveScroll: true, onFinish: () => (busy.value = null) },
+    );
+};
 const turnPage = (page: number) =>
     router.get(panel.value ? '/panel-responsibility' : '/financial-work', {
         page,
@@ -83,35 +115,9 @@ const turnPage = (page: number) =>
 <template>
     <Head :title="title" />
     <main class="w-full space-y-4 px-4 py-6 sm:px-6 lg:px-8">
-        <PageHeader title="Billing" :description="description">
-            <template v-if="panel" #actions>
-                <ActionLink href="/workspace" variant="secondary">
-                    Return to Workspace
-                </ActionLink>
-            </template>
-        </PageHeader>
+        <PageHeader title="Billing" :description="description" />
 
         <BillingHubTabs :current="panel ? 'panel' : 'desk'" />
-
-        <p
-            v-if="panel"
-            class="rounded-[18px] bg-card px-4 py-3 text-sm text-muted-foreground shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
-        >
-            Coverage responsibility review only. Claims submission is not
-            available in this workspace.
-        </p>
-
-        <p
-            v-if="panel && work.approvalLimitSen != null"
-            class="text-sm text-muted-foreground"
-            data-testid="approval-limit-line"
-        >
-            Your approval limit at {{ work.branch }}:
-            <span class="font-medium text-foreground tabular-nums">{{
-                myr(work.approvalLimitSen)
-            }}</span>
-            per invoice
-        </p>
 
         <EmptyState
             v-if="work.data.length === 0"
@@ -121,82 +127,132 @@ const turnPage = (page: number) =>
 
         <section
             v-else-if="panel"
-            :aria-label="title"
-            class="rounded-[26px] bg-card p-3 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+            aria-labelledby="panel-review-title"
+            class="rounded-[18px] bg-card px-3.5 pt-3.5 pb-3.5 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+            data-testid="panel-review-card"
         >
-            <div class="mx-2 mb-2 flex flex-wrap items-baseline gap-2.5 pt-1">
-                <h2 class="text-[17px] font-semibold tracking-[-0.01em]">
-                    Waiting for review · {{ work.total }}
-                </h2>
-                <span class="text-[12.5px] text-muted-foreground"
-                    >oldest first · reviews from Billing</span
+            <h2
+                id="panel-review-title"
+                class="text-[15px] font-semibold tracking-[-0.01em]"
+            >
+                Waiting for review · {{ work.total }}
+            </h2>
+            <p class="mb-2 text-[12px] text-muted-foreground">
+                oldest first · reviews from Billing
+            </p>
+            <div
+                v-if="work.approvalLimitSen != null"
+                class="mb-2 rounded-[14px] bg-info-wash px-4 py-3 text-info"
+                data-testid="approval-limit-line"
+            >
+                <span class="block text-[12.5px] font-semibold"
+                    >Your approval limit at {{ work.branch }}</span
                 >
+                <span
+                    class="block text-[26px] leading-tight font-bold tracking-[-0.02em] tabular-nums"
+                    >{{ myr(work.approvalLimitSen) }}</span
+                >
+                <span class="block text-[12px]">per invoice</span>
             </div>
-            <ul class="flex flex-col">
-                <li
-                    v-for="row in work.data"
-                    :key="row.invoiceNumber"
-                    class="flex min-h-14 flex-wrap items-center gap-x-3.5 gap-y-1 rounded-[14px] px-3 py-2 hover:bg-muted/50"
-                >
-                    <span
-                        aria-hidden="true"
-                        class="flex size-8 shrink-0 items-center justify-center rounded-full bg-info-wash text-xs font-semibold text-info"
-                        >{{
-                            row.patientName
-                                .split(' ')
-                                .slice(0, 2)
-                                .map((part) => part.charAt(0))
-                                .join('')
-                                .toUpperCase()
-                        }}</span
-                    >
-                    <span class="min-w-0 flex-[1_1_200px]">
-                        <span class="block font-medium text-foreground">{{
-                            row.patientName
-                        }}</span>
-                        <span class="block text-xs text-muted-foreground"
-                            >{{ row.visitNumber }} ·
-                            <span class="font-mono">{{
-                                row.invoiceNumber
-                            }}</span>
-                            · {{ row.branch }}</span
-                        >
-                    </span>
-                    <span
-                        class="flex flex-wrap items-center gap-x-3.5 gap-y-1 max-sm:basis-full max-sm:pl-11"
-                    >
-                        <span
-                            class="font-semibold tabular-nums sm:w-28 sm:text-right"
-                            >{{ myr(row.amountSen!) }}</span
-                        >
-                        <span
-                            class="flex flex-row flex-wrap items-center gap-1 sm:w-40 sm:flex-col sm:items-start"
-                        >
-                            <StatusBadge :status="row.status" />
-                            <StatusBadge
+            <p
+                v-if="approveError"
+                role="alert"
+                class="bg-danger-wash text-danger mb-2 rounded-[12px] px-3 py-2 text-[13px]"
+            >
+                {{ approveError }}
+            </p>
+            <OperationalTable
+                :label="title"
+                :columns="4"
+                min-width="760px"
+                fit
+                class="!rounded-none !border-0 !shadow-none [&_thead]:!bg-transparent [&_thead]:!text-[12.5px] [&_thead]:!font-medium"
+                data-testid="panel-review-list"
+            >
+                <template #head>
+                    <tr>
+                        <th scope="col">Patient</th>
+                        <th scope="col">Panel</th>
+                        <th scope="col">Total</th>
+                        <th scope="col" class="text-right">Action</th>
+                    </tr>
+                </template>
+                <template #body>
+                    <tr v-for="row in work.data" :key="row.invoiceNumber">
+                        <td>
+                            <Link
+                                :href="row.reviewUrl"
+                                class="text-[14px] font-semibold text-primary underline underline-offset-2"
+                                >{{ row.patientName }} ·
+                                {{ row.invoiceNumber }}</Link
+                            >
+                            <span
+                                class="block text-[12px] text-muted-foreground"
+                                >{{ row.visitNumber }}</span
+                            >
+                        </td>
+                        <td>
+                            <span
+                                class="block whitespace-nowrap text-foreground tabular-nums"
+                                >{{ row.panelName ?? 'Panel' }} ·
+                                {{ myr(row.amountSen!) }}</span
+                            >
+                            <span
                                 v-if="row.overLimit"
-                                status="over_limit"
-                                label="Over your limit"
-                                tone="danger"
-                                dot
-                            />
-                        </span>
-                        <span
-                            class="text-xs whitespace-nowrap text-muted-foreground sm:w-36"
-                            >{{ row.requestedAt }}</span
+                                class="text-danger block text-[12px] font-semibold"
+                                >Over your limit</span
+                            >
+                            <span
+                                v-else-if="row.status === 'approved'"
+                                class="block text-[12px] text-success"
+                                >Approved</span
+                            >
+                            <span
+                                v-else-if="row.proposedBy"
+                                class="block text-[12px] text-muted-foreground"
+                                >Proposed by {{ row.proposedBy }}</span
+                            >
+                        </td>
+                        <td
+                            class="whitespace-nowrap text-foreground tabular-nums"
                         >
-                    </span>
-                    <ActionLink
-                        :href="row.reviewUrl"
-                        variant="secondary"
-                        size="sm"
-                        class="min-h-11 rounded-full px-4 max-sm:ml-11"
-                        :aria-label="`Review ${row.invoiceNumber}`"
-                    >
-                        Review
-                    </ActionLink>
-                </li>
-            </ul>
+                            {{ myr(row.totalSen ?? 0) }}
+                        </td>
+                        <td class="text-right">
+                            <button
+                                v-if="row.approve"
+                                type="button"
+                                class="inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-[14px] font-semibold whitespace-nowrap text-primary-foreground hover:bg-primary/90 disabled:opacity-60 lg:min-h-9"
+                                :disabled="busy !== null"
+                                :aria-label="`Approve ${myr(row.amountSen!)} for ${row.invoiceNumber}`"
+                                @click="approve(row)"
+                            >
+                                {{
+                                    busy === row.invoiceNumber
+                                        ? 'Approving…'
+                                        : `Approve ${myr(row.amountSen!)}`
+                                }}
+                            </button>
+                            <ActionLink
+                                v-else
+                                :href="row.reviewUrl"
+                                variant="default"
+                                size="sm"
+                                class="min-h-11 rounded-full px-4 font-semibold lg:min-h-9"
+                                :aria-label="`Review ${row.invoiceNumber}`"
+                            >
+                                Review
+                            </ActionLink>
+                        </td>
+                    </tr>
+                </template>
+            </OperationalTable>
+            <p
+                class="mt-2 rounded-[12px] bg-muted px-3.5 py-2.5 text-[13px] text-muted-foreground"
+            >
+                Coverage responsibility review only. Claims submission is not
+                available in this workspace.
+            </p>
         </section>
 
         <section
