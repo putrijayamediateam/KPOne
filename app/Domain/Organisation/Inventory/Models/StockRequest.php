@@ -21,6 +21,9 @@ class StockRequest extends Model
 
     public const STATUS_RECEIVED = 'received';
 
+    /** Inventory page 15 (24 Dec 2026): the requester took back a request still waiting for a decision. */
+    public const STATUS_WITHDRAWN = 'withdrawn';
+
     protected $table = 'inventory_stock_requests';
 
     protected static function booted(): void

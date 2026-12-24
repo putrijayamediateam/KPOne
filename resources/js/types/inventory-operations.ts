@@ -89,6 +89,11 @@ export type InventoryDocument = {
     atSource?: boolean;
     atDestination?: boolean;
     /** On the way (owner, 20 Dec 2026): the day the transfer was sent, or null before it leaves. */
+    /** Inventory page 15: My requests (asked on, one's own, may withdraw, the reason when rejected). */
+    requestedOn?: string;
+    mine?: boolean;
+    canWithdraw?: boolean;
+    rejectionReason?: string | null;
     sentOn?: string | null;
     // CL3: the people on an order (prepared, submitted, approved); transfers carry no names (STK-6).
     people?: Record<string, InventoryDocumentPerson>;

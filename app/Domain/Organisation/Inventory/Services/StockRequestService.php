@@ -156,6 +156,35 @@ final class StockRequestService
         return $this->decision($actor, $request, $attributes, StockRequest::STATUS_REJECTED, $reason);
     }
 
+    /**
+     * Inventory page 15 (owner, 24 Dec 2026): the person who asked takes back their own request while it still waits for a
+     * decision. Nothing moves in stock; a retry after it went through returns the same request.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public function withdraw(User $actor, StockRequest $request, array $attributes): StockRequest
+    {
+        $branch = $this->authority->activeBranch($actor, $attributes);
+
+        return DB::transaction(function () use ($actor, $request, $attributes, $branch): StockRequest {
+            $lockedActor = $this->authority->lockForBranch($actor, $branch, self::CREATE_PERMISSION);
+            $locked = $this->lockRequest($lockedActor, $request, $attributes, false);
+            abort_unless($locked->requesting_branch_id === $branch->id, 404);
+            if ((int) $locked->requested_by_user_id !== $lockedActor->id) {
+                throw new AuthorizationException('Only the person who asked can withdraw this request.');
+            }
+            if ($locked->status === StockRequest::STATUS_WITHDRAWN) {
+                return $locked;
+            }
+            $this->requireCurrentVersion($locked, $attributes);
+            $this->requireStatus($locked, StockRequest::STATUS_REQUESTED);
+            $locked->forceFill(['status' => StockRequest::STATUS_WITHDRAWN, 'decided_by_user_id' => $lockedActor->id, 'decided_at' => now()->utc(), 'lock_version' => $locked->lock_version + 1])->save();
+            $this->audit->record('inventory.stock_request.withdrawn', $locked, ['from' => StockRequest::STATUS_REQUESTED, 'to' => StockRequest::STATUS_WITHDRAWN], $lockedActor, $branch);
+
+            return $locked->refresh();
+        }, 3);
+    }
+
     /** @param array<string, mixed> $attributes */
     public function dispatch(User $actor, StockRequest $request, array $attributes): StockRequest
     {

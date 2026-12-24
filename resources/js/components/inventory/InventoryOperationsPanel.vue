@@ -1065,11 +1065,36 @@ if (typeof window !== 'undefined') {
     }
 }
 
+// Inventory page 15 (owner, 24 Dec 2026): branch staff (no Central store page) see the prototype's Incoming page, with
+// "Incoming" (transfers sent to this branch) and "My requests" (this branch's store requests, Withdraw on one's own).
+const staffIncoming = computed(
+    () => props.transferTable === true && props.canViewCentralStore !== true,
+);
+const incomingView = ref<'incoming' | 'mine'>(
+    typeof window !== 'undefined' &&
+        new URLSearchParams(window.location.search).get('view') === 'mine'
+        ? 'mine'
+        : 'incoming',
+);
+const myRequests = computed(() =>
+    props.operations.stockRequests.filter(
+        (row) =>
+            row.atRequesting === true &&
+            ['requested', 'approved', 'rejected', 'withdrawn'].includes(
+                row.status,
+            ),
+    ),
+);
+const withdrawRequest = (row: DocumentRow) =>
+    send('post', `/inventory/stock-requests/${row.publicId}/withdraw`, {
+        ...version(row),
+    });
 const transferRows = computed(() =>
     props.operations.stockRequests.filter((row) =>
         // Page 10 (owner, 23 Dec 2026, "betulkan"): On the way lists only transfers already sent, like the prototype.
         props.transferTable
-            ? ['dispatched', 'received'].includes(row.status)
+            ? ['dispatched', 'received'].includes(row.status) &&
+              (!staffIncoming.value || row.atDestination === true)
             : transferTab.value === 'into'
               ? row.atDestination === true
               : transferTab.value === 'from'
@@ -1110,6 +1135,10 @@ const transferChip = (row: DocumentRow): { label: string; tone: string } => {
         rejected: [
             'Rejected',
             'bg-[#fdecec] text-[#c7141f] dark:bg-destructive/15 dark:text-destructive',
+        ],
+        withdrawn: [
+            'Withdrawn',
+            'bg-black/5 text-[#6e6e73] dark:bg-white/10 dark:text-muted-foreground',
         ],
     };
     const [label, tone] = words[row.status] ?? [
@@ -3270,7 +3299,11 @@ const saveReorder = () =>
                 "
                 data-testid="transfer-layout"
             >
-                <div v-if="transferTable" class="col-span-full">
+                <div
+                    v-if="transferTable"
+                    v-show="!staffIncoming"
+                    class="col-span-full"
+                >
                     <h2 class="text-base font-bold">
                         Transfers from Central store
                     </h2>
@@ -3285,6 +3318,188 @@ const saveReorder = () =>
                 >
                     Stock requests and transfers
                 </h3>
+                <div
+                    v-if="staffIncoming"
+                    class="col-span-full flex flex-col gap-3"
+                    data-testid="staff-incoming-head"
+                >
+                    <div
+                        class="relative inline-flex w-fit max-w-full flex-wrap items-center gap-0.5 rounded-full bg-muted p-1"
+                        role="group"
+                        aria-label="Incoming or my requests"
+                    >
+                        <SlidingPill />
+                        <button
+                            v-for="view in [
+                                {
+                                    key: 'incoming' as const,
+                                    label: 'Incoming',
+                                    count: transferRows.filter(
+                                        (r) => r.status === 'dispatched',
+                                    ).length,
+                                },
+                                {
+                                    key: 'mine' as const,
+                                    label: 'My requests',
+                                    count: myRequests.filter(
+                                        (r) => r.status === 'requested',
+                                    ).length,
+                                },
+                            ]"
+                            :key="view.key"
+                            type="button"
+                            :aria-pressed="incomingView === view.key"
+                            class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-7"
+                            :class="
+                                incomingView === view.key
+                                    ? 'text-foreground'
+                                    : 'text-[#6e6e73] hover:text-foreground dark:text-muted-foreground'
+                            "
+                            @click="incomingView = view.key"
+                        >
+                            {{ view.label }}
+                            <span
+                                v-if="view.count"
+                                class="rounded-full bg-primary px-1.5 py-px text-[11px] font-medium text-primary-foreground tabular-nums"
+                                >{{ view.count }}</span
+                            >
+                        </button>
+                    </div>
+                    <div
+                        v-if="storeDay"
+                        class="rounded-[14px] bg-black/[0.03] px-3.5 py-2.5 dark:bg-white/5"
+                        data-testid="incoming-request-day"
+                    >
+                        <p class="text-[15px] font-bold">
+                            Request day: {{ storeDay.dayName }}
+                        </p>
+                        <p
+                            class="text-xs text-[#6e6e73] dark:text-muted-foreground"
+                        >
+                            Branches send store requests on
+                            {{ storeDay.dayName }}. A request on another day
+                            still goes through, with a warning. KPJaya reminds
+                            the requesters the day before.
+                        </p>
+                    </div>
+                    <div
+                        class="flex flex-wrap items-start justify-between gap-2"
+                    >
+                        <div class="min-w-0">
+                            <h2 class="text-base font-bold">
+                                {{
+                                    incomingView === 'mine'
+                                        ? 'My requests'
+                                        : 'Incoming to this branch'
+                                }}
+                            </h2>
+                            <p
+                                class="text-xs text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                {{
+                                    incomingView === 'mine'
+                                        ? 'Need stock before the weekly request day? Send an urgent request to HQ.'
+                                        : 'Each branch counts what arrives. Stock is added to the branch only after the count.'
+                                }}
+                            </p>
+                        </div>
+                        <button
+                            v-if="
+                                incomingView === 'mine' &&
+                                operations.permissions.createRequests
+                            "
+                            type="button"
+                            class="inline-flex min-h-11 items-center rounded-full bg-[#006ae0] px-3 py-[5px] text-xs font-semibold whitespace-nowrap text-white hover:bg-[#006ae0]/90 lg:min-h-0"
+                            data-testid="incoming-request-stock"
+                            @click="requestFormOpen = true"
+                        >
+                            + Request stock
+                        </button>
+                    </div>
+                    <table
+                        v-if="incomingView === 'mine'"
+                        class="w-full border-collapse text-[13px]"
+                        data-testid="my-requests-table"
+                    >
+                        <thead>
+                            <tr>
+                                <th
+                                    v-for="heading in [
+                                        'Request',
+                                        'Items',
+                                        'Date',
+                                        'Status',
+                                    ]"
+                                    :key="heading"
+                                    class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                >
+                                    {{ heading }}
+                                </th>
+                                <th
+                                    class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                >
+                                    <span class="sr-only">Actions</span>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-if="myRequests.length === 0">
+                                <td
+                                    colspan="5"
+                                    class="px-1.5 py-[9px] text-muted-foreground"
+                                >
+                                    No store request from this branch yet.
+                                </td>
+                            </tr>
+                            <tr
+                                v-for="row in myRequests"
+                                :key="`mine-${row.publicId}`"
+                                class="[&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10"
+                            >
+                                <td
+                                    class="px-1.5 py-[9px] align-middle font-semibold whitespace-nowrap"
+                                >
+                                    {{ row.number }}
+                                </td>
+                                <td
+                                    class="px-1.5 py-[9px] align-middle text-xs"
+                                >
+                                    {{ transferItems(row) }}
+                                </td>
+                                <td
+                                    class="px-1.5 py-[9px] align-middle whitespace-nowrap"
+                                >
+                                    {{ row.requestedOn ?? '—' }}
+                                </td>
+                                <td class="px-1.5 py-[9px] align-middle">
+                                    <span
+                                        class="inline-flex rounded-full px-[9px] py-0.5 text-xs font-semibold whitespace-nowrap"
+                                        :class="transferChip(row).tone"
+                                        :title="
+                                            row.rejectionReason ?? undefined
+                                        "
+                                        >{{ transferChip(row).label }}</span
+                                    >
+                                </td>
+                                <td
+                                    class="px-1.5 py-[9px] text-right align-middle"
+                                >
+                                    <button
+                                        v-if="row.canWithdraw"
+                                        type="button"
+                                        class="inline-flex min-h-11 items-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold text-[#006ae0] hover:bg-primary/10 disabled:opacity-60 lg:min-h-0"
+                                        :disabled="busy"
+                                        :aria-label="`Withdraw ${row.number}`"
+                                        data-testid="request-withdraw"
+                                        @click="withdrawRequest(row)"
+                                    >
+                                        Withdraw
+                                    </button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
                 <div
                     v-show="!transferTable"
                     class="col-span-full grid grid-cols-3 gap-2"
@@ -3304,6 +3519,7 @@ const saveReorder = () =>
                     </div>
                 </div>
                 <div
+                    v-if="!staffIncoming"
                     class="col-span-full flex flex-wrap items-center justify-between gap-2"
                 >
                     <div
@@ -3350,6 +3566,7 @@ const saveReorder = () =>
                 </div>
                 <div
                     v-if="transferTable"
+                    v-show="!staffIncoming || incomingView === 'incoming'"
                     class="col-span-full overflow-x-auto"
                     data-testid="transfer-table"
                 >
@@ -3427,9 +3644,20 @@ const saveReorder = () =>
                                     <Button
                                         type="button"
                                         class="inline-flex h-auto min-h-11 items-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold text-[#006ae0] hover:bg-primary/10 lg:min-h-0"
+                                        :class="
+                                            staffIncoming &&
+                                            row.status === 'dispatched'
+                                                ? '!border-0 !bg-[#006ae0] !text-white hover:!bg-[#006ae0]/90'
+                                                : ''
+                                        "
                                         :aria-label="`Open ${row.number}`"
                                         @click="openTransferRow(row.publicId)"
-                                        >Open</Button
+                                        >{{
+                                            staffIncoming &&
+                                            row.status === 'dispatched'
+                                                ? 'Count on arrival'
+                                                : 'Open'
+                                        }}</Button
                                     >
                                 </td>
                             </tr>
