@@ -205,6 +205,8 @@ const filters = computed(() =>
 const pickDate = ref(false);
 const openDay = (date: string) =>
     router.get(`/cash-closings?date=${date}`, {}, { preserveScroll: true });
+const showCounts = ref(false);
+const showTerminal = ref(false);
 const terminalCheck = ref<{ record: (id?: number) => void } | null>(null);
 // The day before or after the chosen one, as yyyy-mm-dd (calendar days, no time zone involved).
 const shiftDay = (by: number) => {
@@ -522,6 +524,108 @@ const decide = (closing: Closing, decision: 'approved' | 'returned') => {
                     }}</Button
                 >
                 <div class="grid w-full gap-2 empty:hidden sm:pl-11">
+                    <div v-if="day.closings.length">
+                        <button
+                            type="button"
+                            class="text-[12.5px] font-semibold text-primary"
+                            :aria-expanded="showCounts"
+                            aria-controls="cash-counts"
+                            @click="showCounts = !showCounts"
+                        >
+                            {{ showCounts ? 'Hide' : 'Show' }} counts ({{
+                                day.closings.length
+                            }})
+                        </button>
+                        <div
+                            v-show="showCounts"
+                            id="cash-counts"
+                            class="mt-1 rounded-xl bg-muted/50 px-3 dark:bg-white/5"
+                            data-testid="cash-counts"
+                        >
+                            <ul class="divide-y text-sm">
+                                <li
+                                    v-for="closing in day.closings"
+                                    :key="closing.publicId"
+                                    class="grid gap-1 py-2.5"
+                                    data-testid="cash-closing-row"
+                                >
+                                    <div
+                                        class="flex flex-wrap items-center gap-x-3 gap-y-1"
+                                    >
+                                        <div
+                                            class="min-w-0 flex-1 max-sm:basis-full"
+                                        >
+                                            <p class="font-medium">
+                                                Count {{ closing.revision }}
+                                            </p>
+                                            <p
+                                                class="text-xs text-muted-foreground"
+                                            >
+                                                {{ closing.countedBy }} ·
+                                                {{ closing.countedAt }}
+                                            </p>
+                                        </div>
+                                        <span class="text-right tabular-nums">
+                                            {{ money(closing.countedCashSen) }}
+                                            <span
+                                                class="block text-xs"
+                                                :class="
+                                                    closing.varianceSen === 0
+                                                        ? 'text-muted-foreground'
+                                                        : 'font-semibold text-warning-strong'
+                                                "
+                                                >{{
+                                                    closing.varianceSen === 0
+                                                        ? 'Matches'
+                                                        : signed(
+                                                              closing.varianceSen,
+                                                          )
+                                                }}</span
+                                            >
+                                        </span>
+                                        <StatusBadge
+                                            :status="closing.state"
+                                            :label="
+                                                stateText[closing.state].label
+                                            "
+                                            :tone="
+                                                stateText[closing.state].tone
+                                            "
+                                        />
+                                    </div>
+                                    <p
+                                        v-if="closing.varianceReason"
+                                        class="text-muted-foreground"
+                                    >
+                                        Reason: {{ closing.varianceReason }}
+                                    </p>
+                                    <p
+                                        v-if="closing.note"
+                                        class="break-words text-muted-foreground"
+                                    >
+                                        Note: {{ closing.note }}
+                                    </p>
+                                    <p
+                                        v-if="closing.decidedBy"
+                                        class="text-xs text-muted-foreground"
+                                    >
+                                        {{
+                                            closing.state === 'approved'
+                                                ? 'Approved'
+                                                : 'Returned'
+                                        }}
+                                        by {{ closing.decidedBy }},
+                                        {{ closing.decidedAt
+                                        }}{{
+                                            closing.decisionReason
+                                                ? ` · ${closing.decisionReason}`
+                                                : ''
+                                        }}
+                                    </p>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
                     <p
                         v-if="day.status === 'waiting'"
                         class="text-muted-foreground"
@@ -668,102 +772,32 @@ const decide = (closing: Closing, decision: 'approved' | 'returned') => {
                     @click="terminalCheck?.record()"
                     >Record close</Button
                 >
-            </div>
-        </section>
-
-        <section
-            v-if="day.closings.length"
-            id="cash-counts"
-            class="rounded-[18px] bg-card p-3.5 text-sm shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
-            aria-labelledby="cash-counts-title"
-            data-testid="cash-counts"
-        >
-            <h2
-                id="cash-counts-title"
-                class="text-[15px] font-semibold tracking-[-0.01em]"
-            >
-                Cash counts · {{ formatDate(day.businessDate) }}
-            </h2>
-            <ul class="mt-1 divide-y text-sm">
-                <li
-                    v-for="closing in day.closings"
-                    :key="closing.publicId"
-                    class="grid gap-1 py-2.5"
-                    data-testid="cash-closing-row"
-                >
-                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <div class="min-w-0 flex-1 max-sm:basis-full">
-                            <p class="font-medium">
-                                Count {{ closing.revision }}
-                            </p>
-                            <p class="text-xs text-muted-foreground">
-                                {{ closing.countedBy }} ·
-                                {{ closing.countedAt }}
-                            </p>
-                        </div>
-                        <span class="text-right tabular-nums">
-                            {{ money(closing.countedCashSen) }}
-                            <span
-                                class="block text-xs"
-                                :class="
-                                    closing.varianceSen === 0
-                                        ? 'text-muted-foreground'
-                                        : 'font-semibold text-warning-strong'
-                                "
-                                >{{
-                                    closing.varianceSen === 0
-                                        ? 'Matches'
-                                        : signed(closing.varianceSen)
-                                }}</span
-                            >
-                        </span>
-                        <StatusBadge
-                            :status="closing.state"
-                            :label="stateText[closing.state].label"
-                            :tone="stateText[closing.state].tone"
+                <div class="grid w-full gap-2 sm:pl-11">
+                    <button
+                        v-if="terminal.reconciliations.length"
+                        type="button"
+                        class="w-fit text-[12.5px] font-semibold text-primary"
+                        :aria-expanded="showTerminal"
+                        @click="showTerminal = !showTerminal"
+                    >
+                        {{ showTerminal ? 'Hide' : 'Show' }} terminal closes ({{
+                            terminal.reconciliations.length
+                        }})
+                    </button>
+                    <div v-show="showTerminal">
+                        <TerminalCheck
+                            v-if="terminal"
+                            ref="terminalCheck"
+                            :terminal="terminal"
+                            base-path="/cash-closings"
+                            return-to="eod"
+                            title-prefix="Card terminal · "
+                            variant="closing"
                         />
                     </div>
-                    <p
-                        v-if="closing.varianceReason"
-                        class="text-muted-foreground"
-                    >
-                        Reason: {{ closing.varianceReason }}
-                    </p>
-                    <p
-                        v-if="closing.note"
-                        class="break-words text-muted-foreground"
-                    >
-                        Note: {{ closing.note }}
-                    </p>
-                    <p
-                        v-if="closing.decidedBy"
-                        class="text-xs text-muted-foreground"
-                    >
-                        {{
-                            closing.state === 'approved'
-                                ? 'Approved'
-                                : 'Returned'
-                        }}
-                        by {{ closing.decidedBy }}, {{ closing.decidedAt
-                        }}{{
-                            closing.decisionReason
-                                ? ` · ${closing.decisionReason}`
-                                : ''
-                        }}
-                    </p>
-                </li>
-            </ul>
+                </div>
+            </div>
         </section>
-
-        <TerminalCheck
-            v-if="terminal"
-            ref="terminalCheck"
-            :terminal="terminal"
-            base-path="/cash-closings"
-            return-to="eod"
-            title-prefix="Card terminal · "
-            variant="closing"
-        />
 
         <section
             id="cash-day-table"

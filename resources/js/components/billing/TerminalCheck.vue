@@ -229,11 +229,16 @@ const openDate = (iso: string) => {
 <template>
     <section
         v-if="!closing || latest.length"
-        class="rounded-[18px] bg-card px-3.5 pt-3.5 pb-2 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
-        aria-labelledby="terminal-day-title"
+        :class="
+            closing
+                ? 'rounded-xl bg-muted/50 px-3 pt-1 pb-1 dark:bg-white/5'
+                : 'rounded-[18px] bg-card px-3.5 pt-3.5 pb-2 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]'
+        "
+        :aria-labelledby="closing ? undefined : 'terminal-day-title'"
+        :aria-label="closing ? 'Terminal closes' : undefined"
         data-testid="terminal-methods"
     >
-        <div class="mb-2 flex flex-wrap items-start gap-3">
+        <div v-if="!closing" class="mb-2 flex flex-wrap items-start gap-3">
             <div class="min-w-0 flex-1">
                 <h2
                     id="terminal-day-title"
