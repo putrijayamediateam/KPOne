@@ -36,6 +36,7 @@ const props = defineProps<{
         today: string;
         overdueOnly: boolean;
         which?: Which;
+        counts?: Record<Which, number>;
         methods?: Array<{
             code: string;
             name: string;
@@ -231,6 +232,16 @@ const startTake = (row: Row) => {
                         @click="visit(1, choice.key)"
                     >
                         {{ choice.label }}
+                        <span
+                            v-if="collections.counts"
+                            class="ml-1 rounded-full px-1.5 text-[12px] leading-[18px] tabular-nums"
+                            :class="
+                                which === choice.key
+                                    ? 'bg-background text-foreground'
+                                    : 'bg-border text-foreground'
+                            "
+                            >{{ collections.counts[choice.key] }}</span
+                        >
                     </button>
                 </div>
             </div>

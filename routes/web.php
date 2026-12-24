@@ -951,6 +951,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('financial-work', [BillingWorkController::class, 'finance'])->middleware('sensitive.no-store')->name('billing.work');
     Route::get('pay-later-collections', [PayLaterCollectionController::class, 'index'])
         ->middleware(['permission:outstanding.view.branch', 'sensitive.no-store'])->name('billing.pay-later-collections');
+    Route::get('pay-later-collections/{visit}/take', [PayLaterCollectionController::class, 'take'])
+        ->middleware(['permission:outstanding.view.branch', 'permission:payments.add.branch', 'sensitive.no-store', 'throttle:60,1'])->name('billing.pay-later-collections.take');
 
     Route::get('staff', [StaffController::class, 'index'])
         ->middleware('permission:staff.view.own,staff.view.branch,staff.view.organisation')

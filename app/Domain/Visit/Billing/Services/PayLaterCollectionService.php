@@ -41,6 +41,14 @@ final class PayLaterCollectionService
             $query = $this->eligible($actor->organisation_id, $branch->id, $branch->timezone);
             $all = $this->totals(clone $query, $today);
             $week = $today->addDays(7)->toDateString();
+            // Page 3 (owner, 24 Dec 2026): each filter button shows how many bills it holds.
+            $day = $today->toDateString();
+            $counted = (clone $query)->selectRaw('count(*) as all_count')
+                ->selectRaw('count(*) filter (where b.review_required) as review')
+                ->selectRaw('count(*) filter (where b.effective_due < ?) as past', [$day])
+                ->selectRaw('count(*) filter (where b.effective_due >= ? and b.effective_due <= ?) as soon', [$day, $week])
+                ->selectRaw('count(*) filter (where b.effective_due > ?) as later', [$week])->first();
+            $counts = ['all' => (int) $counted->all_count, 'review' => (int) $counted->review, 'past' => (int) $counted->past, 'soon' => (int) $counted->soon, 'later' => (int) $counted->later];
             match ($which) {
                 'past' => $query->where('b.effective_due', '<', $today->toDateString()),
                 'soon' => $query->where('b.effective_due', '>=', $today->toDateString())->where('b.effective_due', '<=', $week),
@@ -58,7 +66,7 @@ final class PayLaterCollectionService
             // (as receipts' "Recorded by" do); others read "Staff member".
             $approvers = $this->staff->visibleUsers($actor)->whereIn('id', $rows->pluck('approved_by_user_id')->filter()->unique())->pluck('name', 'id');
 
-            return ['branch' => $branch->name, 'today' => $today->format('j M Y'), 'overdueOnly' => $which === 'past', 'which' => $which,
+            return ['branch' => $branch->name, 'today' => $today->format('j M Y'), 'overdueOnly' => $which === 'past', 'which' => $which, 'counts' => $counts,
                 // Page 3: Take RM X records the payment with the existing billing.payment action, so it needs the same
                 // permission and the branch's payment methods (as the Billing page lists them).
                 'methods' => $actor->can('payments.add.branch') ? PaymentMethod::query()->where('organisation_id', $actor->organisation_id)->operational()->orderBy('sort_order')->orderBy('name')->get()

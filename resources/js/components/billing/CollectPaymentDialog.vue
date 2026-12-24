@@ -5,8 +5,15 @@
  * later. It records the payment with the existing billing.payment action, so every rule stays on the server.
  */
 import { router, usePage } from '@inertiajs/vue3';
-import { Banknote, CreditCard, QrCode, Wallet } from '@lucide/vue';
+import {
+    Banknote,
+    CircleCheckBig,
+    CreditCard,
+    QrCode,
+    Wallet,
+} from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
+import IssuePrintButton from '@/components/billing/IssuePrintButton.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -44,6 +51,63 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ 'update:open': [open: boolean] }>();
 
+// Page 3 (owner, 24 Dec 2026): the patient panel and bill lines of the Billing page's pay pop-up (same server
+// services, so identity and phone stay masked and allergies show only to the dispensing roles), then "Payment received".
+type Facts = {
+    ageYears: number | null;
+    sex: string | null;
+    coverage: string;
+    memberReference: string | null;
+    identity: string | null;
+    phone: string | null;
+    allergies: string[];
+};
+type Line = {
+    type: string;
+    name: string;
+    unit: string | null;
+    quantity: string | number;
+    totalSen: number;
+};
+type Receipt = {
+    number: string;
+    amountSen: number;
+    method: string;
+    receivedAt: string;
+    printUrl: string | null;
+};
+const facts = ref<Facts | null>(null);
+const lines = ref<Line[]>([]);
+const receipt = ref<Receipt | null>(null);
+const paid = ref(false);
+const load = async () => {
+    if (!props.bill) {
+        return null;
+    }
+
+    const response = await fetch(
+        `/pay-later-collections/${encodeURIComponent(props.bill.visitNumber)}/take`,
+        {
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+        },
+    );
+
+    return response.ok
+        ? ((await response.json()) as {
+              facts: Facts | null;
+              lines: Line[];
+              receipt: Receipt | null;
+          })
+        : null;
+};
+const sexLabel = computed(
+    () => ({ female: 'Female', male: 'Male' })[facts.value?.sex ?? ''] ?? null,
+);
+
 const method = ref('');
 const reference = ref('');
 const cashReceived = ref('');
@@ -60,6 +124,14 @@ watch(
             cashReceived.value = '';
             error.value = '';
             idempotencyKey = crypto.randomUUID();
+            paid.value = false;
+            receipt.value = null;
+            facts.value = null;
+            lines.value = [];
+            load().then((data) => {
+                facts.value = data?.facts ?? null;
+                lines.value = data?.lines ?? [];
+            });
         }
     },
 );
@@ -133,7 +205,10 @@ const take = () => {
                     Object.values(errors)[0] ??
                     'The payment could not be recorded.';
             },
-            onSuccess: () => emit('update:open', false),
+            onSuccess: () => {
+                paid.value = true;
+                load().then((data) => (receipt.value = data?.receipt ?? null));
+            },
             onFinish: () => (busy.value = false),
         },
     );
@@ -152,7 +227,8 @@ const take = () => {
         >
             <div class="pr-8">
                 <DialogTitle class="text-lg font-bold">
-                    Take payment · {{ bill.invoiceNumber }} ·
+                    {{ paid ? 'Payment received' : 'Take payment' }} ·
+                    {{ bill.invoiceNumber }} ·
                     {{ bill.patientName }}
                 </DialogTitle>
                 <DialogDescription class="text-[13px] text-muted-foreground">
@@ -171,10 +247,54 @@ const take = () => {
                             {{ bill.patientName }}
                         </h2>
                         <p class="text-muted-foreground">
-                            {{ bill.patientNumber }}
+                            {{ bill.patientNumber
+                            }}<template v-if="facts?.ageYears != null">
+                                · {{ facts.ageYears }} years</template
+                            ><template v-if="sexLabel">
+                                · {{ sexLabel }}</template
+                            >
                         </p>
                     </div>
+                    <p
+                        v-if="facts"
+                        class="rounded-[10px] px-2.5 py-2 font-bold"
+                        :class="
+                            facts.allergies.length
+                                ? 'bg-destructive/10 text-destructive'
+                                : 'bg-success-wash text-success'
+                        "
+                        data-testid="collect-pay-allergies"
+                    >
+                        Allergies:
+                        {{
+                            facts.allergies.length
+                                ? facts.allergies.join(', ')
+                                : 'None known'
+                        }}
+                    </p>
                     <dl class="flex flex-col gap-2.5">
+                        <div v-if="facts">
+                            <dt class="text-xs text-muted-foreground">
+                                Coverage
+                            </dt>
+                            <dd class="font-semibold">
+                                {{
+                                    facts.memberReference
+                                        ? `${facts.coverage} · ${facts.memberReference}`
+                                        : facts.coverage
+                                }}
+                            </dd>
+                        </div>
+                        <div v-if="facts?.identity">
+                            <dt class="text-xs text-muted-foreground">
+                                Identity
+                            </dt>
+                            <dd class="font-semibold">{{ facts.identity }}</dd>
+                        </div>
+                        <div v-if="facts?.phone">
+                            <dt class="text-xs text-muted-foreground">Phone</dt>
+                            <dd class="font-semibold">{{ facts.phone }}</dd>
+                        </div>
                         <div v-if="bill.doctor">
                             <dt class="text-xs text-muted-foreground">
                                 Doctor
@@ -195,7 +315,99 @@ const take = () => {
                         </div>
                     </dl>
                 </aside>
-                <div class="flex min-w-0 flex-col gap-3">
+                <div
+                    v-if="paid"
+                    class="flex min-w-0 flex-col gap-3"
+                    data-testid="collect-pay-received"
+                >
+                    <div
+                        class="flex items-center gap-3 rounded-2xl bg-success-wash px-4 py-3 text-success"
+                    >
+                        <CircleCheckBig class="size-6" aria-hidden="true" />
+                        <div>
+                            <p class="text-lg font-bold tabular-nums">
+                                Paid {{ myr(receipt?.amountSen ?? owed) }}
+                            </p>
+                            <p class="text-[13px]">
+                                by {{ receipt?.method ?? chosen?.name }} ·
+                                Nothing is due now.
+                            </p>
+                        </div>
+                    </div>
+                    <dl
+                        v-if="receipt"
+                        class="grid grid-cols-2 gap-2 rounded-2xl bg-muted/70 p-3 sm:grid-cols-4 dark:bg-white/5"
+                    >
+                        <div
+                            v-for="item in [
+                                { label: 'Receipt', value: receipt.number },
+                                {
+                                    label: 'Amount',
+                                    value: myr(receipt.amountSen),
+                                },
+                                { label: 'Method', value: receipt.method },
+                                { label: 'Date', value: receipt.receivedAt },
+                            ]"
+                            :key="item.label"
+                        >
+                            <dt class="text-xs text-muted-foreground">
+                                {{ item.label }}
+                            </dt>
+                            <dd class="font-semibold tabular-nums">
+                                {{ item.value }}
+                            </dd>
+                        </div>
+                    </dl>
+                    <div class="flex flex-wrap justify-end gap-2">
+                        <IssuePrintButton
+                            v-if="receipt?.printUrl"
+                            :url="receipt.printUrl"
+                            label="Print receipt"
+                            return-to="bills"
+                            variant="outline"
+                            size="default"
+                        />
+                        <Button
+                            class="rounded-full px-5 font-semibold"
+                            data-testid="collect-pay-done"
+                            @click="emit('update:open', false)"
+                            >Done</Button
+                        >
+                    </div>
+                </div>
+                <div v-else class="flex min-w-0 flex-col gap-3">
+                    <section
+                        v-if="lines.length"
+                        class="rounded-2xl border p-3"
+                        data-testid="collect-pay-items"
+                    >
+                        <h3 class="mb-1 text-xs text-muted-foreground">
+                            What the patient gets
+                        </h3>
+                        <ul class="divide-y">
+                            <li
+                                v-for="(line, i) in lines"
+                                :key="i"
+                                class="grid grid-cols-[minmax(0,1fr)_auto_7rem] gap-3 py-2"
+                            >
+                                <span class="font-semibold break-words">{{
+                                    line.name
+                                }}</span>
+                                <span class="text-muted-foreground tabular-nums"
+                                    >{{ Number(line.quantity) }}
+                                    {{
+                                        line.type === 'medicine'
+                                            ? line.unit
+                                            : ''
+                                    }}</span
+                                >
+                                <span
+                                    class="text-right font-semibold tabular-nums"
+                                    >{{ myr(line.totalSen) }}</span
+                                >
+                            </li>
+                        </ul>
+                    </section>
                     <dl class="grid grid-cols-3 gap-2">
                         <div
                             v-for="box in [

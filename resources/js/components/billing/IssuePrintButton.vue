@@ -12,7 +12,7 @@ const props = withDefaults(
     defineProps<{
         url: string;
         label: string;
-        returnTo?: 'billing' | 'payments' | 'invoice' | 'history';
+        returnTo?: 'billing' | 'payments' | 'invoice' | 'history' | 'bills';
         variant?: 'secondary' | 'ghost' | 'outline';
         size?: 'sm' | 'default';
     }>(),
