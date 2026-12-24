@@ -688,35 +688,99 @@ const confirmToggle = () => {
                 >
                     <div class="grid gap-3 p-[18px] text-sm">
                         <div>
-                            <div class="font-semibold">Contents</div>
-                            <div
-                                v-for="item in selected.items"
-                                :key="`${item.type}:${item.publicId}`"
-                                class="flex justify-between gap-2"
-                            >
-                                <span
-                                    >{{ item.name }} × {{ item.quantity }}
-                                    <span
-                                        v-if="
-                                            item.type === 'medicine' &&
-                                            directionsText(item)
-                                        "
-                                        class="block text-xs text-muted-foreground"
-                                        >{{ directionsText(item) }}</span
-                                    ></span
-                                >
-                                <span class="text-xs text-muted-foreground">{{
-                                    item.type === 'service'
-                                        ? 'Service'
-                                        : 'Medicine'
-                                }}</span>
+                            <div class="text-[15px] font-semibold">
+                                Contents
                             </div>
+                            <table class="mt-1 w-full table-fixed text-[13px]">
+                                <thead>
+                                    <tr>
+                                        <th
+                                            class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                        >
+                                            Item
+                                        </th>
+                                        <th
+                                            class="w-24 px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                        >
+                                            Type
+                                        </th>
+                                        <th
+                                            class="w-16 px-1.5 py-[9px] !text-right text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                        >
+                                            Qty
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr
+                                        v-for="item in selected.items"
+                                        :key="`${item.type}:${item.publicId}`"
+                                        class="[&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10"
+                                    >
+                                        <td
+                                            class="px-1.5 py-[9px] align-middle font-medium"
+                                        >
+                                            {{ item.name }}
+                                            <span
+                                                v-if="
+                                                    item.type === 'medicine' &&
+                                                    directionsText(item)
+                                                "
+                                                class="block text-xs font-normal text-muted-foreground"
+                                                >{{
+                                                    directionsText(item)
+                                                }}</span
+                                            >
+                                        </td>
+                                        <td
+                                            class="px-1.5 py-[9px] align-middle"
+                                        >
+                                            <span
+                                                class="rounded-full px-2 py-0.5 text-xs font-semibold"
+                                                :class="
+                                                    item.type === 'service'
+                                                        ? 'bg-[#e8f0fe] text-[#1a4fa0] dark:bg-[#1a4fa0]/30 dark:text-[#9cc0ff]'
+                                                        : 'bg-[#e9f8ee] text-[#1d7a3a] dark:bg-[#1d7a3a]/30 dark:text-[#7fe0a0]'
+                                                "
+                                                >{{
+                                                    item.type === 'service'
+                                                        ? 'Service'
+                                                        : 'Medicine'
+                                                }}</span
+                                            >
+                                        </td>
+                                        <td
+                                            class="px-1.5 py-[9px] text-right align-middle tabular-nums"
+                                        >
+                                            × {{ item.quantity }}
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
                         </div>
                         <div class="grid gap-1.5" data-testid="package-price">
                             <div
                                 class="flex items-center justify-between gap-2"
                             >
-                                <div class="font-semibold">Self-pay price</div>
+                                <div
+                                    class="flex items-center gap-2 text-[15px] font-semibold"
+                                >
+                                    Self-pay price
+                                    <span
+                                        v-if="cell"
+                                        class="rounded-full px-2 py-0.5 text-xs font-semibold"
+                                        :class="
+                                            cell.current
+                                                ? 'bg-[#e9f8ee] text-[#1d7a3a] dark:bg-[#1d7a3a]/30 dark:text-[#7fe0a0]'
+                                                : 'bg-[#fff4dc] text-[#8a5a00] dark:bg-[#8a5a00]/30 dark:text-[#ffc46b]'
+                                        "
+                                        >{{
+                                            cell.current
+                                                ? 'Published'
+                                                : 'Not priced yet'
+                                        }}</span
+                                    >
+                                </div>
                                 <div v-if="books.length > 1" class="w-44">
                                     <OperationalSelect
                                         id="package-price-book"
@@ -788,9 +852,12 @@ const confirmToggle = () => {
                                         v-model="priceAmount"
                                         inputmode="decimal"
                                         placeholder="0.00"
+                                        class="h-11 w-40 rounded-[10px] !border-[1px] border-0 border-[#8a8a93] bg-card px-2.5 text-[13px] lg:h-[34px] dark:border-white/25"
                                     />
                                     <Button
                                         type="submit"
+                                        size="sm"
+                                        class="min-h-11 rounded-full px-3 text-xs font-semibold lg:min-h-0"
                                         data-testid="package-price-publish"
                                         >Publish price</Button
                                     >
@@ -802,18 +869,21 @@ const confirmToggle = () => {
                             </p>
                         </div>
                         <div>
-                            <div class="font-semibold">
+                            <div class="text-[15px] font-semibold">
                                 Suggest to doctors when
                             </div>
                             <div>{{ ruleText(selected) }}</div>
                         </div>
                         <div v-if="selected.doctorNote">
-                            <div class="font-semibold">Note for the doctor</div>
+                            <div class="text-[15px] font-semibold">
+                                Note for the doctor
+                            </div>
                             <div>{{ selected.doctorNote }}</div>
                         </div>
                         <div v-if="canManage" class="flex gap-2">
                             <Button
-                                class="flex-1"
+                                size="sm"
+                                class="min-h-11 rounded-full px-3 text-xs font-semibold lg:min-h-0"
                                 variant="outline"
                                 data-testid="package-edit"
                                 @click="openForm(selected)"
@@ -821,6 +891,8 @@ const confirmToggle = () => {
                             >
                             <Button
                                 variant="ghost"
+                                size="sm"
+                                class="min-h-11 rounded-full px-3 text-xs font-semibold lg:min-h-0"
                                 :class="
                                     selected.isActive ? 'text-destructive' : ''
                                 "

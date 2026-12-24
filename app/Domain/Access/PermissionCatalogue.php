@@ -291,6 +291,8 @@ final class PermissionCatalogue
                 'inventory.view.branch',
                 // Setup (owner, 15 Dec 2026): the Director also records opening stock; the recorder never signs off their own.
                 'inventory.opening_balance.branch',
+                // Owner, 22 Dec 2026 ("nak", prototype): the Director sets reorder levels too.
+                'inventory.reorder.manage.branch',
                 'inventory.suppliers.manage.organisation',
                 'inventory.purchase_orders.approve.organisation',
                 'access.view.organisation',

@@ -44,7 +44,7 @@ final class ReceivingLogService
             ->when($data['from'] ?? null, fn ($q, $from) => $q->where('r.received_at', '>=', CarbonImmutable::parse($from, $branch->timezone)->startOfDay()->utc()))
             ->when($data['to'] ?? null, fn ($q, $to) => $q->where('r.received_at', '<', CarbonImmutable::parse($to, $branch->timezone)->addDay()->startOfDay()->utc()))
             ->orderByDesc('r.received_at')->orderByDesc('r.id')
-            ->paginate(self::PER_PAGE, ['r.id', 'r.public_id', 'r.received_at', 'r.received_by_user_id', 'p.public_id as order_public_id', 'p.order_number', 's.name as supplier', 'e.delivery_reference'], 'page', (int) ($data['page'] ?? 1));
+            ->paginate(self::PER_PAGE, ['r.id', 'r.public_id', 'r.received_at', 'r.received_by_user_id', 'p.id as order_id', 'p.public_id as order_public_id', 'p.order_number', 'p.status as order_status', 's.name as supplier', 'e.delivery_reference'], 'page', (int) ($data['page'] ?? 1));
 
         $ids = collect($receipts->items())->pluck('id')->map(fn ($id): int => (int) $id)->all();
         $lines = $ids === [] ? collect() : DB::table('inventory_goods_receipt_lines as l')
@@ -54,6 +54,11 @@ final class ReceivingLogService
             ->whereIn('l.goods_receipt_id', $ids)->orderBy('l.id')
             ->get(['l.goods_receipt_id', 'k.sku_code', 'k.stock_unit', 'i.generic_name', 'b.batch_number', 'b.expiry_date', 'l.quantity'])
             ->groupBy('goods_receipt_id');
+        // Owner, 24 Dec 2026: the prototype's note, Complete or Part received with the lines still to come.
+        $orderIds = collect($receipts->items())->pluck('order_id')->unique()->all();
+        $toCome = $orderIds === [] ? collect() : DB::table('inventory_purchase_order_lines')->whereIn('purchase_order_id', $orderIds)
+            ->whereColumn('received_quantity', '<', 'ordered_quantity')->groupBy('purchase_order_id')
+            ->selectRaw('purchase_order_id, count(*) as n')->pluck('n', 'purchase_order_id');
         $name = app(InventoryStaffNames::class)->resolver($actor, collect($receipts->items())->pluck('received_by_user_id'));
         $photos = $actor->canAny(ReceiptPhotoService::VIEW_PERMISSIONS) ? app(ReceiptPhotoService::class)->linksFor($ids) : [];
 
@@ -64,6 +69,11 @@ final class ReceivingLogService
                 'orderNumber' => $r->order_number,
                 'supplier' => $r->supplier,
                 'deliveryReference' => $r->delivery_reference,
+                'orderNote' => match ($r->order_status) {
+                    PurchaseOrder::STATUS_FULLY_RECEIVED, PurchaseOrder::STATUS_CLOSED => 'Complete',
+                    PurchaseOrder::STATUS_PARTIALLY_RECEIVED => 'Part received, '.($n = (int) ($toCome[$r->order_id] ?? 0)).' '.($n === 1 ? 'line' : 'lines').' to come',
+                    default => null,
+                },
                 'receivedAt' => CarbonImmutable::parse($r->received_at)->setTimezone($branch->timezone)->format('j M Y, g:i A'),
                 'receivedBy' => (int) $r->received_by_user_id === $actor->id ? 'You' : ($name($r->received_by_user_id) ?? 'Staff member'),
                 'lines' => ($lines->get($r->id) ?? collect())->map(fn ($l): array => [

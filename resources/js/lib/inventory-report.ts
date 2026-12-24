@@ -15,11 +15,11 @@ export const money = (sen: number | null | undefined): string => {
     return `${sen < 0 ? '\u2212' : ''}RM\u00a0${ringgit}.${String(abs % 100).padStart(2, '0')}`;
 };
 
-/** An average per stock unit, in thousandths of a sen, to "RM 0.1234" (trailing zeros down to two places). */
+/** An average per stock unit, in thousandths of a sen, to "RM 0.12" (owner, 24 Dec 2026: two decimals, as in the prototype). */
 export const perUnit = (milliSen: number | null | undefined): string =>
     milliSen === null || milliSen === undefined
         ? '—'
-        : `RM\u00a0${(milliSen / 100_000).toFixed(4).replace(/(\.\d{2}\d*?)0+$/, '$1')}`;
+        : `RM\u00a0${(milliSen / 100_000).toFixed(2)}`;
 
 /** "1,234" for a whole number or an exact decimal string. */
 export const count = (value: number | string): string => {

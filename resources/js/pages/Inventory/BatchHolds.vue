@@ -27,6 +27,8 @@ type Row = {
     batch_number: string;
     expiry_date: string;
     sku_code: string;
+    generic_name: string;
+    strength: string | null;
     status: string;
     reason: string | null;
     lock_version: number;
@@ -149,7 +151,7 @@ watch(
         <InventoryHubTabs hub="stock" current="review" sub="holds" />
 
         <section
-            class="flex flex-col gap-2.5 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+            class="flex flex-col gap-2.5 rounded-[18px] bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
             aria-labelledby="holds-title"
             data-testid="holds-card"
         >
@@ -196,13 +198,12 @@ watch(
                     aria-label="Batch holds"
                 >
                     <thead>
-                        <tr class="text-left text-xs text-muted-foreground">
-                            <th class="px-2 py-2 font-medium">Product</th>
-                            <th class="px-2 py-2 font-medium">Batch</th>
-                            <th class="px-2 py-2 font-medium">Why</th>
-                            <th class="px-2 py-2 font-medium">Since</th>
-                            <th class="px-2 py-2 font-medium">Status</th>
-                            <th class="px-2 py-2 font-medium">
+                        <tr class="text-left text-muted-foreground">
+                            <th class="p-2 font-medium">Product</th>
+                            <th class="p-2 font-medium">Batch</th>
+                            <th class="p-2 font-medium">Why</th>
+                            <th class="p-2 font-medium">Status</th>
+                            <th class="p-2 font-medium">
                                 <span class="sr-only">Actions</span>
                             </th>
                         </tr>
@@ -211,43 +212,51 @@ watch(
                         <tr
                             v-for="row in heldRows"
                             :key="row.public_id"
-                            class="border-t border-border align-top"
+                            class="border-t border-black/[0.07] align-top dark:border-white/10"
                         >
-                            <td class="px-2 py-2.5 font-semibold">
-                                {{ row.sku_code }}
+                            <td class="px-2 py-[9px]" :title="row.sku_code">
+                                {{
+                                    [row.generic_name, row.strength]
+                                        .filter(Boolean)
+                                        .join(' ')
+                                }}
                             </td>
-                            <td class="px-2 py-2.5">
+                            <td
+                                class="px-2 py-[9px]"
+                                :title="`Expiry ${formatDate(row.expiry_date)}`"
+                            >
                                 {{ row.batch_number }}
-                                <span
-                                    class="block text-xs text-muted-foreground"
-                                    >Expiry
-                                    {{ formatDate(row.expiry_date) }}</span
-                                >
                             </td>
-                            <td class="px-2 py-2.5">
+                            <td class="px-2 py-[9px]">
                                 {{ formatInventoryReason(row.reason ?? '') }}
                             </td>
-                            <td class="px-2 py-2.5">{{ since(row) }}</td>
-                            <td class="px-2 py-2.5">
+                            <td class="px-2 py-[9px]">
                                 <span
-                                    class="rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300"
+                                    class="rounded-full bg-[#c7141f]/10 px-[9px] py-0.5 text-xs font-semibold whitespace-nowrap text-[#c7141f] dark:text-red-300"
+                                    :title="
+                                        since(row)
+                                            ? `Since ${since(row)}`
+                                            : undefined
+                                    "
                                     >On hold, this branch</span
                                 >
                             </td>
-                            <td class="px-2 py-2.5 text-right">
+                            <td
+                                class="px-2 py-[9px] text-right whitespace-nowrap"
+                            >
                                 <button
-                                    v-if="row.canRelease"
                                     type="button"
-                                    class="inline-flex min-h-9 items-center rounded-full border border-primary/35 px-3 text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                    class="ml-1.5 inline-flex min-h-9 items-center rounded-full border border-primary/35 bg-card px-3 py-[5px] text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default disabled:opacity-50 lg:min-h-0"
+                                    :disabled="!row.canRelease"
+                                    :title="
+                                        row.canRelease
+                                            ? undefined
+                                            : 'Another person releases it.'
+                                    "
                                     @click="show(row, 'release')"
                                 >
                                     Release
                                 </button>
-                                <span
-                                    v-else
-                                    class="text-xs text-muted-foreground"
-                                    >Another person releases it.</span
-                                >
                             </td>
                         </tr>
                     </tbody>

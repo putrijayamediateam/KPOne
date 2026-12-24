@@ -7,6 +7,7 @@ import ReceiptPhotoLinks from '@/components/inventory/ReceiptPhotoLinks.vue';
 import SupplierClaims from '@/components/inventory/SupplierClaims.vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageHeader } from '@/components/ui/page-header';
@@ -63,7 +64,7 @@ type Invoice = {
     invoiceIso: string;
     orderNumber: string;
     supplier: string;
-    status: Tab;
+    status: BillStatus;
     lockVersion: number;
     recordedBy: string;
     recordedOn: string;
@@ -114,7 +115,8 @@ type HoldLine = {
     heldOn: string;
     heldBy: string;
 };
-type Tab = 'waiting' | 'matched' | 'accepted' | 'rejected';
+type BillStatus = 'waiting' | 'matched' | 'accepted' | 'rejected';
+type Tab = 'all' | BillStatus;
 type PayFilter = 'all' | 'unpaid' | 'overdue' | 'paid';
 type DueState = 'not_payable' | 'paid' | 'not_set' | 'overdue' | 'due';
 type UndoReason = 'ticked_by_mistake' | 'payment_bounced' | 'other';
@@ -149,18 +151,22 @@ const props = defineProps<{
 }>();
 
 const tabs: { value: Tab; label: string }[] = [
+    { value: 'all', label: 'All bills' },
     { value: 'waiting', label: 'Waiting for approval' },
     { value: 'matched', label: 'Matched' },
     { value: 'accepted', label: 'Accepted' },
     { value: 'rejected', label: 'Rejected' },
 ];
-const statusLabel: Record<Tab, string> = {
+const statusLabel: Record<BillStatus, string> = {
     waiting: 'Waiting for approval',
     matched: 'Matched',
     accepted: 'Accepted',
     rejected: 'Rejected',
 };
-const statusTone: Record<Tab, 'warning' | 'success' | 'neutral' | 'danger'> = {
+const statusTone: Record<
+    BillStatus,
+    'warning' | 'success' | 'neutral' | 'danger'
+> = {
     waiting: 'warning',
     matched: 'success',
     accepted: 'success',
@@ -295,6 +301,60 @@ const claimReasons: Record<string, string> = {
     wrong_item: 'Wrong item',
     over_charged: 'Over-charged',
     other: 'Other',
+};
+// Page 8 (owner, 23 Dec 2026): the prototype's Check column says how the bill compares, in its chip colours.
+const checkChip = (invoice: Invoice): { text: string; tone: string } => {
+    const green =
+        'bg-[#e9f8ee] text-[#1d7a3a] dark:bg-green-500/15 dark:text-green-300';
+    const red =
+        'bg-[#fdecec] text-[#c7141f] dark:bg-red-500/15 dark:text-red-300';
+    const amber =
+        'bg-[#fff4dc] text-[#8a5a00] dark:bg-amber-500/15 dark:text-amber-300';
+
+    if (invoice.status === 'matched') {
+        return { text: 'Matches PO and count', tone: green };
+    }
+
+    if (invoice.status !== 'waiting') {
+        return {
+            text: statusLabel[invoice.status],
+            tone: invoice.status === 'accepted' ? green : red,
+        };
+    }
+
+    const gap =
+        invoice.totalSen != null && invoice.receivedSen != null
+            ? invoice.totalSen - invoice.receivedSen
+            : 0;
+
+    return gap === 0
+        ? { text: 'Waiting for approval', tone: amber }
+        : {
+              text: `${money(Math.abs(gap))} ${gap > 0 ? 'more' : 'less'} than received`,
+              tone: red,
+          };
+};
+const canDecideRow = (invoice: Invoice) =>
+    invoice.status === 'waiting' &&
+    props.invoices.can.approve &&
+    !invoice.recordedByYou;
+const payableRow = (invoice: Invoice) =>
+    !invoice.payment &&
+    ['due', 'overdue', 'not_set'].includes(invoice.due.state);
+const pill =
+    'inline-flex min-h-11 items-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold whitespace-nowrap text-[#006ae0] hover:bg-primary/10 lg:min-h-0';
+// "+ Supplier claim": pick a bill on screen, then its claim form opens straight away.
+const claimPicker = ref(false);
+const claimsBox = ref<{ startOpen: () => void } | null>(null);
+const claimable = computed(() =>
+    props.invoices.invoices.rows.filter(
+        (invoice) => invoice.status !== 'rejected' && !liveClaim(invoice),
+    ),
+);
+const startClaim = (invoice: Invoice) => {
+    claimPicker.value = false;
+    selectedId.value = invoice.publicId;
+    nextTick(() => claimsBox.value?.startOpen());
 };
 const liveClaim = (invoice: Invoice) =>
     invoice.claims.find((claim) => claim.status !== 'closed') ?? null;
@@ -822,15 +882,26 @@ const decisionError = computed(() =>
                 aria-labelledby="claims-title"
                 data-testid="claims-card"
             >
-                <div>
-                    <h2 id="claims-title" class="text-base font-bold">
-                        Supplier claims
-                    </h2>
-                    <p class="text-xs text-muted-foreground">
-                        A claim to the supplier for short or damaged stock on a
-                        bill (credit note expected). Finance follows it up; it
-                        does not change stock.
-                    </p>
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div class="min-w-0 flex-1">
+                        <h2 id="claims-title" class="text-base font-bold">
+                            Supplier claims
+                        </h2>
+                        <p class="text-xs text-muted-foreground">
+                            A claim to the supplier for short or damaged stock
+                            on a bill (credit note expected). Finance follows it
+                            up; it does not change stock.
+                        </p>
+                    </div>
+                    <button
+                        v-if="invoices.canClaim"
+                        type="button"
+                        :class="pill"
+                        data-testid="claim-new"
+                        @click="claimPicker = true"
+                    >
+                        + Supplier claim
+                    </button>
                 </div>
                 <p
                     v-if="claimRows.length === 0"
@@ -843,12 +914,22 @@ const decisionError = computed(() =>
                         class="w-full min-w-[640px] border-collapse text-[13px]"
                     >
                         <thead>
-                            <tr class="text-left text-xs text-muted-foreground">
-                                <th class="px-2 py-2 font-medium">Bill</th>
-                                <th class="px-2 py-2 font-medium">What</th>
-                                <th class="px-2 py-2 font-medium">Opened</th>
-                                <th class="px-2 py-2 font-medium">Status</th>
-                                <th class="px-2 py-2">
+                            <tr
+                                class="text-left text-[13px] text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                <th class="px-1.5 py-[9px] font-medium">
+                                    Bill
+                                </th>
+                                <th class="px-1.5 py-[9px] font-medium">
+                                    What
+                                </th>
+                                <th class="px-1.5 py-[9px] font-medium">
+                                    Opened
+                                </th>
+                                <th class="px-1.5 py-[9px] font-medium">
+                                    Status
+                                </th>
+                                <th class="px-1.5 py-[9px]">
                                     <span class="sr-only">Open</span>
                                 </th>
                             </tr>
@@ -857,47 +938,47 @@ const decisionError = computed(() =>
                             <tr
                                 v-for="row in claimRows"
                                 :key="row.claim.publicId"
-                                class="border-t border-border align-top"
+                                class="align-top [&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10"
                             >
-                                <td class="px-2 py-2.5 font-semibold">
+                                <td class="py-[9px].5 px-1.5 font-semibold">
                                     {{ row.invoice.number }}
                                 </td>
-                                <td class="px-2 py-2.5">
+                                <td class="py-[9px].5 px-1.5">
                                     {{ claimReasons[row.claim.reason] }}:
                                     {{
                                         row.claim.lines
-                                            .map(
-                                                (line) =>
-                                                    `${line.quantity ?? ''} ${line.stockUnit} ${line.item}`,
+                                            .map((line) =>
+                                                line.quantity
+                                                    ? `${line.quantity} ${line.stockUnit} ${line.item}`
+                                                    : line.item,
                                             )
                                             .join(', ')
                                     }}
                                 </td>
-                                <td class="px-2 py-2.5 whitespace-nowrap">
+                                <td class="py-[9px].5 px-1.5 whitespace-nowrap">
                                     {{ row.claim.openedOn }}
                                     <span
                                         class="block text-xs text-muted-foreground"
                                         >{{ row.claim.openedBy }}</span
                                     >
                                 </td>
-                                <td class="px-2 py-2.5">
+                                <td class="py-[9px].5 px-1.5">
                                     <span
-                                        class="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+                                        class="rounded-full bg-[#fff4dc] px-2 py-0.5 text-xs font-semibold text-[#8a5a00] dark:bg-amber-950/40 dark:text-amber-300"
                                         >{{
                                             claimStatusLabel[row.claim.status]
                                         }}</span
                                     >
                                 </td>
-                                <td class="px-2 py-2.5 text-right">
-                                    <Button
+                                <td class="py-[9px].5 px-1.5 text-right">
+                                    <button
                                         type="button"
-                                        size="sm"
-                                        variant="outline"
-                                        class="min-h-11 rounded-full lg:min-h-8"
+                                        :class="pill"
                                         :aria-label="`Open ${row.invoice.number}`"
                                         @click="pick(row.invoice)"
-                                        >Open</Button
                                     >
+                                        Open
+                                    </button>
                                 </td>
                             </tr>
                         </tbody>
@@ -1008,31 +1089,37 @@ const decisionError = computed(() =>
                     >
                         <thead>
                             <tr
-                                class="border-b border-border text-left text-xs text-muted-foreground"
+                                class="text-left text-[13px] text-[#6e6e73] dark:text-muted-foreground"
                             >
-                                <th class="px-2 py-2 font-medium">Bill</th>
-                                <th class="px-2 py-2 font-medium">PO</th>
-                                <th class="px-2 py-2 font-medium">Supplier</th>
+                                <th class="px-1.5 py-[9px] font-medium">
+                                    Bill
+                                </th>
+                                <th class="px-1.5 py-[9px] font-medium">PO</th>
+                                <th class="px-1.5 py-[9px] font-medium">
+                                    Supplier
+                                </th>
                                 <template v-if="invoices.showAmounts">
                                     <th
-                                        class="px-2 py-2 text-right font-medium"
+                                        class="px-1.5 py-[9px] text-right font-medium"
                                     >
                                         PO
                                     </th>
                                     <th
-                                        class="px-2 py-2 text-right font-medium"
+                                        class="px-1.5 py-[9px] text-right font-medium"
                                     >
                                         Received
                                     </th>
                                     <th
-                                        class="px-2 py-2 text-right font-medium"
+                                        class="px-1.5 py-[9px] text-right font-medium"
                                     >
                                         Bill
                                     </th>
                                 </template>
-                                <th class="px-2 py-2 font-medium">Check</th>
-                                <th class="px-2 py-2 font-medium">Due</th>
-                                <th class="px-2 py-2">
+                                <th class="px-1.5 py-[9px] font-medium">
+                                    Check
+                                </th>
+                                <th class="px-1.5 py-[9px] font-medium">Due</th>
+                                <th class="px-1.5 py-[9px]">
                                     <span class="sr-only">Open</span>
                                 </th>
                             </tr>
@@ -1041,10 +1128,10 @@ const decisionError = computed(() =>
                             <tr
                                 v-for="invoice in invoices.invoices.rows"
                                 :key="invoice.publicId"
-                                class="border-b border-border/60 last:border-b-0"
+                                class="align-top [&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10"
                                 :data-testid="`invoice-${invoice.number}`"
                             >
-                                <td class="px-2 py-2 whitespace-nowrap">
+                                <td class="px-1.5 py-[9px] whitespace-nowrap">
                                     <span class="font-semibold">{{
                                         invoice.number
                                     }}</span>
@@ -1053,15 +1140,15 @@ const decisionError = computed(() =>
                                         >{{ invoice.invoiceDate }}</span
                                     >
                                 </td>
-                                <td class="px-2 py-2 whitespace-nowrap">
+                                <td class="px-1.5 py-[9px] whitespace-nowrap">
                                     {{ invoice.orderNumber }}
                                 </td>
-                                <td class="px-2 py-2">
+                                <td class="px-1.5 py-[9px]">
                                     {{ invoice.supplier }}
                                 </td>
                                 <template v-if="invoices.showAmounts">
                                     <td
-                                        class="px-2 py-2 text-right whitespace-nowrap tabular-nums"
+                                        class="px-1.5 py-[9px] text-right whitespace-nowrap tabular-nums"
                                     >
                                         {{
                                             invoice.orderSen == null
@@ -1070,7 +1157,7 @@ const decisionError = computed(() =>
                                         }}
                                     </td>
                                     <td
-                                        class="px-2 py-2 text-right whitespace-nowrap tabular-nums"
+                                        class="px-1.5 py-[9px] text-right whitespace-nowrap tabular-nums"
                                     >
                                         {{
                                             invoice.receivedSen == null
@@ -1079,18 +1166,19 @@ const decisionError = computed(() =>
                                         }}
                                     </td>
                                     <td
-                                        class="px-2 py-2 text-right font-semibold whitespace-nowrap tabular-nums"
+                                        class="px-1.5 py-[9px] text-right font-semibold whitespace-nowrap tabular-nums"
                                     >
                                         {{ money(invoice.totalSen) }}
                                     </td>
                                 </template>
-                                <td class="px-2 py-2">
+                                <td class="px-1.5 py-[9px]">
                                     <span class="flex flex-wrap gap-1">
-                                        <StatusBadge
-                                            :status="invoice.status"
-                                            :label="statusLabel[invoice.status]"
-                                            :tone="statusTone[invoice.status]"
-                                        />
+                                        <span
+                                            class="rounded-full px-2 py-0.5 text-xs font-semibold"
+                                            :class="checkChip(invoice).tone"
+                                            :data-status="invoice.status"
+                                            >{{ checkChip(invoice).text }}</span
+                                        >
                                         <StatusBadge
                                             v-if="liveClaim(invoice)"
                                             status="claim"
@@ -1105,7 +1193,7 @@ const decisionError = computed(() =>
                                         />
                                     </span>
                                 </td>
-                                <td class="px-2 py-2">
+                                <td class="px-1.5 py-[9px]">
                                     <StatusBadge
                                         v-if="dueWords(invoice)"
                                         status="due"
@@ -1117,16 +1205,80 @@ const decisionError = computed(() =>
                                         >—</span
                                     >
                                 </td>
-                                <td class="px-2 py-2 text-right">
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        variant="outline"
-                                        class="min-h-11 rounded-full lg:min-h-8"
-                                        :aria-label="`Open ${invoice.number}`"
-                                        @click="pick(invoice)"
-                                        >Open</Button
+                                <td class="px-1.5 py-[9px] text-right">
+                                    <div
+                                        class="flex flex-wrap justify-end gap-1.5"
+                                        data-testid="bill-row-actions"
                                     >
+                                        <template v-if="canDecideRow(invoice)">
+                                            <button
+                                                type="button"
+                                                :class="pill"
+                                                @click="
+                                                    openDecision(
+                                                        invoice,
+                                                        'accepted',
+                                                    )
+                                                "
+                                            >
+                                                Accept
+                                            </button>
+                                            <button
+                                                v-if="
+                                                    invoices.canClaim &&
+                                                    !liveClaim(invoice)
+                                                "
+                                                type="button"
+                                                :class="pill"
+                                                @click="startClaim(invoice)"
+                                            >
+                                                Ask for credit note
+                                            </button>
+                                            <button
+                                                type="button"
+                                                :class="pill"
+                                                @click="
+                                                    openDecision(
+                                                        invoice,
+                                                        'rejected',
+                                                    )
+                                                "
+                                            >
+                                                Reject bill
+                                            </button>
+                                        </template>
+                                        <template
+                                            v-else-if="payableRow(invoice)"
+                                        >
+                                            <button
+                                                v-if="invoices.canPay"
+                                                type="button"
+                                                :class="pill"
+                                                @click="openPaying(invoice)"
+                                            >
+                                                Paid in Bukku
+                                            </button>
+                                            <button
+                                                v-if="
+                                                    invoices.canHold &&
+                                                    !invoice.hold
+                                                "
+                                                type="button"
+                                                :class="pill"
+                                                @click="openHold(invoice)"
+                                            >
+                                                Hold
+                                            </button>
+                                        </template>
+                                        <button
+                                            type="button"
+                                            :class="pill"
+                                            :aria-label="`Open ${invoice.number}`"
+                                            @click="pick(invoice)"
+                                        >
+                                            Open
+                                        </button>
+                                    </div>
                                 </td>
                             </tr>
                         </tbody>
@@ -1886,6 +2038,7 @@ const decisionError = computed(() =>
                         </ul>
                     </div>
                     <SupplierClaims
+                        ref="claimsBox"
                         :bill="current"
                         :holdable="
                             invoices.canHold &&
@@ -1911,6 +2064,88 @@ const decisionError = computed(() =>
             </section>
             </div></div>
         </div>
+
+        <Dialog v-model:open="claimPicker">
+            <DialogContent
+                class="max-h-[90vh] gap-3 overflow-y-auto sm:max-w-[600px]"
+                aria-labelledby="claim-pick-heading"
+                data-testid="claim-picker"
+            >
+                <div>
+                    <h2 id="claim-pick-heading" class="text-[17px] font-bold">
+                        Supplier claim
+                    </h2>
+                    <p
+                        class="text-[13px] text-[#6e6e73] dark:text-muted-foreground"
+                    >
+                        Which bill is short, damaged or over-charged? Pick it,
+                        then fill in the claim.
+                    </p>
+                </div>
+                <p
+                    v-if="claimable.length === 0"
+                    class="text-[13px] text-muted-foreground"
+                >
+                    No bill shown here can take a new claim. Change the filter
+                    to see other bills.
+                </p>
+                <table v-else class="w-full border-collapse text-[13px]">
+                    <thead>
+                        <tr
+                            class="text-left text-[13px] text-[#6e6e73] dark:text-muted-foreground"
+                        >
+                            <th class="px-1.5 py-[9px] font-medium">Bill</th>
+                            <th class="px-1.5 py-[9px] font-medium">
+                                Supplier
+                            </th>
+                            <th
+                                v-if="invoices.showAmounts"
+                                class="px-1.5 py-[9px] text-right font-medium"
+                            >
+                                Bill
+                            </th>
+                            <th class="px-1.5 py-[9px]">
+                                <span class="sr-only">Pick</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="invoice in claimable"
+                            :key="invoice.publicId"
+                            class="align-top [&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10"
+                        >
+                            <td class="px-1.5 py-[9px] font-semibold">
+                                {{ invoice.number }}
+                                <span
+                                    class="block text-xs font-normal text-[#6e6e73] dark:text-muted-foreground"
+                                    >{{ invoice.orderNumber }} ·
+                                    {{ invoice.invoiceDate }}</span
+                                >
+                            </td>
+                            <td class="px-1.5 py-[9px]">
+                                {{ invoice.supplier }}
+                            </td>
+                            <td
+                                v-if="invoices.showAmounts"
+                                class="px-1.5 py-[9px] text-right whitespace-nowrap tabular-nums"
+                            >
+                                {{ money(invoice.totalSen) }}
+                            </td>
+                            <td class="px-1.5 py-[9px] text-right">
+                                <button
+                                    type="button"
+                                    :class="pill"
+                                    @click="startClaim(invoice)"
+                                >
+                                    Claim
+                                </button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </DialogContent>
+        </Dialog>
 
         <OperationalConfirmDialog
             :open="decision.invoice !== null"

@@ -2,38 +2,42 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-// Side-panel review panel 1 (owner pick A, 9 Dec 2026): the quote panel follows the Open shifts panel.
-const page = readFileSync(
+// Inventory page 6 (owner pick B, 23 Dec 2026): a small quote pop-up, shared by the Quotations list and the round page.
+// It replaces the side-panel look of 9 Dec (pick A).
+const sheet = readFileSync(
+    new URL(
+        '../../resources/js/components/inventory/RfqQuoteDialog.vue',
+        import.meta.url,
+    ),
+    'utf8',
+);
+const round = readFileSync(
     new URL('../../resources/js/pages/Inventory/RfqRound.vue', import.meta.url),
     'utf8',
 );
-const sheet = page.slice(
-    page.indexOf('data-testid="rfq-quote-sheet"'),
-    page.indexOf('</Dialog>', page.indexOf('data-testid="rfq-quote-sheet"')),
+const list = readFileSync(
+    new URL('../../resources/js/pages/Inventory/Rfqs.vue', import.meta.url),
+    'utf8',
 );
 
-test('the quote panel opens with a blue live preview worked out on screen', () => {
+test('the quote pop-up is one table row per item with a live total line', () => {
+    assert.match(sheet, /data-testid="rfq-quote-sheet"/);
+    assert.match(sheet, /data-testid="rfq-quote-line"/);
+    assert.match(sheet, />Units \/ pack</);
+    assert.match(sheet, /Can't supply/);
     assert.match(sheet, /data-testid="rfq-quote-preview"/);
     assert.match(sheet, /aria-live="polite"/);
-    assert.match(sheet, /bg-\[linear-gradient\(135deg,#0a84ff/);
-    assert.match(page, /const quotePreview = computed\(/);
-    assert.match(page, /never sent/);
+    assert.match(sheet, /const quotePreview = computed\(/);
+    assert.match(sheet, /never sent/);
 });
 
-test("each line is a soft group with a Supplying / Can't supply pill, terms in their own group", () => {
-    assert.match(
-        sheet,
-        /rounded-\[18px\] bg-muted\/50[^"]*"\s+data-testid="rfq-quote-line"/,
-    );
-    assert.match(sheet, /<SlidingPill \/>[\s\S]{0,1400}>Supplying</);
-    assert.match(sheet, /:aria-pressed="quote\.lines\[line\.id\]\.cannot"/);
-    assert.match(sheet, />Terms</);
-    assert.doesNotMatch(sheet, /<Checkbox/);
+test('Back and Save sit side by side', () => {
+    assert.match(sheet, />Back</);
+    assert.match(sheet, /data-testid="rfq-save-quote"\s+>Save</);
 });
 
-test('Save quote sits in a sticky footer beside Cancel', () => {
-    assert.match(
-        sheet,
-        /sticky bottom-0 z-10 mt-auto flex gap-2 border-t bg-background[\s\S]{0,400}min-h-11 flex-1"[\s\S]{0,120}>Cancel<[\s\S]{0,300}form="rfq-quote-form"\s+class="min-h-11 flex-\[2\]"/,
-    );
+test('the list and the round page both use it; the list opens it over itself', () => {
+    assert.match(round, /<RfqQuoteDialog/);
+    assert.match(list, /<RfqQuoteDialog[\s\S]{0,400}from="list"/);
+    assert.match(sheet, /from: props\.from \?\? null/);
 });

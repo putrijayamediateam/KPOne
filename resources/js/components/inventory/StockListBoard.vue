@@ -13,6 +13,8 @@ import type { MovementTarget } from '@/components/inventory/StockMovementDialog.
  */
 export type StockListBatch = {
     batch: string;
+    // Supplier of the purchase order the batch was first received on; null for opening stock.
+    supplier: string | null;
     expiry: string;
     held: boolean;
     quantity: number;
@@ -117,14 +119,14 @@ function expiryTone(date: string | null): string {
     const left = monthsLeft(date);
 
     if (left <= 3) {
-        return 'bg-red-500/10 text-red-700 dark:text-red-300';
+        return 'bg-[#c7141f]/10 text-[#c7141f] dark:text-red-300';
     }
 
     if (left <= 6) {
-        return 'bg-amber-500/15 text-amber-800 dark:text-amber-300';
+        return 'bg-[#fff4dc] text-[#8a5a00] dark:bg-amber-500/15 dark:text-amber-300';
     }
 
-    return 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300';
+    return 'bg-[#e9f8ee] text-[#1d7a3a] dark:bg-emerald-500/12 dark:text-emerald-300';
 }
 function daysTone(days: number | null): string {
     if (days === null) {
@@ -132,12 +134,12 @@ function daysTone(days: number | null): string {
     }
 
     if (days < 14) {
-        return 'text-red-700 dark:text-red-400';
+        return 'text-[#c7141f] dark:text-red-400';
     }
 
     return days < 30
-        ? 'text-amber-800 dark:text-amber-300'
-        : 'text-emerald-700 dark:text-emerald-400';
+        ? 'text-[#8a5a00] dark:text-amber-300'
+        : 'text-[#1d7a3a] dark:text-emerald-400';
 }
 function daysBar(days: number | null): string {
     if (days === null) {
@@ -145,10 +147,10 @@ function daysBar(days: number | null): string {
     }
 
     if (days < 14) {
-        return 'bg-red-600';
+        return 'bg-[#c7141f]';
     }
 
-    return days < 30 ? 'bg-amber-700' : 'bg-emerald-600';
+    return days < 30 ? 'bg-[#8a5a00]' : 'bg-[#1d7a3a]';
 }
 const num = (value: number): string =>
     value.toLocaleString('en-MY', { maximumFractionDigits: 3 });
@@ -236,19 +238,19 @@ function unitLabel(product: StockListProduct): string {
             class="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3"
             data-testid="stock-tiles"
         >
-            <div class="rounded-2xl bg-card px-4 py-3.5 shadow-card">
+            <div class="rounded-[18px] bg-card px-4 py-3.5 shadow-card">
                 <p class="text-2xl font-bold tabular-nums">
                     {{ list.tiles.products }}
                 </p>
                 <p class="text-xs text-muted-foreground">Products</p>
             </div>
-            <div class="rounded-2xl bg-card px-4 py-3.5 shadow-card">
+            <div class="rounded-[18px] bg-card px-4 py-3.5 shadow-card">
                 <p
                     class="text-2xl font-bold tabular-nums"
                     :class="
                         list.tiles.under14
-                            ? 'text-red-700 dark:text-red-400'
-                            : 'text-emerald-700 dark:text-emerald-400'
+                            ? 'text-[#c7141f] dark:text-red-400'
+                            : 'text-[#1d7a3a] dark:text-emerald-400'
                     "
                 >
                     {{ list.tiles.under14 }}
@@ -257,13 +259,13 @@ function unitLabel(product: StockListProduct): string {
                     Under 14 days left, {{ scopeName }}
                 </p>
             </div>
-            <div class="rounded-2xl bg-card px-4 py-3.5 shadow-card">
+            <div class="rounded-[18px] bg-card px-4 py-3.5 shadow-card">
                 <p
                     class="text-2xl font-bold tabular-nums"
                     :class="
                         list.tiles.expiringBatches
-                            ? 'text-amber-800 dark:text-amber-300'
-                            : 'text-emerald-700 dark:text-emerald-400'
+                            ? 'text-[#8a5a00] dark:text-amber-300'
+                            : 'text-[#1d7a3a] dark:text-emerald-400'
                     "
                 >
                     {{ list.tiles.expiringBatches }}
@@ -274,7 +276,7 @@ function unitLabel(product: StockListProduct): string {
             </div>
             <div
                 v-if="list.canCost"
-                class="rounded-2xl bg-card px-4 py-3.5 shadow-card"
+                class="rounded-[18px] bg-card px-4 py-3.5 shadow-card"
             >
                 <p class="text-2xl font-bold tabular-nums">
                     {{ rm(list.tiles.valueSen) }}
@@ -284,7 +286,7 @@ function unitLabel(product: StockListProduct): string {
         </div>
 
         <section
-            class="rounded-2xl bg-card px-1.5 pt-1.5 pb-2.5 shadow-card dark:ring-1 dark:ring-white/5"
+            class="rounded-[18px] bg-card px-1.5 pt-1.5 pb-2.5 shadow-card dark:ring-1 dark:ring-white/5"
             aria-label="Stock list"
         >
             <p
@@ -415,7 +417,7 @@ function unitLabel(product: StockListProduct): string {
                                 </td>
                                 <td class="px-2 py-2.5">
                                     <span
-                                        class="rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap"
+                                        class="rounded-full px-[9px] py-0.5 text-xs font-semibold whitespace-nowrap"
                                         :class="expiryTone(product.firstExpiry)"
                                         >{{
                                             monthLabel(product.firstExpiry)
@@ -431,7 +433,7 @@ function unitLabel(product: StockListProduct): string {
                                 <td class="py-2.5 pr-3 pl-2 text-right">
                                     <button
                                         type="button"
-                                        class="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-primary/35 bg-card px-3 text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                        class="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-primary/35 bg-card px-3 py-[5px] text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-0"
                                         :data-testid="`stock-movement-${product.code}`"
                                         @click.stop="
                                             movement = { code: product.code }
@@ -460,12 +462,13 @@ function unitLabel(product: StockListProduct): string {
                                     >
                                         <span
                                             class="min-w-0 flex-[1_1_170px] font-semibold"
+                                            :title="`Batch ${batch.batch}`"
                                             >{{ product.code }}-{{
                                                 batch.expiry.slice(2, 4)
                                             }}{{ batch.expiry.slice(5, 7) }}
                                             <span
                                                 v-if="batch.held"
-                                                class="ml-1.5 rounded-full bg-red-700 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-white"
+                                                class="ml-1.5 rounded-full bg-[#c7141f] px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-white"
                                                 >On hold, do not dispense</span
                                             ><span
                                                 v-else-if="batch.dispenseFirst"
@@ -475,10 +478,10 @@ function unitLabel(product: StockListProduct): string {
                                         >
                                         <span
                                             class="flex-[0_1_120px] text-foreground/80"
-                                            >Batch {{ batch.batch }}</span
+                                            >{{ batch.supplier ?? '—' }}</span
                                         >
                                         <span
-                                            class="rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                                            class="rounded-full px-[9px] py-0.5 text-xs font-semibold"
                                             :class="expiryTone(batch.expiry)"
                                             >{{
                                                 monthLabel(batch.expiry)
@@ -501,7 +504,7 @@ function unitLabel(product: StockListProduct): string {
                                         >
                                         <button
                                             type="button"
-                                            class="inline-flex min-h-8 items-center rounded-full border border-primary/35 bg-card px-2.5 text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                            class="inline-flex min-h-8 items-center rounded-full border border-primary/35 bg-card px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-0"
                                             @click="
                                                 movement = {
                                                     code: product.code,

@@ -9,7 +9,6 @@ import { Search } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
-import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -18,7 +17,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
 import { formatRinggit, ringgitToSen } from '@/lib/supplier-terms';
@@ -44,6 +42,7 @@ const props = defineProps<{
         expectedBranchId: number;
         canSeeMoney: boolean;
         canEditLimit: boolean;
+        canEditTerms?: boolean;
         month: string;
         filters: { q: string; show: 'active' | 'all' };
         rows: Row[];
@@ -121,6 +120,66 @@ const saveLimit = () => {
         },
     );
 };
+// Page 14 (24 Dec 2026): the prototype's small Edit terms pop-up, payment terms in days; price list and lead times stay on
+// Pack sizes, linked from the pop-up.
+const terms = ref<Row | null>(null);
+const termsText2 = ref('');
+const termsForm = useForm({
+    expected_branch_id: props.suppliers.expectedBranchId,
+    idempotency_key: crypto.randomUUID(),
+    lock_version: 0,
+    from: 'purchasing',
+    fields: { payment_terms_days: null as number | null },
+});
+const openTerms = (row: Row) => {
+    terms.value = row;
+    termsText2.value =
+        row.paymentTermsDays === null ? '' : String(row.paymentTermsDays);
+    termsForm.clearErrors();
+    termsForm.idempotency_key = crypto.randomUUID();
+    termsForm.lock_version = row.lockVersion;
+};
+const saveTerms = () => {
+    const text = termsText2.value.trim();
+    termsForm.fields.payment_terms_days =
+        text === '' ? null : Number.isInteger(Number(text)) ? Number(text) : -1;
+    termsForm.patch(
+        `/inventory-services-settings/suppliers/${encodeURIComponent(terms.value?.publicId ?? '')}`,
+        { preserveScroll: true, onSuccess: () => (terms.value = null) },
+    );
+};
+
+// Page 14: "+ Add new seller" as a small pop-up (company name and one contact); the full supplier settings page stays.
+const adding = ref(false);
+const addForm = useForm({
+    expected_branch_id: props.suppliers.expectedBranchId,
+    idempotency_key: crypto.randomUUID(),
+    from: 'purchasing',
+    name: '',
+    contacts: [{ name: '', phone: '', country: 'MY' }],
+});
+const openAdd = () => {
+    addForm.reset();
+    addForm.clearErrors();
+    addForm.idempotency_key = crypto.randomUUID();
+    adding.value = true;
+};
+const saveAdd = () =>
+    addForm.post('/inventory-services-settings/suppliers', {
+        preserveScroll: true,
+        onSuccess: () => (adding.value = false),
+    });
+
+const th =
+    'px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground';
+const tr =
+    '[&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10';
+const pill =
+    'inline-flex min-h-11 items-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold whitespace-nowrap text-[#006ae0] hover:bg-primary/10 lg:min-h-0';
+const boxBase =
+    'h-11 rounded-[10px] !border-[1px] border-0 border-[#8a8a93] bg-card px-2.5 text-[13px] lg:h-[34px] dark:border-white/25';
+const box = `${boxBase} w-full`;
+
 // Owner, 19 Dec 2026 (card, recommended): Supplier settings left the Setup pills; it opens from here.
 const canManageSupplierSettings = computed(() =>
     (
@@ -136,10 +195,10 @@ const canManageSupplierSettings = computed(() =>
         <PageHeader title="Inventory" hide-branch />
         <InventoryHubTabs hub="purchasing" current="suppliers" />
 
-        <!-- UI parity (owner, 20 Dec 2026): the prototype's "Suppliers" card (terms and lead time, Edit terms) and
-             "Supplier settings" card (code, credit limit, + Add new seller). Spend and owed sit beside the credit limit. -->
+        <!-- Page 14 (24 Dec 2026): the prototype's "Suppliers" card (terms, lead time, Edit terms pop-up) and
+             "Supplier settings" card (code, credit limit, + Add new seller pop-up). Spend and owed sit beside the limit. -->
         <section
-            class="flex min-w-0 flex-col gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+            class="flex min-w-0 flex-col gap-2 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
             aria-label="Suppliers"
             data-testid="suppliers-hero"
         >
@@ -147,13 +206,12 @@ const canManageSupplierSettings = computed(() =>
                 <div class="min-w-0 flex-1">
                     <h2 class="text-base font-bold">Suppliers</h2>
                     <p
-                        class="text-xs text-muted-foreground"
+                        class="text-xs text-[#6e6e73] dark:text-muted-foreground"
                         data-testid="suppliers-note"
                     >
                         Payment terms set the due date on each bill. Lead time
-                        feeds the suggested order. Edit terms opens the
-                        supplier's price list, lead times and the names on their
-                        invoices.
+                        feeds the suggested order. The price list holds how the
+                        supplier prints our items, so bills match.
                     </p>
                 </div>
                 <form
@@ -165,7 +223,7 @@ const canManageSupplierSettings = computed(() =>
                     <select
                         id="suppliers-show"
                         v-model="show"
-                        class="h-9 rounded-full border bg-card px-3 text-[13px]"
+                        :class="[boxBase, 'pr-7']"
                         @change="pickShow(show)"
                     >
                         <option
@@ -181,16 +239,16 @@ const canManageSupplierSettings = computed(() =>
                             >Search supplier</label
                         >
                         <Search
-                            class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                            class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
                             aria-hidden="true"
                         />
-                        <Input
+                        <input
                             id="suppliers-search"
                             v-model="q"
                             type="search"
                             maxlength="100"
                             placeholder="Search supplier"
-                            class="h-9 w-56 rounded-full bg-card pl-9"
+                            :class="[boxBase, 'w-52 pl-8']"
                         />
                     </div>
                     <Button type="submit" class="sr-only">Search</Button>
@@ -203,58 +261,63 @@ const canManageSupplierSettings = computed(() =>
             >
                 No suppliers match.
             </p>
-            <div v-else class="overflow-x-auto">
-                <table class="w-full text-left text-[13px]">
-                    <thead class="text-xs text-muted-foreground">
-                        <tr class="border-b">
-                            <th class="px-2 py-2 font-medium">Supplier</th>
-                            <th class="px-2 py-2 font-medium">Payment terms</th>
-                            <th class="px-2 py-2 font-medium">Lead time</th>
-                            <th class="px-2 py-2 font-medium">Price list</th>
-                            <th class="px-2 py-2 font-medium">Status</th>
-                            <th class="px-2 py-2">
-                                <span class="sr-only">Actions</span>
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="row in suppliers.rows"
-                            :key="row.publicId"
-                            class="border-b last:border-b-0"
-                            data-testid="supplier-row"
+            <table v-else class="w-full border-collapse text-[13px]">
+                <thead>
+                    <tr>
+                        <th :class="th">Supplier</th>
+                        <th :class="th">Payment terms</th>
+                        <th :class="th">Lead time</th>
+                        <th :class="[th, 'hidden sm:table-cell']">
+                            Price list
+                        </th>
+                        <th :class="th">Status</th>
+                        <th :class="th">
+                            <span class="sr-only">Actions</span>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr
+                        v-for="row in suppliers.rows"
+                        :key="row.publicId"
+                        :class="tr"
+                        data-testid="supplier-row"
+                    >
+                        <td class="px-1.5 py-2.5 align-middle font-semibold">
+                            {{ row.name }}
+                        </td>
+                        <td class="px-1.5 py-2.5 align-middle">
+                            {{ termsText(row.paymentTermsDays) }}
+                        </td>
+                        <td class="px-1.5 py-2.5 align-middle">
+                            {{ row.leadTime ?? '—' }}
+                        </td>
+                        <td
+                            class="hidden px-1.5 py-2.5 align-middle tabular-nums sm:table-cell"
                         >
-                            <td class="px-2 py-2.5 font-semibold">
-                                {{ row.name }}
-                            </td>
-                            <td class="px-2 py-2.5">
-                                {{ termsText(row.paymentTermsDays) }}
-                            </td>
-                            <td class="px-2 py-2.5">
-                                {{ row.leadTime ?? '—' }}
-                            </td>
-                            <td class="px-2 py-2.5 tabular-nums">
-                                {{ row.priceListItems }}
-                                {{
-                                    row.priceListItems === 1 ? 'item' : 'items'
-                                }}
-                            </td>
-                            <td class="px-2 py-2.5">
-                                {{ row.active ? '' : 'Inactive' }}
-                            </td>
-                            <td class="px-2 py-2.5 text-right">
-                                <ActionLink
-                                    :href="`/inventory/supplier-terms?q=${encodeURIComponent(row.name)}`"
-                                    variant="outline"
-                                    size="sm"
-                                    class="rounded-full border-primary/40 text-primary"
-                                    >Edit terms</ActionLink
-                                >
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+                            {{ row.priceListItems }}
+                            {{ row.priceListItems === 1 ? 'item' : 'items' }}
+                        </td>
+                        <td class="px-1.5 py-2.5 align-middle">
+                            <span
+                                v-if="!row.active"
+                                class="rounded-full bg-black/5 px-[9px] py-0.5 text-xs font-semibold text-[#6e6e73] dark:bg-white/10 dark:text-muted-foreground"
+                                >Inactive</span
+                            >
+                        </td>
+                        <td class="px-1.5 py-2.5 text-right align-middle">
+                            <button
+                                type="button"
+                                :class="pill"
+                                :aria-label="`Edit terms for ${row.name}`"
+                                @click="openTerms(row)"
+                            >
+                                Edit terms
+                            </button>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
             <CompactPagination
                 v-if="suppliers.lastPage > 1"
                 :current-page="suppliers.page"
@@ -264,14 +327,16 @@ const canManageSupplierSettings = computed(() =>
         </section>
 
         <section
-            class="flex min-w-0 flex-col gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+            class="flex min-w-0 flex-col gap-2 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
             aria-label="Supplier settings"
             data-testid="supplier-settings-card"
         >
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div class="min-w-0 flex-1">
                     <h2 class="text-base font-bold">Supplier settings</h2>
-                    <p class="text-xs text-muted-foreground">
+                    <p
+                        class="text-xs text-[#6e6e73] dark:text-muted-foreground"
+                    >
                         Add a new seller, and set each supplier's credit limit
                         and contact. Names and codes are used on POs and bills.
                         <template v-if="suppliers.canSeeMoney"
@@ -286,123 +351,323 @@ const canManageSupplierSettings = computed(() =>
                         >
                     </p>
                 </div>
-                <ActionLink
+                <div
                     v-if="canManageSupplierSettings"
-                    href="/inventory-services-settings/suppliers"
-                    variant="default"
-                    class="rounded-full"
-                    data-testid="suppliers-settings-link"
-                    >+ Add new seller</ActionLink
+                    class="flex items-center gap-2"
                 >
+                    <a
+                        href="/inventory-services-settings/suppliers"
+                        :class="pill"
+                        data-testid="suppliers-settings-link"
+                        >Contacts</a
+                    >
+                    <button
+                        type="button"
+                        class="inline-flex min-h-11 items-center rounded-full bg-[#006ae0] px-3 py-[5px] text-xs font-semibold whitespace-nowrap text-white hover:bg-[#006ae0]/90 lg:min-h-0"
+                        data-testid="suppliers-add"
+                        @click="openAdd"
+                    >
+                        + Add new seller
+                    </button>
+                </div>
             </div>
-            <div v-if="suppliers.rows.length" class="overflow-x-auto">
-                <table class="w-full text-left text-[13px]">
-                    <thead class="text-xs text-muted-foreground">
-                        <tr class="border-b">
-                            <th class="px-2 py-2 font-medium">Code</th>
-                            <th class="px-2 py-2 font-medium">Supplier</th>
-                            <template v-if="suppliers.canSeeMoney">
-                                <th class="px-2 py-2 font-medium">
-                                    Credit limit
-                                </th>
-                                <th class="px-2 py-2 font-medium">
-                                    Spend this month
-                                </th>
-                                <th class="px-2 py-2 font-medium">Owed</th>
-                            </template>
-                            <th class="px-2 py-2">
-                                <span class="sr-only">Actions</span>
+            <table
+                v-if="suppliers.rows.length"
+                class="w-full border-collapse text-[13px]"
+            >
+                <thead>
+                    <tr>
+                        <th :class="th">Code</th>
+                        <th :class="th">Supplier</th>
+                        <template v-if="suppliers.canSeeMoney">
+                            <th :class="th">Credit limit</th>
+                            <th :class="[th, 'hidden md:table-cell']">
+                                Spend this month
                             </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="row in suppliers.rows"
-                            :key="row.publicId"
-                            class="border-b align-top last:border-b-0"
+                            <th :class="th">Owed</th>
+                        </template>
+                        <th :class="th">
+                            <span class="sr-only">Actions</span>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr
+                        v-for="row in suppliers.rows"
+                        :key="row.publicId"
+                        :class="tr"
+                    >
+                        <td
+                            class="max-w-[140px] truncate px-1.5 py-2.5 align-middle font-semibold"
+                            :title="row.code"
                         >
-                            <td class="px-2 py-2.5 font-semibold">
-                                {{ row.code }}
+                            {{ row.code }}
+                        </td>
+                        <td class="px-1.5 py-2.5 align-middle">
+                            {{ row.name }}
+                        </td>
+                        <template v-if="suppliers.canSeeMoney">
+                            <td class="px-1.5 py-2.5 align-middle tabular-nums">
+                                {{
+                                    row.creditLimitSen === null
+                                        ? 'No limit set'
+                                        : rm(row.creditLimitSen)
+                                }}
                             </td>
-                            <td class="px-2 py-2.5">{{ row.name }}</td>
-                            <template v-if="suppliers.canSeeMoney">
-                                <td class="px-2 py-2.5 tabular-nums">
-                                    {{
-                                        row.creditLimitSen === null
-                                            ? 'No limit set'
-                                            : rm(row.creditLimitSen)
-                                    }}
-                                </td>
-                                <td class="px-2 py-2.5 tabular-nums">
-                                    {{ rm(row.spendThisMonthSen) }}
-                                </td>
-                                <td
-                                    class="px-2 py-2.5 tabular-nums"
-                                    data-testid="supplier-owed"
-                                >
-                                    <span
-                                        :class="
-                                            row.overLimit
-                                                ? 'font-semibold text-destructive'
-                                                : ''
-                                        "
-                                        >{{ rm(row.owedSen) }}</span
-                                    >
-                                    <p
-                                        v-if="row.overLimit"
-                                        class="text-[12px] text-destructive"
-                                    >
-                                        Over the credit limit
-                                    </p>
-                                    <p
-                                        v-if="row.overdueSen"
-                                        class="text-[12px] text-destructive"
-                                    >
-                                        {{ rm(row.overdueSen) }} overdue
-                                    </p>
-                                </td>
-                            </template>
-                            <td class="px-2 py-2.5 text-right">
-                                <Button
-                                    v-if="suppliers.canEditLimit"
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    class="rounded-full"
-                                    :aria-label="`Set credit limit for ${row.name}`"
-                                    @click="openLimit(row)"
-                                    >Credit limit</Button
-                                >
+                            <td
+                                class="hidden px-1.5 py-2.5 align-middle tabular-nums md:table-cell"
+                            >
+                                {{ rm(row.spendThisMonthSen) }}
                             </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+                            <td
+                                class="px-1.5 py-2.5 align-middle tabular-nums"
+                                data-testid="supplier-owed"
+                            >
+                                <span
+                                    :class="
+                                        row.overLimit
+                                            ? 'font-semibold text-[#c7141f] dark:text-red-300'
+                                            : ''
+                                    "
+                                    >{{ rm(row.owedSen) }}</span
+                                >
+                                <p
+                                    v-if="row.overLimit"
+                                    class="text-[12px] text-[#c7141f] dark:text-red-300"
+                                >
+                                    Over the credit limit
+                                </p>
+                                <p
+                                    v-if="row.overdueSen"
+                                    class="text-[12px] text-[#c7141f] dark:text-red-300"
+                                >
+                                    {{ rm(row.overdueSen) }} overdue
+                                </p>
+                            </td>
+                        </template>
+                        <td class="px-1.5 py-2.5 text-right align-middle">
+                            <button
+                                v-if="suppliers.canEditLimit"
+                                type="button"
+                                :class="pill"
+                                :aria-label="`Set credit limit for ${row.name}`"
+                                @click="openLimit(row)"
+                            >
+                                Credit limit
+                            </button>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
         </section>
 
+        <Dialog
+            :open="terms !== null"
+            @update:open="(open: boolean) => !open && (terms = null)"
+        >
+            <DialogContent
+                :show-close-button="false"
+                class="gap-3 rounded-[22px] p-5 sm:max-w-[420px]"
+                data-testid="edit-terms-dialog"
+            >
+                <DialogHeader>
+                    <DialogTitle class="text-[19px] font-bold"
+                        >Edit terms</DialogTitle
+                    >
+                    <DialogDescription class="text-xs"
+                        >{{ terms?.name }}. Payment terms set the due date on
+                        each new bill. Bills already recorded keep their old
+                        terms.</DialogDescription
+                    >
+                </DialogHeader>
+                <form class="grid gap-3" @submit.prevent="saveTerms">
+                    <template v-if="suppliers.canEditTerms">
+                        <p
+                            id="terms-days-label"
+                            class="text-xs text-[#6e6e73] dark:text-muted-foreground"
+                        >
+                            Payment terms (days)
+                        </p>
+                        <input
+                            v-model="termsText2"
+                            aria-labelledby="terms-days-label"
+                            inputmode="numeric"
+                            maxlength="3"
+                            placeholder="e.g. 30"
+                            :class="box"
+                        />
+                        <p
+                            class="text-xs text-[#6e6e73] dark:text-muted-foreground"
+                        >
+                            0 means cash on delivery. Leave it blank if not set.
+                        </p>
+                        <InputError
+                            :message="
+                                termsForm.errors['fields.payment_terms_days'] ??
+                                termsForm.errors.fields ??
+                                (termsForm.errors as Record<string, string>)
+                                    .supplier
+                            "
+                        />
+                    </template>
+                    <p v-else class="text-sm text-muted-foreground">
+                        Payment terms:
+                        {{ termsText(terms?.paymentTermsDays ?? null) }}. Only
+                        the Director, Finance Officer or Administrator changes
+                        them.
+                    </p>
+                    <a
+                        :href="`/inventory/supplier-terms?q=${encodeURIComponent(terms?.name ?? '')}`"
+                        class="text-xs font-semibold text-[#006ae0] hover:underline"
+                        >Price list, lead times and invoice names ›</a
+                    >
+                    <div class="flex gap-2.5">
+                        <button
+                            type="button"
+                            class="min-h-11 flex-1 rounded-full bg-black/5 text-sm font-semibold hover:bg-black/10 lg:min-h-10 dark:bg-white/10"
+                            @click="terms = null"
+                        >
+                            Back
+                        </button>
+                        <button
+                            v-if="suppliers.canEditTerms"
+                            type="submit"
+                            class="min-h-11 flex-[2] rounded-full bg-[#006ae0] text-sm font-semibold text-white hover:bg-[#006ae0]/90 disabled:opacity-60 lg:min-h-10"
+                            :disabled="termsForm.processing"
+                        >
+                            Save
+                        </button>
+                    </div>
+                </form>
+            </DialogContent>
+        </Dialog>
+
+        <Dialog
+            :open="adding"
+            @update:open="(open: boolean) => !open && (adding = false)"
+        >
+            <DialogContent
+                :show-close-button="false"
+                class="gap-3 rounded-[22px] p-5 sm:max-w-[420px]"
+                data-testid="add-seller-dialog"
+            >
+                <DialogHeader>
+                    <DialogTitle class="text-[19px] font-bold"
+                        >Add new seller</DialogTitle
+                    >
+                    <DialogDescription class="text-xs"
+                        >KPJaya gives it the next code (SUP-001). Set payment
+                        terms and the price list after.</DialogDescription
+                    >
+                </DialogHeader>
+                <form class="grid gap-3" @submit.prevent="saveAdd">
+                    <div>
+                        <p
+                            id="seller-name-label"
+                            class="mb-1 text-xs text-[#6e6e73] dark:text-muted-foreground"
+                        >
+                            Company name
+                        </p>
+                        <input
+                            v-model="addForm.name"
+                            aria-labelledby="seller-name-label"
+                            maxlength="200"
+                            placeholder="e.g. Apex Pharmacy Sdn Bhd"
+                            :class="box"
+                        />
+                        <InputError :message="addForm.errors.name" />
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <p
+                                id="seller-pic-label"
+                                class="mb-1 text-xs text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                Contact person
+                            </p>
+                            <input
+                                v-model="addForm.contacts[0].name"
+                                aria-labelledby="seller-pic-label"
+                                maxlength="200"
+                                :class="box"
+                            />
+                        </div>
+                        <div>
+                            <p
+                                id="seller-phone-label"
+                                class="mb-1 text-xs text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                Phone
+                            </p>
+                            <input
+                                v-model="addForm.contacts[0].phone"
+                                aria-labelledby="seller-phone-label"
+                                inputmode="tel"
+                                maxlength="40"
+                                placeholder="03-2123 4567"
+                                :class="box"
+                            />
+                        </div>
+                    </div>
+                    <InputError
+                        :message="
+                            (addForm.errors as Record<string, string>)[
+                                'contacts.0.phone'
+                            ] ?? addForm.errors.contacts
+                        "
+                    />
+                    <div class="flex gap-2.5">
+                        <button
+                            type="button"
+                            class="min-h-11 flex-1 rounded-full bg-black/5 text-sm font-semibold hover:bg-black/10 lg:min-h-10 dark:bg-white/10"
+                            @click="adding = false"
+                        >
+                            Back
+                        </button>
+                        <button
+                            type="submit"
+                            class="min-h-11 flex-[2] rounded-full bg-[#006ae0] text-sm font-semibold text-white hover:bg-[#006ae0]/90 disabled:opacity-60 lg:min-h-10"
+                            :disabled="addForm.processing"
+                        >
+                            Add seller
+                        </button>
+                    </div>
+                </form>
+            </DialogContent>
+        </Dialog>
         <Dialog
             :open="editing !== null"
             @update:open="(open: boolean) => !open && (editing = null)"
         >
-            <DialogContent class="sm:max-w-md">
+            <DialogContent
+                :show-close-button="false"
+                class="gap-3 rounded-[22px] p-5 sm:max-w-[420px]"
+            >
                 <DialogHeader>
-                    <DialogTitle>Credit limit</DialogTitle>
-                    <DialogDescription
+                    <DialogTitle class="text-[19px] font-bold"
+                        >Credit limit</DialogTitle
+                    >
+                    <DialogDescription class="text-xs"
                         >{{ editing?.name }}. Leave it blank for no limit. A
                         supplier over its limit is marked here; nothing is
                         blocked.</DialogDescription
                     >
                 </DialogHeader>
                 <form class="flex flex-col gap-3" @submit.prevent="saveLimit">
-                    <label class="text-sm font-medium" for="credit-limit"
-                        >Limit in RM</label
+                    <p
+                        id="credit-limit-label"
+                        class="text-xs text-[#6e6e73] dark:text-muted-foreground"
                     >
-                    <Input
+                        Limit in RM
+                    </p>
+                    <input
                         id="credit-limit"
                         v-model="limitText"
+                        aria-labelledby="credit-limit-label"
                         inputmode="decimal"
                         maxlength="13"
                         placeholder="e.g. 5000"
+                        :class="box"
                     />
                     <InputError
                         :message="
@@ -413,20 +678,21 @@ const canManageSupplierSettings = computed(() =>
                                 .supplier
                         "
                     />
-                    <div class="flex justify-end gap-2">
-                        <Button
+                    <div class="flex gap-2.5">
+                        <button
                             type="button"
-                            variant="outline"
-                            class="rounded-full"
+                            class="min-h-11 flex-1 rounded-full bg-black/5 text-sm font-semibold hover:bg-black/10 lg:min-h-10 dark:bg-white/10"
                             @click="editing = null"
-                            >Cancel</Button
                         >
-                        <Button
+                            Back
+                        </button>
+                        <button
                             type="submit"
-                            class="rounded-full"
+                            class="min-h-11 flex-[2] rounded-full bg-[#006ae0] text-sm font-semibold text-white hover:bg-[#006ae0]/90 disabled:opacity-60 lg:min-h-10"
                             :disabled="limitForm.processing"
-                            >Save</Button
                         >
+                            Save
+                        </button>
                     </div>
                 </form>
             </DialogContent>

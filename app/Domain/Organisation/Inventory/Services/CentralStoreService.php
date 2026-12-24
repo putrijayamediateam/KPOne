@@ -88,10 +88,13 @@ final class CentralStoreService
         $stores = $this->storeLocations($organisationId);
 
         $storeRows = $this->storeStock($organisationId, $dateBranch, $stores);
+        $storeAll = array_values($storeRows);
         $targetDays = app(InventoryPlanningSettingsService::class)->current($organisationId)['branchTargetDays'];
         $branchRows = $this->branchStock($organisationId, $branchList, array_keys($storeRows), $targetDays, array_map(fn (array $row): string => (string) $row['usable'], $storeRows));
         $storeRows = $this->search(array_values($storeRows), $needle);
-        $open = $this->openRequests($organisationId, $branchList, $actor);
+        $canDispatch = $actor->can(StockRequestService::DISPATCH_PERMISSION) && $actor->can(StockRequestService::WAREHOUSE_PERMISSION);
+        $storeHas = array_column($storeAll, 'usable', 'skuPublicId');
+        $open = $this->openRequests($organisationId, $branchList, $actor, $storeHas, $canDispatch);
         $branchRows = $this->search($branchRows, $needle);
 
         return [
@@ -109,6 +112,12 @@ final class CentralStoreService
             'requests' => $open['groups'],
             // "and N more" when more than the 100 oldest open requests exist.
             'requestsMore' => $open['more'],
+            // Page 10 (owner, 23 Dec 2026): Create DO, New transfer DO and Buy for Central store.
+            'canDispatch' => $canDispatch,
+            'canBuy' => $actor->can('inventory.purchase_orders.create.organisation'),
+            'storeLocationPublicId' => $stores[0]->public_id ?? null,
+            'storeProducts' => $canDispatch ? array_values(array_map(fn (array $row): array => ['skuPublicId' => $row['skuPublicId'], 'name' => $row['itemName'], 'unit' => $row['stockUnit'], 'usable' => $row['usable']],
+                array_filter($storeAll, fn (array $row): bool => StockUnitQuantity::scaled($row['usable'], true) > 0))) : [],
         ];
     }
 
@@ -128,9 +137,9 @@ final class CentralStoreService
      * request day, and whether today is the request day in the active branch's own time zone. Null for someone who cannot
      * send a stock request to the store (see canSendToStore), or when the organisation has no store.
      *
-     * @return array{dayName: string, isRequestDay: bool, storeLocationPublicIds: list<string>, reminder: ?array{message: string, href: string}}|null
+     * @return array{dayName: string, isRequestDay: bool, storeLocationPublicIds: list<string>, reminder: ?array{message: string, href: string}, lowStock?: list<array{skuPublicId: string, locationPublicId: string, item: string, skuCode: string, stockUnit: string, onHand: string, reorderLevel: string, suggested: string}>}|null
      */
-    public function requestFormContext(User $actor, Branch $branch): ?array
+    public function requestFormContext(User $actor, Branch $branch, bool $withLowStock = false): ?array
     {
         if (! $this->canSendToStore($actor)) {
             return null;
@@ -141,12 +150,48 @@ final class CentralStoreService
         }
         $weekday = $this->requestWeekday((int) $actor->organisation_id);
 
-        return [
+        $context = [
             'dayName' => self::DAY_NAMES[$weekday],
             'isRequestDay' => $this->today($branch)->isoWeekday() === $weekday,
             'storeLocationPublicIds' => array_map(fn (\stdClass $store): string => (string) $store->public_id, $stores),
             'reminder' => $this->reminderFor($actor),
         ];
+        if ($withLowStock) {
+            $context['lowStock'] = $this->lowStockForRequest($actor, $branch);
+        }
+
+        return $context;
+    }
+
+    /**
+     * Owner pick C, 24 Dec 2026: the Request stock pop-up opens on what is running low at this branch (at or below its
+     * reorder level), each with a suggested quantity up to the maximum (or the reorder level), in whole stock units.
+     * Nothing is saved until the person sends; the server still checks every line.
+     *
+     * @return list<array{skuPublicId: string, locationPublicId: string, item: string, skuCode: string, stockUnit: string, onHand: string, reorderLevel: string, suggested: string}>
+     */
+    private function lowStockForRequest(User $actor, Branch $branch): array
+    {
+        if (! $actor->can('inventory.view.branch')) {
+            return [];
+        }
+
+        return array_values(app(InventoryStockReviewService::class)->lowStockQuery($actor, $branch)
+            ->addSelect(['s.public_id as sku_public_id', 'l.public_id as location_public_id', 'r.max_level'])
+            ->orderBy('i.generic_name')->orderBy('s.sku_code')->orderBy('l.id')->limit(100)->get()
+            ->map(function (\stdClass $row): array {
+                $onHand = StockUnitQuantity::scaled((string) $row->quantity, true);
+                $target = StockUnitQuantity::scaled((string) ($row->max_level ?? $row->reorder_level), true);
+                // At least one whole unit, rounded up to whole units.
+                $suggested = max(1000, intdiv(max(0, $target - $onHand) + 999, 1000) * 1000);
+
+                return [
+                    'skuPublicId' => (string) $row->sku_public_id, 'locationPublicId' => (string) $row->location_public_id,
+                    'item' => (string) $row->item, 'skuCode' => (string) $row->sku_code, 'stockUnit' => (string) $row->stock_unit,
+                    'onHand' => StockUnitQuantity::format($onHand), 'reorderLevel' => StockUnitQuantity::format(StockUnitQuantity::scaled((string) $row->reorder_level, true)),
+                    'suggested' => StockUnitQuantity::format($suggested),
+                ];
+            })->all());
     }
 
     /**
@@ -260,7 +305,8 @@ final class CentralStoreService
      */
     private function canSendToStore(User $actor): bool
     {
-        return $actor->can(StockRequestService::CREATE_PERMISSION) && $actor->can(StockRequestService::WAREHOUSE_PERMISSION);
+        // Owner, 24 Dec 2026: anyone who may request stock may ask the store (StockRequestService::create).
+        return $actor->can(StockRequestService::CREATE_PERMISSION);
     }
 
     /** @return list<\stdClass> active store locations (no branch), by name */
@@ -296,9 +342,9 @@ final class CentralStoreService
             ->join('inventory_locations as l', fn ($j) => $j->on('l.id', '=', 'balance.inventory_location_id')->on('l.organisation_id', '=', 'balance.organisation_id'))
             ->where('balance.organisation_id', $organisationId)->where('balance.quantity', '>', 0)
             ->whereIn('balance.inventory_location_id', array_map(fn (\stdClass $store): int => (int) $store->id, $stores))
-            ->groupBy('l.id', 'l.name', 's.id', 's.sku_code', 'i.generic_name', 's.stock_unit')
+            ->groupBy('l.id', 'l.name', 's.id', 's.public_id', 's.sku_code', 'i.generic_name', 's.stock_unit')
             ->orderBy('s.sku_code')->orderBy('l.name')
-            ->selectRaw("l.name as location, s.id as sku_id, s.sku_code, i.generic_name as item, s.stock_unit,
+            ->selectRaw("l.name as location, s.id as sku_id, s.public_id as sku_public_id, s.sku_code, i.generic_name as item, s.stock_unit,
                 COALESCE(SUM(balance.quantity) FILTER (WHERE {$usable}), 0)::text as usable,
                 COALESCE(SUM(balance.quantity) FILTER (WHERE NOT {$usable}), 0)::text as not_usable,
                 MIN(e.expiry_date) FILTER (WHERE {$usable}) as nearest_expiry")
@@ -306,7 +352,7 @@ final class CentralStoreService
         $skus = [];
         foreach ($rows as $row) {
             $id = (int) $row->sku_id;
-            $skus[$id] ??= ['skuId' => $id, 'skuCode' => (string) $row->sku_code, 'itemName' => (string) $row->item, 'stockUnit' => (string) $row->stock_unit,
+            $skus[$id] ??= ['skuId' => $id, 'skuPublicId' => (string) $row->sku_public_id, 'skuCode' => (string) $row->sku_code, 'itemName' => (string) $row->item, 'stockUnit' => (string) $row->stock_unit,
                 'usable' => 0, 'notUsable' => 0, 'nearestExpiry' => null, 'locations' => []];
             $usableMilli = StockUnitQuantity::scaled((string) $row->usable, true);
             $skus[$id]['usable'] += $usableMilli;
@@ -418,7 +464,7 @@ final class CentralStoreService
         $rows = [];
         foreach (DB::table('inventory_skus as s')->join('inventory_items as i', fn ($j) => $j->on('i.id', '=', 's.inventory_item_id')->on('i.organisation_id', '=', 's.organisation_id'))
             ->where('s.organisation_id', $organisationId)->whereIn('s.id', $skuIds)->orderBy('s.sku_code')
-            ->get(['s.id', 's.sku_code', 'i.generic_name', 's.stock_unit']) as $sku) {
+            ->get(['s.id', 's.public_id', 's.sku_code', 'i.generic_name', 's.stock_unit']) as $sku) {
             $cells = [];
             $short = false;
             foreach ($branches as $branch) {
@@ -434,7 +480,7 @@ final class CentralStoreService
                     // UI parity (prototype "has N days"): whole days of the branch's own use its usable stock covers.
                     'days' => ($useBy[(int) $sku->id][$branch->id] ?? 0) > 0 ? intdiv($usable * ReorderSuggestionService::LOOK_BACK_DAYS, $useBy[(int) $sku->id][$branch->id]) : null];
             }
-            $rows[] = ['skuCode' => (string) $sku->sku_code, 'itemName' => (string) $sku->generic_name, 'stockUnit' => (string) $sku->stock_unit, 'shortAnywhere' => $short,
+            $rows[] = ['skuPublicId' => (string) $sku->public_id, 'skuCode' => (string) $sku->sku_code, 'itemName' => (string) $sku->generic_name, 'stockUnit' => (string) $sku->stock_unit, 'shortAnywhere' => $short,
                 'storeUsable' => $storeUsable[(int) $sku->id] ?? '0.000', 'branches' => $cells];
         }
         // Short anywhere first, then by SKU code (already in SKU order; usort keeps it with the code tie-break).
@@ -449,9 +495,10 @@ final class CentralStoreService
      * inactive branch under "Other branches", so nothing is hidden). Links only.
      *
      * @param  list<Branch>  $branches  the active branches, by name
+     * @param  array<array-key, mixed>  $storeHas  usable Central store stock by SKU public id
      * @return array{groups: list<array{branch: string, rows: list<array<string, mixed>>}>, more: int}
      */
-    private function openRequests(int $organisationId, array $branches, ?User $viewer = null): array
+    private function openRequests(int $organisationId, array $branches, ?User $viewer = null, array $storeHas = [], bool $canDispatch = false): array
     {
         $unresolved = fn ($query) => $query->selectRaw('1')->from('inventory_transfer_differences as d')
             ->leftJoin('inventory_transfer_difference_resolutions as res', 'res.difference_id', '=', 'd.id')
@@ -465,7 +512,7 @@ final class CentralStoreService
         $rows = $open
             ->join('inventory_locations as destination', fn ($j) => $j->on('destination.id', '=', 'request.destination_location_id')->on('destination.organisation_id', '=', 'request.organisation_id'))
             ->orderBy('request.requested_at')->orderBy('request.id')->limit(self::REQUEST_CAP)
-            ->selectRaw('request.public_id, request.request_number, request.status, request.requested_at, request.requesting_branch_id, source.name as source_name, destination.name as destination_name,
+            ->selectRaw('request.public_id, request.request_number, request.status, request.requested_at, request.requesting_branch_id, request.lock_version, request.ai_proposal_id, source.name as source_name, destination.name as destination_name,
                 (SELECT COUNT(*) FROM inventory_stock_request_lines line WHERE line.stock_request_id = request.id) as line_count,
                 request.requested_by_user_id,
                 (SELECT string_agg(item.generic_name || \' × \' || trim_scale(line.requested_quantity::numeric)::text || \' \' || sku.stock_unit, \', \' ORDER BY line.id)
@@ -475,6 +522,19 @@ final class CentralStoreService
         // UI parity (prototype "Items" and "By" columns); names follow the existing staff visibility rule.
         $name = $viewer === null ? fn (): ?string => null : app(InventoryStaffNames::class)->resolver($viewer, $rows->pluck('requested_by_user_id'));
         $zones = Branch::query()->where('organisation_id', $organisationId)->get(['id', 'timezone'])->keyBy('id');
+        // Page 10 (owner, 22 Dec 2026): Approve and Reject on the row, offered only where StockRequestService::decision allows them:
+        // a waiting request of the viewer's active branch, approver permission; the service still checks everything again.
+        $decideBranchId = $viewer !== null && $viewer->can(StockRequestService::APPROVE_PERMISSION) && $viewer->can(StockRequestService::WAREHOUSE_PERMISSION)
+            ? $this->branches->activeBranch($viewer)?->id : null;
+        $linesBy = [];
+        foreach (DB::table('inventory_stock_request_lines as line')->join('inventory_skus as sku', 'sku.id', '=', 'line.inventory_sku_id')->join('inventory_items as item', 'item.id', '=', 'sku.inventory_item_id')
+            ->whereIn('line.stock_request_id', DB::table('inventory_stock_requests')->whereIn('public_id', $rows->pluck('public_id'))->select('id'))
+            ->join('inventory_stock_requests as r', 'r.id', '=', 'line.stock_request_id')->orderBy('line.id')
+            ->get(['r.public_id', 'sku.public_id as sku_public_id', 'item.generic_name', 'sku.stock_unit', 'line.requested_quantity']) as $line) {
+            $linesBy[(string) $line->public_id][] = ['skuPublicId' => (string) $line->sku_public_id, 'name' => (string) $line->generic_name, 'unit' => (string) $line->stock_unit,
+                'quantity' => StockUnitQuantity::format(StockUnitQuantity::scaled((string) $line->requested_quantity)), 'storeHas' => $storeHas[(string) $line->sku_public_id] ?? '0.000'];
+        }
+        $canApproveAll = $viewer !== null && $viewer->can(StockRequestService::APPROVE_PERMISSION);
         $active = [];
         foreach ($branches as $branch) {
             $active[$branch->id] = true;
@@ -491,6 +551,13 @@ final class CentralStoreService
                 'from' => (string) $row->source_name, 'to' => (string) $row->destination_name, 'lineCount' => (int) $row->line_count,
                 'items' => (string) ($row->items ?? ''), 'by' => $name($row->requested_by_user_id === null ? null : (int) $row->requested_by_user_id),
                 'href' => '/inventory/transfers#stock-request-'.$row->public_id,
+                'branchId' => $branchId, 'lockVersion' => (int) $row->lock_version,
+                'canDecide' => $decideBranchId === $branchId && (string) $row->status === StockRequest::STATUS_REQUESTED
+                    && ! ($row->ai_proposal_id !== null && (int) $row->requested_by_user_id === $viewer?->id),
+                'lines' => $linesBy[(string) $row->public_id] ?? [],
+                // Page 10: the Central store may approve and send a waiting request, or send an approved one, in one step.
+                'canDispatch' => $canDispatch && ((string) $row->status === StockRequest::STATUS_APPROVED
+                    || ((string) $row->status === StockRequest::STATUS_REQUESTED && $canApproveAll && ! ($row->ai_proposal_id !== null && (int) $row->requested_by_user_id === $viewer->id))),
             ];
             if (isset($active[$branchId])) {
                 $byBranch[$branchId][] = $item;

@@ -196,4 +196,15 @@ class SupplierSettingsTest extends VisitTestCase
         $this->selectBranch($this->actor('panel_officer', $other), $other);
         $this->get(route('supplier-settings.index'))->assertInertia(fn (Assert $p) => $p->has('suppliers', 1)->has('suppliers.0.contacts', 0));
     }
+
+    public function test_add_new_seller_from_the_inventory_suppliers_page_returns_there(): void
+    {
+        // Page 14 (24 Dec 2026): "+ Add new seller" is a pop-up on Inventory › Setup › Suppliers.
+        $actor = $this->actor('administrator');
+        $this->selectBranch($actor);
+        $this->post(route('supplier-settings.store'), array_replace($this->payload(), ['from' => 'purchasing']))->assertRedirect(route('inventory.suppliers'));
+        $this->assertDatabaseHas('inventory_suppliers', ['name' => 'Synthetic Supplier Company']);
+        $this->post(route('supplier-settings.store'), array_replace($this->payload(), ['from' => 'purchasing', 'name' => ' ']))
+            ->assertRedirect(route('inventory.suppliers'))->assertSessionHasErrors('name');
+    }
 }

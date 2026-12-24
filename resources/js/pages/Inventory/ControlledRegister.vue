@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
@@ -67,8 +67,8 @@ const statusLabel = (row: Row) =>
         : row.status === 'never'
           ? 'Never checked'
           : row.status === 'checked'
-            ? 'Checked'
-            : `Not checked since ${row.lastCheckedOn}`;
+            ? 'OK'
+            : 'Check due';
 const trim = (value: string | null) =>
     value === null ? '' : String(Number(value));
 const movesWords = (row: Row) =>
@@ -91,12 +91,15 @@ const lastCheckWords = (row: Row) =>
           ]
               .filter(Boolean)
               .join(' · ');
-const statusTone = (row: Row) =>
+// Page 12 (prototype chips): OK green, Check due red, Never checked amber.
+const statusChip = (row: Row) =>
     row.status === 'checked'
-        ? ('success' as const)
+        ? 'bg-[#e9f8ee] text-[#1d7a3a] dark:bg-green-500/20 dark:text-green-200'
         : row.status === 'no_longer_controlled'
-          ? ('neutral' as const)
-          : ('warning' as const);
+          ? 'bg-muted text-muted-foreground'
+          : row.status === 'never'
+            ? 'bg-[#fff4dc] text-[#8a5a00] dark:bg-amber-500/20 dark:text-amber-200'
+            : 'bg-[#fdecec] text-[#c7141f] dark:bg-red-500/20 dark:text-red-200';
 
 // Owner, 22 Dec 2026 ("fix bagi sama mcm prototype"): Check opens the prototype's pop-up on the list. The count is
 // blind (the balance is not shown); the server records it, matching or not, and a difference gets its reason on the
@@ -178,7 +181,7 @@ const checkError = computed(() => Object.values(checkErrors.value)[0] ?? '');
                     movements, balance and earlier checks.
                 </p>
                 <p
-                    class="mt-1 text-xs font-medium text-warning-strong"
+                    class="text-xs text-[#6e6e73] dark:text-muted-foreground"
                     data-testid="cd-draft-banner"
                 >
                     Draft register — pending pharmacist review. Not a statutory
@@ -186,19 +189,24 @@ const checkError = computed(() => Object.values(checkErrors.value)[0] ?? '');
                 </p>
             </div>
             <div v-if="selected" class="flex flex-wrap gap-2">
-                <ActionLink
+                <Link
                     :href="`/inventory/controlled-register/${selected.skuPublicId}`"
-                    variant="default"
-                    class="rounded-full"
+                    class="inline-flex h-auto min-h-11 items-center rounded-full bg-[#006ae0] px-3.5 py-[7px] text-[13px] font-semibold text-white hover:bg-[#006ae0]/90 lg:min-h-0"
                     :aria-label="`Open register for ${selected.medicine}`"
-                    >Open register</ActionLink
+                    >Open register</Link
                 >
-                <ActionLink
+                <!-- The print shows the balance, so it waits until this person has counted (blind count). -->
+                <Link
                     v-if="!selected.blind"
                     :href="`/inventory/controlled-register/${selected.skuPublicId}/print`"
-                    variant="outline"
-                    class="rounded-full border-primary/40 text-primary"
-                    >Print register</ActionLink
+                    class="inline-flex h-auto min-h-11 items-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3.5 py-[7px] text-[13px] font-semibold text-[#006ae0] hover:bg-primary/10 lg:min-h-0"
+                    >Print register</Link
+                >
+                <span
+                    v-else
+                    class="inline-flex h-auto min-h-11 cursor-not-allowed items-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3.5 py-[7px] text-[13px] font-semibold text-[#006ae0] opacity-50 hover:bg-primary/10 lg:min-h-0"
+                    title="The register prints after your own check, because it shows the balance."
+                    >Print register</span
                 >
             </div>
         </section>
@@ -288,34 +296,52 @@ const checkError = computed(() => Object.values(checkErrors.value)[0] ?? '');
                 No medicine needs a reason for a difference.
             </p>
             <div v-else class="overflow-x-auto">
-                <table class="w-full text-left text-[13px]">
+                <table class="w-full border-collapse text-left text-[13px]">
                     <caption class="sr-only">
                         Controlled medicines
                     </caption>
-                    <thead class="text-xs text-muted-foreground">
-                        <tr class="border-b">
-                            <th scope="col" class="px-2 py-2 font-medium">
+                    <thead>
+                        <tr>
+                            <th
+                                scope="col"
+                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            >
                                 SKU
                             </th>
-                            <th scope="col" class="px-2 py-2 font-medium">
+                            <th
+                                scope="col"
+                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            >
                                 Branch
                             </th>
                             <th
                                 scope="col"
-                                class="px-2 py-2 text-right font-medium"
+                                class="px-1.5 py-[9px] !text-right text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
                             >
                                 On hand
                             </th>
-                            <th scope="col" class="px-2 py-2 font-medium">
+                            <th
+                                scope="col"
+                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            >
                                 Movements since last check
                             </th>
-                            <th scope="col" class="px-2 py-2 font-medium">
+                            <th
+                                scope="col"
+                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            >
                                 Last check
                             </th>
-                            <th scope="col" class="px-2 py-2 font-medium">
+                            <th
+                                scope="col"
+                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            >
                                 Status
                             </th>
-                            <th scope="col" class="px-2 py-2">
+                            <th
+                                scope="col"
+                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            >
                                 <span class="sr-only">Actions</span>
                             </th>
                         </tr>
@@ -324,18 +350,19 @@ const checkError = computed(() => Object.values(checkErrors.value)[0] ?? '');
                         <tr
                             v-for="row in shown"
                             :key="row.skuPublicId"
-                            class="cursor-pointer border-b align-top last:border-b-0 hover:bg-muted/40"
+                            class="cursor-pointer align-middle hover:bg-muted/40 [&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10"
                             :class="
-                                selected?.skuPublicId === row.skuPublicId
-                                    ? 'row-chosen'
+                                selected?.skuPublicId === row.skuPublicId &&
+                                shown.length > 1
+                                    ? 'bg-[#e8f0fe]/60 dark:bg-blue-500/10'
                                     : ''
                             "
                             @click="selectedSku = row.skuPublicId"
                         >
-                            <td class="px-2 py-2.5">
+                            <td class="px-1.5 py-2.5">
                                 <button
                                     type="button"
-                                    class="text-left font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                    class="text-left text-[13px] font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                     :aria-pressed="
                                         selected?.skuPublicId ===
                                         row.skuPublicId
@@ -345,17 +372,18 @@ const checkError = computed(() => Object.values(checkErrors.value)[0] ?? '');
                                     {{ row.skuCode }}
                                 </button>
                                 <span
-                                    class="block text-xs text-muted-foreground"
+                                    class="block text-xs text-[#6e6e73] dark:text-muted-foreground"
                                     >{{ row.medicine }}</span
                                 >
-                                <span
-                                    class="block text-xs font-medium text-info"
-                                    >Ubat Terkawal/Controlled Medicine</span
-                                >
                             </td>
-                            <td class="px-2 py-2.5">{{ row.branch }}</td>
+                            <td class="px-1.5 py-2.5">{{ row.branch }}</td>
                             <td
-                                class="px-2 py-2.5 text-right font-semibold whitespace-nowrap tabular-nums"
+                                class="px-1.5 py-2.5 text-right whitespace-nowrap tabular-nums"
+                                :class="
+                                    row.blind
+                                        ? 'text-xs text-[#6e6e73] dark:text-muted-foreground'
+                                        : 'font-semibold'
+                                "
                             >
                                 {{
                                     row.blind
@@ -363,19 +391,19 @@ const checkError = computed(() => Object.values(checkErrors.value)[0] ?? '');
                                         : `${row.balance} ${row.stockUnit}`
                                 }}
                             </td>
-                            <td class="px-2 py-2.5 tabular-nums">
+                            <td class="px-1.5 py-2.5 text-xs tabular-nums">
                                 {{ movesWords(row) }}
                             </td>
-                            <td class="px-2 py-2.5">
+                            <td class="px-1.5 py-2.5 text-xs">
                                 {{ lastCheckWords(row) }}
                             </td>
-                            <td class="px-2 py-2.5">
+                            <td class="px-1.5 py-2.5">
                                 <div class="flex flex-wrap gap-1">
-                                    <StatusBadge
-                                        :status="row.status"
-                                        :label="statusLabel(row)"
-                                        :tone="statusTone(row)"
-                                    />
+                                    <span
+                                        class="rounded-full px-[9px] py-0.5 text-xs font-semibold whitespace-nowrap"
+                                        :class="statusChip(row)"
+                                        >{{ statusLabel(row) }}</span
+                                    >
                                     <StatusBadge
                                         v-if="row.reasonNeeded"
                                         status="reason-needed"
@@ -386,18 +414,17 @@ const checkError = computed(() => Object.values(checkErrors.value)[0] ?? '');
                                 </div>
                             </td>
                             <td
-                                class="px-2 py-2.5 text-right whitespace-nowrap"
+                                class="px-1.5 py-2.5 text-right whitespace-nowrap"
                             >
-                                <Button
+                                <button
                                     type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    class="rounded-full border-primary/40 text-primary"
+                                    class="inline-flex h-auto min-h-11 items-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold text-[#006ae0] hover:bg-primary/10 lg:min-h-0"
                                     :aria-label="`Check ${row.medicine}`"
                                     data-testid="cd-row-check"
                                     @click.stop="openCheck(row)"
-                                    >Check</Button
                                 >
+                                    Check
+                                </button>
                             </td>
                         </tr>
                     </tbody>
@@ -410,6 +437,7 @@ const checkError = computed(() => Object.values(checkErrors.value)[0] ?? '');
             @update:open="(open) => !open && (checking = null)"
         >
             <DialogContent
+                :show-close-button="false"
                 class="gap-3 rounded-[22px] p-5 sm:max-w-[420px]"
                 data-testid="cd-check-dialog"
             >
@@ -446,18 +474,21 @@ const checkError = computed(() => Object.values(checkErrors.value)[0] ?? '');
                     <div
                         class="grid gap-2 rounded-[18px] bg-muted/60 px-3.5 py-3"
                     >
-                        <label
-                            for="cd-count"
+                        <p
+                            id="cd-count-label"
                             class="text-[13px] text-muted-foreground"
-                            >Count the shelf, then type how many
-                            {{ checking.stockUnit }}s you see</label
                         >
+                            Count the shelf, then type how many
+                            {{ checking.stockUnit }}s you see
+                        </p>
                         <Input
                             id="cd-count"
+                            aria-labelledby="cd-count-label"
                             v-model="counted"
                             inputmode="decimal"
                             maxlength="20"
                             placeholder="0"
+                            class="!border-[1px] border-0 border-[#8a8a93] dark:border-white/25"
                         />
                         <InputError :message="checkError" />
                     </div>
@@ -469,7 +500,7 @@ const checkError = computed(() => Object.values(checkErrors.value)[0] ?? '');
                         <Button
                             type="button"
                             variant="secondary"
-                            class="min-h-11 flex-1 rounded-full font-semibold lg:min-h-10"
+                            class="min-h-11 flex-1 rounded-full border-0 bg-black/5 font-semibold hover:bg-black/10 lg:min-h-10 dark:bg-white/10"
                             @click="checking = null"
                             >Close</Button
                         >

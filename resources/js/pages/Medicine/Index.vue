@@ -11,6 +11,8 @@ import LocationPicker from '@/components/catalogue/LocationPicker.vue';
 import PanelPricesReadOnly from '@/components/catalogue/PanelPricesReadOnly.vue';
 import type { PanelPriceLine } from '@/components/catalogue/PanelPricesReadOnly.vue';
 import PanelPriceValue from '@/components/catalogue/PanelPriceValue.vue';
+import PrescribingOptionsCard from '@/components/catalogue/PrescribingOptionsCard.vue';
+import type { PrescribingOptionList } from '@/components/catalogue/PrescribingOptionsCard.vue';
 import SupplierPicker from '@/components/catalogue/SupplierPicker.vue';
 import InputError from '@/components/InputError.vue';
 import BarcodeLabelDialog from '@/components/inventory/BarcodeLabelDialog.vue';
@@ -105,6 +107,7 @@ type SetupOptions = {
 };
 
 const props = defineProps<{
+    prescribingOptions?: PrescribingOptionList[] | null;
     counts: {
         all: number;
         active: number;
@@ -138,6 +141,22 @@ const activeBranch = computed(
         )?.active ?? null,
 );
 const movement = ref<MovementTarget | null>(null);
+// Prototype parity (24 Dec 2026): expiry as a month chip; red within 3 months, amber within 6, else green.
+const expiryMonth = (iso: string) =>
+    new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', {
+        month: 'short',
+        year: 'numeric',
+    });
+const expiryChip = (iso: string) => {
+    const days =
+        (new Date(`${iso}T00:00:00`).getTime() - Date.now()) / 86400000;
+
+    return days <= 90
+        ? 'bg-[#fdecec] text-[#c7141f] dark:bg-red-500/15 dark:text-red-300'
+        : days <= 180
+          ? 'bg-[#fff4dc] text-[#8a5a00] dark:bg-[#8a5a00]/30 dark:text-[#ffc46b]'
+          : 'bg-[#e9f8ee] text-[#1d7a3a] dark:bg-emerald-500/15 dark:text-emerald-300';
+};
 const labelFor = ref<{ skuCode: string; name: string } | null>(null);
 
 const search = ref(props.filters.search);
@@ -1220,24 +1239,34 @@ const toggleDescription = computed(() => {
                     </div>
                     <table class="w-full text-[13px]">
                         <thead>
-                            <tr
-                                class="border-b text-left text-xs text-muted-foreground"
-                            >
-                                <th class="py-2 font-medium">Batch</th>
-                                <th class="py-2 font-medium">Expiry</th>
-                                <th class="py-2 text-right font-medium">
+                            <tr>
+                                <th
+                                    class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                >
+                                    Batch
+                                </th>
+                                <th
+                                    class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                >
+                                    Expiry
+                                </th>
+                                <th
+                                    class="px-1.5 py-[9px] !text-right text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                >
                                     On hand
                                 </th>
-                                <th class="py-2"></th>
+                                <th
+                                    class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                ></th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr
                                 v-for="batch in selected.stock.batches"
                                 :key="batch.batch + batch.expiry"
-                                class="border-b last:border-0"
+                                class="[&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10"
                             >
-                                <td class="py-2 font-medium">
+                                <td class="px-1.5 py-2 font-medium">
                                     {{ batch.batch }}
                                     <span
                                         v-if="batch.held"
@@ -1245,14 +1274,18 @@ const toggleDescription = computed(() => {
                                         >On hold</span
                                     >
                                 </td>
-                                <td class="py-2 tabular-nums">
-                                    {{ batch.expiry }}
+                                <td class="px-1.5 py-2">
+                                    <span
+                                        class="rounded-full px-[9px] py-0.5 text-xs font-semibold whitespace-nowrap"
+                                        :class="expiryChip(batch.expiry)"
+                                        >{{ expiryMonth(batch.expiry) }}</span
+                                    >
                                 </td>
-                                <td class="py-2 text-right tabular-nums">
+                                <td class="px-1.5 py-2 text-right tabular-nums">
                                     {{ trimQty(batch.quantity) }}
                                     {{ selected.stock.unit }}
                                 </td>
-                                <td class="py-2 text-right">
+                                <td class="px-1.5 py-2 text-right">
                                     <button
                                         type="button"
                                         class="inline-flex min-h-8 items-center rounded-full border border-primary/35 bg-card px-3 text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
@@ -1389,6 +1422,10 @@ const toggleDescription = computed(() => {
                         </tbody>
                     </table>
                 </section>
+                <PrescribingOptionsCard
+                    v-if="prescribingOptions"
+                    :lists="prescribingOptions"
+                />
             </aside>
         </div>
 

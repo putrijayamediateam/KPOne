@@ -14,6 +14,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { PageHeader } from '@/components/ui/page-header';
+import { OperationalSelect } from '@/components/ui/select';
 import { formatDate, formatDateTime } from '@/lib/presentation';
 import {
     rmToSen,
@@ -33,6 +34,7 @@ type Lot = {
     returnable: string;
     outcome: string;
     sku_code: string;
+    item?: string | null;
     stock_unit: string;
     batch_number: string;
     expiry_date: string;
@@ -64,6 +66,7 @@ type ReturnRow = {
     state: string;
     lock_version: number;
     sku_code: string;
+    item?: string | null;
     batch_number: string;
     expiry_date: string;
     location: string;
@@ -84,6 +87,7 @@ type GroupLine = {
     base_unit: string;
     reason: string;
     sku_code: string;
+    item?: string | null;
     batch_number: string;
     expiry_date: string;
 };
@@ -120,6 +124,7 @@ type Delivery = {
 type DeliveryLot = {
     id: number;
     sku_code: string;
+    item?: string | null;
     stock_unit: string;
     batch_number: string;
     expiry_date: string;
@@ -155,19 +160,63 @@ const selectedReturnId = ref<number | null>(null);
 const multiOpen = ref(false);
 const scanOpen = ref(false);
 const lotsOpen = ref(false);
+// Page 7 (owner, 23 Dec 2026): pick the stock and fill the return in the same small pop-up.
+const picked = ref<Lot | null>(null);
+watch(lotsOpen, (isOpen) => {
+    if (!isOpen) {
+        picked.value = null;
+    }
+});
 // UI parity (owner, 18 Dec 2026): the prototype's Returns table; Open shows the chosen return in a centred pop-up.
 const returnOpen = ref(false);
 const openReturn = (id: number) => {
     selectedReturnId.value = id;
     returnOpen.value = true;
 };
+// Page 7 (owner, 23 Dec 2026): the prototype's "Name · 15 Dec" and its status chip colours.
+const shortDay = (local?: string) =>
+    local?.split(' ').slice(0, 2).join(' ') ?? '';
+const qty = (value: string) => String(Number(value));
+const returnChip = (state: string) =>
+    ({
+        awaiting_approval:
+            'bg-[#fff4dc] text-[#8a5a00] dark:bg-amber-500/15 dark:text-amber-300',
+        approved:
+            'bg-[#e8f0fe] text-[#1a4fa0] dark:bg-blue-500/15 dark:text-blue-300',
+        dispatched:
+            'bg-[#e8f0fe] text-[#1a4fa0] dark:bg-blue-500/15 dark:text-blue-300',
+        credited:
+            'bg-[#e9f8ee] text-[#1d7a3a] dark:bg-green-500/15 dark:text-green-300',
+        rejected:
+            'bg-[#fdecec] text-[#c7141f] dark:bg-red-500/15 dark:text-red-300',
+    })[state] ?? 'bg-muted text-muted-foreground';
+// One line per product: "Name × 10 capsule (batch)" or, for several lots of it, "Name: 3 lots (b1, b2, b3)".
+const groupItems = (lines: GroupLine[]) => {
+    const byItem = new Map<string, GroupLine[]>();
+    lines.forEach((line) => {
+        const key = line.item || line.sku_code;
+        byItem.set(key, [...(byItem.get(key) ?? []), line]);
+    });
+
+    return [...byItem.entries()].map(([name, list]) => ({
+        name,
+        text:
+            list.length === 1
+                ? `${name} × ${qty(list[0].quantity)} ${list[0].base_unit} (${list[0].batch_number})`
+                : `${name}: ${list.length} lots (${list.map((l) => l.batch_number).join(', ')})`,
+        detail: list
+            .map(
+                (l) =>
+                    `${l.sku_code} × ${qty(l.quantity)} ${l.base_unit} · batch ${l.batch_number} · expires ${formatDate(l.expiry_date)} · ${supplierReturnReasonLabels[l.reason] ?? l.reason}`,
+            )
+            .join('\n'),
+    }));
+};
 const returnBy = (row: ReturnRow) => {
     const first = row.history[0];
     const name = row.requestedByYou ? 'You' : (first?.actor_name ?? '');
 
-    return [name, first ? formatDate(first.created_at) : '']
-        .filter(Boolean)
-        .join(' · ');
+    return [name, shortDay(first?.at_local)].filter(Boolean).join(' · ');
 };
 const currentReturn = computed(
     () =>
@@ -438,10 +487,10 @@ function showRequest(lot: Lot) {
     form.receipt_lot_id = lot.id;
     form.unit = lot.stock_unit;
     form.quantity = lot.returnable;
-    label.value = `${lot.sku_code} · batch ${lot.batch_number} · ${lot.supplier} · delivery ${lot.delivery_reference} · up to ${lot.returnable} ${lot.stock_unit}`;
+    form.quantity = qty(lot.returnable);
     operation.value = 'request';
     endpoint.value = '/inventory/supplier-returns';
-    open.value = true;
+    picked.value = lot;
 }
 function showAction(row: ReturnRow, action: SupplierReturnAction) {
     form.reset();
@@ -497,6 +546,7 @@ function submit() {
         preserveScroll: true,
         onSuccess: () => {
             open.value = false;
+            lotsOpen.value = false;
         },
     });
 }
@@ -528,7 +578,7 @@ watch(
         <!-- Owner, 21 Dec 2026 (prototype): "Return several lots from one delivery" first, as a table; the form opens
              from its button. -->
         <section
-            class="flex flex-col gap-2.5 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+            class="flex flex-col gap-2.5 rounded-[18px] bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
             aria-labelledby="groups-heading"
             data-testid="return-groups-card"
         >
@@ -547,11 +597,11 @@ watch(
                 <button
                     v-if="returns.canRequest"
                     type="button"
-                    class="inline-flex min-h-11 items-center rounded-full border border-primary/35 bg-card px-4 text-sm font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                    class="inline-flex min-h-11 items-center rounded-full bg-[#006ae0] px-4 text-[13px] font-semibold text-white hover:bg-[#006ae0]/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
                     data-testid="group-new"
                     @click="multiOpen = true"
                 >
-                    + Return several lots
+                    Request return
                 </button>
             </div>
             <p
@@ -563,12 +613,16 @@ watch(
             <div v-else class="overflow-x-auto">
                 <table class="w-full min-w-[760px] border-collapse text-[13px]">
                     <thead>
-                        <tr class="text-left text-xs text-muted-foreground">
-                            <th class="px-2 py-2 font-medium">No.</th>
-                            <th class="px-2 py-2 font-medium">Supplier</th>
-                            <th class="px-2 py-2 font-medium">Lots</th>
-                            <th class="px-2 py-2 font-medium">Status</th>
-                            <th class="px-2 py-2 font-medium">
+                        <tr
+                            class="text-left text-[13px] text-[#6e6e73] dark:text-muted-foreground"
+                        >
+                            <th class="px-1.5 py-[9px] font-medium">No.</th>
+                            <th class="px-1.5 py-[9px] font-medium">
+                                Supplier
+                            </th>
+                            <th class="px-1.5 py-[9px] font-medium">Lots</th>
+                            <th class="px-1.5 py-[9px] font-medium">Status</th>
+                            <th class="px-1.5 py-[9px] font-medium">
                                 <span class="sr-only">Actions</span>
                             </th>
                         </tr>
@@ -579,84 +633,62 @@ watch(
                             :key="group.id"
                         >
                             <tr
-                                class="border-t border-border align-top"
+                                class="align-top [&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10"
                                 :data-testid="`return-group-${group.id}`"
                             >
-                                <td class="px-2 py-2.5 font-semibold">
+                                <td
+                                    class="px-1.5 py-[9px] font-semibold whitespace-nowrap"
+                                >
                                     {{ group.groupNumber }}
                                 </td>
-                                <td class="px-2 py-2.5">
+                                <td
+                                    class="px-1.5 py-[9px]"
+                                    :title="`Delivery ${group.deliveryReference} · ${group.lines.length} ${group.lines.length === 1 ? 'lot' : 'lots'}, moved together`"
+                                >
                                     {{ group.supplier }}
-                                    <span
-                                        class="block text-xs text-muted-foreground"
-                                        >Delivery
-                                        {{ group.deliveryReference }} ·
-                                        {{ group.lines.length }}
-                                        {{
-                                            group.lines.length === 1
-                                                ? 'lot'
-                                                : 'lots'
-                                        }}, moved together</span
-                                    >
                                 </td>
-                                <td class="px-2 py-2.5">
+                                <td class="px-1.5 py-[9px]">
                                     <ul
                                         class="space-y-0.5"
                                         :aria-label="`Lots in ${group.groupNumber}`"
                                     >
                                         <li
-                                            v-for="line in group.lines"
-                                            :key="line.id"
+                                            v-for="entry in groupItems(
+                                                group.lines,
+                                            )"
+                                            :key="entry.name"
+                                            :title="entry.detail"
                                         >
-                                            {{ line.sku_code }} ×
-                                            {{ line.quantity }}
-                                            {{ line.base_unit }} · batch
-                                            {{ unbroken(line.batch_number) }}
-                                            <span class="text-muted-foreground"
-                                                >(expires
-                                                {{
-                                                    formatDate(
-                                                        line.expiry_date,
-                                                    )
-                                                }}) ·
-                                                {{
-                                                    supplierReturnReasonLabels[
-                                                        line.reason
-                                                    ] ?? line.reason
-                                                }}</span
-                                            >
+                                            {{ entry.text }}
                                         </li>
                                     </ul>
                                 </td>
-                                <td class="px-2 py-2.5">
+                                <td class="px-1.5 py-[9px]">
                                     <span
-                                        class="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold whitespace-nowrap"
+                                        class="rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap"
+                                        :class="returnChip(group.state)"
+                                        :title="
+                                            group.state ===
+                                                'awaiting_approval' &&
+                                            group.requestedByYou
+                                                ? 'You requested this return, so a Finance Officer or Director must approve it.'
+                                                : undefined
+                                        "
                                         >{{
                                             supplierReturnStateLabels[
                                                 group.state
                                             ] ?? group.state
                                         }}</span
                                     >
-                                    <span
-                                        v-if="
-                                            group.state ===
-                                                'awaiting_approval' &&
-                                            group.requestedByYou
-                                        "
-                                        class="mt-1 block text-xs text-muted-foreground"
-                                        >You requested this return, so a Finance
-                                        Officer or Director must approve
-                                        it.</span
-                                    >
                                 </td>
-                                <td class="px-2 py-2.5">
+                                <td class="px-1.5 py-[9px]">
                                     <div
                                         class="flex flex-wrap justify-end gap-1.5"
                                     >
                                         <button
                                             v-if="group.canDecide"
                                             type="button"
-                                            class="inline-flex min-h-9 items-center rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+                                            class="inline-flex min-h-11 items-center rounded-full bg-primary px-3 py-[5px] text-xs font-semibold text-primary-foreground hover:bg-primary/90 lg:min-h-0"
                                             @click="
                                                 showGroupAction(
                                                     group,
@@ -669,7 +701,7 @@ watch(
                                         <button
                                             v-if="group.canDecide"
                                             type="button"
-                                            class="inline-flex min-h-9 items-center rounded-full border border-primary/35 px-3 text-xs font-semibold text-primary hover:bg-primary/10"
+                                            class="inline-flex min-h-11 items-center rounded-full border border-primary/35 px-3 py-[5px] text-xs font-semibold text-primary hover:bg-primary/10 lg:min-h-0"
                                             @click="
                                                 showGroupAction(
                                                     group,
@@ -682,7 +714,7 @@ watch(
                                         <button
                                             v-if="group.canDispatch"
                                             type="button"
-                                            class="inline-flex min-h-9 items-center rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+                                            class="inline-flex min-h-11 items-center rounded-full bg-primary px-3 py-[5px] text-xs font-semibold text-primary-foreground hover:bg-primary/90 lg:min-h-0"
                                             @click="
                                                 showGroupAction(
                                                     group,
@@ -695,7 +727,7 @@ watch(
                                         <button
                                             v-if="group.canCredit"
                                             type="button"
-                                            class="inline-flex min-h-9 items-center rounded-full border border-primary/35 px-3 text-xs font-semibold text-primary hover:bg-primary/10"
+                                            class="inline-flex min-h-11 items-center rounded-full border border-primary/35 px-3 py-[5px] text-xs font-semibold text-primary hover:bg-primary/10 lg:min-h-0"
                                             @click="
                                                 showGroupAction(
                                                     group,
@@ -708,7 +740,7 @@ watch(
                                         <button
                                             v-if="group.canCancel"
                                             type="button"
-                                            class="inline-flex min-h-9 items-center rounded-full border border-input px-3 text-xs font-semibold hover:bg-accent"
+                                            class="inline-flex min-h-11 items-center rounded-full border border-input px-3 py-[5px] text-xs font-semibold hover:bg-accent lg:min-h-0"
                                             @click="
                                                 showGroupAction(
                                                     group,
@@ -720,7 +752,7 @@ watch(
                                         </button>
                                         <button
                                             type="button"
-                                            class="inline-flex min-h-9 items-center rounded-full border border-input px-3 text-xs font-semibold hover:bg-accent"
+                                            class="inline-flex min-h-11 items-center rounded-full border border-input px-3 py-[5px] text-xs font-semibold hover:bg-accent lg:min-h-0"
                                             @click="
                                                 groupHistory =
                                                     groupHistory === group.id
@@ -900,15 +932,23 @@ watch(
                     >
                         <thead>
                             <tr
-                                class="border-b border-border text-left text-xs text-muted-foreground"
+                                class="text-left text-[13px] text-[#6e6e73] dark:text-muted-foreground"
                             >
-                                <th class="px-2 py-2 font-medium">Return</th>
-                                <th class="px-2 py-2 font-medium">Supplier</th>
-                                <th class="px-2 py-2 font-medium">Items</th>
-                                <th class="px-2 py-2 font-medium">Why</th>
-                                <th class="px-2 py-2 font-medium">By</th>
-                                <th class="px-2 py-2 font-medium">Status</th>
-                                <th class="px-2 py-2">
+                                <th class="px-1.5 py-[9px] font-medium">
+                                    Return
+                                </th>
+                                <th class="px-1.5 py-[9px] font-medium">
+                                    Supplier
+                                </th>
+                                <th class="px-1.5 py-[9px] font-medium">
+                                    Items
+                                </th>
+                                <th class="px-1.5 py-[9px] font-medium">Why</th>
+                                <th class="px-1.5 py-[9px] font-medium">By</th>
+                                <th class="px-1.5 py-[9px] font-medium">
+                                    Status
+                                </th>
+                                <th class="px-1.5 py-[9px]">
                                     <span class="sr-only">Open</span>
                                 </th>
                             </tr>
@@ -917,35 +957,39 @@ watch(
                             <tr
                                 v-for="row in returns.returns.rows"
                                 :key="row.id"
-                                class="border-b border-border/60 last:border-b-0"
+                                class="align-top [&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10"
                                 :data-testid="`return-${row.id}`"
                             >
                                 <td
-                                    class="px-2 py-2 font-semibold whitespace-nowrap"
+                                    class="px-1.5 py-[9px] font-semibold whitespace-nowrap"
                                 >
                                     {{ row.return_number }}
                                 </td>
-                                <td class="px-2 py-2">{{ row.supplier }}</td>
-                                <td class="px-2 py-2 text-xs">
-                                    {{ row.sku_code }} × {{ row.quantity }}
-                                    {{ row.base_unit }}
-                                    <span class="block text-muted-foreground"
-                                        >Batch {{ row.batch_number }}</span
-                                    >
+                                <td class="px-1.5 py-[9px]">
+                                    {{ row.supplier }}
                                 </td>
-                                <td class="px-2 py-2 text-xs">
+                                <td
+                                    class="px-1.5 py-[9px]"
+                                    :title="`${row.sku_code} · expires ${formatDate(row.expiry_date)} · delivery ${row.delivery_reference}`"
+                                >
+                                    {{ row.item || row.sku_code }} ×
+                                    {{ qty(row.quantity) }}
+                                    {{ row.base_unit }} ({{ row.batch_number }})
+                                </td>
+                                <td class="px-1.5 py-[9px]">
                                     {{
                                         supplierReturnReasonLabels[
                                             row.reason
                                         ] ?? row.reason
                                     }}
                                 </td>
-                                <td class="px-2 py-2 text-xs whitespace-nowrap">
+                                <td class="px-1.5 py-[9px] whitespace-nowrap">
                                     {{ returnBy(row) }}
                                 </td>
-                                <td class="px-2 py-2">
+                                <td class="px-1.5 py-[9px]">
                                     <span
-                                        class="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold whitespace-nowrap"
+                                        class="rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap"
+                                        :class="returnChip(row.state)"
                                         >{{
                                             supplierReturnStateLabels[
                                                 row.state
@@ -954,7 +998,7 @@ watch(
                                     >
                                 </td>
                                 <td
-                                    class="px-2 py-2 text-right whitespace-nowrap"
+                                    class="px-1.5 py-[9px] text-right whitespace-nowrap"
                                 >
                                     <!-- Run test fix (owner, 21 Dec 2026): the prototype decides in the row. -->
                                     <template v-if="row.canDecide">
@@ -962,14 +1006,14 @@ watch(
                                             type="button"
                                             size="sm"
                                             variant="outline"
-                                            class="mr-1.5 min-h-11 rounded-full lg:min-h-8"
+                                            class="mr-1.5 min-h-11 rounded-full px-3 text-xs lg:h-auto lg:min-h-0 lg:py-[5px]"
                                             @click="showAction(row, 'rejected')"
                                             >Reject</Button
                                         >
                                         <Button
                                             type="button"
                                             size="sm"
-                                            class="mr-1.5 min-h-11 rounded-full lg:min-h-8"
+                                            class="mr-1.5 min-h-11 rounded-full px-3 text-xs lg:h-auto lg:min-h-0 lg:py-[5px]"
                                             @click="showAction(row, 'approved')"
                                             >Approve</Button
                                         >
@@ -978,7 +1022,7 @@ watch(
                                         v-else-if="row.canDispatch"
                                         type="button"
                                         size="sm"
-                                        class="mr-1.5 min-h-11 rounded-full lg:min-h-8"
+                                        class="mr-1.5 min-h-11 rounded-full px-3 text-xs lg:h-auto lg:min-h-0 lg:py-[5px]"
                                         @click="showAction(row, 'dispatched')"
                                         >Dispatch</Button
                                     >
@@ -986,7 +1030,7 @@ watch(
                                         type="button"
                                         size="sm"
                                         variant="outline"
-                                        class="min-h-11 rounded-full lg:min-h-8"
+                                        class="min-h-11 rounded-full px-3 text-xs lg:h-auto lg:min-h-0 lg:py-[5px]"
                                         :aria-label="`Open ${row.return_number}`"
                                         @click="openReturn(row.id)"
                                         >Open</Button
@@ -1333,76 +1377,238 @@ watch(
         </Dialog>
         <Dialog v-model:open="lotsOpen">
             <DialogContent
-                class="max-h-[90vh] space-y-3 overflow-y-auto sm:max-w-2xl"
+                class="max-h-[90vh] gap-3 overflow-y-auto sm:max-w-[640px]"
                 aria-labelledby="lots-heading"
+                data-testid="return-stock-popup"
             >
-                <h2 id="lots-heading" class="text-[15px] font-semibold">
-                    Received stock you can return ({{ returns.lots.total }})
-                </h2>
-                <p
-                    v-if="returns.lots.rows.length === 0"
-                    class="text-sm text-muted-foreground"
-                >
-                    No returnable stock from verified deliveries at this branch.
-                </p>
-                <div
-                    v-for="lot in returns.lots.rows"
-                    :key="lot.id"
-                    class="flex flex-wrap items-center justify-between gap-2 rounded-[10px] bg-card-quiet p-3 text-sm"
-                >
-                    <span class="min-w-0 flex-1"
-                        >{{ lot.sku_code }} · batch
-                        {{ lot.batch_number }} (expires
-                        <span class="whitespace-nowrap">{{
-                            formatDate(lot.expiry_date)
-                        }}</span
-                        >) · {{ lot.supplier }} · delivery
-                        {{ lot.delivery_reference }} · received
-                        {{ lot.received_quantity }} {{ lot.stock_unit }}
-                        <span v-if="lot.outcome === 'quarantined'">
-                            (quarantined)</span
+                <div>
+                    <h2 id="lots-heading" class="text-[17px] font-bold">
+                        Return to supplier
+                    </h2>
+                    <p
+                        class="text-[13px] text-[#6e6e73] dark:text-muted-foreground"
+                    >
+                        {{
+                            picked
+                                ? 'Finance approves before anything leaves the branch.'
+                                : `Received stock you can return (${returns.lots.total}). Pick one.`
+                        }}
+                    </p>
+                </div>
+                <template v-if="!picked">
+                    <p
+                        v-if="returns.lots.rows.length === 0"
+                        class="text-[13px] text-muted-foreground"
+                    >
+                        No returnable stock from verified deliveries at this
+                        branch.
+                    </p>
+                    <table v-else class="w-full border-collapse text-[13px]">
+                        <thead>
+                            <tr
+                                class="text-left text-[13px] text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                <th class="px-1.5 py-[9px] font-medium">
+                                    Product
+                                </th>
+                                <th class="px-1.5 py-[9px] font-medium">
+                                    Batch
+                                </th>
+                                <th class="px-1.5 py-[9px] font-medium">
+                                    Supplier
+                                </th>
+                                <th
+                                    class="px-1.5 py-[9px] text-right font-medium"
+                                >
+                                    Can return
+                                </th>
+                                <th class="px-1.5 py-[9px]">
+                                    <span class="sr-only">Pick</span>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="lot in returns.lots.rows"
+                                :key="lot.id"
+                                class="align-top [&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10"
+                                :data-testid="`return-lot-${lot.id}`"
+                            >
+                                <td
+                                    class="px-1.5 py-[9px]"
+                                    :title="lot.sku_code"
+                                >
+                                    {{ lot.item || lot.sku_code }}
+                                    <span
+                                        v-if="lot.outcome === 'quarantined'"
+                                        class="ml-1 rounded-full bg-[#fff4dc] px-2 py-0.5 text-xs font-semibold text-[#8a5a00] dark:bg-amber-500/15 dark:text-amber-300"
+                                        >Quarantined</span
+                                    >
+                                </td>
+                                <td class="px-1.5 py-[9px] whitespace-nowrap">
+                                    {{ lot.batch_number }}
+                                    <span
+                                        class="block text-xs text-[#6e6e73] dark:text-muted-foreground"
+                                        >Exp
+                                        {{ formatDate(lot.expiry_date) }}</span
+                                    >
+                                </td>
+                                <td class="px-1.5 py-[9px]">
+                                    {{ lot.supplier }}
+                                    <span
+                                        class="block text-xs text-[#6e6e73] dark:text-muted-foreground"
+                                        >DO {{ lot.delivery_reference }}</span
+                                    >
+                                </td>
+                                <td
+                                    class="px-1.5 py-[9px] text-right whitespace-nowrap"
+                                    :title="`Received ${qty(lot.received_quantity)} · on hand ${qty(lot.on_hand)}`"
+                                >
+                                    {{ qty(lot.returnable) }}
+                                    {{ lot.stock_unit }}
+                                </td>
+                                <td class="px-1.5 py-[9px] text-right">
+                                    <button
+                                        type="button"
+                                        class="inline-flex min-h-11 items-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold text-[#006ae0] hover:bg-primary/10 disabled:opacity-50 lg:min-h-0"
+                                        :disabled="Number(lot.returnable) <= 0"
+                                        @click="showRequest(lot)"
+                                    >
+                                        Return
+                                    </button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div
+                        v-if="returns.lots.lastPage > 1"
+                        class="flex items-center justify-end gap-2 text-[13px]"
+                    >
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            class="rounded-full"
+                            :disabled="returns.lots.page <= 1"
+                            @click="
+                                search(
+                                    returns.returns.page,
+                                    returns.lots.page - 1,
+                                )
+                            "
+                            >Previous</Button
                         >
-                        · on hand {{ lot.on_hand }} · can return
-                        {{ lot.returnable }}</span
-                    >
-                    <button
-                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
-                        :disabled="lot.returnable === '0.000'"
-                        @click="
-                            lotsOpen = false;
-                            showRequest(lot);
-                        "
-                    >
-                        Request return
-                    </button>
-                </div>
-                <div
-                    v-if="returns.lots.lastPage > 1"
-                    class="flex flex-wrap gap-2"
+                        <span
+                            >Page {{ returns.lots.page }} of
+                            {{ returns.lots.lastPage }}</span
+                        >
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            class="rounded-full"
+                            :disabled="
+                                returns.lots.page >= returns.lots.lastPage
+                            "
+                            @click="
+                                search(
+                                    returns.returns.page,
+                                    returns.lots.page + 1,
+                                )
+                            "
+                            >Next</Button
+                        >
+                    </div>
+                </template>
+                <form
+                    v-else
+                    class="flex flex-col gap-3"
+                    @submit.prevent="submit"
                 >
-                    <button
-                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
-                        :disabled="returns.lots.page <= 1"
-                        @click="
-                            search(returns.returns.page, returns.lots.page - 1)
+                    <div
+                        class="rounded-[10px] bg-[#f5f9ff] px-3 py-2.5 text-[13px] dark:bg-blue-500/10"
+                        data-testid="return-picked"
+                    >
+                        <p class="font-semibold">
+                            {{ picked.item || picked.sku_code }} · batch
+                            {{ picked.batch_number }}
+                        </p>
+                        <p class="text-[#6e6e73] dark:text-muted-foreground">
+                            {{ picked.supplier }} · DO
+                            {{ picked.delivery_reference }} · expires
+                            {{ formatDate(picked.expiry_date) }} · up to
+                            {{ qty(picked.returnable) }} {{ picked.stock_unit }}
+                        </p>
+                    </div>
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <label class="block text-[13px]"
+                            ><span class="block font-medium"
+                                >Quantity ({{ form.unit }})</span
+                            ><input
+                                v-model="form.quantity"
+                                inputmode="decimal"
+                                required
+                                :aria-invalid="!!form.errors.quantity"
+                                class="mt-1 h-11 w-full min-w-0 rounded-[10px] !border-[1px] border-0 border-[#8a8a93] bg-card px-2.5 text-[13px] lg:h-[34px] dark:border-white/25"
+                        /></label>
+                        <div class="text-[13px]">
+                            <span
+                                id="return-reason-label"
+                                class="block font-medium"
+                                >Reason</span
+                            >
+                            <OperationalSelect
+                                v-model="form.reason"
+                                label="Reason"
+                                labelledby="return-reason-label"
+                                trigger-class="mt-1 h-11 rounded-[10px] border-0 !border-[1px] border-solid border-[#8a8a93] !bg-card px-2.5 text-[13px] font-normal shadow-none data-[size=default]:h-11 lg:h-[34px] lg:data-[size=default]:h-[34px] dark:border-white/25"
+                                :options="
+                                    returns.reasons.map((reason) => ({
+                                        value: reason,
+                                        label:
+                                            supplierReturnReasonLabels[
+                                                reason
+                                            ] ?? reason,
+                                    }))
+                                "
+                            />
+                        </div>
+                    </div>
+                    <InputError :message="form.errors.quantity" />
+                    <InputError :message="form.errors.reason" />
+                    <label class="block text-[13px]"
+                        ><span class="font-medium"
+                            >Supplier return ref. (optional)</span
+                        ><input
+                            v-model="form.supplier_reference"
+                            maxlength="100"
+                            class="mt-1 h-11 w-full min-w-0 rounded-[10px] !border-[1px] border-0 border-[#8a8a93] bg-card px-2.5 text-[13px] lg:h-[34px] dark:border-white/25"
+                    /></label>
+                    <InputError :message="form.errors.supplier_reference" />
+                    <InputError
+                        :message="
+                            form.errors.receipt_lot_id ??
+                            form.errors.unit ??
+                            form.errors.expected_branch_id
                         "
-                    >
-                        Previous
-                    </button>
-                    <span class="self-center text-sm"
-                        >Page {{ returns.lots.page }} of
-                        {{ returns.lots.lastPage }}</span
-                    >
-                    <button
-                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
-                        :disabled="returns.lots.page >= returns.lots.lastPage"
-                        @click="
-                            search(returns.returns.page, returns.lots.page + 1)
-                        "
-                    >
-                        Next
-                    </button>
-                </div>
+                    />
+                    <div class="flex justify-end gap-2 pt-1">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            class="min-h-11 rounded-full lg:min-h-9"
+                            @click="picked = null"
+                            >Back</Button
+                        >
+                        <Button
+                            type="submit"
+                            class="min-h-11 rounded-full lg:min-h-9"
+                            :disabled="form.processing"
+                            data-testid="return-send"
+                            >Send for approval</Button
+                        >
+                    </div>
+                </form>
             </DialogContent>
         </Dialog>
         <Dialog v-model:open="open">

@@ -74,6 +74,16 @@ final class StockListService
             }
         }
 
+        // The prototype names each batch's supplier: the supplier of the purchase order it was first received on.
+        $batchIds = array_values(array_unique(array_map('intval', $balances->pluck('batch')->all())));
+        $suppliers = $batchIds === [] ? [] : DB::table('inventory_goods_receipt_lines as l')
+            ->join('inventory_goods_receipts as r', fn ($join) => $join->on('r.id', '=', 'l.goods_receipt_id')->on('r.organisation_id', '=', 'l.organisation_id'))
+            ->join('inventory_purchase_orders as o', fn ($join) => $join->on('o.id', '=', 'r.purchase_order_id')->on('o.organisation_id', '=', 'r.organisation_id'))
+            ->join('inventory_suppliers as s', fn ($join) => $join->on('s.id', '=', 'o.supplier_id')->on('s.organisation_id', '=', 'o.organisation_id'))
+            ->where('l.organisation_id', $organisationId)->whereIn('l.inventory_batch_id', $batchIds)
+            ->orderBy('l.id')->get(['l.inventory_batch_id as batch', 's.name'])
+            ->reduce(fn (array $carry, object $row): array => $carry + [(int) $row->batch => (string) $row->name], []);
+
         $soon = $today->addMonthsNoOverflow(3)->toDateString();
         $byBatch = $balances->groupBy('sku');
         $products = [];
@@ -91,6 +101,7 @@ final class StockListService
                 }
                 $batches[] = [
                     'batch' => (string) $first->batch_number,
+                    'supplier' => $suppliers[(int) $first->batch] ?? null,
                     'expiry' => (string) $first->expiry,
                     'held' => $first->status !== 'available',
                     'quantity' => round((float) $batchRows->sum('quantity'), 3),

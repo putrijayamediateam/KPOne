@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { Download } from '@lucide/vue';
 import { Button } from '@/components/ui/button';
 
 // CSV downloads, second batch (owner, 15 Dec 2026): a file of what the page shows, with the page's own filters.
@@ -34,10 +33,11 @@ function download(): void {
     <Button
         type="button"
         variant="outline"
-        class="rounded-full"
+        size="sm"
+        class="min-h-11 rounded-full px-3.5 text-[13px] font-semibold lg:min-h-8"
         :data-testid="`download-${kind}`"
         @click="download"
     >
-        <Download class="size-4" aria-hidden="true" />Download CSV
+        Download CSV
     </Button>
 </template>

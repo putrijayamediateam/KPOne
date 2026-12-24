@@ -29,7 +29,8 @@ class InventoryPermissionReviewTest extends BillingTestCase
         // Suppliers deliver only to the Central store, where the Store Admin receives.
         $this->assertSame(['store_admin'], $this->holders('inventory.receiving.branch'));
         $this->assertSame(['store_admin'], $this->holders('inventory.deliveries.record.branch'));
-        $this->assertSame(['ca_supervisor', 'store_admin'], $this->holders('inventory.reorder.manage.branch'));
+        // Owner, 22 Dec 2026: the Director sets reorder levels too, as in the prototype.
+        $this->assertSame(['ca_supervisor', 'director', 'store_admin'], $this->holders('inventory.reorder.manage.branch'));
         $this->assertSame(['ca_supervisor', 'store_admin'], $this->holders('inventory.supplier_returns.request.branch'));
         $this->assertSame(['branch_manager', 'ca_supervisor', 'director', 'finance_officer', 'store_admin'], $this->holders('inventory.batch_holds.place.branch'));
         $this->assertSame(['branch_manager', 'ca_supervisor', 'director', 'finance_officer'], $this->holders('inventory.controlled_register.check.branch'));

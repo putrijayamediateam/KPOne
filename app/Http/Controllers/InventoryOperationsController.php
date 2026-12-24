@@ -312,6 +312,17 @@ class InventoryOperationsController extends Controller
         return $this->success('Stock Request rejected.');
     }
 
+    public function withdrawStockRequest(Request $request, StockRequest $stockRequest, StockRequestService $service): RedirectResponse
+    {
+        try {
+            $service->withdraw($request->user(), $stockRequest, $request->only(['expected_branch_id', 'lock_version']));
+        } catch (ValidationException $exception) {
+            throw $this->stayOnInventory($exception);
+        }
+
+        return $this->success('Request withdrawn.');
+    }
+
     public function dispatchStockRequest(Request $request, StockRequest $stockRequest, StockRequestService $service): RedirectResponse
     {
         try {

@@ -23,7 +23,8 @@ class AgentRegistryTest extends VisitTestCase
         AgentPermissions::VIEW => ['administrator', 'director', 'technical_admin'],
         AgentPermissions::MANAGE => ['director'],
         AgentPermissions::ASSISTANT => ['director'],
-        AgentPermissions::PROPOSALS_VIEW => ['ca_supervisor', 'director', 'finance_officer'],
+        // Owner, 22 Dec 2026: the Store Admin sees the restock card on Suggested order.
+        AgentPermissions::PROPOSALS_VIEW => ['ca_supervisor', 'director', 'finance_officer', 'store_admin'],
         AgentPermissions::DAILY_SUMMARY_VIEW => ['administrator', 'ca_supervisor', 'director', 'finance_officer'],
     ];
 

@@ -59,6 +59,8 @@ final class SupplierAccountService
             'canSeeMoney' => $cost,
             // The credit limit is saved through the supplier settings update, which checks both permissions again.
             'canEditLimit' => $cost && $actor->can(SupplierAdministrationService::PERMISSION) && $actor->can(SupplierSettingsService::PERMISSION),
+            // Page 14 (24 Dec 2026): the prototype's small Edit terms pop-up saves through the same supplier settings update.
+            'canEditTerms' => $actor->can(SupplierAdministrationService::PERMISSION) && $actor->can(SupplierSettingsService::PERMISSION),
             'month' => CarbonImmutable::now($branch->timezone)->format('M Y'),
             'filters' => ['q' => $data['q'] ?? '', 'show' => $show],
             'rows' => array_map(function (stdClass $row) use ($items, $money, $cost): array {

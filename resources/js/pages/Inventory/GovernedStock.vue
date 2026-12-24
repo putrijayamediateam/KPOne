@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { History, Info, ScanBarcode, Search } from '@lucide/vue';
+import { Camera, History, Info, ScanBarcode, X } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import BackToUpdateStock from '@/components/inventory/BackToUpdateStock.vue';
@@ -156,6 +156,7 @@ const props = defineProps<{
                 branchId: number | null;
                 branch: string;
                 central?: boolean;
+                canStart?: boolean;
                 frequency: string;
                 last: string | null;
                 next: string;
@@ -230,6 +231,14 @@ const caseChip = (
             : row.state === 'returned'
               ? { label: 'Returned', tone: 'neutral' }
               : { label: states[row.state] ?? row.state, tone: 'neutral' };
+// Page 13 (prototype chips).
+const chipTone: Record<'warning' | 'success' | 'neutral', string> = {
+    warning:
+        'bg-[#fff4dc] text-[#8a5a00] dark:bg-amber-500/20 dark:text-amber-200',
+    success:
+        'bg-[#e9f8ee] text-[#1d7a3a] dark:bg-green-500/20 dark:text-green-200',
+    neutral: 'bg-muted text-muted-foreground',
+};
 const q = ref(props.stock.q);
 const state = ref(props.stock.state);
 const open = ref(false);
@@ -265,6 +274,7 @@ function search(page = 1, targets = 1, cycle = props.stock.cycle?.page ?? 1) {
             targets_page: targets,
             ...(props.stock.mode === 'count' ? { cycle_page: cycle } : {}),
             view: view.value,
+            ...(sheetPopup.value ? { sheet: 1 } : {}),
         },
         { preserveScroll: true },
     );
@@ -299,6 +309,7 @@ function startClass(cls: string, central = false) {
         },
         {
             preserveScroll: true,
+            preserveState: true,
             onFinish: () => (starting.value = null),
             onSuccess: () => showDue(),
         },
@@ -311,9 +322,9 @@ function startTake(central = false) {
 }
 const takeChip = (state: string) =>
     state === 'overdue'
-        ? 'bg-red-100 text-red-800 dark:bg-red-500/20 dark:text-red-200'
+        ? 'bg-[#fdecec] text-[#c7141f] dark:bg-red-500/20 dark:text-red-200'
         : state === 'today'
-          ? 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200'
+          ? 'bg-[#fff4dc] text-[#8a5a00] dark:bg-amber-500/20 dark:text-amber-200'
           : 'bg-muted text-muted-foreground';
 const netLabel = (net: string) => {
     const value = trimQuantity(net);
@@ -344,7 +355,11 @@ function startCount(row: CycleRow) {
             sku_public_id: row.skuPublicId,
             location_public_id: row.locationPublicId,
         },
-        { preserveScroll: true, onFinish: () => (starting.value = null) },
+        {
+            preserveScroll: true,
+            preserveState: true,
+            onFinish: () => (starting.value = null),
+        },
     );
 }
 const cycleError = computed(
@@ -461,8 +476,11 @@ function submit() {
         };
     }).post(endpoint.value, {
         preserveScroll: true,
+        // Page 11: a count saved in the Stock take pop-up keeps the pop-up open.
+        preserveState: true,
         onSuccess: () => {
             open.value = false;
+            cardQuantity.value = '';
         },
     });
 }
@@ -477,6 +495,7 @@ function closeStale() {
         },
         {
             preserveScroll: true,
+            preserveState: true,
             onSuccess: () => {
                 open.value = false;
                 showDue();
@@ -536,19 +555,25 @@ const tapClass = (row: Case) =>
 const resultChip = (row: Case): { text: string; tone: string } => {
     switch (row.state) {
         case 'closed_zero':
-            return { text: 'Matches', tone: 'bg-success-wash text-success' };
+            return {
+                text: 'Matches',
+                tone: 'bg-[#e9f8ee] text-[#1d7a3a] dark:bg-green-500/20 dark:text-green-200',
+            };
         case 'awaiting_recount':
             return {
                 text: 'Recount needed',
-                tone: 'bg-info-wash text-info',
+                tone: 'bg-[#e8f0fe] text-[#1a4fa0] dark:bg-blue-500/20 dark:text-blue-200',
             };
         case 'awaiting_approval':
             return {
                 text: 'Awaiting approval',
-                tone: 'bg-warning-wash text-warning',
+                tone: 'bg-[#fff4dc] text-[#8a5a00] dark:bg-amber-500/20 dark:text-amber-200',
             };
         case 'posted':
-            return { text: 'Posted', tone: 'bg-success-wash text-success' };
+            return {
+                text: 'Posted',
+                tone: 'bg-[#e9f8ee] text-[#1d7a3a] dark:bg-green-500/20 dark:text-green-200',
+            };
         case 'returned':
             return { text: 'Returned', tone: 'bg-muted text-muted-foreground' };
         default:
@@ -588,11 +613,53 @@ const differenceOf = (row: Case) =>
 type View = 'cases' | 'due' | 'targets';
 const urlView = new URLSearchParams(page.url.split('?')[1] ?? '').get('view');
 // Owner, 22 Dec 2026: Stock take from the Stock list (?sheet=1) opens the count sheet as a centred pop-up.
+// Page 11 (owner, 23 Dec 2026, prototype): the count sheet lives only in the pop-up, so an approvals link (?state=) or a
+// Stock list link (?q=) opens it too.
+const urlQuery = new URLSearchParams(page.url.split('?')[1] ?? '');
 const sheetPopup = ref(
     props.stock.mode === 'count' &&
-        new URLSearchParams(page.url.split('?')[1] ?? '').get('sheet') === '1',
+        (urlQuery.get('sheet') === '1' ||
+            urlQuery.has('state') ||
+            urlQuery.has('q')),
 );
 const closeSheetPopup = () => (sheetPopup.value = false);
+const openSheet = () => {
+    view.value = 'cases';
+    sheetPopup.value = true;
+};
+// The prototype's blue card: the next count this person may enter, typed straight in (still blind).
+const nextCount = computed(
+    () => sheetCases.value.find((row) => row.canCount) ?? null,
+);
+const cardQuantity = ref('');
+function saveCard() {
+    const row = nextCount.value;
+
+    if (!row) {
+        return;
+    }
+
+    showCase(row, row.state === 'awaiting_count' ? 'counted' : 'recounted');
+    open.value = false;
+    form.quantity = cardQuantity.value;
+    submit();
+}
+const notCounted = computed(
+    () =>
+        sheetCases.value.filter((row) => row.state === 'awaiting_count').length,
+);
+const countedPercent = computed(() =>
+    sheetProgress.value.total === 0
+        ? '0%'
+        : `${Math.round((sheetProgress.value.counted / sheetProgress.value.total) * 100)}%`,
+);
+const whoOpen = ref(false);
+// Prototype dates on the stock take cards: "26 Dec", no year.
+const shortDate = (value: string) => formatDate(value).replace(/ \d{4}$/, '');
+const classOpen = (cls: string) =>
+    props.stock.cycle?.dueByClass.some(
+        (line) => line.class === cls && line.open,
+    ) ?? false;
 // Run test (owner, 21 Dec 2026): the write-off page is the prototype's one list; new write-offs start in Stock adjustment.
 const view = ref<View>(
     props.stock.mode === 'writeoff'
@@ -689,13 +756,13 @@ const wideActions = computed(() =>
 );
 const countColumns = computed(() =>
     wideActions.value
-        ? 'lg:grid-cols-[120px_minmax(180px,2.2fr)_84px_124px_132px_minmax(120px,0.8fr)_184px]'
-        : 'lg:grid-cols-[120px_minmax(180px,1.9fr)_84px_124px_132px_minmax(130px,1fr)_48px]',
+        ? 'lg:grid-cols-[minmax(150px,2fr)_56px_130px_72px_124px_184px]'
+        : 'lg:grid-cols-[minmax(180px,2fr)_56px_130px_84px_130px_48px]',
 );
 const writeoffColumns = computed(() =>
     wideActions.value
-        ? 'lg:grid-cols-[112px_minmax(120px,1.4fr)_90px_80px_100px_minmax(110px,1fr)_140px_210px]'
-        : 'lg:grid-cols-[112px_minmax(120px,1.4fr)_90px_80px_100px_minmax(110px,1fr)_140px_48px]',
+        ? 'lg:grid-cols-[100px_minmax(130px,1.4fr)_76px_72px_110px_minmax(130px,1.2fr)_140px_176px]'
+        : 'lg:grid-cols-[100px_minmax(130px,1.4fr)_76px_72px_110px_minmax(130px,1.2fr)_140px_48px]',
 );
 // Owner, 9 Dec 2026: a click anywhere on a case row opens its evidence history (the clock button stays for keyboard
 // users), through the shared row-link checks.
@@ -877,32 +944,78 @@ const targetColumns =
                         the full stock take.
                     </p>
                 </div>
-                <table class="w-full text-left text-[13px]">
-                    <thead class="text-xs text-muted-foreground">
-                        <tr class="border-b">
-                            <th class="px-2 py-2 font-medium">Class</th>
-                            <th class="px-2 py-2 font-medium">Items</th>
-                            <th class="px-2 py-2 font-medium">Count every</th>
-                            <th class="px-2 py-2 font-medium">Next</th>
+                <table class="w-full border-collapse text-[13px]">
+                    <thead>
+                        <tr>
+                            <th
+                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                Class
+                            </th>
+                            <th
+                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                Items
+                            </th>
+                            <th
+                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                Count every
+                            </th>
+                            <th
+                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                Next
+                            </th>
+                            <th
+                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                Status
+                            </th>
+                            <th
+                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                <span class="sr-only">Actions</span>
+                            </th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr
                             v-for="line in stock.cycle.classes"
                             :key="line.class"
-                            class="border-b last:border-b-0"
+                            class="[&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10"
                         >
-                            <td class="px-2 py-2.5 font-semibold">
+                            <td class="px-1.5 py-2.5 font-semibold">
                                 {{ line.class }}
                             </td>
-                            <td class="px-2 py-2.5">
+                            <td class="px-1.5 py-2.5">
                                 {{ line.items }}
                                 {{ line.items === 1 ? 'item' : 'items' }}
                             </td>
-                            <td class="px-2 py-2.5">
+                            <td class="px-1.5 py-2.5">
                                 {{ line.everyDays }} days
                             </td>
-                            <td class="px-2 py-2.5">{{ line.next ?? '—' }}</td>
+                            <td class="px-1.5 py-2.5">
+                                {{ line.next ?? '—' }}
+                            </td>
+                            <td class="px-1.5 py-2.5">
+                                <span
+                                    v-if="classOpen(line.class)"
+                                    class="rounded-full bg-[#e8f0fe] px-[9px] py-0.5 text-xs font-semibold text-[#1a4fa0] dark:bg-blue-500/20 dark:text-blue-200"
+                                    >Counting</span
+                                >
+                            </td>
+                            <td class="px-1.5 py-2 text-right">
+                                <button
+                                    v-if="stock.canPropose && line.items > 0"
+                                    type="button"
+                                    class="inline-flex h-auto min-h-11 items-center rounded-full bg-[#006ae0] px-3 py-[5px] text-xs font-semibold text-white hover:bg-[#006ae0]/90 disabled:opacity-50 lg:min-h-0"
+                                    :disabled="starting !== null"
+                                    @click="startClass(line.class)"
+                                >
+                                    Start
+                                </button>
+                            </td>
                         </tr>
                     </tbody>
                 </table>
@@ -918,25 +1031,14 @@ const targetColumns =
                             Counts the cycle plan says are due at this branch.
                             Start count opens the blind count.
                         </p>
-                        <!-- STK-66b: say who can start a count, so a person who can't is not left looking for a form. -->
-                        <p
-                            v-if="!stock.canPropose"
-                            class="text-xs text-muted-foreground"
-                            data-testid="count-who"
-                        >
-                            Only a CA Supervisor or Store Admin can start a
-                            count. You can follow the counts here.
-                        </p>
                     </div>
-                    <Button
+                    <button
                         type="button"
-                        variant="outline"
-                        class="rounded-full border-primary/40 text-primary"
-                        aria-controls="governed-about"
-                        :aria-expanded="aboutOpen"
-                        @click="aboutOpen = !aboutOpen"
-                        >Who does what</Button
+                        class="inline-flex h-auto min-h-11 items-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold text-[#006ae0] hover:bg-primary/10 disabled:opacity-50 lg:min-h-0"
+                        @click="whoOpen = true"
                     >
+                        Who does what
+                    </button>
                 </div>
                 <p
                     v-if="stock.cycle.dueByClass.length === 0"
@@ -944,14 +1046,32 @@ const targetColumns =
                 >
                     Nothing is due today.
                 </p>
-                <table v-else class="w-full text-left text-[13px]">
-                    <thead class="text-xs text-muted-foreground">
-                        <tr class="border-b">
-                            <th class="px-2 py-2 font-medium">Class</th>
-                            <th class="px-2 py-2 font-medium">Items</th>
-                            <th class="px-2 py-2 font-medium">Due</th>
-                            <th class="px-2 py-2 font-medium">Status</th>
-                            <th class="px-2 py-2">
+                <table v-else class="w-full border-collapse text-[13px]">
+                    <thead>
+                        <tr>
+                            <th
+                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                Class
+                            </th>
+                            <th
+                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                Items
+                            </th>
+                            <th
+                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                Due
+                            </th>
+                            <th
+                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                Status
+                            </th>
+                            <th
+                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            >
                                 <span class="sr-only">Actions</span>
                             </th>
                         </tr>
@@ -960,39 +1080,44 @@ const targetColumns =
                         <tr
                             v-for="line in stock.cycle.dueByClass"
                             :key="line.class"
-                            class="border-b last:border-b-0"
+                            class="[&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10"
                         >
-                            <td class="px-2 py-2.5 font-semibold">
+                            <td class="px-1.5 py-2.5 font-semibold">
                                 {{ line.class }}
                             </td>
-                            <td class="px-2 py-2.5">
+                            <td class="px-1.5 py-2.5">
                                 {{
                                     line.count <= 3
                                         ? line.names.join(', ')
                                         : `${line.count} items`
                                 }}
                             </td>
-                            <td class="px-2 py-2.5">{{ line.due }}</td>
-                            <td class="px-2 py-2.5">
-                                {{ line.open ? 'Counting' : '' }}
-                            </td>
-                            <td class="px-2 py-2.5 text-right">
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    class="rounded-full"
-                                    :disabled="starting !== null"
-                                    @click="
-                                        stock.canPropose && !line.open
-                                            ? startClass(line.class)
-                                            : showDue()
-                                    "
-                                    >{{
-                                        stock.canPropose && !line.open
-                                            ? 'Start count'
-                                            : 'See items'
-                                    }}</Button
+                            <td class="px-1.5 py-2.5">{{ line.due }}</td>
+                            <td class="px-1.5 py-2.5">
+                                <span
+                                    v-if="line.open"
+                                    class="rounded-full bg-[#e8f0fe] px-[9px] py-0.5 text-xs font-semibold text-[#1a4fa0] dark:bg-blue-500/20 dark:text-blue-200"
+                                    >Counting</span
                                 >
+                            </td>
+                            <td class="px-1.5 py-2 text-right">
+                                <button
+                                    v-if="stock.canPropose && !line.open"
+                                    type="button"
+                                    class="inline-flex h-auto min-h-11 items-center rounded-full bg-[#006ae0] px-3 py-[5px] text-xs font-semibold text-white hover:bg-[#006ae0]/90 disabled:opacity-50 lg:min-h-0"
+                                    :disabled="starting !== null"
+                                    @click="startClass(line.class)"
+                                >
+                                    Start count
+                                </button>
+                                <button
+                                    v-else-if="line.open"
+                                    type="button"
+                                    class="inline-flex h-auto min-h-11 items-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold text-[#006ae0] hover:bg-primary/10 disabled:opacity-50 lg:min-h-0"
+                                    @click="openSheet"
+                                >
+                                    Open
+                                </button>
                             </td>
                         </tr>
                     </tbody>
@@ -1016,30 +1141,33 @@ const targetColumns =
                         {{ card.frequency }} ·
                         {{
                             card.last
-                                ? `last ${formatDate(card.last)}`
+                                ? `last ${shortDate(card.last)}`
                                 : 'not done yet'
                         }}
                     </p>
                     <span
-                        class="self-start rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                        class="self-start rounded-full px-[9px] py-0.5 text-xs font-semibold"
                         :class="takeChip(card.state)"
                         >{{
                             card.state === 'overdue'
-                                ? `Overdue since ${formatDate(card.next)}`
+                                ? `Overdue since ${shortDate(card.next)}`
                                 : card.state === 'today'
                                   ? 'Due today'
-                                  : `Next ${formatDate(card.next)}`
+                                  : `Next ${shortDate(card.next)}`
                         }}</span
                     >
-                    <Button
-                        v-if="stock.canPropose && (card.active || card.central)"
-                        size="sm"
-                        variant="outline"
-                        class="mt-1 rounded-full border-primary/35 text-primary"
+                    <button
+                        v-if="
+                            stock.canPropose &&
+                            (card.active || (card.central && card.canStart))
+                        "
+                        type="button"
+                        class="mt-1 inline-flex min-h-11 items-center justify-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[7px] text-[13px] font-semibold text-[#006ae0] hover:bg-primary/10 disabled:opacity-50 lg:min-h-0"
                         :disabled="starting !== null"
                         @click="startTake(card.central === true)"
-                        >Start stock take</Button
                     >
+                        Start stock take
+                    </button>
                 </div>
             </div>
             <section
@@ -1054,24 +1182,42 @@ const targetColumns =
                     No finished stock take yet.
                 </p>
                 <div v-else class="overflow-x-auto">
-                    <table class="w-full text-left text-[13px]">
-                        <thead class="text-xs text-muted-foreground">
-                            <tr class="border-b">
-                                <th class="px-2 py-2 font-medium">
+                    <table class="w-full border-collapse text-[13px]">
+                        <thead>
+                            <tr>
+                                <th
+                                    class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                >
                                     Stock take
                                 </th>
-                                <th class="px-2 py-2 font-medium">Branch</th>
-                                <th class="px-2 py-2 font-medium">Date</th>
-                                <th class="px-2 py-2 text-right font-medium">
+                                <th
+                                    class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                >
+                                    Branch
+                                </th>
+                                <th
+                                    class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                >
+                                    Date
+                                </th>
+                                <th
+                                    class="px-1.5 py-[9px] !text-right text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                >
                                     Items counted
                                 </th>
-                                <th class="px-2 py-2 text-right font-medium">
+                                <th
+                                    class="px-1.5 py-[9px] !text-right text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                >
                                     With a difference
                                 </th>
-                                <th class="px-2 py-2 text-right font-medium">
+                                <th
+                                    class="px-1.5 py-[9px] !text-right text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                >
                                     Net change
                                 </th>
-                                <th class="px-2 py-2 font-medium">
+                                <th
+                                    class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                >
                                     Counted by
                                 </th>
                             </tr>
@@ -1080,28 +1226,30 @@ const targetColumns =
                             <tr
                                 v-for="take in stock.takes.past"
                                 :key="take.ref"
-                                class="border-b last:border-b-0"
+                                class="[&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10"
                             >
-                                <td class="px-2 py-2.5 font-semibold">
+                                <td class="px-1.5 py-2.5 font-semibold">
                                     {{ take.ref }}
                                 </td>
-                                <td class="px-2 py-2.5">{{ take.branch }}</td>
-                                <td class="px-2 py-2.5">
+                                <td class="px-1.5 py-2.5">{{ take.branch }}</td>
+                                <td class="px-1.5 py-2.5">
                                     {{ formatDate(take.date) }}
                                 </td>
-                                <td class="px-2 py-2.5 text-right">
+                                <td class="px-1.5 py-2.5 text-right">
                                     {{ take.items }}
                                 </td>
-                                <td class="px-2 py-2.5 text-right">
+                                <td class="px-1.5 py-2.5 text-right">
                                     {{ take.diffs }}
                                 </td>
                                 <td
-                                    class="px-2 py-2.5 text-right font-bold"
+                                    class="px-1.5 py-2.5 text-right font-bold"
                                     :class="netInk(take.net)"
                                 >
                                     {{ netLabel(take.net) }}
                                 </td>
-                                <td class="px-2 py-2.5 text-muted-foreground">
+                                <td
+                                    class="px-1.5 py-2.5 text-[#6e6e73] dark:text-muted-foreground"
+                                >
                                     {{ take.by || '—' }}
                                 </td>
                             </tr>
@@ -1113,32 +1261,148 @@ const targetColumns =
         <!-- Owner, 22 Dec 2026 ("fix bagi sama mcm prototype"): Stock take (the header button, or ?sheet=1) shows the count
              sheet and counting in a centred pop-up; display: contents keeps the page layout otherwise. -->
         <!-- prettier-ignore -->
-        <div :class="sheetPopup ? 'fixed inset-0 z-50 overflow-y-auto bg-black/40 p-4 sm:p-8' : 'contents'" :role="sheetPopup ? 'dialog' : undefined" :aria-modal="sheetPopup ? 'true' : undefined" :aria-label="sheetPopup ? 'Stock take' : undefined" data-testid="stock-take-popup" @keydown.esc="closeSheetPopup" @click.self="closeSheetPopup"><div :class="sheetPopup ? 'mx-auto grid max-w-5xl gap-3 rounded-[22px] bg-background p-4 shadow-xl sm:p-5' : 'contents'"><div v-if="sheetPopup" class="flex items-start justify-between gap-3"><div><h2 class="text-[19px] font-bold">Stock take</h2><p class="text-xs text-muted-foreground">Weekly or monthly. Stock is updated only when the count is finished.</p></div><Button type="button" variant="outline" size="sm" class="min-h-11 rounded-full lg:min-h-8" @click="closeSheetPopup">Close</Button></div>
-        <!-- Page review 54 (layout C): the views as tiles, search and scanning in a blue hero; one line per row below. -->
-        <!-- UI parity (owner, 19 Dec 2026): the prototype's white card with its heading, in place of the blue hero. -->
+        <div :class="sheetPopup ? 'fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/30 p-2 backdrop-blur-[4px] sm:items-center sm:p-4' : stock.mode === 'count' ? 'hidden' : 'contents'" :role="sheetPopup ? 'dialog' : undefined" :aria-modal="sheetPopup ? 'true' : undefined" :aria-label="sheetPopup ? 'Stock take' : undefined" data-testid="stock-take-popup" @keydown.esc="closeSheetPopup" @click.self="closeSheetPopup"><div :class="sheetPopup ? 'flex max-h-[calc(100dvh-16px)] w-[min(820px,calc(100vw-16px))] flex-col overflow-hidden rounded-[22px] bg-card shadow-[0_18px_50px_rgba(0,0,0,0.18),0_1px_2px_rgba(0,0,0,0.06)] sm:max-h-[calc(100dvh-32px)]' : 'contents'"><div v-if="sheetPopup" class="flex flex-wrap items-center justify-between gap-2.5 px-5 pt-4 pb-2.5"><div><h2 class="text-[19px] font-bold">Stock take</h2><p class="text-xs text-[#6e6e73] dark:text-muted-foreground">Weekly or monthly. Stock is updated only when the count is finished.</p></div><div class="flex items-center gap-2"><span class="inline-flex h-9 items-center rounded-full border border-black/15 bg-black/[0.03] px-3.5 text-[13px] font-medium dark:border-white/20 dark:bg-white/5" aria-label="Branch">{{ stock.branchName }}</span><button type="button" aria-label="Close" class="inline-flex size-11 items-center justify-center rounded-full bg-black/5 hover:bg-black/10 lg:size-9 dark:bg-white/10" @click="closeSheetPopup"><X class="size-4" aria-hidden="true" /></button></div></div><div :class="sheetPopup ? 'flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-5 pb-3' : 'contents'">
+        <!-- Page 11 (owner, 23 Dec 2026, prototype): the scan row, the blue card for the next count, the progress bar,
+             then the views as small pills; the rules sit behind About this page. -->
         <section
             v-if="stock.mode === 'count'"
-            class="grid gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+            class="grid gap-2.5"
             aria-label="Stock control views"
             data-testid="governed-hero"
         >
-            <div class="lg:col-span-2">
-                <h2 class="text-base font-bold">
-                    {{ stock.mode === 'count' ? 'Count sheet' : 'Write-offs' }}
-                </h2>
-                <p class="text-xs text-muted-foreground">
+            <form
+                class="flex min-w-0 flex-wrap items-center gap-2"
+                role="search"
+                @submit.prevent="search()"
+            >
+                <label class="min-w-[min(100%,18rem)] flex-1 basis-72 text-[0px]"
+                    >Search SKU, batch or location<span
+                        class="relative block text-sm"
+                        ><ScanBarcode
+                            class="pointer-events-none absolute top-1/2 left-3.5 size-[18px] -translate-y-1/2 text-[#6e6e73] dark:text-muted-foreground"
+                            aria-hidden="true" /><input
+                            v-model="q"
+                            maxlength="100"
+                            type="search"
+                            placeholder="Scan barcode or type SKU / name"
+                            class="h-11 w-full rounded-full !border-[1px] border-0 border-[#8a8a93] bg-card pr-4 pl-10 text-[15px] font-normal dark:border-white/25" /></span
+                ></label>
+                <button
+                    type="submit"
+                    class="inline-flex h-11 items-center rounded-full border border-black/15 px-4 text-sm font-semibold whitespace-nowrap hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:border-white/20"
+                >
+                    Find
+                </button>
+                <button
+                    type="button"
+                    class="inline-flex h-11 items-center gap-2 rounded-full bg-[#1c1c1e] px-4 text-sm font-semibold whitespace-nowrap text-white hover:bg-[#1c1c1e]/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:bg-white dark:text-[#1c1c1e]"
+                    :aria-expanded="scanOpen"
+                    aria-controls="governed-scan"
+                    @click="scanOpen = !scanOpen"
+                >
+                    <Camera class="size-4" aria-hidden="true" />Scan with
+                    camera
+                </button>
+            </form>
+            <div
+                v-show="scanOpen"
+                id="governed-scan"
+                class="min-w-0 rounded-xl bg-muted/50 p-1"
+            >
+                <ScanInput
+                    context="search"
+                    :refocus-key="`governed-${stock.mode}`"
+                    @found="scanned"
+                />
+            </div>
+            <!-- The prototype's blue card, for the next count this person may enter. Still a blind count: no system quantity. -->
+            <div
+                v-if="nextCount"
+                class="grid gap-2.5 rounded-[18px] bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-3.5 dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.28),rgba(0,98,204,0.12))]"
+                data-testid="take-current"
+            >
+                <div class="flex flex-wrap justify-between gap-2">
+                    <div class="min-w-0">
+                        <p class="text-base font-bold">
+                            {{ nextCount.item ?? nextCount.sku_code }}
+                        </p>
+                        <p class="text-xs text-[#3a3a3c] dark:text-muted-foreground">
+                            {{ nextCount.sku_code }} ·
+                            {{ nextCount.batch_number }} ·
+                            {{ nextCount.location }}
+                        </p>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-xs text-[#3a3a3c] dark:text-muted-foreground">
+                            System says
+                        </p>
+                        <p
+                            class="text-[15px] font-semibold"
+                            :title="blindNote"
+                        >
+                            Hidden (blind count)
+                        </p>
+                    </div>
+                </div>
+                <p class="font-semibold">
                     {{
-                        stock.mode === 'count'
-                            ? 'Blind count: the counter does not see the screen quantity. A difference needs a recount by someone else and an approval.'
-                            : 'Expired, damaged or lost stock. One person proposes, another person approves; the stock moves only after the approval.'
+                        nextCount.state === 'awaiting_count'
+                            ? 'How many are on the shelf?'
+                            : 'Recount: someone else counted first. How many are on the shelf?'
                     }}
                 </p>
+                <form
+                    class="flex flex-wrap items-end gap-2"
+                    @submit.prevent="saveCard"
+                >
+                    <label class="flex flex-[0_1_150px] flex-col gap-1"
+                        ><span class="text-xs text-[#3a3a3c] dark:text-muted-foreground"
+                            >Counted ({{ nextCount.stock_unit }})</span
+                        ><input
+                            v-model="cardQuantity"
+                            inputmode="decimal"
+                            maxlength="16"
+                            placeholder="Count"
+                            class="h-11 rounded-full !border-[1px] border-0 border-[#8a8a93] bg-card px-3.5 text-[15px] dark:border-white/25"
+                    /></label>
+                    <button
+                        type="submit"
+                        class="inline-flex h-11 items-center rounded-full bg-[#006ae0] px-4 text-sm font-semibold text-white hover:bg-[#006ae0]/90 disabled:opacity-50"
+                        :disabled="form.processing || cardQuantity.trim() === ''"
+                    >
+                        Save count
+                    </button>
+                </form>
+                <template v-if="!open">
+                    <InputError
+                        v-for="(message, field) in form.errors"
+                        :key="field"
+                        :message="message"
+                    />
+                </template>
             </div>
-            <!-- Owner, 21 Dec 2026 ("boleh redesign bagi nampak kemas sikit"): the views as one pill row with counts,
-                 search in the same row, and the barcode box only when Scan is pressed. -->
-            <div class="flex min-w-0 flex-wrap items-end gap-2 lg:col-span-2">
+            <div data-testid="take-progress">
+                <div class="mb-1.5 flex flex-wrap justify-between gap-2 text-[13px]">
+                    <span class="font-semibold"
+                        >{{ sheetProgress.counted }} of
+                        {{ sheetProgress.total }} counted at
+                        {{ stock.branchName }}</span
+                    ><span class="text-[#6e6e73] dark:text-muted-foreground">{{
+                        sheetProgress.differ
+                            ? `${sheetProgress.differ} with a difference`
+                            : 'No differences yet'
+                    }}</span>
+                </div>
+                <div class="h-2 rounded-lg bg-black/[0.07] dark:bg-white/10">
+                    <div
+                        class="h-2 rounded-lg bg-[#006ae0]"
+                        :style="{ width: countedPercent }"
+                    ></div>
+                </div>
+            </div>
+            <div class="flex min-w-0 flex-wrap items-center gap-2">
                 <div
-                    class="relative inline-flex gap-0.5 rounded-full bg-muted p-1"
+                    class="relative inline-flex gap-0.5 rounded-full bg-muted p-[3px]"
                     role="group"
                     aria-label="Views"
                 >
@@ -1147,7 +1411,7 @@ const targetColumns =
                         v-for="tile in tiles"
                         :key="tile.view"
                         type="button"
-                        class="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
+                        class="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-7"
                         :class="
                             view === tile.view
                                 ? 'bg-card font-semibold shadow-card'
@@ -1164,156 +1428,12 @@ const targetColumns =
                         >
                     </button>
                 </div>
-                <form
-                    class="flex min-w-0 flex-1 basis-72 items-end gap-2 text-[12.5px] font-medium"
-                    role="search"
-                    @submit.prevent="search()"
-                >
-                    <label class="min-w-[min(100%,18rem)] flex-1 basis-72"
-                        >Search SKU, batch or location<span
-                            class="relative mt-1 block"
-                            ><Search
-                                class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
-                                aria-hidden="true" /><input
-                                v-model="q"
-                                maxlength="100"
-                                type="search"
-                                class="h-11 w-full rounded-full border border-input bg-card pr-4 pl-10 text-sm font-normal lg:h-9" /></span
-                    ></label>
-                    <button
-                        type="button"
-                        class="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-input px-3.5 text-[13px] font-medium whitespace-nowrap hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                        :aria-expanded="scanOpen"
-                        aria-controls="governed-scan"
-                        @click="scanOpen = !scanOpen"
-                    >
-                        <ScanBarcode class="size-4" aria-hidden="true" />Scan
-                    </button>
-                    <button
-                        type="button"
-                        class="inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-[13px] whitespace-nowrap text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                        :aria-expanded="aboutOpen"
-                        aria-controls="governed-about"
-                        @click="aboutOpen = !aboutOpen"
-                    >
-                        <Info class="size-4" aria-hidden="true" />
-                        {{ aboutOpen ? 'Hide' : 'About this page' }}
-                    </button>
-                </form>
-            </div>
-            <div
-                v-show="scanOpen"
-                id="governed-scan"
-                class="min-w-0 rounded-xl bg-muted/50 p-1 lg:col-span-2"
-            >
-                <ScanInput
-                    context="search"
-                    :refocus-key="`governed-${stock.mode}`"
-                    @found="scanned"
-                />
-            </div>
-            <div
-                v-show="aboutOpen"
-                id="governed-about"
-                class="grid gap-3 rounded-xl bg-card/70 px-4 py-3 text-[12.5px] text-muted-foreground lg:col-span-2 lg:grid-cols-2"
-            >
-                <div class="space-y-2">
-                    <p class="rounded-xl bg-warning-wash p-3 text-warning">
-                        Stock controls: {{ stock.legacyLimit }}
-                    </p>
-                    <p>
-                        One saved snapshot per SKU, batch and location. Non-zero
-                        variance always needs a different recounter and an
-                        independent approver. No variance threshold or
-                        valuation. Disposal references do not prove disposal.
-                        Held batches may be counted and written off without
-                        releasing their hold.
-                    </p>
-                </div>
-                <!-- CL3 (demo "Who does what"): the rules GovernedStockService and its permissions enforce. -->
-                <section
-                    class="space-y-2"
-                    aria-labelledby="who-does-what-heading"
-                    data-testid="who-does-what"
-                >
-                    <h2
-                        id="who-does-what-heading"
-                        class="text-[13px] font-semibold text-foreground"
-                    >
-                        Who does what
-                    </h2>
-                    <ul class="space-y-1.5">
-                        <li v-if="stock.mode === 'count'">
-                            Count and recount: a CA Supervisor or Store Admin.
-                            The recount is by someone other than the first
-                            counter.
-                        </li>
-                        <li v-else>Propose a write-off: a CA Supervisor.</li>
-                        <li>
-                            Approve: a CA Supervisor, Finance Officer or
-                            Director who did not propose, count or recount the
-                            case, or report a difference on it.
-                        </li>
-                        <li
-                            v-if="
-                                stock.cases.rows.some((row) => row.canApprove)
-                            "
-                        >
-                            When you approve: approval posts the stock movement
-                            at once. The original evidence is never edited.
-                        </li>
-                    </ul>
-                </section>
-            </div>
-        </section>
-
-        <!-- Cases: the count sheet or the write-off cases. -->
-        <section
-            v-show="view === 'cases'"
-            class="overflow-hidden rounded-2xl bg-card shadow-card dark:ring-1 dark:ring-white/5"
-            aria-labelledby="cases-heading"
-            data-testid="governed-cases"
-        >
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-                <div v-if="stock.mode === 'writeoff'" class="w-full">
-                    <h2 id="cases-heading" class="text-base font-bold">
-                        Write-offs
-                    </h2>
-                    <p class="text-xs text-muted-foreground">
-                        Stock out for Expired or Lost or damaged lands here
-                        first. Another person (Branch Manager, CA Supervisor,
-                        Finance or Director) approves it before stock leaves.
-                        Start one with Stock adjustment › Stock out.
-                    </p>
-                </div>
-                <h2 v-else id="cases-heading" class="sr-only">Count sheet</h2>
-                <!-- Owner, 21 Dec 2026: one progress line instead of a second heading. -->
-                <p
-                    v-if="stock.mode === 'count'"
-                    class="text-[13px] text-muted-foreground"
-                    data-testid="sheet-progress"
-                >
-                    <span class="font-semibold text-foreground"
-                        >{{ sheetProgress.counted }} of
-                        {{ sheetProgress.total }} counted</span
-                    >
-                    · {{ sheetProgress.match }} match ·
-                    {{ sheetProgress.differ }} differ ·
-                    {{ sheetProgress.recount }} to recount<template
-                        v-if="stock.cases.lastPage > 1"
-                    >
-                        · Page {{ stock.cases.page }} of
-                        {{ stock.cases.lastPage }} · 25 per page</template
-                    >
-                </p>
-                <label
-                    v-if="stock.mode === 'count'"
-                    class="flex items-center gap-2 sm:ml-auto"
-                    ><span class="text-[12.5px] text-muted-foreground"
+                <label class="flex items-center gap-2 sm:ml-auto"
+                    ><span class="text-xs text-[#6e6e73] dark:text-muted-foreground"
                         >Status</span
                     ><select
                         v-model="state"
-                        class="min-h-11 max-w-full rounded-full border border-input bg-field-fill px-3 text-[13px] lg:min-h-9"
+                        class="min-h-11 max-w-full rounded-full border border-input bg-card px-3 text-xs lg:min-h-8"
                         @change="search()"
                     >
                         <option value="">All states</option>
@@ -1326,17 +1446,99 @@ const targetColumns =
                         </option>
                     </select></label
                 >
+                <button
+                    type="button"
+                    class="inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-xs whitespace-nowrap text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
+                    :aria-expanded="aboutOpen"
+                    aria-controls="governed-about"
+                    @click="aboutOpen = !aboutOpen"
+                >
+                    <Info class="size-4" aria-hidden="true" />
+                    {{ aboutOpen ? 'Hide' : 'About this page' }}
+                </button>
+            </div>
+            <div
+                v-show="aboutOpen"
+                id="governed-about"
+                class="grid gap-2 rounded-xl bg-muted/50 px-4 py-3 text-[12.5px] text-muted-foreground"
+            >
+                <p class="rounded-xl bg-warning-wash p-3 text-warning">
+                    Stock controls: {{ stock.legacyLimit }}
+                </p>
+                <p>
+                    One saved snapshot per SKU, batch and location. Non-zero
+                    variance always needs a different recounter and an
+                    independent approver. No variance threshold or valuation.
+                    Disposal references do not prove disposal. Held batches may
+                    be counted and written off without releasing their hold.
+                </p>
+            </div>
+        </section>
+
+        <!-- Cases: the count sheet or the write-off cases. -->
+        <section
+            v-show="view === 'cases'"
+            class="overflow-hidden"
+            :class="
+                stock.mode === 'count'
+                    ? 'shrink-0 rounded-[14px] border border-black/[0.07] dark:border-white/10'
+                    : 'rounded-2xl bg-card shadow-card dark:ring-1 dark:ring-white/5'
+            "
+            aria-labelledby="cases-heading"
+            data-testid="governed-cases"
+        >
+            <div
+                class="flex flex-wrap items-center gap-x-3 gap-y-2"
+                :class="
+                    stock.mode === 'count' && stock.cases.lastPage <= 1
+                        ? ''
+                        : 'px-4 py-3'
+                "
+            >
+                <div v-if="stock.mode === 'writeoff'" class="w-full">
+                    <h2 id="cases-heading" class="text-base font-bold">
+                        Write-offs
+                    </h2>
+                    <p class="text-xs text-muted-foreground">
+                        Stock out for Expired or Lost or damaged lands here
+                        first. Another person (Branch Manager, CA Supervisor,
+                        Finance or Director) approves it before stock leaves.
+                        Start one with Stock adjustment › Stock out.
+                    </p>
+                </div>
+                <h2 v-else id="cases-heading" class="sr-only">Count sheet</h2>
+                <p
+                    v-if="stock.mode === 'count' && stock.cases.lastPage > 1"
+                    class="text-xs text-muted-foreground"
+                    data-testid="sheet-progress"
+                >
+                    {{ sheetProgress.match }} match ·
+                    {{ sheetProgress.recount }} to recount · Page
+                    {{ stock.cases.page }} of {{ stock.cases.lastPage }} · 25
+                    per page
+                </p>
             </div>
             <div
                 v-if="stock.cases.rows.length"
-                class="hidden gap-2.5 border-t px-4 py-2 text-xs font-medium text-muted-foreground lg:grid"
-                :class="stock.mode === 'count' ? countColumns : writeoffColumns"
+                class="hidden gap-2.5 px-4 font-medium lg:grid"
+                :class="
+                    stock.mode === 'count'
+                        ? [
+                              countColumns,
+                              'py-[9px] text-[13px] text-[#6e6e73] dark:text-muted-foreground',
+                          ]
+                        : [
+                              writeoffColumns,
+                              'border-t py-[9px] text-[13px] text-[#6e6e73] dark:text-muted-foreground',
+                          ]
+                "
                 aria-hidden="true"
             >
                 <template v-if="stock.mode === 'count'">
-                    <span>SKU</span><span>Batch · location</span
-                    ><span>Snapshot</span><span>First / recount</span
-                    ><span>Result</span><span>Latest by</span><span></span>
+                    <span>Product / SKU</span><span class="text-right">System</span
+                    ><span class="text-right">Counted</span
+                    ><span class="text-right">Difference</span><span>Status</span
+                    ><span></span>
                 </template>
                 <template v-else>
                     <span>No.</span><span>SKU</span><span>Branch</span
@@ -1356,33 +1558,42 @@ const targetColumns =
                             class="grid gap-1 lg:items-center lg:gap-2.5"
                             :class="countColumns"
                         >
-                            <span
-                                class="font-medium lg:truncate"
-                                :title="row.sku_code"
-                                >{{ row.sku_code }}</span
-                            >
-                            <span
-                                class="min-w-0 text-muted-foreground lg:truncate"
-                                :title="`${row.batch_number} · ${row.location}`"
-                                >{{ row.batch_number }} ·
-                                {{ row.location }}</span
+                            <span class="min-w-0"
+                                ><span
+                                    class="block font-semibold lg:truncate"
+                                    :title="row.item ?? row.sku_code"
+                                    >{{ row.item ?? row.sku_code }}</span
+                                ><span
+                                    class="block text-xs text-[#6e6e73] lg:truncate dark:text-muted-foreground"
+                                    :title="`${row.sku_code} · ${row.batch_number} · ${row.location}`"
+                                    >{{ row.sku_code }} · {{ row.batch_number }} ·
+                                    {{ row.location }}</span
+                                ><span
+                                    v-if="latestPerson(row)"
+                                    class="block text-xs text-[#6e6e73] lg:truncate dark:text-muted-foreground"
+                                    :title="peopleText(row, true)"
+                                    data-testid="case-people"
+                                    >Latest by {{ latestPerson(row) }}</span
+                                ></span
                             >
                             <span
                                 v-if="row.blind"
-                                class="text-muted-foreground"
+                                class="text-muted-foreground lg:text-right"
                                 :title="blindNote"
                                 data-testid="blind-count"
                                 ><span class="lg:hidden">{{ blindNote }}</span
                                 ><span class="max-lg:hidden">Blind</span></span
                             >
-                            <span v-else class="tabular-nums lg:truncate"
+                            <span
+                                v-else
+                                class="tabular-nums lg:truncate lg:text-right"
                                 ><span class="text-muted-foreground lg:sr-only"
-                                    >Snapshot </span
+                                    >System </span
                                 >{{ trimQuantity(row.expected_quantity ?? '') }}
                                 {{ row.stock_unit }}</span
                             >
                             <span
-                                class="flex items-center gap-1.5 whitespace-nowrap tabular-nums max-lg:hidden"
+                                class="flex items-center justify-end gap-1.5 font-semibold whitespace-nowrap tabular-nums max-lg:hidden"
                                 ><span>
                                     <button
                                         v-if="
@@ -1435,9 +1646,24 @@ const targetColumns =
                                     }}</template>
                                 </span></span
                             >
+                            <span
+                                class="font-bold tabular-nums lg:text-right"
+                                :class="
+                                    (differenceOf(row) ?? 0) < 0
+                                        ? 'text-[#c7141f] dark:text-red-300'
+                                        : 'text-[#1d7a3a] dark:text-green-300'
+                                "
+                                >{{
+                                    differenceOf(row) !== null
+                                        ? netLabel(String(differenceOf(row)))
+                                        : row.state === 'closed_zero'
+                                          ? 'OK'
+                                          : ''
+                                }}</span
+                            >
                             <span>
                                 <span
-                                    class="inline-flex w-fit items-center rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap"
+                                    class="inline-flex w-fit items-center rounded-full px-[9px] py-0.5 text-xs font-semibold whitespace-nowrap"
                                     :class="resultChip(row).tone"
                                     :title="states[row.state]"
                                     >{{ resultChip(row).text }}</span
@@ -1447,13 +1673,6 @@ const targetColumns =
                                     >{{ states[row.state] }}</span
                                 >
                             </span>
-                            <span
-                                class="min-w-0 text-[12.5px] text-muted-foreground lg:truncate"
-                                :title="peopleText(row, true)"
-                                data-testid="case-people"
-                                ><span class="lg:sr-only">Latest by </span
-                                >{{ latestPerson(row) }}</span
-                            >
                             <span
                                 class="mt-1 flex flex-wrap items-center gap-2 lg:mt-0 lg:flex-nowrap lg:justify-end"
                             >
@@ -1492,14 +1711,14 @@ const targetColumns =
                                     Approve</button
                                 ><button
                                     v-if="row.canReturn"
-                                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
+                                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold whitespace-nowrap text-[#006ae0] hover:bg-primary/10 lg:min-h-0"
                                     data-testid="case-return"
                                     @click="returning = row"
                                 >
                                     Reject</button
                                 ><button
                                     v-if="row.canReverse"
-                                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
+                                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold whitespace-nowrap text-[#006ae0] hover:bg-primary/10 lg:min-h-0"
                                     @click="showCase(row, 'reversal')"
                                 >
                                     Propose reversal</button
@@ -1599,7 +1818,7 @@ const targetColumns =
                     <li
                         v-for="row in stock.cases.rows"
                         :key="row.id"
-                        class="cursor-pointer px-4 py-3 hover:bg-muted/40 lg:py-2.5"
+                        class="cursor-pointer px-4 py-3 text-[13px] hover:bg-muted/40 lg:py-2.5"
                         @click="openHistory($event, row)"
                     >
                         <div
@@ -1620,7 +1839,7 @@ const targetColumns =
                                     :title="row.batch_number"
                                     >{{ row.sku_code }}</span
                                 ><span
-                                    class="block text-xs text-muted-foreground lg:truncate"
+                                    class="block text-xs text-[#6e6e73] lg:truncate dark:text-muted-foreground"
                                     >{{ row.item }}</span
                                 ></span
                             >
@@ -1640,27 +1859,27 @@ const targetColumns =
                                     : formatInventoryReason(row.reason)
                             }}</span>
                             <span
-                                class="min-w-0 text-[12.5px] text-muted-foreground lg:truncate"
+                                class="min-w-0 text-xs text-[#6e6e73] lg:truncate dark:text-muted-foreground"
                                 :title="peopleText(row, true)"
                                 data-testid="case-people"
                                 >{{ row.people?.proposer ?? 'Staff member'
                                 }}<template v-if="row.recordedAt">
-                                    · {{ formatDate(row.recordedAt) }}</template
+                                    · {{ shortDate(row.recordedAt) }}</template
                                 ></span
                             >
                             <span :title="states[row.state]">
-                                <StatusBadge
-                                    :status="row.state"
-                                    :label="caseChip(row).label"
-                                    :tone="caseChip(row).tone"
-                                />
+                                <span
+                                    class="inline-flex rounded-full px-[9px] py-0.5 text-xs font-semibold whitespace-nowrap"
+                                    :class="chipTone[caseChip(row).tone]"
+                                    >{{ caseChip(row).label }}</span
+                                >
                             </span>
                             <span
                                 class="mt-1 flex flex-wrap items-center gap-2 lg:mt-0 lg:flex-nowrap lg:justify-end"
                             >
                                 <button
                                     v-if="row.canCount"
-                                    class="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-3 text-sm font-medium whitespace-nowrap text-primary-foreground hover:bg-primary/85 lg:min-h-9"
+                                    class="inline-flex min-h-11 items-center justify-center rounded-full bg-[#006ae0] px-3 py-[5px] text-xs font-semibold whitespace-nowrap text-white hover:bg-[#006ae0]/90 lg:min-h-0"
                                     @click="
                                         showCase(
                                             row,
@@ -1677,20 +1896,20 @@ const targetColumns =
                                     }}</button
                                 ><button
                                     v-if="row.canApprove"
-                                    class="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-3 text-sm font-medium whitespace-nowrap text-primary-foreground hover:bg-primary/85 lg:min-h-9"
+                                    class="inline-flex min-h-11 items-center justify-center rounded-full bg-[#006ae0] px-3 py-[5px] text-xs font-semibold whitespace-nowrap text-white hover:bg-[#006ae0]/90 lg:min-h-0"
                                     @click="showCase(row, 'approved')"
                                 >
                                     Approve</button
                                 ><button
                                     v-if="row.canReturn"
-                                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
+                                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold whitespace-nowrap text-[#006ae0] hover:bg-primary/10 lg:min-h-0"
                                     data-testid="case-return"
                                     @click="returning = row"
                                 >
                                     Reject</button
                                 ><button
                                     v-if="row.canReverse"
-                                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
+                                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold whitespace-nowrap text-[#006ae0] hover:bg-primary/10 lg:min-h-0"
                                     @click="showCase(row, 'reversal')"
                                 >
                                     Propose reversal</button
@@ -1779,7 +1998,7 @@ const targetColumns =
         <section
             v-if="stock.mode === 'count' && stock.cycle"
             v-show="view === 'due'"
-            class="overflow-hidden rounded-2xl bg-card shadow-card dark:ring-1 dark:ring-white/5"
+            class="shrink-0 overflow-hidden rounded-[14px] border border-black/[0.07] dark:border-white/10"
             aria-labelledby="counts-due-heading"
             data-testid="counts-due"
         >
@@ -1944,7 +2163,7 @@ const targetColumns =
         <section
             v-if="stock.mode === 'count'"
             v-show="view === 'targets'"
-            class="overflow-hidden rounded-2xl bg-card shadow-card dark:ring-1 dark:ring-white/5"
+            class="shrink-0 overflow-hidden rounded-[14px] border border-black/[0.07] dark:border-white/10"
             aria-labelledby="targets-heading"
             data-testid="governed-targets"
         >
@@ -2054,7 +2273,7 @@ const targetColumns =
             </div>
         </section>
         <!-- prettier-ignore -->
-        </div></div>
+        </div><div v-if="sheetPopup" class="flex gap-2.5 border-t border-black/[0.08] px-5 py-3 dark:border-white/10"><button type="button" class="min-h-11 flex-1 rounded-full bg-black/5 px-3 text-sm font-semibold hover:bg-black/10 lg:min-h-10 dark:bg-white/10" @click="closeSheetPopup">Save and continue later</button><button type="button" class="min-h-11 flex-[2] rounded-full px-3 text-sm font-semibold text-white lg:min-h-10" :class="sheetProgress.counted ? 'bg-[#006ae0] hover:bg-[#006ae0]/90' : 'bg-[#8ab6ec] dark:bg-blue-500/40'" data-testid="take-finish" @click="closeSheetPopup">{{ notCounted === 0 ? 'Finish' : `Finish (${notCounted} not counted stay open)` }}</button></div></div></div>
 
         <Dialog v-model:open="open"
             ><DialogContent
@@ -2169,6 +2388,42 @@ const targetColumns =
                         </button>
                     </div>
                 </form></DialogContent
+            ></Dialog
+        >
+        <!-- Page 11 (prototype pop-up): Who does what, the rules GovernedStockService and its permissions enforce. -->
+        <Dialog v-model:open="whoOpen"
+            ><DialogContent
+                :show-close-button="false"
+                class="sm:max-w-[480px]"
+                data-testid="who-does-what"
+                ><DialogHeader
+                    ><DialogTitle>Who does what</DialogTitle
+                    ><DialogDescription
+                        >Stock take and cycle counts at this
+                        branch.</DialogDescription
+                    ></DialogHeader
+                >
+                <ul class="space-y-2 text-[13px]">
+                    <li>
+                        Count and recount: a CA Supervisor or Store Admin. The
+                        recount is by someone other than the first counter.
+                    </li>
+                    <li>
+                        Approve a difference: a CA Supervisor, Finance Officer
+                        or Director who did not count, recount or report it.
+                        Approval moves the stock at once.
+                    </li>
+                    <li>
+                        Everyone else with Inventory can follow the counts here.
+                    </li>
+                </ul>
+                <button
+                    type="button"
+                    class="inline-flex min-h-11 items-center justify-center rounded-full bg-black/5 px-4 text-sm font-semibold hover:bg-black/10 lg:min-h-9 dark:bg-white/10"
+                    @click="whoOpen = false"
+                >
+                    Close
+                </button></DialogContent
             ></Dialog
         >
         <ReturnCaseDialog

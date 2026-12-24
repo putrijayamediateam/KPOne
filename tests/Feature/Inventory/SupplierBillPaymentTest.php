@@ -264,7 +264,7 @@ final class SupplierBillPaymentTest extends VisitTestCase
         $this->assertStringContainsString('"Paid in Bukku"', $csv);
         $this->assertStringContainsString('BUKKU-PV-001', $csv);
         $audit = DB::table('audit_logs')->where('event', 'inventory.supplier_invoices.exported')->sole();
-        $this->assertSame(['row_count' => 1, 'tab' => 'waiting', 'pay' => 'paid'], json_decode((string) $audit->metadata, true));
+        $this->assertSame(['row_count' => 1, 'tab' => 'all', 'pay' => 'paid'], json_decode((string) $audit->metadata, true));
 
         $this->actingAs($this->staff('account_assistant'))->get(route('inventory.supplier-invoices.download', ['pay' => 'paid']))->assertOk();
         $director = $this->staff('director');
