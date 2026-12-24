@@ -18,6 +18,7 @@ test('every Post receipt field has a visible label and its accessible name conta
     for (const heading of ['Counted', 'Expiry', 'Batch']) {
         assert.match(panel, new RegExp(`<th>${heading}</th>`));
     }
+
     for (const name of [
         'counted, quantity this receipt',
         'expiry date',

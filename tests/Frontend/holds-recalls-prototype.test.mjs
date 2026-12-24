@@ -18,6 +18,7 @@ test('Safety holds and recalls: held batches, Place safety hold, Start a recall 
     for (const head of ['Product', 'Batch', 'Why', 'Status']) {
         assert.match(holds, new RegExp(`>${head}</th>`));
     }
+
     assert.doesNotMatch(holds, />Since<\/th>/);
     assert.match(holds, /`Since \$\{since\(row\)\}`/);
 
