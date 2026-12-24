@@ -30,8 +30,7 @@ test('Panel and Finance work queues compile with operational table and action se
     assert.match(work, /<ActionLink[\s\S]*?>\s*Review\s*<\/ActionLink>/);
     assert.match(work, /variant="secondary"/);
     assert.doesNotMatch(work, /<a[\s>]/);
-    // Billing and Panel build, page 2 (prototype): the Panel list's patient is an underlined link to the bill.
-    assert.match(work, /<Link[\s\S]*?text-primary underline/);
+    assert.doesNotMatch(work, /underline/);
     // Page 117 layout A (owner, 10 Dec 2026): the table has a column per invoice part, counted from PARTS.
     assert.match(work, /:columns="columnCount"/);
     // Billing and Panel build, page 1 (prototype): amounts sit left in their columns, like the prototype's table.

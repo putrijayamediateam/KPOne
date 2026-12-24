@@ -19,9 +19,9 @@ final class BillingWorkDirectoryService
     /** Fixed server modes; browser filters cannot choose authority or branch scope.
      * @return array<string, mixed>
      */
-    public function search(User $actor, bool $panel, int $page): array
+    public function search(User $actor, bool $panel, int $page, string $view = 'waiting'): array
     {
-        return DB::transaction(function () use ($actor, $panel, $page): array {
+        return DB::transaction(function () use ($actor, $panel, $page, $view): array {
             $branch = $this->branches->activeBranch($actor);
             abort_unless($branch && $branch->organisation_id === $actor->organisation_id, 404);
             $actor = $this->authority->lock($actor, $branch, $actor->can('billing.summary.branch') ? 'billing.summary.branch' : 'billing.view.branch');
@@ -46,7 +46,19 @@ final class BillingWorkDirectoryService
                         'c.panel_name_snapshot as panel_name', 'ru.name as requested_by_name', 'c.requested_by_user_id', 'c.public_id as proposal_id', 'c.lock_version as proposal_lock_version',
                         'invoices.public_id as invoice_public_id', 'invoices.lock_version as invoice_lock_version', 'v.status as visit_status']);
             }
-            $results = $query->orderByDesc('invoices.id')->paginate(25, page: $page);
+            // Billing page 2 idea 1 (owner OK 24 Dec): Waiting | Approved | All pills; waiting is oldest first, the rest newest first.
+            $counts = [];
+            if ($panel) {
+                $counts = (clone $query)->toBase()->select(DB::raw("count(*) filter (where c.status = 'proposed') as waiting, count(*) filter (where c.status = 'approved') as approved"))->first();
+                $counts = ['waiting' => (int) $counts->waiting, 'approved' => (int) $counts->approved];
+                if ($view !== 'all') {
+                    $query->where('c.status', $view === 'approved' ? 'approved' : 'proposed');
+                }
+                $view === 'waiting' ? $query->orderBy('c.created_at')->orderBy('invoices.id') : $query->orderByDesc('invoices.id');
+            } else {
+                $query->orderByDesc('invoices.id');
+            }
+            $results = $query->paginate(25, page: $page);
             // Read-only: the actor's own existing Panel approval limit (BP-01) at this branch; null when none is set.
             // Display only: approval rules and the limit check at approval are unchanged.
             $limitSen = $panel
@@ -61,7 +73,7 @@ final class BillingWorkDirectoryService
                 ->where('mr.model_type', User::class)->get(['mr.model_id', 'r.name'])->groupBy('model_id') : collect();
 
             return ['mode' => $panel ? 'panel' : 'finance', 'branch' => $branch->name,
-                ...($panel ? ['approvalLimitSen' => $limitSen] : []),
+                ...($panel ? ['approvalLimitSen' => $limitSen, 'view' => $view, 'counts' => $counts] : []),
                 'data' => $results->getCollection()->map(function (Invoice $invoice) use ($panel, $branch, $limitSen, $actor, $canApprove, $roles): array {
                     $row = ['invoiceNumber' => $invoice->invoice_number, 'visitNumber' => $invoice->getAttribute('visit_number'),
                         'patientName' => $invoice->getAttribute('patient_name'), 'branch' => $branch->name,
@@ -81,6 +93,8 @@ final class BillingWorkDirectoryService
                     return [...$row, 'amountSen' => $amount, 'totalSen' => (int) $invoice->total_sen, 'panelName' => $invoice->getAttribute('panel_name'),
                         'proposedBy' => $invoice->getAttribute('requested_by_name') === null ? null : $invoice->getAttribute('requested_by_name').($role ? " ({$role})" : ''),
                         'requestedAt' => CarbonImmutable::parse($invoice->getAttribute('requested_at'))->setTimezone($branch->timezone)->format('j M Y, g:i A'),
+                        'requestedShort' => ($at = CarbonImmutable::parse($invoice->getAttribute('requested_at'))->setTimezone($branch->timezone))->isSameDay(CarbonImmutable::now($branch->timezone)) ? $at->format('g:i A') : $at->format('j M, g:i A'),
+                        'ownProposal' => $row['status'] === 'proposed' && (int) $proposer === $actor->id,
                         'overLimit' => $row['status'] === 'proposed' && $limitSen !== null && $amount > $limitSen,
                         'approve' => $approve ? ['url' => route('billing.approve', [$invoice->getAttribute('visit_number'), $invoice->getAttribute('invoice_public_id'), 'panel', $invoice->getAttribute('proposal_id')]),
                             'lockVersion' => (int) $invoice->getAttribute('invoice_lock_version'), 'proposalLockVersion' => (int) $invoice->getAttribute('proposal_lock_version'), 'branchId' => $branch->id] : null];

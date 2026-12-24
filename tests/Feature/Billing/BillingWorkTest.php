@@ -98,7 +98,9 @@ class BillingWorkTest extends BillingTestCase
             'proposal_lock_version' => $approve['proposalLockVersion'], 'return_to' => 'panel-responsibility'])
             ->assertRedirect(route('clinic.panel-responsibility'));
         $this->assertSame('approved', DB::table('coverage_allocations')->where('invoice_id', $invoice->id)->value('status'));
-        $this->get(route('clinic.panel-responsibility'))->assertOk()->assertInertia(fn (Assert $p) => $p->where('work.data.0.status', 'approved')->where('work.data.0.approve', null));
+        // Idea 1: the approved share leaves Waiting and shows under Approved.
+        $this->get(route('clinic.panel-responsibility'))->assertOk()->assertInertia(fn (Assert $p) => $p->where('work.view', 'waiting')->has('work.data', 0)->where('work.counts', ['waiting' => 0, 'approved' => 1]));
+        $this->get(route('clinic.panel-responsibility', ['view' => 'approved']))->assertOk()->assertInertia(fn (Assert $p) => $p->where('work.data.0.status', 'approved')->where('work.data.0.approve', null));
     }
 
     public function test_finance_navigation_has_financial_summary_only_and_no_new_operational_authority(): void
