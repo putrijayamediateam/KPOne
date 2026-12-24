@@ -8,6 +8,8 @@ import ConsultationTariffPanel from '@/components/catalogue/ConsultationTariffPa
 import PanelPricesReadOnly from '@/components/catalogue/PanelPricesReadOnly.vue';
 import type { PanelPriceLine } from '@/components/catalogue/PanelPricesReadOnly.vue';
 import PanelPriceValue from '@/components/catalogue/PanelPriceValue.vue';
+import type { PrescribingOptionList } from '@/components/catalogue/PrescribingOptionsCard.vue';
+import PrescribingOptionsCard from '@/components/catalogue/PrescribingOptionsCard.vue';
 import InputError from '@/components/InputError.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Button } from '@/components/ui/button';
@@ -71,6 +73,7 @@ type ConsultationTariff = {
 };
 
 const props = defineProps<{
+    prescribingOptions?: PrescribingOptionList[] | null;
     counts: { all: number; active: number; inactive: number };
     services: {
         data: ServiceRow[];
@@ -529,7 +532,7 @@ const toggleDescription = computed(() => {
                 <section
                     v-if="selected"
                     data-testid="service-panel"
-                    class="grid gap-4 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04] max-lg:hidden"
+                    class="grid gap-4 rounded-[18px] bg-info-wash p-[18px] shadow-card ring-1 ring-foreground/[0.04] max-lg:hidden"
                 >
                     <div
                         class="flex flex-wrap items-start justify-between gap-3"
@@ -578,7 +581,7 @@ const toggleDescription = computed(() => {
                     <div class="grid gap-2.5 sm:grid-cols-3">
                         <div
                             v-if="setup.canManagePrices"
-                            class="rounded-[14px] bg-muted/60 p-3"
+                            class="rounded-[14px] bg-card/80 p-3"
                         >
                             <p class="text-xl font-bold tabular-nums">
                                 {{
@@ -596,7 +599,7 @@ const toggleDescription = computed(() => {
                                 }}
                             </p>
                         </div>
-                        <div class="rounded-[14px] bg-muted/60 p-3">
+                        <div class="rounded-[14px] bg-card/80 p-3">
                             <p class="text-xl font-bold">No stock</p>
                             <p class="text-xs text-muted-foreground">
                                 Not counted in Inventory
@@ -611,6 +614,50 @@ const toggleDescription = computed(() => {
                     The doctor or counter picks this service on the bill the
                     same way as a medicine. It has no SKU, batch or stock.
                 </section>
+                <!-- Prototype parity (24 Dec 2026): the service's Details card. -->
+                <section
+                    v-if="selected"
+                    class="grid gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04] max-lg:hidden"
+                    aria-label="Details"
+                    data-testid="service-details"
+                >
+                    <h2 class="text-base font-bold">Details</h2>
+                    <dl class="grid gap-3 sm:grid-cols-3">
+                        <div
+                            v-for="fact in [
+                                {
+                                    k: 'Category',
+                                    v: selected.category || 'Service',
+                                },
+                                {
+                                    k: 'Shows on the bill',
+                                    v: 'Yes, as one line',
+                                },
+                                {
+                                    k: 'Panel default price',
+                                    v: selected.panelDefaultAmountRm
+                                        ? `RM ${selected.panelDefaultAmountRm}`
+                                        : '—',
+                                },
+                                { k: 'Counted in Inventory', v: 'No' },
+                                { k: 'Charged per', v: selected.orderUnit },
+                            ]"
+                            :key="fact.k"
+                            class="grid min-w-0 gap-0.5 border-b border-black/[0.07] pb-1.5 dark:border-white/10"
+                        >
+                            <dt class="text-xs text-muted-foreground">
+                                {{ fact.k }}
+                            </dt>
+                            <dd class="text-[13.5px] break-words">
+                                {{ fact.v }}
+                            </dd>
+                        </div>
+                    </dl>
+                </section>
+                <PrescribingOptionsCard
+                    v-if="selected && prescribingOptions"
+                    :lists="prescribingOptions"
+                />
                 <!-- Run test (owner, 21 Dec 2026): the prototype has no tariff box under every service; it shows on a
                      Consultation service and stays one click away from the others. -->
                 <button
