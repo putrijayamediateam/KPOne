@@ -11,5 +11,5 @@ defineProps<{
 </script>
 <template>
     <BoardDialogFrame :board="board" close-href="/registration?tab=billing" />
-    <BillingWorkspace :billing="billing" manage />
+    <BillingWorkspace :billing="billing" />
 </template>

@@ -25,8 +25,9 @@ test('every receipt layout shows the name only when the server sends it', () => 
     const lines =
         billing.match(/Recorded by\s*\{\{ receipt\.recordedBy \}\}/g) ?? [];
 
-    assert.equal(guarded.length, 4);
-    assert.equal(lines.length, 4);
+    // Billing page 5 (owner pick A): the read-only receipt list left; every receipt row has Print and Reverse.
+    assert.equal(guarded.length, 3);
+    assert.equal(lines.length, 3);
 });
 
 test('the printed invoice and receipt never render a staff name', () => {

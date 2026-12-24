@@ -53,8 +53,11 @@ class BillingController extends Controller
 
     public function payments(Request $request, Visit $visit, BillingDirectoryService $directory): Response
     {
-        // Billing and Panel build, page 5: the second tab of the same bill pop-up, over the same board.
-        return Inertia::render('Billing/Payments', ['billing' => $directory->detail($request->user(), $visit), 'board' => Inertia::defer(fn () => app(VisitDirectoryService::class)->backdropBoard($request->user()))]);
+        // Billing page 5 (owner pick A, 24 Dec 2026): the old Payments address opens the same one bill pop-up.
+        return Inertia::render('Billing/Payments', ['billing' => $directory->detail($request->user(), $visit) + [
+            'waitingToPay' => $directory->waitingToPay($request->user(), $visit),
+            'payFacts' => app(DispensaryDirectoryService::class)->billingFacts($request->user(), $visit),
+        ], 'board' => Inertia::defer(fn () => app(VisitDirectoryService::class)->backdropBoard($request->user())), ]);
     }
 
     public function family(Request $request, Visit $visit, FamilyBillService $service): Response

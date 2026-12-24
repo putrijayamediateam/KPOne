@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { Head, router, usePage } from '@inertiajs/vue3';
 import {
     Banknote,
     CalendarClock,
@@ -311,21 +311,6 @@ const panelOptions = computed(() => [
     })),
 ]);
 const panel = computed(() => props.billing.panel?.panelName);
-// Billing and Panel build, page 5 (prototype): one bill, two tabs.
-const billTabs = computed(() => [
-    {
-        href: base.value,
-        label: isCompleted.value ? 'Bill' : 'Pay',
-        chosen: !props.manage,
-        testid: undefined,
-    },
-    {
-        href: base.value + '/payments',
-        label: 'Payments and corrections',
-        chosen: props.manage,
-        testid: 'billing-header-manage',
-    },
-]);
 const lines = computed(
     () =>
         props.billing.invoice?.lines.filter(
@@ -628,29 +613,7 @@ const reverse = (receipt: Receipt) =>
                         class="rounded-full"
                         >Family bill</ActionLink
                     >
-                    <!-- Billing and Panel build, page 5 (prototype): one bill, two tabs. -->
-                    <nav
-                        v-if="billing.invoice"
-                        aria-label="This bill"
-                        class="relative inline-flex rounded-full bg-muted p-1"
-                        data-testid="billing-tabs"
-                    >
-                        <SlidingPill remember="billing-bill" />
-                        <Link
-                            v-for="t in billTabs"
-                            :key="t.href"
-                            :href="t.href"
-                            class="inline-flex min-h-9 items-center rounded-full px-4 text-[14px] font-semibold whitespace-nowrap"
-                            :class="
-                                t.chosen
-                                    ? 'bg-card text-foreground shadow-card'
-                                    : 'text-muted-foreground hover:text-foreground'
-                            "
-                            :aria-current="t.chosen ? 'page' : undefined"
-                            :data-testid="t.testid"
-                            >{{ t.label }}</Link
-                        >
-                    </nav>
+
                     <template v-if="!manage && billing.invoice"
                         ><IssuePrintButton
                             v-if="billing.can.print && billing.can.printInvoice"
@@ -1081,20 +1044,6 @@ const reverse = (receipt: Receipt) =>
                         </ul>
                     </div>
                 </section>
-                <ReceiptRefunds
-                    v-if="billing.refunds"
-                    :refunds="billing.refunds"
-                    :base="base"
-                    :manage="manage"
-                    :corrections-below="!!billing.corrections"
-                />
-                <ReceiptCorrections
-                    v-if="billing.corrections"
-                    :corrections="billing.corrections"
-                    :base="invoiceBase"
-                    :due-now-sen="billing.invoice?.state.due_now ?? 0"
-                    :manage="manage"
-                />
                 <!-- CL3 (demo PatientBilling): the visit's timeline and the page's helpful info. -->
                 <div
                     v-if="billing.activity"
@@ -1566,12 +1515,7 @@ const reverse = (receipt: Receipt) =>
                     >
                         <h3 class="font-medium">Payments</h3>
                         <div class="flex gap-2">
-                            <ActionLink
-                                v-if="!manage"
-                                :href="`${base}/payments`"
-                                variant="outline"
-                                >Manage</ActionLink
-                            ><DropdownMenu
+                            <DropdownMenu
                                 v-if="
                                     billing.can.pay ||
                                     billing.can.panelPropose ||
@@ -1684,9 +1628,12 @@ const reverse = (receipt: Receipt) =>
                             </div>
                         </li>
                     </ul>
+                    <!-- Page 5 (owner pick A): one bill pop-up, so every receipt carries its Print and Reverse here. -->
                     <ul
-                        v-if="manage && billing.payments.length"
-                        class="space-y-2 px-3 pb-3 sm:hidden"
+                        v-if="billing.payments.length"
+                        class="space-y-2 px-3 pb-3"
+                        :class="manage && 'sm:hidden'"
+                        aria-label="Receipts"
                     >
                         <li
                             v-for="receipt in billing.payments"
@@ -1727,11 +1674,11 @@ const reverse = (receipt: Receipt) =>
                             >
                                 Recorded by {{ receipt.recordedBy }}
                             </p>
-                            <StatusBadge
-                                :status="receipt.status"
-                                :tone="receiptTone(receipt.status)"
-                            />
-                            <div class="flex flex-wrap gap-2">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <StatusBadge
+                                    :status="receipt.status"
+                                    :tone="receiptTone(receipt.status)"
+                                />
                                 <IssuePrintButton
                                     v-if="billing.can.print"
                                     :url="`${invoiceBase}/receipts/${receipt.publicId}/issue`"
@@ -1751,52 +1698,6 @@ const reverse = (receipt: Receipt) =>
                                     >Reverse recording error</Button
                                 >
                             </div>
-                        </li>
-                    </ul>
-                    <ul
-                        v-if="!manage && billing.payments.length"
-                        class="divide-y"
-                    >
-                        <li
-                            v-for="receipt in billing.payments"
-                            :key="receipt.publicId"
-                            class="p-3"
-                        >
-                            <div class="flex justify-between gap-2">
-                                <span class="font-medium">{{
-                                    receipt.method
-                                }}</span
-                                ><span class="tabular-nums">{{
-                                    myr(receipt.amountSen)
-                                }}</span>
-                            </div>
-                            <div class="mt-1 text-xs text-muted-foreground">
-                                {{ receipt.number }} ·
-                                {{ receipt.receivedAt }}
-                                <span
-                                    >·
-                                    <span class="capitalize">{{
-                                        receipt.status
-                                    }}</span></span
-                                >
-                            </div>
-                            <p
-                                v-if="receipt.refundedSen"
-                                class="text-xs text-muted-foreground tabular-nums"
-                                data-testid="payment-refunded"
-                            >
-                                Refunded {{ myr(receipt.refundedSen) }} ·
-                                {{
-                                    myr(receipt.amountSen - receipt.refundedSen)
-                                }}
-                                kept
-                            </p>
-                            <p
-                                v-if="receipt.recordedBy"
-                                class="text-xs break-words text-muted-foreground"
-                            >
-                                Recorded by {{ receipt.recordedBy }}
-                            </p>
                         </li>
                     </ul>
                 </section>
@@ -2006,6 +1907,20 @@ const reverse = (receipt: Receipt) =>
                             () => (voidOpen = false),
                         )
                     "
+                />
+                <ReceiptRefunds
+                    v-if="billing.refunds"
+                    :refunds="billing.refunds"
+                    :base="base"
+                    :manage="manage"
+                    :corrections-below="!!billing.corrections"
+                />
+                <ReceiptCorrections
+                    v-if="billing.corrections"
+                    :corrections="billing.corrections"
+                    :base="invoiceBase"
+                    :due-now-sen="billing.invoice?.state.due_now ?? 0"
+                    :manage="manage"
                 />
                 <BillingCompletionDialog
                     v-if="!manage && billing.invoice"

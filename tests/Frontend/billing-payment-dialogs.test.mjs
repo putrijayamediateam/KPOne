@@ -219,7 +219,8 @@ test('denied actions cannot open dialogs and Manage compiles with completion res
     assert.match(source, /v-if="!manage && billing.can.complete"/);
     assert.match(
         read('resources/js/pages/Billing/Payments.vue'),
-        /<BillingWorkspace :billing="billing" manage/,
+        // Billing page 5 (owner pick A, 24 Dec 2026): the old Payments address opens the same one bill pop-up.
+        /<BillingWorkspace :billing="billing" \/>/,
     );
     assert.match(
         source,
