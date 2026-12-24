@@ -31,12 +31,14 @@ const props = defineProps<{
 
 const rows = computed(() =>
     props.log.rows.map((r) => [
-        r.receivedAt,
+        r.receivedAt.replace(/ \d{4},.*$/, ''),
         r.supplier,
         r.orderNumber,
         String(r.lines.length),
         [
-            r.deliveryReference ? `DO ${r.deliveryReference}` : '',
+            r.deliveryReference
+                ? r.deliveryReference.replace(/^(?!DO)/i, 'DO ')
+                : '',
             `received by ${r.receivedBy}`,
             r.photos.length
                 ? `${r.photos.length} photo${r.photos.length === 1 ? '' : 's'}`

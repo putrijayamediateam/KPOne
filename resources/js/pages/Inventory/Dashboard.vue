@@ -311,7 +311,8 @@ const pill = (on: boolean): string =>
                 <Button
                     type="button"
                     variant="outline"
-                    class="min-h-11 rounded-full lg:min-h-9"
+                    size="sm"
+                    class="min-h-11 rounded-full px-3.5 text-[13px] font-semibold lg:min-h-8"
                     data-testid="dashboard-csv"
                     @click="download"
                     >Download CSV</Button
