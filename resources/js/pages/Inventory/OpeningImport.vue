@@ -196,9 +196,18 @@ const fileOpen = ref(false);
 // Prototype parity (owner, 20 Dec 2026): the upload steps open from Upload CSV on the active branch's row.
 const uploadOpen = ref(props.import.recorded > 0);
 const statusWords = {
-    signed: ['Signed off', 'bg-success-wash text-success'],
-    wait: ['Waiting for sign-off', 'bg-warning-wash text-warning-strong'],
-    none: ['Not started', 'bg-muted text-muted-foreground'],
+    signed: [
+        'Signed off',
+        'bg-[#e9f8ee] text-[#1d7a3a] dark:bg-green-500/15 dark:text-green-200',
+    ],
+    wait: [
+        'Waiting for sign-off',
+        'bg-[#fff4dc] text-[#8a5a00] dark:bg-amber-500/15 dark:text-amber-200',
+    ],
+    none: [
+        'Not started',
+        'bg-black/5 text-[#6e6e73] dark:bg-white/10 dark:text-muted-foreground',
+    ],
 } as const;
 const readinessRows = computed(
     () =>
@@ -295,11 +304,13 @@ const holds = (name: string) =>
                 <div class="min-w-0">
                     <h2
                         id="opening-branches-heading"
-                        class="text-[17px] font-semibold"
+                        class="text-base font-bold"
                     >
                         Opening stock
                     </h2>
-                    <p class="text-[13px] text-muted-foreground">
+                    <p
+                        class="text-xs text-[#6e6e73] dark:text-muted-foreground"
+                    >
                         One-off, before a branch goes live: upload the count
                         sheet (batch, expiry, cost), then another person signs
                         it off. Batch and expiry cannot change after that.
@@ -309,19 +320,37 @@ const holds = (name: string) =>
                     v-if="holds('inventory.references.manage.organisation')"
                     href="/inventory/setup"
                     variant="outline"
-                    class="min-h-11 rounded-full lg:min-h-9"
+                    class="inline-flex min-h-11 items-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold text-[#006ae0] hover:bg-primary/10 lg:h-auto lg:min-h-0"
                     data-testid="opening-add-medicine"
                     >Add medicine to stock</ActionLink
                 >
             </div>
-            <table class="w-full text-[13px]">
-                <thead class="text-left text-muted-foreground">
-                    <tr class="border-b border-border/60">
-                        <th class="px-2 py-2 font-medium">Branch</th>
-                        <th class="px-2 py-2 font-medium">Lines</th>
-                        <th class="px-2 py-2 font-medium">Note</th>
-                        <th class="px-2 py-2 font-medium">Status</th>
-                        <th class="px-2 py-2">
+            <table class="w-full border-collapse text-[13px]">
+                <thead>
+                    <tr>
+                        <th
+                            class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                        >
+                            Branch
+                        </th>
+                        <th
+                            class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                        >
+                            Lines
+                        </th>
+                        <th
+                            class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                        >
+                            Note
+                        </th>
+                        <th
+                            class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                        >
+                            Status
+                        </th>
+                        <th
+                            class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                        >
                             <span class="sr-only">Action</span>
                         </th>
                     </tr>
@@ -330,28 +359,30 @@ const holds = (name: string) =>
                     <tr
                         v-for="branch in props.import.branches"
                         :key="branch.id"
-                        class="border-b border-border/60 last:border-b-0"
+                        class="[&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10"
                     >
-                        <td class="px-2 py-2.5 font-semibold">
+                        <td class="px-1.5 py-2.5 align-middle font-semibold">
                             {{ branch.name }}
                         </td>
-                        <td class="px-2 py-2.5 tabular-nums">
+                        <td class="px-1.5 py-2.5 align-middle tabular-nums">
                             {{ branch.lines }}
                         </td>
-                        <td class="px-2 py-2.5">{{ branch.note }}</td>
-                        <td class="px-2 py-2.5">
+                        <td class="px-1.5 py-2.5 align-middle">
+                            {{ branch.note }}
+                        </td>
+                        <td class="px-1.5 py-2.5 align-middle">
                             <span
-                                class="rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap"
+                                class="rounded-full px-[9px] py-0.5 text-xs font-semibold whitespace-nowrap"
                                 :class="statusWords[branch.status][1]"
                                 >{{ statusWords[branch.status][0] }}</span
                             >
                         </td>
-                        <td class="px-2 py-2.5 text-right">
+                        <td class="px-1.5 py-2.5 text-right align-middle">
                             <template v-if="branch.active">
                                 <Button
                                     v-if="branch.status === 'wait'"
                                     type="button"
-                                    class="min-h-11 rounded-full lg:min-h-9"
+                                    class="inline-flex min-h-11 items-center rounded-full bg-[#006ae0] px-3 py-[5px] text-xs font-semibold text-white hover:bg-[#006ae0]/90 lg:h-auto lg:min-h-0"
                                     data-testid="opening-sign-off"
                                     @click="signOpen = true"
                                     >Sign off</Button
@@ -359,7 +390,7 @@ const holds = (name: string) =>
                                 <Button
                                     v-else
                                     type="button"
-                                    class="min-h-11 rounded-full lg:min-h-9"
+                                    class="inline-flex min-h-11 items-center rounded-full bg-[#006ae0] px-3 py-[5px] text-xs font-semibold text-white hover:bg-[#006ae0]/90 lg:h-auto lg:min-h-0"
                                     :aria-expanded="uploadOpen"
                                     aria-controls="opening-import-steps"
                                     data-testid="opening-upload-csv"
@@ -510,11 +541,13 @@ const holds = (name: string) =>
                 <div class="min-w-0">
                     <h2
                         id="opening-readiness-heading"
-                        class="text-[17px] font-semibold"
+                        class="text-base font-bold"
                     >
                         Readiness
                     </h2>
-                    <p class="text-[13px] text-muted-foreground">
+                    <p
+                        class="text-xs text-[#6e6e73] dark:text-muted-foreground"
+                    >
                         Before a branch goes live: things to fix so stock is
                         right from day one.
                     </p>
@@ -522,7 +555,7 @@ const holds = (name: string) =>
                 <Button
                     type="button"
                     variant="outline"
-                    class="min-h-11 rounded-full lg:min-h-9"
+                    class="inline-flex min-h-11 items-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold text-[#006ae0] hover:bg-primary/10 lg:h-auto lg:min-h-0"
                     :aria-expanded="whyOpen"
                     aria-controls="opening-readiness-why"
                     @click="whyOpen = !whyOpen"
@@ -537,35 +570,49 @@ const holds = (name: string) =>
                 A shared barcode opens the wrong item; an unchecked count or
                 base unit puts the wrong quantity in stock.
             </p>
-            <table class="w-full text-[13px]">
-                <thead class="text-left text-muted-foreground">
-                    <tr class="border-b border-border/60">
-                        <th class="px-2 py-2 font-medium">Check</th>
-                        <th class="px-2 py-2 font-medium">Count</th>
-                        <th class="px-2 py-2 font-medium">Status</th>
+            <table class="w-full border-collapse text-[13px]">
+                <thead>
+                    <tr>
+                        <th
+                            class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                        >
+                            Check
+                        </th>
+                        <th
+                            class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                        >
+                            Count
+                        </th>
+                        <th
+                            class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                        >
+                            Status
+                        </th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr
                         v-for="[label, count] in readinessRows"
                         :key="label"
-                        class="border-b border-border/60 last:border-b-0"
+                        class="[&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10"
                     >
-                        <td class="px-2 py-2.5 font-semibold">
+                        <td class="px-1.5 py-2.5 align-middle font-semibold">
                             <a
                                 href="/inventory/readiness"
                                 class="hover:underline"
                                 >{{ label }}</a
                             >
                         </td>
-                        <td class="px-2 py-2.5 tabular-nums">{{ count }}</td>
-                        <td class="px-2 py-2.5">
+                        <td class="px-1.5 py-2.5 align-middle tabular-nums">
+                            {{ count }}
+                        </td>
+                        <td class="px-1.5 py-2.5 align-middle">
                             <span
-                                class="rounded-full px-2 py-0.5 text-xs font-medium"
+                                class="rounded-full px-[9px] py-0.5 text-xs font-semibold"
                                 :class="
                                     count
-                                        ? 'bg-warning-wash text-warning-strong'
-                                        : 'bg-success-wash text-success'
+                                        ? 'bg-[#fff4dc] text-[#8a5a00] dark:bg-amber-500/15 dark:text-amber-200'
+                                        : 'bg-[#e9f8ee] text-[#1d7a3a] dark:bg-green-500/15 dark:text-green-200'
                                 "
                                 >{{ count ? 'To fix' : 'OK' }}</span
                             >

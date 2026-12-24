@@ -203,6 +203,7 @@ class PackConversionTest extends VisitTestCase
         $list = app(PackConversionDirectory::class)->waitingList($this->checker, 'Asia/Kuala_Lumpur');
         $this->assertCount(1, $list);
         $this->assertTrue($list[0]['waiting']['canCheck']);
+        $this->assertMatchesRegularExpression('/^PK-\d{4}-\d{2}$/', $list[0]['number']);
         $this->assertArrayNotHasKey('basePerPack', $list[0]['waiting']);
         $this->assertSame(60, app(PackConversionDirectory::class)->waitingList($this->proposer, 'Asia/Kuala_Lumpur')[0]['waiting']['basePerPack']);
     }
