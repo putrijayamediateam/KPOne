@@ -2,6 +2,7 @@
 
 namespace Tests\Support;
 
+use App\Domain\Clinical\Dispensary\Models\DispensaryCase;
 use App\Domain\Clinical\Dispensary\Models\DispensaryHandoff;
 use App\Domain\Clinical\Dispensary\Services\DispensaryHandoffService;
 use App\Domain\Clinical\Dispensary\Services\DispensaryService;
@@ -16,6 +17,7 @@ use App\Domain\Organisation\Inventory\Models\MedicineCatalogueInventorySku;
 use App\Domain\Organisation\Inventory\Services\InventoryMovementService;
 use App\Domain\Organisation\Models\Branch;
 use App\Domain\Organisation\Models\BranchDispensarySetting;
+use App\Models\User;
 use Illuminate\Support\Str;
 
 /**
@@ -86,5 +88,20 @@ trait DoctorCheckFixtures
     {
         $row = BranchDispensarySetting::query()->where('branch_id', $branch->id)->first() ?? new BranchDispensarySetting;
         $row->forceFill(['organisation_id' => $branch->organisation_id, 'branch_id' => $branch->id, 'doctor_check_required' => $on, 'lock_version' => $row->exists ? $row->lock_version + 1 : 1])->save();
+    }
+
+    /**
+     * Owner, 23 Dec 2026: the CA can no longer send a case to the doctor's check. Cases that were already waiting can
+     * still be verified or sent back, so the tests put a prepared case straight into that state, as the send did.
+     */
+    protected function waitingForCheck(DispensaryCase $case, User $by): DispensaryCase
+    {
+        $case->refresh()->forceFill([
+            'status' => DispensaryCase::STATUS_AWAITING_DOCTOR_CHECK, 'doctor_check_required' => true,
+            'sent_for_check_at' => now()->utc(), 'sent_for_check_by_user_id' => $by->id,
+            'sent_for_check_retry_key' => (string) Str::uuid(), 'lock_version' => $case->lock_version + 1,
+        ])->save();
+
+        return $case->fresh(['handoffs.items']) ?? $case;
     }
 }

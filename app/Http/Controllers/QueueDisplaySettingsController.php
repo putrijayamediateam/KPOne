@@ -8,6 +8,7 @@ use App\Domain\Queue\Display\QueueDisplayAccess;
 use App\Domain\Queue\Display\QueueDisplayAdministrationService;
 use App\Domain\Queue\Display\QueueDisplayFeedService;
 use App\Domain\Queue\Display\QueueDisplaySavedService;
+use App\Domain\Queue\Display\TvThemeCalendar;
 use App\Domain\Queue\Models\BranchDisplaySetting;
 use App\Domain\Queue\Models\BranchRoom;
 use Illuminate\Http\RedirectResponse;
@@ -106,6 +107,7 @@ class QueueDisplaySettingsController extends Controller
             'youtube_url' => ['nullable', 'string', 'max:300'],
             'poster_seconds' => ['required', 'integer', 'min:5', 'max:120'],
             'call_display_mode' => ['required', 'string', Rule::in(BranchDisplaySetting::MODES)],
+            'tv_theme' => ['sometimes', 'string', Rule::in(TvThemeCalendar::CHOICES)],
             'lock_version' => ['required', 'integer', 'min:0'],
         ]);
         $this->stay($branch, fn () => $service->updateSettings($request->user(), $branch, [
@@ -113,6 +115,7 @@ class QueueDisplaySettingsController extends Controller
             'youtube_url' => $validated['youtube_url'] ?? null,
             'poster_seconds' => (int) $validated['poster_seconds'],
             'call_display_mode' => (string) $validated['call_display_mode'],
+            'tv_theme' => (string) ($validated['tv_theme'] ?? TvThemeCalendar::AUTO),
             'lock_version' => (int) $validated['lock_version'],
         ]));
 

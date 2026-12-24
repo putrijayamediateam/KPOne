@@ -66,12 +66,14 @@ class QueuePerformanceTest extends QueueTestCase
             // silently return.
             // 21: one read of the person's Version 2 preference, needed on every full page render now that the switch
             // is offered to every staff account (it was 20 when only the Director was offered it).
-            $this->assertLessThanOrEqual(21, $getCount);
-            $this->assertLessThanOrEqual(19, $pollCount);
-            $this->assertLessThan(26, $getCount);
-            $this->assertLessThan(25, $pollCount);
-            $this->assertLessThanOrEqual(19, $filteredPollCount);
-            $this->assertLessThan(25, $filteredPollCount);
+            // 24 and 22: rebuild page 8 (owner, 23 Dec 2026) adds the "Doctor and room" column, three batched reads per page
+            // (today's chosen rooms, the roster table check and today's shifts), the same for any number of rows.
+            $this->assertLessThanOrEqual(24, $getCount);
+            $this->assertLessThanOrEqual(22, $pollCount);
+            $this->assertLessThan(29, $getCount);
+            $this->assertLessThan(28, $pollCount);
+            $this->assertLessThanOrEqual(22, $filteredPollCount);
+            $this->assertLessThan(28, $filteredPollCount);
             $this->assertContains('queue/search', config('inertia.devtools.except'));
         } finally {
             Date::setTestNow();

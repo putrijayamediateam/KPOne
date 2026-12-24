@@ -33,7 +33,7 @@ test('backdrop pages are lazy components with type-only imports for their props'
     for (const file of [
         'resources/js/pages/Registration/Create.vue',
         'resources/js/pages/Patient/Create.vue',
-        'resources/js/pages/Patient/MergeRequests.vue',
+        // Patient/MergeRequests.vue left (owner, 22 Dec 2026, rebuild page 7): a Patients tab, no backdrop.
     ]) {
         const source = readFileSync(file, 'utf8');
         assert.match(

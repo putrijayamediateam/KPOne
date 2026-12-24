@@ -24,9 +24,9 @@ test('the Activate and Deactivate button in a room row is an outline button, not
     );
 });
 
-test('removing a poster is an outline button with red text (one filled button on the page), 44 px on phones', () => {
+test('removing a poster is red text in its table row (rebuild page 12, prototype), 44 px on phones', () => {
     assert.match(
         settings,
-        /variant="outline"\s+class="w-full text-destructive max-lg:min-h-11"\s+@click="removePoster\(poster\.id\)"/,
+        /class="cursor-pointer text-\[14px\] font-semibold text-\[#c7141f\] hover:underline max-lg:min-h-11 dark:text-red-400"\s+@click="removePoster\(poster\.id\)"/,
     );
 });

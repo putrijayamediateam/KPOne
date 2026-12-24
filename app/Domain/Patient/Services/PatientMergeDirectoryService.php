@@ -71,7 +71,8 @@ final class PatientMergeDirectoryService
         return [
             'open' => (clone $base)->where('status', PatientMergeRequest::STATUS_PROPOSED)->orderBy('id')->limit(100)->get()
                 ->map(fn (PatientMergeRequest $request): array => $this->request($actor, $request))->values()->all(),
-            'recent' => (clone $base)->where('status', '<>', PatientMergeRequest::STATUS_PROPOSED)->orderByDesc('decided_at')->limit(25)->get()
+            'recent' => (clone $base)->where('status', '<>', PatientMergeRequest::STATUS_PROPOSED)
+                ->where('decided_at', '>=', now()->subDays(30))->orderByDesc('decided_at')->limit(25)->get()
                 ->map(fn (PatientMergeRequest $request): array => $this->request($actor, $request))->values()->all(),
         ];
     }

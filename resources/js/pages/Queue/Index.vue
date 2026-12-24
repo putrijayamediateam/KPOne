@@ -23,19 +23,15 @@ import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
 import { OperationalSelect } from '@/components/ui/select';
-import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
-import OperationalTabs from '@/components/ui/tabs/OperationalTabs.vue';
 import { useCallReadinessAlerts } from '@/composables/useCallReadinessAlerts';
 import { useTreatmentDoneAlerts } from '@/composables/useTreatmentDoneAlerts';
 import { completedShownLine, servingShownLine } from '@/lib/completed-tab';
 import { formatDate } from '@/lib/presentation';
 import {
     applyQueueFilters,
-    clearQueueFilters,
     createQueuePollingLifecycle,
     emptyQueueFilters,
     mergeQueuePollSnapshot,
@@ -75,13 +71,6 @@ const callNextOpen = ref(false);
 const soundLabel = computed(
     () =>
         `Notification sound: ${readyAlerts.chimeEnabled.value ? 'On' : 'Off'}`,
-);
-// The doctor's room today beside the branch in the title row. Display only.
-const myRoomName = computed(
-    () =>
-        props.roomChoice?.rooms.find(
-            (room) => room.id === props.roomChoice?.currentRoomId,
-        )?.name ?? null,
 );
 const roomError = ref('');
 const roomOptions = computed(() => [
@@ -296,6 +285,8 @@ const toBoardRow = (row: QueueRow): PatientBoardRow => ({
     treatmentMinutes: treatmentMinutes(row.treatmentProgress, effectiveNowMs()),
     patientName: row.patientName,
     patientNumber: row.patientNumber,
+    patientAgeSex: row.patientAgeSex ?? null,
+    doctorRoom: row.doctorRoom ?? null,
     visitNumber: row.visitNumber,
     queueNumber: row.queueNumber,
     arrivedDate: formatDate(row.operationalDate),
@@ -313,6 +304,14 @@ const toBoardRow = (row: QueueRow): PatientBoardRow => ({
             : '—',
     waitingMinutes:
         !row.isHeld && row.status === 'waiting' ? elapsedMinutes(row) : null,
+    // Rebuild page 8 (prototype "Duration"): minutes at this step; a held or completed row shows none.
+    stepMinutes:
+        !row.isHeld && (row.status === 'waiting' || row.status === 'serving')
+            ? elapsedMinutes(row)
+            : null,
+    carryOver:
+        row.status === 'waiting' &&
+        row.operationalDate !== live.value.operationalDate,
     priority: row.priority,
     returnedFromDispensary: row.returnedFromDispensary,
     dispensaryCheckWaiting: row.dispensaryCheckWaiting,
@@ -320,10 +319,7 @@ const toBoardRow = (row: QueueRow): PatientBoardRow => ({
         ? row.isHeldTooLong
             ? 'On Hold · 30+ min'
             : 'On Hold'
-        : row.status === 'waiting' &&
-            row.operationalDate !== live.value.operationalDate
-          ? 'Waiting · carry-over'
-          : queuePresentationLabel(row),
+        : queuePresentationLabel(row),
     statusTone: row.isHeld
         ? 'held'
         : row.status === 'serving'
@@ -572,16 +568,6 @@ const selectOperationalTab = (value: string) => {
     selectTab(value as QueueTab);
     void revealSelectedTab().then(updateTabFade);
 };
-const clearFilters = () => {
-    void replaceAppliedRefresh(() => {
-        draftValidationError.value = '';
-        clearQueueFilters(
-            draftFilters,
-            appliedFilters,
-            statusForTab(activeTab.value),
-        );
-    });
-};
 const source = (row: PatientBoardRow) => row.source as QueueRow;
 const requestCall = (row: PatientBoardRow) => {
     if (busyKey.value !== null) {
@@ -762,31 +748,38 @@ onBeforeUnmount(() => {
 
 <template>
     <Head title="Consultation" />
-    <main class="flex w-full flex-1 flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8">
-        <!-- Clean Look: visible page header (PageHeader classes). Demo MyQueue: on the doctor's own queue the branch and the
-             doctor's room today sit beside the title; the branch board keeps the branch under the title. -->
-        <header class="flex flex-wrap items-start justify-between gap-4">
-            <div class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+    <!-- Rebuild page 8 (owner, 22 Dec 2026: "same as the prototype, from font to button"): the prototype's Consultation
+         queue, the same card as the Registration board: status pills with grey counts, Call next and the sound on the
+         right (the doctor's room today before them), the search and urgency pills, then the rows. -->
+    <main
+        class="flex w-full flex-1 flex-col gap-4 px-4 pt-[22px] pb-10 text-[14px] leading-[1.45] text-[#1d1d1f] sm:px-[26px] dark:text-foreground"
+    >
+        <header class="flex flex-wrap items-center justify-between gap-3">
+            <div>
                 <h1
-                    class="text-[26px] font-semibold tracking-[-0.02em] text-foreground lg:text-[30px]"
+                    class="m-0 text-[26px] leading-[1.15] font-bold text-foreground"
                 >
                     Consultation queue
                 </h1>
-                <p
-                    class="text-[13px] text-muted-foreground"
+                <div
+                    class="mt-0.5 text-[13px] text-[#6e6e73] dark:text-zinc-400"
                     data-testid="queue-subtitle"
                 >
-                    {{ live.branch.name
-                    }}<template v-if="live.scope === 'own' && myRoomName">
-                        · {{ myRoomName }}</template
-                    >
-                </p>
+                    A doctor sees only their own patients. Everyone else sees
+                    all doctors.
+                </div>
+            </div>
+            <div class="w-40">
+                <OperationalSelect
+                    label="Branch"
+                    trigger-class="border-0 !h-[38px] !rounded-[10px] !border-[1px] border-solid !border-[#007aff] !bg-white font-bold shadow-[0_1px_4px_rgba(0,0,0,0.08)] dark:!bg-card"
+                    :model-value="live.branch.id"
+                    :options="[
+                        { value: live.branch.id, label: live.branch.name },
+                    ]"
+                />
             </div>
         </header>
-        <!-- Clinic operation build (owner, 19-20 Dec 2026, from the prototype): the Consultation queue looks like the
-             Registration board. One card holds the status pills with Call next and the sound beside them, then the search
-             and the urgency pills; the quiet rows open the visit pop-up. The doctor sees the same board with their own
-             patients and their room today; there is no right column and no dark island. -->
         <RedZoneAlertBanner
             v-if="
                 page.props.auth.permissions.includes('queue.call.own') ||
@@ -797,23 +790,53 @@ onBeforeUnmount(() => {
             :branch-id="live.branch.id"
         />
         <MySalesTarget v-if="mySalesTarget" :target="mySalesTarget" />
-        <div
-            class="flex flex-col gap-3 rounded-2xl bg-card p-3 shadow-card dark:ring-1 dark:ring-white/5"
+        <section
+            id="queue-board-card"
+            class="min-w-0 rounded-[18px] bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_2px_8px_rgba(0,0,0,0.03)] dark:bg-card dark:ring-1 dark:ring-white/10"
             data-testid="queue-filter-card"
         >
-            <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-2.5">
                 <div
                     ref="tabStrip"
-                    class="min-w-0"
+                    role="tablist"
+                    aria-label="Consultation Queue status"
+                    class="flex flex-wrap gap-0.5 rounded-full bg-black/[0.06] p-[3px] dark:bg-white/10"
                     data-testid="queue-tab-strip"
                 >
-                    <OperationalTabs
-                        :model-value="activeTab"
-                        variant="segmented"
-                        label="Consultation Queue status"
-                        :tabs="tabs"
-                        @update:model-value="selectOperationalTab"
-                    />
+                    <button
+                        v-for="tab in tabs"
+                        :key="tab.value"
+                        type="button"
+                        role="tab"
+                        :data-tab="tab.value"
+                        :aria-selected="activeTab === tab.value"
+                        class="rounded-full px-[11px] py-1.5 text-[13px] font-semibold"
+                        :class="
+                            activeTab === tab.value
+                                ? 'bg-white text-[#1d1d1f] shadow-[0_1px_3px_rgba(0,0,0,0.12)] dark:bg-card dark:text-foreground'
+                                : 'text-[#6e6e73] hover:text-[#1d1d1f] dark:text-zinc-400 dark:hover:text-foreground'
+                        "
+                        @click="selectOperationalTab(tab.value)"
+                    >
+                        {{ tab.label }}
+                        <span
+                            class="inline-block min-w-5 rounded-full px-1.5 text-center text-xs tabular-nums"
+                            :class="
+                                activeTab === tab.value
+                                    ? 'bg-[#007aff] text-white'
+                                    : 'bg-black/[0.08] text-[#3a3a3c] dark:bg-white/10 dark:text-zinc-300'
+                            "
+                            >{{ tab.count ?? '·' }}</span
+                        >
+                        <span
+                            v-if="tab.badge"
+                            class="ml-1 rounded-full bg-[#fff4dc] px-1.5 text-xs font-bold text-[#7a4f00] dark:bg-amber-500/15 dark:text-amber-300"
+                            ><span aria-hidden="true">{{ tab.badge.text }}</span
+                            ><span class="sr-only">{{
+                                tab.badge.srLabel
+                            }}</span></span
+                        >
+                    </button>
                 </div>
                 <div
                     class="flex flex-wrap items-center gap-2"
@@ -821,7 +844,7 @@ onBeforeUnmount(() => {
                 >
                     <div
                         v-if="roomChoice"
-                        class="flex items-center"
+                        class="w-[200px]"
                         data-testid="doctor-room-choice"
                     >
                         <span id="doctor-room-label" class="sr-only"
@@ -836,7 +859,7 @@ onBeforeUnmount(() => {
                             :disabled="
                                 roomSaving || roomChoice.rooms.length === 0
                             "
-                            trigger-class="h-10 w-52 rounded-full"
+                            trigger-class="border-0 !h-10 !rounded-[10px] !border-[1px] border-solid !border-[#c7c7cc] !bg-white font-normal shadow-none dark:!border-white/20 dark:!bg-card"
                             @update:model-value="chooseRoom"
                         />
                     </div>
@@ -847,7 +870,7 @@ onBeforeUnmount(() => {
                             live.callNext &&
                             activeTab !== 'held'
                         "
-                        class="[&_[data-testid=call-next-button]]:h-10 [&_[data-testid=call-next-button]]:rounded-full [&_[data-testid=call-next-reason]]:max-w-56"
+                        class="[&_[data-testid=call-next-button]]:h-10 [&_[data-testid=call-next-button]]:rounded-full [&_[data-testid=call-next-button]]:bg-[#006ae0] [&_[data-testid=call-next-button]]:px-[18px] [&_[data-testid=call-next-button]]:font-semibold [&_[data-testid=call-next-reason]]:sr-only"
                     >
                         <CallNextControl
                             :block="live.callNext"
@@ -857,24 +880,22 @@ onBeforeUnmount(() => {
                             @processing="busyKey = $event ? 'call-next' : null"
                         />
                     </div>
-                    <Button
+                    <button
                         v-else-if="
                             live.scope === 'branch' &&
                             live.callNext &&
                             activeTab !== 'held'
                         "
                         type="button"
-                        class="h-10 rounded-full"
+                        class="inline-flex h-10 items-center gap-2 rounded-full bg-[#006ae0] px-[18px] font-semibold text-white hover:bg-[#005bc4]"
                         data-testid="call-next-open"
                         @click="callNextOpen = true"
                     >
                         <PhoneCall class="size-4" />Call next
-                    </Button>
-                    <Button
+                    </button>
+                    <button
                         type="button"
-                        variant="outline"
-                        size="icon"
-                        class="size-10 rounded-full"
+                        class="inline-flex size-10 items-center justify-center rounded-full border border-[#c7c7cc] bg-white dark:border-white/20 dark:bg-card"
                         :aria-pressed="readyAlerts.chimeEnabled.value"
                         :aria-label="soundLabel"
                         :title="soundLabel"
@@ -882,25 +903,40 @@ onBeforeUnmount(() => {
                     >
                         <Volume2
                             v-if="readyAlerts.chimeEnabled.value"
-                            class="size-[18px] text-primary"
+                            class="size-[18px] text-[#006ae0]"
                         />
                         <VolumeX
                             v-else
-                            class="size-[18px] text-muted-foreground"
+                            class="size-[18px] text-[#6e6e73] dark:text-zinc-400"
                         />
-                    </Button>
+                    </button>
                 </div>
             </div>
+            <!-- Rebuild page 8: the prototype has no words beside Call next, so why it cannot call shows on a line here. -->
+            <p
+                v-if="
+                    live.scope === 'own' &&
+                    live.callNext &&
+                    live.callNext.state !== 'ready' &&
+                    live.callNext.reason &&
+                    activeTab !== 'held'
+                "
+                aria-hidden="true"
+                class="mt-2 text-xs text-[#6e6e73] dark:text-zinc-400"
+                data-testid="call-next-why"
+            >
+                {{ live.callNext.reason }}
+            </p>
             <p
                 v-if="roomChoice && roomChoice.rooms.length === 0"
-                class="text-xs text-muted-foreground"
+                class="mt-2 text-xs text-[#6e6e73] dark:text-zinc-400"
             >
                 No consultation rooms are set up for this branch yet. Ask a
                 supervisor to add them in Display settings.
             </p>
             <p
                 v-else-if="roomChoice && roomChoice.currentRoomId === null"
-                class="rounded-[10px] bg-warning/10 px-3 py-1.5 text-xs text-warning-strong"
+                class="mt-2 rounded-[10px] bg-warning/10 px-3 py-1.5 text-xs text-warning-strong"
             >
                 Choose your room before calling. Call In stays blocked until you
                 do, so the TV can tell patients where to go.
@@ -908,31 +944,39 @@ onBeforeUnmount(() => {
             <InputError :message="roomError" />
             <form
                 id="queue-filters"
-                class="flex flex-wrap items-center gap-2"
+                class="mt-3 flex flex-wrap gap-2.5"
                 @submit.prevent="applyFilters"
             >
-                <label class="relative min-w-0 flex-[1_1_220px]"
-                    ><span class="sr-only"
+                <label
+                    class="flex h-[38px] flex-[1_1_220px] items-center gap-2 rounded-full border border-[#c7c7cc] px-3.5 dark:border-white/25"
+                >
+                    <span class="sr-only"
                         >Search patients or queue numbers</span
-                    ><Search
-                        class="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" /><input
+                    >
+                    <Search class="size-4 shrink-0 text-[#6e6e73]" />
+                    <input
                         v-model="draftFilters.query"
                         type="search"
                         autocomplete="off"
-                        class="h-10 w-full rounded-full border border-input bg-card pr-3 pl-10 text-[13px] transition-colors outline-none focus:border-ring/40 focus:ring-2 focus:ring-ring/25 max-lg:h-11"
+                        class="min-w-0 flex-1 border-0 bg-transparent outline-none"
                         placeholder="Patient or exact Queue number"
-                /></label>
+                    />
+                </label>
                 <div
                     role="group"
                     aria-label="Urgency"
-                    class="relative inline-flex items-center gap-0.5 rounded-full bg-muted p-1"
+                    class="inline-flex items-center gap-0.5 rounded-full bg-black/[0.06] p-[3px] dark:bg-white/10"
                 >
-                    <SlidingPill />
                     <button
                         v-for="option in urgencyOptions"
                         :key="option.value"
                         type="button"
-                        class="inline-flex min-h-11 cursor-pointer items-center rounded-full px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-pressed:text-foreground lg:min-h-8"
+                        class="rounded-full px-3 py-1.5 text-[13px] font-semibold"
+                        :class="
+                            draftFilters.priority === option.value
+                                ? 'bg-white text-[#1d1d1f] shadow-[0_1px_3px_rgba(0,0,0,0.12)] dark:bg-card dark:text-foreground'
+                                : 'text-[#6e6e73] hover:text-[#1d1d1f] dark:text-zinc-400 dark:hover:text-foreground'
+                        "
                         :aria-pressed="
                             draftFilters.priority === option.value
                                 ? 'true'
@@ -941,60 +985,22 @@ onBeforeUnmount(() => {
                         :disabled="isApplyingFilters"
                         @click="chooseUrgency(option.value)"
                     >
-                        {{ option.value ? option.label : 'All' }}
+                        {{ option.label }}
                     </button>
                 </div>
-                <Button
-                    v-if="draftFilters.query || draftFilters.priority"
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    class="rounded-full max-lg:min-h-11"
-                    @click="clearFilters"
-                    >Reset</Button
-                >
                 <InputError class="basis-full" :message="error" />
             </form>
             <!-- prettier-ignore -->
             <p
                 v-if="activeTab === 'held'"
-                class="rounded-[10px] bg-muted px-3 py-1.5 text-[13px]"
+                class="mt-2.5 rounded-[10px] bg-black/[0.04] px-3 py-1.5 text-[13px] dark:bg-white/5"
                 data-testid="held-call-next-note"
             >
                 Call next is not offered on this tab. Choose Waiting to
-                call the next patient.
+                call the next patient. <span data-testid="held-resume-note">Resume a held consultation from its consultation page.</span>
             </p>
-        </div>
-        <section
-            id="queue-board-card"
-            class="min-w-0 overflow-hidden rounded-2xl bg-card shadow-card dark:ring-1 dark:ring-white/5"
-        >
-            <div
-                class="flex flex-col gap-1 px-4 py-2 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between"
-            >
-                <span class="flex flex-wrap gap-x-3"
-                    ><span
-                        >{{ boardRows.length }} visible
-                        {{ boardRows.length === 1 ? 'entry' : 'entries' }}</span
-                    ><span v-if="live.scope === 'branch'">Branch scope</span
-                    ><span data-testid="queue-live-hint"
-                        >Urgent first, then by arrival ·
-                        {{
-                            isApplyingFilters || isRefreshing
-                                ? 'Refreshing…'
-                                : 'Live · every 3 seconds'
-                        }}</span
-                    ></span
-                >
-                <!-- prettier-ignore -->
-                <span
-                    v-if="activeTab === 'held'"
-                    data-testid="held-resume-note"
-                    >Resume a held consultation from its consultation
-                    page.</span
-                >
-            </div>
             <PatientBoard
+                class="mt-2.5"
                 :branch-id="live.branch.id"
                 from="queue"
                 :rows="boardRows"
@@ -1008,14 +1014,14 @@ onBeforeUnmount(() => {
             />
             <p
                 v-if="completedLine"
-                class="border-t px-4 py-2 text-xs text-muted-foreground"
+                class="border-t border-black/[0.07] px-2.5 pt-2 text-xs text-muted-foreground dark:border-white/10"
                 data-testid="completed-shown-count"
             >
                 {{ completedLine }}
             </p>
             <p
                 v-if="servingLine"
-                class="border-t px-4 py-2 text-xs text-muted-foreground"
+                class="border-t border-black/[0.07] px-2.5 pt-2 text-xs text-muted-foreground dark:border-white/10"
                 data-testid="serving-shown-count"
             >
                 {{ servingLine }}
@@ -1085,41 +1091,51 @@ onBeforeUnmount(() => {
         </section>
         <!-- The branch board's Call next: pick the doctor, then Call next names the patient and asks to confirm. -->
         <Dialog v-model:open="callNextOpen">
-            <DialogContent class="sm:max-w-[440px]">
-                <DialogHeader>
-                    <DialogTitle>Call next</DialogTitle>
+            <DialogContent
+                class="gap-3 rounded-[20px] p-5 sm:max-w-[440px]"
+                data-testid="call-next-dialog"
+            >
+                <div>
+                    <DialogTitle class="text-[19px] font-bold"
+                        >Call next</DialogTitle
+                    >
                     <DialogDescription
+                        class="mt-0.5 text-[13px] text-[#6e6e73] dark:text-zinc-400"
                         >Today before carry-over, urgent first, not-ready
-                        skipped.</DialogDescription
+                        skipped</DialogDescription
                     >
-                </DialogHeader>
-                <div
-                    role="group"
-                    aria-label="Doctor"
-                    class="relative flex flex-col gap-0.5 rounded-[22px] bg-muted p-1"
-                    data-testid="call-next-doctors"
-                >
-                    <SlidingPill />
-                    <button
-                        v-for="option in doctorOptions"
-                        :key="option.value"
-                        type="button"
-                        class="inline-flex min-h-11 w-full cursor-pointer items-center justify-start gap-1.5 truncate rounded-full px-3.5 text-left text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                        :class="
-                            draftFilters.doctor_id === option.value
-                                ? 'font-semibold text-foreground'
-                                : ''
-                        "
-                        :aria-pressed="draftFilters.doctor_id === option.value"
-                        :disabled="isApplyingFilters"
-                        @click="chooseDoctor(option.value)"
-                    >
-                        {{ option.label }}
-                    </button>
                 </div>
                 <div
+                    class="flex min-w-0 flex-col gap-1.5 text-[12px] font-semibold"
+                    data-testid="call-next-doctors"
+                >
+                    <span id="call-next-doctor-label">For which doctor</span>
+                    <OperationalSelect
+                        :model-value="draftFilters.doctor_id"
+                        label="For which doctor"
+                        labelledby="call-next-doctor-label"
+                        placeholder="Choose a doctor"
+                        :options="doctorOptions.slice(1)"
+                        :disabled="isApplyingFilters"
+                        trigger-class="!h-10 !rounded-[10px] border-0 bg-white px-3 text-[14px] font-normal shadow-none ring-1 ring-[#c7c7cc] dark:bg-card dark:ring-white/20"
+                        @update:model-value="chooseDoctor"
+                    />
+                </div>
+                <p
+                    v-if="
+                        live.callNext &&
+                        live.callNext.state !== 'ready' &&
+                        live.callNext.reason
+                    "
+                    aria-hidden="true"
+                    class="text-[13px] text-[#6e6e73] dark:text-zinc-400"
+                    data-testid="call-next-why-dialog"
+                >
+                    {{ live.callNext.reason }}
+                </p>
+                <div
                     v-if="live.callNext"
-                    class="[&_[data-testid=call-next-button]]:w-full [&_[data-testid=call-next]]:flex-col [&_[data-testid=call-next]]:items-stretch"
+                    class="flex min-w-0 items-center justify-end gap-2 [&_[data-testid=call-next-button]]:h-10 [&_[data-testid=call-next-button]]:rounded-full [&_[data-testid=call-next-button]]:bg-[#006ae0] [&_[data-testid=call-next-button]]:px-[18px] [&_[data-testid=call-next-button]]:font-semibold [&_[data-testid=call-next-reason]]:sr-only"
                 >
                     <CallNextControl
                         :block="live.callNext"
@@ -1128,6 +1144,13 @@ onBeforeUnmount(() => {
                         :refresh="refreshBoard"
                         @processing="busyKey = $event ? 'call-next' : null"
                     />
+                    <button
+                        type="button"
+                        class="order-first h-10 shrink-0 rounded-full border border-black/15 px-4 text-[13px] font-bold dark:border-white/20"
+                        @click="callNextOpen = false"
+                    >
+                        Cancel
+                    </button>
                 </div>
             </DialogContent>
         </Dialog>

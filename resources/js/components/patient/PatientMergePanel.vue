@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router, useForm, usePage } from '@inertiajs/vue3';
-import { GitMerge, Search, Undo2 } from '@lucide/vue';
+import { Search, Undo2 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -48,7 +48,9 @@ export type PatientMergePanelData = {
 const props = defineProps<{
     patientNumber: string;
     merge: PatientMergePanelData;
+    openForm?: boolean;
 }>();
+const proposing = ref(props.openForm ?? false);
 
 const branchId = (
     usePage().props.branchContext as { active?: { id: number } } | undefined
@@ -340,113 +342,136 @@ const rows = (summary: Summary) => [
         </div>
     </section>
 
+    <!-- Rebuild page 7 (owner, 22 Dec 2026): the prototype's "Merged records" card; its button opens the duplicate check. -->
     <section
         v-if="merge.canPropose"
-        class="space-y-4 rounded-[14px] border bg-card p-4 shadow-card sm:p-5"
+        class="space-y-3"
         data-testid="merge-duplicate"
     >
-        <div>
-            <h2 class="flex items-center gap-2 font-semibold">
-                <GitMerge class="size-4" /> Merge a duplicate into this record
-            </h2>
-            <p class="text-sm text-muted-foreground">
+        <div class="flex flex-wrap items-start justify-between gap-2.5">
+            <div>
+                <h2 class="text-[15px] font-bold">Merged records</h2>
+                <p class="text-[12px] text-[#6e6e73] dark:text-zinc-400">
+                    {{
+                        merge.mergedFrom.length
+                            ? `${merge.mergedFrom.length} ${merge.mergedFrom.length === 1 ? 'record' : 'records'} merged into this one`
+                            : 'No duplicate merged into this record'
+                    }}
+                </p>
+            </div>
+            <button
+                type="button"
+                class="rounded-full border border-[#006ae0] bg-[#006ae0] px-3.5 py-2 text-[13px] font-bold text-white"
+                :aria-expanded="proposing"
+                @click="proposing = !proposing"
+            >
+                Merge a duplicate into this record
+            </button>
+        </div>
+        <template v-if="proposing">
+            <p class="text-[13px] text-[#3a3a3c] dark:text-zinc-300">
                 Use this when the same person was registered twice. This record
                 is kept; the duplicate is hidden, never deleted. A different CA
                 Supervisor or Director must approve, and it can be undone.
             </p>
-        </div>
-        <form class="flex flex-wrap items-end gap-2" @submit.prevent="check">
-            <label class="grid min-w-0 flex-1 gap-1.5 text-sm">
-                <span class="font-medium">KP number of the duplicate</span>
-                <input
-                    v-model="otherNumber"
-                    class="h-11 w-full min-w-0 rounded-[10px] border border-input bg-field-fill px-3 font-mono uppercase lg:h-9"
-                    placeholder="KP-00000000"
-                    maxlength="20"
-                    autocomplete="off"
-                />
-            </label>
-            <Button
-                type="submit"
-                variant="outline"
-                :disabled="checking || !otherNumber.trim()"
-                ><Search class="size-4" />
-                {{ checking ? 'Checking…' : 'Check' }}</Button
-            >
-        </form>
-        <InputError :message="checkError" />
-
-        <div v-if="comparison" class="space-y-4">
-            <div class="grid gap-3 md:grid-cols-2">
-                <div
-                    v-for="[label, summary] in [
-                        ['Kept record', comparison.kept],
-                        ['Duplicate (will be hidden)', comparison.other],
-                    ] as const"
-                    :key="label"
-                    class="min-w-0 rounded-[10px] border bg-card-quiet p-3"
-                >
-                    <h3 class="mb-2 text-sm font-semibold">{{ label }}</h3>
-                    <dl class="grid gap-1 text-sm">
-                        <div
-                            v-for="[term, value] in rows(summary)"
-                            :key="term"
-                            class="flex justify-between gap-3"
-                        >
-                            <dt class="text-muted-foreground">{{ term }}</dt>
-                            <dd
-                                class="min-w-0 text-right break-words"
-                                :class="{ capitalize: term === 'Gender' }"
-                            >
-                                {{ value }}
-                            </dd>
-                        </div>
-                    </dl>
-                </div>
-            </div>
-            <ul
-                v-if="comparison.blockers.length"
-                class="space-y-1 rounded-[10px] border border-destructive/25 bg-destructive/10 p-3 text-sm text-destructive"
-                data-testid="merge-blockers"
-            >
-                <li v-for="blocker in comparison.blockers" :key="blocker">
-                    {{ blocker }}
-                </li>
-            </ul>
             <form
-                v-else
                 class="flex flex-wrap items-end gap-2"
-                @submit.prevent="submitMerge"
+                @submit.prevent="check"
             >
                 <label class="grid min-w-0 flex-1 gap-1.5 text-sm">
-                    <span class="font-medium">Reason</span>
-                    <select
-                        v-model="proposal.reason_code"
-                        class="h-11 w-full min-w-0 rounded-[10px] border border-input bg-field-fill px-2 lg:h-9"
-                    >
-                        <option value="" disabled>Choose a reason</option>
-                        <option
-                            v-for="option in merge.mergeReasons"
-                            :key="option.value"
-                            :value="option.value"
-                        >
-                            {{ option.label }}
-                        </option>
-                    </select>
+                    <span class="font-medium">KP number of the duplicate</span>
+                    <input
+                        v-model="otherNumber"
+                        class="h-11 w-full min-w-0 rounded-[10px] border border-input bg-field-fill px-3 font-mono uppercase lg:h-9"
+                        placeholder="KP-00000000"
+                        maxlength="20"
+                        autocomplete="off"
+                    />
                 </label>
                 <Button
                     type="submit"
-                    :disabled="proposal.processing || !proposal.reason_code"
-                    >Send for approval</Button
+                    variant="outline"
+                    :disabled="checking || !otherNumber.trim()"
+                    ><Search class="size-4" />
+                    {{ checking ? 'Checking…' : 'Check' }}</Button
                 >
             </form>
-            <InputError
-                :message="
-                    proposal.errors.other_patient_number ||
-                    proposal.errors.reason_code ||
-                    proposal.errors.idempotency_key
-                "
-            />
-        </div>
+            <InputError :message="checkError" />
+
+            <div v-if="comparison" class="space-y-4">
+                <div class="grid gap-3 md:grid-cols-2">
+                    <div
+                        v-for="[label, summary] in [
+                            ['Kept record', comparison.kept],
+                            ['Duplicate (will be hidden)', comparison.other],
+                        ] as const"
+                        :key="label"
+                        class="min-w-0 rounded-[10px] border bg-card-quiet p-3"
+                    >
+                        <h3 class="mb-2 text-sm font-semibold">{{ label }}</h3>
+                        <dl class="grid gap-1 text-sm">
+                            <div
+                                v-for="[term, value] in rows(summary)"
+                                :key="term"
+                                class="flex justify-between gap-3"
+                            >
+                                <dt class="text-muted-foreground">
+                                    {{ term }}
+                                </dt>
+                                <dd
+                                    class="min-w-0 text-right break-words"
+                                    :class="{ capitalize: term === 'Gender' }"
+                                >
+                                    {{ value }}
+                                </dd>
+                            </div>
+                        </dl>
+                    </div>
+                </div>
+                <ul
+                    v-if="comparison.blockers.length"
+                    class="space-y-1 rounded-[10px] border border-destructive/25 bg-destructive/10 p-3 text-sm text-destructive"
+                    data-testid="merge-blockers"
+                >
+                    <li v-for="blocker in comparison.blockers" :key="blocker">
+                        {{ blocker }}
+                    </li>
+                </ul>
+                <form
+                    v-else
+                    class="flex flex-wrap items-end gap-2"
+                    @submit.prevent="submitMerge"
+                >
+                    <label class="grid min-w-0 flex-1 gap-1.5 text-sm">
+                        <span class="font-medium">Reason</span>
+                        <select
+                            v-model="proposal.reason_code"
+                            class="h-11 w-full min-w-0 rounded-[10px] border border-input bg-field-fill px-2 lg:h-9"
+                        >
+                            <option value="" disabled>Choose a reason</option>
+                            <option
+                                v-for="option in merge.mergeReasons"
+                                :key="option.value"
+                                :value="option.value"
+                            >
+                                {{ option.label }}
+                            </option>
+                        </select>
+                    </label>
+                    <Button
+                        type="submit"
+                        :disabled="proposal.processing || !proposal.reason_code"
+                        >Send for approval</Button
+                    >
+                </form>
+                <InputError
+                    :message="
+                        proposal.errors.other_patient_number ||
+                        proposal.errors.reason_code ||
+                        proposal.errors.idempotency_key
+                    "
+                />
+            </div>
+        </template>
     </section>
 </template>

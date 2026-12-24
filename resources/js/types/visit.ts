@@ -63,6 +63,8 @@ export type VisitRow = {
     registeredAtDate: string;
     carryOver?: boolean;
     visitReasonExcerpt: string | null;
+    visitNote?: string | null;
+    patientAgeSex?: string | null;
     doctorName: string | null;
     coverageLabel: string;
     panelNote?: string | null;
@@ -112,6 +114,8 @@ export type VisitDetail = {
     priority: VisitPriority;
     visitReason: string | null;
     visitReasons: VisitReasonPresentation;
+    /** Rebuild page 3: the front desk's short visit note. */
+    visitNote?: string | null;
     doctor: { id: number; name: string } | null;
     coverage: {
         type: VisitCoverage;

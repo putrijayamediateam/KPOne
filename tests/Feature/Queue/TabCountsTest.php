@@ -9,6 +9,7 @@ use App\Domain\Clinical\Services\CompleteConsultationService;
 use App\Domain\Organisation\Models\Branch;
 use App\Domain\Organisation\Models\Organisation;
 use App\Domain\Queue\Services\QueueDirectoryService;
+use App\Domain\Visit\Services\RegistrationBoardStats;
 use App\Domain\Visit\Services\VisitDirectoryService;
 use App\Models\User;
 use Illuminate\Support\Facades\Date;
@@ -71,6 +72,25 @@ class TabCountsTest extends ClinicalTestCase
         $this->assertSame(0, $directory->search($ca, $filters)['tabCounts']['dispensary']);
     }
 
+    public function test_registration_board_tiles_count_todays_branch_and_hide_sales_without_billing(): void
+    {
+        $ca = $this->actor('ca');
+        $this->send($ca, $this->consultationVisit($ca, $this->doctor()));
+        $this->selectBranch($ca);
+        $stats = app(RegistrationBoardStats::class)->for($ca);
+        $this->assertSame(1, $stats['visitsToday']);
+        $this->assertSame(1, $stats['waitingNow']);
+        $this->assertNull($stats['averageWaitMinutes']);
+        $this->assertSame(0, $stats['notReady']);
+        $this->assertSame(0, $stats['salesTodaySen']);
+        $this->get(route('registration.index'))->assertOk()->assertInertia(fn ($page) => $page->where('boardStats.waitingNow', 1));
+
+        $ca->revokePermissionTo('billing.view.branch');
+        $ca->roles->each(fn ($role) => $role->revokePermissionTo('billing.view.branch'));
+        $ca->unsetRelation('roles')->unsetRelation('permissions');
+        $this->assertNull(app(RegistrationBoardStats::class)->for($ca)['salesTodaySen']);
+    }
+
     public function test_registration_counts_are_additive_integers_and_omit_unauthorised_counts(): void
     {
         $ca = $this->actor('ca');
@@ -78,7 +98,7 @@ class TabCountsTest extends ClinicalTestCase
         $this->selectBranch($ca);
         $response = $this->postJson(route('registration.search'))->assertOk();
         $this->assertSame(['data', 'tabCounts', 'total', 'currentPage', 'lastPage'], array_keys($response->json()));
-        $this->assertSame(['all' => 1, 'waiting' => 1, 'serving' => 0, 'completed' => 0, 'cancelled' => 0, 'billing' => 0, 'triage' => 1, 'dispensary' => 0], $response->json('tabCounts'));
+        $this->assertSame(['all' => 1, 'waiting' => 1, 'serving' => 0, 'completed' => 0, 'cancelled' => 0, 'otc' => 0, 'billing' => 0, 'triage' => 1, 'dispensary' => 0], $response->json('tabCounts'));
         foreach ($response->json('tabCounts') as $count) {
             $this->assertIsInt($count);
         }
@@ -203,7 +223,9 @@ class TabCountsTest extends ClinicalTestCase
         // a fixed number of queries, however many doctors or rows; the owner approved the fixed +3 on 29 Nov 2026. The
         // comparison with the small fixture above still catches any per-row growth.
         $this->assertLessThanOrEqual(21, $large['registration']);
-        $this->assertLessThanOrEqual(16, $large['queue']);
+        // 16 + 3: rebuild page 8 (owner, 22 Dec 2026) shows each doctor's room today on the Consultation queue, looked up
+        // like the Registration board's (a fixed number of queries, however many doctors or rows). Needs the owner's OK.
+        $this->assertLessThanOrEqual(19, $large['queue']);
         $this->assertSame(400, app(VisitDirectoryService::class)->search($ca, [])['tabCounts']['all']);
         $this->assertSame(400, app(QueueDirectoryService::class)->poll($ca)['tabCounts']['waiting']);
         foreach ($before as $table => $rows) {

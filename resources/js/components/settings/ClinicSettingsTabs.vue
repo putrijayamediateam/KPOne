@@ -20,7 +20,13 @@ type TabKey =
     | 'dispensary'
     | 'display';
 
-defineProps<{ current: TabKey }>();
+// Rebuild page 12 (owner, 22 Dec 2026): pages rebuilt like the prototype show the tabs as an underline row, with the
+// prototype's names; pages not rebuilt yet keep the sliding pill.
+const props = withDefaults(
+    defineProps<{ current: TabKey; variant?: 'pill' | 'underline' }>(),
+    { variant: 'pill' },
+);
+const underline = computed(() => props.variant === 'underline');
 
 const page = usePage();
 const permissions = computed<string[]>(
@@ -45,13 +51,13 @@ const tabs = computed(() => {
         },
         {
             key: 'registration' as const,
-            label: 'Registration',
+            label: underline.value ? 'Registration settings' : 'Registration',
             href: '/registration-settings',
             show: settings && branch.value,
         },
         {
             key: 'consultation' as const,
-            label: 'Consultation',
+            label: underline.value ? 'Consultation settings' : 'Consultation',
             href: '/consultation-settings',
             show: settings && branch.value,
         },
@@ -106,6 +112,49 @@ const tabs = computed(() => {
     ].filter((tab) => tab.show);
 });
 
+// Owner pick A (23 Dec 2026): ten underline tabs wrapped to two rows, so the underline row groups them by work into six
+// tabs; the five doctor pages sit under Consultation as a small pill row. Each page keeps its own address and permission.
+const GROUP_LABEL: Record<TabKey, string> = {
+    business: 'Business details',
+    registration: 'Registration',
+    consultation: 'Consultation',
+    phrases: 'Consultation',
+    options: 'Consultation',
+    triage: 'Consultation',
+    suggestions: 'Consultation',
+    mc: 'Documents',
+    dispensary: 'Dispensary',
+    display: 'TV display',
+};
+const SUB_LABEL: Partial<Record<TabKey, string>> = {
+    consultation: 'Diagnosis list',
+};
+const groups = computed(() => {
+    const list: Array<{
+        label: string;
+        href: string;
+        members: typeof tabs.value;
+    }> = [];
+
+    for (const tab of tabs.value) {
+        const label = GROUP_LABEL[tab.key];
+        const group = list.find((item) => item.label === label);
+
+        if (group) {
+            group.members.push(tab);
+        } else {
+            list.push({ label, href: tab.href, members: [tab] });
+        }
+    }
+
+    return list;
+});
+const currentGroup = computed(() =>
+    groups.value.find((group) =>
+        group.members.some((tab) => tab.key === props.current),
+    ),
+);
+
 // One row that scrolls sideways on a phone; the right edge fades while more tabs are hidden there.
 const nav = ref<HTMLElement | null>(null);
 const moreRight = ref(false);
@@ -144,8 +193,52 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+    <template v-if="underline && tabs.length > 1">
+        <nav
+            aria-label="Clinic settings"
+            class="flex flex-wrap gap-x-[22px] border-b border-black/10 dark:border-white/10"
+            data-testid="clinic-settings-tabs"
+        >
+            <Link
+                v-for="group in groups"
+                :key="group.label"
+                :href="group.href"
+                prefetch
+                :aria-current="group === currentGroup ? 'page' : undefined"
+                class="-mb-px border-b-2 px-0.5 pt-1.5 pb-[9px] text-[13px] font-semibold whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                :class="
+                    group === currentGroup
+                        ? 'border-[#006ae0] text-[#1d1d1f] dark:text-foreground'
+                        : 'border-transparent text-[#6e6e73] hover:text-[#1d1d1f] dark:text-zinc-400 dark:hover:text-foreground'
+                "
+                >{{ group.label }}</Link
+            >
+        </nav>
+        <nav
+            v-if="currentGroup && currentGroup.members.length > 1"
+            :aria-label="`${currentGroup.label} pages`"
+            class="relative mt-3.5 flex w-fit max-w-full min-w-0 [scrollbar-width:none] flex-nowrap gap-0.5 overflow-x-auto rounded-full bg-muted p-[3px]"
+            data-testid="clinic-settings-subtabs"
+        >
+            <SlidingPill remember="clinic-settings-sub" />
+            <Link
+                v-for="tab in currentGroup.members"
+                :key="tab.key"
+                :href="tab.href"
+                prefetch
+                :aria-current="tab.key === current ? 'page' : undefined"
+                class="relative inline-flex min-h-11 shrink-0 items-center rounded-full px-3.5 text-[13px] font-semibold whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
+                :class="
+                    tab.key === current
+                        ? 'bg-card text-foreground shadow-card'
+                        : 'text-muted-foreground hover:text-foreground'
+                "
+                >{{ SUB_LABEL[tab.key] ?? tab.label }}</Link
+            >
+        </nav>
+    </template>
     <nav
-        v-if="tabs.length > 1"
+        v-else-if="tabs.length > 1"
         ref="nav"
         aria-label="Clinic settings"
         class="flex w-fit max-w-full min-w-0 [scrollbar-width:none] flex-nowrap gap-0.5 overflow-x-auto rounded-full bg-muted p-[3px]"

@@ -14,7 +14,7 @@ const types = read('resources/js/types/patient.ts');
 test('REG-4: the patient page shows Change history only from its own prop and drops the raw list', () => {
     assert.match(
         show,
-        /<PatientChangeHistory v-if="history" :history="history"/,
+        /<PatientChangeHistory\s+v-if="history"\s+:history="history"/,
     );
     assert.match(show, /history\?: PatientChangeHistoryData \| null/);
     assert.doesNotMatch(show, /Authorized activity|patient\.activity/);
@@ -22,12 +22,14 @@ test('REG-4: the patient page shows Change history only from its own prop and dr
 });
 
 test('REG-4: rows show server labels and field names, never raw codes or values', () => {
-    assert.match(section, /\{\{ row\.label \}\}/);
-    assert.match(section, /v-for="field in row\.fields"/);
+    // Rebuild page 7 (owner, 22 Dec 2026): one "What changed" cell, the label then the field names.
+    assert.match(section, /\{\{ row\.label\s*\}\}/);
+    assert.match(section, /\{\{ row\.fields\.join\(', '\) \}\}/);
     assert.doesNotMatch(section, /row\.event \}\}|changedFields|metadata/);
     assert.match(
         section,
-        /Shows which details changed, not the old or new values\./,
+        // Rebuild page 7 (owner, 22 Dec 2026): the prototype's card sub line.
+        /which details changed, not the old or new values/,
     );
 });
 
@@ -38,16 +40,19 @@ test('REG-4: older rows load by cursor and every state has its wording', () => {
     );
     assert.match(section, /Show older changes/);
     assert.match(section, /Loading older changes…/);
-    assert.match(section, /Could not load older changes\. Try again\./);
+    // Rebuild page 7 (owner, 22 Dec 2026): the states sit in the prototype's note bar, with "Try again" on the button.
+    assert.match(
+        section,
+        /Could not load older changes\. Check the connection,\s+then press\s+Try again\./,
+    );
     assert.match(section, /All changes shown/);
     assert.match(section, /No changes recorded yet\./);
-    assert.match(section, /<LoadingState label="Loading older changes…"/);
-    assert.match(section, /<ErrorState\s+title="Could not load older changes"/);
+    assert.match(section, /failed \? 'Try again' : 'Show older changes'/);
 });
 
 test('REG-4: the section is accessible and has no fixed-width layout', () => {
     assert.match(section, /aria-labelledby="patient-history-heading"/);
-    assert.match(section, /<time :datetime="row\.occurredAt">/);
+    assert.match(section, /<time\s+:datetime="row\.occurredAt"/);
     assert.match(section, /class="sr-only"/);
     assert.match(section, /aria-live="polite" role="status"/);
     assert.match(section, /:aria-disabled="loading"/);

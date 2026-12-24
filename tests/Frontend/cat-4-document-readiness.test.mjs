@@ -13,19 +13,21 @@ const service = read(
     'app/Domain/Organisation/BusinessDetails/DocumentReadinessService.php',
 );
 
-test('the card sits at the top of Business details, under the one h1, with its own h2', () => {
-    // One page title: a literal h1 or the shared PageHeader (which renders the h1).
-    const titles = template.match(/<h1|<PageHeader/g) ?? [];
-    assert.equal(titles.length, 1);
-    const title = template.search(/<h1|<PageHeader/);
+// Rebuild page 12 (owner, 22 Dec 2026), design A (owner pick): the letterhead card on top, then one card per branch
+// with its ticks; the fields are edited in one pop-up.
+test('the branch cards sit under the letterhead card, under the one title, with their own heading', () => {
+    assert.match(template, /<SettingsFrame current="business" \/>/);
+    assert.equal((template.match(/<h1|<PageHeader/g) ?? []).length, 0);
+    const title = template.indexOf('<SettingsFrame');
+    const letterhead = template.indexOf('data-test="business-top-card"');
     const card = template.indexOf('data-testid="document-readiness"');
-    assert.ok(card > title);
-    // Port to the demo (2026-11): the readiness card follows the settings groups, below the form and footer forms.
-    assert.ok(card > template.indexOf('<form'));
+    assert.ok(letterhead > title && card > letterhead);
+    assert.ok(card < template.indexOf('<form'));
     assert.match(
         template,
-        /aria-labelledby="document-readiness-heading"[\s\S]*<h2 id="document-readiness-heading"[^>]*>\s*Document readiness/,
+        /aria-labelledby="document-readiness-heading"[\s\S]*<h2\s+id="document-readiness-heading"[^>]*>\s*Document readiness/,
     );
+    assert.match(template, /class="grid gap-3\.5 md:grid-cols-3"/);
 });
 
 test('"Letters blocked" names the letters, and a missing footer is a warning', () => {
@@ -34,9 +36,10 @@ test('"Letters blocked" names the letters, and a missing footer is a warning', (
         /`Letters blocked: \$\{row\.blockedLetters\.join\(', '\)\}`/,
     );
     assert.match(page, /'Needs footer'/);
+    assert.match(template, /\? 'Ready to print'\s*: readinessLabel\(row\)/);
     assert.match(
         page,
-        /row\.status === 'letters_blocked'\s*\? 'danger'\s*: row\.status === 'needs_footer'\s*\? 'warning'\s*: 'success'/,
+        /\{ k: 'Receipt footer', ok: row\.hasFooter, note: '' \}/,
     );
     assert.match(
         service,
@@ -52,43 +55,27 @@ test('"Letters blocked" names the letters, and a missing footer is a warning', (
     );
 });
 
-test('the footer is its own "Needs footer" warning, never in the blocking list', () => {
+test('the footer is its own tick, never in the blocking list', () => {
     assert.doesNotMatch(service, /\$missing\[\] = 'print footer'/);
-    assert.match(
-        template,
-        /v-if="\s*!row\.hasFooter &&\s*row\.status === 'letters_blocked'\s*"[\s\S]*?label="Needs footer"\s+tone="warning"/,
-    );
 });
 
-test('at most two missing items, then "+N more" with the full list', () => {
-    assert.match(
-        page,
-        /const shownMissing = \(row: Readiness\) => row\.missing\.slice\(0, 2\);/,
-    );
-    assert.match(
-        page,
-        /const hiddenMissing = \(row: Readiness\) => row\.missing\.slice\(2\);/,
-    );
-    assert.match(
-        template,
-        /\+\{\{\s*hiddenMissing\(row\)\.length\s*\}\}\s*more/,
-    );
-    // Daniel: the full list from 768 px only; on a phone the short line plus "Show all N missing".
-    assert.match(
-        template,
-        /class="hidden text-xs break-words text-muted-foreground md:block"\s+data-testid="missing-full"/,
-    );
-    assert.match(template, /data-testid="missing-short"/);
-    assert.match(template, /Show all \{\{ row\.missing\.length \}\} missing/);
-    assert.doesNotMatch(template, /All missing:/);
+test('each missing item is named beside its tick', () => {
+    assert.match(page, /note: address\.join\(', '\)/);
+    assert.match(page, /ok: !row\.missing\.includes\('phone or email'\)/);
+    assert.match(template, /\(missing\)/);
 });
 
-test('the active branch can jump to the fix; other branches say how to switch', () => {
-    assert.match(template, /\(this branch\)/);
-    assert.match(template, /:aria-label="`Fix below: \$\{row\.name\}`"/);
+test('the active branch card opens the fix in the pop-up; other branches say how to switch', () => {
+    assert.match(template, /· this branch/);
+    assert.match(template, /@click="openRowFix\(\$event, row\)"/);
+    assert.match(template, /@click="openFix\(row\)"/);
+    assert.match(
+        page,
+        /section\.value = fixSection\(row\);\s+editOpen\.value = true;/,
+    );
     assert.match(
         template,
-        /Switch to \{\{ row\.name \}\} in the header to\s+edit\./,
+        /Switch to \{\{ row\.name \}\} in the side menu to edit\./,
     );
 
     for (const anchor of [
@@ -113,19 +100,11 @@ test('a viewer who cannot edit is sent to an editor unless only the footer is mi
     );
 });
 
-test('no logo is fine, the empty state uses the shared component, and the page writes nothing new', () => {
-    assert.match(template, /No logo \(optional\)/);
+test('the empty state uses the shared component, and the page writes nothing new', () => {
     assert.match(template, /title="No active branches\."/);
     assert.match(page, /\{ readiness: \(\) => \[\] \}/);
     assert.doesNotMatch(
         service,
         /->create\(|->save\(|->update\(|->delete\(|lockForUpdate|Storage::disk\('local'\)->put/,
-    );
-});
-
-test('rows stack on a phone and line up from 768 px without widening the page', () => {
-    assert.match(
-        template,
-        /class="grid min-w-0 gap-1 rounded-\[10px\] bg-muted\/40 p-3 md:grid-cols-\[minmax\(0,14rem\)_minmax\(0,1fr\)_auto\] md:items-center md:gap-3"/,
     );
 });

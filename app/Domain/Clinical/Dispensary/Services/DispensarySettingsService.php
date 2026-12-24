@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
 /**
- * DSP-23 (owner answer 12 = A): the per-branch "doctor checks prepared medicine" switch. The Director and that branch's
+ * Owner, 23 Dec 2026: the doctor's check (DSP-23) is removed; this keeps the allergy question switch.
+ * DSP-23 (owner answer 12 = A) was the per-branch "doctor checks prepared medicine" switch. The Director and that branch's
  * CA Supervisor turn it on or off; each change is versioned and recorded. A missing row counts as off.
  */
 final class DispensarySettingsService
@@ -22,22 +23,6 @@ final class DispensarySettingsService
     public const PERMISSION = 'dispensary.settings.manage.branch';
 
     public function __construct(private BranchAccessService $branches, private AuditRecorder $audit) {}
-
-    public function doctorCheckRequired(Branch $branch): bool
-    {
-        return (bool) BranchDispensarySetting::query()->where('branch_id', $branch->id)->value('doctor_check_required');
-    }
-
-    /**
-     * Read the switch under a row lock, inside the caller's transaction (Hakim: a stale page can't skip the check).
-     * A shared lock (Hakim): the switch cannot change while a Complete reads it, yet Completes at the branch still run
-     * side by side; turning the switch takes FOR UPDATE and waits for them. A missing row is off and writes nothing
-     * (the migration gives every existing branch an "off" row, so only a branch created later starts without one).
-     */
-    public function lockedDoctorCheckRequired(Branch $branch): bool
-    {
-        return (bool) BranchDispensarySetting::query()->where('branch_id', $branch->id)->sharedLock()->value('doctor_check_required');
-    }
 
     /** Clinic operation (owner, 20 Dec 2026): the CA must record the patient's allergy answer before Complete. Read under a shared lock. */
     public function lockedAllergyQuestionRequired(Branch $branch): bool
@@ -54,7 +39,7 @@ final class DispensarySettingsService
      * CL3 adds lastChanged, read only: who last turned the switch and when (branch time), from the setting row itself.
      * Null until someone has changed it (the starting "off" row has no person).
      *
-     * @return array{doctorCheckRequired: bool, allergyQuestionRequired: bool, lockVersion: int, lastChanged: array{by: ?string, at: string}|null}
+     * @return array{allergyQuestionRequired: bool, lockVersion: int, lastChanged: array{by: ?string, at: string}|null}
      */
     public function current(Branch $branch): array
     {
@@ -67,7 +52,7 @@ final class DispensarySettingsService
             ];
         }
 
-        return ['doctorCheckRequired' => (bool) $row?->doctor_check_required, 'allergyQuestionRequired' => (bool) $row?->allergy_question_required, 'lockVersion' => $row ? $row->lock_version : 1, 'lastChanged' => $changed];
+        return ['allergyQuestionRequired' => (bool) $row?->allergy_question_required, 'lockVersion' => $row ? $row->lock_version : 1, 'lastChanged' => $changed];
     }
 
     /** @param array<string, mixed> $input */
@@ -75,9 +60,9 @@ final class DispensarySettingsService
     {
         $data = Validator::make($input, [
             'expected_branch_id' => ['required', 'integer'],
-            // One switch per save: the doctor's check (DSP-23) or the allergy question (20 Dec 2026).
-            'doctor_check_required' => ['required_without:allergy_question_required', 'prohibits:allergy_question_required', 'boolean'],
-            'allergy_question_required' => ['required_without:doctor_check_required', 'boolean'],
+            // Owner, 23 Dec 2026: the doctor's check is removed, so only the allergy question (20 Dec 2026) can be set.
+            'doctor_check_required' => ['prohibited'],
+            'allergy_question_required' => ['required', 'boolean'],
             'lock_version' => ['required', 'integer', 'min:1'],
             'retry_key' => ['required', 'uuid'],
         ])->validate();
@@ -87,7 +72,7 @@ final class DispensarySettingsService
         if ((int) $data['expected_branch_id'] !== $branch->id) {
             throw ValidationException::withMessages(['expected_branch_id' => 'The active branch changed. Review and retry.']);
         }
-        $field = array_key_exists('allergy_question_required', $data) ? 'allergy_question_required' : 'doctor_check_required';
+        $field = 'allergy_question_required';
         $on = (bool) $data[$field];
 
         return DB::transaction(function () use ($actor, $branch, $data, $on, $field): BranchDispensarySetting {

@@ -23,11 +23,19 @@ export type PatientBoardRow = {
     canWhatsapp: boolean;
     /** The doctor's room today for a waiting consultation, shown as "Call in to Room N"; null or absent when none. */
     callRoom?: string | null;
+    /** Rebuild page 8: the Consultation queue's "Doctor and room" column. */
+    doctorRoom?: string | null;
     /** The expanded row's read-only facts: the phone is masked by the server; the member reference is the Panel's own text. */
     details?: {
         phone: string | null;
         memberReference: string | null;
         timeline: Array<{ at: string; what: string }>;
+        /** Rebuild page 3: the prototype's "Journey today" steps; `at` and `minutes` are null until reached. */
+        journey?: Array<{
+            what: string;
+            at: string | null;
+            minutes: number | null;
+        }>;
     } | null;
     callHold?: CallReadiness | null;
     /** Q-13: the doctor's own row whose dispensary case waits for the doctor's check. */
@@ -45,11 +53,19 @@ export type PatientBoardRow = {
     treatmentMinutes?: number | null;
     patientName: string;
     patientNumber: string;
+    /** Prototype row line: age in years and the sex initial, e.g. "45 M". */
+    patientAgeSex?: string | null;
+    /** consultation or otc (prototype "Visit type" tile). */
+    visitType?: string;
+    /** Minutes at the open step (registration board); null when unknown. */
+    stepMinutes?: number | null;
     visitNumber: string;
     queueNumber: string | null;
     arrivedDate: string;
     arrivedTime: string;
     visitNotes: string | null;
+    /** Rebuild page 3: the front desk's short visit note (prototype "Visit notes"). */
+    visitNote?: string | null;
     doctorName: string | null;
     coverageLabel: string;
     panelNote?: string | null;

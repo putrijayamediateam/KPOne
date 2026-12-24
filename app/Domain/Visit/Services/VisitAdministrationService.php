@@ -82,7 +82,7 @@ class VisitAdministrationService
             $panel = $this->lockPanel($actor, $validated);
             $before = $locked->only([
                 'visit_type', 'priority', 'visit_reason', 'assigned_doctor_user_id', 'coverage_type',
-                'panel_id', 'coverage_panel_name_snapshot', 'coverage_member_reference', 'coverage_panel_note',
+                'panel_id', 'coverage_panel_name_snapshot', 'coverage_member_reference', 'coverage_panel_note', 'visit_note',
             ]);
             $reasonSelectionProvided = array_key_exists('visit_reason_public_ids', $validated);
             $currentStructured = $locked->reasonAssignments()->exists();
@@ -111,6 +111,7 @@ class VisitAdministrationService
                 'coverage_member_reference' => $validated['coverage_type'] === 'panel'
                     ? $validated['coverage_member_reference'] : null,
                 'coverage_panel_note' => $noteValue,
+                'visit_note' => array_key_exists('visit_note', $validated) ? $validated['visit_note'] : $locked->visit_note,
                 'updated_by_user_id' => $actor->id,
                 'lock_version' => $locked->lock_version + 1,
             ])->save();
@@ -248,7 +249,12 @@ class VisitAdministrationService
             'coverage_panel_note' => ['sometimes', 'nullable', 'string', 'max:500'],
             'panel_note_panel_id' => ['nullable', 'integer'],
             'panel_note_idempotency_key' => [Rule::requiredIf(fn (): bool => array_key_exists('coverage_panel_note', $attributes)), 'nullable', 'uuid'],
+            // Rebuild page 3: the front desk's short visit note; left out = unchanged.
+            'visit_note' => ['sometimes', 'nullable', 'string', 'max:500'],
         ])->validate();
+        if (array_key_exists('visit_note', $validated)) {
+            $validated['visit_note'] = $this->nullableTrim($validated['visit_note']);
+        }
         $validated['coverage_member_reference'] = $this->nullableTrim($validated['coverage_member_reference'] ?? null);
         $validated['assigned_doctor_user_id'] = isset($validated['assigned_doctor_user_id'])
             ? (int) $validated['assigned_doctor_user_id'] : null;
@@ -387,8 +393,8 @@ class VisitAdministrationService
         $changed = array_keys(array_filter($visit->only(array_keys($before)), fn ($value, $key) => $before[$key] !== $value, ARRAY_FILTER_USE_BOTH));
         if ($changed !== []) {
             $this->audit->record('visit.details.updated', $visit, [
-                'changed_fields' => array_values(array_diff($changed, ['visit_reason', 'coverage_member_reference', 'coverage_panel_note'])),
-                'sensitive_fields_changed' => array_values(array_intersect($changed, ['visit_reason', 'coverage_member_reference', 'coverage_panel_note'])),
+                'changed_fields' => array_values(array_diff($changed, ['visit_reason', 'coverage_member_reference', 'coverage_panel_note', 'visit_note'])),
+                'sensitive_fields_changed' => array_values(array_intersect($changed, ['visit_reason', 'coverage_member_reference', 'coverage_panel_note', 'visit_note'])),
                 'record_version' => $visit->lock_version,
             ], $actor, $visit->branch);
         }

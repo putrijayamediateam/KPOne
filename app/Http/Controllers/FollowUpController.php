@@ -6,6 +6,7 @@ use App\Domain\Visit\FollowUps\FollowUpService;
 use App\Domain\Visit\FollowUps\VisitFollowUp;
 use App\Domain\Visit\Models\Visit;
 use App\Http\Controllers\Concerns\PatientDirectoryProps;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -23,6 +24,11 @@ class FollowUpController extends Controller
             'frameCounts' => fn () => $this->patientFrameCounts($request),
             'canRegister' => $request->user()->can('create', Visit::class),
         ]);
+    }
+
+    public function details(Request $request, VisitFollowUp $followUp, FollowUpService $followUps): JsonResponse
+    {
+        return response()->json($followUps->detail($request->user(), $followUp));
     }
 
     public function status(Request $request, VisitFollowUp $followUp, FollowUpService $followUps): RedirectResponse

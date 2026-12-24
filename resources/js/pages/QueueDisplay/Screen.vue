@@ -9,6 +9,7 @@ import {
     useTemplateRef,
     watch,
 } from 'vue';
+import TvThemeBackdrop from '@/components/queue-display/TvThemeBackdrop.vue';
 import { JsonRequestError, requestJson } from '@/lib/json-client';
 import type { DisplayCall, DisplayFeed } from '@/lib/queue-display';
 import {
@@ -26,6 +27,7 @@ import {
     unannouncedCalls,
     youtubeEmbedUrl,
 } from '@/lib/queue-display';
+import { TV_THEMES } from '@/lib/tv-themes';
 
 const props = defineProps<{ feed: DisplayFeed; feedUrl: string }>();
 
@@ -34,7 +36,14 @@ const now = ref(new Date());
 const offline = ref(false);
 const sessionEnded = ref(false);
 const soundOn = ref(false);
-const theme = ref<'light' | 'dark'>('light');
+const themeChoice = ref<'light' | 'dark'>('light');
+// TV themes (owner, 23 Dec 2026): a festival theme from the branch's settings is always shown on the dark screen.
+const festive = computed(() => {
+    const active = feed.value.settings.activeTheme ?? 'normal';
+
+    return active === 'normal' ? null : { key: active, ...TV_THEMES[active] };
+});
+const theme = computed(() => (festive.value ? 'dark' : themeChoice.value));
 const isFullscreen = ref(false);
 const highlightId = ref<number | null>(null);
 const posterIndex = ref(0);
@@ -150,10 +159,14 @@ const callColumns = computed(() =>
 const poster = computed(
     () => posters.value[posterIndex.value % Math.max(posters.value.length, 1)],
 );
-const ticker = computed(
-    () =>
+const ticker = computed(() =>
+    [
+        festive.value?.greeting,
         feed.value.settings.tickerText ??
-        'Welcome to Klinik Putrijaya. Please wait for your number to be called.',
+            'Welcome to Klinik Putrijaya. Please wait for your number to be called.',
+    ]
+        .filter(Boolean)
+        .join(' · '),
 );
 
 const syncFullscreen = () => {
@@ -183,7 +196,7 @@ const toggleFullscreen = async () => {
 };
 
 const toggleTheme = () => {
-    theme.value = theme.value === 'light' ? 'dark' : 'light';
+    themeChoice.value = themeChoice.value === 'light' ? 'dark' : 'light';
 };
 
 let audio: AudioContext | undefined;
@@ -396,7 +409,8 @@ onBeforeUnmount(() => {
 <template>
     <Head title="Queue Display" />
     <div
-        class="flex h-svh min-h-0 flex-col overflow-hidden"
+        class="relative isolate flex h-svh min-h-0 flex-col overflow-hidden"
+        :style="festive ? { background: festive.background } : undefined"
         :class="
             theme === 'dark'
                 ? 'bg-[radial-gradient(120%_120%_at_0%_0%,#14284d_0%,#0a0f1c_55%,#06080f_100%)] text-white'
@@ -404,6 +418,7 @@ onBeforeUnmount(() => {
         "
         data-testid="queue-display"
     >
+        <TvThemeBackdrop v-if="festive" :theme="festive.key" class="-z-10" />
         <!-- Page review 18 (owner, 7 Dec 2026, layout C): the header floats with no bar or line; dark mode is a deep navy
              screen with a glowing call card and glass panels. -->
         <header
@@ -461,6 +476,7 @@ onBeforeUnmount(() => {
                 </div>
                 <div class="flex items-center gap-2">
                     <button
+                        v-if="!festive"
                         type="button"
                         class="inline-flex min-h-10 items-center gap-2 rounded-full px-3.5 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-[#007aff] focus-visible:outline-none"
                         :class="
@@ -591,6 +607,7 @@ onBeforeUnmount(() => {
                             ? 'animate-pulse'
                             : '',
                     ]"
+                    :style="festive ? { background: festive.card } : undefined"
                     aria-live="assertive"
                     data-testid="current-call"
                 >
@@ -817,6 +834,11 @@ onBeforeUnmount(() => {
 
         <footer
             class="overflow-hidden py-2"
+            :style="
+                festive
+                    ? { background: festive.ticker, color: festive.tickerText }
+                    : undefined
+            "
             :class="
                 theme === 'dark'
                     ? 'bg-white/[0.06] text-[#dfe8f8]'

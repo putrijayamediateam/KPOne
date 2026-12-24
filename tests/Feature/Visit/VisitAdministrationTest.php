@@ -66,6 +66,29 @@ class VisitAdministrationTest extends VisitTestCase
         $this->assertSame($visit->patient_id, $visit->fresh()->patient_id);
     }
 
+    public function test_the_visit_pop_up_saves_one_box_and_returns_to_the_board(): void
+    {
+        // Rebuild page 3 (owner, 22 Dec 2026): ✎ on a box loads the visit for editing, saves the note, stays on the board.
+        $ca = $this->actor();
+        $visit = $this->register($ca, $this->patient());
+        $this->actingAs($ca)->getJson(route('visits.quick-edit', $visit))->assertOk()
+            ->assertJsonPath('visit.visitNumber', $visit->visit_number)->assertJsonStructure(['options' => ['doctors', 'panels']]);
+        $this->actingAs($ca)->from(route('registration.index'))->patch(route('visits.update', $visit), [
+            ...$this->updateAttributes($visit, ['visit_note' => '  Synthetic front desk note  ']),
+            'from' => 'board',
+        ])->assertRedirect(route('registration.index'));
+        $fresh = $visit->fresh();
+        $this->assertSame('Synthetic front desk note', $fresh->visit_note);
+        $this->assertSame(2, $fresh->lock_version);
+        $audit = AuditLog::query()->where('subject_id', $visit->id)->where('event', 'visit.details.updated')->latest('id')->firstOrFail();
+        $this->assertSame(['visit_note'], $audit->metadata['sensitive_fields_changed']);
+        $this->assertStringNotContainsString('Synthetic front desk note', json_encode($audit->metadata));
+
+        // Left out, the note is kept.
+        app(VisitAdministrationService::class)->update($fresh, $this->updateAttributes($fresh, ['priority' => 'urgent']), $ca);
+        $this->assertSame('Synthetic front desk note', $visit->fresh()->visit_note);
+    }
+
     /** @return array<string, mixed> */
     private function updateAttributes($visit, array $overrides = []): array
     {

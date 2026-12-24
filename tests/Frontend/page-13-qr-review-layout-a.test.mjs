@@ -21,22 +21,21 @@ test('Start checking uses the existing review-start action, only while a form ca
         review,
         /\['pending', 'correction_required'\]\.includes\(props\.intake\.status\)/,
     );
+    // Rebuild page 5 (owner, 22 Dec 2026): the prototype's blue bar with Start checking.
     assert.match(
         loose,
-        /v-if="canStart"[^>]*@click="startReview" >Start checking</,
+        /v-if="canStart"[\s\S]*?@click="startReview" > Start checking </,
     );
 });
 
 test('Accept waits while a correction is typed but not saved', () => {
-    assert.match(review, /if \(unsavedChanges\.value\) \{\s+return;\s+\}/);
-    assert.match(
-        loose,
-        /:disabled=" !canMutate \|\| acceptance\.processing \|\| unsavedChanges "/,
-    );
+    // Rebuild page 5 (owner, 22 Dec 2026): the prototype's yellow "Before you accept: …" line names what is missing.
     assert.match(
         review,
-        /Save or undo your changes on the left before you accept\./,
+        /if \(unsavedChanges\.value \|\| missing\.value\.length > 0\) \{\s+return;\s+\}/,
     );
+    assert.match(review, /'save or undo your changes on the left'/);
+    assert.match(loose, /Before you accept: \{\{ missing\.join\(', '\) \}\}\./);
     // The comparison is against the saved form, never the lock version, so a started review is not "unsaved".
     assert.match(
         review,
@@ -56,8 +55,10 @@ test('a saved correction takes the saved values back and closes the edit parts',
 });
 
 test('the details read as a list first, and each part opens on its own Edit or on a server error', () => {
+    // Rebuild page 5: facts as the prototype's white tiles; one Edit opens both parts.
     assert.match(review, /v-if="!editing\.patient"/);
-    assert.match(review, /v-if="!editing\.visit"/);
+    assert.match(review, /v-for="x in visitFacts"/);
+    assert.match(review, /editing\.value = \{ patient: true, visit: true \}/);
     assert.match(
         review,
         /editing\.value\.patient \|\|= hasErrors\(patientKeys\)/,
@@ -74,25 +75,23 @@ test('with no possible match the choice starts on a new patient', () => {
 
 test('plain words replace codes: status, reject reasons, consent time, header', () => {
     assert.match(review, /under_review: 'Being checked'/);
-    assert.match(review, /correction_required: 'Asked to fix'/);
-    assert.match(
-        review,
-        /duplicate_unresolved: 'Possible duplicate not resolved'/,
-    );
+    assert.match(review, /correction_required: 'Asked to correct'/);
+    // Rebuild page 5 (owner, 22 Dec 2026): Reject takes a typed reason, so there is no reason list to word.
+    assert.match(review, /'Reject reason \*'/);
     assert.doesNotMatch(review, /category\.replaceAll\('_', ' '\) \}\}/);
+    // Rebuild page 5 (owner, 22 Dec 2026, "buat semua sama"): the prototype's footer line has no consent time.
     assert.match(
-        review,
-        /Consent given \{\{ formatDateTime\(intake\.consentedAt\) \}\}/,
+        loose,
+        /Nothing is created until you accept\. Accepting creates or matches the patient, the visit and the queue entry in one step\./,
     );
     assert.doesNotMatch(review, /\{\{ intake\.publicId \}\}/);
     assert.doesNotMatch(
         review,
         /Encrypted public payload|Controlled alternatives/,
     );
-    assert.match(
-        review,
-        /\{\{ intake\.fields\.full_name \|\| 'Registration Review' \}\}/,
-    );
+    // Rebuild page 5: the prototype's title and sub line.
+    assert.match(review, />Registration Review<\/h1>/);
+    assert.match(review, /Registration · Online Check-in Requests/);
 });
 
 test('the same IC or passport is picked for the CA to check; a soft match is left to choose', () => {
@@ -109,10 +108,12 @@ test('the same IC or passport is picked for the CA to check; a soft match is lef
     assert.match(loose, /Picked for you; check the name and birth date/);
 });
 
-test('doctors are cards that say free, waiting or no room, as on Register visit', () => {
-    assert.doesNotMatch(review, /doctorOptions/);
-    assert.match(loose, /v-for="option in doctorCards"/);
-    assert.match(loose, /role="radio"/);
+// Rebuild page 5 (owner, 22 Dec 2026): Doctor is the prototype's select; each doctor still says free, waiting or no room.
+test('the doctor select says free, waiting or no room for each doctor', () => {
+    assert.match(
+        loose,
+        /v-model="acceptance\.assigned_doctor_user_id" :options="doctorOptions"/,
+    );
 
     for (const word of [
         "'Free now'",
@@ -122,10 +123,9 @@ test('doctors are cards that say free, waiting or no room, as on Register visit'
         assert.ok(review.includes(word), word);
     }
 
-    assert.match(
-        review,
-        /props\.visitOptions\.doctors\.length === 1\s+\? props\.visitOptions\.doctors\[0\]\.id/,
-    );
+    // Rebuild page 5 (owner, 22 Dec 2026): the select starts on the prototype's "Auto (recommended)".
+    assert.match(review, /\{ value: '', label: 'Auto \(recommended\)' \}/);
+    assert.match(review, /assigned_doctor_user_id: '' as string \| number/);
 });
 
 test('the wait counts up while the page stays open, and the clock stops on leaving', () => {

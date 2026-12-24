@@ -259,6 +259,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware(['sensitive.no-store', 'permission:visits.create.branch'])->name('follow-ups.index');
     Route::post('follow-ups/{followUp}/status', [FollowUpController::class, 'status'])->whereNumber('followUp')
         ->middleware(['permission:visits.create.branch', 'throttle:60,1'])->name('follow-ups.status');
+    Route::get('follow-ups/{followUp}/details', [FollowUpController::class, 'details'])->whereNumber('followUp')
+        ->middleware(['sensitive.no-store', 'permission:visits.create.branch', 'throttle:60,1'])->name('follow-ups.details');
     Route::post('visits/{visit}/follow-up', [FollowUpController::class, 'set'])
         ->middleware(['permission:encounters.update.own', 'throttle:30,1'])->name('visits.follow-up.set');
     // TRI-1e: the patient's own doctor reads the visit's triage record (view only; every open audited first).
@@ -1288,11 +1290,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('dispensary/{dispensaryCase}/returns/{returnPublicId}/check', [DispensaryController::class, 'checkReturn'])
             ->whereUuid(['dispensaryCase', 'returnPublicId'])->middleware(['permission:inventory.variances.approve.branch', 'throttle:30,1'])->name('dispensary.returns.check');
         // DSP-7b: the branch list of returns waiting for a check (read only; the check stays on the case page).
-        // DSP-23: the doctor's check (owner decision 14; answers 10 to 13).
+        // DSP-23: the doctor's check, removed by the owner on 23 Dec 2026; cases already waiting can still be finished here.
         Route::get('dispensary/doctor-checks', [DispensaryDoctorCheckController::class, 'waiting'])
             ->middleware(['permission:dispensary.doctor_check.override.branch', 'sensitive.no-store', 'throttle:60,1'])->name('dispensary.doctor-checks');
-        Route::post('dispensary/{dispensaryCase}/send-for-check', [DispensaryDoctorCheckController::class, 'send'])
-            ->whereUuid('dispensaryCase')->middleware(['permission:dispensary.complete.branch', 'throttle:20,1'])->name('dispensary.send-for-check');
         Route::post('dispensary/{dispensaryCase}/doctor-check/verify', [DispensaryDoctorCheckController::class, 'verify'])
             ->whereUuid('dispensaryCase')->middleware(['permission:dispensary.doctor_check.own,dispensary.doctor_check.override.branch', 'throttle:20,1'])->name('dispensary.doctor-check.verify');
         Route::post('dispensary/{dispensaryCase}/doctor-check/send-back', [DispensaryDoctorCheckController::class, 'sendBack'])
@@ -1717,6 +1717,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('visits/{visit}/edit', [VisitController::class, 'edit'])
             ->middleware('permission:visits.update.branch')
             ->name('visits.edit');
+        Route::get('visits/{visit}/quick-edit', [VisitController::class, 'quickEdit'])
+            ->middleware(['permission:visits.update.branch', 'can:update,visit', 'sensitive.no-store'])
+            ->name('visits.quick-edit');
         Route::patch('visits/{visit}', [VisitController::class, 'update'])
             ->middleware('permission:visits.update.branch')
             ->name('visits.update');

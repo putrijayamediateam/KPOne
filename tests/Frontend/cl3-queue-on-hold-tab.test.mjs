@@ -19,7 +19,8 @@ test('On Hold is a view of the serving list: it asks the server for serving and 
         page,
         /live\.value\.serving\.filter\(\(row\) => row\.isHeld\)/,
     );
-    assert.match(page, /statusForTab\(activeTab\.value\)/);
+    // Rebuild page 8 (owner, 22 Dec 2026): no Reset button (not in the prototype); the tab still asks by statusForTab.
+    assert.match(page, /statusForTab\(tab\)/);
 });
 
 test('the Serving Now tab and its list are unchanged (held consultations still appear there)', () => {
@@ -29,8 +30,8 @@ test('the Serving Now tab and its list are unchanged (held consultations still a
     );
 });
 
-test('"visible entries" is singular for one entry', () => {
-    assert.match(page, /boardRows\.length === 1 \? 'entry' : 'entries'/);
+test('no "visible entries" line above the rows (rebuild page 8, not in the prototype)', () => {
+    assert.doesNotMatch(page, /visible\s*\{\{ boardRows\.length === 1/);
 });
 
 test('Call next is not offered on the On Hold tab, which says why, and Resume points to the consultation page', () => {

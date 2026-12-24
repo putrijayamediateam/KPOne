@@ -13,42 +13,21 @@ const page = readFileSync(
 );
 const template = page.slice(page.indexOf('<template>'));
 
-test('the page has a back button to Clinic management', () => {
-    assert.match(
-        template,
-        /<template #back>\s*<BackLink\s+href="\/clinic-management"\s+label="Clinic management"/,
-    );
+// Rebuild page 12 (owner, 23 Dec 2026): the Settings header replaces the back button.
+test('the page uses the Settings header on the Dispensary settings tab', () => {
+    assert.match(template, /<SettingsFrame current="dispensary" \/>/);
 });
 
-test('the switch sits in the blue card and still saves with the same payload', () => {
-    assert.match(
-        template,
-        /bg-\[linear-gradient\(160deg,rgba\(0,122,255,0\.16\)[\s\S]*?data-testid="doctor-check-setting"/,
-    );
-    assert.match(page, /doctor_check_required: !on\.value/);
+// Owner, 23 Dec 2026: the doctor's check is removed; the allergy switch is the page's only switch.
+test('the allergy switch sits in its own tile and still saves with the same payload', () => {
+    assert.doesNotMatch(template, /data-testid="doctor-check-setting"/);
+    assert.match(template, /data-testid="allergy-question-setting"/);
+    assert.match(page, /allergy_question_required: !askOn\.value/);
     assert.match(page, /lock_version: props\.settings\.lockVersion/);
-    assert.match(template, /aria-labelledby="doctor-check-label"/);
-    assert.match(template, /aria-describedby="doctor-check-help"/);
-});
-
-test('the three-step path lights the doctor step only when the check is on', () => {
-    assert.match(template, /data-testid="doctor-check-flow"/);
-    assert.match(page, /label: 'Doctor verifies'/);
-    assert.match(
-        page,
-        /on\.value \? 'Stock comes out here' : 'Skipped while off'/,
-    );
-    assert.match(
-        template,
-        /step\.key === 'doctor' && on\s+\? 'bg-card font-semibold ring-2 ring-primary'/,
-    );
+    assert.match(template, /aria-labelledby="allergy-question-label"/);
 });
 
 test('no role list and no outlined cards', () => {
     assert.doesNotMatch(template, /Who can change it/);
     assert.doesNotMatch(template, /border-dashed|rounded-xl border bg-card/);
-    assert.match(
-        template,
-        /Turning it off doesn't release cases already waiting for the doctor\./,
-    );
 });

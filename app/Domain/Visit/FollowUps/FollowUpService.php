@@ -5,12 +5,19 @@ namespace App\Domain\Visit\FollowUps;
 use App\Domain\Access\BranchAccessService;
 use App\Domain\Audit\AuditRecorder;
 use App\Domain\Clinical\Models\ClinicalEncounter;
+use App\Domain\Clinical\Models\PatientAllergyProfile;
+use App\Domain\Clinical\Models\PatientAllergyRecord;
 use App\Domain\Organisation\Models\Branch;
+use App\Domain\Patient\Services\PatientIdentityService;
 use App\Domain\Patient\Services\VisitWhatsAppEligibility;
+use App\Domain\Queue\QueueNumberFormat;
+use App\Domain\Shared\PrintedPhone;
+use App\Domain\Shared\ReadOnlyReviewAudit;
 use App\Domain\Visit\Models\Visit;
 use App\Domain\Visit\Services\VisitReasonService;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -171,7 +178,8 @@ class FollowUpService
                     $diff > 1 => "In {$diff} days", default => abs($diff).' days ago',
                 },
                 'dueTone' => $diff <= 0 ? 'red' : ($diff === 1 ? 'amber' : 'grey'),
-                'reason' => $reason['primary'] ?? $reason['legacy'] ?? null,
+                // Rebuild page 6 (owner, 22 Dec 2026): the prototype names the doctor who asked, "Cough review (Dr. Aina)".
+                'reason' => trim(($reason['primary'] ?? $reason['legacy'] ?? 'Follow-up').' ('.self::doctor($f->setBy->name).')'),
                 'days' => $f->days, 'fromVisit' => $f->visit->visit_number,
                 'fromVisitOn' => $f->visit->registered_at->setTimezone($branch->timezone)->format('j M Y'),
                 'setBy' => $f->setBy->name,
@@ -188,6 +196,84 @@ class FollowUpService
         }
 
         return ['rows' => $rows, 'counts' => $counts];
+    }
+
+    /**
+     * Rebuild page 6 (owner, 22 Dec 2026): the prototype's follow-up pop-up. Patient No., age and sex, phone (whole for
+     * anyone who may open the patient record, masked otherwise), allergies, today's visit and the last three visits. The
+     * diagnosis and medicines of past visits show only to holders of visits.history.view.branch. Read only; the open is
+     * recorded with ids only, before anything is built.
+     *
+     * @return array<string, mixed>
+     */
+    public function detail(User $actor, VisitFollowUp $followUp): array
+    {
+        if (! $actor->can(self::MANAGE_PERMISSION)) {
+            throw new AuthorizationException('You may not see follow-ups.');
+        }
+        $branch = $this->branches->activeBranch($actor);
+        if (! $branch || $followUp->organisation_id !== $actor->organisation_id || $followUp->branch_id !== $branch->id) {
+            throw new ModelNotFoundException;
+        }
+        app(ReadOnlyReviewAudit::class)->record($actor, 'visit.follow_up.details_viewed', $followUp,
+            ['follow_up' => $followUp->id, 'patient' => $followUp->patient_id], $branch);
+        $patient = $followUp->patient;
+        $profile = PatientAllergyProfile::query()->where('patient_id', $patient->id)->where('organisation_id', $actor->organisation_id)->first();
+        $allergies = $profile === null ? [] : PatientAllergyRecord::query()->where('patient_allergy_profile_id', $profile->id)
+            ->where('status', PatientAllergyRecord::STATUS_ACTIVE)->orderBy('allergen_text')->limit(5)->pluck('allergen_text')->all();
+        $start = now()->setTimezone($branch->timezone)->startOfDay()->utc();
+        $today = Visit::query()->where('patient_id', $patient->id)->where('branch_id', $branch->id)
+            ->where('status', '!=', Visit::STATUS_CANCELLED)->where('registered_at', '>=', $start)
+            ->with('queueEntry')->latest('id')->first();
+        $history = $actor->can('visits.history.view.branch');
+        $past = Visit::query()->where('organisation_id', $actor->organisation_id)->where('patient_id', $patient->id)
+            ->where('status', '!=', Visit::STATUS_CANCELLED)->where('registered_at', '<', $start)
+            ->with(['assignedDoctor:id,name', 'clinicalEncounter.diagnoses', 'clinicalEncounter.treatmentPlan.medicineOrders'])
+            ->latest('registered_at')->limit(3)->get();
+
+        return [
+            'patientNumber' => $patient->patient_number,
+            'ageYears' => $patient->date_of_birth?->age,
+            'sex' => $patient->sex,
+            'phone' => $actor->can('patients.view.organisation') ? PrintedPhone::format($patient->mobile_phone)
+                : app(PatientIdentityService::class)->maskPhone($patient->mobile_phone),
+            'allergies' => $allergies,
+            'today' => $today ? [
+                'visit' => $today->visit_number,
+                'number' => $today->queueEntry ? QueueNumberFormat::format($today->queueEntry->queue_number) : $today->visit_number,
+                'label' => ($today->queueEntry ? QueueNumberFormat::format($today->queueEntry->queue_number).' · ' : '').$this->todayStatus($today),
+            ] : null,
+            'previousVisits' => array_values($past->map(function (Visit $v) use ($branch, $history): array {
+                $parts = [self::doctor($v->assignedDoctor?->name)];
+                $encounter = $v->clinicalEncounter;
+                if ($history && $encounter) {
+                    $diagnosis = $encounter->diagnoses->sortByDesc('is_primary')->first()?->diagnosis_text;
+                    $medicines = $encounter->treatmentPlan?->medicineOrders->whereNull('withdrawn_at')->take(2)
+                        ->map(fn ($m): string => trim($m->medicine_name_snapshot.(str_contains((string) $m->medicine_name_snapshot, (string) $m->strength_snapshot) ? '' : ' '.$m->strength_snapshot))
+                            .' × '.rtrim(rtrim((string) $m->quantity_ordered, '0'), '.').($m->duration ? ', '.$m->duration : ''))->implode('; ');
+                    array_push($parts, ...array_filter([$diagnosis, $medicines]));
+                }
+
+                return ['on' => $v->registered_at->setTimezone($branch->timezone)->format('j M Y'), 'line' => implode(' · ', $parts)];
+            })->all()),
+        ];
+    }
+
+    private function todayStatus(Visit $visit): string
+    {
+        return match (true) {
+            $visit->status === Visit::STATUS_COMPLETED => 'Completed',
+            $visit->queueEntry?->status === 'serving' => 'Serving Now',
+            $visit->queueEntry?->status === 'waiting' => 'Waiting',
+            default => 'In the clinic',
+        };
+    }
+
+    private static function doctor(?string $name): string
+    {
+        $name = trim((string) $name);
+
+        return $name === '' ? 'Unassigned' : (preg_match('/^dr\.?\s/i', $name) ? $name : "Dr. {$name}");
     }
 
     private function came(VisitFollowUp $followUp): bool

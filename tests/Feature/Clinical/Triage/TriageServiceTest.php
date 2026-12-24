@@ -153,7 +153,7 @@ class TriageServiceTest extends TriageTestCase
         $this->assertSame([
             'triage_assessment_id' => $row->id, 'sequence' => 1, 'guideline_version_id' => $row->guideline_version_id,
             'suggested_zone' => 'red', 'chosen_zone' => 'red', 'override_reason_code' => null,
-            'red_flag_codes' => [], 'yellow_sign_codes' => [], 'priority_raised' => true,
+            'red_flag_codes' => [], 'yellow_sign_codes' => [], 'priority_raised' => true, 'tell_doctor' => false,
         ], $audit->metadata);
         $json = json_encode(AuditLog::query()->get()->pluck('metadata')->all(), JSON_THROW_ON_ERROR);
         foreach (['39.75', '120', 'systolic', 'temperature', 'age_band', self::DOCTOR_NAME] as $leak) {

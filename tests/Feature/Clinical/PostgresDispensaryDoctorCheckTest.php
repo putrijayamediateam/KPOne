@@ -117,7 +117,7 @@ final class PostgresDispensaryDoctorCheckTest extends ClinicalTestCase
     private function sendIt(array $f): void
     {
         $this->selectBranch($f['ca'], $this->branch);
-        app(DispensaryService::class)->sendForDoctorCheck($f['ca'], $f['case']->refresh(), $this->payload($f));
+        $this->waitingForCheck($f['case'], $f['ca']);
     }
 
     /** @param array<string, mixed> $f @param array<string, mixed> $extra @return array<string, mixed> */

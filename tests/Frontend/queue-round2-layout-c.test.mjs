@@ -12,7 +12,11 @@ const branch = page;
 
 test('the branch queue has one soft filter card: status pills, search and urgency pills, no count tiles or Apply', () => {
     assert.match(branch, /data-testid="queue-filter-card"/);
-    assert.match(branch, /<OperationalTabs[\s\S]{0,200}variant="segmented"/);
+    // Rebuild page 8 (owner, 22 Dec 2026): the Registration board's status pills.
+    assert.match(
+        branch,
+        /role="tablist"\s*aria-label="Consultation Queue status"/,
+    );
     assert.match(branch, /@click="chooseUrgency\(option\.value\)"/);
     assert.doesNotMatch(
         page,

@@ -15,6 +15,9 @@ const props = defineProps<{
     row: PatientBoardRow;
     branchId: number;
     from: 'queue' | 'registration';
+    // Rebuild page 3 (owner, 21 Dec 2026): the visit pop-up shows the prototype's "Not ready to call" select instead
+    // of the button; a reason saves at once, "Ready to call" clears (through the dialog when a Panel note may be added).
+    variant?: 'button' | 'select';
 }>();
 const emit = defineEmits<{ changed: [] }>();
 const open = ref(false);
@@ -57,14 +60,54 @@ watch(open, (value) => {
 watch([reason, panelNote], () => {
     key = '';
 });
-const submit = () => {
+const shown = computed(
+    () =>
+        props.row.statusTone === 'waiting' &&
+        (props.row.callHold?.active
+            ? props.row.callHold.canClear
+            : props.row.callHold?.canSet),
+);
+const activeCode = computed(
+    () =>
+        reasons.find((item) => item[1] === props.row.callHold?.reason)?.[0] ??
+        'current',
+);
+const pick = (event: Event) => {
+    const select = event.target as HTMLSelectElement;
+    const value = select.value;
+
+    if (props.row.callHold?.active) {
+        if (value !== '') {
+            // Another reason replaces the active flag in one step.
+            submit(value);
+
+            return;
+        }
+
+        if (canNote.value) {
+            select.value = activeCode.value;
+            open.value = true;
+
+            return;
+        }
+    } else {
+        if (value === '') {
+            return;
+        }
+
+        reason.value = value;
+    }
+
+    submit();
+};
+const submit = (replaceWith?: string) => {
     if (busy.value) {
         return;
     }
 
-    const clear = props.row.callHold?.active;
+    const clear = props.row.callHold?.active && !replaceWith;
 
-    if (!clear && !reason.value) {
+    if (!clear && !replaceWith && !reason.value) {
         error.value = 'Select a reason.';
 
         return;
@@ -95,7 +138,13 @@ const submit = () => {
                           call_hold_id: props.row.callHold?.id,
                           ...note,
                       }
-                    : { reason_code: reason.value }),
+                    : replaceWith
+                      ? {
+                            reason_code: replaceWith,
+                            replace_call_hold_id: props.row.callHold?.id,
+                            lock_version: props.row.callHold?.lockVersion,
+                        }
+                      : { reason_code: reason.value }),
                 idempotency_key: key,
                 from: props.from,
             },
@@ -120,13 +169,32 @@ const submit = () => {
 };
 </script>
 <template>
+    <label v-if="variant === 'select' && shown" class="block w-full"
+        ><span
+            class="mb-1 block text-[12px] font-semibold text-[#3a3a3c] dark:text-foreground/80"
+            >Not ready to call</span
+        >
+        <select
+            :value="row.callHold?.active ? activeCode : ''"
+            :disabled="busy"
+            class="h-10 w-full rounded-[10px] border-[1px] border-solid border-[#c7c7cc] bg-card px-3 dark:border-white/20"
+            data-testid="readiness-select"
+            @change="pick"
+        >
+            <option value="">Ready to call</option>
+            <option v-for="item in reasons" :key="item[0]" :value="item[0]">
+                {{ item[1] }}
+            </option>
+        </select>
+        <span
+            v-if="error && !open"
+            role="alert"
+            class="mt-1 block text-sm text-destructive"
+            >{{ error }}</span
+        >
+    </label>
     <Button
-        v-if="
-            row.statusTone === 'waiting' &&
-            (row.callHold?.active
-                ? row.callHold.canClear
-                : row.callHold?.canSet)
-        "
+        v-else-if="variant !== 'select' && shown"
         type="button"
         variant="outline"
         class="h-auto min-h-11 w-full py-2 text-xs leading-4 whitespace-normal lg:min-h-7 lg:w-auto lg:rounded-full lg:px-3 lg:py-0.5"
@@ -200,7 +268,7 @@ const submit = () => {
                     type="button"
                     class="min-h-11"
                     :disabled="busy"
-                    @click="submit"
+                    @click="submit()"
                     >Confirm</Button
                 >
             </DialogFooter>

@@ -42,7 +42,7 @@ test('the logo is chosen with a real button and its state sits on its own line (
         /<FileChooseButton id="logo" ref="fileInput" accept="image\/jpeg,image\/png"/,
     );
     // Ravi: the wording follows what is on screen, including a pending removal or a new file.
-    assert.match(b, /logoUrl \? 'Replace logo' : 'Choose logo'/);
+    assert.match(b, /logoUrl \? 'Replace logo' : 'Choose file'/);
     assert.match(b, /aria-describedby="logo-error"/);
     assert.match(b, /\$\{form\.logo\.name\} · not saved yet/);
     assert.match(b, /'Logo will be removed when you save\.'/);
@@ -54,8 +54,11 @@ test('the logo is chosen with a real button and its state sits on its own line (
         /<InputError id="logo-error" :message="form\.errors\.logo" \/> <\/FileChooseButton>/,
     );
     assert.equal((business.match(/id="logo-error"/g) ?? []).length, 1);
-    assert.match(b, /class="min-h-11 text-xs sm:min-h-9" @click="removeLogo"/);
-    assert.match(b, /v-if="canEdit" class="min-w-0 flex-1 basis-40 space-y-2"/);
+    assert.match(
+        b,
+        /class="h-9 rounded-full text-\[13px\]" @click="removeLogo"/,
+    );
+    assert.match(b, /v-if="canEdit" class="min-w-0 flex-1"/);
     // Daniel: a file that failed the check is never previewed; the box falls back to the saved logo or "No logo".
     assert.match(
         b,
@@ -63,7 +66,7 @@ test('the logo is chosen with a real button and its state sits on its own line (
     );
     assert.match(
         b,
-        /alt="Company logo preview" class="max-h-full max-w-full object-contain" @error="previewError"/,
+        /alt="Company logo preview" class="h-10 w-16 object-contain" @error="previewError"/,
     );
     assert.match(b, /form\.clearErrors\('logo'\);/);
     // The readiness card's "Fix below" still lands on a focusable control.

@@ -655,14 +655,19 @@ main:focus,
 #main-content[data-board-dialog] {
     position: relative;
 }
+/* Centred in the window, as every prototype pop-up is (owner, 22 Dec 2026); a tall one scrolls inside itself. */
 #main-content[data-board-dialog] > main {
-    position: relative;
-    z-index: 30;
+    position: fixed;
+    inset: 0;
+    z-index: 60;
     flex: none;
     width: min(var(--board-dialog-width, 1080px), calc(100% - 32px));
-    margin: 24px auto;
+    height: fit-content;
+    max-height: calc(100dvh - 48px);
+    overflow-y: auto;
+    margin: auto;
     border-radius: 22px;
-    background-color: var(--background);
+    background-color: var(--card);
     box-shadow:
         0 24px 64px rgb(0 0 0 / 0.18),
         0 2px 8px rgb(0 0 0 / 0.06);

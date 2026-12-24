@@ -12,6 +12,7 @@ use App\Domain\Queue\Readiness\CallHoldPermissions;
 use App\Domain\Visit\FollowUps\FollowUpService;
 use App\Domain\Visit\Models\Visit;
 use App\Domain\Visit\Services\RegisterAndQueueService;
+use App\Domain\Visit\Services\RegistrationBoardStats;
 use App\Domain\Visit\Services\VisitDirectoryService;
 use App\Http\Controllers\Concerns\PatientProfileProps;
 use App\Http\Requests\SearchVisitsRequest;
@@ -41,6 +42,8 @@ class RegistrationController extends Controller
                 && $request->user()->can(TriagePermissions::RECORD_BRANCH) ? ['board_status' => 'triage'] : []),
             'options' => fn () => $directory->consoleOptions($request->user()),
             'canCreate' => $request->user()->can('create', Visit::class),
+            // Clinic operation rebuild (owner, 21 Dec 2026): the prototype's five tiles above the board.
+            'boardStats' => fn () => app(RegistrationBoardStats::class)->for($request->user()),
             // REG-STAGE4: counts for every branch, only for an account that already sees all branches; null otherwise.
             'branchesToday' => fn () => $directory->branchesToday($request->user()),
             // Clinic operation (owner, 21 Dec 2026): the count on the Follow-ups due tab.
