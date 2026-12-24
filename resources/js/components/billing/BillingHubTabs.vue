@@ -47,7 +47,7 @@ const tabs = computed(() => {
         },
         {
             key: 'eod' as const,
-            label: 'End of day',
+            label: 'Daily closing',
             href: cash ? '/cash-closings' : '/payment-reconciliations',
             show: cash || has('payments.reconcile.branch'),
         },

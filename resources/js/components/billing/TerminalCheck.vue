@@ -80,7 +80,13 @@ const props = defineProps<{
     basePath: string;
     returnTo?: 'eod';
     titlePrefix?: string;
+    /**
+     * closing: Daily closing (owner pick A, 24 Dec 2026) shows its own step row and day list, so only the day's closes
+     * (when there are any) and the record pop-up appear here; the page opens the pop-up through record().
+     */
+    variant?: 'page' | 'closing';
 }>();
+const closing = computed(() => props.variant === 'closing');
 
 const page = usePage();
 const pageErrors = computed(
@@ -181,6 +187,7 @@ const record = (id?: number) => {
     form.idempotency_key = crypto.randomUUID();
     recording.value = true;
 };
+defineExpose({ record });
 const recordClose = () => {
     form.transform((data) => ({
         ...data,
@@ -221,6 +228,7 @@ const openDate = (iso: string) => {
 
 <template>
     <section
+        v-if="!closing || latest.length"
         class="rounded-[18px] bg-card px-3.5 pt-3.5 pb-2 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
         aria-labelledby="terminal-day-title"
         data-testid="terminal-methods"
@@ -238,12 +246,14 @@ const openDate = (iso: string) => {
                 </p>
             </div>
             <Button
+                v-if="!closing"
                 variant="outline"
                 class="rounded-full font-semibold max-lg:min-h-11"
                 @click="changing = true"
                 >Change day</Button
             >
             <Button
+                v-if="!closing"
                 class="rounded-full font-semibold max-lg:min-h-11"
                 :disabled="terminalMethods.length === 0"
                 data-testid="terminal-record-open"
@@ -339,6 +349,7 @@ const openDate = (iso: string) => {
     </section>
 
     <section
+        v-if="!closing"
         class="rounded-[18px] bg-card p-3.5 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
         aria-labelledby="terminal-check-title"
         data-testid="terminal-strip"
@@ -412,6 +423,7 @@ const openDate = (iso: string) => {
     </section>
 
     <section
+        v-if="!closing"
         class="rounded-[18px] bg-card p-3.5 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
         aria-labelledby="terminal-history-title"
         data-testid="terminal-history"

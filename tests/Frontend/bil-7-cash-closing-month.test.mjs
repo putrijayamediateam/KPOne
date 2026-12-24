@@ -22,8 +22,8 @@ test('the month view is read only and links each day to the daily page', () => {
     );
     assert.ok(month.includes('Open day <span aria-hidden="true">›</span>'));
 
-    // Billing and Panel build, page 4 (owner, 24 Dec 2026): both views are End of day, a Billing pill, with
-    // Day view and Month view buttons.
+    // Billing and Panel build, page 4 (owner, 24 Dec 2026, pick A): both views are Daily closing, a Billing pill,
+    // and each links to the other.
     for (const [source, branch] of [
         [month, 'view.branch'],
         [daily, 'day.branch'],
@@ -32,7 +32,7 @@ test('the month view is read only and links each day to the daily page', () => {
             source
                 .replace(/\s+/g, ' ')
                 .includes(
-                    `<PageHeader title="Billing" :description="\`End of day · \${${branch}}\`" />`,
+                    `<PageHeader title="Billing" :description="\`Daily closing · \${${branch}}\`" />`,
                 ),
         );
         assert.match(source, /<BillingHubTabs current="eod" \/>/);

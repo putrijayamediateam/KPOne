@@ -17,7 +17,7 @@ const props = defineProps<TerminalData>();
     <main class="w-full space-y-4 px-4 py-6 md:px-6 lg:px-8">
         <PageHeader
             title="Billing"
-            :description="`End of day · ${branch.name}`"
+            :description="`Daily closing · ${branch.name}`"
         />
         <BillingHubTabs current="eod" />
         <TerminalCheck

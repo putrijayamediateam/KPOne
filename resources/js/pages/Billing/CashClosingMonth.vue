@@ -224,12 +224,12 @@ const goTo = (month: string | null) => {
 </script>
 
 <template>
-    <Head title="End of day · Month" />
+    <Head title="Daily closing · Month" />
     <main class="w-full space-y-4 px-4 py-6 md:px-6 lg:px-8">
         <!-- Billing and Panel build, page 4: the month view of End of day (Day view | Month view). -->
         <PageHeader
             title="Billing"
-            :description="`End of day · ${view.branch}`"
+            :description="`Daily closing · ${view.branch}`"
         />
 
         <BillingHubTabs current="eod" />

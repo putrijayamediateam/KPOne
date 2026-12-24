@@ -12,8 +12,10 @@ const page = readFileSync(
     'utf8',
 ).replace(/\s+/g, ' ');
 
-test('two panes: a filtered day list beside the chosen day', () => {
-    assert.match(page, /lg:grid-cols-2/);
+// Owner pick A (24 Dec 2026): one checklist card for the chosen day, then the recent days with the same filters.
+test('a checklist card for the chosen day, then a filtered list of days', () => {
+    assert.match(page, /data-testid="cash-step"/);
+    assert.match(page, /data-testid="terminal-step"/);
     assert.match(page, /<SlidingPill \/>/);
     assert.match(page, /:aria-pressed="filter === option\.key"/);
     assert.match(

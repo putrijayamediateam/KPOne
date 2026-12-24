@@ -24,7 +24,7 @@ test('the daily cash closing page compiles', () => {
 });
 
 test('staff count takings only, against expected cash, with a reason for any difference', () => {
-    assert.ok(page.includes('title="End of day"'));
+    assert.ok(page.includes('title="Daily closing"'));
     assert.ok(page.includes('Take out the opening float first'));
     assert.ok(page.includes('data-testid="cash-expected"'));
     assert.ok(page.includes('v-if="difference !== null && difference !== 0"'));
