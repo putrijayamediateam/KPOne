@@ -2,7 +2,7 @@
 // FAM-1: link relatives by hand into one family from Registration. Nothing is suggested from a shared phone number; the
 // relative is found with the normal patient search and chosen explicitly. The server re-checks every permission and the
 // family version on save; this panel never stores family data in the browser.
-import { LoaderCircle, Search, Users } from '@lucide/vue';
+import { LoaderCircle, Search } from '@lucide/vue';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -363,25 +363,21 @@ const confirmRemove = async () => {
     <section
         v-if="family || loading || loadError"
         aria-labelledby="family-panel-heading"
-        class="rounded-[14px] bg-card px-4 py-3.5 shadow-card"
+        class="rounded-[14px] bg-card p-3.5 shadow-[0_1px_3px_rgba(0,0,0,0.08)]"
         data-test="family-panel"
     >
         <div class="flex items-center justify-between gap-3">
-            <h3
-                id="family-panel-heading"
-                class="inline-flex items-center gap-1.5 text-sm font-semibold"
-            >
-                <Users class="size-4 text-muted-foreground" /> Family
+            <h3 id="family-panel-heading" class="text-[13px] font-semibold">
+                Family
             </h3>
-            <Button
+            <button
                 v-if="family?.canManage && !adding"
                 type="button"
-                size="sm"
-                variant="outline"
-                class="max-lg:h-11"
+                class="text-[12.5px] font-semibold text-[#006ae0] hover:underline dark:text-primary"
                 @click="adding = true"
-                >Link a relative</Button
             >
+                Link a relative
+            </button>
         </div>
         <p v-if="loading && !family" class="mt-2 text-xs text-muted-foreground">
             Loading family…
@@ -392,11 +388,14 @@ const confirmRemove = async () => {
         <template v-else-if="family">
             <p
                 v-if="others.length === 0"
-                class="mt-2 text-xs text-muted-foreground"
+                class="mt-1.5 border-t border-black/[0.07] py-[5px] text-[12.5px] dark:border-white/10"
             >
                 No relatives linked yet.
             </p>
-            <ul v-else class="mt-2 divide-y divide-border/60 text-sm">
+            <ul
+                v-else
+                class="mt-1.5 divide-y divide-black/[0.07] border-t border-black/[0.07] text-[12.5px] dark:divide-white/10 dark:border-white/10"
+            >
                 <li
                     v-for="member in family.members"
                     :key="member.patientNumber"

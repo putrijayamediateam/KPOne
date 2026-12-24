@@ -243,6 +243,9 @@ const mount = async (feed) => {
                 },
             },
             '@/lib/queue-display': display,
+            // TV themes (23 Dec 2026): the festival backdrop is not under test here.
+            '@/components/queue-display/TvThemeBackdrop.vue': NullStub,
+            '@/lib/tv-themes': { TV_THEMES: {} },
         },
     );
     mounted = createMountedRenderer();

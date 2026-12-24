@@ -5,6 +5,7 @@ namespace Tests\Feature\Patient;
 use App\Domain\Identity\Models\StaffProfile;
 use App\Domain\Organisation\Models\Branch;
 use App\Domain\Organisation\Models\Department;
+use Illuminate\Support\Facades\DB;
 use Tests\Support\StaffBranchAssignmentBootstrapper;
 
 class PatientDirectoryTest extends PatientTestCase
@@ -99,5 +100,53 @@ class PatientDirectoryTest extends PatientTestCase
             'query' => 'Synthetic',
             'search_type' => 'name',
         ])->assertOk()->assertJsonPath('total', 1);
+    }
+
+    public function test_rebuilt_patients_pages_carry_the_recent_list_record_summary_and_merge_tab_props(): void
+    {
+        // Rebuild page 7 (owner, 22 Dec 2026): the left pane's recent list, the record's fact tiles and the Merge
+        // requests tab under the same Patients header.
+        $director = $this->actor();
+        $patient = $this->createPatient($director);
+
+        $this->actingAs($director)->get(route('patients.index'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->component('Patient/Index')->has('recent')->has('frameCounts'));
+
+        $this->actingAs($director)->get(route('patients.show', $patient))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->component('Patient/Show')
+                ->has('summary.visitsThisYear')
+                ->where('summary.lastVisit', null)
+                ->has('summary.phone')
+                ->has('recent')
+                ->where('canSeeMergeRequests', true));
+
+        $this->actingAs($director)->get(route('patient-merges.index'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->component('Patient/MergeRequests')
+                ->has('frameCounts')
+                ->where('canSeeMergeRequests', true)
+                ->missing('directory'));
+    }
+
+    public function test_the_director_sees_allergies_on_the_record_and_each_view_is_audited_without_values(): void
+    {
+        // Rebuild page 7 (owner, 22 Dec 2026, "dua2 nak"): through the Director's read-only consultation view.
+        $director = $this->actor();
+        $patient = $this->createPatient($director);
+        $this->assertFalse($director->can('allergies.view.own'));
+
+        $this->actingAs($director)->get(route('patients.show', $patient))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('summary.allergies', []));
+
+        $log = DB::table('audit_logs')->where('event', 'patient.allergies.viewed')->sole();
+        $this->assertSame($director->id, (int) $log->actor_user_id);
+        $this->assertSame(['ids' => ['patient' => $patient->patient_number]], json_decode($log->metadata, true));
+
+        $doctor = $this->actor('resident_doctor');
+        $this->actingAs($doctor)->get(route('patients.show', $patient))->assertOk();
+        $this->assertSame(1, DB::table('audit_logs')->where('event', 'patient.allergies.viewed')->count());
     }
 }

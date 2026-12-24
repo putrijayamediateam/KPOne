@@ -95,6 +95,7 @@ const emit = defineEmits<{
     callDispensary: [row: PatientBoardRow];
     cancel: [row: PatientBoardRow];
     readinessChanged: [];
+    visitSaved: [];
     // Q-16c: ask the page to open the read-only details dialog of this row.
     showDetails: [row: PatientBoardRow];
 }>();
@@ -312,6 +313,7 @@ const triageTextClass = (zone: TriageZone | null) =>
         @call-dispensary="$emit('callDispensary', $event)"
         @cancel="$emit('cancel', $event)"
         @readiness-changed="$emit('readinessChanged')"
+        @visit-saved="$emit('visitSaved')"
     />
     <MyQueueBoardRows
         v-else-if="compact"

@@ -78,6 +78,7 @@ const dueText = computed(() =>
             label="Follow-up"
             labelledby="consultation-follow-up-label"
             :disabled="disabled || saving"
+            trigger-class="border-0 !h-10 !rounded-[10px] !border-[1px] border-solid !border-[#c7c7cc] !bg-white text-[15px] font-normal shadow-none dark:!border-white/20 dark:!bg-card"
         />
         <p class="mt-1 text-[12px] text-muted-foreground">
             <template v-if="followUp"

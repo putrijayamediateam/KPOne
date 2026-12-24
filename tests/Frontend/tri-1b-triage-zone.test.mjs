@@ -195,7 +195,12 @@ test('the Registration board shows the Triage tab only with its server count and
         board,
         /tabCounts\.value\?\.triage !== undefined \|\| props\.visits\?\.tabCounts\?\.triage !== undefined/,
     );
-    assert.match(board, /:aria-label="`Triage \$\{row\.patientName\}`"/);
+    // Rebuild page 1 (owner, 21 Dec 2026): the Triage tab shows the same rows; the row's pop-up offers Record triage.
+    assert.match(board, /triageUrl: visit\.triage\?\.triaged === false/);
+    assert.match(
+        read('resources/js/components/patient-board/RegistrationBoardRows.vue'),
+        /label: 'Record triage', href: row\.triageUrl/,
+    );
 });
 
 test("Daniel's review: the zone selector, the Held box, reading notes, outline buttons and the guideline page", () => {
@@ -203,21 +208,19 @@ test("Daniel's review: the zone selector, the Held box, reading notes, outline b
         /\s+/g,
         ' ',
     );
-    // Clinic operation build (owner, 21 Dec 2026): the zone pill became the Zone to save select; a dot still marks
-    // a crossed reading's zone.
-    assert.match(show, /zoneDot\(crossedZone\(f\.key\)!\)/);
+    // Rebuild page 4 (owner, 22 Dec 2026): plain reading boxes as in the prototype, no dot or note under them.
+    assert.doesNotMatch(show, /zoneDot\(crossedZone\(f\.key\)!\)/);
     assert.match(show, /Held at \{\{ zoneLabel\(offered\.zone\) \}\}/);
     assert.match(show, /<TriangleAlert/);
     assert.match(show, /not allowed until the/);
-    assert.match(show, /Retake: this reading crossed a limit earlier/);
-    // Page review 15 (owner, 7 Dec 2026): the thick yellow outline became a yellow tint, with no border lines.
-    assert.match(show, /yellow: 'bg-warning-wash text-warning-strong'/);
+    assert.match(show, /Retake a reading that crossed a limit/);
+    // Rebuild page 4 (owner, 22 Dec 2026): the prototype's yellow card colours.
+    assert.match(show, /yellow: 'bg-\[#fff4dc\] text-\[#7a4f00\]/);
     const board = read('resources/js/pages/Registration/Index.vue').replace(
         /\s+/g,
         ' ',
     );
-    // Apply is outline on every tab, so Register Visit stays the board's one filled button.
-    assert.match(board, /type="submit" variant="outline" :disabled="loading"/);
+    // Rebuild page 1: no Apply button (filters apply at once); Register visit stays the board's one filled button.
     assert.doesNotMatch(board, /activeTab === 'triage' \? 'outline'/);
     const page = read('resources/js/pages/TriageGuideline/Index.vue').replace(
         /\s+/g,

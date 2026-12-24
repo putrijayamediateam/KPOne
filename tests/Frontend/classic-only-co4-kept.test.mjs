@@ -266,19 +266,21 @@ test('Classic Patient details keeps its props, flags, identifier routes, merge r
 
 // From v2-patient-directory.test.mjs.
 test('Classic Patient directory keeps its search request and search types', () => {
-    const page = read('resources/js/pages/Patient/Index.vue');
+    // Rebuild page 7 (owner, 22 Dec 2026): the search moved into the prototype's left pane, with "Search by" as a
+    // select and no paging (the server's first page of results).
+    const page = read(
+        'resources/js/components/patient/PatientDirectoryPane.vue',
+    );
 
     for (const piece of [
         "fetch('/patients/search'",
         "method: 'POST'",
         "credentials: 'same-origin'",
         "'X-CSRF-TOKEN': csrf()",
-        'JSON.stringify({ ...form, page })',
-        "search_type: 'name'",
+        'search_type: type',
         'issuing_country_code',
         "'Search could not be completed.'",
         'meta[name="csrf-token"]',
-        'role="radiogroup"',
     ]) {
         assert.ok(page.includes(piece), `Classic lacks ${piece}`);
     }
@@ -370,10 +372,11 @@ test('Classic merge requests page keeps its prop, flags and request', () => {
         'expected_branch_id: branchId',
         'lock_version: request.lockVersion',
         'preserveScroll: true',
-        "proposed: 'Waiting'",
-        "approved: 'Approved'",
-        "rejected: 'Rejected'",
-        "withdrawn: 'Withdrawn'",
+        // Rebuild page 7 (owner, 22 Dec 2026): the prototype's chip words.
+        "'Waiting for approval'",
+        "'Merged'",
+        "'Rejected'",
+        "'Withdrawn'",
     ]) {
         assert.ok(page.includes(loose(piece)), `Classic lacks ${piece}`);
     }
@@ -473,15 +476,15 @@ test('Classic Patient pages keep the merge gates, search result keys and guardia
         assert.ok(merge.includes(gate), gate);
     }
 
-    const directory = read('resources/js/pages/Patient/Index.vue');
+    // Rebuild page 7 (owner, 22 Dec 2026): the rows live in the left pane; WhatsApp sits on the record, not the row.
+    const directory = read(
+        'resources/js/components/patient/PatientDirectoryPane.vue',
+    );
 
     for (const key of [
-        'canWhatsapp',
         'patientNumber',
         'fullName',
         'dateOfBirth',
-        'identifier',
-        'maskedPhone',
         'mergedFrom',
     ]) {
         assert.ok(directory.includes(key), key);
@@ -575,8 +578,7 @@ test('Classic Not ready and Ready actions keep their reasons and request; the QR
         '/registration-review/${item.publicId}',
         'item.canVerify',
         'item.visitUrl',
-        "'See a doctor / illness'",
-        "'Medical check-up'",
+        // Rebuild page 5 (owner, 22 Dec 2026): the list shows the prototype's columns; the purpose shows on the review.
         'Redacted after retention period',
         'No QR intake records are available for this branch.',
         'history-page-change',

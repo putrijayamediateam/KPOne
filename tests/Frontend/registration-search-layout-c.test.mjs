@@ -8,27 +8,26 @@ const board = readFileSync(
     'utf8',
 );
 
-test('search, day, doctors, filters and status pills sit in one soft card', () => {
-    assert.match(
-        board,
-        /rounded-2xl bg-card p-3 shadow-card dark:ring-1 dark:ring-white\/10/,
-    );
-    assert.match(board, /role="group"\s+aria-label="Day"/);
+// Rebuild page 1 (owner, 21 Dec 2026): the prototype's board card (radius 18) holds the status pills, the search,
+// the day pill and Filters.
+test('search, day, filters and status pills sit in the prototype board card', () => {
+    assert.match(board, /rounded-\[18px\] bg-white p-3\.5/);
+    assert.match(board, /aria-label="Previous day"/);
     assert.match(board, /aria-controls="registration-filters"/);
-    assert.match(board, /label="Patient board status"/);
+    assert.match(board, /aria-label="Patient board status"/);
 });
 
-test('the filters and dates apply at once, as sliding pills', () => {
+test('the filters and dates apply at once, as the prototype pills and date boxes', () => {
     assert.match(
         board,
         /const chooseFilter = \([\s\S]+?form\[key\] = value;\s+void search\(1\);/,
     );
-    assert.match(board, /@change="chooseDates"/);
     assert.match(
         board,
-        /v-for="group in filterGroups"[\s\S]+?<SlidingPill \/>/,
+        /v-for="range in quickDates"[\s\S]+?@click="chooseDates\(range\)"/,
     );
-    assert.match(board, /aria-label="Doctor"[\s\S]+?<SlidingPill \/>/);
+    assert.match(board, /type="date"\s+aria-label="From"/);
+    assert.match(board, /v-for="group in filterGroups"[\s\S]+?pillClass\(/);
 });
 
 test('the day steps never pass the branch today, and a range goes back to today', () => {
@@ -43,9 +42,10 @@ test('the day steps never pass the branch today, and a range goes back to today'
     );
 });
 
-test('the filters in use are named in one line with Clear all', () => {
-    assert.match(board, /Showing \{\{ activeFilters\.join\(' · '\) \}\}/);
-    assert.match(board, /@click="resetFilters"/);
+test('the filters in use are named in the blue note, and Clear all sits in Filters', () => {
+    assert.match(board, /Filtered board · counts follow the filters:/);
+    assert.match(board, /\{\{ activeFilters\.join\(' · '\) \}\}/);
+    assert.match(board, /@click="clearAll"/);
 });
 
 // Clinic operation (owner, 19 Dec 2026): the side column (helpful info) is gone, so the board is full width.
@@ -53,9 +53,8 @@ test('owner, 7 Dec 2026: the doctor pills sit in Filters, and there is no helpfu
     const filters = board.slice(board.indexOf('id="registration-filters"'));
     assert.match(
         filters,
-        /^[\s\S]{0,700}<span\s+class="text-\[13px\] text-muted-foreground"\s*>Doctor<\/span/,
+        /^[\s\S]{0,900}aria-label="Doctor"[\s\S]{0,300}>Doctor<\/span/,
     );
-    assert.match(filters, /aria-label="Doctor"[\s\S]+?<SlidingPill \/>/);
     assert.match(board, /\(form\.doctor_id !== '' \? 1 : 0\)/);
     assert.doesNotMatch(board, /showPanel/);
     assert.doesNotMatch(board, /id="registration-helpful-info"/);

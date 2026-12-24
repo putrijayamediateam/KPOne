@@ -22,7 +22,11 @@ test('the phone number box can shrink inside a narrow column', () => {
 });
 
 test('below sm the country list stacks above the number box', () => {
-    assert.match(phone, /<div class="flex flex-col gap-2 sm:flex-row">/);
+    // Rebuild page 2 (owner, 21 Dec 2026): the prototype's boxed look (Register visit) keeps the country beside the number.
+    assert.match(
+        phone,
+        /<div\s+class="flex flex-col gap-2 sm:flex-row"\s+:class="\{ 'min-w-0 !flex-row !gap-1\.5': box \}"\s*>/,
+    );
     // The country list is the shared OperationalSelect; its trigger carries the width classes.
     const select = phone.match(/<OperationalSelect[\s\S]*?\/>/)?.[0] ?? '';
     assert.ok(select, 'the country list is the shared OperationalSelect');

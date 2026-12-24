@@ -210,18 +210,19 @@ test('only already displayed saved values are bound; correction drafts and new p
     // Pending and guardian numbers are not a saved Patient contact and cannot
     // use the single current-patient redirect route.
     assert.doesNotMatch(intake, /:phone=|:route-key="intake\.fields/);
-    assert.match(intake, /:can-whatsapp="candidate\.canWhatsapp"/);
+    // Rebuild page 5 (owner, 22 Dec 2026): the prototype's Patient record card has no WhatsApp button.
+    assert.doesNotMatch(intake, /WhatsAppLink/);
 
     const claim = read('resources/js/pages/PanelClaims/Show.vue');
     assert.match(claim, /v-if="claim\.patientPhone"/);
     assert.match(claim, /:can-whatsapp="claim\.canWhatsapp"/);
     assert.match(claim, /:route-key="claim\.publicId"/);
 
-    const directory = read('resources/js/pages/Patient/Index.vue');
-    assert.match(directory, /:can-whatsapp="\s*patient\.canWhatsapp\s*"/);
-    assert.match(directory, /:route-key="\s*patient\.patientNumber\s*"/);
-    // Page review (owner, 4 Dec 2026): the whole row opens the patient, so the WhatsApp link must stop that click.
-    assert.match(directory, /@click\.stop\s*>[\s\S]{0,200}?<WhatsAppLink/);
+    // Rebuild page 7 (owner, 22 Dec 2026): the directory rows have no WhatsApp button; it sits on the patient record.
+    assert.doesNotMatch(
+        read('resources/js/components/patient/PatientDirectoryPane.vue'),
+        /WhatsAppLink|wa\.me/,
+    );
 
     for (const path of [
         'pages/Registration/Show.vue',

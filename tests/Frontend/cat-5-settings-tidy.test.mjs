@@ -19,22 +19,14 @@ const presets = templateOf(
     read('resources/js/pages/ConsultationSettings/Index.vue'),
 );
 
-test('Business details uses PageHeader, with the shared back button on its title line (owner, 7 Dec 2026)', () => {
-    assert.equal((businessTemplate.match(/<PageHeader/g) ?? []).length, 1);
-    assert.doesNotMatch(businessTemplate, /<h1/);
-    const header = businessTemplate.slice(
-        businessTemplate.indexOf('<PageHeader'),
-        businessTemplate.indexOf('</PageHeader>'),
-    );
+// Rebuild page 12 (owner, 22 Dec 2026): the prototype's Settings header and one Business details pop-up with boxes.
+test('Business details uses the Settings header, with the View only badge beside the clinic name', () => {
+    assert.match(businessTemplate, /<SettingsFrame current="business" \/>/);
+    assert.doesNotMatch(businessTemplate, /<PageHeader|<h1/);
     assert.match(
-        header,
-        /<template #back>\s*<BackLink href="\/clinic-management" label="Clinic Management" \/>\s*<\/template>/,
+        businessTemplate,
+        /<StatusBadge\s+v-if="!canEdit"\s+class="ml-auto"\s+status="view_only"\s+label="View only"\s+tone="neutral"/,
     );
-    assert.match(
-        header,
-        /<StatusBadge\s+v-if="!canEdit"\s+status="view_only"\s+label="View only"\s+tone="neutral"/,
-    );
-    // Clean Look stage 3: the page width comes from PageFrame instead of a max-w-4xl wrapper.
     assert.match(businessTemplate, /<PageFrame width="default">/);
     assert.doesNotMatch(businessTemplate, /max-w-\[1440px\]/);
 });
@@ -42,33 +34,24 @@ test('Business details uses PageHeader, with the shared back button on its title
 test('Business details fields use the shared components, and every starred field is required for screen readers', () => {
     assert.doesNotMatch(business, /biz-input|biz-label/);
     assert.doesNotMatch(businessTemplate, /<input(?![^>]*type="file")/);
-    assert.doesNotMatch(businessTemplate, /<select|<textarea|<label/);
-    assert.match(businessTemplate, /\* Required/);
-
-    for (const id of ['clinic_name', 'legal_name']) {
-        assert.match(
-            businessTemplate,
-            new RegExp(
-                `id="${id}"\\s+v-model="form\\.${id}"\\s+:class="rowInput"\\s+aria-required="true"`,
-            ),
-        );
-    }
-
+    assert.doesNotMatch(businessTemplate, /<select|<textarea/);
+    assert.match(
+        business,
+        /key: 'clinic_name', label: 'Clinic name', max: 200, required: true/,
+    );
+    assert.match(
+        business,
+        /key: 'legal_name', label: 'Legal name', max: 200, required: true/,
+    );
     assert.match(
         businessTemplate,
         /:aria-required="\s*field\.required \? 'true' : undefined\s*"/,
     );
     // The "*" is visual only; screen readers get aria-required instead.
-    assert.match(businessTemplate, /:required="field\.required"/);
-    assert.equal(
-        (
-            businessTemplate.match(
-                /label="(?:Clinic name|Legal name)"\s+required/g,
-            ) ?? []
-        ).length,
-        2,
+    assert.match(
+        businessTemplate,
+        /<template v-if="field\.required"> \*<\/template >/,
     );
-    // View-only: the select is disabled itself, and disabled values stay readable.
     assert.match(
         businessTemplate,
         /id="registration_type" v-model="form\.registration_type" :disabled="\s*!canEdit \|\| form\.processing \|\| blocked\s*"/,
@@ -79,15 +62,14 @@ test('Business details fields use the shared components, and every starred field
     );
     assert.match(
         businessTemplate,
-        /<OperationalSelect\s+id="registration_type"[\s\S]*labelledby="registration_type-label"/,
+        /<OperationalSelect\s+v-if="field\.key === 'registration_type'"\s+id="registration_type"[\s\S]*labelledby="registration_type-label"/,
     );
     assert.match(businessTemplate, /<Textarea\s+id="footer_text"/);
-    // Phones: the settings rows are one shrinkable column (demo port: rows replace the two form grids).
-    assert.equal(
-        (businessTemplate.match(/class="grid grid-cols-1 gap/g) ?? []).length,
-        0,
+    // Phones: one column, two from 640 px.
+    assert.match(
+        businessTemplate,
+        /grid-cols-1 gap-x-2\.5 gap-y-3 disabled:opacity-100 sm:grid-cols-2/,
     );
-    assert.ok((businessTemplate.match(/<SettingsRow/g) ?? []).length >= 9);
 });
 
 for (const [name, page, label] of [
@@ -102,9 +84,17 @@ for (const [name, page, label] of [
             ),
         );
         assert.doesNotMatch(page, /<table/);
-        assert.match(page, /<th>Name<\/th>/);
+
+        // Settings rebuild (owner OK pending, 22 Dec 2026): Preset diagnoses follows the prototype: Diagnosis | ICD-10 code | Status.
+        if (name === 'Preset diagnoses') {
+            assert.match(page, /<th>Diagnosis<\/th>/);
+            assert.match(page, /<th class="w-32">ICD-10 code<\/th>/);
+        } else {
+            assert.match(page, /<th>Name<\/th>/);
+            assert.match(page, /<th class="w-24 text-right">Actions<\/th>/);
+        }
+
         assert.match(page, /<th class="w-44">Status<\/th>/);
-        assert.match(page, /<th class="w-24 text-right">Actions<\/th>/);
         assert.match(
             page,
             /class="mt-4 grid grid-cols-1 gap-3 md:hidden"\s+:?aria-label="/,
@@ -119,7 +109,14 @@ for (const [name, page, label] of [
         // or the shared Switch with the same Active / Archived words. Both appear twice (cards and table).
         const shared = (page.match(/<Switch\b/g) ?? []).length;
 
-        if (shared > 0) {
+        // Settings rebuild (owner OK, 22 Dec 2026): Preset diagnoses shows a status chip like the prototype;
+        // Prescribing Options follows it (owner OK pending, 23 Dec 2026).
+        if (name === 'Preset diagnoses' || name === 'Prescribing Options') {
+            assert.equal(
+                (page.match(/data-testid="status-word"/g) ?? []).length,
+                2,
+            );
+        } else if (shared > 0) {
             assert.equal(
                 (page.match(/on-word="Active"\s+off-word="Archived"/g) ?? [])
                     .length,

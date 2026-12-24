@@ -8,37 +8,31 @@ const page = readFileSync(
     'utf8',
 );
 
-// Clinic operation (owner, 19 Dec 2026, from the prototype): the island becomes count tiles above the board, each a
-// shortcut to its status tab, and Register visit is the blue button beside the status pills.
-test('count tiles above the board show the counter counts as shortcuts, and Register visit sits beside the pills', () => {
+// Rebuild page 1 (owner, 21 Dec 2026): the prototype's five tiles (plain cards, not shortcuts) above the board, and
+// Register visit is the blue button beside the status pills.
+test('the prototype tiles sit above the board, and Register visit sits beside the pills', () => {
     const tiles = page.slice(
         page.indexOf('data-testid="registration-tiles"'),
         page.indexOf('<BranchesTodayPanel'),
     );
     assert.ok(tiles.length > 0);
     assert.doesNotMatch(page, /data-testid="registration-island"/);
-    assert.match(tiles, /@click="selectOperationalTab\(item\.tab\)"/);
+    assert.match(tiles, /v-for="k in kpis"/);
     assert.match(page, /href="\/registration\/create"/);
-    assert.match(
-        page,
-        /v-if="canCreate && !onBoard && !\(isQrIntake && qrIntakes\)"/,
-    );
 
     for (const label of [
-        'Waiting',
-        'With doctors',
-        'At dispensary',
-        'To bill',
+        'Visits today',
+        'Waiting now',
+        'Average wait to doctor',
+        'Not ready to call',
+        'Sales so far today',
     ]) {
         assert.ok(page.includes(`label: '${label}'`), label);
     }
 });
 
-test('the counts show once (no Today at a glance), there is no helpful info column and the board fills the screen', () => {
+test('the counts show once (no Today at a glance) and there is no helpful info column', () => {
     assert.doesNotMatch(page, /Today at a glance/);
     assert.doesNotMatch(page, /showPanel/);
-    assert.match(
-        page,
-        /rounded-2xl bg-card shadow-card xl:min-h-\[calc\(100dvh-/,
-    );
+    assert.match(page, /rounded-\[18px\] bg-white p-3\.5/);
 });

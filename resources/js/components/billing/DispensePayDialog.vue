@@ -5,9 +5,7 @@
  * Take RM. It records nothing itself: Take asks the Billing page to confirm the bill (when still a draft) and record
  * the payment with the existing actions, so every rule stays on the server.
  */
-import { Link } from '@inertiajs/vue3';
 import {
-    ArrowLeft,
     Banknote,
     CalendarClock,
     Check,
@@ -76,7 +74,13 @@ const rows = computed(() => {
                 ? `${f.coverage} · ${f.memberReference}`
                 : f.coverage,
         },
-        { label: 'Identity', value: f.identity },
+        // As on the dispensing pop-up: the prototype says "MyKad ending 3390".
+        {
+            label: 'Identity',
+            value: f.identity
+                ? `${f.identity.includes('-') ? 'MyKad ending' : 'Ending'} ${f.identity.slice(-4)}`
+                : null,
+        },
         { label: 'Phone', value: f.phone },
         { label: 'Doctor', value: f.doctor },
         { label: 'Diagnosis', value: f.diagnosis },
@@ -132,6 +136,16 @@ const quickCash = computed(() =>
         (v, i) => i === 0 || Number(v) > dueSen.value / 100,
     ),
 );
+// Page 11 rebuild (owner, 22 Dec 2026): the prototype's who-pays chips, the Panel share note and "The patient pays for".
+const panelName = computed(() => props.billing.visit.coverage);
+const patientLines = computed(() =>
+    (props.billing.invoice?.lines ?? []).filter(
+        (line) => line.payer === 'patient',
+    ),
+);
+const overLimitSen = computed(
+    () => props.billing.payerSplit?.overLimitSen ?? 0,
+);
 const take = () => {
     if (canTake.value) {
         emit('take', { method: method.value, reference: reference.value });
@@ -143,38 +157,43 @@ const take = () => {
     <Dialog :open="open" @update:open="!busy && emit('update:open', $event)">
         <DialogContent
             class="max-h-[92dvh] overflow-y-auto p-5 text-[13px] sm:max-w-[1080px]"
-            :show-close-button="!busy"
+            :show-close-button="false"
             data-testid="dispense-pay-dialog"
             @escape-key-down="busy && $event.preventDefault()"
             @interact-outside="busy && $event.preventDefault()"
         >
-            <div class="pr-8">
-                <!-- As in the prototype: back to the visit pop-up this payment belongs to. -->
-                <Link
+            <div class="flex items-start justify-between gap-2.5">
+                <div class="min-w-0">
+                    <DialogTitle class="text-[19px] font-bold">
+                        Dispense and pay<template v-if="facts?.queueNumber">
+                            · {{ facts.queueNumber }}</template
+                        >
+                        · {{ billing.patient.name }}
+                    </DialogTitle>
+                    <DialogDescription
+                        class="text-[13px] text-muted-foreground"
+                    >
+                        {{ billing.patient.patientNumber
+                        }}<template v-if="facts?.ageYears != null">
+                            · {{ facts.ageYears }}</template
+                        ><template v-if="sexLabel">{{
+                            '\u00a0' + sexLabel[0]
+                        }}</template
+                        ><template v-if="facts?.visitReason">
+                            · {{ facts.visitReason }}</template
+                        >
+                    </DialogDescription>
+                </div>
+                <button
                     v-if="!busy"
-                    :href="`/visits/${encodeURIComponent(billing.visit.visitNumber)}`"
-                    class="mb-1 inline-flex items-center gap-1 text-[13px] font-medium text-primary hover:underline"
-                    data-testid="dispense-pay-back-to-visit"
-                    ><ArrowLeft class="size-3.5" aria-hidden="true" />Back to
-                    Visit {{ billing.visit.visitNumber }}</Link
+                    type="button"
+                    aria-label="Close"
+                    class="grid size-[34px] shrink-0 place-items-center rounded-full bg-black/[0.06] text-[18px] dark:bg-white/10"
+                    data-testid="dispense-pay-close"
+                    @click="emit('update:open', false)"
                 >
-                <DialogTitle class="text-lg font-bold">
-                    Dispense and pay<template v-if="facts?.queueNumber">
-                        · {{ facts.queueNumber }}</template
-                    >
-                    · {{ billing.patient.name }}
-                </DialogTitle>
-                <DialogDescription class="text-[13px] text-muted-foreground">
-                    {{ billing.patient.patientNumber
-                    }}<template v-if="facts?.ageYears != null">
-                        · {{ facts.ageYears }}</template
-                    ><template v-if="sexLabel">{{
-                        '\u00a0' + sexLabel[0]
-                    }}</template
-                    ><template v-if="facts?.visitReason">
-                        · {{ facts.visitReason }}</template
-                    >
-                </DialogDescription>
+                    ×
+                </button>
             </div>
             <div
                 class="grid gap-4"
@@ -262,7 +281,7 @@ const take = () => {
                             <li
                                 v-for="(line, i) in billing.invoice.lines"
                                 :key="i"
-                                class="grid grid-cols-[minmax(0,1fr)_auto_7rem] gap-3 py-2"
+                                class="grid grid-cols-[minmax(0,1fr)_auto_auto_6rem] items-center gap-3 py-2"
                             >
                                 <span class="font-semibold break-words">{{
                                     line.name
@@ -275,6 +294,22 @@ const take = () => {
                                             : ''
                                     }}</span
                                 >
+                                <span
+                                    v-if="line.payer"
+                                    class="rounded-full px-2 py-0.5 text-xs font-bold"
+                                    :class="
+                                        line.payer === 'panel'
+                                            ? 'bg-[#e8f0fe] text-[#006ae0] dark:bg-primary/15 dark:text-primary'
+                                            : 'bg-[#fff4dc] text-[#7a4f00] dark:bg-amber-950/40 dark:text-amber-200'
+                                    "
+                                    data-testid="dispense-pay-payer"
+                                    >{{
+                                        line.payer === 'panel'
+                                            ? panelName
+                                            : 'Patient'
+                                    }}</span
+                                >
+                                <span v-else aria-hidden="true"></span>
                                 <span
                                     class="text-right font-semibold tabular-nums"
                                     >{{ myr(line.totalSen) }}</span
@@ -302,6 +337,56 @@ const take = () => {
                             </dd>
                         </div>
                     </dl>
+                    <p
+                        v-if="billing.panel"
+                        class="rounded-[10px] bg-[#fff4dc] px-2.5 py-2 text-[#7a4f00] dark:bg-amber-950/40 dark:text-amber-200"
+                        data-testid="dispense-pay-panel-share"
+                    >
+                        The {{ billing.panel.panelName ?? panelName }} share of
+                        {{ myr(billing.panel.amountSen) }}
+                        {{
+                            billing.panel.status === 'approved'
+                                ? 'is approved. The claim starts from it.'
+                                : 'is waiting for approval on the Billing page, by someone within their approval limit. The claim starts from it.'
+                        }}
+                    </p>
+                    <section
+                        v-if="patientLines.length || overLimitSen > 0"
+                        class="rounded-[10px] bg-[#fff4dc] px-2.5 py-2 text-[#7a4f00] dark:bg-amber-950/40 dark:text-amber-200"
+                        data-testid="dispense-pay-patient-pays"
+                    >
+                        <h3 class="font-bold">The patient pays for</h3>
+                        <p
+                            v-for="(line, i) in patientLines"
+                            :key="i"
+                            class="flex justify-between gap-3 text-foreground"
+                        >
+                            <span>{{ line.name }}</span
+                            ><b class="tabular-nums">{{
+                                myr(line.totalSen)
+                            }}</b>
+                        </p>
+                        <p
+                            v-if="overLimitSen > 0"
+                            class="flex justify-between gap-3 text-foreground"
+                        >
+                            <span
+                                >Above the {{ panelName }} limit<template
+                                    v-if="billing.payerSplit?.limitSen != null"
+                                >
+                                    of
+                                    {{
+                                        myr(billing.payerSplit.limitSen)
+                                    }}</template
+                                >
+                                a visit</span
+                            ><b class="tabular-nums">{{ myr(overLimitSen) }}</b>
+                        </p>
+                        <p class="mt-1 text-xs">
+                            Worked out from each line (Panel list and limit).
+                            Switch a line on the dispensing page if needed.
+                        </p>
+                    </section>
                     <h3 id="dispense-pay-how" class="font-semibold">
                         How does the patient pay?
                     </h3>
@@ -360,7 +445,7 @@ const take = () => {
                                     <input
                                         v-model="cashReceived"
                                         inputmode="decimal"
-                                        class="h-10 rounded-lg border bg-card px-3 text-[15px] tabular-nums"
+                                        class="!h-10 !rounded-[10px] !border-[1px] border-0 border-solid !border-[#c7c7cc] !bg-white px-3 text-[15px] tabular-nums dark:!border-white/20 dark:!bg-card"
                                         :disabled="busy"
                                     />
                                 </label>
@@ -405,7 +490,7 @@ const take = () => {
                             >
                             <input
                                 v-model="reference"
-                                class="h-10 rounded-lg border bg-card px-3"
+                                class="!h-10 !rounded-[10px] !border-[1px] border-0 border-solid !border-[#c7c7cc] !bg-white px-3 dark:!border-white/20 dark:!bg-card"
                                 maxlength="100"
                                 :disabled="busy"
                             />

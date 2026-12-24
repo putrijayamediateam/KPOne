@@ -15,7 +15,7 @@ for (const page of [
     'HR/Records.vue',
     'HR/Letters.vue',
     'ClinicianCredentials/Index.vue',
-    'Patient/MergeRequests.vue',
+    // Patient/MergeRequests.vue left (owner, 22 Dec 2026, rebuild page 7): two tables with Compare, no chosen row.
     'PublicCheckInLinks/Index.vue',
     'Triage/View.vue',
     // Billing/CashClosings.vue left this list on 24 Dec 2026: End of day's day table tints the chosen day like the
@@ -37,14 +37,8 @@ test('HR Credentials: the pinned name cell keeps a solid card under the row-chos
     assert.match(src, /before:bg-accent-blue/);
 });
 
-test('Merge requests: every tab count is a solid blue badge', () => {
-    const src = read('Patient/MergeRequests.vue');
-    assert.match(
-        src,
-        /class="rounded-full bg-primary px-1.5 py-px text-\[11px\] font-semibold text-primary-foreground tabular-nums" >\{\{ option.count \}\}/,
-    );
-    assert.doesNotMatch(src, /'bg-card text-muted-foreground'/);
-});
+// Merge requests: every tab count is a solid blue badge. Left (owner, 22 Dec 2026, rebuild page 7): the page has no
+// count tabs; the Patients header's pill counts are solid blue (#006ae0).
 
 test('Dispensing and Returns to check use segmented tabs (solid blue counts, sliding pill)', () => {
     for (const page of [

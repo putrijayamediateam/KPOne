@@ -22,10 +22,11 @@ test('the main action names the room and falls back to Call in', () => {
     );
 });
 
-test('a visit with nothing else to do reads Open visit', () => {
+test('a visit with nothing else to do has no main button, only Close (prototype)', () => {
+    // Rebuild page 3 (owner, 22 Dec 2026): was "Open visit"; Visit details stays an icon.
     assert.match(
         rows,
-        /kind: 'link',\s+label: 'Open visit',\s+href: visitHref\(row\.visitNumber\),/,
+        /no next step for this person leaves only Close[\s\S]*?return null;\n\};/,
     );
     assert.doesNotMatch(rows, /'View visit'/);
 });
@@ -36,16 +37,15 @@ test('callRoom flows from the visit row to the board row and is optional', () =>
     assert.match(visit, /callRoom\?: string \| null;/);
 });
 
-test('the status is a plain word; the flags beside it keep their colour', () => {
-    assert.match(rows, /waiting: 'text-foreground'/);
-    assert.match(rows, /held: 'text-warning-strong'/);
-    // Clinic operation (owner, 19 Dec 2026): the status is a soft grey pill in the prototype's Status column.
-    assert.match(
-        rows,
-        /class="inline-flex rounded-full bg-muted px-2 py-0\.5 text-xs font-semibold"\s*:class="statusClass\(row\.statusTone\)"/,
-    );
+test('the status is a coloured chip in the prototype colours; the flags beside it keep their colour', () => {
+    // Rebuild page 1 (owner, 21 Dec 2026): the prototype's chip colours (Waiting blue, Serving Now green, …).
+    // Rebuild page 3: the colour list moved to boardChips.ts, shared with the visit pop-up's status chip.
+    const chips = read('resources/js/components/patient-board/boardChips.ts');
+    assert.match(chips, /Waiting:\s*'bg-\[#e8f0fe\] text-\[#1a4fa0\]/);
+    assert.match(chips, /'On Hold':\s*'bg-\[#fff4dc\] text-\[#7a4f00\]/);
+    assert.match(rows, /:class="statusChip\(row\)"/);
     assert.match(rows, />Urgent</);
-    assert.match(rows, />Not ready to call</);
+    assert.match(rows, />Not ready</);
 });
 
 test('the Queue board table is untouched by this work', () => {
@@ -56,25 +56,16 @@ test('the Queue board table is untouched by this work', () => {
     assert.match(table, /label: 'Call In',/);
 });
 
-test('the wait chip does not repeat Waiting, the row word is sentence case and the Panel note wraps (Daniel, 29 Nov)', () => {
-    const flat = rows.replace(/\s+/g, ' ');
-    assert.ok(
-        flat.includes(
-            "row.statusLabel === 'Waiting' ? row.durationLabel.replace(/^Waiting\\s+/, '')",
-        ),
-    );
-    // Clinic operation (owner, 19 Dec 2026): the time sits in the Duration column, through stepTime (Done hh:mm once complete).
-    assert.ok(flat.includes(': durationChip(row);'));
-    assert.ok(flat.includes('>{{ stepTime(row)'));
-    assert.ok(
-        flat.includes("row.statusLabel === 'Serving Now' ? 'Serving now'"),
-    );
-    assert.ok(flat.includes('>{{ statusWord(row) }}</span'));
-    // Clinic operation (owner, 19 Dec 2026): the row keeps the coverage chip (the note is its tooltip) and the
-    // visit pop-up shows the whole Panel note.
+test('the time reads "N min here" and the status word is as the prototype writes it', () => {
+    // Rebuild page 1 (owner, 21 Dec 2026): prototype "N min here"; past an hour "1 hr 5 min".
+    assert.match(rows, /`\$\{minutes\} min here`/);
+    assert.ok(rows.includes('>{{ stepTime(row) }}</span'));
+    assert.ok(rows.includes('>{{ row.statusLabel }}</span'));
+    // The row keeps the coverage chip (the note is its tooltip) and the visit pop-up shows the whole Panel note.
     assert.match(rows, /:title="row\.panelNote \?\? row\.coverageLabel"/);
     assert.match(
         read('resources/js/components/patient-board/VisitRowDialog.vue'),
-        /v-if="row\.panelNote"/,
+        // Rebuild page 3: the Panel note sits in the prototype's Coverage tile, after the member reference.
+        /row\.details\?\.memberReference,\s*row\.panelNote/,
     );
 });

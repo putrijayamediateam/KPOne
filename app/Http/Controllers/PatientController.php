@@ -9,6 +9,7 @@ use App\Domain\Patient\Services\PatientDirectoryService;
 use App\Domain\Patient\Services\PatientGuardianService;
 use App\Domain\Patient\Services\PatientMergeDirectoryService;
 use App\Domain\Patient\Services\PatientMergeLinks;
+use App\Domain\Patient\Services\PatientProfileSummaryService;
 use App\Domain\Patient\Services\PatientTodayListService;
 use App\Domain\Patient\Services\PatientVisitListService;
 use App\Domain\Patient\Services\RegistrationSettingsService;
@@ -37,6 +38,7 @@ class PatientController extends Controller
             'canCreate' => $request->user()->can('create', Patient::class),
             'canSeeMergeRequests' => $request->user()->canAny(['patients.merge.propose.organisation', 'patients.merge.approve.organisation']),
             'today' => app(PatientTodayListService::class)->forActor($request->user()),
+            'recent' => app(PatientDirectoryService::class)->recent($request->user()),
             'frameCounts' => fn () => $this->patientFrameCounts($request),
         ]);
     }
@@ -86,6 +88,12 @@ class PatientController extends Controller
             'merge' => $merges->panel($request->user(), $patient),
             'mergedGuardian' => app(PatientGuardianService::class)->mergedFallback($patient),
             'visits' => app(PatientVisitListService::class)->forPatient($request->user(), $patient),
+            // Rebuild page 7 (owner, 22 Dec 2026): the prototype's two panes, the directory list beside the record.
+            'summary' => app(PatientProfileSummaryService::class)->forPatient($request->user(), $patient),
+            'recent' => $request->user()->can('search', Patient::class) ? $directory->recent($request->user()) : [],
+            'canCreate' => $request->user()->can('create', Patient::class),
+            'canSeeMergeRequests' => $request->user()->canAny(['patients.merge.propose.organisation', 'patients.merge.approve.organisation']),
+            'frameCounts' => fn () => $this->patientFrameCounts($request),
             'history' => $request->user()->can(PatientChangeHistoryService::PERMISSION)
                 ? app(PatientChangeHistoryService::class)->page($request->user(), $patient, null, PatientChangeHistoryService::FIRST_PAGE)
                 : null,

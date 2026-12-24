@@ -19,12 +19,6 @@ test('DD-73: Gender, Visit purpose, both coverage choices and Priority use the s
             'Patient-reported coverage',
             'reportedCoverageOptions',
         ],
-        [
-            'acceptance.coverage_type',
-            'Verified coverage',
-            'verifiedCoverageOptions',
-        ],
-        ['acceptance.priority', 'Priority', 'priorityOptions'],
     ]) {
         assert.ok(
             source.includes(
@@ -59,9 +53,10 @@ test('DD-73: the choices keep their stored values, and verified coverage still s
         assert.ok(source.includes(`value: '${value}'`), value);
     }
 
-    assert.ok(
-        source.includes(
-            "{ value: '', label: 'Select after verification', disabled: true }",
-        ),
-    );
+    // Rebuild page 5 (owner, 22 Dec 2026): verified coverage and Priority are the prototype's pills; coverage starts
+    // unpicked and the yellow line asks for it.
+    assert.ok(source.includes("coverage_type: '',"));
+    assert.ok(source.includes('v-for="o in reportedCoverageOptions"'));
+    assert.ok(source.includes('v-for="o in priorityOptions"'));
+    assert.ok(source.includes("'choose the verified coverage'"));
 });

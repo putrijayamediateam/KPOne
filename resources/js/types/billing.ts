@@ -204,9 +204,13 @@ export type BillingPage = {
             unitPriceSen: number;
             totalSen: number;
             inPackage?: true;
+            /** Page 11 rebuild: who pays this line of a Panel visit that went through Dispensary. */
+            payer?: 'panel' | 'patient' | null;
         }>;
     };
     panel: Responsibility | null;
+    /** Page 11 rebuild: the part above the Panel's limit a visit, from the dispensing split. */
+    payerSplit?: { overLimitSen: number; limitSen: number | null } | null;
     panelShortfall: PanelShortfall | null;
     /** PNL-MED-3: the draft bill's medicines against the Panel's medicine list; warnings only. */
     panelMedicineWarnings?: { key: string; rule: string; text: string }[];

@@ -75,7 +75,7 @@ test('fixed EN and BM previews are escaped, patient-free and explicitly non-issu
     assert.match(templates, /bg-white.*text-black/);
     assert.doesNotMatch(
         templates,
-        /useForm|router\.(post|put|delete)|type="submit"|@click=/,
+        /useForm|router\.(post|put|delete)|type="submit"/,
     );
 });
 

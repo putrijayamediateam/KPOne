@@ -46,17 +46,18 @@ test('DARK-1 S1-001: selected patient uses Clean Look blue washes in both themes
     const option = elements(template('Registration/Create.vue')).find(
         (node) => node.tag === 'button' && attribute(node, 'role') === 'option',
     );
+    // Rebuild page 2 (owner, 21 Dec 2026): the prototype's quiet grey row wash, in both themes.
     includes(
         classes(option, { activeResultIndex: 0, index: 0 }),
-        'bg-primary/8 dark:bg-primary/16',
+        'bg-black/[0.035] dark:bg-white/5',
     );
     includes(
         classes(option, { activeResultIndex: 0, index: 1 }),
-        'hover:bg-muted/35',
+        'hover:bg-black/[0.035] dark:hover:bg-white/5',
     );
     assert.ok(
         !classes(option, { activeResultIndex: 0, index: 1 }).includes(
-            'bg-primary/8',
+            'bg-black/[0.035]',
         ),
     );
 });

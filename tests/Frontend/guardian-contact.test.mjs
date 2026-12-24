@@ -49,9 +49,10 @@ test('guardian controls are independent, English, retained for adults only when 
         read('resources/js/components/patient/PatientFormFields.vue'),
         /<GuardianFields/,
     );
+    // Rebuild page 7 (owner, 22 Dec 2026): the Guardian contact card reads the guardian, or a merged one, as g.
     assert.match(
         read('resources/js/pages/Patient/Show.vue'),
-        /patient.guardian.full_name/,
+        /props\.patient\.guardian \?\? props\.mergedGuardian;[\s\S]*?g\.full_name/,
     );
 });
 test('QR review compares both contacts and requires an explicit existing-contact choice', () => {

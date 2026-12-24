@@ -44,7 +44,8 @@ test('SET-04 checkbox screen compiles with five configurable requirements and fi
         /v-model="form.require_address"|key: 'require_address'/,
     );
     assert.match(source, /checked\s+disabled|Required by system/);
-    assert.match(source, /href="\/clinic-management"/);
+    // Rebuild page 12 (owner, 22 Dec 2026): the prototype's Settings header replaces the back link.
+    assert.match(source, /<SettingsFrame current="registration" \/>/);
     assert.match(source, /crypto.randomUUID\(\)/);
     assert.match(source, /form.lock_version = props.requirements.lockVersion/);
     assert.match(source, /Reload latest settings/);

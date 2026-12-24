@@ -119,7 +119,7 @@ class QueueDisplayAdministrationService
         }, 3);
     }
 
-    /** @param array{ticker_text: string|null, youtube_url: string|null, poster_seconds: int, call_display_mode: string, lock_version: int} $attributes */
+    /** @param array{ticker_text: string|null, youtube_url: string|null, poster_seconds: int, call_display_mode: string, tv_theme?: string, lock_version: int} $attributes */
     public function updateSettings(User $actor, Branch $branch, array $attributes): BranchDisplaySetting
     {
         $this->access->authorizeManage($actor, $branch);
@@ -128,6 +128,7 @@ class QueueDisplayAdministrationService
             'youtube_video_id' => self::youtubeVideoId($attributes['youtube_url']),
             'poster_seconds' => (int) $attributes['poster_seconds'],
             'call_display_mode' => $this->callMode($attributes['call_display_mode']),
+            'tv_theme' => $this->theme($attributes['tv_theme'] ?? TvThemeCalendar::AUTO),
         ];
 
         return DB::transaction(function () use ($actor, $branch, $attributes, $values): BranchDisplaySetting {
@@ -303,6 +304,7 @@ class QueueDisplayAdministrationService
                 'youtube_video_id' => null,
                 'poster_seconds' => 10,
                 'call_display_mode' => BranchDisplaySetting::MODE_NUMBER,
+                'tv_theme' => TvThemeCalendar::AUTO,
                 'posters' => [],
                 'lock_version' => 0,
             ]);
@@ -357,6 +359,15 @@ class QueueDisplayAdministrationService
         }
 
         return $mode;
+    }
+
+    private function theme(string $theme): string
+    {
+        if (! in_array($theme, TvThemeCalendar::CHOICES, true)) {
+            $this->invalid('tv_theme', 'Choose a TV theme from the list.');
+        }
+
+        return $theme;
     }
 
     private function stale(): never

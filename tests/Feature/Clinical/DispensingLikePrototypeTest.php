@@ -129,6 +129,30 @@ class DispensingLikePrototypeTest extends ClinicalTestCase
         $this->assertSame([null, null], [$item()->payer, $item()->payer_reason]);
     }
 
+    public function test_the_pay_pop_up_shows_who_pays_each_line_of_a_panel_visit(): void
+    {
+        // Clinic operation rebuild (owner, 22 Dec 2026, page 11): the prototype's who-pays chips on the pay pop-up.
+        $f = $this->prepared();
+        $branch = $f['visit']->branch;
+        $panel = Panel::factory()->create(['organisation_id' => $branch->organisation_id]);
+        DB::table('visits')->where('id', $f['visit']->id)->update(['coverage_type' => 'panel', 'panel_id' => $panel->id, 'coverage_panel_name_snapshot' => $panel->name, 'coverage_member_reference' => 'SYNTH-REF']);
+        $service = app(DispensaryService::class);
+        $item = $f['case']->handoffs()->where('status', DispensaryHandoff::STATUS_OPEN)->sole()->items()->sole();
+        $service->setPayer($f['ca'], $f['case']->refresh(), $item, ['expected_branch_id' => $branch->id, 'case_lock_version' => $f['case']->refresh()->lock_version, 'item_lock_version' => $item->lock_version, 'payer' => 'patient', 'reason' => 'Panel said no']);
+        $service->complete($f['ca'], $f['case']->refresh(), ['expected_branch_id' => $branch->id, 'case_lock_version' => $f['case']->refresh()->lock_version]);
+
+        // No prices in this fixture, so no bill lines: the split itself is checked (lines read it per dispensary item).
+        $this->actingAs($f['ca'])->get(route('billing.show', $f['visit']))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('billing.payerSplit.overLimitSen', 0)
+            ->where('billing.payerSplit.limitSen', null));
+
+        // A Self-pay visit has no split.
+        $self = $this->prepared();
+        app(DispensaryService::class)->complete($self['ca'], $self['case']->refresh(), ['expected_branch_id' => $self['visit']->branch_id, 'case_lock_version' => $self['case']->refresh()->lock_version]);
+        $this->actingAs($self['ca'])->get(route('billing.show', $self['visit']))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('billing.payerSplit', null));
+    }
+
     public function test_who_pays_does_not_change_on_a_self_pay_visit(): void
     {
         $f = $this->prepared();

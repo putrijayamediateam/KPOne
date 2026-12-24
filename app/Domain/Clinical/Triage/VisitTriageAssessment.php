@@ -67,6 +67,7 @@ class VisitTriageAssessment extends Model
             'red_flag_codes' => CodeArrayCast::class,
             'yellow_sign_codes' => CodeArrayCast::class,
             'recorded_at' => 'immutable_datetime',
+            'tell_doctor' => 'boolean',
         ];
     }
 

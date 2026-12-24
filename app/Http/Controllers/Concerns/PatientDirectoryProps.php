@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Concerns;
 
 use App\Domain\Access\BranchAccessService;
 use App\Domain\Patient\Models\Patient;
+use App\Domain\Patient\Services\PatientDirectoryService;
 use App\Domain\Patient\Services\PatientTodayListService;
 use App\Domain\Patient\Services\PublicIntakeReviewService;
 use App\Domain\Visit\FollowUps\FollowUpService;
@@ -29,6 +30,7 @@ trait PatientDirectoryProps
             'canCreate' => $actor->can('create', Patient::class),
             'canSeeMergeRequests' => $actor->canAny(['patients.merge.propose.organisation', 'patients.merge.approve.organisation']),
             'today' => app(PatientTodayListService::class)->forActor($actor),
+            'recent' => app(PatientDirectoryService::class)->recent($actor),
             'frameCounts' => $this->patientFrameCounts($request),
         ];
     }

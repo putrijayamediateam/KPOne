@@ -54,18 +54,17 @@ test('REG-2: staff phone and identity messages are English', () => {
 });
 
 test('REG-2: Online Check-in Requests tab on the Registration board shows English visit purposes', () => {
-    const table = read(
-        'resources/js/components/registration/QrIntakeTable.vue',
-    );
+    // Rebuild page 5 (owner, 22 Dec 2026): the prototype list shows the Reason, not the purpose; the purpose
+    // shows in English on the review pop-up.
+    const review = read('resources/js/pages/RegistrationReview/Show.vue');
 
     for (const label of [
-        "doctor_illness: 'See a doctor / illness'",
-        "pregnancy_check: 'Pregnancy check'",
-        "vaccination: 'Vaccination'",
-        "procedure: 'Procedure'",
-        "other: 'Other'",
+        "{ value: 'pregnancy_check', label: 'Pregnancy check' }",
+        "{ value: 'vaccination', label: 'Vaccination' }",
+        "{ value: 'procedure', label: 'Procedure' }",
+        "{ value: 'other', label: 'Other' }",
     ]) {
-        assert.ok(table.includes(label), label);
+        assert.ok(review.includes(label), label);
     }
 });
 

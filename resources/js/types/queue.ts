@@ -16,6 +16,10 @@ export type QueueRow = {
     operationalDate: string;
     patientNumber: string;
     patientName: string;
+    /** Rebuild page 8: "67 F", as on the Registration board. */
+    patientAgeSex?: string | null;
+    /** Rebuild page 8: the assigned doctor's room today (open rows only). */
+    doctorRoom?: string | null;
     visitNumber: string;
     visitReasonExcerpt: string | null;
     doctorName: string | null;

@@ -41,7 +41,6 @@ test('warning notices use the warning tokens', () => {
     for (const path of [
         'resources/js/pages/Patient/Create.vue',
         'resources/js/pages/Patient/Edit.vue',
-        'resources/js/pages/Registration/Create.vue',
     ]) {
         const source = read(path);
 
@@ -52,6 +51,18 @@ test('warning notices use the warning tokens', () => {
         ]) {
             assert.ok(source.includes(token), `${path} ${token}`);
         }
+    }
+
+    // Rebuild page 2 (owner, 21 Dec 2026): Register visit's notices are the prototype's amber, with a dark variant.
+    for (const path of [
+        'resources/js/pages/Patient/Create.vue',
+        'resources/js/pages/Registration/Create.vue',
+    ]) {
+        assert.match(
+            read(path),
+            /bg-\[#fff4dc\][^"]*text-\[#7a4f00\] dark:bg-amber-950 dark:text-amber-300/,
+            path,
+        );
     }
 });
 

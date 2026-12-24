@@ -6,6 +6,7 @@ use App\Domain\Visit\Models\Visit;
 use App\Domain\Visit\Services\VisitDirectoryService;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Registration board = demo: the opened row's triage summary and its "Triaged" timeline step are clinical content. They
@@ -95,7 +96,9 @@ class RegistrationBoardTriageDetailsTest extends TriageTestCase
 
         foreach ([$ca, User::query()->findOrFail($visit->refresh()->assigned_doctor_user_id), $this->doctor()] as $viewer) {
             $row = $this->rowFor($viewer, $visit);
-            $this->assertSame('••••6789', $row['details']['phone']); // the synthetic number ends in 6789
+            // Rebuild page 3 (owner, 22 Dec 2026): the whole number, in national form, only for a viewer who may open the
+            // patient's record; masked for anyone else. The raw stored number is never sent.
+            $this->assertSame(Gate::forUser($viewer)->allows('view', $visit->patient) ? '012-345 6789' : '••••6789', $row['details']['phone']);
             $this->assertStringNotContainsString('60123456789', json_encode($row));
         }
     }

@@ -10,25 +10,22 @@ const page = read('resources/js/pages/BusinessDetails/Index.vue');
 const flat = page.replace(/\s+/g, ' ');
 
 test('the second phone box sits right after the first, optional and connected to its help and error', () => {
-    const first = page.indexOf('id="phone"');
-    const second = page.indexOf('id="phone_secondary"');
+    // Rebuild page 12 (owner, 22 Dec 2026): the fields are boxes in one pop-up, listed in boxFields.
+    const first = page.indexOf("key: 'phone',");
+    const second = page.indexOf("key: 'phone_secondary',");
     assert.ok(first > 0 && second > first);
-    assert.ok(second < page.indexOf('id="email"'));
+    assert.ok(second < page.indexOf("key: 'email',"));
     assert.match(
         flat,
-        /label="Second phone \(optional\)"\s+for="phone_secondary"/,
+        /key: 'phone_secondary', label: 'Second phone \(optional\)'/,
     );
-    assert.match(
-        flat,
-        /aria-describedby="phone_secondary-help phone_secondary-error"/,
-    );
-    // Daniel: "Phone" and "Second phone", the same width (one column, same shared Input).
-    assert.match(flat, /label="Phone \(optional\)"\s+for="phone"/);
+    assert.match(flat, /key: 'phone', label: 'Phone \(optional\)'/);
     assert.match(
         flat,
         /For documents that show two numbers, as "Tel: A \/ B"\./,
     );
-    assert.match(flat, /:error="form\.errors\.phone_secondary"/);
+    assert.match(flat, /:message="form\.errors\[field\.key\]"/);
+    assert.match(flat, /:id="`\$\{field\.key\}-help`"/);
 });
 
 test('the form loads, sends and clears the second phone', () => {

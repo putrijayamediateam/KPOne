@@ -239,7 +239,7 @@ class DispensaryPackDispensingTest extends BillingTestCase
         $this->assertSame(1, $item->refresh()->packs_dispensed);
         $this->switchOn($p['visit']->branch);
         $this->selectBranch($p['ca'], $p['visit']->branch);
-        app(DispensaryService::class)->sendForDoctorCheck($p['ca'], $case->refresh(), ['expected_branch_id' => $p['visit']->branch_id, 'case_lock_version' => $case->lock_version, 'retry_key' => (string) Str::uuid()]);
+        $this->waitingForCheck($case, $p['ca']);
         $this->checkedConversion($f, 4);
 
         $this->selectBranch($p['doctor'], $p['visit']->branch);

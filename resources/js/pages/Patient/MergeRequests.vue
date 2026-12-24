@@ -1,25 +1,17 @@
 <script setup lang="ts">
-import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { AlertTriangle, ArrowRight, Check, Info, X } from '@lucide/vue';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { AlertTriangle, Check } from '@lucide/vue';
+import { computed, onBeforeUnmount, ref } from 'vue';
+import PatientsFrame from '@/components/patient/PatientsFrame.vue';
 import {
-    computed,
-    defineAsyncComponent,
-    onBeforeUnmount,
-    onMounted,
-    ref,
-    watch,
-} from 'vue';
-import { Button } from '@/components/ui/button';
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
-import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
-import { StatusBadge } from '@/components/ui/status';
-import { formatDate, formatDateTime } from '@/lib/presentation';
-import type PatientDirectoryPage from '@/pages/Patient/Index.vue';
-
-// Lazy: a page imported statically by another page loses its own Vite manifest entry, so a full load of it fails.
-const PatientDirectory = defineAsyncComponent(
-    () => import('@/pages/Patient/Index.vue'),
-);
+import { OperationalSelect } from '@/components/ui/select';
+import { formatDate } from '@/lib/presentation';
 
 type MergeRequestRow = {
     publicId: string;
@@ -58,31 +50,27 @@ defineOptions({
         ],
     },
 });
-const props = defineProps<{
+defineProps<{
     requests: { open: MergeRequestRow[]; recent: MergeRequestRow[] };
-    /** Page review (owner, 4 Dec 2026): the Patient directory behind the popup (deferred; blurred and inert). */
-    directory?: InstanceType<typeof PatientDirectoryPage>['$props'] | null;
+    frameCounts?: {
+        today: number | null;
+        onlineCheckIn: number | null;
+        followUps?: number | null;
+    } | null;
+    canSeeMergeRequests?: boolean;
+    mergeReasons?: { value: string; label: string }[];
 }>();
 
-// Page review 14 (owner, 7 Dec 2026): layout B, two panes. The requests on the left (Waiting or Recent decisions),
-// the chosen one on the right: the two records side by side, the checks, then the decision.
-const tab = ref<'open' | 'recent'>(
-    props.requests.open.length ? 'open' : 'recent',
-);
-const selectedId = ref<string | null>(null);
-const list = computed(() =>
-    tab.value === 'open' ? props.requests.open : props.requests.recent,
-);
-// A decided request leaves the Waiting list, so the choice falls back to the first one left.
-const request = computed<MergeRequestRow | null>(
-    () =>
-        list.value.find((row) => row.publicId === selectedId.value) ??
-        list.value[0] ??
-        null,
-);
-const chooseTab = (value: 'open' | 'recent') => {
-    tab.value = value;
-    selectedId.value = null;
+// Rebuild page 7 (owner, 22 Dec 2026): the prototype's Merge requests tab. Two cards (Merge requests waiting, Recent
+// decisions); Compare opens the two records side by side in a pop-up with the checks and the decision.
+const request = ref<MergeRequestRow | null>(null);
+const openCompare = (row: MergeRequestRow) => {
+    request.value = row;
+    loadComparison(row);
+};
+const closeCompare = () => {
+    compareRequest?.abort();
+    request.value = null;
 };
 
 const comparison = ref<{
@@ -140,11 +128,6 @@ const loadComparison = async (row: MergeRequestRow | null) => {
         }
     }
 };
-watch(
-    () => request.value?.publicId,
-    () => loadComparison(request.value),
-    { immediate: true },
-);
 
 const sexLabels: Record<string, string> = {
     female: 'Female',
@@ -176,12 +159,12 @@ const visitsText = (summary: Summary) =>
         : `${summary.visitCount} · last ${formatDate(databaseTime(summary.lastVisitAt))}`;
 const sameText = (a: string | null, b: string | null) =>
     (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
-const compareRows = computed(() => {
-    if (!comparison.value) {
+const rowsFor = (pair: { kept: Summary; other: Summary } | null) => {
+    if (!pair) {
         return [];
     }
 
-    const { kept, other } = comparison.value;
+    const { kept, other } = pair;
     const row = (
         label: string,
         keep: string,
@@ -223,7 +206,8 @@ const compareRows = computed(() => {
         // Visits stay on their own record, so they are information, never a match.
         row('Visits', visitsText(kept), visitsText(other), null),
     ];
-});
+};
+const compareRows = computed(() => rowsFor(comparison.value));
 // The safety checks matter only for a merge still waiting; the server checks them again when anyone approves.
 const blockers = computed(() =>
     request.value?.kind === 'merge' &&
@@ -232,29 +216,154 @@ const blockers = computed(() =>
         ? comparison.value.blockers
         : [],
 );
-const columnLabels = computed(() =>
-    request.value?.kind === 'unmerge'
-        ? { keep: 'Kept record', duplicate: 'To split out' }
-        : { keep: 'Keep', duplicate: 'Duplicate' },
-);
 
-const patientHref = (number: string) =>
-    '/patients/' + encodeURIComponent(number);
-const statusTone = (status: MergeRequestRow['status']) =>
-    status === 'approved'
-        ? 'success'
-        : status === 'rejected'
-          ? 'danger'
-          : 'neutral';
-
+const page = usePage();
 const branchId = (
-    usePage().props.branchContext as { active?: { id: number } } | undefined
+    page.props.branchContext as { active?: { id: number } } | undefined
 )?.active?.id;
-const statusLabel: Record<MergeRequestRow['status'], string> = {
-    proposed: 'Waiting',
-    approved: 'Approved',
-    rejected: 'Rejected',
-    withdrawn: 'Withdrawn',
+const canPropose = computed(() =>
+    (
+        (page.props.auth as { permissions?: string[] } | undefined)
+            ?.permissions ?? []
+    ).includes('patients.merge.propose.organisation'),
+);
+const decisionLabel = (row: MergeRequestRow) =>
+    row.status === 'approved'
+        ? row.kind === 'merge'
+            ? 'Merged'
+            : 'Unmerged'
+        : row.status === 'rejected'
+          ? 'Rejected'
+          : row.status === 'withdrawn'
+            ? 'Withdrawn'
+            : 'Waiting for approval';
+const chipTone = (row: MergeRequestRow) =>
+    row.status === 'approved'
+        ? 'bg-[#e3f4e8] text-[#1d6b34] dark:bg-green-950 dark:text-green-300'
+        : row.status === 'proposed'
+          ? 'bg-[#fff4dc] text-[#7a4f00] dark:bg-amber-950 dark:text-amber-300'
+          : 'bg-[#fde7e9] text-[#a3121c] dark:bg-red-950 dark:text-red-300';
+const shortDate = (value: string | null) =>
+    value
+        ? new Date(value).toLocaleDateString('en-GB', {
+              day: 'numeric',
+              month: 'short',
+              timeZone: 'Asia/Kuala_Lumpur',
+          })
+        : '';
+
+// "Ask for a merge" (owner, 22 Dec 2026: like the prototype): the record to keep, the record to merge into it and a
+// reason in one pop-up. "Check" runs the same compare and safety checks as the patient record; the request is sent
+// to the record kept, with both records' lock versions, and comes back here.
+const kpNumber = (value: string) => {
+    const digits = value.trim().toUpperCase().replace(/^KP-?/, '');
+
+    return /^\d{1,12}$/.test(digits) ? 'KP-' + digits.padStart(8, '0') : null;
+};
+const askOpen = ref(false);
+const askKeep = ref('');
+const askOther = ref('');
+const askError = ref('');
+const askChecking = ref(false);
+const askCompare = ref<{
+    kept: Summary & { lockVersion: number };
+    other: Summary & { lockVersion: number };
+    blockers: string[];
+} | null>(null);
+const askForm = useForm({
+    kind: 'merge' as const,
+    other_patient_number: '',
+    reason_code: '',
+    expected_branch_id: branchId,
+    kept_lock_version: 0,
+    other_lock_version: 0,
+    idempotency_key: crypto.randomUUID(),
+    from: 'merges',
+});
+const askRows = computed(() => rowsFor(askCompare.value));
+const openAsk = () => {
+    askKeep.value = '';
+    askOther.value = '';
+    askError.value = '';
+    askCompare.value = null;
+    askForm.reset('reason_code');
+    askForm.clearErrors();
+    askForm.idempotency_key = crypto.randomUUID();
+    askOpen.value = true;
+};
+const checkAsk = async () => {
+    const keep = kpNumber(askKeep.value);
+    const other = kpNumber(askOther.value);
+    askCompare.value = null;
+
+    if (!keep || !other) {
+        askError.value = 'Type both KP numbers, like KP-00000877.';
+
+        return;
+    }
+
+    if (keep === other) {
+        askError.value = 'Choose two different records.';
+
+        return;
+    }
+
+    askError.value = '';
+    askChecking.value = true;
+
+    try {
+        const response = await fetch(
+            '/patients/' +
+                encodeURIComponent(keep) +
+                '/merge-compare?other_patient_number=' +
+                encodeURIComponent(other),
+            {
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                credentials: 'same-origin',
+            },
+        );
+        const body = await response.json().catch(() => null);
+
+        if (!response.ok) {
+            askError.value =
+                body?.errors?.other_patient_number?.[0] ??
+                (response.status === 404
+                    ? 'The record to keep was not found.'
+                    : 'The records could not be checked. Try again.');
+
+            return;
+        }
+
+        askCompare.value = body;
+        askForm.other_patient_number = body.other.patientNumber;
+        askForm.kept_lock_version = body.kept.lockVersion;
+        askForm.other_lock_version = body.other.lockVersion;
+    } catch {
+        askError.value = 'The records could not be checked. Try again.';
+    } finally {
+        askChecking.value = false;
+    }
+};
+const submitAsk = () => {
+    if (!askCompare.value) {
+        return;
+    }
+
+    askForm.post(
+        '/patients/' +
+            encodeURIComponent(askCompare.value.kept.patientNumber) +
+            '/merge-requests',
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                askOpen.value = false;
+                askForm.idempotency_key = crypto.randomUUID();
+            },
+        },
+    );
 };
 
 // A KPJaya dialog instead of the browser's own confirm box, naming both records.
@@ -318,413 +427,552 @@ const confirmDecision = () => {
             onFinish: () => {
                 deciding.value = false;
                 pending.value = null;
+                closeCompare();
             },
         },
     );
 };
 
-// Dialog behaviour: Escape closes back to the Patient directory, unless the confirm dialog is open.
-const closeOnEscape = (event: KeyboardEvent) => {
-    if (event.key === 'Escape' && !event.defaultPrevented && !pending.value) {
-        router.visit('/patients');
-    }
-};
-onMounted(() => window.addEventListener('keydown', closeOnEscape));
-onBeforeUnmount(() => {
-    window.removeEventListener('keydown', closeOnEscape);
-    compareRequest?.abort();
-});
+onBeforeUnmount(() => compareRequest?.abort());
 </script>
 
 <template>
     <Head title="Merge requests" />
-    <!-- Clean Look port (demo PatientMerge). Page review (owner, 4 Dec 2026): a popup over the blurred Patient
-         directory, like Register visit. Page review 14 (owner, 7 Dec 2026): layout B, two panes. -->
-    <div class="relative min-h-svh">
-        <div
-            v-if="directory"
-            aria-hidden="true"
-            inert
-            class="pointer-events-none absolute inset-0 overflow-hidden blur-[2px] select-none"
-        >
-            <PatientDirectory v-bind="directory" backdrop />
-        </div>
-        <div aria-hidden="true" class="fixed inset-0 z-20 bg-black/30"></div>
-        <main
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="merge-requests-title"
-            class="relative z-30 mx-auto my-10 flex max-h-[calc(100vh-80px)] w-[min(1040px,calc(100%-32px))] flex-col gap-4 overflow-hidden rounded-[20px] border border-white/65 bg-card/95 px-6 pt-[22px] pb-6 shadow-[0_24px_64px_rgba(0,0,0,0.18),0_2px_8px_rgba(0,0,0,0.06)] backdrop-blur-xl max-sm:my-4 max-sm:max-h-[calc(100vh-32px)] max-sm:px-4 dark:border-border"
-        >
-            <header class="flex flex-wrap items-center gap-3">
-                <h1
-                    id="merge-requests-title"
-                    class="text-[19px] font-semibold tracking-[-0.01em] text-foreground"
-                >
-                    Merge requests
-                </h1>
-                <span class="text-[13px] text-muted-foreground"
-                    >Duplicate patient merges and unmerges</span
-                >
-                <Link
-                    href="/patients"
-                    aria-label="Close"
-                    class="ml-auto flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-foreground hover:bg-muted/70 max-lg:size-11"
-                    ><X class="size-4"
-                /></Link>
-            </header>
-            <p
-                class="flex items-start gap-2 rounded-[12px] bg-primary/6 px-3.5 py-2.5 text-[13px] text-foreground/80 dark:bg-primary/12"
+    <main
+        class="flex w-full flex-1 flex-col gap-4 px-4 pt-[22px] pb-10 text-[14px] leading-[1.45] text-[#1d1d1f] sm:px-[26px] dark:text-foreground"
+    >
+        <PatientsFrame
+            active="merge"
+            :frame-counts="frameCounts"
+            :can-see-merge-requests="canSeeMergeRequests ?? true"
+        />
+        <div class="flex flex-wrap items-start gap-4">
+            <!-- Card 1: requests still waiting. -->
+            <section
+                aria-labelledby="merge-requests-title"
+                class="min-w-0 flex-[1_1_480px] rounded-[18px] bg-white p-[14px] dark:bg-card"
+                data-testid="merge-requests-card"
             >
-                <Info
-                    aria-hidden="true"
-                    class="mt-px size-4 shrink-0 text-primary"
-                />
-                Nothing changes until a different CA Supervisor or Director
-                approves. You never decide your own request.
-            </p>
-            <div
-                class="-m-1 grid min-h-0 flex-1 gap-4 overflow-y-auto p-1 md:grid-cols-[280px_minmax(0,1fr)] md:overflow-hidden"
-            >
-                <!-- Left pane: Waiting and Recent decisions, each request one row. -->
-                <nav
-                    aria-label="Merge requests"
-                    class="flex min-h-0 flex-col gap-3 md:overflow-y-auto"
-                >
-                    <div
-                        role="tablist"
-                        aria-label="Show requests"
-                        class="flex w-fit items-center gap-0.5 rounded-full bg-muted p-[3px]"
-                    >
-                        <SlidingPill />
-                        <button
-                            v-for="option in [
-                                {
-                                    value: 'open',
-                                    label: 'Waiting',
-                                    count: requests.open.length,
-                                },
-                                {
-                                    value: 'recent',
-                                    label: 'Recent decisions',
-                                    count: requests.recent.length,
-                                },
-                            ] as const"
-                            :key="option.value"
-                            type="button"
-                            role="tab"
-                            :aria-selected="tab === option.value"
-                            class="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                            :class="
-                                tab === option.value
-                                    ? 'bg-card text-foreground shadow-card'
-                                    : 'text-muted-foreground hover:text-foreground'
-                            "
-                            @click="chooseTab(option.value)"
-                        >
-                            {{ option.label }}
-                            <!-- Owner rule: pill counts are solid blue badges on every tab, 0 included. -->
-                            <span
-                                class="rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold text-primary-foreground tabular-nums"
-                                >{{ option.count }}</span
-                            >
-                        </button>
-                    </div>
-                    <p
-                        v-if="!list.length"
-                        class="rounded-[16px] border border-dashed border-border p-6 text-center text-[13.5px] text-muted-foreground"
-                    >
-                        {{
-                            tab === 'open'
-                                ? 'No requests are waiting.'
-                                : 'No decisions yet.'
-                        }}
-                    </p>
-                    <ul v-else class="flex flex-col gap-1.5">
-                        <li v-for="row in list" :key="row.publicId">
-                            <button
-                                type="button"
-                                :aria-current="
-                                    request?.publicId === row.publicId
-                                        ? 'true'
-                                        : undefined
-                                "
-                                class="flex w-full flex-col gap-0.5 rounded-[12px] px-3 py-2.5 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                :class="
-                                    request?.publicId === row.publicId
-                                        ? 'row-chosen'
-                                        : 'bg-card ring-1 ring-border/70 ring-inset hover:bg-muted/40'
-                                "
-                                data-testid="merge-request-row"
-                                @click="selectedId = row.publicId"
-                            >
-                                <span
-                                    class="flex items-center gap-1.5 font-mono text-[12.5px] font-semibold text-foreground"
-                                    >{{ row.mergedPatientNumber
-                                    }}<ArrowRight
-                                        aria-hidden="true"
-                                        class="size-3.5 shrink-0 text-muted-foreground"
-                                    />{{ row.keptPatientNumber }}</span
-                                >
-                                <span
-                                    class="truncate text-[13px] text-foreground"
-                                    :class="{
-                                        'font-semibold':
-                                            request?.publicId === row.publicId,
-                                    }"
-                                    :title="row.mergedName ?? undefined"
-                                    >{{ row.mergedName }}</span
-                                >
-                                <span
-                                    class="flex flex-wrap items-center gap-x-1.5 text-[12px] text-muted-foreground"
-                                >
-                                    <span>{{
-                                        row.kind === 'merge'
-                                            ? 'Merge'
-                                            : 'Unmerge'
-                                    }}</span>
-                                    ·
-                                    <span>{{
-                                        formatDate(
-                                            row.status === 'proposed'
-                                                ? row.proposedAt
-                                                : row.decidedAt,
-                                        )
-                                    }}</span>
-                                    <StatusBadge
-                                        v-if="row.status !== 'proposed'"
-                                        :status="row.status"
-                                        :label="statusLabel[row.status]"
-                                        :tone="statusTone(row.status)"
-                                    />
-                                </span>
-                            </button>
-                        </li>
-                    </ul>
-                </nav>
-
-                <!-- Right pane: the chosen request. -->
-                <section
-                    v-if="request"
-                    aria-labelledby="merge-request-title"
-                    class="flex min-h-0 flex-col gap-4 rounded-[16px] bg-card p-4 shadow-card md:overflow-y-auto dark:ring-1 dark:ring-border"
-                    data-testid="open-merge-request"
-                >
-                    <div class="flex flex-wrap items-center gap-2">
+                <div class="mb-2 flex items-start justify-between gap-3">
+                    <div>
                         <h2
-                            id="merge-request-title"
-                            class="text-[15px] font-semibold text-foreground"
+                            id="merge-requests-title"
+                            class="text-[15px] font-bold"
                         >
-                            {{
-                                request.kind === 'merge'
-                                    ? 'Merge request'
-                                    : 'Unmerge request'
-                            }}
+                            Merge requests
                         </h2>
-                        <span
-                            class="rounded-full bg-muted px-2.5 py-0.5 text-[12.5px] text-foreground"
-                            >{{ request.reason }}</span
+                        <p
+                            class="text-[12px] text-[#6e6e73] dark:text-zinc-400"
                         >
-                        <StatusBadge
-                            v-if="request.status !== 'proposed'"
-                            :status="request.status"
-                            :label="statusLabel[request.status]"
-                            :tone="statusTone(request.status)"
-                        />
-                        <span
-                            class="ml-auto text-[12.5px] text-muted-foreground"
+                            Two records of one person become one. Another person
+                            approves.
+                        </p>
+                    </div>
+                    <button
+                        v-if="canPropose"
+                        type="button"
+                        class="shrink-0 rounded-full bg-[#006ae0] px-4 py-2 text-[13px] font-bold text-white hover:bg-[#0058bb]"
+                        @click="openAsk"
+                    >
+                        Ask for a merge
+                    </button>
+                </div>
+                <div class="overflow-x-auto">
+                    <div class="min-w-[860px]">
+                        <div
+                            class="grid grid-cols-[1.4fr_1.4fr_1.6fr_0.9fr_1.1fr_0.7fr] gap-3 border-b border-black/10 px-2.5 py-2 text-[12px] font-semibold text-[#6e6e73] dark:border-white/10 dark:text-zinc-400"
+                        >
+                            <span>Keep</span><span>Merge into it</span
+                            ><span>Reason</span><span>Asked by</span
+                            ><span>Status</span><span></span>
+                        </div>
+                        <div
+                            v-for="row in requests.open"
+                            :key="row.publicId"
+                            class="grid grid-cols-[1.4fr_1.4fr_1.6fr_0.9fr_1.1fr_0.7fr] items-center gap-3 border-b border-black/5 px-2.5 py-3 last:border-0 dark:border-white/5"
+                            data-testid="merge-request-row"
+                        >
+                            <b class="font-bold"
+                                >{{ row.keptName }} ·
+                                {{ row.keptPatientNumber }}</b
+                            >
+                            <span
+                                >{{ row.mergedName }} ·
+                                {{ row.mergedPatientNumber }}</span
+                            >
+                            <span>{{ row.reason }}</span>
+                            <span>{{ row.proposedBy }}</span>
+                            <span
+                                ><span
+                                    class="rounded-full px-[9px] py-0.5 text-[12px] font-bold"
+                                    :class="chipTone(row)"
+                                    >{{
+                                        row.kind === 'unmerge'
+                                            ? 'Unmerge waiting'
+                                            : decisionLabel(row)
+                                    }}</span
+                                ></span
+                            >
+                            <span class="flex flex-wrap justify-end gap-2">
+                                <button
+                                    v-if="row.canWithdraw"
+                                    type="button"
+                                    class="text-[13px] font-semibold text-[#a3121c] dark:text-red-400"
+                                    @click="decide(row, 'withdraw')"
+                                >
+                                    Withdraw
+                                </button>
+                                <button
+                                    type="button"
+                                    class="text-[13px] font-semibold text-[#006ae0] dark:text-blue-400"
+                                    @click="openCompare(row)"
+                                >
+                                    Compare
+                                </button>
+                            </span>
+                        </div>
+                        <p
+                            v-if="!requests.open.length"
+                            class="px-2.5 py-6 text-center text-[13px] text-[#6e6e73] dark:text-zinc-400"
+                        >
+                            No merge requests waiting.
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Card 2: decided in the last 30 days. -->
+            <section
+                aria-labelledby="merge-recent-title"
+                class="min-w-0 flex-[1_1_480px] rounded-[18px] bg-white p-[14px] dark:bg-card"
+                data-testid="merge-recent-card"
+            >
+                <div class="mb-2">
+                    <h2 id="merge-recent-title" class="text-[15px] font-bold">
+                        Recent decisions
+                    </h2>
+                    <p class="text-[12px] text-[#6e6e73] dark:text-zinc-400">
+                        Last 30 days
+                    </p>
+                </div>
+                <div class="overflow-x-auto">
+                    <div class="min-w-[760px]">
+                        <div
+                            class="grid grid-cols-[1.4fr_1.4fr_0.9fr_1.1fr_0.9fr] gap-3 border-b border-black/10 px-2.5 py-2 text-[12px] font-semibold text-[#6e6e73] dark:border-white/10 dark:text-zinc-400"
+                        >
+                            <span>Kept</span><span>Merged into it</span
+                            ><span>Decision</span><span>By</span
+                            ><span>When</span>
+                        </div>
+                        <button
+                            v-for="row in requests.recent"
+                            :key="row.publicId"
+                            type="button"
+                            class="grid w-full grid-cols-[1.4fr_1.4fr_0.9fr_1.1fr_0.9fr] items-center gap-3 border-b border-black/5 px-2.5 py-3 text-left last:border-0 hover:bg-black/[0.03] dark:border-white/5 dark:hover:bg-white/5"
+                            data-testid="merge-recent-row"
+                            @click="openCompare(row)"
+                        >
+                            <b class="font-bold"
+                                >{{ row.keptName }} ·
+                                {{ row.keptPatientNumber }}</b
+                            >
+                            <span>{{ row.mergedPatientNumber }}</span>
+                            <span
+                                ><span
+                                    class="rounded-full px-[9px] py-0.5 text-[12px] font-bold"
+                                    :class="chipTone(row)"
+                                    >{{ decisionLabel(row) }}</span
+                                ></span
+                            >
+                            <span>{{ row.decidedBy ?? row.proposedBy }}</span>
+                            <span>{{
+                                shortDate(row.decidedAt ?? row.proposedAt)
+                            }}</span>
+                        </button>
+                        <p
+                            v-if="!requests.recent.length"
+                            class="px-2.5 py-6 text-center text-[13px] text-[#6e6e73] dark:text-zinc-400"
+                        >
+                            No decisions in the last 30 days.
+                        </p>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- Compare records: the two records, what differs, the checks, then the decision. -->
+        <Dialog
+            :open="request !== null"
+            @update:open="(open) => !open && closeCompare()"
+        >
+            <DialogContent
+                class="max-h-[calc(100vh-48px)] gap-3 overflow-y-auto rounded-[20px] p-5 sm:max-w-[640px]"
+                data-testid="open-merge-request"
+            >
+                <template v-if="request">
+                    <div>
+                        <DialogTitle class="text-[19px] font-bold"
+                            >Compare records</DialogTitle
+                        >
+                        <DialogDescription
+                            class="mt-0.5 text-[13px] text-[#6e6e73] dark:text-zinc-400"
                             >Asked by {{ request.proposedBy }} ·
-                            {{ formatDateTime(request.proposedAt) }}</span
+                            {{
+                                shortDate(request.proposedAt)
+                            }}</DialogDescription
                         >
                     </div>
-
-                    <div role="table" aria-label="The two records">
+                    <dl class="grid grid-cols-2 gap-2 text-[13px]">
                         <div
-                            role="row"
-                            class="grid grid-cols-[96px_minmax(0,1fr)_minmax(0,1fr)_72px] gap-3 border-b border-border/70 pb-2 text-[13px] max-sm:grid-cols-[72px_minmax(0,1fr)_minmax(0,1fr)]"
+                            class="rounded-[12px] bg-[#f5f5f7] px-3 py-2 dark:bg-muted"
                         >
-                            <span role="columnheader"
-                                ><span class="sr-only">Detail</span></span
+                            <dt
+                                class="text-[12px] text-[#6e6e73] dark:text-zinc-400"
                             >
-                            <span
-                                role="columnheader"
-                                class="min-w-0 border-l border-border/70 pl-3"
-                            >
-                                <span class="block font-semibold text-primary"
-                                    >{{ columnLabels.keep }}
-                                </span>
-                                <Link
-                                    v-if="request.keptPatientNumber"
-                                    :href="
-                                        patientHref(request.keptPatientNumber)
-                                    "
-                                    class="font-mono text-[12px] whitespace-nowrap text-primary hover:underline max-sm:text-xs"
-                                    >{{ request.keptPatientNumber }} →</Link
-                                >
-                            </span>
-                            <span
-                                role="columnheader"
-                                class="min-w-0 border-l border-border/70 pl-3"
-                            >
-                                <span
-                                    class="block font-semibold text-foreground"
-                                    >{{ columnLabels.duplicate }}
-                                </span>
-                                <Link
-                                    v-if="request.mergedPatientNumber"
-                                    :href="
-                                        patientHref(request.mergedPatientNumber)
-                                    "
-                                    class="font-mono text-[12px] whitespace-nowrap text-primary hover:underline max-sm:text-xs"
-                                    >{{ request.mergedPatientNumber }} →</Link
-                                >
-                            </span>
-                            <span role="columnheader" class="max-sm:hidden"
-                                ><span class="sr-only">Match</span></span
-                            >
+                                Status
+                            </dt>
+                            <dd class="font-bold">
+                                {{ decisionLabel(request) }}
+                            </dd>
                         </div>
-                        <p
-                            v-if="comparing"
-                            class="py-4 text-[13px] text-muted-foreground"
-                        >
-                            Comparing the two records…
-                        </p>
-                        <p
-                            v-else-if="compareError"
-                            class="py-4 text-[13px] text-muted-foreground"
-                        >
-                            {{ compareError }}
-                        </p>
                         <div
-                            v-for="row in compareRows"
-                            :key="row.label"
-                            role="row"
-                            class="grid grid-cols-[96px_minmax(0,1fr)_minmax(0,1fr)_72px] items-center gap-3 border-b border-border/50 py-2 text-[13px] last:border-b-0 max-sm:grid-cols-[72px_minmax(0,1fr)_minmax(0,1fr)]"
+                            class="rounded-[12px] bg-[#f5f5f7] px-3 py-2 dark:bg-muted"
                         >
-                            <span
-                                role="rowheader"
-                                class="text-muted-foreground"
-                                >{{ row.label }}</span
+                            <dt
+                                class="text-[12px] text-[#6e6e73] dark:text-zinc-400"
                             >
-                            <span
-                                role="cell"
-                                class="min-w-0 border-l border-border/70 pl-3 break-words text-foreground max-sm:row-span-2"
-                                >{{ row.keep }}</span
-                            >
-                            <span
-                                role="cell"
-                                class="min-w-0 border-l border-border/70 pl-3 break-words text-foreground max-sm:row-span-2"
-                                >{{ row.duplicate }}</span
-                            >
-                            <span
-                                role="cell"
-                                class="max-sm:col-start-1 max-sm:row-start-2"
-                            >
-                                <span
-                                    v-if="row.same !== null"
-                                    class="inline-flex rounded-full px-2 py-0.5 text-xs font-semibold"
-                                    :class="
-                                        row.same
-                                            ? 'bg-success-wash text-success'
-                                            : 'bg-warning-wash text-warning-strong'
-                                    "
-                                    >{{ row.same ? 'Same' : 'Differs' }}</span
-                                >
-                            </span>
+                                Reason
+                            </dt>
+                            <dd class="font-bold">{{ request.reason }}</dd>
                         </div>
-                    </div>
-
-                    <template v-if="request.status === 'proposed'">
-                        <!-- Checks first: what would stop the merge is shown before anyone presses Approve. -->
+                    </dl>
+                    <p
+                        v-if="comparing"
+                        class="text-[13px] text-[#6e6e73] dark:text-zinc-400"
+                    >
+                        Comparing the two records…
+                    </p>
+                    <p
+                        v-else-if="compareError"
+                        role="alert"
+                        class="text-[13px] text-[#a3121c] dark:text-red-400"
+                    >
+                        {{ compareError }}
+                    </p>
+                    <template v-else-if="comparison">
+                        <!-- The prototype's blocks: each record's lines, then same or differs, then the check. -->
                         <div
-                            v-if="blockers.length"
-                            class="rounded-[12px] bg-warning-wash px-3.5 py-3 text-[13px] text-warning-strong"
-                            data-testid="merge-blockers"
+                            v-for="block in [
+                                {
+                                    h: `Record kept: ${comparison.kept.fullName} · ${comparison.kept.patientNumber}`,
+                                    side: 'keep' as const,
+                                },
+                                {
+                                    h: `${request.kind === 'unmerge' ? 'Record to split out' : 'Record merged into it'}: ${comparison.other.fullName} · ${comparison.other.patientNumber}`,
+                                    side: 'duplicate' as const,
+                                },
+                            ]"
+                            :key="block.side"
+                            class="text-[13px]"
                         >
-                            <p class="flex items-center gap-2 font-semibold">
-                                <AlertTriangle
-                                    aria-hidden="true"
-                                    class="size-4 shrink-0"
-                                />
-                                Fix these before it can be approved
-                            </p>
-                            <ul class="mt-1.5 list-disc pl-9">
-                                <li v-for="blocker in blockers" :key="blocker">
-                                    {{ blocker }}
+                            <div
+                                class="border-b border-black/10 pb-1 text-[12px] font-bold dark:border-white/10"
+                            >
+                                {{ block.h }}
+                            </div>
+                            <div
+                                v-for="row in compareRows.filter(
+                                    (r) => r.label !== 'Name',
+                                )"
+                                :key="row.label"
+                                class="flex justify-between gap-3 border-b border-black/5 py-1 dark:border-white/5"
+                            >
+                                <span>{{ row.label }}</span>
+                                <b class="text-right">{{ row[block.side] }}</b>
+                            </div>
+                        </div>
+                        <div class="text-[13px]">
+                            <div
+                                class="border-b border-black/10 pb-1 text-[12px] font-bold dark:border-white/10"
+                            >
+                                Same or differs
+                            </div>
+                            <div
+                                v-for="row in compareRows.filter(
+                                    (r) => r.same !== null,
+                                )"
+                                :key="row.label"
+                                class="flex justify-between gap-3 border-b border-black/5 py-1 dark:border-white/5"
+                            >
+                                <span>{{ row.label }}</span>
+                                <b>{{ row.same ? 'Same' : 'Differs' }}</b>
+                            </div>
+                        </div>
+                        <div
+                            v-if="
+                                request.kind === 'merge' &&
+                                request.status === 'proposed'
+                            "
+                            class="text-[13px]"
+                        >
+                            <div
+                                class="border-b border-black/10 pb-1 text-[12px] font-bold dark:border-white/10"
+                            >
+                                Check
+                            </div>
+                            <ul
+                                v-if="blockers.length"
+                                class="flex flex-col gap-1.5 py-1.5 text-[#a3121c] dark:text-red-300"
+                                data-testid="merge-blockers"
+                            >
+                                <li
+                                    v-for="blocker in blockers"
+                                    :key="blocker"
+                                    class="flex items-start gap-2"
+                                >
+                                    <AlertTriangle
+                                        aria-hidden="true"
+                                        class="mt-0.5 size-4 shrink-0"
+                                    />{{ blocker }}
                                 </li>
                             </ul>
-                        </div>
-                        <p
-                            v-else-if="
-                                request.kind === 'merge' &&
-                                comparison &&
-                                !comparing
-                            "
-                            class="flex items-center gap-2 text-[13px] font-medium text-success"
-                        >
-                            <Check aria-hidden="true" class="size-4 shrink-0" />
-                            Ready to approve: no blocks found
-                        </p>
-                        <p
-                            v-if="request.kind === 'merge'"
-                            class="text-[12.5px] text-muted-foreground"
-                        >
-                            After approval the records are linked and nothing is
-                            moved: visits, bills, Panel claims and documents
-                            stay where they are.
-                            {{ request.mergedPatientNumber }}
-                            takes no new visits or edits.
-                        </p>
-                        <div
-                            class="mt-auto flex flex-wrap items-center justify-end gap-2 border-t border-border/50 pt-3"
-                        >
-                            <template v-if="request.canDecide">
-                                <Button
-                                    variant="ghost"
-                                    class="rounded-full bg-muted hover:bg-muted/70 max-lg:min-h-11"
-                                    @click="decide(request, 'reject')"
-                                    >Reject</Button
-                                >
-                                <Button
-                                    class="rounded-full px-5 max-lg:min-h-11"
-                                    :disabled="blockers.length > 0"
-                                    @click="decide(request, 'approve')"
-                                    >{{
-                                        request.kind === 'merge'
-                                            ? 'Approve merge'
-                                            : 'Approve unmerge'
-                                    }}</Button
-                                >
-                            </template>
-                            <Button
-                                v-if="request.canWithdraw"
-                                variant="ghost"
-                                class="rounded-full bg-muted hover:bg-muted/70 max-lg:min-h-11"
-                                @click="decide(request, 'withdraw')"
-                                >Withdraw</Button
+                            <div
+                                v-else
+                                class="flex justify-between gap-3 border-b border-black/5 py-1 dark:border-white/5"
                             >
-                            <span
-                                v-if="
-                                    !request.canDecide && !request.canWithdraw
-                                "
-                                class="rounded-full bg-muted px-3 py-1 text-[12.5px] text-muted-foreground"
-                                >Needs another approver</span
-                            >
+                                <span class="flex items-center gap-1.5"
+                                    ><Check
+                                        aria-hidden="true"
+                                        class="size-4 shrink-0 text-[#1d6b34] dark:text-green-400"
+                                    />Ready to approve</span
+                                ><b>No blocks found</b>
+                            </div>
                         </div>
                     </template>
                     <p
-                        v-else
-                        class="border-t border-border/50 pt-3 text-[13px] text-muted-foreground"
+                        class="rounded-[10px] bg-[#fff4dc] px-2.5 py-2 text-[12px] text-[#3a3a3c] dark:bg-amber-950 dark:text-amber-200"
                     >
-                        {{ statusLabel[request.status] }}
-                        <template v-if="request.decidedBy"
-                            >by {{ request.decidedBy }}</template
+                        A different CA Supervisor or the Director approves. The
+                        person who asked cannot.<template
+                            v-if="
+                                request.kind === 'merge' &&
+                                request.status === 'proposed'
+                            "
                         >
-                        · {{ formatDateTime(request.decidedAt) }}
+                            After approval the records are linked and nothing is
+                            moved: visits, bills, Panel claims and documents
+                            stay where they are.</template
+                        >
                     </p>
-                </section>
-            </div>
-        </main>
+                    <div
+                        v-if="request.status === 'proposed'"
+                        class="flex flex-wrap justify-end gap-2"
+                    >
+                        <template v-if="request.canDecide">
+                            <button
+                                type="button"
+                                class="rounded-full border border-[#a3121c]/30 px-4 py-2 text-[13px] font-bold text-[#a3121c] dark:text-red-400"
+                                @click="decide(request, 'reject')"
+                            >
+                                Reject
+                            </button>
+                            <button
+                                type="button"
+                                class="rounded-full bg-[#006ae0] px-4 py-2 text-[13px] font-bold text-white disabled:opacity-50"
+                                :disabled="blockers.length > 0"
+                                @click="decide(request, 'approve')"
+                            >
+                                {{
+                                    request.kind === 'merge'
+                                        ? 'Approve merge'
+                                        : 'Approve unmerge'
+                                }}
+                            </button>
+                        </template>
+                        <button
+                            v-if="request.canWithdraw"
+                            type="button"
+                            class="rounded-full border border-black/15 px-4 py-2 text-[13px] font-bold dark:border-white/20"
+                            @click="decide(request, 'withdraw')"
+                        >
+                            Withdraw
+                        </button>
+                        <span
+                            v-if="!request.canDecide && !request.canWithdraw"
+                            class="rounded-full bg-[#ececf0] px-3 py-1.5 text-[12px] font-bold text-[#48484a] dark:bg-muted dark:text-zinc-300"
+                            >Needs another approver</span
+                        >
+                    </div>
+                    <div class="flex justify-end gap-2">
+                        <Link
+                            v-if="request.keptPatientNumber"
+                            :href="
+                                '/patients/' +
+                                encodeURIComponent(request.keptPatientNumber)
+                            "
+                            class="rounded-full border border-black/15 px-4 py-2 text-[13px] font-bold dark:border-white/20"
+                            >Open record kept</Link
+                        >
+                        <button
+                            type="button"
+                            class="rounded-full border border-black/15 px-4 py-2 text-[13px] font-bold dark:border-white/20"
+                            @click="closeCompare"
+                        >
+                            Close
+                        </button>
+                    </div>
+                </template>
+            </DialogContent>
+        </Dialog>
+
+        <!-- Ask for a merge: the prototype's pop-up. Two records and a reason, checked before it is sent. -->
+        <Dialog :open="askOpen" @update:open="(open) => (askOpen = open)">
+            <DialogContent
+                class="max-h-[calc(100vh-48px)] gap-3 overflow-y-auto rounded-[20px] p-5 sm:max-w-[600px]"
+                data-testid="ask-merge"
+            >
+                <div>
+                    <DialogTitle class="text-[19px] font-bold"
+                        >Ask for a merge</DialogTitle
+                    >
+                    <DialogDescription
+                        class="mt-0.5 text-[13px] text-[#6e6e73] dark:text-zinc-400"
+                        >Another person approves</DialogDescription
+                    >
+                </div>
+                <form class="flex flex-col gap-3" @submit.prevent="submitAsk">
+                    <div class="grid grid-cols-2 gap-x-2.5 gap-y-3">
+                        <label
+                            class="flex flex-col gap-1.5 text-[12px] font-semibold"
+                        >
+                            Record to keep *
+                            <input
+                                v-model="askKeep"
+                                required
+                                autocomplete="off"
+                                placeholder="KP number, e.g. KP-00000877"
+                                class="h-10 rounded-[10px] border-0 px-3 text-[14px] font-normal ring-1 ring-[#c7c7cc] dark:bg-card dark:ring-white/20"
+                                @input="askCompare = null"
+                            />
+                        </label>
+                        <label
+                            class="flex flex-col gap-1.5 text-[12px] font-semibold"
+                        >
+                            Record to merge into it *
+                            <input
+                                v-model="askOther"
+                                required
+                                autocomplete="off"
+                                placeholder="KP number of the duplicate"
+                                class="h-10 rounded-[10px] border-0 px-3 text-[14px] font-normal ring-1 ring-[#c7c7cc] dark:bg-card dark:ring-white/20"
+                                @input="askCompare = null"
+                            />
+                        </label>
+                        <div
+                            class="flex flex-col gap-1.5 text-[12px] font-semibold"
+                        >
+                            <span id="ask-merge-reason">Reason *</span>
+                            <OperationalSelect
+                                v-model="askForm.reason_code"
+                                label="Reason"
+                                labelledby="ask-merge-reason"
+                                placeholder="Choose a reason"
+                                :options="mergeReasons ?? []"
+                                :invalid="!!askForm.errors.reason_code"
+                                trigger-class="!h-10 !rounded-[10px] border-0 bg-white px-3 text-[14px] font-normal shadow-none ring-1 ring-[#c7c7cc] dark:bg-card dark:ring-white/20"
+                            />
+                        </div>
+                    </div>
+                    <p
+                        v-for="message in [
+                            askError,
+                            ...Object.values(askForm.errors),
+                        ].filter(Boolean)"
+                        :key="message"
+                        role="alert"
+                        class="text-[13px] text-[#a3121c] dark:text-red-400"
+                    >
+                        {{ message }}
+                    </p>
+                    <template v-if="askCompare">
+                        <div class="text-[13px]">
+                            <div
+                                class="border-b border-black/10 pb-1 text-[12px] font-bold dark:border-white/10"
+                            >
+                                {{ askCompare.kept.fullName }} ·
+                                {{ askCompare.kept.patientNumber }} and
+                                {{ askCompare.other.fullName }} ·
+                                {{ askCompare.other.patientNumber }}
+                            </div>
+                            <div
+                                v-for="row in askRows.filter(
+                                    (r) => r.same !== null,
+                                )"
+                                :key="row.label"
+                                class="flex justify-between gap-3 border-b border-black/5 py-1 dark:border-white/5"
+                            >
+                                <span>{{ row.label }}</span>
+                                <b>{{ row.same ? 'Same' : 'Differs' }}</b>
+                            </div>
+                        </div>
+                        <ul
+                            v-if="askCompare.blockers.length"
+                            class="flex flex-col gap-1.5 text-[13px] text-[#a3121c] dark:text-red-300"
+                            data-testid="ask-merge-blockers"
+                        >
+                            <li
+                                v-for="blocker in askCompare.blockers"
+                                :key="blocker"
+                                class="flex items-start gap-2"
+                            >
+                                <AlertTriangle
+                                    aria-hidden="true"
+                                    class="mt-0.5 size-4 shrink-0"
+                                />{{ blocker }}
+                            </li>
+                        </ul>
+                        <p
+                            v-else
+                            class="flex items-center gap-1.5 text-[13px] font-semibold text-[#1d6b34] dark:text-green-400"
+                        >
+                            <Check aria-hidden="true" class="size-4 shrink-0" />
+                            Ready to send: no blocks found
+                        </p>
+                    </template>
+                    <div class="flex justify-end gap-2">
+                        <button
+                            type="button"
+                            class="rounded-full border border-black/15 px-4 py-2 text-[13px] font-bold dark:border-white/20"
+                            @click="askOpen = false"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            v-if="!askCompare"
+                            type="button"
+                            class="rounded-full bg-[#006ae0] px-4 py-2 text-[13px] font-bold text-white disabled:opacity-50"
+                            :disabled="askChecking"
+                            @click="checkAsk"
+                        >
+                            {{ askChecking ? 'Checking…' : 'Check records' }}
+                        </button>
+                        <button
+                            v-else
+                            type="submit"
+                            class="rounded-full bg-[#006ae0] px-4 py-2 text-[13px] font-bold text-white disabled:opacity-50"
+                            :disabled="
+                                askForm.processing ||
+                                askCompare.blockers.length > 0 ||
+                                !askForm.reason_code
+                            "
+                        >
+                            Send request
+                        </button>
+                    </div>
+                </form>
+            </DialogContent>
+        </Dialog>
+
         <OperationalConfirmDialog
             :open="pending !== null"
             :title="dialogText.title"
@@ -736,5 +984,5 @@ onBeforeUnmount(() => {
             @update:open="(open) => !open && (pending = null)"
             @confirm="confirmDecision"
         />
-    </div>
+    </main>
 </template>

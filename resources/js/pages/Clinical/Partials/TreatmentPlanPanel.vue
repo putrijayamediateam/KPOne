@@ -990,15 +990,15 @@ defineExpose({
                     <DropdownMenuTrigger as-child>
                         <button
                             type="button"
-                            class="inline-flex h-8 items-center gap-1 rounded-full border border-primary bg-card px-3 text-[13px] font-semibold text-foreground hover:bg-primary/5 disabled:opacity-50"
+                            class="inline-flex h-8 w-[240px] items-center justify-between gap-1 rounded-[10px] border border-[#007aff] bg-card px-3 text-[14px] font-semibold text-foreground hover:bg-[#007aff]/5 disabled:opacity-50"
                             :aria-expanded="addingMedicine || addingService"
                             data-testid="treatment-plan-add"
                         >
-                            <Plus class="size-3.5" aria-hidden="true" /> Add
-                            <ChevronDown
-                                class="size-3.5 text-muted-foreground"
-                                aria-hidden="true"
-                            />
+                            <span class="inline-flex items-center gap-1"
+                                ><Plus class="size-3.5" aria-hidden="true" />
+                                Add</span
+                            >
+                            <ChevronDown class="size-4" aria-hidden="true" />
                         </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">

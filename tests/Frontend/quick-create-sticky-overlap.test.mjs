@@ -12,34 +12,30 @@ const source = readFileSync(
 );
 const template = parse(source).descriptor.template.content;
 
-// Clean Look port (owner, 4 Dec 2026): as in the demo, the dialog body scrolls and the Cancel and Register buttons sit
-// in a footer outside it, so the action never covers a field on any screen size (replaces the old sticky bar).
-test('the Register action sits in a fixed footer outside the scrolling body and still submits the form', () => {
-    const form = template.match(/<form\b[^>]*v-if="visitReady"[^>]*>/)?.[0];
+// Clean Look port (owner, 4 Dec 2026): the action never covers a field. Rebuild page 2 (owner, 21 Dec 2026): as in the
+// prototype, the dark summary bar with Register visit follows the two cards inside the scrolling body.
+test('the Register action sits after the form, never over a field, and still submits the form', () => {
+    const form = template.match(
+        /<form\b[^>]*id="register-visit-form"[^>]*>/,
+    )?.[0];
     assert.ok(form, 'visit fields retain their existing form');
-    assert.match(form, /id="register-visit-form"/);
     assert.match(form, /@submit\.prevent="submit"/);
 
     assert.match(
         template,
-        /class="-m-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-1"/,
+        /class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 pt-1\.5 pb-4"/,
     );
-    assert.match(template, /flex-col gap-4 overflow-hidden rounded-\[20px\]/);
+    assert.match(template, /overflow-hidden rounded-\[22px\]/);
 
     const formEnd = template.indexOf(
         '</form>',
         template.indexOf('id="register-visit-form"'),
     );
-    const footer = template.indexOf(
-        'class="flex shrink-0 flex-wrap items-center justify-end gap-2 pt-1"',
-    );
+    const bar = template.indexOf('data-testid="register-visit-summary"');
     assert.ok(
-        formEnd > 0 && footer > formEnd,
-        'the footer comes after the form, outside the scrolling body',
+        formEnd > 0 && bar > formEnd,
+        'the summary bar comes after the form',
     );
     assert.doesNotMatch(template, /class="sticky bottom-0/);
-    assert.match(
-        template,
-        /type="submit"\s+form="register-visit-form"\s+size="lg"/,
-    );
+    assert.match(template, /type="submit"\s+form="register-visit-form"/);
 });

@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $youtube_video_id
  * @property int $poster_seconds
  * @property string $call_display_mode
+ * @property string $tv_theme
  * @property list<array{id: string, path: string, mime: string}> $posters
  * @property int $lock_version
  * @property int $updated_by_user_id

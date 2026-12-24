@@ -56,6 +56,35 @@ class PatientDirectoryService
     }
 
     /**
+     * Rebuild page 7 (owner, 22 Dec 2026): the prototype's Patient directory lists patients before anything is typed. The
+     * patients last seen at the active branch, newest visit first, at most 15, in the same masked shape as a search
+     * result. Same rule as the visit list (visits.view.branch at the active branch); empty for anyone else.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function recent(User $actor): array
+    {
+        Gate::forUser($actor)->authorize('search', Patient::class);
+        $lastVisits = $this->visits->recentKeptIds($actor, 15);
+        if ($lastVisits === []) {
+            return [];
+        }
+        $keptIds = array_map('intval', array_keys($lastVisits));
+        $merged = $this->mergedFrom($actor, $keptIds);
+        $patients = Patient::query()->where('organisation_id', $actor->organisation_id)->whereIn('id', $keptIds)
+            ->select(['id', 'patient_number', 'full_name', 'date_of_birth', 'sex', 'mobile_phone'])
+            ->with(['identifiers' => fn ($builder) => $builder
+                ->select(['id', 'patient_id', 'identifier_type', 'normalized_value'])
+                ->whereNull('retired_at')
+                ->oldest('id')])->get()->keyBy('id');
+
+        return array_values(array_filter(array_map(
+            fn (int $id): ?array => isset($patients[$id]) ? $this->projectPatient($actor, $patients[$id], $merged[$id] ?? [], $lastVisits[$id]) : null,
+            $keptIds,
+        )));
+    }
+
+    /**
      * Return a bounded, caller-ranked Patient summary list without exposing
      * internal identifiers or unmasked identity/contact values.
      *

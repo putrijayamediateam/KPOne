@@ -5,7 +5,10 @@ import test from 'node:test';
 const read = (path) =>
     readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 
-const patientDirectory = read('resources/js/pages/Patient/Index.vue');
+// Rebuild page 7 (owner, 22 Dec 2026): the directory search lives in the left pane, "Search by" is a select.
+const patientDirectory = read(
+    'resources/js/components/patient/PatientDirectoryPane.vue',
+);
 const patientFields = read(
     'resources/js/components/patient/PatientFormFields.vue',
 );
@@ -16,7 +19,7 @@ const registerVisit = read('resources/js/pages/Registration/Create.vue');
 test('approved Patient controls use OperationalSelect without changing submitted values', () => {
     assert.match(
         patientDirectory,
-        /role="radiogroup"[\s\S]*form\.search_type = option\.value/,
+        /<OperationalSelect\s+id="patient-search-type"\s+v-model="searchBy"/,
     );
     assert.doesNotMatch(patientDirectory, /<select\b/);
 
@@ -57,7 +60,7 @@ test('approved Patient controls use OperationalSelect without changing submitted
 
 test('Patient custom selects retain explicit and unique accessible labels', () => {
     assert.match(patientDirectory, /id="patient-search-type"/);
-    assert.match(patientDirectory, /aria-label="Search type"/);
+    assert.match(patientDirectory, /label="Search type"/);
     assert.match(patientFields, /id="patient-gender"/);
     assert.match(patientFields, /id="patient-gender-label"/);
     assert.match(patientCreate, /'patient-identifier-type-' \+ index/);
@@ -89,10 +92,11 @@ test('Staff directory filters use the shared custom select with unchanged criter
 });
 
 test('Register Visit uses theme-aware Clean Look selection and readable semantic text', () => {
-    // Page review (owner, 4 Dec 2026): the chosen patient sits on a pale blue card with an initials circle, not a green wash.
+    // Page review (owner, 4 Dec 2026): an initials circle, not a green wash. Rebuild page 2 (owner, 21 Dec 2026): the
+    // prototype's white card with a pale blue initials circle.
     assert.match(
         registerVisit,
-        /rounded-\[14px\] bg-primary\/6 px-3\.5 py-3 dark:bg-primary\/12/,
+        /rounded-full bg-\[#006ae0\]\/10 font-bold text-\[#006ae0\] dark:text-primary/,
     );
     assert.match(registerVisit, /text-foreground/);
     assert.match(registerVisit, /text-muted-foreground/);

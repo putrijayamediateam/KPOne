@@ -110,7 +110,7 @@ const allergyLine = computed(() => {
     if (allergies.status === 'unknown') {
         return {
             text: 'Allergy status not yet reviewed',
-            tone: 'border border-warning/25 bg-warning/10 text-warning-strong',
+            tone: 'bg-white text-[#8a5a00] dark:bg-card dark:text-amber-300',
             warn: true,
         };
     }
@@ -122,16 +122,17 @@ const allergyLine = computed(() => {
     if (allergies.status === 'no_known_allergies') {
         return {
             text: `No known allergies${suffix}`,
+            // Rebuild page 9: the prototype's white line, green when reviewed.
             tone: reviewed
-                ? 'bg-muted text-foreground'
-                : 'border border-warning/25 bg-warning/10 text-warning-strong',
+                ? 'bg-white text-[#1d7a3a] dark:bg-card dark:text-green-400'
+                : 'bg-white text-[#8a5a00] dark:bg-card dark:text-amber-300',
             warn: !reviewed,
         };
     }
 
     return {
         text: `Allergies: ${allergies.records.map((record) => record.allergen).join(', ')}${suffix}`,
-        tone: 'border border-destructive/25 bg-destructive/10 text-destructive',
+        tone: 'bg-white text-[#c7141f] dark:bg-card dark:text-red-400',
         warn: true,
     };
 });
@@ -1142,20 +1143,41 @@ const changeHoldState = (action: 'hold' | 'resume') => {
         />
         <!-- Prototype (owner, 21 Dec 2026): the page keeps the queue board's title, then a written link back to the board;
              the patient, the state and the buttons are in the blue card below. -->
+        <!-- Rebuild page 9 (owner, 22 Dec 2026): the prototype's header, as on the Consultation queue page. -->
         <header
             class="flex flex-col gap-1 px-1 py-1"
             data-testid="consultation-header"
         >
-            <div class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-                <p
-                    class="text-[26px] leading-tight font-semibold tracking-[-0.02em] text-foreground lg:text-[30px]"
-                    data-testid="consultation-page-title"
-                >
-                    Consultation queue
-                </p>
-                <p class="text-[13px] text-muted-foreground">
-                    {{ clinical.branch.name }}
-                </p>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="min-w-0">
+                    <p
+                        class="m-0 text-[26px] leading-[1.15] font-bold text-foreground"
+                        data-testid="consultation-page-title"
+                    >
+                        Consultation queue
+                    </p>
+                    <p
+                        class="mt-0.5 text-[13px] text-[#6e6e73] dark:text-zinc-400"
+                    >
+                        A doctor sees only their own patients. Everyone else
+                        sees all doctors.
+                    </p>
+                </div>
+                <div class="w-40">
+                    <OperationalSelect
+                        label="Branch"
+                        trigger-class="border-0 !h-[38px] !rounded-[10px] !border-[1px] border-solid !border-[#007aff] !bg-white font-bold shadow-[0_1px_4px_rgba(0,0,0,0.08)] dark:!bg-card"
+                        :model-value="clinical.branch.id"
+                        :options="[
+                            {
+                                value: clinical.branch.id,
+                                label: clinical.branch.name,
+                            },
+                        ]"
+                    />
+                </div>
+            </div>
+            <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                 <span
                     v-if="treatmentProgress?.state"
                     class="inline-flex max-w-full"
@@ -1379,14 +1401,12 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                         >{{ tile.label }}</span
                     >
                     <strong
-                        class="text-[16px] leading-6 font-semibold tabular-nums"
+                        class="text-[15px] leading-6 font-bold tabular-nums"
                         :class="tile.tone"
                         >{{ tile.value
-                        }}<span
-                            v-if="tile.unit"
-                            class="ml-0.5 text-xs font-normal text-muted-foreground"
-                            >{{ tile.unit }}</span
-                        ></strong
+                        }}<span v-if="tile.unit" class="ml-0.5 font-bold">{{
+                            tile.unit
+                        }}</span></strong
                     >
                 </div>
             </div>
@@ -1549,14 +1569,14 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                     </h2>
                                 </div>
                                 <div
-                                    class="overflow-hidden rounded-2xl border border-input bg-card focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/40"
+                                    class="overflow-hidden rounded-[10px] border border-[#c7c7cc] bg-card focus-within:border-[#007aff] dark:border-white/20"
                                 >
                                     <textarea
                                         v-model="form.clinical_note"
                                         aria-labelledby="clinical-note-heading"
                                         maxlength="20000"
-                                        rows="5"
-                                        class="block min-h-32 w-full resize-y border-0 bg-card p-4 text-sm leading-relaxed outline-none"
+                                        rows="4"
+                                        class="block min-h-24 w-full resize-y border-0 bg-card px-2.5 py-2 text-[15px] leading-relaxed outline-none"
                                         placeholder="Record the clinical consultation note…"
                                     />
                                     <InputError
@@ -1651,7 +1671,9 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                             the units KPJaya takes.
                                         </p>
                                     </div>
+                                    <!-- Rebuild page 9: the prototype shows no counter; it appears near the limit. -->
                                     <p
+                                        v-if="form.clinical_note.length > 18000"
                                         class="px-4 pb-2 text-right text-xs text-muted-foreground tabular-nums"
                                     >
                                         {{
@@ -1909,14 +1931,6 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                             >
                                 Past visits
                             </h2>
-                            <Button
-                                type="button"
-                                variant="link"
-                                size="sm"
-                                class="h-auto min-h-11 px-2 text-link lg:min-h-0"
-                                @click="openPreviousConsultations"
-                                >All past consultations</Button
-                            >
                         </div>
                         <p
                             v-if="!pastVisits.length"
@@ -1983,6 +1997,119 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                         :branch-id="clinical.branch.id"
                         :follow-up="followUp ?? null"
                     />
+                    <!-- Rebuild page 9: Allergies, Conditions and Payment sit in the note card, as in the prototype. -->
+                    <section
+                        id="consultation-allergies"
+                        class="border-t border-border pt-3"
+                    >
+                        <!-- Allergies design B (owner, 21 Dec 2026): pill tabs, one part open; the allergy line also stays in the
+                             blue card, and a warning dot marks a tab that needs a look. -->
+                        <div
+                            role="tablist"
+                            aria-label="Allergies, conditions and payment"
+                            class="relative flex rounded-full bg-muted p-1"
+                            data-testid="consultation-safety-tabs"
+                        >
+                            <SlidingPill />
+                            <button
+                                v-for="tab in safetyTabs"
+                                :key="tab.key"
+                                type="button"
+                                role="tab"
+                                :aria-selected="safetyTab === tab.key"
+                                class="relative inline-flex flex-1 items-center justify-center gap-1.5 rounded-full text-[12.5px] font-semibold text-muted-foreground transition-colors aria-selected:text-foreground"
+                                @click="safetyTab = tab.key"
+                            >
+                                {{ tab.label }}
+                                <Check
+                                    v-if="tab.ok"
+                                    class="size-3.5 text-success"
+                                    aria-label="reviewed"
+                                />
+                                <span
+                                    v-if="tab.count !== null"
+                                    class="rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold text-primary-foreground tabular-nums"
+                                    >{{ tab.count }}</span
+                                >
+                                <span
+                                    v-if="tab.warn"
+                                    class="size-2 rounded-full bg-warning"
+                                    aria-label="needs a look"
+                                />
+                            </button>
+                        </div>
+                        <div>
+                            <AllergyProblemPanel
+                                :section="
+                                    safetyTab === 'payment'
+                                        ? undefined
+                                        : safetyTab
+                                "
+                                v-show="safetyTab !== 'payment'"
+                                :visit-number="clinical.visit.visitNumber"
+                                :branch-id="clinical.branch.id"
+                                :time-zone="clinical.branch.timezone"
+                                :allergies="clinical.allergies"
+                                :problems="clinical.problems"
+                            />
+                        </div>
+                        <div
+                            v-show="safetyTab === 'payment'"
+                            class="min-w-0 space-y-2 p-4"
+                            data-testid="consultation-payment-method"
+                        >
+                            <div class="text-xs font-medium">
+                                Payment method
+                            </div>
+                            <span
+                                class="inline-flex max-w-full rounded-md bg-muted px-2 py-1 text-xs break-words"
+                                >{{ clinical.visit.paymentMethodLabel }}</span
+                            >
+                            <p
+                                v-if="clinical.visit.panelEstimate?.over"
+                                data-testid="consultation-panel-estimate"
+                                class="flex items-start gap-2 text-xs text-warning-strong"
+                            >
+                                <span
+                                    aria-hidden="true"
+                                    class="mt-1 size-2 shrink-0 rounded-full bg-current"
+                                />
+                                <span>
+                                    Estimated Panel total
+                                    {{
+                                        myrNoBreak(
+                                            clinical.visit.panelEstimate
+                                                .totalSen,
+                                        )
+                                    }}
+                                    is over the
+                                    {{
+                                        myrNoBreak(
+                                            clinical.visit.panelEstimate
+                                                .limitSen,
+                                        )
+                                    }}
+                                    limit. Estimate only<template
+                                        v-if="
+                                            clinical.visit.panelEstimate.partial
+                                        "
+                                        >: some items have no Panel price
+                                        yet.</template
+                                    ><template v-else>.</template>
+                                </span>
+                            </p>
+                            <div
+                                v-if="clinical.visit.isPanel && panelNote"
+                                data-testid="consultation-panel-note"
+                                class="space-y-1 text-xs text-muted-foreground"
+                            >
+                                <div>Panel note</div>
+                                <div class="break-words whitespace-pre-wrap">
+                                    {{ panelNote }}
+                                </div>
+                            </div>
+                        </div>
+                    </section>
                 </div>
                 <section
                     id="consultation-vitals"
@@ -2245,110 +2372,6 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                             </div>
                         </div>
                     </fieldset>
-                </section>
-                <section
-                    id="consultation-allergies"
-                    class="overflow-hidden rounded-[14px] border bg-card shadow-card"
-                >
-                    <!-- Allergies design B (owner, 21 Dec 2026): pill tabs, one part open; the allergy line also stays in the
-                         blue card, and a warning dot marks a tab that needs a look. -->
-                    <div
-                        role="tablist"
-                        aria-label="Allergies, conditions and payment"
-                        class="relative m-3 mb-0 flex rounded-full bg-muted p-1"
-                        data-testid="consultation-safety-tabs"
-                    >
-                        <SlidingPill />
-                        <button
-                            v-for="tab in safetyTabs"
-                            :key="tab.key"
-                            type="button"
-                            role="tab"
-                            :aria-selected="safetyTab === tab.key"
-                            class="relative inline-flex flex-1 items-center justify-center gap-1.5 rounded-full text-[12.5px] font-semibold text-muted-foreground transition-colors aria-selected:text-foreground"
-                            @click="safetyTab = tab.key"
-                        >
-                            {{ tab.label }}
-                            <Check
-                                v-if="tab.ok"
-                                class="size-3.5 text-success"
-                                aria-label="reviewed"
-                            />
-                            <span
-                                v-if="tab.count !== null"
-                                class="rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold text-primary-foreground tabular-nums"
-                                >{{ tab.count }}</span
-                            >
-                            <span
-                                v-if="tab.warn"
-                                class="size-2 rounded-full bg-warning"
-                                aria-label="needs a look"
-                            />
-                        </button>
-                    </div>
-                    <div>
-                        <AllergyProblemPanel
-                            :section="
-                                safetyTab === 'payment' ? undefined : safetyTab
-                            "
-                            v-show="safetyTab !== 'payment'"
-                            :visit-number="clinical.visit.visitNumber"
-                            :branch-id="clinical.branch.id"
-                            :time-zone="clinical.branch.timezone"
-                            :allergies="clinical.allergies"
-                            :problems="clinical.problems"
-                        />
-                    </div>
-                    <div
-                        v-show="safetyTab === 'payment'"
-                        class="min-w-0 space-y-2 p-4"
-                        data-testid="consultation-payment-method"
-                    >
-                        <div class="text-xs font-medium">Payment method</div>
-                        <span
-                            class="inline-flex max-w-full rounded-md bg-muted px-2 py-1 text-xs break-words"
-                            >{{ clinical.visit.paymentMethodLabel }}</span
-                        >
-                        <p
-                            v-if="clinical.visit.panelEstimate?.over"
-                            data-testid="consultation-panel-estimate"
-                            class="flex items-start gap-2 text-xs text-warning-strong"
-                        >
-                            <span
-                                aria-hidden="true"
-                                class="mt-1 size-2 shrink-0 rounded-full bg-current"
-                            />
-                            <span>
-                                Estimated Panel total
-                                {{
-                                    myrNoBreak(
-                                        clinical.visit.panelEstimate.totalSen,
-                                    )
-                                }}
-                                is over the
-                                {{
-                                    myrNoBreak(
-                                        clinical.visit.panelEstimate.limitSen,
-                                    )
-                                }}
-                                limit. Estimate only<template
-                                    v-if="clinical.visit.panelEstimate.partial"
-                                    >: some items have no Panel price
-                                    yet.</template
-                                ><template v-else>.</template>
-                            </span>
-                        </p>
-                        <div
-                            v-if="clinical.visit.isPanel && panelNote"
-                            data-testid="consultation-panel-note"
-                            class="space-y-1 text-xs text-muted-foreground"
-                        >
-                            <div>Panel note</div>
-                            <div class="break-words whitespace-pre-wrap">
-                                {{ panelNote }}
-                            </div>
-                        </div>
-                    </div>
                 </section>
                 <FamilyWaitingCard
                     v-if="clinical.familyWaiting"

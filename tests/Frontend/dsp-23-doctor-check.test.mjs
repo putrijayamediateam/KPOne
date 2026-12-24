@@ -94,13 +94,10 @@ test('DSP-23: the doctor sees "Medicine ready for your check" with the order bes
     assert.match(panel, /class="size-1\.5 rounded-full bg-foreground\/70"/);
 });
 
-test('DSP-23: the CA page sends to the doctor, shows the waiting banner and the sent-back reason', () => {
-    assert.match(show, /'Send to doctor for check'/);
-    assert.match(
-        show,
-        // UI-P0-10 (owner standing OK, 16 Dec 2026): the same retry_key field, now kept for a retry until it succeeds.
-        /caseAction\(\s*'send-for-check',\s*\{ retry_key: sendForCheckKey \}/,
-    );
+// Owner, 23 Dec 2026: the doctor's check is removed. The CA can no longer send a case; a case already waiting
+// still shows its banner and can be verified or sent back.
+test('DSP-23: the CA page no longer sends to the doctor, but still shows the waiting banner and the sent-back reason', () => {
+    assert.doesNotMatch(show, /'Send to doctor for check'|'send-for-check'/);
     assert.match(
         show,
         /Waiting for \{\{ dispensary\.doctor \?\? 'the doctor' \}\}'s check/,
@@ -120,16 +117,18 @@ test('DSP-23: the CA page sends to the doctor, shows the waiting banner and the 
     );
 });
 
-test('DSP-23: the Registration board names the waiting state, and the branch list and switch exist', () => {
+test('DSP-23: the Registration board names the waiting state, and the branch list exists and the switch is gone', () => {
     assert.match(registration, /"Waiting for doctor's check"/);
     assert.match(list, /<PageHeader title="Waiting for doctor's check"/);
     assert.match(
         list,
         /You prepared this case, so someone else must check it\./,
     );
+    // Owner, 23 Dec 2026: the doctor's check switch is gone from Dispensary settings; the allergy switch stays.
+    assert.doesNotMatch(settings, /doctor_check_required|doctor-check-switch/);
     assert.match(settings, /role="switch"/);
     assert.match(settings, /class="relative inline-flex h-11/);
-    assert.match(settings, /on \? 'On' : 'Off'/);
+    assert.match(settings, /askOn \? 'On' : 'Off'/);
     assert.match(settings, /retry_key: crypto\.randomUUID\(\)/);
 });
 
