@@ -7,9 +7,8 @@ import {
     TriangleAlert,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import BillingHubTabs from '@/components/billing/BillingHubTabs.vue';
 import CashClosingStartDate from '@/components/billing/CashClosingStartDate.vue';
-import CollectCloseTabs from '@/components/billing/CollectCloseTabs.vue';
-import HelpfulInfo from '@/components/billing/HelpfulInfo.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState } from '@/components/ui/state';
@@ -184,16 +183,6 @@ const toggle = (date: string) => {
     opened.value = next;
 };
 
-const helpTips = computed(() => [
-    ...(view.value.summary.countsShown === 0 ? ['No counts this month.'] : []),
-    'Totals of the counts shown; days not counted add nothing.',
-    ...(view.value.isCurrentMonth
-        ? [
-              'A day counted today waits for approval until the day ends; then it can be approved.',
-          ]
-        : []),
-]);
-
 const startsInFuture = computed(
     () =>
         view.value.startsOn !== null && view.value.startsOn > view.value.today,
@@ -235,12 +224,34 @@ const goTo = (month: string | null) => {
 </script>
 
 <template>
-    <Head title="Monthly cash closing" />
+    <Head title="End of day · Month" />
     <main class="w-full space-y-4 px-4 py-6 md:px-6 lg:px-8">
-        <!-- Owner, 8 Dec 2026: the four collect-and-close pages share one header; the pill names the page. -->
-        <PageHeader title="Collect and close" :description="view.branch" />
+        <!-- Billing and Panel build, page 4: the month view of End of day (Day view | Month view). -->
+        <PageHeader
+            title="Billing"
+            :description="`End of day · ${view.branch}`"
+        />
 
-        <CollectCloseTabs current="month" />
+        <BillingHubTabs current="eod" />
+
+        <div
+            class="flex flex-wrap items-center gap-3 rounded-[18px] bg-card p-3.5 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+            data-testid="eod-view"
+        >
+            <h2 class="mr-auto text-[15px] font-semibold tracking-[-0.01em]">
+                Day or month
+            </h2>
+            <Link
+                href="/cash-closings"
+                class="inline-flex min-h-10 items-center rounded-full border border-border bg-card px-4 text-[14px] font-semibold hover:bg-muted"
+                >Day view</Link
+            >
+            <span
+                class="inline-flex min-h-10 items-center rounded-full bg-foreground px-4 text-[14px] font-semibold text-background"
+                aria-current="page"
+                >Month view</span
+            >
+        </div>
 
         <!-- Layout C (owner, 8 Dec 2026): the month switcher, the money and the day counts in one blue card. -->
         <section
@@ -729,10 +740,5 @@ const goTo = (month: string | null) => {
                 </li>
             </template>
         </ul>
-
-        <HelpfulInfo
-            about="Each day's cash count for the month, newest first. Open a day to count or approve it."
-            :tips="helpTips"
-        />
     </main>
 </template>

@@ -40,12 +40,13 @@ test('the month switcher, money and day counts share one blue card', () => {
     assert.doesNotMatch(month, /OperationalTable/);
 });
 
-test('one line per day with a details toggle, and help folded away', () => {
+test('one line per day with a details toggle, and no helpful info', () => {
     assert.match(month, /data-testid="month-list"/);
     assert.match(month, /:aria-expanded="isOpen\(entry\.row\.date\)"/);
     assert.match(month, /v-if="isOpen\(entry\.row\.date\)"/);
     assert.match(month, /@click\.stop\s/);
-    assert.match(month, /<HelpfulInfo/);
+    // No helpful info card (owner, 22 Dec 2026; Billing and Panel build, page 4).
+    assert.doesNotMatch(month, /<HelpfulInfo/);
     assert.match(month, /rounded-2xl bg-card px-5 py-2 shadow-card/);
 });
 

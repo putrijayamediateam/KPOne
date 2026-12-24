@@ -24,10 +24,9 @@ test('the daily cash closing page compiles', () => {
 });
 
 test('staff count takings only, against expected cash, with a reason for any difference', () => {
-    assert.ok(page.includes('title="Daily cash closing"'));
+    assert.ok(page.includes('title="End of day"'));
     assert.ok(page.includes('Take out the opening float first'));
     assert.ok(page.includes('data-testid="cash-expected"'));
-    assert.ok(page.includes('Reversed receipts are left out'));
     assert.ok(page.includes('v-if="difference !== null && difference !== 0"'));
     assert.ok(page.includes('Reason for the difference'));
     assert.ok(page.includes(".post('/cash-closings'"));
@@ -46,10 +45,10 @@ test('approve and return are offered only where the server allows the decision',
     );
 });
 
-// Owner, 8 Dec 2026: the link to the daily cash closing is now its pill in the shared Collect and close bar.
-test('Card Terminal Reconciliation links to the daily cash closing', () => {
-    assert.match(terminal, /<CollectCloseTabs current="terminal" \/>/);
-    const tabs = read('resources/js/components/billing/CollectCloseTabs.vue');
-    assert.ok(tabs.includes("href: '/cash-closings',"));
-    assert.ok(tabs.includes("label: 'Daily cash closing',"));
+// Billing and Panel build, page 4 (owner, 24 Dec 2026): the card terminal check sits on End of day under the cash
+// closing; the standalone page keeps the same check under the End of day pill.
+test('Card Terminal Reconciliation is part of End of day', () => {
+    assert.match(terminal, /<BillingHubTabs current="eod" \/>/);
+    assert.match(page, /<BillingHubTabs current="eod" \/>/);
+    assert.match(page, /<TerminalCheck v-if="terminal" [^>]*return-to="eod"/);
 });

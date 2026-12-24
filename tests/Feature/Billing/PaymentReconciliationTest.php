@@ -144,6 +144,28 @@ class PaymentReconciliationTest extends ClinicalTestCase
                 ->where('reconciliations.0.paymentTotalVarianceSen', 1000));
     }
 
+    /** Billing page 4 (owner, 24 Dec 2026): End of day shows the card terminal check to those who record it and comes back there. */
+    public function test_end_of_day_carries_the_terminal_check_and_a_close_recorded_there_returns_to_it(): void
+    {
+        $actor = $this->actor('finance_officer');
+        $this->selectBranch($actor);
+        $method = $this->method($actor);
+        $date = now()->setTimezone($this->branch->timezone)->toDateString();
+        $this->get(route('cash-closings.index', ['date' => $date]))->assertOk()->assertInertia(fn ($page) => $page
+            ->component('Billing/CashClosings')
+            ->where('terminal.businessDate', $date)
+            ->has('terminal.reconciliations', 0));
+
+        $this->post(route('payment-reconciliations.store'), $this->closeAttributes($this->branch->id, $method->id, ['business_date' => $date, 'return_to' => 'eod']))
+            ->assertRedirect(route('cash-closings.index', ['date' => $date]));
+        $this->get(route('cash-closings.index', ['date' => $date]))->assertInertia(fn ($page) => $page->has('terminal.reconciliations', 1));
+
+        // The Branch Manager sees the cash closing but does not record terminal closes: no terminal check.
+        $manager = $this->actor('branch_manager');
+        $this->selectBranch($manager);
+        $this->get(route('cash-closings.index'))->assertOk()->assertInertia(fn ($page) => $page->where('terminal', null));
+    }
+
     public function test_foreign_payment_method_and_future_business_date_are_rejected(): void
     {
         $actor = $this->actor('ca');

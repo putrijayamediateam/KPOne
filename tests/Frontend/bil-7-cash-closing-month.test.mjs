@@ -22,21 +22,22 @@ test('the month view is read only and links each day to the daily page', () => {
     );
     assert.ok(month.includes('Open day <span aria-hidden="true">›</span>'));
 
-    // Owner, 8 Dec 2026: the Collect and close pills replace the Daily view and Month view header shortcuts.
-    for (const [source, description] of [
+    // Billing and Panel build, page 4 (owner, 24 Dec 2026): both views are End of day, a Billing pill, with
+    // Day view and Month view buttons.
+    for (const [source, branch] of [
         [month, 'view.branch'],
         [daily, 'day.branch'],
     ]) {
-        assert.match(
-            source,
-            new RegExp(
-                `<PageHeader title="Collect and close" :description="${description}" />`,
-            ),
+        assert.ok(
+            source
+                .replace(/\s+/g, ' ')
+                .includes(
+                    `<PageHeader title="Billing" :description="\`End of day · \${${branch}}\`" />`,
+                ),
         );
+        assert.match(source, /<BillingHubTabs current="eod" \/>/);
+        assert.match(source, /data-testid="eod-view"/);
     }
-
-    assert.match(daily, /<CollectCloseTabs current="cash" \/>/);
-    assert.match(month, /<CollectCloseTabs current="month" \/>/);
 });
 
 test('the month bar is a labelled nav and the current month cannot go forward', () => {
@@ -72,7 +73,6 @@ test('statuses have explicit tones and flags are text with an icon, never colour
             .length,
         3,
     );
-    assert.ok(month.includes('No counts this month.'));
     assert.ok(
         month.includes(
             'Expected cash changed after approval. The approved figures are shown.',
@@ -92,11 +92,6 @@ test('money allows minus and the difference reads short or over', () => {
     assert.ok(month.includes('class="hidden lg:block"'));
     assert.ok(month.includes('class="space-y-2 lg:hidden"'));
     assert.ok(month.includes(', this is the current month'));
-    assert.ok(
-        month.includes(
-            'Totals of the counts shown; days not counted add nothing.',
-        ),
-    );
     assert.ok(month.includes("'So far this month'"));
 });
 

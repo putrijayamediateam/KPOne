@@ -18,7 +18,8 @@ for (const page of [
     'Patient/MergeRequests.vue',
     'PublicCheckInLinks/Index.vue',
     'Triage/View.vue',
-    'Billing/CashClosings.vue',
+    // Billing/CashClosings.vue left this list on 24 Dec 2026: End of day's day table tints the chosen day like the
+    // prototype (Billing and Panel build, page 4).
 ]) {
     test(`${page}: the chosen row is row-chosen with a semibold name`, () => {
         const src = read(page);

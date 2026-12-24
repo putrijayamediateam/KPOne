@@ -2,8 +2,9 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { Undo2 } from '@lucide/vue';
 import { computed, reactive, ref } from 'vue';
-import CollectCloseTabs from '@/components/billing/CollectCloseTabs.vue';
-import HelpfulInfo from '@/components/billing/HelpfulInfo.vue';
+import BillingHubTabs from '@/components/billing/BillingHubTabs.vue';
+import TerminalCheck from '@/components/billing/TerminalCheck.vue';
+import type { TerminalData } from '@/components/billing/TerminalCheck.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
@@ -20,6 +21,7 @@ import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.v
 import { PageHeader } from '@/components/ui/page-header';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { StatusBadge } from '@/components/ui/status';
+import { OperationalTable } from '@/components/ui/table';
 import { formatDate } from '@/lib/presentation';
 import { myr } from '@/types/billing';
 
@@ -77,8 +79,12 @@ const props = defineProps<{
             status: DayStatus;
             differenceSen: number | null;
             changed: boolean;
+            expectedSen?: number | null;
+            countedSen?: number | null;
         }>;
     };
+    // Billing page 4 (owner, 24 Dec 2026): the card terminal check of the same day, for those who record it.
+    terminal?: TerminalData | null;
 }>();
 
 const page = usePage();
@@ -175,12 +181,6 @@ const dayRows = computed(() =>
         (row) => row.status !== 'before_start',
     ),
 );
-const dayDifference = (sen: number | null) =>
-    sen === null
-        ? ''
-        : sen === 0
-          ? 'Matches'
-          : `${myr(Math.abs(sen))} ${sen < 0 ? 'short' : 'over'}`;
 
 // Layout B (owner, 9 Dec 2026): the month's days on the left, with status pills that filter them.
 type Filter = 'all' | 'waiting' | 'not_counted' | 'returned';
@@ -202,6 +202,39 @@ const filters = computed(() =>
                 : dayRows.value.filter((row) => row.status === key).length,
     })),
 );
+const pickDate = ref(false);
+const openDay = (date: string) =>
+    router.get(`/cash-closings?date=${date}`, {}, { preserveScroll: true });
+const summaryInk: Record<string, string> = {
+    success: 'text-success',
+    warning: 'text-warning-strong',
+    danger: 'text-danger',
+    neutral: 'text-foreground',
+    info: 'text-primary',
+};
+// Card terminal state for the summary: methods that took card or e-wallet receipts and still have no close.
+const terminalState = computed(() => {
+    const t = props.terminal;
+
+    if (!t) {
+        return null;
+    }
+
+    const closed = new Set(t.reconciliations.map((close) => close.method));
+    const withReceipts = t.methods.filter(
+        (method) =>
+            !method.isCash &&
+            (t.paymentsByMethod[method.id]?.postedCount ?? 0) > 0,
+    );
+
+    if (withReceipts.some((method) => !closed.has(method.name))) {
+        return { label: 'Not closed yet', ink: 'text-danger' };
+    }
+
+    return withReceipts.length || closed.size
+        ? { label: 'Recorded', ink: 'text-success' }
+        : { label: 'Nothing to close', ink: 'text-foreground' };
+});
 const shownRows = computed(() =>
     filter.value === 'all'
         ? dayRows.value
@@ -281,39 +314,117 @@ const decide = (closing: Closing, decision: 'approved' | 'returned') => {
         },
     );
 };
-
-const helpAbout =
-    "Count the day's cash takings, then someone else approves the closing.";
-const helpTips = [
-    'Expected cash is the cash receipts of the day, less reversed receipts, plus cash refunds paid out. Reversed receipts are left out unless their money was refunded. Only payment methods marked Cash are counted.',
-    'A refund recorded later for one of this day\'s receipts changes the expected figure; an approved day then shows "changed after approval".',
-    "New payments and changes to a day's bills are paused while its count waits for approval. Registration and consultations carry on.",
-    'Approval opens after the day ends (from midnight, branch time). Someone other than the person who counted approves or returns the count.',
-    "A day that is approved is locked: its bills and receipts can't be changed or voided. Only a refund is possible.",
-];
 </script>
 
 <template>
-    <Head title="Daily cash closing" />
+    <Head title="End of day" />
     <main class="w-full space-y-4 px-4 py-6 md:px-6 lg:px-8">
-        <!-- Owner, 8 Dec 2026: the pills below replace the header shortcuts to the other pages. -->
-        <PageHeader title="Collect and close" :description="day.branch" />
+        <!-- Billing and Panel build, page 4 (prototype): End of day is a Billing pill with the cash closing and the
+             card terminal check of the same day on one page. -->
+        <PageHeader
+            title="Billing"
+            :description="`End of day · ${day.branch}`"
+        />
 
-        <CollectCloseTabs current="cash" />
+        <BillingHubTabs current="eod" />
+
+        <section
+            class="rounded-[18px] bg-card p-3.5 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+            aria-labelledby="eod-title"
+            data-testid="eod-summary"
+        >
+            <h2
+                id="eod-title"
+                class="text-[15px] font-semibold tracking-[-0.01em]"
+            >
+                End of day
+            </h2>
+            <p class="text-[12px] text-muted-foreground">
+                Cash closing and Card Terminal Reconciliation on one page. Cash
+                count first, then the card terminal check, for the same branch.
+            </p>
+            <dl class="mt-3 grid gap-2 sm:grid-cols-2">
+                <div
+                    class="rounded-[14px] bg-muted/70 px-3.5 py-2.5 dark:bg-white/5"
+                >
+                    <dt class="text-[12px] text-muted-foreground">
+                        Cash · {{ formatDate(day.businessDate) }}
+                    </dt>
+                    <dd
+                        class="text-[17px] font-semibold"
+                        :class="summaryInk[dayStatus[chosenStatus].tone]"
+                    >
+                        {{ dayStatus[chosenStatus].label }}
+                    </dd>
+                </div>
+                <div
+                    v-if="terminal && terminalState"
+                    class="rounded-[14px] bg-muted/70 px-3.5 py-2.5 dark:bg-white/5"
+                >
+                    <dt class="text-[12px] text-muted-foreground">
+                        Card terminal · {{ formatDate(terminal.businessDate) }}
+                    </dt>
+                    <dd
+                        class="text-[17px] font-semibold"
+                        :class="terminalState.ink"
+                    >
+                        {{ terminalState.label }}
+                    </dd>
+                </div>
+            </dl>
+        </section>
+
+        <div
+            class="flex flex-wrap items-center gap-3 rounded-[18px] bg-card p-3.5 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+            data-testid="eod-view"
+        >
+            <h2 class="mr-auto text-[15px] font-semibold tracking-[-0.01em]">
+                Day or month
+            </h2>
+            <span
+                class="inline-flex min-h-10 items-center rounded-full bg-foreground px-4 text-[14px] font-semibold text-background"
+                aria-current="page"
+                >Day view</span
+            >
+            <Link
+                href="/cash-closings/month"
+                class="inline-flex min-h-10 items-center rounded-full border border-border bg-card px-4 text-[14px] font-semibold hover:bg-muted"
+                >Month view</Link
+            >
+        </div>
 
         <!-- Layout B (owner, 9 Dec 2026): the month's days on the left; the chosen day in a blue card on the right,
              with its counts below. Counting and returning open as popups over the page. -->
         <div
-            class="grid items-start gap-4 lg:grid-cols-[21rem_minmax(0,1fr)]"
+            class="grid items-start gap-4 lg:grid-cols-2"
             data-testid="cash-columns"
         >
             <section
                 id="cash-day-table"
-                class="grid min-w-0 gap-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+                class="grid min-w-0 gap-3 rounded-[18px] bg-card p-3.5 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
                 :aria-label="`Days in ${daysTitle}`"
                 data-testid="cash-days"
             >
-                <h2 class="text-[15px] font-semibold">{{ daysTitle }}</h2>
+                <div class="flex flex-wrap items-start gap-2">
+                    <div class="mr-auto">
+                        <h2
+                            class="text-[15px] font-semibold tracking-[-0.01em]"
+                        >
+                            Cash · Days
+                        </h2>
+                        <p class="text-[12px] text-muted-foreground">
+                            {{ daysTitle }}
+                        </p>
+                    </div>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        :aria-expanded="pickDate"
+                        aria-controls="cash-date-form"
+                        @click="pickDate = !pickDate"
+                        >Another date</Button
+                    >
+                </div>
                 <div
                     role="group"
                     aria-label="Show days"
@@ -341,57 +452,87 @@ const helpTips = [
                         >
                     </button>
                 </div>
-                <ul class="grid gap-0.5" data-testid="cash-day-list">
-                    <li v-for="row in shownRows" :key="row.date">
-                        <Link
-                            :href="`/cash-closings?date=${row.date}`"
-                            preserve-scroll
-                            class="flex min-h-11 flex-wrap items-center gap-x-2 gap-y-0.5 rounded-xl px-2.5 py-1.5 text-sm hover:bg-muted lg:min-h-10"
+                <OperationalTable
+                    label="Cash days"
+                    :columns="4"
+                    min-width="0px"
+                    class="!rounded-none !border-0 !shadow-none [&_thead]:!bg-transparent [&_thead]:!text-[12.5px] [&_thead]:!font-medium"
+                    data-testid="cash-day-list"
+                >
+                    <template #head>
+                        <tr>
+                            <th scope="col">Day</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Expected</th>
+                            <th scope="col">Counted</th>
+                        </tr>
+                    </template>
+                    <template #body>
+                        <tr
+                            v-for="row in shownRows"
+                            :key="row.date"
+                            class="cursor-pointer"
                             :class="
                                 row.date === day.businessDate
-                                    ? 'row-chosen hover:bg-transparent'
+                                    ? 'bg-primary/10'
                                     : ''
                             "
-                            :aria-current="
-                                row.date === day.businessDate
-                                    ? 'date'
-                                    : undefined
-                            "
                             data-testid="cash-day-row"
+                            @click="openDay(row.date)"
                         >
-                            <span
-                                class="w-12 tabular-nums"
-                                :class="
+                            <td class="whitespace-nowrap">
+                                <Link
+                                    :href="`/cash-closings?date=${row.date}`"
+                                    preserve-scroll
+                                    class="text-[14px] font-semibold"
+                                    :aria-current="
+                                        row.date === day.businessDate
+                                            ? 'date'
+                                            : undefined
+                                    "
+                                    @click.stop
+                                    >{{ formatDate(row.date) }}</Link
+                                >
+                            </td>
+                            <td>
+                                <StatusBadge
+                                    :status="row.status"
+                                    :label="
+                                        dayStatus[row.status].label +
+                                        (row.changed
+                                            ? ' · Changed after approval'
+                                            : '')
+                                    "
+                                    :tone="dayStatus[row.status].tone"
+                                />
+                            </td>
+                            <td class="whitespace-nowrap tabular-nums">
+                                {{
                                     row.date === day.businessDate
-                                        ? 'font-semibold'
-                                        : 'font-medium'
-                                "
-                                >{{ dayLabel(row.date) }}</span
-                            >
-                            <StatusBadge
-                                :status="row.status"
-                                :label="dayStatus[row.status].label"
-                                :tone="dayStatus[row.status].tone"
-                            />
-                            <span
-                                class="ml-auto text-xs text-muted-foreground tabular-nums"
-                                >{{ dayDifference(row.differenceSen) }}</span
-                            >
-                            <span
-                                v-if="row.changed"
-                                class="basis-full pl-14 text-xs text-warning-strong"
-                                >Changed after approval</span
-                            >
-                        </Link>
-                    </li>
-                    <li
-                        v-if="shownRows.length === 0"
-                        class="px-2.5 py-2 text-sm text-muted-foreground"
-                    >
-                        No days here.
-                    </li>
-                </ul>
+                                        ? money(day.expected.cashSen)
+                                        : row.expectedSen != null
+                                          ? money(row.expectedSen)
+                                          : '—'
+                                }}
+                            </td>
+                            <td class="whitespace-nowrap tabular-nums">
+                                {{
+                                    row.countedSen != null
+                                        ? money(row.countedSen)
+                                        : '—'
+                                }}
+                            </td>
+                        </tr>
+                        <tr v-if="shownRows.length === 0">
+                            <td colspan="4" class="text-muted-foreground">
+                                No days here.
+                            </td>
+                        </tr>
+                    </template>
+                </OperationalTable>
                 <form
+                    v-if="pickDate || errors.business_date"
+                    id="cash-date-form"
                     class="flex flex-wrap items-end gap-2 border-t pt-3"
                     @submit.prevent="loadDate"
                 >
@@ -416,7 +557,7 @@ const helpTips = [
 
             <div class="grid min-w-0 gap-4 max-lg:order-first">
                 <section
-                    class="grid gap-3 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 text-sm sm:p-5 dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.30),rgba(0,98,204,0.10))]"
+                    class="grid gap-3 rounded-[18px] bg-card p-3.5 text-sm shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
                     aria-labelledby="cash-day-title"
                     data-testid="cash-day-card"
                 >
@@ -425,7 +566,7 @@ const helpTips = [
                             id="cash-day-title"
                             class="text-lg font-semibold tracking-[-0.01em]"
                         >
-                            {{ formatDate(day.businessDate) }}
+                            Cash · {{ formatDate(day.businessDate) }}
                         </h2>
                         <StatusBadge
                             :status="chosenStatus"
@@ -433,20 +574,6 @@ const helpTips = [
                             :tone="dayStatus[chosenStatus].tone"
                             data-testid="cash-closing-status"
                         />
-                        <Button
-                            v-if="day.can.count"
-                            type="button"
-                            class="ml-auto max-lg:min-h-11"
-                            :variant="
-                                day.status === 'waiting' ? 'outline' : 'default'
-                            "
-                            @click="counting = true"
-                            >{{
-                                day.status === 'waiting'
-                                    ? 'Count again'
-                                    : 'Count cash'
-                            }}</Button
-                        >
                     </div>
                     <p
                         v-if="day.status === 'waiting'"
@@ -468,7 +595,7 @@ const helpTips = [
 
                     <dl class="grid gap-2 sm:grid-cols-3">
                         <div
-                            class="rounded-xl bg-card/70 p-3"
+                            class="rounded-xl bg-muted/70 p-3 dark:bg-white/5"
                             data-testid="cash-expected"
                         >
                             <dt class="text-xs text-muted-foreground">
@@ -481,7 +608,7 @@ const helpTips = [
                                 {{ day.expected.receiptCount }} cash receipt(s)
                             </dd>
                         </div>
-                        <div class="rounded-xl bg-card/70 p-3">
+                        <div class="rounded-xl bg-muted/70 p-3 dark:bg-white/5">
                             <dt class="text-xs text-muted-foreground">
                                 Counted
                             </dt>
@@ -499,7 +626,7 @@ const helpTips = [
                                 by {{ current.countedBy }}
                             </dd>
                         </div>
-                        <div class="rounded-xl bg-card/70 p-3">
+                        <div class="rounded-xl bg-muted/70 p-3 dark:bg-white/5">
                             <dt class="text-xs text-muted-foreground">
                                 Difference
                             </dt>
@@ -521,6 +648,20 @@ const helpTips = [
                             </dd>
                         </div>
                     </dl>
+                    <Button
+                        v-if="day.can.count"
+                        type="button"
+                        class="w-fit max-lg:min-h-11"
+                        :variant="
+                            day.status === 'waiting' ? 'outline' : 'default'
+                        "
+                        @click="counting = true"
+                        >{{
+                            day.status === 'waiting'
+                                ? 'Count again'
+                                : 'Record count'
+                        }}</Button
+                    >
                     <p
                         v-if="day.refunds.count"
                         class="text-xs text-muted-foreground"
@@ -705,10 +846,16 @@ const helpTips = [
                         </li>
                     </ul>
                 </section>
-
-                <HelpfulInfo :about="helpAbout" :tips="helpTips" />
             </div>
         </div>
+
+        <TerminalCheck
+            v-if="terminal"
+            :terminal="terminal"
+            base-path="/cash-closings"
+            return-to="eod"
+            title-prefix="Card terminal · "
+        />
 
         <Dialog :open="counting" @update:open="(value) => (counting = value)">
             <DialogContent class="sm:max-w-md">

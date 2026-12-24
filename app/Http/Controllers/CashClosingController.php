@@ -2,7 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Access\BranchAccessService;
 use App\Domain\Visit\Billing\Services\CashClosingService;
+use App\Domain\Visit\Billing\Services\TerminalReconciliationPage;
+use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -25,6 +29,9 @@ class CashClosingController extends Controller
             'cashClosing' => $closing,
             // CL3: the month's days beside the count, by the month view's own rule (same permission as this page).
             'cashClosingDays' => $service->monthDays($request->user(), $closing['businessDate']),
+            // Billing page 4 (owner, 24 Dec 2026, from the prototype): End of day shows the card terminal check of the
+            // same day under the cash closing, for those who record terminal closes.
+            'terminal' => $this->terminal($request->user(), $closing['businessDate']),
         ]);
     }
 
@@ -80,5 +87,17 @@ class CashClosingController extends Controller
     private function back(mixed $date): string
     {
         return route('cash-closings.index', is_string($date) && preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $date) === 1 ? ['date' => $date] : []);
+    }
+
+    /** @return array<string, mixed>|null */
+    private function terminal(User $actor, string $date): ?array
+    {
+        $branch = app(BranchAccessService::class)->activeBranch($actor);
+        if (! $actor->can('payments.reconcile.branch') || $branch === null) {
+            return null;
+        }
+        $local = CarbonImmutable::createFromFormat('!Y-m-d', $date, $branch->timezone);
+
+        return $local ? app(TerminalReconciliationPage::class)->data($actor, $branch, $local) : null;
     }
 }

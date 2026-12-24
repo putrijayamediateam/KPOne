@@ -13,7 +13,7 @@ const page = readFileSync(
 ).replace(/\s+/g, ' ');
 
 test('two panes: a filtered day list beside the chosen day', () => {
-    assert.match(page, /lg:grid-cols-\[21rem_minmax\(0,1fr\)\]/);
+    assert.match(page, /lg:grid-cols-2/);
     assert.match(page, /<SlidingPill \/>/);
     assert.match(page, /:aria-pressed="filter === option\.key"/);
     assert.match(
@@ -22,8 +22,9 @@ test('two panes: a filtered day list beside the chosen day', () => {
     );
     assert.match(page, /data-testid="cash-day-row"/);
     assert.match(page, /data-testid="cash-day-card"/);
-    assert.match(page, /rgba\(0,122,255,0\.16\)/);
-    assert.match(page, /<HelpfulInfo :about="helpAbout" :tips="helpTips" \/>/);
+    // Billing and Panel build, page 4: a white card, and no helpful info (owner, 22 Dec 2026).
+    assert.match(page, /<OperationalTable label="Cash days"/);
+    assert.doesNotMatch(page, /HelpfulInfo|rgba\(0,122,255,0\.16\)/);
 });
 
 test('one day chooser and no repeated filler', () => {
