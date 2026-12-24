@@ -672,6 +672,17 @@ main:focus,
         0 24px 64px rgb(0 0 0 / 0.18),
         0 2px 8px rgb(0 0 0 / 0.06);
 }
+/* A pop-up, menu or list opened from inside a board pop-up sits above it (the board pop-up is z-index 60). */
+body:has(#main-content[data-board-dialog])
+    :is(
+        [data-slot='dialog-overlay'],
+        [data-slot='dialog-content'],
+        [data-slot='sheet-overlay'],
+        [data-slot='sheet-content'],
+        [data-reka-popper-content-wrapper]
+    ) {
+    z-index: 70 !important;
+}
 @media (width < 640px) {
     #main-content[data-board-dialog] > main {
         width: 100%;

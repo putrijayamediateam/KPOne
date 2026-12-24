@@ -26,7 +26,7 @@ test('Waiting to pay: shown only when the server sent the list, read only, with 
     assert.match(template, /row\.billingUrl && !row\.current/);
     assert.match(
         template,
-        /:aria-current="row\.current \? 'page' : undefined"/,
+        /:aria-current="\s?row\.current \? 'page' : undefined\s?"/,
     );
     assert.match(template, /data-testid="billing-waiting-to-pay"/);
 });
@@ -90,7 +90,7 @@ test('Take button: Record new payment, Propose Panel and Request pay later stay 
 test('Complete Visitation is an outline button while a due amount remains and filled once due is zero (class only)', () => {
     assert.match(
         template,
-        /v-if="!manage && billing\.can\.complete" class="w-full" :variant=" billing\.invoice && billing\.invoice\.state\.due_now > 0 \? 'outline' : 'default' " :disabled="busy" @click="completionOpen = true"/,
+        /v-if="!manage && billing\.can\.complete" class="h-11 rounded-full px-5" :variant=" billing\.invoice && billing\.invoice\.state\.due_now > 0 \? 'outline' : 'default' " :disabled="busy" @click="completionOpen = true"/,
     );
 });
 

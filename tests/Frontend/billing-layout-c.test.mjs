@@ -15,11 +15,13 @@ const hero = workspace.slice(
     workspace.indexOf('data-testid="billing-hero"'),
     workspace.indexOf('data-testid="billing-waiting-to-pay"'),
 );
+// Patient Billing design A (owner, 24 Dec 2026): the way of paying, Take and Complete sit in one bar at the bottom.
+const bar = workspace.slice(workspace.indexOf('data-testid="billing-pay-bar"'));
 
-test('the blue card holds the patient, the four figures, Due now and the way of paying, on Billing only', () => {
+test('the dark card holds the patient, the four figures and Due now; the way of paying is the bottom bar, on Billing only', () => {
     assert.match(
         workspace,
-        /<section v-if="!manage" class="[^"]*lg:col-start-1 lg:row-start-1[^"]*" data-testid="billing-hero"/,
+        /<section v-if="!manage" class="[^"]*bg-\[#17171c\][^"]*" data-testid="billing-hero"/,
     );
 
     for (const label of ['Invoice total', 'Paid', 'Panel', 'Pay later']) {
@@ -27,8 +29,8 @@ test('the blue card holds the patient, the four figures, Due now and the way of 
     }
 
     assert.match(hero, /data-testid="billing-due-now-hero"/);
-    assert.match(hero, /data-testid="billing-pay-with"/);
-    assert.match(hero, /How is the patient paying\?/);
+    assert.match(bar, /data-testid="billing-pay-with"/);
+    assert.match(bar, /Pay with/);
     // The figures show once: the old summary rows stay on Manage payments only.
     assert.match(workspace, /<dl v-if="manage" class="billing-summary-grid/);
 });
@@ -45,25 +47,25 @@ test('every payment method is one icon tile, Cash first, with Pay later last', (
         script,
         /const payTiles = computed\(\(\) => \[\s*\.\.\.cashMethods\.value,\s*\.\.\.nonCashMethods\.value,\s*\]\);/,
     );
-    assert.match(hero, /data-testid="billing-pay-tiles"/);
-    assert.match(hero, /v-for="method in payTiles"/);
+    assert.match(bar, /data-testid="billing-pay-tiles"/);
+    assert.match(bar, /v-for="method in payTiles"/);
     assert.match(
-        hero,
+        bar,
         /data-testid="billing-pay-later-tile" @click="openEntry\('deferment'\)"/,
     );
 });
 
-test('the next step is the big button in the card: Build invoice, then Confirm bill and take, then Complete', () => {
+test('the next step is the big button in the bottom bar: Build invoice, then Confirm bill and take, then Complete', () => {
     assert.match(
-        hero,
+        bar,
         /data-testid="billing-hero-build" @click="post\(`\$\{base\}\/build`\)" >Build invoice</,
     );
     assert.match(
-        hero,
+        bar,
         // DSP-PAY-1 (owner, 14 Dec 2026): Finalize and Take are one button; Finalize invoice stays for a role that cannot take payment.
         /data-testid="billing-hero-finalize" @click="confirmBill" >\{\{ billing\.can\.payNext && dueNowText !== '0\.00' \? `Confirm bill and take RM \$\{dueNowText\}` : 'Finalize invoice' \}\}</,
     );
-    assert.match(hero, />Complete Visitation<\/Button/);
+    assert.match(bar, />Complete Visitation<\/Button/);
     // Once an invoice exists the invoice card only refreshes the draft.
     assert.match(
         workspace,

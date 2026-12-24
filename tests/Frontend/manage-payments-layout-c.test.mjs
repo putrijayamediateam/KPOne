@@ -42,7 +42,7 @@ test('the summary floats right as a soft card on Manage, and Billing has a soft 
 test('receipts are soft rows on Manage, with the same print and reverse rules', () => {
     assert.match(
         workspace,
-        /manage\s+\? 'rounded-2xl bg-card shadow-card dark:ring-1 dark:ring-white\/5'\s+: 'overflow-hidden rounded-\[18px\] bg-card [^']*sm:!col-span-1[^']*'/,
+        /manage\s+\? 'rounded-2xl bg-card shadow-card dark:ring-1 dark:ring-white\/5'\s+: 'overflow-hidden rounded-\[18px\] bg-card [^']*'/,
     );
     assert.doesNotMatch(workspace, /<table class="w-full text-left text-xs">/);
     assert.match(workspace, /'text-muted-foreground line-through'/);
