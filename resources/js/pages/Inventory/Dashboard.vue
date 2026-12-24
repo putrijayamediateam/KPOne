@@ -361,7 +361,7 @@ const pill = (on: boolean): string =>
                     class="rounded-[14px] border border-border/60 bg-muted/30 px-3.5 py-3"
                 >
                     <p
-                        class="text-2xl font-semibold tabular-nums"
+                        class="text-xl font-semibold whitespace-nowrap tabular-nums 2xl:text-2xl"
                         :class="
                             'warn' in tile && tile.warn
                                 ? 'text-amber-700 dark:text-amber-400'

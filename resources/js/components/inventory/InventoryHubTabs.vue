@@ -70,6 +70,32 @@ const extraPages = computed(() =>
 );
 // Run-test fixes (owner, 21 Dec 2026, prototype): every Inventory page gets the work numbers from the server; a page may
 // still pass a fresher number of its own.
+// Owner pick A (24 Dec 2026, "pill2 bawah report ... nampak serabut"): the 11 report pills sit in three groups; a row of
+// underlined group tabs, then only the chosen group's pills.
+const REPORT_SECTIONS: Record<string, string> = {
+    dashboard: 'Sales',
+    sales: 'Sales',
+    service: 'Sales',
+    payer: 'Sales',
+    expiry: 'Stock',
+    health: 'Stock',
+    management: 'Stock',
+    replenishment: 'Stock',
+};
+const sectionOf = (key: string): string =>
+    REPORT_SECTIONS[key] ?? 'Cost and receiving';
+const reportSections = computed(() =>
+    ['Sales', 'Stock', 'Cost and receiving']
+        .map((label) => ({
+            label,
+            first: pages.value.find((item) => sectionOf(item.key) === label),
+        }))
+        .filter((section) => section.first),
+);
+const activeSection = computed(() => sectionOf(place.value?.page ?? ''));
+const sectionPages = computed(() =>
+    pages.value.filter((item) => sectionOf(item.key) === activeSection.value),
+);
 const allCounts = computed<Record<string, number>>(() => ({
     ...((page.props.inventoryCounts as Record<string, number> | null) ?? {}),
     ...(props.counts ?? {}),
@@ -192,12 +218,35 @@ const groupCount = (key: string): number =>
         </nav>
         <nav
             v-if="isReports && activeGroup?.key === 'reports'"
+            aria-label="Report groups"
+            class="flex max-w-full min-w-0 [scrollbar-width:none] flex-nowrap gap-5 overflow-x-auto border-b border-border"
+            data-testid="inventory-report-sections"
+        >
+            <Link
+                v-for="section in reportSections"
+                :key="section.label"
+                :href="section.first!.href"
+                prefetch
+                :aria-current="
+                    section.label === activeSection ? 'page' : undefined
+                "
+                class="-mb-px inline-flex min-h-11 shrink-0 items-center border-b-2 text-[14px] font-semibold whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-10"
+                :class="
+                    section.label === activeSection
+                        ? 'border-primary text-primary'
+                        : 'border-transparent text-muted-foreground hover:text-foreground'
+                "
+                >{{ section.label }}</Link
+            >
+        </nav>
+        <nav
+            v-if="isReports && activeGroup?.key === 'reports'"
             aria-label="Reports"
             class="flex flex-wrap gap-1.5"
             data-testid="inventory-report-pills"
         >
             <Link
-                v-for="item in pages"
+                v-for="item in sectionPages"
                 :key="item.key"
                 :href="item.href"
                 prefetch

@@ -18,6 +18,7 @@ type LogRow = {
     orderNumber: string;
     supplier: string;
     deliveryReference: string | null;
+    orderNote?: string | null;
     receivedAt: string;
     receivedBy: string;
     lines: unknown[];
@@ -36,6 +37,7 @@ const rows = computed(() =>
         r.orderNumber,
         String(r.lines.length),
         [
+            r.orderNote ?? '',
             r.deliveryReference
                 ? r.deliveryReference.replace(/^(?!DO)/i, 'DO ')
                 : '',
