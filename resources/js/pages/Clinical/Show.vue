@@ -1806,7 +1806,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                                         diagnosis.diagnosis_code
                                                     "
                                                     maxlength="50"
-                                                    class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 text-sm outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+                                                    class="mt-1 h-10 w-full rounded-[10px] !border-[1px] border-0 border-solid !border-[#c7c7cc] border-input bg-card px-3 text-[14px] shadow-none outline-none focus-visible:!border-[#006ae0] focus-visible:ring-3 focus-visible:ring-[#006ae0]/20 dark:!border-white/20"
                                                 />
                                                 <InputError
                                                     :message="
@@ -1823,7 +1823,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                                         diagnosis.code_system
                                                     "
                                                     maxlength="50"
-                                                    class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 text-sm outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+                                                    class="mt-1 h-10 w-full rounded-[10px] !border-[1px] border-0 border-solid !border-[#c7c7cc] border-input bg-card px-3 text-[14px] shadow-none outline-none focus-visible:!border-[#006ae0] focus-visible:ring-3 focus-visible:ring-[#006ae0]/20 dark:!border-white/20"
                                                 />
                                                 <InputError
                                                     :message="
@@ -2978,6 +2978,14 @@ const changeHoldState = (action: 'hold' | 'resume') => {
 }
 .consultation-workspace :deep(#clinical-safety button) {
     padding-inline: 4px;
+}
+/* Owner, 24 Dec 2026: the safety panel's action buttons look like the Documents buttons. */
+.consultation-workspace :deep(#clinical-safety [data-slot='button']) {
+    height: 2rem;
+    border-radius: 8px;
+    padding-inline: 0.75rem;
+    font-size: 12.5px;
+    font-weight: 600;
 }
 .consultation-workspace .consultation-hero button.hero-link {
     min-height: 2.25rem;
