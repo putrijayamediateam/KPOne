@@ -813,6 +813,9 @@ watch(
         }
     },
 );
+// The typed fields under "Or type it" are 40px boxes like the chips' pop-up, not the tall global pill.
+const typeBox =
+    'h-10 w-full min-w-0 rounded-[10px] border-0 !border-[1px] border-solid !border-[#c7c7cc] !bg-white px-3 text-[14px] shadow-none outline-none focus-visible:!border-[#006ae0] focus-visible:ring-3 focus-visible:ring-[#006ae0]/20 aria-invalid:!border-destructive dark:!border-white/20 dark:!bg-card';
 const chipClass = (on: boolean) =>
     on
         ? 'border-[#006ae0] bg-[#006ae0] text-white'
@@ -1578,7 +1581,8 @@ defineExpose({
                                                     item.quantity_ordered,
                                                 ) !== ''
                                             "
-                                            class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 text-sm outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+                                            class="mt-1 border-input bg-card focus-visible:ring-3"
+                                            :class="typeBox"
                                     /></label>
                                     <span
                                         v-if="
@@ -1611,10 +1615,12 @@ defineExpose({
                                                 step="any"
                                                 inputmode="decimal"
                                                 aria-label="Dosage amount"
-                                                class="h-9 min-w-0 rounded-md border border-input bg-card px-2 text-sm outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+                                                class="border-input bg-card focus-visible:ring-3"
+                                                :class="typeBox"
                                                 @input="syncMedicine(item)"
                                             />
                                             <OperationalSelect
+                                                trigger-class="border-0 !h-10 !rounded-[10px] !border-[1px] border-solid !border-[#c7c7cc] !bg-white text-[14px] dark:!border-white/20 dark:!bg-card"
                                                 v-model="
                                                     item.dosage_composer.unit
                                                 "
@@ -1632,14 +1638,15 @@ defineExpose({
                                                 "
                                                 maxlength="255"
                                                 aria-label="Custom dosage"
-                                                class="h-9 min-w-0 flex-1 rounded-md border border-input bg-card px-2 text-sm outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+                                                class="flex-1 border-input bg-card focus-visible:ring-3"
+                                                :class="typeBox"
                                                 @input="syncMedicine(item)"
                                             />
                                             <Button
                                                 type="button"
                                                 size="sm"
                                                 variant="outline"
-                                                class="h-9 px-2"
+                                                class="h-10 px-2"
                                                 @click="
                                                     useStructuredDosage(item)
                                                 "
@@ -1666,6 +1673,7 @@ defineExpose({
                                             :for="`medicine-frequency-${index}`"
                                             >Frequency</label
                                         ><OperationalSelect
+                                            trigger-class="border-0 !h-10 !rounded-[10px] !border-[1px] border-solid !border-[#c7c7cc] !bg-white text-[14px] dark:!border-white/20 dark:!bg-card"
                                             :id="`medicine-frequency-${index}`"
                                             v-model="item.frequency_choice"
                                             class="mt-1"
@@ -1683,7 +1691,8 @@ defineExpose({
                                             v-model="item.frequency_custom"
                                             maxlength="255"
                                             aria-label="Custom frequency"
-                                            class="mt-1 h-9 w-full rounded-md border border-input bg-card px-2 text-sm outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+                                            class="mt-1 border-input bg-card focus-visible:ring-3"
+                                            :class="typeBox"
                                             @input="syncMedicine(item)"
                                         />
                                     </div>
@@ -1710,10 +1719,12 @@ defineExpose({
                                                 step="any"
                                                 inputmode="decimal"
                                                 aria-label="Duration amount"
-                                                class="h-9 min-w-0 rounded-md border border-input bg-card px-2 text-sm outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+                                                class="border-input bg-card focus-visible:ring-3"
+                                                :class="typeBox"
                                                 @input="syncMedicine(item)"
                                             />
                                             <OperationalSelect
+                                                trigger-class="border-0 !h-10 !rounded-[10px] !border-[1px] border-solid !border-[#c7c7cc] !bg-white text-[14px] dark:!border-white/20 dark:!bg-card"
                                                 v-model="
                                                     item.duration_composer.unit
                                                 "
@@ -1732,14 +1743,15 @@ defineExpose({
                                                 "
                                                 maxlength="255"
                                                 aria-label="Custom duration"
-                                                class="h-9 min-w-0 flex-1 rounded-md border border-input bg-card px-2 text-sm outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+                                                class="flex-1 border-input bg-card focus-visible:ring-3"
+                                                :class="typeBox"
                                                 @input="syncMedicine(item)"
                                             />
                                             <Button
                                                 type="button"
                                                 size="sm"
                                                 variant="outline"
-                                                class="h-9 px-2"
+                                                class="h-10 px-2"
                                                 @click="
                                                     useStructuredDuration(item)
                                                 "
@@ -1771,6 +1783,7 @@ defineExpose({
                                             (optional)</span
                                         >
                                         <OperationalSelect
+                                            trigger-class="border-0 !h-10 !rounded-[10px] !border-[1px] border-solid !border-[#c7c7cc] !bg-white text-[14px] dark:!border-white/20 dark:!bg-card"
                                             :id="`medicine-route-${index}`"
                                             v-model="item.route_choice"
                                             class="mt-1"
@@ -1788,7 +1801,8 @@ defineExpose({
                                             v-model="item.route_custom"
                                             maxlength="255"
                                             aria-label="Custom route"
-                                            class="mt-1 h-9 w-full rounded-md border border-input bg-card px-2 text-sm outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+                                            class="mt-1 border-input bg-card focus-visible:ring-3"
+                                            :class="typeBox"
                                             @input="syncMedicine(item)"
                                         />
                                     </div>
@@ -1802,7 +1816,8 @@ defineExpose({
                                             "
                                             maxlength="2000"
                                             placeholder="e.g. After meals"
-                                            class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 text-sm outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+                                            class="mt-1 border-input bg-card focus-visible:ring-3"
+                                            :class="typeBox"
                                     /></label>
                                 </div>
                                 <details
