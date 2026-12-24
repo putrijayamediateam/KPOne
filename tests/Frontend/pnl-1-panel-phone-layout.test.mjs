@@ -13,8 +13,9 @@ const claimShow = read('resources/js/pages/PanelClaims/Show.vue');
 const invoices = read('resources/js/pages/PanelInvoices/Index.vue');
 
 test('Panel Claims list has no table header whose hidden Actions label can escape a scroll box', () => {
-    // Port 1:1: the list is a two-line row list from lg, so there is no table scroll box and no sr-only Actions header.
-    assert.doesNotMatch(claimsIndex, /<th[\s>]/);
+    // Billing and Panel rebuild page 6 (owner, 24 Dec 2026): the prototype's table is back from lg, with no scroll box
+    // and no sr-only Actions header.
+    assert.doesNotMatch(claimsIndex, /overflow-x-auto/);
     assert.doesNotMatch(claimsIndex, /<span class="sr-only">Actions<\/span>/);
 });
 

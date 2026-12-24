@@ -16,7 +16,7 @@ test('Panel Claims is a separate branch-scoped manual-submission workspace', () 
     // never holds.
     assert.match(
         index,
-        /The claim never includes\s+clinical\s+notes or diagnoses\./,
+        /The claim never includes\s+clinical\s+notes\s+or\s+diagnoses\./,
     );
     assert.match(navigation, /label: 'Claim Management'/);
     assert.match(navigation, /href: '\/panel-claims'/);
@@ -64,16 +64,16 @@ test('Panel Claims main page has summary cards, status tabs, filters, column pic
     assert.match(index, /myr\(work\.summary\.outstanding\.amountSen\)/);
     assert.match(index, /\['approved', 'Approved'\]/);
 
+    // Billing and Panel rebuild page 6 (owner, 24 Dec 2026): one table with the prototype's status pills.
     for (const label of [
         'All',
-        'Pending',
-        'Overdue',
-        'Submitted',
-        'Approved',
-        'Rejected',
-        'Received',
+        'To do',
+        'Waiting for Panel',
+        'To be paid',
+        'Done',
+        'Invoices',
     ]) {
-        assert.match(index, new RegExp(`\\['[a-z]+', '${label}'\\]`));
+        assert.match(index, new RegExp(`\\['[a-z_]+', '${label}'\\]`));
     }
 
     assert.doesNotMatch(index, /\['cancelled', 'Cancelled'\]/);

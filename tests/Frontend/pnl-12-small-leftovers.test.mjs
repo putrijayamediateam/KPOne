@@ -23,7 +23,8 @@ test('Summary counts read "1 claim" or "N claims", Pending counts invoices and O
         /countLabel\(\s*work\.summary\.outstanding\.count,\s*'claim',?\s*\)/,
     );
     assert.match(index, /Invoices with no claim/);
-    assert.match(index, /\{\{ work\.summary\.overdue\.count \}\} overdue/);
+    // Billing and Panel rebuild page 6 (owner, 24 Dec 2026): the Overdue tile shows the count under its label.
+    assert.match(index, /\{\{ work\.summary\.overdue\.count \}\}/);
     assert.doesNotMatch(index, /count \}\} claims/);
 });
 

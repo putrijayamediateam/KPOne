@@ -56,10 +56,14 @@ final class PanelClaimDirectoryService
 
     private const APPROVED = ['accepted', 'partially_accepted', 'partially_paid'];
 
-    private const TABS = ['all', 'pending', 'overdue', 'submitted', 'approved', 'rejected', 'received'];
+    /**
+     * Billing and Panel page 6 (owner, 23 Dec 2026): the list's pills are All, To do, Waiting for Panel, To be paid,
+     * Done and Invoices. The older keys stay valid for links that still use them.
+     */
+    private const TABS = ['all', 'todo', 'waiting', 'to_be_paid', 'done', 'invoices', 'pending', 'overdue', 'submitted', 'approved', 'rejected', 'received'];
 
-    /** PNL-28a: Pending lists approved invoices with no claim; Overdue lists Prepared claims past the Panel's due date. */
-    private const INVOICE_TABS = ['pending'];
+    /** PNL-28a: Pending (now Invoices) lists approved invoices with no claim; Overdue lists Prepared claims past the Panel's due date. */
+    private const INVOICE_TABS = ['pending', 'invoices'];
 
     /**
      * @param  array<string, mixed>  $filters
@@ -85,6 +89,8 @@ final class PanelClaimDirectoryService
                 ->paginate(20, ['*'], 'claims_page', $claimsPage);
             $paymentRemarks = $this->latestPaymentReferences(array_values(array_map(static fn ($id): int => (int) $id, $claims->getCollection()->pluck('id')->all())), $actor, $branch);
             $latest = $this->latestEvents(array_values(array_map(static fn ($id): int => (int) $id, $claims->getCollection()->pluck('id')->all())), $actor, $branch);
+            // Page 6: days since the last action on each listed claim, and whether its Panel's follow-up days have passed.
+            $quiet = app(PanelClaimFollowUpService::class)->quietDays($actor->organisation_id, $branch->id, $claims->getCollection()->all());
 
             return [
                 'branch' => ['id' => $branch->id, 'name' => $branch->name, 'today' => $today->toDateString()],
@@ -141,6 +147,9 @@ final class PanelClaimDirectoryService
                         'claimAmountSen' => $claim->claim_amount_sen,
                         'status' => self::statusLabel($claim),
                         'overdue' => in_array($claim->id, $overdueIds, true),
+                        'statusKey' => $claim->status,
+                        'quietDays' => $quiet[$claim->id]['days'] ?? null,
+                        'followUpDue' => $quiet[$claim->id]['due'] ?? false,
                         'createdAt' => $claim->created_at?->setTimezone($branch->timezone)->format('j F Y'),
                         'updatedBy' => $latest[$claim->id]['actor'] ?? null,
                         'remarks' => $paymentRemarks[$claim->id] ?? ($latest[$claim->id]['note'] ?? null),
@@ -397,6 +406,10 @@ final class PanelClaimDirectoryService
     {
         match ($tab) {
             'overdue' => $query->whereIn('id', $overdueIds),
+            'todo' => $query->whereIn('status', ['prepared', 'queried']),
+            'waiting' => $query->where('status', 'submitted'),
+            'to_be_paid' => $query->whereIn('status', self::APPROVED),
+            'done' => $query->whereIn('status', ['paid', 'rejected', 'cancelled']),
             'submitted' => $query->whereIn('status', self::SUBMITTED),
             'approved' => $query->whereIn('status', self::APPROVED),
             'rejected' => $query->where('status', 'rejected'),

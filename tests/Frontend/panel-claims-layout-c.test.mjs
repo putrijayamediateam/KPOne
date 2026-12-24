@@ -66,21 +66,14 @@ test('the blue top card holds the money still to come, the tiles and the create-
     );
 });
 
-test('the chosen claim shows its stages, folds photos and logs, and keeps Open claim', () => {
-    assert.match(index, /<ClaimJourney :status="work\.selected\.status" \/>/);
+// Billing and Panel rebuild page 6 (owner, 24 Dec 2026): the list has no side panel; a row opens the claim page, which
+// keeps the stage line.
+test('the claim stage line keeps its four stages', () => {
+    assert.doesNotMatch(index, /<ClaimJourney/);
     assert.match(journey, /data-testid="claim-journey"/);
     assert.match(
         journey,
         /const journeyStages = \['Prepared', 'Submitted', 'Decision', 'Paid'\] as const;/,
-    );
-    assert.match(
-        index,
-        /Photos \(\{\{ work\.selected\.documents\.length \}\}\)/,
-    );
-    assert.match(index, /Logs \(\{\{ work\.selected\.events\.length \}\}\)/);
-    assert.match(
-        index,
-        /<Link :href="work\.selected\.showUrl">Open claim<\/Link>/,
     );
 
     // Self-check of the stage map against the server's status labels (PanelClaimDirectoryService::statusLabel).

@@ -42,17 +42,18 @@ test('Panel record rows open from anywhere in the row', () => {
     );
 });
 
-test('Panel claims: phone rows open the record; desktop rows open the side panel; the tick box only ticks', () => {
+// Billing and Panel rebuild page 6 (owner, 24 Dec 2026): desktop rows open the record too (no side panel).
+test('Panel claims: phone and desktop rows open the record; the tick box only ticks', () => {
     const page = read('pages/PanelClaims/Index.vue');
     assert.match(page, /@click="openRow\(\$event, row\.invoiceUrl\)"/);
     assert.match(page, /@click="openRow\(\$event, row\.showUrl\)"/);
     assert.match(
         page,
-        /pickRow\(\s*\$event,\s*\(\) =>\s*\(focusedAllocation = row\.allocationId\),?\s*\)/,
+        /pickRow\(\s*\$event,\s*\(\) =>\s*openRow\(\$event, row\.invoiceUrl\),?\s*\)/,
     );
     assert.match(
         page,
-        /pickRow\(\$event, \(\) => selectClaim\(row\.publicId\)\)/,
+        /pickRow\(\s*\$event,\s*\(\) =>\s*openRow\(\$event, row\.showUrl\),?\s*\)/,
     );
     assert.match(
         page,
