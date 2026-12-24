@@ -108,6 +108,8 @@ class RoleOneRolesTest extends VisitTestCase
                 // Iris (owner, 3 Dec 2026): ask Iris; history as approved.
                 'ai_chat.history.view.organisation',
                 'ai_chat.use.own',
+                // Inventory page 4 (owner, 22 Dec 2026): the agent's restock card on Suggested order.
+                'ai_proposals.view.branch',
                 'branch_context.switch.organisation',
                 'branches.view.organisation',
                 'dashboard.view.own',
