@@ -211,9 +211,9 @@ class DispensaryDirectoryService
      *
      * @return array{ageYears: ?int, coverage: string, queueNumber: ?string, lastCall: array{at: string, number: string, room: ?string}|null}
      */
-    public function caseFacts(User $actor, DispensaryCase $case): array
+    public function caseFacts(User $actor, DispensaryCase $case, bool $forPayment = false): array
     {
-        $branch = $this->viewableBranch($actor, $case);
+        $branch = $this->viewableBranch($actor, $case, $forPayment);
         $visit = $case->visit()->firstOrFail();
         $today = CarbonImmutable::now($branch->timezone)->startOfDay();
         // Read directly: detail() loads the patient without the date of birth.
@@ -262,7 +262,10 @@ class DispensaryDirectoryService
     public function billingFacts(User $actor, Visit $visit): ?array
     {
         $branch = $this->branches->activeBranch($actor);
-        if (! self::canView($actor) || $branch === null || $visit->branch_id !== $branch->id) {
+        // Billing page 3 (owner, 24 Dec 2026): whoever takes the payment (payments.add.branch, e.g. the Finance Officer)
+        // sees the same patient panel; the diagnosis and doctor's note still follow clinicalAllowed().
+        $payer = $actor->can('payments.add.branch');
+        if ((! self::canView($actor) && ! $payer) || $branch === null || $visit->branch_id !== $branch->id) {
             return null;
         }
         $case = DispensaryCase::query()->where('organisation_id', $actor->organisation_id)->where('visit_id', $visit->id)->latest('id')->first();
@@ -271,7 +274,7 @@ class DispensaryDirectoryService
         }
         $profile = PatientAllergyProfile::query()->where('organisation_id', $actor->organisation_id)->where('patient_id', $visit->patient_id)->first();
 
-        return $this->caseFacts($actor, $case) + [
+        return $this->caseFacts($actor, $case, $payer) + [
             'allergies' => $this->activeAllergyRecords($profile)->map(fn ($a): string => (string) $a->allergen_text)->values()->all(),
             'allergyStatus' => $profile->status ?? PatientAllergyProfile::STATUS_UNKNOWN,
             'doctor' => $visit->assignedDoctor()->value('name'),
@@ -317,10 +320,10 @@ class DispensaryDirectoryService
         return $texts->isEmpty() ? null : $texts->implode(', ');
     }
 
-    private function viewableBranch(User $actor, DispensaryCase $case): Branch
+    private function viewableBranch(User $actor, DispensaryCase $case, bool $forPayment = false): Branch
     {
         $branch = $this->branches->activeBranch($actor);
-        abort_unless($branch && self::canView($actor) && $case->organisation_id === $actor->organisation_id && $case->branch_id === $branch->id, 404);
+        abort_unless($branch && (self::canView($actor) || ($forPayment && $actor->can('payments.add.branch'))) && $case->organisation_id === $actor->organisation_id && $case->branch_id === $branch->id, 404);
 
         return $branch;
     }

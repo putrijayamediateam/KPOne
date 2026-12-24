@@ -227,6 +227,11 @@ class PayLaterCollectionTest extends BillingTestCase
             ->assertJsonPath('receipt.number', fn ($n) => is_string($n) && $n !== '')
             ->assertJsonCount(1, 'lines');
 
+        // Owner (24 Dec 2026): the Finance Officer, who takes payments, gets the same panel (null here: no dispensary case).
+        $finance = $this->actor('finance_officer');
+        $this->selectBranch($finance);
+        $this->getJson(route('billing.pay-later-collections.take', $f['partial']))->assertOk()->assertJsonCount(1, 'lines');
+
         $other = $this->actor('medical_assistant');
         $this->selectBranch($other);
         $this->getJson(route('billing.pay-later-collections.take', $f['partial']))->assertForbidden();
