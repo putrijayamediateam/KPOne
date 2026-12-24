@@ -32,7 +32,10 @@ test('visit Billing at 390: the blue card first, then the invoice lines, then th
 // Clinic operation (owner, 20 Dec 2026): the chosen tile is light blue with a blue border and keeps the method handler.
 test('a payment tile is light blue with a blue border when chosen and keeps the method handler', () => {
     assert.match(visit, /@click="chooseMethod\(method\)"/);
-    assert.match(visit, /'border-primary bg-primary text-primary-foreground'/);
+    assert.match(
+        visit,
+        /'border-primary bg-primary\/10 font-semibold text-primary'/,
+    );
     assert.match(
         read('resources/js/components/billing/BillingWorkspace.vue'),
         /const chooseMethod = [^{]*\{\s*form\.method = method\.code;/,

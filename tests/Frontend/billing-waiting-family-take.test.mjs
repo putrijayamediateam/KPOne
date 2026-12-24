@@ -90,7 +90,7 @@ test('Take button: Record new payment, Propose Panel and Request pay later stay 
 test('Complete Visitation is an outline button while a due amount remains and filled once due is zero (class only)', () => {
     assert.match(
         template,
-        /v-if="!manage && billing\.can\.complete" class="h-11 rounded-full px-5" :variant=" billing\.invoice && billing\.invoice\.state\.due_now > 0 \? 'outline' : 'default' " :disabled="busy" @click="completionOpen = true"/,
+        /v-if="!manage && billing\.can\.complete" class="h-12 w-full rounded-\[14px\] text-\[15px\] font-semibold" :variant=" billing\.invoice && billing\.invoice\.state\.due_now > 0 \? 'outline' : 'default' " :disabled="busy" @click="completionOpen = true"/,
     );
 });
 

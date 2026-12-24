@@ -18,10 +18,10 @@ const hero = workspace.slice(
 // Patient Billing design A (owner, 24 Dec 2026): the way of paying, Take and Complete sit in one bar at the bottom.
 const bar = workspace.slice(workspace.indexOf('data-testid="billing-pay-bar"'));
 
-test('the dark card holds the patient, the four figures and Due now; the way of paying is the bottom bar, on Billing only', () => {
+test('the blue card holds the four figures and Due now; the way of paying sits under it, on Billing only', () => {
     assert.match(
         workspace,
-        /<section v-if="!manage" class="[^"]*bg-\[#17171c\][^"]*" data-testid="billing-hero"/,
+        /<section v-if="!manage" class="[^"]*bg-\[linear-gradient\(150deg,#0a66e4,#2b8bff\)\][^"]*" data-testid="billing-hero"/,
     );
 
     for (const label of ['Invoice total', 'Paid', 'Panel', 'Pay later']) {

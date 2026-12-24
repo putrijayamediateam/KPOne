@@ -31,7 +31,7 @@ test('Manage payments opens with one blue card: patient, Due now and the four re
 test('the summary floats right as a soft card on Manage, and Billing has a soft card column', () => {
     assert.match(
         workspace,
-        /manage\s+\? 'space-y-4 xl:flow-root xl:\[&>\*:not\(\[data-testid=billing-financial-summary\]\)\]:mr-\[346px\]'\s+: 'grid items-start gap-3 sm:grid-cols-2 lg:col-start-1 sm:\[&>\*\]:col-span-2'/,
+        /manage\s+\? 'space-y-4 xl:flow-root xl:\[&>\*:not\(\[data-testid=billing-financial-summary\]\)\]:mr-\[346px\]'\s+: 'grid items-start gap-3 sm:grid-cols-2 lg:col-start-1 lg:row-start-3 sm:\[&>\*\]:col-span-2'/,
     );
     assert.match(
         workspace,
@@ -42,7 +42,7 @@ test('the summary floats right as a soft card on Manage, and Billing has a soft 
 test('receipts are soft rows on Manage, with the same print and reverse rules', () => {
     assert.match(
         workspace,
-        /manage\s+\? 'rounded-2xl bg-card shadow-card dark:ring-1 dark:ring-white\/5'\s+: 'overflow-hidden rounded-\[18px\] bg-card [^']*'/,
+        /manage\s+\? 'rounded-2xl bg-card shadow-card dark:ring-1 dark:ring-white\/5'\s+: 'overflow-hidden rounded-\[20px\] bg-card [^']*'/,
     );
     assert.doesNotMatch(workspace, /<table class="w-full text-left text-xs">/);
     assert.match(workspace, /'text-muted-foreground line-through'/);
