@@ -27,8 +27,8 @@ test('the page shows totals, the overdue filter and a link to each billing page'
     // Owner OK 2026-11-11 (BIL-23): the page is renamed "Bills to collect".
     assert.ok(page.includes('title="Bills to collect"'));
     assert.ok(page.includes('data-testid="pay-later-totals"'));
-    // Page 39 (layout C, owner 2026-12-08): the past-due checkbox became All / Past due pills.
-    assert.ok(page.includes('@click="visit(1, choice.overdue)"'));
+    // Billing and Panel build, page 3: five filter buttons (All, Review required, Past due, Due within 7 days, Later).
+    assert.ok(page.includes('@click="visit(1, choice.key)"'));
     assert.ok(page.includes("label: 'Past due'"));
     assert.ok(page.includes(':href="row.url"'));
     // Owner OK 2026-11-10 (BIL-18): a proper plural instead of "day(s)".

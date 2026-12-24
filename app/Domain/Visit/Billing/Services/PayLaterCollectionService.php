@@ -5,6 +5,7 @@ namespace App\Domain\Visit\Billing\Services;
 use App\Domain\Access\BranchAccessService;
 use App\Domain\Access\StaffAccessService;
 use App\Domain\Access\TransactionalActorAuthority;
+use App\Domain\Visit\Billing\Models\PaymentMethod;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
@@ -26,9 +27,12 @@ final class PayLaterCollectionService
     public function __construct(private BranchAccessService $branches, private TransactionalActorAuthority $authority, private StaffAccessService $staff) {}
 
     /** @return array<string, mixed> */
-    public function page(User $actor, int $page, bool $overdueOnly): array
+    public function page(User $actor, int $page, bool $overdueOnly, string $which = 'all'): array
     {
-        return DB::transaction(function () use ($actor, $page, $overdueOnly): array {
+        // Billing page 3 (prototype): All | Review required | Past due | Due within 7 days | Later; the old overdue flag is Past due.
+        $which = $overdueOnly ? 'past' : $which;
+
+        return DB::transaction(function () use ($actor, $page, $which): array {
             $branch = $this->branches->activeBranch($actor);
             abort_unless($branch && $branch->organisation_id === $actor->organisation_id, 404);
             $actor = $this->authority->lock($actor, $branch, 'outstanding.view.branch');
@@ -36,9 +40,14 @@ final class PayLaterCollectionService
 
             $query = $this->eligible($actor->organisation_id, $branch->id, $branch->timezone);
             $all = $this->totals(clone $query, $today);
-            if ($overdueOnly) {
-                $query->where('b.effective_due', '<', $today->toDateString());
-            }
+            $week = $today->addDays(7)->toDateString();
+            match ($which) {
+                'past' => $query->where('b.effective_due', '<', $today->toDateString()),
+                'soon' => $query->where('b.effective_due', '>=', $today->toDateString())->where('b.effective_due', '<=', $week),
+                'later' => $query->where('b.effective_due', '>', $week),
+                'review' => $query->where('b.review_required', true),
+                default => null,
+            };
             $shown = $this->totals(clone $query, $today);
             $lastPage = max(1, (int) ceil($shown['count'] / self::PER_PAGE));
             $page = min(max(1, $page), $lastPage);
@@ -49,7 +58,12 @@ final class PayLaterCollectionService
             // (as receipts' "Recorded by" do); others read "Staff member".
             $approvers = $this->staff->visibleUsers($actor)->whereIn('id', $rows->pluck('approved_by_user_id')->filter()->unique())->pluck('name', 'id');
 
-            return ['branch' => $branch->name, 'today' => $today->format('j M Y'), 'overdueOnly' => $overdueOnly,
+            return ['branch' => $branch->name, 'today' => $today->format('j M Y'), 'overdueOnly' => $which === 'past', 'which' => $which,
+                // Page 3: Take RM X records the payment with the existing billing.payment action, so it needs the same
+                // permission and the branch's payment methods (as the Billing page lists them).
+                'methods' => $actor->can('payments.add.branch') ? PaymentMethod::query()->where('organisation_id', $actor->organisation_id)->operational()->orderBy('sort_order')->orderBy('name')->get()
+                    ->map(fn ($m): array => ['code' => $m->code, 'name' => $m->name, 'requiresReference' => $m->requires_reference, 'cash' => $m->reportClassification() === 'cash'])->all() : [],
+                'branchId' => $branch->id,
                 // CL3 (owner decision 29 Nov 2026): pay-later money received this week, from Monday 00:00 branch time.
                 'paidThisWeekSen' => $this->paidThisWeek($actor->organisation_id, $branch->id, CarbonImmutable::now($branch->timezone)),
                 'all' => $all, 'shown' => $shown, 'currentPage' => $page, 'lastPage' => $lastPage,
@@ -81,6 +95,7 @@ final class PayLaterCollectionService
                         'visitDate' => CarbonImmutable::parse($row->registered_at, 'UTC')->setTimezone($branch->timezone)->format('j M Y'),
                         'dueDate' => $due->format('j M Y'), 'daysOverdue' => $due->lessThan($today) ? (int) $due->diffInDays($today) : 0,
                         'approvedSen' => (int) $row->amount_sen, 'remainingSen' => (int) $row->remaining_sen,
+                        'invoicePublicId' => $row->invoice_public_id, 'lockVersion' => (int) $row->lock_version, 'totalSen' => (int) $row->total_sen,
                         'url' => route('billing.show', $row->visit_number, false)];
                 })->all()];
         });
@@ -122,7 +137,7 @@ final class PayLaterCollectionService
             ->where(fn ($candidate) => $candidate->whereNotNull('r.id')->orWhere(fn ($corrected) => $corrected->where('v.status', 'completed')
                 ->whereExists(fn ($reversal) => $reversal->from('payment_reversals as pr')->whereColumn('pr.invoice_id', 'i.id')
                     ->where('pr.organisation_id', $organisationId)->where('pr.branch_id', $branchId))))
-            ->select(['i.id as invoice_id', 'i.invoice_number', 'v.visit_number', 'v.registered_at', 'p.full_name', 'p.patient_number',
+            ->select(['i.id as invoice_id', 'i.invoice_number', 'i.public_id as invoice_public_id', 'i.lock_version', 'i.total_sen', 'v.visit_number', 'v.registered_at', 'p.full_name', 'p.patient_number',
                 // REG-5: a bill of a merged-away record lists under the kept record, noting the old KP number.
                 'kp.full_name as kept_full_name', 'kp.patient_number as kept_patient_number', 'r.approved_at', 'r.approved_by_user_id', 'd.name as doctor_name'])
             ->selectRaw('coalesce(paid.amount, 0) - coalesce(reversed.amount, 0) as paid_sen')

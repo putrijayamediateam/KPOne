@@ -1,17 +1,27 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
-import { ChevronDown } from '@lucide/vue';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
-import CollectCloseTabs from '@/components/billing/CollectCloseTabs.vue';
-import HelpfulInfo from '@/components/billing/HelpfulInfo.vue';
+import BillingHubTabs from '@/components/billing/BillingHubTabs.vue';
+import CollectPaymentDialog from '@/components/billing/CollectPaymentDialog.vue';
+import type { CollectBill } from '@/components/billing/CollectPaymentDialog.vue';
 import MergedFromNote from '@/components/patient/MergedFromNote.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
-import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
+import { OperationalTable } from '@/components/ui/table';
+import { openRow } from '@/composables/useRowLink';
 import { myr } from '@/types/billing';
+
+type Which = 'all' | 'review' | 'past' | 'soon' | 'later';
+const WHICH: Array<{ key: Which; label: string }> = [
+    { key: 'all', label: 'All' },
+    { key: 'review', label: 'Review required' },
+    { key: 'past', label: 'Past due' },
+    { key: 'soon', label: 'Due within 7 days' },
+    { key: 'later', label: 'Later' },
+];
 
 type Totals = {
     count: number;
@@ -25,6 +35,14 @@ const props = defineProps<{
         branch: string;
         today: string;
         overdueOnly: boolean;
+        which?: Which;
+        methods?: Array<{
+            code: string;
+            name: string;
+            requiresReference: boolean;
+            cash: boolean;
+        }>;
+        branchId?: number;
         all: Totals;
         shown: Totals;
         currentPage: number;
@@ -55,6 +73,9 @@ const props = defineProps<{
             daysOverdue: number;
             approvedSen: number;
             remainingSen: number;
+            invoicePublicId?: string;
+            lockVersion?: number;
+            totalSen?: number;
             url: string;
         }>;
     };
@@ -123,140 +144,111 @@ const groups = computed(() => {
             totalSen: group.rows.reduce((sum, row) => sum + owedOf(row), 0),
         }));
 });
-// Which one-line rows are open; it lives only in the browser.
-const opened = ref(new Set<string>());
-const isOpen = (invoiceNumber: string) => opened.value.has(invoiceNumber);
-const toggle = (invoiceNumber: string) =>
-    opened.value.has(invoiceNumber)
-        ? opened.value.delete(invoiceNumber)
-        : opened.value.add(invoiceNumber);
-
-const visit = (page: number, overdueOnly = props.collections.overdueOnly) =>
+const which = computed<Which>(
+    () =>
+        props.collections.which ??
+        (props.collections.overdueOnly ? 'past' : 'all'),
+);
+const whichLabel = computed(
+    () => WHICH.find((choice) => choice.key === which.value)?.label ?? 'All',
+);
+const visit = (page: number, choice: Which = which.value) =>
     router.get(
         '/pay-later-collections',
-        overdueOnly ? { page, overdue: 1 } : { page },
+        choice === 'all' ? { page } : { page, which: choice },
         { preserveScroll: true },
     );
+
+// Take RM X (owner OK 22 Dec 2026): only for a person who may record payments, never on a bill under review.
+const canTake = computed(() => (props.collections.methods?.length ?? 0) > 0);
+const takeOpen = ref(false);
+const takeBill = ref<CollectBill | null>(null);
+const startTake = (row: Row) => {
+    takeBill.value = {
+        patientName: row.patientName,
+        patientNumber: row.patientNumber,
+        visitNumber: row.visitNumber,
+        invoiceNumber: row.invoiceNumber,
+        invoicePublicId: row.invoicePublicId ?? '',
+        lockVersion: row.lockVersion ?? 0,
+        totalSen: row.totalSen ?? 0,
+        paidSen: detailOf(row)?.paidSen ?? 0,
+        owedSen: owedOf(row),
+        doctor: detailOf(row)?.doctor ?? null,
+        dueDate: dueNowOf(row) > 0 ? 'Now' : row.dueDate,
+    };
+    takeOpen.value = true;
+};
 </script>
 
 <template>
     <Head title="Bills to collect" />
     <main class="w-full space-y-4 px-4 py-6 md:px-6 lg:px-8">
-        <!-- Owner, 8 Dec 2026: the four collect-and-close pages share one header; the pill names the page. -->
+        <!-- Billing and Panel build, page 3 (prototype): Bills to collect is a Billing pill. -->
         <PageHeader
-            title="Collect and close"
-            :description="collections.branch"
+            title="Billing"
+            :description="`Bills to collect · ${collections.branch}`"
         />
 
-        <CollectCloseTabs current="bills" />
+        <BillingHubTabs current="bills" />
 
-        <!-- Page 39 (layout C): the same blue card as Manage payments and Invoice, slim, with the All / Past due choice. -->
         <section
-            class="rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 shadow-card sm:p-5 dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.30),rgba(0,98,204,0.10))]"
+            class="rounded-[18px] bg-card px-3.5 pt-3.5 pb-3.5 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
             data-testid="pay-later-totals"
         >
-            <div class="flex flex-wrap items-center gap-x-8 gap-y-3">
-                <div>
-                    <p class="text-xs font-medium text-muted-foreground">
+            <div class="mb-3 flex flex-wrap items-start gap-3">
+                <div class="min-w-0 flex-1">
+                    <h2 class="text-[15px] font-semibold tracking-[-0.01em]">
                         Still owed
-                    </p>
-                    <p
-                        class="text-2xl font-semibold tracking-tight whitespace-nowrap tabular-nums"
-                    >
-                        {{ myr(collections.all.totalSen) }}
-                        <span
-                            class="text-xs font-normal tracking-normal text-muted-foreground"
-                            >· {{ collections.all.count }} patient
-                            {{
-                                collections.all.count === 1 ? 'bill' : 'bills'
-                            }}</span
-                        >
-                    </p>
-                </div>
-                <dl class="contents">
-                    <div class="flex flex-col-reverse">
-                        <dt class="text-xs text-muted-foreground">
-                            Past due · {{ collections.all.overdueCount }}
-                            {{
-                                collections.all.overdueCount === 1
-                                    ? 'bill'
-                                    : 'bills'
-                            }}
-                        </dt>
-                        <dd
-                            class="text-base font-semibold whitespace-nowrap tabular-nums"
-                        >
-                            {{ myr(collections.all.overdueSen) }}
-                        </dd>
-                    </div>
+                    </h2>
                     <!-- CL3 (owner decision 29 Nov 2026): pay-later money received since Monday, less reversals. -->
-                    <div
+                    <p
                         v-if="collections.paidThisWeekSen !== undefined"
-                        class="flex flex-col-reverse"
+                        class="text-[12px] text-muted-foreground"
                         data-testid="pay-later-paid-this-week"
                     >
-                        <dt class="text-xs text-muted-foreground">
-                            Pay later received this week · since Monday, less
-                            reversals
-                        </dt>
-                        <dd
-                            class="text-base font-semibold whitespace-nowrap tabular-nums"
-                        >
-                            {{ myr(collections.paidThisWeekSen) }}
-                        </dd>
-                    </div>
-                </dl>
+                        Pay later received this week · since Monday, less
+                        reversals: {{ myr(collections.paidThisWeekSen) }}
+                    </p>
+                </div>
                 <div
                     role="group"
                     aria-label="Which bills"
-                    class="flex w-fit gap-0.5 rounded-full bg-card/60 p-[3px] lg:ml-auto dark:bg-white/10"
+                    class="flex flex-wrap gap-2"
                     data-testid="pay-later-filter"
                 >
-                    <SlidingPill />
                     <button
-                        v-for="choice in [
-                            {
-                                label: 'All',
-                                count: collections.all.count,
-                                overdue: false,
-                            },
-                            {
-                                label: 'Past due',
-                                count: collections.all.overdueCount,
-                                overdue: true,
-                            },
-                        ]"
-                        :key="choice.label"
+                        v-for="choice in WHICH"
+                        :key="choice.key"
                         type="button"
-                        class="min-h-9 rounded-full px-4 text-sm max-lg:min-h-11"
+                        class="min-h-11 rounded-full border px-4 text-[13.5px] font-semibold lg:min-h-9"
                         :class="
-                            collections.overdueOnly === choice.overdue
-                                ? 'bg-card font-semibold text-foreground shadow-card'
-                                : 'text-foreground'
+                            which === choice.key
+                                ? 'border-foreground bg-foreground text-background'
+                                : 'border-border bg-card text-foreground hover:bg-muted'
                         "
-                        :aria-pressed="
-                            collections.overdueOnly === choice.overdue
-                        "
-                        @click="visit(1, choice.overdue)"
+                        :aria-pressed="which === choice.key"
+                        @click="visit(1, choice.key)"
                     >
                         {{ choice.label }}
-                        <!-- Owner rule, 8 Dec 2026: every count on a pill is a solid blue badge. -->
-                        <span
-                            class="ml-1.5 rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold text-primary-foreground tabular-nums"
-                            >{{ choice.count }}</span
-                        >
                     </button>
                 </div>
             </div>
-        </section>
-
-        <p class="text-xs text-muted-foreground empty:hidden">
-            <template v-if="collections.reviewRequired?.length">
-                Review required: the invoice is being corrected or its items
-                changed, so the amount may change. Open billing before asking
-                the patient to pay.</template
+            <div
+                class="rounded-[14px] bg-warning-wash px-4 py-3 text-warning-strong"
             >
-        </p>
+                <p class="text-[12.5px] font-semibold">Still owed</p>
+                <p
+                    class="text-[26px] leading-tight font-bold tracking-[-0.02em] tabular-nums"
+                >
+                    {{ myr(collections.all.totalSen) }}
+                </p>
+                <p class="text-[12px]">
+                    {{ collections.all.count }}
+                    {{ collections.all.count === 1 ? 'bill' : 'bills' }}
+                </p>
+            </div>
+        </section>
 
         <EmptyState
             v-if="collections.data.length === 0"
@@ -467,203 +459,161 @@ const visit = (page: number, overdueOnly = props.collections.overdueOnly) =>
             </template>
         </div>
 
-        <!-- Page 39 (owner, 8 Dec 2026): from lg up one line per bill, grouped by urgency; a click opens its details. -->
+        <!-- Billing and Panel build, page 3 (prototype): one table; a row opens the bill. -->
         <section
             v-if="collections.data.length > 0"
-            class="hidden rounded-2xl bg-card px-5 pt-2 pb-3 shadow-card lg:block dark:ring-1 dark:ring-white/5"
+            class="hidden rounded-[18px] bg-card px-3.5 pt-3.5 pb-2 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)] lg:block"
             aria-label="Bills to collect"
             data-testid="pay-later-list"
         >
-            <div
-                aria-hidden="true"
-                class="grid grid-cols-[minmax(0,1.5fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_minmax(0,1fr)_auto_2rem] gap-4 py-2 text-xs text-muted-foreground"
+            <h2 class="text-[15px] font-semibold tracking-[-0.01em]">
+                Bills to collect
+            </h2>
+            <p class="mb-2 text-[12px] text-muted-foreground">
+                Which bills: {{ whichLabel }}
+            </p>
+            <OperationalTable
+                label="Bills to collect"
+                :columns="8"
+                fit
+                class="!rounded-none !border-0 !shadow-none [&_thead]:!bg-transparent [&_thead]:!text-[12.5px] [&_thead]:!font-medium"
             >
-                <span>Patient</span><span>Visit</span><span>Due</span
-                ><span class="text-right">Still owed</span
-                ><span class="w-[104px]"></span><span></span>
-            </div>
-            <template v-for="group in groups" :key="group.key">
-                <h3
-                    class="mt-2 border-t pt-3 pb-1 text-xs font-semibold tracking-wide uppercase"
-                    :class="
-                        group.key === 'past'
-                            ? 'text-warning-strong'
-                            : 'text-muted-foreground'
-                    "
-                    data-testid="bill-group"
-                >
-                    {{ group.label }} · {{ group.rows.length }} ·
-                    {{ myr(group.totalSen) }}
-                </h3>
-                <ul :aria-label="group.label">
-                    <li
-                        v-for="row in group.rows"
+                <template #head>
+                    <tr>
+                        <th scope="col">Patient</th>
+                        <th scope="col">Visit / Invoice</th>
+                        <th scope="col" class="whitespace-nowrap">
+                            Approved pay later
+                        </th>
+                        <th scope="col" class="whitespace-nowrap">
+                            Paid so far
+                        </th>
+                        <th scope="col">Due</th>
+                        <th scope="col">Due date</th>
+                        <th scope="col">Approved by</th>
+                        <th scope="col"><span class="sr-only">Action</span></th>
+                    </tr>
+                </template>
+                <template #body>
+                    <tr
+                        v-for="row in collections.data"
                         :key="row.invoiceNumber"
-                        class="border-t border-border/60 first:border-t-0"
+                        class="cursor-pointer"
                         data-testid="pay-later-row"
+                        @click="openRow($event, row.url)"
                     >
-                        <div
-                            class="grid cursor-pointer grid-cols-[minmax(0,1.5fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_minmax(0,1fr)_auto_2rem] items-center gap-4 py-2"
-                            @click="toggle(row.invoiceNumber)"
-                        >
-                            <div class="min-w-0 truncate">
-                                <span class="font-semibold">{{
-                                    row.patientName
-                                }}</span>
-                                <span
-                                    class="ml-2 font-mono text-xs text-muted-foreground"
-                                    >{{ row.patientNumber }}</span
-                                >
-                                <MergedFromNote
-                                    v-if="row.mergedFrom"
-                                    :numbers="[row.mergedFrom]"
-                                />
-                            </div>
-                            <p
-                                class="min-w-0 truncate text-xs text-muted-foreground"
+                        <td>
+                            <span
+                                class="block text-[14px] font-semibold text-foreground"
+                                >{{ row.patientName }}</span
                             >
-                                {{ row.visitDate
-                                }}<template v-if="detailOf(row)?.doctor">
-                                    · {{ detailOf(row)?.doctor }}</template
-                                >
-                            </p>
-                            <div
-                                class="flex min-w-0 flex-wrap items-center gap-2"
+                            <span
+                                class="block text-[12px] text-muted-foreground"
+                                >{{ row.patientNumber }}</span
                             >
-                                <span class="whitespace-nowrap">{{
-                                    dueNowOf(row) > 0 ? 'Now' : row.dueDate
-                                }}</span>
-                                <span
-                                    v-if="
-                                        row.daysOverdue > 0 && dueNowOf(row) > 0
-                                    "
-                                    class="rounded-md bg-warning-wash px-1.5 text-xs font-semibold whitespace-nowrap text-warning-strong"
-                                    >{{ daysSinceVisit(row.daysOverdue) }}</span
-                                >
-                                <span
-                                    v-else-if="row.daysOverdue > 0"
-                                    class="rounded-md bg-warning-wash px-1.5 text-xs font-semibold whitespace-nowrap text-warning-strong"
-                                    >{{ row.daysOverdue }}
-                                    {{ row.daysOverdue === 1 ? 'day' : 'days' }}
-                                    past due</span
-                                >
-                            </div>
-                            <div class="text-right">
-                                <span
-                                    class="font-semibold whitespace-nowrap tabular-nums"
-                                    >{{ myr(owedOf(row)) }}</span
-                                >
-                                <span v-if="needsReview(row)" class="ml-2">
-                                    <StatusBadge
-                                        status="review_required"
-                                        label="Review required"
-                                        tone="neutral"
-                                        data-testid="bill-review-required"
-                                    /><span class="sr-only"
-                                        >, the amount may change; open billing
-                                        before collecting.</span
-                                    >
-                                </span>
-                            </div>
-                            <ActionLink
+                            <MergedFromNote
+                                v-if="row.mergedFrom"
+                                :numbers="[row.mergedFrom]"
+                            />
+                        </td>
+                        <td>
+                            <Link
                                 :href="row.url"
-                                variant="secondary"
-                                size="sm"
-                                :aria-label="`Open billing for ${row.visitNumber}`"
+                                class="text-[14px] font-semibold whitespace-nowrap text-primary"
                                 @click.stop
+                                >{{ row.invoiceNumber }}</Link
                             >
-                                Open billing
-                            </ActionLink>
-                            <button
-                                type="button"
-                                class="flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
-                                :aria-expanded="isOpen(row.invoiceNumber)"
-                                :aria-label="`Details for ${row.patientName}`"
-                                @click.stop="toggle(row.invoiceNumber)"
+                            <span
+                                class="block text-[12px] text-muted-foreground"
+                                >{{ row.visitNumber }}</span
                             >
-                                <ChevronDown
-                                    class="size-4 transition-transform"
-                                    :class="
-                                        isOpen(row.invoiceNumber) &&
-                                        'rotate-180'
-                                    "
-                                />
-                            </button>
-                        </div>
-                        <dl
-                            v-if="isOpen(row.invoiceNumber)"
-                            class="mb-2 grid grid-cols-4 gap-x-6 gap-y-2 rounded-xl bg-muted/50 p-3 text-xs dark:bg-white/5"
-                            data-testid="bill-details"
-                        >
-                            <div v-if="row.remainingSen > 0">
-                                <dt class="text-muted-foreground">Pay later</dt>
-                                <dd class="tabular-nums">
-                                    {{ myr(row.remainingSen) }}
-                                    <span
-                                        v-if="
-                                            collections.payLaterDue?.[
-                                                row.visitNumber
-                                            ]
-                                        "
-                                        data-testid="bill-pay-later-due"
-                                        >· due
-                                        {{
-                                            collections.payLaterDue[
-                                                row.visitNumber
-                                            ]
-                                        }}</span
-                                    >
-                                </dd>
-                            </div>
-                            <div v-if="dueNowOf(row) > 0">
-                                <dt class="text-muted-foreground">Due now</dt>
-                                <dd
-                                    class="tabular-nums"
-                                    data-testid="pay-later-due-now"
+                        </td>
+                        <td class="whitespace-nowrap tabular-nums">
+                            {{ myr(row.approvedSen) }}
+                        </td>
+                        <td class="whitespace-nowrap tabular-nums">
+                            {{ myr(detailOf(row)?.paidSen ?? 0) }}
+                        </td>
+                        <td class="whitespace-nowrap">
+                            <span
+                                class="text-[14px] font-semibold tabular-nums"
+                                >{{ myr(owedOf(row)) }}</span
+                            >
+                            <span
+                                v-if="dueNowOf(row) > 0 && row.remainingSen > 0"
+                                class="block text-[12px] text-muted-foreground"
+                                data-testid="pay-later-due-now"
+                                >{{ myr(dueNowOf(row)) }} due now</span
+                            >
+                            <span v-if="needsReview(row)" class="block">
+                                <StatusBadge
+                                    status="review_required"
+                                    label="Review required"
+                                    tone="neutral"
+                                    data-testid="bill-review-required"
+                                /><span class="sr-only"
+                                    >, the amount may change; open billing
+                                    before collecting.</span
                                 >
-                                    {{ myr(dueNowOf(row)) }}
-                                </dd>
-                            </div>
-                            <div>
-                                <dt class="text-muted-foreground">
-                                    Visit / Invoice
-                                </dt>
-                                <dd>
-                                    {{ row.visitNumber }} ·
-                                    <span class="font-mono">{{
-                                        row.invoiceNumber
-                                    }}</span>
-                                </dd>
-                            </div>
-                            <div v-if="row.approvedSen > 0">
-                                <dt class="text-muted-foreground">
-                                    Approved pay later
-                                </dt>
-                                <dd class="tabular-nums">
-                                    {{ myr(row.approvedSen)
-                                    }}<template
-                                        v-if="detailOf(row)?.approvedBy"
-                                    >
-                                        ·
-                                        {{
-                                            detailOf(row)?.approvedBy
-                                        }}</template
-                                    >
-                                </dd>
-                            </div>
-                            <div v-if="detailOf(row)">
-                                <dt class="text-muted-foreground">
-                                    Paid so far
-                                </dt>
-                                <dd class="tabular-nums">
-                                    {{ myr(detailOf(row)?.paidSen ?? 0) }}
-                                </dd>
-                            </div>
-                        </dl>
-                    </li>
-                </ul>
-            </template>
+                            </span>
+                        </td>
+                        <td class="whitespace-nowrap">
+                            <span
+                                v-if="row.daysOverdue > 0"
+                                class="bg-danger-wash text-danger inline-block rounded-full px-2.5 py-0.5 text-[12px] font-semibold"
+                                >{{ dueNowOf(row) > 0 ? 'Now' : row.dueDate }} ·
+                                Past due</span
+                            >
+                            <span v-else>{{
+                                dueNowOf(row) > 0 ? 'Now' : row.dueDate
+                            }}</span>
+                        </td>
+                        <td>
+                            <span class="block">{{
+                                detailOf(row)?.approvedBy ?? '–'
+                            }}</span>
+                            <span
+                                v-if="detailOf(row)?.doctor"
+                                class="block text-[12px] text-muted-foreground"
+                                >Doctor {{ detailOf(row)?.doctor }}</span
+                            >
+                        </td>
+                        <td class="text-right">
+                            <span
+                                class="inline-flex flex-col items-end gap-1.5"
+                            >
+                                <button
+                                    v-if="canTake && !needsReview(row)"
+                                    type="button"
+                                    class="inline-flex min-h-9 items-center rounded-full bg-primary px-4 text-[13.5px] font-semibold whitespace-nowrap text-primary-foreground hover:bg-primary/90"
+                                    :aria-label="`Take ${myr(owedOf(row))} for ${row.invoiceNumber}`"
+                                    @click.stop="startTake(row)"
+                                >
+                                    Take {{ myr(owedOf(row)) }}
+                                </button>
+                                <ActionLink
+                                    :href="row.url"
+                                    variant="outline"
+                                    size="sm"
+                                    class="min-h-9 rounded-full px-4 font-semibold"
+                                    :aria-label="`Open billing for ${row.visitNumber}`"
+                                    @click.stop
+                                >
+                                    Open billing
+                                </ActionLink>
+                            </span>
+                        </td>
+                    </tr>
+                </template>
+            </OperationalTable>
         </section>
+
+        <CollectPaymentDialog
+            v-model:open="takeOpen"
+            :bill="takeBill"
+            :methods="collections.methods ?? []"
+            :branch-id="collections.branchId ?? 0"
+        />
 
         <CompactPagination
             v-if="collections.shown.count > 0"
@@ -671,11 +621,6 @@ const visit = (page: number, overdueOnly = props.collections.overdueOnly) =>
             :last-page="collections.lastPage"
             :total="collections.shown.count"
             @change="(page: number) => visit(page)"
-        />
-
-        <!-- Page 39 (layout C): the page's help, once and folded. -->
-        <HelpfulInfo
-            about="Money patients still owe: approved pay later and money due on completed visits, oldest first. Open the patient's billing page to record the payment. This list does not record anything. Due now is money that should have been paid at the visit; it counts from the visit day. A payment pays due now before pay later."
         />
     </main>
 </template>

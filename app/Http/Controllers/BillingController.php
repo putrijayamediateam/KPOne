@@ -294,6 +294,7 @@ class BillingController extends Controller
         return match ($request->input('return_to')) {
             'payments' => route('billing.payments', $visit),
             'panel-responsibility' => route('clinic.panel-responsibility'),
+            'bills' => route('billing.pay-later-collections'),
             default => route('billing.show', $visit),
         };
     }
@@ -301,7 +302,7 @@ class BillingController extends Controller
     private function stayOnSettlement(Request $request, Visit $visit, \Closure $action): void
     {
         try {
-            $request->validate(['return_to' => ['sometimes', 'string', 'in:billing,payments,panel-responsibility']]);
+            $request->validate(['return_to' => ['sometimes', 'string', 'in:billing,payments,panel-responsibility,bills']]);
             $action();
         } catch (ValidationException $exception) {
             throw $exception->redirectTo($this->settlementDestination($request, $visit));

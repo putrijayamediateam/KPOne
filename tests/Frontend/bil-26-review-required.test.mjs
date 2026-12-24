@@ -62,12 +62,9 @@ test('the card and the table row show a neutral "Review required" tag beside Sti
     }
 });
 
+// Billing and Panel build, page 3 (owner, 22 Dec 2026: no help text): a Review required filter, and no Take on such a bill.
 test('the page explains the tag only when a bill on the page has it, and amounts are not muted', () => {
-    const flat = page.replace(/\s+/g, ' ');
-    assert.ok(
-        flat.includes(
-            '<template v-if="collections.reviewRequired?.length"> Review required: the invoice is being corrected or its items changed, so the amount may change. Open billing before asking the patient to pay.</template >',
-        ),
-    );
+    assert.ok(page.includes("{ key: 'review', label: 'Review required' }"));
+    assert.ok(page.includes('v-if="canTake && !needsReview(row)"'));
     assert.ok(!/opacity|line-through/.test(page));
 });

@@ -19,7 +19,7 @@ test('below lg the pay-later list is cards; one-line rows from lg up', () => {
     assert.ok(collections.includes('data-testid="pay-later-card"'));
     assert.match(
         collections,
-        /class="hidden rounded-2xl bg-card [^"]*lg:block[^"]*" aria-label="Bills to collect" data-testid="pay-later-list"/,
+        /class="hidden rounded-\[18px\] bg-card [^"]*lg:block[^"]*" aria-label="Bills to collect" data-testid="pay-later-list"/,
     );
     assert.ok(collections.includes('data-testid="pay-later-row"'));
 });
@@ -51,10 +51,10 @@ test('each card leads with the amount, keeps the due-now note beside it and has 
     assert.ok(
         card.includes(':aria-label="`Open billing for ${row.visitNumber}`"'),
     );
-    // Page 39 (layout C): the past-due checkbox became All / Past due pills, 44 px tall on a phone.
+    // Billing and Panel build, page 3: five filter buttons, 44 px tall on a phone.
     assert.match(
         collections,
-        /class="min-h-9 rounded-full px-4 text-sm max-lg:min-h-11"/,
+        /class="min-h-11 rounded-full border px-4 text-\[13\.5px\] font-semibold lg:min-h-9"/,
     );
 });
 
@@ -76,10 +76,11 @@ test('the summary row reads Pay later still owed on screens, never on the print'
     );
 });
 
-test('both past-due chips (card and table) say day or days, never day(s)', () => {
+// Billing and Panel build, page 3: the table chip reads "<date> · Past due", so only the card counts days.
+test('the card past-due chip says day or days, never day(s)', () => {
     assert.equal(
         collections.split("row.daysOverdue === 1 ? 'day' : 'days'").length - 1,
-        2,
+        1,
     );
     assert.ok(!collections.includes('day(s)'));
 });

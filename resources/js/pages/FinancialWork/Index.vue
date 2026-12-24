@@ -185,11 +185,11 @@ const turnPage = (page: number) =>
                         {{ item.label }}
                         <span
                             v-if="item.count !== null"
-                            class="rounded-full px-1.5 text-[11px] leading-[18px] tabular-nums"
+                            class="rounded-full px-1.5 text-[12px] leading-[18px] tabular-nums"
                             :class="
                                 item.key === work.view
                                     ? 'bg-primary text-primary-foreground'
-                                    : 'bg-border text-foreground/70'
+                                    : 'bg-border text-foreground'
                             "
                             >{{ item.count }}</span
                         >
@@ -327,7 +327,7 @@ const turnPage = (page: number) =>
                             </ActionLink>
                             <span
                                 aria-hidden="true"
-                                class="ml-1.5 text-[18px] text-muted-foreground/60"
+                                class="ml-1.5 text-[18px] text-muted-foreground"
                                 >›</span
                             >
                         </td>

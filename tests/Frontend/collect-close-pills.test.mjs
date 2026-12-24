@@ -25,10 +25,8 @@ test('each pill loads its page on hover, and still shows only to people who may 
 });
 
 test('Bills to collect and the monthly closing share the Collect and close header', () => {
-    for (const path of [
-        'resources/js/pages/Billing/PayLaterCollections.vue',
-        'resources/js/pages/Billing/CashClosingMonth.vue',
-    ]) {
+    // Billing and Panel build, page 3: Bills to collect is now a Billing pill, titled Billing.
+    for (const path of ['resources/js/pages/Billing/CashClosingMonth.vue']) {
         assert.match(
             read(path),
             /<PageHeader\s+title="Collect and close"/,
