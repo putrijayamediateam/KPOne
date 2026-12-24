@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
-import { Download, Eye, Info, Search } from '@lucide/vue';
+import { Eye, Info, Search } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import InventoryReferenceDataPanel from '@/components/inventory/InventoryReferenceDataPanel.vue';
@@ -287,6 +287,53 @@ watch(
 // Menu 7 (owner, 15 Dec 2026): Movements left the Stock page for its own menu, Activity (/inventory/activity).
 const onActivity = computed(() => props.inventory.tab === 'movements');
 const canDownload = computed(() => props.canDownload);
+// Owner pick A (24 Dec 2026, "kemaskan balik filter"): on Records, location, batch and dates sit in one Filters pop-up,
+// and the ones in use show as chips that each clear on their own.
+const filtersOpen = ref(false);
+const shortDate = (iso: string): string =>
+    new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+    });
+const recordChips = computed(() => {
+    const f = props.inventory.filters;
+    const chips: { key: string; label: string }[] = [];
+
+    if (f.location) {
+        chips.push({
+            key: 'location',
+            label:
+                locationOptions.value.find((o) => o.value === f.location)
+                    ?.label ?? 'One location',
+        });
+    }
+
+    if (f.batch) {
+        chips.push({ key: 'batch', label: `Batch ${f.batch}` });
+    }
+
+    if (f.dateFrom || f.dateTo) {
+        chips.push({
+            key: 'dates',
+            label: `${f.dateFrom ? shortDate(f.dateFrom) : 'Any date'} to ${f.dateTo ? shortDate(f.dateTo) : 'today'}`,
+        });
+    }
+
+    return chips;
+});
+function clearChip(key: string): void {
+    if (key === 'location') {
+        location.value = '';
+    } else if (key === 'batch') {
+        batch.value = '';
+    } else {
+        dateFrom.value = '';
+        dateTo.value = '';
+    }
+
+    applyFilters();
+}
 
 // The download uses the filters already applied on the page, so the file matches the list on screen.
 function downloadHref(kind: 'activity' | 'stock'): string {
@@ -540,7 +587,7 @@ const clearFilters = () => {
 
         <div v-show="section === 'list' && !board" class="space-y-4">
             <form
-                class="space-y-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+                class="relative space-y-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                 aria-label="Inventory filters"
                 @submit.prevent="applyFilters"
             >
@@ -562,33 +609,7 @@ const clearFilters = () => {
                             placeholder="Search medicine or SKU"
                         />
                     </div>
-                    <div class="min-w-[12rem]">
-                        <label for="inventory-location" class="sr-only"
-                            >Location</label
-                        >
-                        <InventorySearchSelect
-                            id="inventory-location"
-                            v-model="location"
-                            label="Inventory location"
-                            :options="locationOptions"
-                            kind="locations"
-                            context="directory"
-                            :expected-branch-id="operations.expectedBranchId"
-                            :show-label="false"
-                            @update:model-value="applyFilters"
-                        />
-                    </div>
-                    <div class="min-w-[11rem]">
-                        <label for="batch-search" class="sr-only">Batch</label>
-                        <Input
-                            id="batch-search"
-                            v-model="batch"
-                            maxlength="100"
-                            class="rounded-full"
-                            placeholder="Batch number"
-                        />
-                    </div>
-                    <template v-if="inventory.tab === 'movements'">
+                    <template v-if="onActivity">
                         <div class="min-w-[12rem]">
                             <label for="movement-type" class="sr-only"
                                 >Movement type</label
@@ -601,35 +622,137 @@ const clearFilters = () => {
                                 @update:model-value="applyFilters"
                             />
                         </div>
-                        <div class="space-y-1">
-                            <label
-                                for="movement-date-from"
-                                class="text-xs text-muted-foreground"
-                                >From</label
+                        <button
+                            type="button"
+                            class="inline-flex min-h-11 items-center rounded-full border border-primary/35 bg-card px-3.5 text-[13px] font-semibold text-primary hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                            :aria-expanded="filtersOpen"
+                            aria-controls="records-filters"
+                            data-testid="records-filters-button"
+                            @click="filtersOpen = !filtersOpen"
+                        >
+                            Filters<span
+                                v-if="recordChips.length"
+                                class="ml-1.5 rounded-full bg-primary px-1.5 py-px text-[11px] font-medium text-primary-foreground tabular-nums"
+                                >{{ recordChips.length }}</span
                             >
-                            <DateField
-                                id="movement-date-from"
-                                v-model="dateFrom"
-                                :max="dateTo || undefined"
-                                @update:model-value="applyFilters"
-                            />
-                        </div>
-                        <div class="space-y-1">
-                            <label
-                                for="movement-date-to"
-                                class="text-xs text-muted-foreground"
-                                >To</label
-                            >
-                            <DateField
-                                id="movement-date-to"
-                                v-model="dateTo"
-                                :min="dateFrom || undefined"
-                                @update:model-value="applyFilters"
-                            />
-                        </div>
+                        </button>
+                        <span class="flex-1" />
+                        <Button
+                            v-if="canDownload?.activity"
+                            type="button"
+                            variant="outline"
+                            class="min-h-11 rounded-full px-3.5 text-[13px] font-semibold lg:min-h-9"
+                            data-testid="activity-download"
+                            @click="startDownload('activity')"
+                            >Download CSV</Button
+                        >
                     </template>
+                    <div
+                        id="records-filters"
+                        :class="
+                            onActivity
+                                ? 'absolute top-[calc(100%+6px)] right-4 z-30 flex w-[340px] max-w-[calc(100vw-2rem)] flex-col gap-3 rounded-[14px] bg-card p-3.5 shadow-[0_12px_34px_rgba(0,0,0,0.16)] ring-1 ring-foreground/[0.06]'
+                                : 'contents'
+                        "
+                        v-show="!onActivity || filtersOpen"
+                        @keydown.esc="filtersOpen = false"
+                    >
+                        <div class="min-w-[12rem]">
+                            <label
+                                for="inventory-location"
+                                :class="
+                                    onActivity
+                                        ? 'mb-1 block text-xs font-semibold'
+                                        : 'sr-only'
+                                "
+                                >Location</label
+                            >
+                            <InventorySearchSelect
+                                id="inventory-location"
+                                v-model="location"
+                                label="Inventory location"
+                                :options="locationOptions"
+                                kind="locations"
+                                context="directory"
+                                :expected-branch-id="
+                                    operations.expectedBranchId
+                                "
+                                :show-label="false"
+                                @update:model-value="applyFilters"
+                            />
+                        </div>
+                        <div class="min-w-[11rem]">
+                            <label
+                                for="batch-search"
+                                :class="
+                                    onActivity
+                                        ? 'mb-1 block text-xs font-semibold'
+                                        : 'sr-only'
+                                "
+                                >Batch number</label
+                            >
+                            <Input
+                                id="batch-search"
+                                v-model="batch"
+                                maxlength="100"
+                                class="rounded-full"
+                                placeholder="Batch number"
+                            />
+                        </div>
+                        <template v-if="inventory.tab === 'movements'">
+                            <div class="space-y-1">
+                                <label
+                                    for="movement-date-from"
+                                    class="text-xs text-muted-foreground"
+                                    >From</label
+                                >
+                                <DateField
+                                    id="movement-date-from"
+                                    v-model="dateFrom"
+                                    :max="dateTo || undefined"
+                                    @update:model-value="applyFilters"
+                                />
+                            </div>
+                            <div class="space-y-1">
+                                <label
+                                    for="movement-date-to"
+                                    class="text-xs text-muted-foreground"
+                                    >To</label
+                                >
+                                <DateField
+                                    id="movement-date-to"
+                                    v-model="dateTo"
+                                    :min="dateFrom || undefined"
+                                    @update:model-value="applyFilters"
+                                />
+                            </div>
+                            <div class="flex justify-end gap-2">
+                                <button
+                                    type="button"
+                                    class="inline-flex min-h-11 items-center rounded-full border border-border px-3.5 text-[13px] font-semibold hover:bg-muted lg:min-h-9"
+                                    @click="
+                                        location = '';
+                                        batch = '';
+                                        dateFrom = '';
+                                        dateTo = '';
+                                        filtersOpen = false;
+                                        applyFilters();
+                                    "
+                                >
+                                    Clear
+                                </button>
+                                <button
+                                    type="submit"
+                                    class="inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-[13px] font-semibold text-primary-foreground hover:bg-primary/90 lg:min-h-9"
+                                    @click="filtersOpen = false"
+                                >
+                                    Apply
+                                </button>
+                            </div>
+                        </template>
+                    </div>
                     <OperationalTabs
-                        v-else
+                        v-if="!onActivity"
                         :model-value="status"
                         :tabs="statusOptions"
                         label="Inventory status"
@@ -647,6 +770,16 @@ const clearFilters = () => {
                         role="status"
                         data-testid="records-view-only"
                     >
+                        <button
+                            v-for="chip in recordChips"
+                            :key="chip.key"
+                            type="button"
+                            class="inline-flex min-h-8 items-center gap-1 rounded-full bg-[#e8f0fe] px-2.5 text-xs font-semibold text-[#1a4fa0] hover:bg-[#dbe7fd] dark:bg-[#1a4fa0]/30 dark:text-[#9cc0ff]"
+                            :aria-label="`Remove filter ${chip.label}`"
+                            @click="clearChip(chip.key)"
+                        >
+                            {{ chip.label }} <span aria-hidden="true">✕</span>
+                        </button>
                         <Eye class="size-4" aria-hidden="true" />
                         <template v-if="loading">Updating…</template>
                         <template v-else
@@ -665,16 +798,6 @@ const clearFilters = () => {
                             Clear all
                         </button>
                     </p>
-                    <Button
-                        v-if="canDownload?.activity"
-                        type="button"
-                        variant="outline"
-                        class="min-h-11 rounded-full lg:min-h-9"
-                        data-testid="activity-download"
-                        @click="startDownload('activity')"
-                        ><Download class="size-4" aria-hidden="true" /> Download
-                        CSV</Button
-                    >
                 </div>
                 <p
                     v-else
