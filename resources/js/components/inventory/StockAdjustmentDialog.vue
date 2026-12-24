@@ -618,7 +618,7 @@ function save(): void {
 <template>
     <Dialog v-model:open="open">
         <DialogContent
-            class="max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-[22px] p-0 sm:max-w-[480px]"
+            class="max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-[22px] p-0 sm:max-w-[640px]"
             data-testid="stock-adjustment-dialog"
         >
             <DialogHeader class="px-5 pt-5">
