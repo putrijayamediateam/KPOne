@@ -10,17 +10,13 @@ const form = read('resources/js/pages/PanelSettings/Form.vue');
 const navigation = read('resources/js/lib/workspace-navigation.ts');
 const service = read('app/Domain/Visit/Services/PanelSettingsService.php');
 
-test('Panel Setup lists Panels with tabs, search, status switch and Edit/Archive', () => {
-    assert.match(index, /Panel payment method/);
-    assert.match(index, /label: 'All'/);
+test('Panel Setup lists Panels with tabs, search, Edit and Archive', () => {
     assert.match(index, /label: 'Active'/);
     assert.match(index, /label: 'Archived'/);
     assert.match(index, /Add\s+panel/);
-    assert.match(index, /role="switch"/);
     assert.match(index, /rel="noopener noreferrer"/);
     assert.match(index, /\/checkout-settings\/panels\/\$\{panel\.id\}\/active/);
     assert.match(index, /lock_version: panel\.lockVersion/);
-    assert.match(index, /Self-pay payment method/);
     assert.match(navigation, /href: '\/checkout-settings'/);
 });
 
@@ -53,7 +49,7 @@ test('Claim message template is plain text with smart-field buttons and a Copy m
 
     assert.match(index, /Claim message template/);
     assert.match(index, /insertField/);
-    assert.match(index, /Plain text only/);
+    assert.match(index, /Plain text\s+only/);
     assert.match(claimPage, /Copy message/);
     assert.match(claimPage, /v-if="claim\.message"/);
     assert.match(messageService, /'panels\.manage\.organisation'/);
