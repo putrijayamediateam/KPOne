@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import { ChevronRight, Ellipsis, Moon, Phone, Plus, Sun } from '@lucide/vue';
+import { ChevronRight, Ellipsis, Phone, Plus } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import CompliancePanel from '@/components/hr/compliance/CompliancePanel.vue';
 import ComplianceRules from '@/components/hr/compliance/ComplianceRules.vue';
@@ -37,12 +37,13 @@ import type {
     Shift,
 } from '@/composables/hr/useRosterPage';
 import {
-    AVATAR,
     HR_CARD,
     HR_CHIP,
     SHIFT_LEAVE,
     SHIFT_NEED,
     SOFT_BUTTON,
+    SHIFT_DAY,
+    SHIFT_NIGHT,
     shiftLook,
     HR_TABLE,
     hrDate,
@@ -342,21 +343,18 @@ const TEAMS = [
         name: 'Doctors',
         usual: 'Resident Doctor',
         has: /doctor|locum/i,
-        avatar: AVATAR.blue,
     },
     {
         name: 'Clinic Assistants',
         usual: 'CA',
         has: /^CA\b/,
-        avatar: AVATAR.green,
     },
     {
         name: 'Medical Assistants',
         usual: 'Medical Assistant',
         has: /^Medical Assistant/,
-        avatar: AVATAR.orange,
     },
-    { name: 'Other staff', usual: '', has: /./, avatar: AVATAR.grey },
+    { name: 'Other staff', usual: '', has: /./ },
 ];
 const teams = computed(() =>
     TEAMS.map((team) => ({
@@ -371,12 +369,6 @@ const initials = (name: string) => {
 
     return `${words[0]?.[0] ?? ''}${words.length > 1 ? words[words.length - 1][0] : ''}`.toUpperCase();
 };
-const shiftIcon = (session: string) =>
-    session === 'on_call'
-        ? Phone
-        : ['evening', 'night'].includes(session)
-          ? Moon
-          : Sun;
 const shiftDetail = (shift: Shift) =>
     dots(shift.sessionLabel, shift.roomName, shift.stationLabel);
 const myShifts = computed(() =>
@@ -867,9 +859,7 @@ const myShifts = computed(() =>
                         :aria-label="`Roster for ${planner.branch.name}, ${roster.week.label}`"
                     >
                         <thead>
-                            <tr
-                                class="border-y border-border/60 bg-[linear-gradient(180deg,#fcfcfd,#f7f8fa)] align-top dark:bg-none"
-                            >
+                            <tr class="border-y border-border/60 align-top">
                                 <th
                                     scope="col"
                                     class="w-[21%] px-5 pt-3 pb-3 text-left align-bottom text-[12.5px] font-normal text-muted-foreground tabular-nums"
@@ -893,21 +883,12 @@ const myShifts = computed(() =>
                                     "
                                 >
                                     <span
-                                        class="block text-[12px]"
-                                        :class="
-                                            day.date === roster.week.today
-                                                ? 'font-semibold text-primary'
-                                                : 'text-muted-foreground'
-                                        "
-                                        >{{ day.label.split(' ')[0] }}</span
-                                    >
-                                    <span
-                                        class="mx-auto my-0.5 grid size-8 place-items-center rounded-full text-[18px] font-semibold tracking-[-0.02em] tabular-nums"
+                                        class="block text-[15px] font-semibold tabular-nums"
                                         :class="
                                             day.date === roster.week.today &&
-                                            'bg-[linear-gradient(180deg,#2b8cff,#0a63dc)] text-[16px] text-white shadow-[0_4px_10px_-3px_rgb(10_99_220/0.6)]'
+                                            'text-primary'
                                         "
-                                        >{{ day.label.split(' ')[1] }}</span
+                                        >{{ day.label }}</span
                                     >
                                     <span
                                         class="block text-[12px] text-muted-foreground tabular-nums"
@@ -974,8 +955,7 @@ const myShifts = computed(() =>
                                 >
                                     <span class="flex items-center gap-2.5">
                                         <span
-                                            class="grid size-8 shrink-0 place-items-center rounded-full text-[12px] font-semibold shadow-[inset_0_1px_0_rgb(255_255_255/0.6)] ring-1 ring-foreground/[0.05] dark:shadow-none"
-                                            :class="team.avatar"
+                                            class="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-[12px] font-semibold text-muted-foreground"
                                             aria-hidden="true"
                                             >{{ initials(row.name) }}</span
                                         >
@@ -1042,9 +1022,10 @@ const myShifts = computed(() =>
                                                 openEdit(shift)
                                             "
                                         >
-                                            <component
-                                                :is="
-                                                    shiftIcon(shift.sessionType)
+                                            <Phone
+                                                v-if="
+                                                    shift.sessionType ===
+                                                    'on_call'
                                                 "
                                                 class="size-3.5 shrink-0 opacity-60 max-xl:hidden"
                                                 aria-hidden="true"
@@ -1094,16 +1075,20 @@ const myShifts = computed(() =>
                         class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-border/60 px-5 py-3 text-[12px] text-muted-foreground"
                     >
                         <span class="inline-flex items-center gap-1.5"
-                            ><Sun
-                                class="size-3.5 text-[#0b62d6] dark:text-[#8fc1ff]"
+                            ><span
+                                class="size-3.5 rounded-[5px]"
+                                :class="SHIFT_DAY"
                                 aria-hidden="true"
-                            />Day</span
+                            ></span
+                            >Day</span
                         >
                         <span class="inline-flex items-center gap-1.5"
-                            ><Moon
-                                class="size-3.5 text-[#5b43c4] dark:text-[#c3b5ff]"
+                            ><span
+                                class="size-3.5 rounded-[5px]"
+                                :class="SHIFT_NIGHT"
                                 aria-hidden="true"
-                            />Evening or night</span
+                            ></span
+                            >Evening or night</span
                         >
                         <span class="inline-flex items-center gap-1.5"
                             ><Phone class="size-3.5" aria-hidden="true" />On

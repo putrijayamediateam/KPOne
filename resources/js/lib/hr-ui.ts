@@ -66,22 +66,21 @@ export const HR_H2 = 'text-[17px] font-semibold tracking-[-0.01em]';
 // ---- The roster week (owner pick A1 "premium", 28 Dec 2026) ----
 export const SOFT_BUTTON =
     'border-border/80 bg-card shadow-[0_1px_2px_rgb(16_24_40/0.05)] hover:bg-muted';
-export const AVATAR = {
-    blue: 'bg-[linear-gradient(145deg,#edf5ff,#cfe2ff)] text-[#0b4ea2] dark:bg-none dark:bg-[#0a84ff]/25 dark:text-[#b5d6ff]',
-    green: 'bg-[linear-gradient(145deg,#eaf8ef,#cbecd7)] text-[#17633a] dark:bg-none dark:bg-[#30d158]/20 dark:text-[#a9e9bd]',
-    orange: 'bg-[linear-gradient(145deg,#fff3e6,#ffdcb8)] text-[#86450c] dark:bg-none dark:bg-[#ff9f0a]/20 dark:text-[#ffd59a]',
-    grey: 'bg-muted text-foreground/80',
-} as const;
 const BLOCK =
     'flex min-h-9 w-full items-center justify-center gap-1.5 rounded-[11px] px-1 text-[12px] font-semibold ring-1 ring-inset transition focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none xl:text-[13px] ';
+// Light blue for the day, dark blue for the evening or night (owner, 28 Dec 2026).
+export const SHIFT_DAY =
+    'bg-[#e6f0ff] text-[#0b4ea2] ring-transparent dark:bg-[#0a84ff]/22 dark:text-[#b5d6ff]';
+export const SHIFT_NIGHT =
+    'bg-[#153e7e] text-white ring-transparent dark:bg-[#2f66bd]';
 export const shiftLook = (session: string) =>
     BLOCK +
     (session === 'on_call'
         ? 'bg-card text-foreground/80 ring-foreground/20'
         : ['evening', 'night'].includes(session)
-          ? 'bg-[linear-gradient(180deg,#f5f2ff,#e8e2fd)] text-[#4a34a8] ring-[#4a34a8]/10 dark:bg-none dark:bg-[#7d5cff]/25 dark:text-[#d6ccff]'
-          : 'bg-[linear-gradient(180deg,#f0f6ff,#deebff)] text-[#0b4ea2] ring-[#0b4ea2]/10 dark:bg-none dark:bg-[#0a84ff]/22 dark:text-[#b5d6ff]');
+          ? SHIFT_NIGHT
+          : SHIFT_DAY);
 export const SHIFT_LEAVE = `${BLOCK}bg-[repeating-linear-gradient(135deg,transparent_0_5px,rgb(120_120_128/0.09)_5px_10px)] bg-muted/40 !font-medium text-muted-foreground ring-foreground/[0.04]`;
 /** A missing person on a day; pressing it finds cover. */
 export const SHIFT_NEED =
-    'inline-flex cursor-pointer items-center gap-0.5 rounded-full bg-[linear-gradient(180deg,#ffc34d,#ffab1f)] px-2 py-0.5 text-[12px] font-semibold text-[#3d2800] shadow-[inset_0_1px_0_rgb(255_255_255/0.45),0_2px_6px_-2px_rgb(255_160_20/0.7)] hover:brightness-105 hover:text-[#3d2800] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
+    'inline-flex cursor-pointer items-center gap-0.5 rounded-full bg-warning-wash px-2 py-0.5 text-[12px] font-semibold text-warning hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
