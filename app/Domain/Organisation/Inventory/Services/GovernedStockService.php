@@ -345,7 +345,7 @@ final class GovernedStockService
             ->where('c.organisation_id', $actor->organisation_id)->where('c.branch_id', $branch->id)->where(fn ($q) => $mode === 'count' ? $q->where('c.kind', 'count') : $q->whereIn('c.kind', ['writeoff', 'reversal']))
             ->when(filled($data['state'] ?? null), fn ($q) => $q->where('a.state', $data['state']));
         $this->search($query, $data['q'] ?? '');
-        $p = $query->orderByDesc('c.id')->paginate(25, ['c.*', 'current.lock_version as current_balance_version', 'a.state', 'a.lock_version', 'a.quantity as last_quantity', 's.sku_code', 'i.generic_name as item', 'c.base_unit as stock_unit', 'b.batch_number', 'l.name as location', 'l.branch_id as location_branch_id'], 'page', (int) ($data['page'] ?? 1));
+        $p = $query->orderByDesc('c.id')->paginate(25, ['c.*', 'current.lock_version as current_balance_version', 'a.state', 'a.lock_version', 'a.quantity as last_quantity', 's.sku_code', 'i.generic_name as item', 'c.base_unit as stock_unit', 'b.batch_number', 'b.expiry_date', 'l.name as location', 'l.branch_id as location_branch_id'], 'page', (int) ($data['page'] ?? 1));
         $histories = DB::table('inventory_governed_actions')->whereIn('case_id', $p->pluck('id'))->orderBy('lock_version')->get(['id', 'case_id', 'action', 'state', 'actor_user_id', 'quantity', 'lock_version', 'movement_id', 'created_at'])->groupBy('case_id');
         $originalIds = $p->pluck('reverses_case_id')->filter()->all();
         $involved = DB::table('inventory_governed_actions')->whereIn('case_id', $originalIds)->whereIn('action', ['created', 'counted', 'recounted'])->get(['case_id', 'actor_user_id'])->groupBy('case_id');
@@ -377,7 +377,13 @@ final class GovernedStockService
                 ...($showReportDetail ? ['roughQuantity' => $report->rough_quantity, 'note' => $report->note_encrypted === null ? null : Crypt::decryptString($report->note_encrypted)] : []),
             ])->values()->all();
             $values = (array) $row;
-            $historyRows = $history->all();
+            // Owner pick A (28 Dec 2026): each history line says who, by the same staff-directory rule as the people above.
+            $historyRows = array_map(function (object $entry) use ($personName): object {
+                $copy = clone $entry;
+                $copy->by = $personName($entry->actor_user_id);
+
+                return $copy;
+            }, $history->all());
             // STK-23 blind counts: while a count or recount waits, no quantity for that case leaves the server for
             // anyone (snapshot, first count or history), so the counter and recounter count without being steered.
             if ($row->kind === 'count' && in_array($row->state, ['awaiting_count', 'awaiting_recount'], true)) {

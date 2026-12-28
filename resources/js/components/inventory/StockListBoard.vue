@@ -1,10 +1,19 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
-import { ArrowDownUp, ChevronDown, List, Lock, ScanBarcode } from '@lucide/vue';
+import {
+    ArrowDownUp,
+    ChevronDown,
+    List,
+    Lock,
+    ScanBarcode,
+    Search,
+} from '@lucide/vue';
 import { computed, ref } from 'vue';
 import StockAdjustmentDialog from '@/components/inventory/StockAdjustmentDialog.vue';
 import StockMovementDialog from '@/components/inventory/StockMovementDialog.vue';
 import type { MovementTarget } from '@/components/inventory/StockMovementDialog.vue';
+import { OperationalSelect } from '@/components/ui/select';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 
 /**
  * Owner, 18 Dec 2026 (3:39pm): the Stock list as drawn in the prototype. A branch dropdown (locked to the person's branch
@@ -26,6 +35,7 @@ export type StockListProduct = {
     name: string;
     form: string;
     unit: string;
+    controlled: boolean;
     onHand: number;
     perDay: number;
     daysLeft: number | null;
@@ -46,6 +56,10 @@ export type StockList = {
         valueSen?: number;
     };
     products: StockListProduct[];
+    // Active items with nothing in the chosen place.
+    noStock: Array<
+        Pick<StockListProduct, 'code' | 'name' | 'controlled' | 'perDay'>
+    >;
 };
 
 const props = defineProps<{
@@ -152,6 +166,90 @@ function daysBar(days: number | null): string {
 
     return days < 30 ? 'bg-[#8a5a00]' : 'bg-[#1d7a3a]';
 }
+// Owner, 28 Dec 2026 (card A): search by name or code, and pills that narrow the list. Filtered in the browser: the list is already whole (up to 600 products).
+const query = ref('');
+const show = ref<'all' | 'none' | 'low' | 'expiring' | 'held' | 'controlled'>(
+    'all',
+);
+const sort = ref('name');
+// Same 3 months as the "Batches expiring" tile; worked out in UTC so the date does not shift with the browser's zone.
+const soon = computed(() => {
+    const date = new Date(`${props.list.today}T00:00:00Z`);
+    date.setUTCMonth(date.getUTCMonth() + 3);
+
+    return date.toISOString().slice(0, 10);
+});
+const tests = {
+    all: (p: StockListProduct) => p.onHand > 0,
+    none: (p: StockListProduct) => p.onHand === 0,
+    low: (p: StockListProduct) =>
+        p.onHand > 0 && p.daysLeft !== null && p.daysLeft < 14,
+    expiring: (p: StockListProduct) =>
+        p.batches.some((b) => b.expiry < soon.value),
+    held: (p: StockListProduct) => p.batches.some((b) => b.held),
+    controlled: (p: StockListProduct) => p.controlled,
+};
+const everything = computed<StockListProduct[]>(() => [
+    ...props.list.products,
+    ...props.list.noStock.map((p) => ({
+        ...p,
+        form: '',
+        unit: '',
+        onHand: 0,
+        daysLeft: p.perDay > 0 ? 0 : null,
+        firstExpiry: null,
+        batches: [],
+    })),
+]);
+const pills = computed(() =>
+    (
+        [
+            ['all', 'All'],
+            ['none', 'No stock'],
+            ['low', 'Low stock'],
+            ['expiring', 'Expiring soon'],
+            ['held', 'On hold'],
+            ['controlled', 'Controlled'],
+        ] as const
+    ).map(([key, label]) => ({
+        key,
+        label,
+        count: everything.value.filter(tests[key]).length,
+    })),
+);
+const sorts = computed(() => [
+    { value: 'name', label: 'Name A–Z' },
+    { value: 'days', label: 'Fewest days left' },
+    { value: 'expiry', label: 'First expiry' },
+    ...(props.list.canCost ? [{ value: 'value', label: 'Highest value' }] : []),
+]);
+const order: Record<
+    string,
+    (a: StockListProduct, b: StockListProduct) => number
+> = {
+    name: () => 0,
+    days: (a, b) => (a.daysLeft ?? 1e9) - (b.daysLeft ?? 1e9),
+    expiry: (a, b) =>
+        (a.firstExpiry ?? '9999').localeCompare(b.firstExpiry ?? '9999'),
+    value: (a, b) => (b.valueSen ?? -1) - (a.valueSen ?? -1),
+};
+const shown = computed(() => {
+    const words = query.value.trim().toLowerCase();
+
+    // A search on All also finds items that ran out, so they never look missing.
+    return everything.value
+        .filter(
+            (p) =>
+                (tests[show.value](p) || (show.value === 'all' && words)) &&
+                `${p.name} ${p.code}`.toLowerCase().includes(words),
+        )
+        .sort(
+            (a, b) =>
+                order[sort.value](a, b) ||
+                a.name.localeCompare(b.name) ||
+                a.code.localeCompare(b.code),
+        );
+});
 const num = (value: number): string =>
     value.toLocaleString('en-MY', { maximumFractionDigits: 3 });
 const rm = (sen: number | null | undefined): string =>
@@ -289,13 +387,85 @@ function unitLabel(product: StockListProduct): string {
             class="rounded-[18px] bg-card px-1.5 pt-1.5 pb-2.5 shadow-card dark:ring-1 dark:ring-white/5"
             aria-label="Stock list"
         >
+            <div
+                v-if="everything.length > 0"
+                class="flex flex-wrap items-center gap-2.5 px-3 pt-2.5"
+                data-testid="stock-filters"
+            >
+                <label class="relative w-full max-w-[320px] lg:max-w-[230px]">
+                    <span class="sr-only">Search name or code</span>
+                    <Search
+                        class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                        aria-hidden="true"
+                    />
+                    <input
+                        v-model="query"
+                        type="search"
+                        placeholder="Search name or code"
+                        class="h-10 w-full rounded-[10px] !border-[1px] border-0 border-black/15 bg-card pr-3 pl-9 text-[14px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:border-white/15"
+                        data-testid="stock-search"
+                    />
+                </label>
+                <div
+                    class="relative flex flex-wrap gap-0.5 rounded-full bg-muted p-[3px]"
+                    role="group"
+                    aria-label="Show"
+                >
+                    <SlidingPill />
+                    <button
+                        v-for="pill in pills"
+                        :key="pill.key"
+                        type="button"
+                        :aria-pressed="show === pill.key"
+                        class="inline-flex min-h-11 items-center rounded-full px-3.5 text-[13px] font-semibold whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
+                        :class="
+                            show === pill.key
+                                ? 'bg-card text-foreground shadow-card'
+                                : 'text-muted-foreground hover:text-foreground'
+                        "
+                        :data-testid="`stock-show-${pill.key}`"
+                        @click="show = pill.key"
+                    >
+                        {{ pill.label
+                        }}<span
+                            class="ml-1.5 rounded-full px-1.5 py-px text-xs font-medium tabular-nums"
+                            :class="
+                                show === pill.key
+                                    ? 'bg-primary text-primary-foreground'
+                                    : 'bg-black/[0.06] dark:bg-white/10'
+                            "
+                            >{{ pill.count }}</span
+                        >
+                    </button>
+                </div>
+                <p
+                    v-if="query.trim() || show !== 'all'"
+                    class="text-xs text-muted-foreground"
+                    aria-live="polite"
+                >
+                    {{ shown.length }}
+                    {{ shown.length === 1 ? 'product' : 'products' }}
+                </p>
+                <div class="ml-auto w-[165px] max-sm:w-full">
+                    <OperationalSelect
+                        v-model="sort"
+                        label="Sort"
+                        :options="sorts"
+                        trigger-class="h-10 rounded-[10px] border-0 !border-[1px] border-solid border-black/15 !bg-card px-2.5 text-[13px] font-normal shadow-none data-[size=default]:h-10 dark:border-white/15"
+                    />
+                </div>
+            </div>
             <p
-                v-if="list.products.length === 0"
+                v-if="shown.length === 0"
                 class="px-4 py-6 text-[13px] text-muted-foreground"
             >
-                No stock at {{ scopeName }} yet.
+                {{
+                    list.products.length === 0 && show === 'all' && !query
+                        ? `No stock at ${scopeName} yet.`
+                        : 'No matches. Try another name or code.'
+                }}
             </p>
-            <div v-else class="overflow-x-auto">
+            <div v-else class="relative overflow-x-auto">
                 <table class="w-full min-w-[820px] border-collapse text-[13px]">
                     <thead>
                         <tr class="text-left text-muted-foreground">
@@ -329,10 +499,7 @@ function unitLabel(product: StockListProduct): string {
                         </tr>
                     </thead>
                     <tbody>
-                        <template
-                            v-for="product in list.products"
-                            :key="product.code"
-                        >
+                        <template v-for="product in shown" :key="product.code">
                             <tr
                                 class="cursor-pointer border-t border-border hover:bg-black/[0.035] dark:hover:bg-white/5"
                                 :class="
@@ -359,9 +526,13 @@ function unitLabel(product: StockListProduct): string {
                                                     : '▸'
                                             }}</span
                                         ><span
-                                            ><span
-                                                class="block font-semibold"
-                                                >{{ product.name }}</span
+                                            ><span class="block font-semibold"
+                                                >{{ product.name
+                                                }}<span
+                                                    v-if="product.controlled"
+                                                    class="ml-1.5 rounded-full border border-border px-2 py-px text-xs font-semibold text-muted-foreground"
+                                                    >Controlled</span
+                                                ></span
                                             ><span
                                                 class="block text-xs text-muted-foreground"
                                                 >{{ product.code }} ·
@@ -378,7 +549,13 @@ function unitLabel(product: StockListProduct): string {
                                 <td
                                     class="px-2 py-2.5 text-right font-semibold whitespace-nowrap tabular-nums"
                                 >
-                                    {{ unitLabel(product) }}
+                                    <span
+                                        v-if="product.onHand === 0"
+                                        class="rounded-full bg-[#c7141f]/10 px-[9px] py-0.5 text-xs text-[#c7141f] dark:text-red-300"
+                                        >No stock</span
+                                    ><template v-else>{{
+                                        unitLabel(product)
+                                    }}</template>
                                 </td>
                                 <td
                                     class="px-2 py-2.5 text-right text-foreground/80 tabular-nums"
@@ -417,12 +594,13 @@ function unitLabel(product: StockListProduct): string {
                                 </td>
                                 <td class="px-2 py-2.5">
                                     <span
+                                        v-if="product.firstExpiry"
                                         class="rounded-full px-[9px] py-0.5 text-xs font-semibold whitespace-nowrap"
                                         :class="expiryTone(product.firstExpiry)"
                                         >{{
                                             monthLabel(product.firstExpiry)
                                         }}</span
-                                    >
+                                    ><template v-else>—</template>
                                 </td>
                                 <td
                                     v-if="list.canCost"
@@ -454,6 +632,12 @@ function unitLabel(product: StockListProduct): string {
                                     :colspan="list.canCost ? 7 : 6"
                                     class="pt-0.5 pr-3.5 pb-3 pl-8"
                                 >
+                                    <p
+                                        v-if="product.batches.length === 0"
+                                        class="py-1.5 text-muted-foreground"
+                                    >
+                                        No batch with stock at {{ scopeName }}.
+                                    </p>
                                     <div
                                         v-for="batch in product.batches"
                                         :key="`${batch.batch}-${batch.expiry}`"

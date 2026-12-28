@@ -46,14 +46,15 @@ final class GovernedStockController extends Controller
     public function startCycleCount(Request $request, CycleCountService $cycle): RedirectResponse
     {
         try {
-            $opened = $request->has('class')
+            ['opened' => $opened, 'more' => $more] = $request->has('class')
                 ? $cycle->startClass($request->user(), $request->only(['expected_branch_id', 'retry_key', 'class', 'central']))
-                : $cycle->start($request->user(), $request->only(['expected_branch_id', 'retry_key', 'sku_public_id', 'location_public_id']));
+                : ['opened' => $cycle->start($request->user(), $request->only(['expected_branch_id', 'retry_key', 'sku_public_id', 'location_public_id'])), 'more' => false];
         } catch (ValidationException $e) {
             throw $e->redirectTo(route('inventory.governed-counts'));
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => $opened === 0 ? 'A count is already open for every batch here.' : ($opened === 1 ? '1 batch is ready to count.' : "{$opened} batches are ready to count.")]);
+        $message = $opened === 0 ? 'A count is already open for every batch here.' : ($opened === 1 ? '1 batch is ready to count.' : "{$opened} batches are ready to count.");
+        Inertia::flash('toast', ['type' => 'success', 'message' => $more ? $message.' More items are left: press Start again to open the rest.' : $message]);
 
         return to_route('inventory.governed-counts');
     }

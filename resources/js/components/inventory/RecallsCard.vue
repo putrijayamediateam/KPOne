@@ -2,6 +2,7 @@
 import { Link, router } from '@inertiajs/vue3';
 import { computed, reactive, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
+import InventoryEmpty from '@/components/inventory/InventoryEmpty.vue';
 import InventorySearchSelect from '@/components/inventory/InventorySearchSelect.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -433,23 +434,22 @@ const unitWord = (recall: {
             <button
                 v-if="recalls.can.start"
                 type="button"
-                class="inline-flex min-h-11 items-center rounded-full bg-[#c7141f] px-4 text-sm font-semibold text-white hover:bg-[#c7141f]/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                class="inline-flex min-h-11 items-center rounded-full border border-[#c7141f]/35 bg-card px-4 text-sm font-semibold text-[#c7141f] hover:bg-[#c7141f]/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9 dark:text-red-300"
                 data-testid="recall-start"
                 @click="openStart"
             >
                 Hold a batch
             </button>
         </div>
-        <p
+        <InventoryEmpty
             v-if="!recalls.recalls.rows.length"
-            class="py-3 text-[13px] text-muted-foreground"
-        >
-            {{
+            :good="recalls.tab === 'active'"
+            :title="
                 recalls.tab === 'active'
                     ? 'No batch is under a recall.'
                     : 'No recall has been lifted yet.'
-            }}
-        </p>
+            "
+        />
         <div v-else class="overflow-x-auto">
             <table
                 class="w-full min-w-[860px] border-collapse text-[13px]"

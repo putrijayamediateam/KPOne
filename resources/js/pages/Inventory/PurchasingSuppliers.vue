@@ -5,7 +5,7 @@
  * worked out on the server from the supplier bills. Adding or changing a supplier stays on the Catalogue's Suppliers page.
  */
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
-import { Search } from '@lucide/vue';
+import { ChevronRight, Search } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
@@ -19,8 +19,10 @@ import {
 } from '@/components/ui/dialog';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { formatRinggit, ringgitToSen } from '@/lib/supplier-terms';
 
+type Show = 'active' | 'unset' | 'inactive';
 type Row = {
     publicId: string;
     name: string;
@@ -44,7 +46,8 @@ const props = defineProps<{
         canEditLimit: boolean;
         canEditTerms?: boolean;
         month: string;
-        filters: { q: string; show: 'active' | 'all' };
+        filters: { q: string; show: Show };
+        counts: { active: number; unset: number; inactive: number };
         rows: Row[];
         page: number;
         lastPage: number;
@@ -60,11 +63,25 @@ const visit = (page = 1) =>
         { q: q.value || undefined, show: show.value, page },
         { preserveScroll: true },
     );
-const showOptions: { value: 'active' | 'all'; label: string }[] = [
-    { value: 'active', label: 'Active' },
-    { value: 'all', label: 'All' },
-];
-const pickShow = (value: 'active' | 'all') => {
+// Owner, 28 Dec 2026 (upgrade 3): pills instead of a drop-down; a row opens its terms.
+const showOptions = computed(() => [
+    {
+        key: 'active' as const,
+        label: 'Active',
+        count: props.suppliers.counts.active,
+    },
+    {
+        key: 'unset' as const,
+        label: 'Terms not set',
+        count: props.suppliers.counts.unset,
+    },
+    {
+        key: 'inactive' as const,
+        label: 'Inactive',
+        count: props.suppliers.counts.inactive,
+    },
+]);
+const pickShow = (value: Show) => {
     show.value = value;
     visit();
 };
@@ -219,21 +236,32 @@ const canManageSupplierSettings = computed(() =>
                     role="search"
                     @submit.prevent="visit()"
                 >
-                    <label for="suppliers-show" class="sr-only">Show</label>
-                    <select
-                        id="suppliers-show"
-                        v-model="show"
-                        :class="[boxBase, 'pr-7']"
-                        @change="pickShow(show)"
+                    <div
+                        class="relative flex flex-wrap gap-0.5 rounded-full bg-muted p-[3px]"
+                        role="group"
+                        aria-label="Show"
                     >
-                        <option
-                            v-for="option in showOptions"
-                            :key="option.value"
-                            :value="option.value"
+                        <SlidingPill />
+                        <button
+                            v-for="pill in showOptions"
+                            :key="pill.key"
+                            type="button"
+                            :aria-pressed="show === pill.key"
+                            class="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
+                            :class="
+                                show === pill.key
+                                    ? 'text-foreground'
+                                    : 'text-muted-foreground hover:text-foreground'
+                            "
+                            :data-testid="`suppliers-show-${pill.key}`"
+                            @click="pickShow(pill.key)"
                         >
-                            {{ option.label }}
-                        </option>
-                    </select>
+                            {{ pill.label }}
+                            <span class="text-xs tabular-nums">{{
+                                pill.count
+                            }}</span>
+                        </button>
+                    </div>
                     <div class="relative">
                         <label class="sr-only" for="suppliers-search"
                             >Search supplier</label
@@ -261,63 +289,84 @@ const canManageSupplierSettings = computed(() =>
             >
                 No suppliers match.
             </p>
-            <table v-else class="w-full border-collapse text-[13px]">
-                <thead>
-                    <tr>
-                        <th :class="th">Supplier</th>
-                        <th :class="th">Payment terms</th>
-                        <th :class="th">Lead time</th>
-                        <th :class="[th, 'hidden sm:table-cell']">
-                            Price list
-                        </th>
-                        <th :class="th">Status</th>
-                        <th :class="th">
-                            <span class="sr-only">Actions</span>
-                        </th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr
-                        v-for="row in suppliers.rows"
-                        :key="row.publicId"
-                        :class="tr"
-                        data-testid="supplier-row"
-                    >
-                        <td class="px-1.5 py-2.5 align-middle font-semibold">
-                            {{ row.name }}
-                        </td>
-                        <td class="px-1.5 py-2.5 align-middle">
-                            {{ termsText(row.paymentTermsDays) }}
-                        </td>
-                        <td class="px-1.5 py-2.5 align-middle">
-                            {{ row.leadTime ?? '—' }}
-                        </td>
-                        <td
-                            class="hidden px-1.5 py-2.5 align-middle tabular-nums sm:table-cell"
+            <div v-else class="max-w-full overflow-x-auto">
+                <table class="w-full border-collapse text-[13px]">
+                    <thead>
+                        <tr>
+                            <th :class="th">Supplier</th>
+                            <th :class="th">Payment terms</th>
+                            <th :class="th">Lead time</th>
+                            <th :class="[th, 'hidden sm:table-cell']">
+                                Price list
+                            </th>
+                            <th :class="th">Status</th>
+                            <th :class="th">
+                                <span class="sr-only">Actions</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="row in suppliers.rows"
+                            :key="row.publicId"
+                            :class="[
+                                tr,
+                                'cursor-pointer hover:bg-black/[0.035] dark:hover:bg-white/5',
+                            ]"
+                            data-testid="supplier-row"
+                            @click="openTerms(row)"
                         >
-                            {{ row.priceListItems }}
-                            {{ row.priceListItems === 1 ? 'item' : 'items' }}
-                        </td>
-                        <td class="px-1.5 py-2.5 align-middle">
-                            <span
-                                v-if="!row.active"
-                                class="rounded-full bg-black/5 px-[9px] py-0.5 text-xs font-semibold text-[#6e6e73] dark:bg-white/10 dark:text-muted-foreground"
-                                >Inactive</span
+                            <td
+                                class="px-1.5 py-2.5 align-middle font-semibold"
                             >
-                        </td>
-                        <td class="px-1.5 py-2.5 text-right align-middle">
-                            <button
-                                type="button"
-                                :class="pill"
-                                :aria-label="`Edit terms for ${row.name}`"
-                                @click="openTerms(row)"
+                                {{ row.name }}
+                            </td>
+                            <td class="px-1.5 py-2.5 align-middle">
+                                <span
+                                    class="rounded-full px-[9px] py-0.5 text-xs font-semibold whitespace-nowrap"
+                                    :class="
+                                        row.paymentTermsDays === null
+                                            ? 'bg-[#fff4dc] text-[#8a5a00] dark:bg-amber-500/15 dark:text-amber-300'
+                                            : 'bg-[#e9f8ee] text-[#1d7a3a] dark:bg-emerald-500/12 dark:text-emerald-300'
+                                    "
+                                    >{{ termsText(row.paymentTermsDays) }}</span
+                                >
+                            </td>
+                            <td class="px-1.5 py-2.5 align-middle">
+                                {{ row.leadTime ?? '—' }}
+                            </td>
+                            <td
+                                class="hidden px-1.5 py-2.5 align-middle tabular-nums sm:table-cell"
                             >
-                                Edit terms
-                            </button>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                                {{ row.priceListItems }}
+                                {{
+                                    row.priceListItems === 1 ? 'item' : 'items'
+                                }}
+                            </td>
+                            <td class="px-1.5 py-2.5 align-middle">
+                                <span
+                                    v-if="!row.active"
+                                    class="rounded-full bg-black/5 px-[9px] py-0.5 text-xs font-semibold text-[#6e6e73] dark:bg-white/10 dark:text-muted-foreground"
+                                    >Inactive</span
+                                >
+                            </td>
+                            <td class="px-1.5 py-2.5 text-right align-middle">
+                                <button
+                                    type="button"
+                                    class="inline-flex size-11 items-center justify-center rounded-full text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:size-8"
+                                    :aria-label="`Edit terms for ${row.name}`"
+                                    @click.stop="openTerms(row)"
+                                >
+                                    <ChevronRight
+                                        class="size-4"
+                                        aria-hidden="true"
+                                    />
+                                </button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
             <CompactPagination
                 v-if="suppliers.lastPage > 1"
                 :current-page="suppliers.page"
@@ -371,94 +420,98 @@ const canManageSupplierSettings = computed(() =>
                     </button>
                 </div>
             </div>
-            <table
+            <div
                 v-if="suppliers.rows.length"
-                class="w-full border-collapse text-[13px]"
+                class="max-w-full overflow-x-auto"
             >
-                <thead>
-                    <tr>
-                        <th :class="th">Code</th>
-                        <th :class="th">Supplier</th>
-                        <template v-if="suppliers.canSeeMoney">
-                            <th :class="th">Credit limit</th>
-                            <th :class="[th, 'hidden md:table-cell']">
-                                Spend this month
+                <table class="w-full border-collapse text-[13px]">
+                    <thead>
+                        <tr>
+                            <th :class="th">Code</th>
+                            <th :class="th">Supplier</th>
+                            <template v-if="suppliers.canSeeMoney">
+                                <th :class="th">Credit limit</th>
+                                <th :class="[th, 'hidden md:table-cell']">
+                                    Spend this month
+                                </th>
+                                <th :class="th">Owed</th>
+                            </template>
+                            <th :class="th">
+                                <span class="sr-only">Actions</span>
                             </th>
-                            <th :class="th">Owed</th>
-                        </template>
-                        <th :class="th">
-                            <span class="sr-only">Actions</span>
-                        </th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr
-                        v-for="row in suppliers.rows"
-                        :key="row.publicId"
-                        :class="tr"
-                    >
-                        <td
-                            class="max-w-[140px] truncate px-1.5 py-2.5 align-middle font-semibold"
-                            :title="row.code"
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="row in suppliers.rows"
+                            :key="row.publicId"
+                            :class="tr"
                         >
-                            {{ row.code }}
-                        </td>
-                        <td class="px-1.5 py-2.5 align-middle">
-                            {{ row.name }}
-                        </td>
-                        <template v-if="suppliers.canSeeMoney">
-                            <td class="px-1.5 py-2.5 align-middle tabular-nums">
-                                {{
-                                    row.creditLimitSen === null
-                                        ? 'No limit set'
-                                        : rm(row.creditLimitSen)
-                                }}
-                            </td>
                             <td
-                                class="hidden px-1.5 py-2.5 align-middle tabular-nums md:table-cell"
+                                class="max-w-[140px] truncate px-1.5 py-2.5 align-middle font-semibold"
+                                :title="row.code"
                             >
-                                {{ rm(row.spendThisMonthSen) }}
+                                {{ row.code }}
                             </td>
-                            <td
-                                class="px-1.5 py-2.5 align-middle tabular-nums"
-                                data-testid="supplier-owed"
-                            >
-                                <span
-                                    :class="
-                                        row.overLimit
-                                            ? 'font-semibold text-[#c7141f] dark:text-red-300'
-                                            : ''
-                                    "
-                                    >{{ rm(row.owedSen) }}</span
-                                >
-                                <p
-                                    v-if="row.overLimit"
-                                    class="text-[12px] text-[#c7141f] dark:text-red-300"
-                                >
-                                    Over the credit limit
-                                </p>
-                                <p
-                                    v-if="row.overdueSen"
-                                    class="text-[12px] text-[#c7141f] dark:text-red-300"
-                                >
-                                    {{ rm(row.overdueSen) }} overdue
-                                </p>
+                            <td class="px-1.5 py-2.5 align-middle">
+                                {{ row.name }}
                             </td>
-                        </template>
-                        <td class="px-1.5 py-2.5 text-right align-middle">
-                            <button
-                                v-if="suppliers.canEditLimit"
-                                type="button"
-                                :class="pill"
-                                :aria-label="`Set credit limit for ${row.name}`"
-                                @click="openLimit(row)"
-                            >
-                                Credit limit
-                            </button>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                            <template v-if="suppliers.canSeeMoney">
+                                <td
+                                    class="px-1.5 py-2.5 align-middle tabular-nums"
+                                >
+                                    {{
+                                        row.creditLimitSen === null
+                                            ? 'No limit set'
+                                            : rm(row.creditLimitSen)
+                                    }}
+                                </td>
+                                <td
+                                    class="hidden px-1.5 py-2.5 align-middle tabular-nums md:table-cell"
+                                >
+                                    {{ rm(row.spendThisMonthSen) }}
+                                </td>
+                                <td
+                                    class="px-1.5 py-2.5 align-middle tabular-nums"
+                                    data-testid="supplier-owed"
+                                >
+                                    <span
+                                        :class="
+                                            row.overLimit
+                                                ? 'font-semibold text-[#c7141f] dark:text-red-300'
+                                                : ''
+                                        "
+                                        >{{ rm(row.owedSen) }}</span
+                                    >
+                                    <p
+                                        v-if="row.overLimit"
+                                        class="text-[12px] text-[#c7141f] dark:text-red-300"
+                                    >
+                                        Over the credit limit
+                                    </p>
+                                    <p
+                                        v-if="row.overdueSen"
+                                        class="text-[12px] text-[#c7141f] dark:text-red-300"
+                                    >
+                                        {{ rm(row.overdueSen) }} overdue
+                                    </p>
+                                </td>
+                            </template>
+                            <td class="px-1.5 py-2.5 text-right align-middle">
+                                <button
+                                    v-if="suppliers.canEditLimit"
+                                    type="button"
+                                    :class="pill"
+                                    :aria-label="`Set credit limit for ${row.name}`"
+                                    @click="openLimit(row)"
+                                >
+                                    Credit limit
+                                </button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         </section>
 
         <Dialog
