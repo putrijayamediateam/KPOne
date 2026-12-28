@@ -59,27 +59,25 @@ test('STK-52: propose shows a live line, stays off until valid and keeps the ml 
 });
 
 test('STK-52: the block sits outside the SKU form and Pilot readiness shows waiting checks', () => {
-    const skus = read('resources/js/pages/Inventory/Skus.vue').replace(
-        /\s+/g,
-        ' ',
-    );
+    const skus = read(
+        'resources/js/components/inventory/SkuEditDialog.vue',
+    ).replace(/\s+/g, ' ');
     assert.match(skus, /<\/form> <!-- STK-52: saves on its own/);
     assert.match(
         skus,
-        /<PackConversionBlock :sku-public-id="sku\.publicId" :item-name="sku\.item\.genericName" :block="sku\.packConversion" :filters="skus\.filters" \/>/,
+        /<PackConversionBlock :sku-public-id="sku\.publicId" :item-name="sku\.item\.genericName" :block="sku\.packConversion" :filters="filters" :from="from" @changed="emit\('saved'\)" \/>/,
     );
     const readiness = read('resources/js/pages/Inventory/Readiness.vue');
     assert.match(readiness, /data-testid="pack-conversions-waiting"/);
 });
 
 test('STK-52: a checker sees no legacy pack fields while a check waits', () => {
-    const skus = read('resources/js/pages/Inventory/Skus.vue').replace(
-        /\s+/g,
-        ' ',
-    );
+    const skus = read(
+        'resources/js/components/inventory/SkuEditDialog.vue',
+    ).replace(/\s+/g, ' ');
     assert.match(
         skus,
-        /<p v-if="sku\.legacyHidden" class="text-sm sm:col-span-2" data-testid="legacy-hidden" > Hidden while a pack check is waiting\. <\/p>/,
+        /<p v-if="sku\.legacyHidden" class="text-\[13px\]" data-testid="legacy-hidden" > Hidden while a pack check is waiting\. <\/p>/,
     );
     assert.match(
         skus,

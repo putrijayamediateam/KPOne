@@ -4,7 +4,10 @@ import test from 'node:test';
 
 const read = (path) =>
     readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
-const page = read('resources/js/pages/Inventory/Skus.vue');
+// Owner pick B, 28 Dec 2026: the form is a pop-up and the list is shared with All SKUs.
+const page =
+    read('resources/js/components/inventory/SkuEditDialog.vue') +
+    read('resources/js/components/inventory/SkuListTable.vue');
 
 test('locked unit fields are shown read-only with the reason and never sent', () => {
     assert.match(page, /These cannot change because this SKU already has/);
@@ -32,7 +35,7 @@ test('every save carries the versions the screen showed', () => {
     assert.match(page, /sku_lock_version: sku\.lockVersion/);
     assert.match(page, /item_lock_version: sku\.item\.lockVersion/);
     assert.match(page, /Legacy pack fields/);
-    assert.match(page, /v-if="skus\.canManage && editing !== sku\.publicId"/);
+    assert.match(page, /v-if="skus\.canManage"/);
 });
 
 test('a storage value saved before this screen stays selectable', () => {
@@ -55,5 +58,5 @@ test('read-only viewers, status help, stock confirmation and shared barcodes are
         page,
         /Barcode also on another SKU\. Fix it on\s+<Link\s+href="\/inventory\/readiness"/,
     );
-    assert.match(page, /mt-1 block w-fit[^"]*sm:inline/);
+    assert.match(page, /mt-1 block w-fit/);
 });

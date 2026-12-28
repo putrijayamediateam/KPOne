@@ -5,7 +5,7 @@ const read = (path) =>
     readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 
 test('STK-42: the SKU edit screen offers alert days only when the SKU tracks expiry', () => {
-    const ui = read('resources/js/pages/Inventory/Skus.vue');
+    const ui = read('resources/js/components/inventory/SkuEditDialog.vue');
     assert.ok(ui.includes('Alert before expiry (days)'));
     assert.ok(ui.includes('Leave empty for 90'));
     assert.match(ui, /v-if="tracksExpiry\(sku\)"/);
@@ -80,6 +80,6 @@ test("STK-42: Daniel's review — legend, whole quantities, batch count, urgency
         /row\.daysLeft <= 0 \? 'Expired' : row\.daysLeft < 30 \? 'Soon' : null/,
     );
     assert.match(ui, /data-testid="at-risk-urgency"/);
-    const skus = read('resources/js/pages/Inventory/Skus.vue');
+    const skus = read('resources/js/components/inventory/SkuEditDialog.vue');
     assert.match(skus, /type="number"\s+min="7"\s+max="365"/);
 });

@@ -59,6 +59,24 @@ final class SkuEditTest extends VisitTestCase
         $this->assertSame('9555000000017', $sku->refresh()->barcode);
     }
 
+    /** Owner pick B, 28 Dec 2026: the All SKUs pop-up reads the list as JSON and stays on Product & service after a save. */
+    public function test_the_all_skus_pop_up_reads_json_with_counts_and_a_save_stays_on_its_page(): void
+    {
+        [$sku, $item, $actor] = $this->freshSku();
+        $supervisor = $actor('ca_supervisor');
+        $before = $this->actingAs($supervisor)->getJson(route('inventory.skus', ['q' => 'SYN-EDIT-SKU', 'status' => 'no_barcode']))
+            ->assertOk()->assertJsonPath('rows.0.skuCode', 'SYN-EDIT-SKU')->assertJsonPath('canManage', true)->json('counts');
+        $this->assertSame($before['all'], $before['active'] + $before['inactive']);
+
+        $this->from('/medicines?q=syn')->put(route('inventory.skus.update', $sku->public_id), $this->input($sku, $item, ['barcode' => '9555000000017', 'from' => 'product']))
+            ->assertRedirect('/medicines?q=syn')->assertSessionHasNoErrors();
+        $this->getJson(route('inventory.skus', ['q' => 'SYN-EDIT-SKU', 'status' => 'no_barcode']))->assertOk()
+            ->assertJsonCount(0, 'rows')->assertJsonPath('counts.no_barcode', $before['no_barcode'] - 1);
+
+        $this->actingAs($actor('ca'))->getJson(route('inventory.skus'))->assertOk()->assertJsonPath('canManage', false);
+        $this->actingAs($actor('hr_manager'))->getJson(route('inventory.skus'))->assertForbidden();
+    }
+
     public function test_units_lock_once_evidence_exists_and_only_reference_managers_save(): void
     {
         [$sku, $item, $actor] = $this->freshSku();
