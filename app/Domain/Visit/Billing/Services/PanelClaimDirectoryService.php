@@ -90,7 +90,7 @@ final class PanelClaimDirectoryService
             $paymentRemarks = $this->latestPaymentReferences(array_values(array_map(static fn ($id): int => (int) $id, $claims->getCollection()->pluck('id')->all())), $actor, $branch);
             $latest = $this->latestEvents(array_values(array_map(static fn ($id): int => (int) $id, $claims->getCollection()->pluck('id')->all())), $actor, $branch);
             // Page 6: days since the last action on each listed claim, and whether its Panel's follow-up days have passed.
-            $quiet = app(PanelClaimFollowUpService::class)->quietDays($actor->organisation_id, $branch->id, $claims->getCollection()->all());
+            $quiet = app(PanelClaimFollowUpService::class)->quietDays($actor->organisation_id, $branch->id, array_values($claims->getCollection()->all()));
 
             return [
                 'branch' => ['id' => $branch->id, 'name' => $branch->name, 'today' => $today->toDateString()],

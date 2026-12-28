@@ -19,31 +19,36 @@ test('Panel payments sits in the Panel claims hub with no header shortcuts', () 
     assert.doesNotMatch(page, /PageHeader|Reverse a Panel Payment/);
 });
 
-test('the payment fields sit in the blue card, the statement helper with them', () => {
-    const hero = page.slice(
-        page.indexOf('data-testid="payment-hero"'),
+// Billing and Panel rebuild, page 8 (28 Dec 2026): recording is a pop-up over the page, details first, then the split.
+test('the payment fields sit in the pop-up, the statement helper with the split', () => {
+    const details = page.slice(
+        page.indexOf('data-testid="payment-details"'),
         page.indexOf('aria-label="Split the payment"'),
     );
-    assert.match(page, /rgba\(0,122,255,0\.16\)/);
 
     for (const field of [
         'Amount received (RM)',
         'Date received',
         'Payment reference (optional)',
-        '@use="useStatement"',
     ]) {
-        assert.ok(hero.includes(field), field);
+        assert.ok(details.includes(field), field);
     }
+
+    assert.ok(
+        page.indexOf('aria-label="Split the payment"') <
+            page.indexOf('@use="useStatement"'),
+    );
 });
 
 test('the running total and Record payment sit together under the split, and the table has no forced width', () => {
     const summary = page.slice(page.indexOf('data-testid="split-summary"'));
     assert.match(summary, /data-testid="split-left-strip"/);
+    assert.ok(summary.includes('Record payment'));
     assert.ok(
-        summary.indexOf('Record payment') <
-            summary.indexOf('aria-label="Recorded Panel payments"'),
+        page.indexOf('aria-label="Recorded Panel payments"') <
+            page.indexOf('data-testid="split-summary"'),
     );
     assert.doesNotMatch(page, /min-w-\[\d+px\]/);
     assert.doesNotMatch(page, /variant="secondary"/);
-    assert.match(flat, /<th scope="col">Patient · visit date<\/th>/);
+    assert.match(flat, /<th scope="col">\s*Patient · visit date\s*<\/th>/);
 });

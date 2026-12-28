@@ -6,12 +6,15 @@ use App\Domain\Access\BillingPermissions;
 use App\Domain\Organisation\Models\Branch;
 use App\Domain\Visit\Billing\Models\PanelClaim;
 use App\Domain\Visit\Billing\Models\PanelRemittance;
+use App\Domain\Visit\Billing\Models\PanelRemittanceAdvice;
 use App\Domain\Visit\Billing\Services\PanelRemittanceService;
 use App\Domain\Visit\Models\Panel;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -263,6 +266,110 @@ class PanelRemittanceTest extends BillingTestCase
             'recorded_by_user_id' => $officer->id, 'created_at' => now(), 'updated_at' => now(),
         ]);
         $this->assertRefusedBy(fn () => DB::statement('SET CONSTRAINTS panel_claim_payments_remittance_balanced IMMEDIATE'), 'split in full');
+    }
+
+    public function test_the_remittance_advice_is_kept_with_the_payment_and_shown_only_at_its_branch(): void
+    {
+        Storage::fake('local');
+        $panel = Panel::factory()->create(['organisation_id' => $this->organisation->id]);
+        [$claim, $second] = $this->decidedClaims($panel, [3000, 3000]);
+        $officer = $this->officer();
+        $this->selectBranch($officer, $this->branch);
+        $pdf = UploadedFile::fake()->createWithContent('advice.pdf', "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n");
+
+        // A wrong file stops the payment before anything is recorded; the type is read from the content.
+        $this->post(route('panel-remittances.store'), $this->payload($panel, 1000, [[$claim, 1000]]) + [
+            'advice' => UploadedFile::fake()->createWithContent('advice.pdf', 'plain text'),
+        ])->assertSessionHasErrors(['advice' => 'Upload a PDF, JPG or PNG of at most 5 MB.']);
+        $this->assertNothingRecorded();
+
+        $payload = $this->payload($panel, 1000, [[$claim, 1000]]) + ['advice' => $pdf];
+        $this->post(route('panel-remittances.store'), $payload)->assertSessionHasNoErrors();
+        $this->post(route('panel-remittances.store'), $payload)->assertSessionHasNoErrors();
+        $first = PanelRemittance::query()->sole();
+        $this->assertSame(1, PanelRemittanceAdvice::query()->count(), 'A retry attaches the file once.');
+        Storage::disk('local')->assertExists(PanelRemittanceAdvice::query()->sole()->storage_path);
+        $audit = (string) DB::table('audit_logs')->where('event', 'panel_remittance.advice_attached')->sole()->metadata;
+        $this->assertStringNotContainsString('advice.pdf', $audit);
+        $this->get(route('panel-remittances.index'))->assertInertia(fn (Assert $page) => $page
+            ->where('remittances.data.0.advice', ['name' => 'advice.pdf', 'type' => 'pdf']));
+        $this->get(route('panel-remittances.advice.show', $first->public_id))->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf')->assertHeader('X-Content-Type-Options', 'nosniff');
+
+        // One file per payment, never replaced, changed or deleted.
+        $this->post(route('panel-remittances.advice.store', $first->public_id), [
+            'expected_branch_id' => $this->branch->id, 'advice' => UploadedFile::fake()->image('other.png'),
+        ])->assertSessionHasErrors(['advice' => 'This payment already has its remittance advice.']);
+        if (DB::getDriverName() === 'pgsql') {
+            $this->assertRefusedBy(fn () => DB::table('panel_remittance_advices')->delete(), 'immutable');
+        }
+
+        // A payment recorded without it gets it later, but not once it is reversed.
+        $this->post(route('panel-remittances.store'), $this->payload($panel, 500, [[$second, 500]]))->assertSessionHasNoErrors();
+        $later = PanelRemittance::query()->latest('id')->firstOrFail();
+        $finance = $this->actor('finance_officer');
+        $this->selectBranch($finance, $this->branch);
+        $this->post(route('panel-payment-corrections.store'), [
+            'expected_branch_id' => $this->branch->id, 'idempotency_key' => (string) Str::uuid(), 'kind' => 'remittance',
+            'target' => $later->public_id, 'reason_code' => 'wrong_amount', 'note' => 'Synthetic mistake', 'recording_error_only' => true, 'from' => 'payments',
+        ])->assertSessionHasNoErrors()->assertRedirect(route('panel-remittances.index'));
+        $this->post(route('panel-remittances.advice.store', $later->public_id), [
+            'expected_branch_id' => $this->branch->id, 'advice' => UploadedFile::fake()->image('late.png'),
+        ])->assertSessionHasErrors('advice');
+
+        // The Director reverses payments, so may read the file; a CA may not, and another branch does not find it.
+        $director = $this->actor('director');
+        $this->selectBranch($director, $this->branch);
+        $this->get(route('panel-remittances.advice.show', $first->public_id))->assertOk();
+        $ca = $this->actor('ca');
+        $this->selectBranch($ca, $this->branch);
+        $this->get(route('panel-remittances.advice.show', $first->public_id))->assertForbidden();
+        $other = Branch::query()->where('organisation_id', $this->organisation->id)->where('code', 'PUCHONG')->firstOrFail();
+        $away = $this->actor('panel_officer', $other);
+        $this->selectBranch($away, $other);
+        $this->get(route('panel-remittances.advice.show', $first->public_id))->assertNotFound();
+        $this->post(route('panel-remittances.advice.store', $later->public_id), [
+            'expected_branch_id' => $other->id, 'advice' => UploadedFile::fake()->image('away.png'),
+        ])->assertSessionHasErrors('advice');
+        $this->assertSame(1, PanelRemittanceAdvice::query()->count());
+    }
+
+    public function test_recorded_payments_are_narrowed_by_panel_date_and_search_and_downloaded_as_csv(): void
+    {
+        $panel = Panel::factory()->create(['organisation_id' => $this->organisation->id]);
+        $other = Panel::factory()->create(['organisation_id' => $this->organisation->id]);
+        [$claim] = $this->decidedClaims($panel, [3000]);
+        [$theirs] = $this->decidedClaims($other, [3000]);
+        $officer = $this->officer();
+        $this->selectBranch($officer, $this->branch);
+        $this->post(route('panel-remittances.store'), $this->payload($panel, 1000, [[$claim, 1000]], ['reference' => 'SYNTH_A']))->assertSessionHasNoErrors();
+        $this->post(route('panel-remittances.store'), $this->payload($other, 3000, [[$theirs, 3000]], ['reference' => 'SYNTH-B']))->assertSessionHasNoErrors();
+        $first = PanelRemittance::query()->orderBy('id')->firstOrFail();
+
+        $this->get(route('panel-remittances.index'))->assertInertia(fn (Assert $page) => $page
+            ->where('list.all', 2)->where('list.payments', 2)->where('list.totalSen', 4000)->where('list.reversed', 0)->has('list.counts', 2)
+            ->where('owed', fn ($rows) => collect($rows)->firstWhere('code', $panel->code) === ['code' => $panel->code, 'name' => $panel->name, 'claims' => 1, 'owedSen' => 2000]
+                && collect($rows)->firstWhere('code', $other->code)['owedSen'] === 0));
+        // The Panel pill narrows the rows and the totals, never the pill counts.
+        $this->get(route('panel-remittances.index', ['list' => $panel->code]))->assertInertia(fn (Assert $page) => $page
+            ->where('list.all', 2)->where('list.payments', 1)->where('list.totalSen', 1000)->has('remittances.data', 1));
+        // An underscore is searched as typed, and a payment or claim number is found too.
+        foreach (['synth_', PanelRemittanceService::number($first->id), (string) $claim->id] as $search) {
+            $this->get(route('panel-remittances.index', ['q' => $search]))->assertInertia(fn (Assert $page) => $page
+                ->where('remittances.data', fn ($rows) => collect($rows)->pluck('publicId')->contains($first->public_id)));
+        }
+        $this->get(route('panel-remittances.index', ['q' => 'synth_']))->assertInertia(fn (Assert $page) => $page->has('remittances.data', 1));
+        $this->get(route('panel-remittances.index', ['dates' => 'last_month']))->assertInertia(fn (Assert $page) => $page->has('remittances.data', 0)->where('list.all', 0));
+
+        $csv = $this->get(route('panel-remittances.download', ['list' => $panel->code, 'q' => 'synth_']))->assertOk()->getContent();
+        $this->assertStringContainsString('SYNTH_A', (string) $csv);
+        $this->assertStringNotContainsString('SYNTH-B', (string) $csv);
+        $audit = (string) DB::table('audit_logs')->where('event', 'panel_remittances.exported')->sole()->metadata;
+        $this->assertSame(1, json_decode($audit, true)['row_count']);
+        $this->assertStringNotContainsString('synth_', $audit);
+        $ca = $this->actor('ca');
+        $this->selectBranch($ca, $this->branch);
+        $this->get(route('panel-remittances.download'))->assertForbidden();
     }
 
     private function assertRefusedBy(callable $action, string $message): void

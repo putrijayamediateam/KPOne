@@ -7,6 +7,7 @@ use App\Domain\Access\StaffAccessService;
 use App\Domain\Access\TransactionalActorAuthority;
 use App\Domain\Audit\AuditRecorder;
 use App\Domain\Organisation\Models\Branch;
+use App\Domain\Shared\Services\ReportCsv;
 use App\Domain\Visit\Billing\Models\PanelClaim;
 use App\Domain\Visit\Billing\Models\PanelClaimPayment;
 use App\Domain\Visit\Billing\Models\PanelClaimPaymentReversal;
@@ -14,6 +15,7 @@ use App\Domain\Visit\Billing\Models\PanelRemittance;
 use App\Domain\Visit\Models\Panel;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -56,7 +58,7 @@ final class PanelRemittanceService
             'claim_col' => ['sometimes', 'nullable', 'string', 'max:3'],
             'invoice_col' => ['sometimes', 'nullable', 'string', 'max:3'],
             'member_col' => ['sometimes', 'nullable', 'string', 'max:3'],
-        ])->valid();
+        ])->valid() + $this->listFilters($query);
 
         return DB::transaction(function () use ($actor, $filters, $page, $query): array {
             $branch = $this->branches->activeBranch($actor);
@@ -72,9 +74,16 @@ final class PanelRemittanceService
             $statement = $panel === null || ($filters['statement'] ?? null) === null ? null : $this->statements->suggestions(
                 $actor, $branch, $panel, (string) $filters['statement'], collect(['amount', 'claim', 'invoice', 'member'])
                     ->mapWithKeys(fn (string $key): array => [$key => array_key_exists($key.'_col', $query) ? (string) ($filters[$key.'_col'] ?? '') : null])->all());
-            $history = PanelRemittance::query()->where('organisation_id', $actor->organisation_id)
-                ->where('branch_id', $branch->id)->orderByDesc('received_at')->orderByDesc('id')
-                ->paginate(20, ['*'], 'page', $page);
+            // Page 8: the recorded payments list narrows by Panel pill, date and search; the pill counts and the
+            // three totals read the same date and search filters.
+            $listPanel = $this->listPanel($actor, $filters);
+            $matching = $this->listQuery($actor, $branch, $filters, null);
+            $reversedIds = DB::table('panel_claim_payment_reversals')->select('panel_remittance_id')
+                ->where('organisation_id', $actor->organisation_id)->whereNotNull('panel_remittance_id');
+            $counts = (clone $matching)->reorder()->groupBy('panel_id')->selectRaw('panel_id, count(*) as n')->pluck('n', 'panel_id');
+            $shown = $this->listQuery($actor, $branch, $filters, $listPanel);
+            $live = (clone $shown)->reorder()->whereNotIn('id', $reversedIds);
+            $history = (clone $shown)->paginate(20, ['*'], 'page', $page);
             $remittanceIds = array_values(array_map(static fn ($id): int => (int) $id, $history->getCollection()->pluck('id')->all()));
             $splits = DB::table('panel_claim_payments as p')
                 ->join('panel_claims as c', function ($join): void {
@@ -88,7 +97,9 @@ final class PanelRemittanceService
             $panelNames = DB::table('panels')->where('organisation_id', $actor->organisation_id)
                 ->whereIn('id', $history->getCollection()->pluck('panel_id')->all())->pluck('name', 'id');
             $reversed = DB::table('panel_claim_payment_reversals')->where('organisation_id', $actor->organisation_id)
-                ->whereIn('panel_remittance_id', $remittanceIds)->distinct()->pluck('panel_remittance_id')->flip();
+                ->whereIn('panel_remittance_id', $remittanceIds)->orderBy('id')->pluck('reason_code', 'panel_remittance_id');
+            $advices = DB::table('panel_remittance_advices')->where('organisation_id', $actor->organisation_id)
+                ->whereIn('panel_remittance_id', $remittanceIds)->get(['panel_remittance_id', 'original_name', 'mime_type'])->keyBy('panel_remittance_id');
             // Staff names follow the staff-directory visibility rule (owner BIL-2 decision); others read "Staff member".
             $recorders = $this->staff->visibleUsers($actor)
                 ->whereIn('id', $history->getCollection()->pluck('recorded_by_user_id')->filter()->unique()->values()->all())->pluck('name', 'id');
@@ -107,12 +118,36 @@ final class PanelRemittanceService
                 'statement' => $statement,
                 'statementLimits' => ['maxRows' => PanelStatementService::MAX_ROWS, 'retentionDays' => PanelStatementService::RETENTION_DAYS],
                 'canReverse' => $actor->can(PanelPaymentCorrectionService::PERMISSION),
+                'reasons' => collect(PanelPaymentCorrectionService::REASONS)->map(static fn (string $label, string $code): array => ['code' => $code, 'label' => $label])->values()->all(),
+                'owed' => $this->owed($actor, $branch),
+                'list' => [
+                    'panel' => $listPanel->code ?? '',
+                    'dates' => $filters['dates'],
+                    'from' => $filters['from'],
+                    'to' => $filters['to'],
+                    'q' => $filters['q'],
+                    'counts' => DB::table('panels')->where('organisation_id', $actor->organisation_id)
+                        ->whereIn('id', $counts->keys()->all())->orderBy('name')->get(['id', 'code', 'name'])
+                        ->map(static fn ($row): array => ['code' => (string) $row->code, 'name' => (string) $row->name, 'count' => (int) $counts[$row->id]])->all(),
+                    'all' => (int) $counts->sum(),
+                    'payments' => (clone $live)->count(),
+                    'totalSen' => (int) (clone $live)->sum('amount_sen'),
+                    'reversed' => (clone $shown)->reorder()->whereIn('id', $reversedIds)->count(),
+                ],
                 'openClaims' => array_slice($openClaims, 0, self::MAX_OPEN_CLAIMS),
                 'openClaimsTruncated' => count($openClaims) > self::MAX_OPEN_CLAIMS,
                 'remittances' => [
                     'data' => $history->getCollection()->map(fn (PanelRemittance $remittance): array => [
                         'publicId' => $remittance->public_id,
+                        'number' => self::number($remittance->id),
                         'panelName' => (string) ($panelNames[$remittance->panel_id] ?? ''),
+                        'advice' => $advices->has($remittance->id) ? [
+                            'name' => (string) $advices[$remittance->id]->original_name,
+                            'type' => $advices[$remittance->id]->mime_type === 'application/pdf' ? 'pdf' : 'image',
+                        ] : null,
+                        'mine' => $remittance->recorded_by_user_id === $actor->id,
+                        'reversedReason' => $reversed->has($remittance->id)
+                            ? (PanelPaymentCorrectionService::REASONS[(string) $reversed[$remittance->id]] ?? 'Other') : null,
                         'amountSen' => $remittance->amount_sen,
                         'receivedDate' => $remittance->received_at->setTimezone($branch->timezone)->format('j M Y'),
                         'reference' => $remittance->reference,
@@ -130,6 +165,155 @@ final class PanelRemittanceService
                     'lastPage' => $history->lastPage(),
                 ],
             ];
+        });
+    }
+
+    /** The payment number staff read on screen and in the CSV, from its internal id. */
+    public static function number(int $id): string
+    {
+        return 'PP-'.str_pad((string) $id, 4, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * @param  array<string, mixed>  $query
+     * @return array{list: string, dates: string, from: string, to: string, q: string}
+     */
+    private function listFilters(array $query): array
+    {
+        $f = Validator::make($query, [
+            'list' => ['sometimes', 'nullable', 'string', 'max:80'],
+            'dates' => ['sometimes', 'nullable', 'in:all,this_month,last_month,custom'],
+            'from' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'to' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'q' => ['sometimes', 'nullable', 'string', 'max:100'],
+        ])->valid();
+        $dates = (string) ($f['dates'] ?? 'all');
+        $from = (string) ($f['from'] ?? '');
+        $to = (string) ($f['to'] ?? '');
+        if ($dates === 'custom' && ($from === '' || $to === '' || $from > $to)) {
+            $dates = 'all';
+        }
+
+        return ['list' => (string) ($f['list'] ?? ''), 'dates' => $dates, 'from' => $dates === 'custom' ? $from : '', 'to' => $dates === 'custom' ? $to : '', 'q' => trim((string) ($f['q'] ?? ''))];
+    }
+
+    /** @param array<string, mixed> $filters */
+    private function listPanel(User $actor, array $filters): ?Panel
+    {
+        return ($filters['list'] ?? '') === '' ? null : Panel::query()->where('organisation_id', $actor->organisation_id)
+            ->where('code', (string) $filters['list'])->first();
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return Builder<PanelRemittance>
+     */
+    private function listQuery(User $actor, Branch $branch, array $filters, ?Panel $panel): Builder
+    {
+        $query = PanelRemittance::query()->where('organisation_id', $actor->organisation_id)->where('branch_id', $branch->id)
+            ->orderByDesc('received_at')->orderByDesc('id');
+        if ($panel !== null) {
+            $query->where('panel_id', $panel->id);
+        }
+        $today = CarbonImmutable::now($branch->timezone);
+        [$start, $end] = match ($filters['dates']) {
+            'this_month' => [$today->startOfMonth(), $today->endOfMonth()],
+            'last_month' => [$today->subMonthNoOverflow()->startOfMonth(), $today->subMonthNoOverflow()->endOfMonth()],
+            'custom' => [CarbonImmutable::parse((string) $filters['from'], $branch->timezone)->startOfDay(), CarbonImmutable::parse((string) $filters['to'], $branch->timezone)->endOfDay()],
+            default => [null, null],
+        };
+        if ($start !== null && $end !== null) {
+            $query->whereBetween('received_at', [$start->utc(), $end->utc()]);
+        }
+        $q = (string) $filters['q'];
+        if ($q !== '') {
+            // A payment reference, a payment number (PP-0011 or 11) or a claim number it was split across.
+            $number = preg_match('/\A(?:PP-?)?0*([0-9]{1,12})\z/i', $q, $m) === 1 ? (int) $m[1] : null;
+            $query->where(function ($w) use ($q, $number, $actor): void {
+                $w->whereRaw('lower(reference) like ?', ['%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], strtolower($q)).'%']);
+                if ($number !== null) {
+                    $w->orWhere('id', $number)->orWhereIn('id', PanelClaimPayment::query()->select('panel_remittance_id')
+                        ->where('organisation_id', $actor->organisation_id)->where('panel_claim_id', $number)->whereNotNull('panel_remittance_id'));
+                }
+            });
+        }
+
+        return $query;
+    }
+
+    /**
+     * Page 8 "Still owed by each Panel": each active Panel's accepted claims at this branch not fully paid yet.
+     *
+     * @return list<array{code: string, name: string, claims: int, owedSen: int}>
+     */
+    private function owed(User $actor, Branch $branch): array
+    {
+        $received = '(select coalesce(sum(p.amount_sen), 0) from panel_claim_payments p where p.panel_claim_id = panel_claims.id and p.organisation_id = panel_claims.organisation_id and p.branch_id = panel_claims.branch_id and '.PanelClaimPaymentReversal::NOT_REVERSED_P.')';
+        $open = PanelClaim::query()->where('organisation_id', $actor->organisation_id)->where('branch_id', $branch->id)
+            ->whereIn('status', self::PAYABLE)->whereNotNull('accepted_amount_sen')->whereRaw("accepted_amount_sen > {$received}")
+            ->groupBy('panel_id')->selectRaw("panel_id, count(*) as claims, sum(accepted_amount_sen - {$received}) as owed")
+            ->get()->keyBy('panel_id');
+
+        return array_values(DB::table('panels')->where('organisation_id', $actor->organisation_id)
+            ->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $open->keys()->all()))
+            ->orderBy('name')->get(['id', 'code', 'name'])
+            ->map(static fn ($row): array => [
+                'code' => (string) $row->code,
+                'name' => (string) $row->name,
+                'claims' => (int) ($open[$row->id]->claims ?? 0),
+                'owedSen' => (int) ($open[$row->id]->owed ?? 0),
+            ])->all());
+    }
+
+    /**
+     * Page 8: the recorded payments that match the list filters, as CSV. Each download is audited with its filters
+     * and row count only.
+     *
+     * @param  array<string, mixed>  $query
+     */
+    public function csv(User $actor, array $query): string
+    {
+        $filters = $this->listFilters($query);
+
+        return DB::transaction(function () use ($actor, $filters): string {
+            $branch = $this->branches->activeBranch($actor);
+            abort_unless($branch && $branch->organisation_id === $actor->organisation_id, 404);
+            $actor = $this->authority->lock($actor, $branch, self::PERMISSION);
+            $panel = $this->listPanel($actor, $filters);
+            $rows = $this->listQuery($actor, $branch, $filters, $panel)->limit(ReportCsv::MAX_ROWS + 1)->get();
+            $ids = $rows->pluck('id')->all();
+            $claims = DB::table('panel_claim_payments')->where('organisation_id', $actor->organisation_id)
+                ->whereIn('panel_remittance_id', $ids)->orderBy('panel_claim_id')->get(['panel_remittance_id', 'panel_claim_id'])
+                ->groupBy('panel_remittance_id');
+            $names = DB::table('panels')->where('organisation_id', $actor->organisation_id)->whereIn('id', $rows->pluck('panel_id')->all())->pluck('name', 'id');
+            $reversed = DB::table('panel_claim_payment_reversals')->where('organisation_id', $actor->organisation_id)
+                ->whereIn('panel_remittance_id', $ids)->distinct()->pluck('panel_remittance_id')->flip();
+            $advices = DB::table('panel_remittance_advices')->where('organisation_id', $actor->organisation_id)
+                ->whereIn('panel_remittance_id', $ids)->pluck('panel_remittance_id')->flip();
+            $recorders = $this->staff->visibleUsers($actor)->whereIn('id', $rows->pluck('recorded_by_user_id')->unique()->values()->all())->pluck('name', 'id');
+            $csv = ReportCsv::encode(
+                ['Payment', 'Reference', 'Panel', 'Date received', 'Amount (RM)', 'Claims', 'Remittance advice', 'Recorded by', 'Status'],
+                array_values($rows->map(fn (PanelRemittance $r): array => [
+                    self::number($r->id),
+                    (string) $r->reference,
+                    (string) ($names[$r->panel_id] ?? ''),
+                    $r->received_at->setTimezone($branch->timezone)->toDateString(),
+                    ReportCsv::money($r->amount_sen),
+                    collect($claims->get($r->id, []))->pluck('panel_claim_id')->map(fn ($id): string => (string) $id)->implode(' '),
+                    $advices->has($r->id) ? 'Attached' : 'Not attached',
+                    (string) ($recorders[$r->recorded_by_user_id] ?? 'Staff member'),
+                    $reversed->has($r->id) ? 'Reversed' : 'Recorded',
+                ])->all()),
+                [['KPJaya Panel payments'], ['Branch', $branch->name], ['Panel', $panel->name ?? 'All Panels'], ['Dates', $filters['dates'] === 'custom' ? $filters['from'].' to '.$filters['to'] : str_replace('_', ' ', $filters['dates'])]],
+            );
+            $this->audit->record('panel_remittances.exported', null, [
+                'row_count' => $rows->count(),
+                'panel_filtered' => $panel !== null,
+                'dates' => $filters['dates'],
+                'searched' => $filters['q'] !== '',
+            ], $actor, $branch);
+
+            return $csv;
         });
     }
 
