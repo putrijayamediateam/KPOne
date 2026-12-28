@@ -2,7 +2,6 @@
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed, reactive, ref } from 'vue';
 import PanelHubTabs from '@/components/panel/PanelHubTabs.vue';
-import PanelMedicineLookupCard from '@/components/panel/PanelMedicineLookupCard.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -12,12 +11,12 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { EmptyState } from '@/components/ui/state';
-import type { MedicineLookup } from '@/types/panel-medicines';
 
 /**
  * PNL-MED-1 (owner, 15 Dec 2026): each Panel's monthly medicine list. A Panel Officer starts a list, uploads the
  * sheets as CSV and sends it; a Finance Officer or the Director approves it. Every check is on the server.
- * Billing and Panel page 9 (owner, 28 Dec 2026): laid out like the prototype.
+ * Billing and Panel page 9 (owner, 28 Dec 2026): one table; lines to match sit in the list's own row, the sheet templates
+ * open as a pop-up, and looking a medicine up is the Medicine lookup tab.
  */
 type ListRow = {
     id: string;
@@ -45,7 +44,6 @@ const props = defineProps<{
         columns: string[];
         required: string[];
     }[];
-    lookup: MedicineLookup | null;
     /** Lists with lines nobody has matched yet (deferred). */
     unmatched?: { id: string; panel: string; month: string; count: number }[];
     /** Drawn behind one list's pop-up. */
@@ -65,6 +63,10 @@ const otherErrors = computed(() =>
 );
 
 const starting = ref(false);
+const templatesOpen = ref(false);
+const toMatch = computed(
+    () => new Map((props.unmatched ?? []).map((item) => [item.id, item.count])),
+);
 const thisMonth = new Date().toISOString().slice(0, 7);
 const form = reactive({
     panel: '',
@@ -134,28 +136,25 @@ const cell = 'px-2 py-3 max-md:p-0';
         </header>
         <PanelHubTabs hub="setup" current="medicines" />
 
-        <div
-            class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18.5rem]"
-        >
-            <div class="grid min-w-0 gap-4">
-                <PanelMedicineLookupCard
-                    v-if="lookup"
-                    :lookup="lookup"
-                    url="/panel-medicine-lists"
-                />
-
-                <section :class="card">
-                    <div>
-                        <h2 class="text-[16px] font-semibold">
-                            Panel medicine lists
-                        </h2>
-                        <p class="text-[13px] text-muted-foreground">
-                            Each Panel's monthly medicine list, with its price
-                            and quantity limits. A Panel Officer uploads the
-                            sheets and someone else approves the list. The list
-                            in force gives the warnings on Panel visits.
-                        </p>
-                    </div>
+        <section :class="card">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="min-w-0 flex-1 basis-72">
+                    <h2 class="text-[16px] font-semibold">
+                        Panel medicine lists
+                    </h2>
+                    <p class="text-[13px] text-muted-foreground">
+                        Each Panel's monthly price and quantity limits. Someone
+                        else approves each list.
+                    </p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        class="h-10 rounded-full px-4 font-semibold"
+                        @click="templatesOpen = true"
+                        >Sheet templates</Button
+                    >
                     <Button
                         v-if="can.propose"
                         type="button"
@@ -163,164 +162,143 @@ const cell = 'px-2 py-3 max-md:p-0';
                         @click="starting = true"
                         >Start a list</Button
                     >
-                    <EmptyState
-                        v-if="lists.length === 0"
-                        title="No Panel medicine lists yet"
-                        description="Start a list for a Panel and month, then upload its sheets."
-                    />
-                    <!-- Phones: one block per list, two facts a line, so nothing scrolls sideways. -->
-                    <table
-                        v-else
-                        class="w-full table-fixed text-[13.5px] max-md:block"
-                    >
-                        <thead
-                            class="text-left text-[12.5px] text-muted-foreground max-md:hidden"
-                        >
-                            <tr>
-                                <th class="w-[18%] px-2 py-2 font-medium">
-                                    Panel
-                                </th>
-                                <th class="w-[11%] px-2 py-2 font-medium">
-                                    Month
-                                </th>
-                                <th class="w-[25%] px-2 py-2 font-medium">
-                                    Status
-                                </th>
-                                <th class="px-2 py-2 font-medium">Sheets</th>
-                                <th class="w-[14%] px-2 py-2 font-medium">
-                                    Prepared by
-                                </th>
-                                <th class="w-[14%] px-2 py-2 font-medium">
-                                    In force
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody class="max-md:block">
-                            <tr
-                                v-for="row in lists"
-                                :key="row.id"
-                                class="relative border-t border-border/60 hover:bg-muted/40 max-md:grid max-md:grid-cols-2 max-md:gap-x-3 max-md:gap-y-2 max-md:py-3"
-                                data-testid="medicine-list-row"
-                            >
-                                <td :class="cell" class="font-semibold">
-                                    <!-- Whole-row click: the link covers the row. -->
-                                    <Link
-                                        :href="`/panel-medicine-lists/${row.id}`"
-                                        class="wrap-anywhere after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
-                                        >{{ row.panel }}</Link
-                                    >
-                                </td>
-                                <td :class="cell" class="tabular-nums">
-                                    {{ row.month }}
-                                </td>
-                                <td :class="cell">
-                                    <span
-                                        class="inline-flex rounded-full px-2.5 py-1 text-[12.5px] font-semibold"
-                                        :class="chip(row)"
-                                        :data-testid="
-                                            row.inForce ? 'in-force' : undefined
-                                        "
-                                        >{{
-                                            row.inForce
-                                                ? 'In force'
-                                                : row.replaced
-                                                  ? 'Replaced'
-                                                  : row.statusLabel
-                                        }}</span
-                                    >
-                                </td>
-                                <td :class="cell">
-                                    {{
-                                        row.sheets.join(', ') || 'No sheets yet'
-                                    }}
-                                </td>
-                                <td :class="cell">
-                                    <span
-                                        class="text-xs text-muted-foreground md:hidden"
-                                        >Prepared by </span
-                                    >{{ row.createdBy }}
-                                </td>
-                                <td :class="cell" class="tabular-nums">
-                                    <span
-                                        class="text-xs text-muted-foreground md:hidden"
-                                        >In force </span
-                                    >{{
-                                        row.effectiveFrom
-                                            ? `From ${row.effectiveFrom}`
-                                            : '—'
-                                    }}
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </section>
+                </div>
             </div>
-
-            <aside class="grid min-w-0 gap-4">
-                <section
-                    v-if="unmatched && unmatched.length > 0"
-                    :class="card"
-                    data-testid="unmatched-lists"
+            <EmptyState
+                v-if="lists.length === 0"
+                title="No Panel medicine lists yet"
+                description="Start a list for a Panel and month, then upload its sheets."
+            />
+            <!-- Phones: one block per list, two facts a line, so nothing scrolls sideways. -->
+            <table v-else class="w-full table-fixed text-[13.5px] max-md:block">
+                <thead
+                    class="text-left text-[12.5px] text-muted-foreground max-md:hidden"
                 >
-                    <div>
-                        <h2 class="text-[16px] font-semibold">
-                            Panel lines not matched yet
-                        </h2>
-                        <p class="text-[13px] text-muted-foreground">
-                            Lines with no match give no warning. Open a list to
-                            match them.
-                        </p>
-                    </div>
-                    <Button
-                        v-for="item in unmatched"
-                        :key="item.id"
-                        variant="outline"
-                        as-child
-                        class="h-auto min-h-10 w-full rounded-full px-4 py-2 text-center font-semibold whitespace-normal"
+                    <tr>
+                        <th class="w-[26%] px-2 py-2 font-medium">Panel</th>
+                        <th class="w-[10%] px-2 py-2 font-medium">Month</th>
+                        <th class="w-[17%] px-2 py-2 font-medium">Status</th>
+                        <th class="px-2 py-2 font-medium">Sheets</th>
+                        <th class="w-[15%] px-2 py-2 font-medium">
+                            Prepared by
+                        </th>
+                        <th class="w-[15%] px-2 py-2 font-medium">
+                            <span class="sr-only">Lines to match</span>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody class="max-md:block">
+                    <tr
+                        v-for="row in lists"
+                        :key="row.id"
+                        class="relative border-t border-border/60 hover:bg-muted/40 max-md:grid max-md:grid-cols-2 max-md:gap-x-3 max-md:gap-y-2 max-md:py-3"
+                        data-testid="medicine-list-row"
                     >
-                        <Link :href="`/panel-medicine-lists/${item.id}/match`"
-                            >{{ can.propose ? 'Match' : 'See' }}
-                            {{ item.count }}
-                            {{ item.count === 1 ? 'line' : 'lines' }} ·
-                            {{ item.panel }} {{ item.month }}</Link
-                        >
-                    </Button>
-                </section>
-
-                <section :class="card" data-testid="templates">
-                    <div>
-                        <h2 class="text-[16px] font-semibold">
-                            Sheet templates
-                        </h2>
-                        <p class="text-[13px] text-muted-foreground">
-                            Save each sheet of the Panel's workbook as CSV with
-                            these column names.
-                        </p>
-                    </div>
-                    <div v-for="(items, panel) in byPanel" :key="panel">
-                        <h3
-                            class="pb-1 text-[12.5px] font-semibold text-muted-foreground"
-                        >
-                            {{ panel }}
-                        </h3>
-                        <div
-                            v-for="sheet in items"
-                            :key="sheet.key"
-                            class="border-t border-border/60 py-2 text-[13px]"
-                        >
-                            <a
-                                :href="`/panel-medicine-lists/templates/${sheet.key}`"
-                                class="font-medium text-primary underline-offset-2 hover:underline"
-                                >{{ sheet.title }} (CSV)</a
+                        <td :class="cell" class="font-semibold">
+                            <!-- Whole-row click: the link covers the row. -->
+                            <Link
+                                :href="`/panel-medicine-lists/${row.id}`"
+                                class="wrap-anywhere after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                                >{{ row.panel }}</Link
                             >
+                        </td>
+                        <td :class="cell" class="tabular-nums">
+                            {{ row.month }}
+                        </td>
+                        <td :class="cell">
+                            <span
+                                class="inline-flex rounded-full px-2.5 py-1 text-[12.5px] font-semibold"
+                                :class="chip(row)"
+                                :data-testid="
+                                    row.inForce ? 'in-force' : undefined
+                                "
+                                >{{
+                                    row.inForce
+                                        ? 'In force'
+                                        : row.replaced
+                                          ? 'Replaced'
+                                          : row.statusLabel
+                                }}</span
+                            >
+                            <span
+                                v-if="row.effectiveFrom"
+                                class="block pt-0.5 text-[12.5px] text-muted-foreground"
+                                >From {{ row.effectiveFrom }}</span
+                            >
+                        </td>
+                        <td :class="cell">
+                            {{ row.sheets.join(', ') || 'No sheets yet' }}
+                        </td>
+                        <td :class="cell">
+                            <span
+                                class="text-xs text-muted-foreground md:hidden"
+                                >Prepared by </span
+                            >{{ row.createdBy }}
+                        </td>
+                        <td :class="cell" class="md:text-right">
+                            <Link
+                                v-if="toMatch.get(row.id)"
+                                :href="`/panel-medicine-lists/${row.id}/match`"
+                                class="relative z-10 inline-flex h-9 items-center rounded-full border border-input bg-card px-3.5 text-[13px] font-semibold whitespace-nowrap hover:bg-muted/60 max-lg:min-h-11"
+                                data-testid="match-lines-link"
+                                >{{ can.propose ? 'Match' : 'See' }}
+                                {{ toMatch.get(row.id) }}
+                                {{
+                                    toMatch.get(row.id) === 1 ? 'line' : 'lines'
+                                }}</Link
+                            >
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <Dialog v-if="!backdrop" v-model:open="templatesOpen">
+            <DialogContent
+                class="max-h-[92dvh] overflow-y-auto rounded-[22px] p-6 sm:max-w-[640px]"
+                data-testid="templates"
+            >
+                <div>
+                    <DialogTitle class="text-[20px] font-bold"
+                        >Sheet templates</DialogTitle
+                    >
+                    <DialogDescription class="text-[14px]"
+                        >Save each sheet of the Panel's workbook as CSV with
+                        these column names.</DialogDescription
+                    >
+                </div>
+                <div v-for="(items, panel) in byPanel" :key="panel">
+                    <h3 class="pb-1 text-[13px] font-semibold">{{ panel }}</h3>
+                    <div
+                        v-for="sheet in items"
+                        :key="sheet.key"
+                        class="flex items-center gap-3 border-t border-border/60 py-2.5 text-[13.5px]"
+                    >
+                        <div class="min-w-0 flex-1">
+                            <p class="font-medium">{{ sheet.title }}</p>
                             <p class="text-[12.5px] text-muted-foreground">
                                 {{ sheet.columns.join(', ') }}
                             </p>
                         </div>
+                        <a
+                            :href="`/panel-medicine-lists/templates/${sheet.key}`"
+                            :aria-label="`Download the ${panel} ${sheet.title} CSV`"
+                            class="inline-flex h-9 shrink-0 items-center rounded-full border border-input bg-card px-3.5 text-[13px] font-semibold hover:bg-muted/60 max-lg:min-h-11"
+                            >CSV</a
+                        >
                     </div>
-                </section>
-            </aside>
-        </div>
+                </div>
+                <div class="flex justify-end border-t pt-4">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        class="h-11 rounded-full px-5 font-semibold"
+                        @click="templatesOpen = false"
+                        >Close</Button
+                    >
+                </div>
+            </DialogContent>
+        </Dialog>
 
         <Dialog
             v-if="can.propose && !backdrop"

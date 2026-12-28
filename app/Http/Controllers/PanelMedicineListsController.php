@@ -21,9 +21,8 @@ class PanelMedicineListsController extends Controller
     public function index(Request $request, PanelMedicineListsPage $page, PanelMedicineMatchPage $matches): Response
     {
         $actor = $this->actor($request);
-        $query = $request->query('q');
 
-        return Inertia::render('PanelMedicineLists/Index', $page->index($actor, mb_substr(is_string($query) ? $query : '', 0, 80)) + [
+        return Inertia::render('PanelMedicineLists/Index', $page->index($actor) + [
             'unmatched' => Inertia::defer(fn () => $matches->unmatched($actor)),
         ]);
     }

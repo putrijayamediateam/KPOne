@@ -697,6 +697,12 @@ const footerButton = 'h-11 rounded-full px-5 font-semibold';
                             >Columns: {{ chosenColumns.join(', ') }}</span
                         >
                     </label>
+                    <a
+                        v-if="upload.sheet"
+                        :href="`/panel-medicine-lists/templates/${upload.sheet}`"
+                        class="inline-block text-[13px] font-semibold text-primary hover:underline"
+                        >Download this template (CSV)</a
+                    >
                     <label class="grid gap-1 text-[13px] font-medium">
                         <span>CSV file *</span>
                         <input

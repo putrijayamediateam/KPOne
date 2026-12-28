@@ -41,14 +41,10 @@ test('the list page links to matching once a sheet is uploaded', () => {
     );
 });
 
-test('the Look up card compares Panels in one table, on Medicine lookup and on Medicine lists', () => {
+test('the Look up card compares Panels in one table on Medicine lookup', () => {
     const page = read('resources/js/pages/PanelMedicineLists/Lookup.vue');
     assert.match(page, /<PanelHubTabs hub="claims" current="lookup" \/>/);
     assert.match(page, /<PanelMedicineLookupCard/);
-    assert.match(
-        read('resources/js/pages/PanelMedicineLists/Index.vue'),
-        /<PanelMedicineLookupCard/,
-    );
     const card = read(
         'resources/js/components/panel/PanelMedicineLookupCard.vue',
     );

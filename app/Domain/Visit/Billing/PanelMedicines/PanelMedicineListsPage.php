@@ -31,7 +31,7 @@ final class PanelMedicineListsPage
     public function __construct(private BranchAccessService $branches, private StaffAccessService $staff, private PanelMedicineMatchPage $matches) {}
 
     /** @return array<string, mixed> */
-    public function index(User $actor, string $search = ''): array
+    public function index(User $actor): array
     {
         $branch = $this->branch($actor);
         $today = CarbonImmutable::now((string) $branch->timezone)->toDateString();
@@ -61,7 +61,6 @@ final class PanelMedicineListsPage
                 'decidedBy' => $l->decided_by_user_id === null ? null : ($names[$l->decided_by_user_id] ?? 'Staff'),
             ])->all(),
             'sheets' => PanelMedicineFormats::forPage(),
-            'lookup' => $actor->can(PanelMedicineMatchPage::LOOKUP_PERMISSION) ? $this->matches->lookup($actor, $search) : null,
         ];
     }
 
