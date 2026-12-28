@@ -689,6 +689,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('requests/{leaveRequest}/cancel', 'cancel')->whereUuid('leaveRequest')
             ->middleware(['permission:hr.leave.request.own,hr.leave.approve.organisation', 'throttle:30,1'])->name('hr.leave.requests.cancel');
         Route::middleware(['permission:hr.leave.approve.organisation', 'throttle:60,1'])->group(function (): void {
+            Route::get('requests/{leaveRequest}/cover', 'cover')->whereUuid('leaveRequest')->name('hr.leave.requests.cover');
             Route::post('requests/{leaveRequest}/approve', 'approve')->whereUuid('leaveRequest')->name('hr.leave.requests.approve');
             Route::post('requests/{leaveRequest}/reject', 'reject')->whereUuid('leaveRequest')->name('hr.leave.requests.reject');
         });

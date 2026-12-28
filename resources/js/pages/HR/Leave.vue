@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
+import { Head, usePage } from '@inertiajs/vue3';
 import {
     CalendarCheck,
     CalendarX,
@@ -13,6 +13,9 @@ import { computed, reactive, ref } from 'vue';
 import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import HrHubTabs from '@/components/hr/HrHubTabs.vue';
 import HrPolicies from '@/components/hr/HrPolicies.vue';
+import CoverPicker from '@/components/hr/leave/CoverPicker.vue';
+import RequestDialog from '@/components/hr/leave/RequestDialog.vue';
+import RequestList from '@/components/hr/leave/RequestList.vue';
 import PolicyCard from '@/components/hr/policies/PolicyCard.vue';
 import PolicyTable from '@/components/hr/policies/PolicyTable.vue';
 import PolicyTabs from '@/components/hr/policies/PolicyTabs.vue';
@@ -26,16 +29,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { OperationalSelect } from '@/components/ui/select';
-import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState, ErrorState } from '@/components/ui/state';
-import { StatusBadge } from '@/components/ui/status';
 import { Switch } from '@/components/ui/switch';
 import { OperationalTable } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
@@ -53,7 +48,17 @@ import type {
     Settings,
     Calendar,
 } from '@/composables/hr/useLeavePage';
-import { dots, hrDate, HR_LINK, HR_NOTE, HR_ROW } from '@/lib/hr-ui';
+import {
+    dots,
+    hrDate,
+    HR_CARD,
+    HR_CHIP,
+    HR_H2,
+    HR_LINK,
+    HR_NOTE,
+    HR_ROW,
+    HR_TABLE,
+} from '@/lib/hr-ui';
 
 const props = defineProps<{
     leave: {
@@ -82,38 +87,9 @@ const props = defineProps<{
     };
 }>();
 
-// Clean Look: the Approvals tab is a list with one request open beside it. Selection is browser-only; Approve and Reject
-// use the same dialogs and routes as before. After a decision the list shrinks and the first request opens.
-const selectedPendingId = ref<string | null>(null);
-const selectedPending = computed(() => {
-    const rows = props.leave.approvals?.pending ?? [];
-
-    return (
-        rows.find((r) => r.publicId === selectedPendingId.value) ??
-        rows[0] ??
-        null
-    );
-});
-// Page 78 layout C (owner, 8 Dec 2026): the blue hero's classes live here because hr-2 allows tokens only in the template.
-const HERO =
-    'relative flex flex-col gap-5 overflow-clip rounded-[26px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] p-5 text-white shadow-card lg:flex-row lg:items-center lg:gap-6 lg:p-6 dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]';
-const HERO_GLOW =
-    'pointer-events-none absolute -top-20 -right-16 size-72 rounded-full bg-white/[0.08]';
-const HERO_TILE =
-    'relative flex min-w-36 flex-1 flex-col rounded-[18px] bg-white/[0.14] px-4 py-3 lg:flex-none';
-const HERO_BTN =
-    'min-h-11 bg-white text-[#0062cc] hover:bg-white/90 sm:min-h-9';
-const HERO_TRACK =
-    'mt-3 h-2.5 w-full max-w-md overflow-hidden rounded-full bg-white/20';
-const HERO_FILL = 'block h-full rounded-full bg-white';
-const BAR_TONES = [
-    'bg-success',
-    'bg-[#af52de] dark:bg-[#bf5af2]',
-    'bg-primary',
-];
 const LEAVE_CELL: Record<'full' | 'half', string> = {
     full: 'bg-primary text-primary-foreground',
-    half: 'bg-primary/25 text-primary dark:bg-primary/35 dark:text-primary-foreground',
+    half: 'bg-info-wash text-info',
 };
 
 const dayWord = (n: string) => (n === '1' ? 'day' : 'days');
@@ -130,13 +106,6 @@ const heroBalance = computed(
 const otherBalances = computed(() =>
     countedBalances.value.filter((b) => b !== heroBalance.value),
 );
-const leftPercent = (b: Balance) => {
-    const entitled = Number(b.entitled);
-
-    return entitled > 0
-        ? Math.min(100, Math.max(0, (Number(b.left) / entitled) * 100))
-        : 0;
-};
 const myWaiting = computed(
     () =>
         props.leave.my?.requests.filter((r) => r.status === 'pending').length ??
@@ -190,23 +159,19 @@ const closeRole = () => {
     resetEntitlements();
 };
 
-const initials = (name: string) =>
-    name
-        .split(/\s+/)
-        .filter(Boolean)
-        .slice(0, 2)
-        .map((w) => w[0]?.toUpperCase() ?? '')
-        .join('');
-
 const {
     errors,
-    tabs,
-    statusTone,
     visit,
     branchOptions,
     yearOptions,
-    tabStrip,
-    selectLeaveTab,
+    teamRows,
+    request,
+    requestRow,
+    coverOpen,
+    cover,
+    coverError,
+    openRequest,
+    openCover,
     applyOpen,
     applyForm,
     chosenType,
@@ -334,53 +299,40 @@ const typeLeft = (t: LeaveTypeOption) => {
 
     return `${b.left} ${b.left === '1' ? 'day' : 'days'} left`;
 };
-const applyTile = computed(() => {
-    const s = applyForm.start_date
-        ? new Date(`${applyForm.start_date}T00:00:00`)
-        : null;
-    const e = applyForm.end_date
-        ? new Date(`${applyForm.end_date}T00:00:00`)
-        : null;
+// The dates as chosen, on the blue card.
+const applyDates = computed(() => {
+    const { start_date: s, end_date: e } = applyForm;
 
-    if (!s || Number.isNaN(s.getTime())) {
-        return null;
-    }
-
-    const month = (d: Date) =>
-        d.toLocaleDateString('en-GB', { month: 'short' });
-
-    if (!e || Number.isNaN(e.getTime()) || e <= s) {
-        return {
-            day: String(s.getDate()),
-            sub: s.toLocaleDateString('en-GB', { weekday: 'short' }),
-        };
-    }
-
-    return month(s) === month(e)
-        ? { day: `${s.getDate()}–${e.getDate()}`, sub: month(s) }
-        : {
-              day: `${s.getDate()} ${month(s)}`,
-              sub: `to ${e.getDate()} ${month(e)}`,
-          };
+    return !s
+        ? 'Choose your dates'
+        : e && e !== s
+          ? `${hrDate(s)} to ${hrDate(e)}`
+          : hrDate(s);
 });
-const applyLine = computed(() =>
-    [
-        chosenType.value?.name ?? 'Choose a leave type',
-        applyForm.start_date && applyForm.end_date
-            ? applyForm.start_date === applyForm.end_date
-                ? new Date(
-                      `${applyForm.start_date}T00:00:00`,
-                  ).toLocaleDateString('en-GB', {
-                      weekday: 'short',
-                      day: 'numeric',
-                      month: 'short',
-                  })
-                : `${new Date(`${applyForm.start_date}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' })} to ${new Date(`${applyForm.end_date}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}`
-            : '',
-    ]
-        .filter(Boolean)
+const applyDetail = computed(
+    () =>
+        preview.text ||
+        (applyForm.leave_type_id && applyForm.start_date && !preview.error
+            ? 'Counting the working days…'
+            : 'Someone else approves your request.'),
+);
+const page = usePage();
+const holds = (name: string) =>
+    (
+        (page.props.auth as { permissions?: string[] })?.permissions ?? []
+    ).includes(name);
+const holidayNames = computed(() =>
+    (calendar.value?.days ?? [])
+        .filter((d) => d.holiday)
+        .map((d) => `${d.day} ${hrDate(d.date).split(' ')[1]}: ${d.holiday}`)
         .join(' · '),
 );
+const statusChip: Record<MyRequest['status'], string> = {
+    pending: HR_CHIP.amber,
+    approved: HR_CHIP.green,
+    rejected: HR_CHIP.grey,
+    cancelled: HR_CHIP.grey,
+};
 const pill = (on: boolean) =>
     on
         ? 'bg-card text-foreground shadow-card hover:bg-card hover:text-foreground'
@@ -392,459 +344,39 @@ const pill = (on: boolean) =>
     <HrPolicies v-if="leave.tab === 'settings'" section="leave" />
     <header
         v-else
-        class="flex flex-wrap items-end gap-x-4 gap-y-3 px-4 pt-4 text-[14px] leading-[1.45] md:px-5"
+        class="flex flex-col gap-2 px-4 pt-5 md:px-5 lg:px-7"
         data-test="hr-leave"
     >
-        <div class="min-w-0 space-y-1">
-            <p class="text-[12.5px] font-medium text-muted-foreground">
-                Human Capital
-            </p>
-            <div class="flex flex-wrap items-center gap-2">
-                <h1
-                    class="text-[26px] font-semibold tracking-[-0.02em] text-foreground lg:text-[30px]"
-                >
-                    Leave
-                </h1>
-                <HrHubTabs hub="time" current="leave" />
-            </div>
-            <p class="text-[13px] text-muted-foreground">
-                Apply for leave and see your balance. Someone else approves each
-                request.
-            </p>
-        </div>
-        <!-- DD-30 pattern (#296): the strip is found by its tablist role; the pills wrap, so nothing scrolls sideways. -->
-        <div v-if="tabs.length > 1" ref="tabStrip" class="min-w-0 lg:ml-auto">
-            <div
-                role="tablist"
-                aria-label="Leave sections"
-                class="relative inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full bg-muted p-1"
+        <h1 class="text-[26px] font-semibold tracking-[-0.02em]">Leave</h1>
+        <p class="-mt-2 text-[13px] text-muted-foreground">
+            <template v-if="leave.tab === 'my'"
+                >Apply for leave and see your balance. Someone else approves
+                each request.</template
+            ><template v-else
+                >Decide requests and see who is away on the same page.</template
             >
-                <SlidingPill remember="hr-leave-tabs" />
-                <button
-                    v-for="t in tabs"
-                    :key="t.value"
-                    type="button"
-                    role="tab"
-                    :aria-selected="leave.tab === t.value"
-                    :class="[
-                        'inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8',
-                        leave.tab === t.value
-                            ? 'font-semibold text-foreground'
-                            : '',
-                    ]"
-                    @click="selectLeaveTab(t.value)"
-                >
-                    {{ t.label
-                    }}<span
-                        v-if="t.count !== null"
-                        class="rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold text-primary-foreground tabular-nums"
-                        ><span class="sr-only">, </span>{{ t.count
-                        }}<span class="sr-only"> waiting</span></span
-                    >
-                </button>
-            </div>
-        </div>
+        </p>
+        <HrHubTabs hub="time" current="leave" :own="leave.tab === 'my'" />
     </header>
 
     <ErrorState v-if="errors.leave" class="mx-5 mt-3" :message="errors.leave" />
 
-    <!-- Approvals -->
     <div
-        v-if="leave.tab === 'approvals' && leave.approvals"
-        class="grid grid-cols-[minmax(0,1fr)] items-start gap-4 px-5 pt-4 pb-5 xl:grid-cols-[290px_minmax(0,1fr)_330px]"
-        data-test="approvals-workspace"
+        class="flex w-full flex-col gap-4 px-4 py-4 md:px-5"
+        :class="leave.tab !== 'settings' && 'lg:px-7'"
     >
-        <section
-            :class="HERO"
-            class="xl:col-span-3"
-            aria-labelledby="approvals-hero-title"
-            data-test="approvals-hero"
-        >
-            <span aria-hidden="true" :class="HERO_GLOW"></span>
-            <div class="relative min-w-0 flex-1">
-                <p class="text-[13px] opacity-85">Leave to decide</p>
-                <h2
-                    id="approvals-hero-title"
-                    class="mt-1 text-[30px] leading-tight font-bold tracking-[-0.03em] lg:text-[38px]"
-                >
-                    <template v-if="leave.approvals.pending.length === 0"
-                        >Nothing waiting</template
-                    ><template v-else
-                        >{{ leave.approvals.pending.length }}
-                        {{
-                            leave.approvals.pending.length === 1
-                                ? 'request'
-                                : 'requests'
-                        }}
-                        waiting</template
-                    >
-                </h2>
-                <p
-                    v-if="leave.approvals.pending[0]"
-                    class="mt-1 text-[13px] opacity-90"
-                >
-                    Next: {{ leave.approvals.pending[0].person }} ·
-                    {{ leave.approvals.pending[0].type }} ·
-                    {{ leave.approvals.pending[0].dates }}
-                </p>
-            </div>
-            <div class="relative flex flex-wrap gap-2.5">
-                <div :class="HERO_TILE">
-                    <span class="text-[12px] opacity-85">Decided this week</span
-                    ><span class="text-[24px] font-bold tabular-nums">{{
-                        leave.approvals.decided.length
-                    }}</span>
-                </div>
-                <div :class="HERO_TILE">
-                    <span class="text-[12px] opacity-85">Approved leave</span
-                    ><span class="text-[24px] font-bold tabular-nums">{{
-                        leave.approvals.approved.length
-                    }}</span>
-                </div>
-            </div>
-        </section>
-        <aside
-            aria-labelledby="approvals-title"
-            class="flex flex-col gap-1 rounded-[26px] bg-card px-3 py-[18px] shadow-card ring-1 ring-foreground/[0.04] max-xl:order-1"
-        >
-            <div class="flex items-center justify-between px-2 pb-1.5">
-                <h2
-                    id="approvals-title"
-                    class="text-[17px] font-semibold tracking-[-0.01em]"
-                >
-                    Waiting for your approval
-                </h2>
-                <span
-                    class="rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold text-primary-foreground tabular-nums"
-                    >{{ leave.approvals.pending.length }}</span
-                >
-            </div>
-            <EmptyState
-                v-if="leave.approvals.pending.length === 0"
-                title="Nothing waiting for you."
-                description="Requests you can decide appear here. Your own requests go to someone else."
-            />
-            <ul
-                v-else
-                class="flex flex-col gap-0.5"
-                data-test="pending-list"
-                aria-label="Requests waiting for you"
-            >
-                <li v-for="r in leave.approvals.pending" :key="r.publicId">
-                    <button
-                        type="button"
-                        class="flex min-h-14 w-full items-center gap-2.5 rounded-[14px] px-2.5 py-1.5 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                        :class="
-                            selectedPending?.publicId === r.publicId
-                                ? 'row-chosen'
-                                : 'hover:bg-accent'
-                        "
-                        :aria-pressed="selectedPending?.publicId === r.publicId"
-                        @click="selectedPendingId = r.publicId"
-                    >
-                        <span
-                            aria-hidden="true"
-                            class="flex size-9 flex-none items-center justify-center rounded-full bg-warning-wash text-[12px] font-semibold text-warning"
-                            >{{ initials(r.person) }}</span
-                        >
-                        <span class="flex min-w-0 flex-1 flex-col"
-                            ><span
-                                :class="
-                                    selectedPending?.publicId === r.publicId
-                                        ? 'font-semibold'
-                                        : 'font-medium'
-                                "
-                                >{{ r.person }}</span
-                            ><span
-                                class="text-xs text-muted-foreground tabular-nums"
-                                >{{ r.dates }} · {{ r.days }}
-                                {{ r.days === '1' ? 'day' : 'days' }}</span
-                            ></span
-                        >
-                        <span
-                            v-if="r.warnings.length > 0"
-                            class="flex-none rounded-full bg-warning-wash px-[9px] py-0.5 text-xs font-semibold whitespace-nowrap text-warning"
-                            >Check</span
-                        >
-                    </button>
-                </li>
-            </ul>
-            <span class="px-2 pt-3.5 pb-1 text-[14px] font-semibold"
-                >Decided this week</span
-            >
-            <p
-                v-if="leave.approvals.decided.length === 0"
-                class="px-2 text-[13px] text-muted-foreground"
-                data-test="decided-empty"
-            >
-                Nothing was decided in the last 7 days.
-            </p>
-            <ul v-else class="flex flex-col" data-test="decided-list">
-                <li
-                    v-for="r in leave.approvals.decided"
-                    :key="r.publicId"
-                    class="flex flex-col gap-1 border-b border-background px-2 py-2 text-[13px]"
-                >
-                    <span class="min-w-0"
-                        ><span class="font-medium">{{ r.person }}</span> ·
-                        {{ r.type }} · {{ r.dates }} · {{ r.days }}
-                        {{ r.days === '1' ? 'day' : 'days' }}</span
-                    >
-                    <span class="flex flex-wrap items-center gap-2"
-                        ><span
-                            class="flex-none rounded-full px-[9px] py-0.5 text-xs font-semibold whitespace-nowrap"
-                            :class="
-                                r.status === 'approved'
-                                    ? 'bg-success-wash text-success'
-                                    : 'bg-background text-muted-foreground'
-                            "
-                            >{{ r.statusLabel }}</span
-                        ><span class="text-xs text-muted-foreground"
-                            >Decided {{ r.decidedOn }}</span
-                        ></span
-                    >
-                </li>
-            </ul>
-        </aside>
+        <!-- Approvals -->
+        <RequestList
+            v-if="leave.approvals"
+            :rows="teamRows"
+            :approved="leave.approvals.approved"
+            :today="leave.today"
+            :can-cover="holds('hr.roster.manage.organisation')"
+            @open="openRequest"
+            @approve="openAction('approve', $event)"
+            @cover="openCover"
+        />
 
-        <main class="flex min-w-0 flex-col gap-3.5 max-xl:order-3">
-            <section
-                aria-labelledby="approved-title"
-                class="flex flex-col gap-0.5 rounded-[26px] bg-card px-3.5 pt-[18px] pb-3 shadow-card ring-1 ring-foreground/[0.04]"
-            >
-                <div class="mx-1 mb-2 flex flex-wrap items-baseline gap-2.5">
-                    <h2
-                        id="approved-title"
-                        class="text-[17px] font-semibold tracking-[-0.01em]"
-                    >
-                        Approved leave
-                    </h2>
-                    <span class="text-[12.5px] text-muted-foreground"
-                        >last 30 days and ahead</span
-                    >
-                </div>
-                <p
-                    v-if="leave.approvals.approved.length === 0"
-                    class="px-1.5 py-2 text-sm text-muted-foreground"
-                >
-                    No approved leave in the last 30 days or ahead.
-                </p>
-                <ul v-else class="flex flex-col">
-                    <li
-                        v-for="r in leave.approvals.approved"
-                        :key="r.publicId"
-                        class="flex min-h-11 flex-wrap items-center justify-between gap-2 border-b border-background px-1.5 py-2 text-sm"
-                    >
-                        <span class="min-w-0"
-                            ><span class="font-medium">{{ r.person }}</span> ·
-                            {{ r.type }} · {{ r.dates }} · {{ r.days }}
-                            {{ r.days === '1' ? 'day' : 'days' }}</span
-                        >
-                        <span class="flex flex-wrap items-center gap-2">
-                            <button
-                                v-if="r.evidence"
-                                type="button"
-                                class="inline-flex min-h-11 cursor-pointer items-center rounded-full bg-[#f4f4f6] px-3.5 text-[12.5px] font-semibold sm:min-h-9 dark:bg-muted"
-                                @click="openEvidence(r)"
-                            >
-                                Evidence ({{ r.evidence.files.length }})<span
-                                    class="sr-only"
-                                >
-                                    for {{ r.person }}, {{ r.type }},
-                                    {{ r.dates }}</span
-                                >
-                            </button>
-                            <button
-                                type="button"
-                                class="inline-flex min-h-11 cursor-pointer items-center rounded-full bg-[#f4f4f6] px-3.5 text-[12.5px] font-semibold sm:min-h-9 dark:bg-muted"
-                                @click="openAction('manager-cancel', r)"
-                            >
-                                Cancel approved leave
-                            </button>
-                        </span>
-                    </li>
-                </ul>
-            </section>
-        </main>
-
-        <aside class="flex min-w-0 flex-col gap-3.5 max-xl:order-2">
-            <section
-                v-if="selectedPending"
-                :key="selectedPending.publicId"
-                class="flex flex-col gap-3 rounded-[26px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
-                aria-labelledby="h-sel"
-                data-test="pending-detail"
-            >
-                <div class="flex items-center gap-3">
-                    <span
-                        aria-hidden="true"
-                        class="flex size-11 flex-none items-center justify-center rounded-full bg-warning-wash font-semibold text-warning"
-                        >{{ initials(selectedPending.person) }}</span
-                    >
-                    <span class="min-w-0"
-                        ><h2 id="h-sel" class="text-[17px] font-semibold">
-                            {{ selectedPending.person }}
-                        </h2>
-                        <span class="text-[12.5px] text-muted-foreground">{{
-                            selectedPending.role
-                        }}</span></span
-                    >
-                </div>
-                <div
-                    class="flex min-h-10 items-center justify-between gap-3 border-b border-[#f1f1f4]"
-                >
-                    <span class="text-muted-foreground">Type</span
-                    ><span class="text-right font-medium">{{
-                        selectedPending.type
-                    }}</span>
-                </div>
-                <div
-                    class="flex min-h-10 items-center justify-between gap-3 border-b border-[#f1f1f4]"
-                >
-                    <span class="text-muted-foreground">Dates</span
-                    ><span class="text-right font-medium tabular-nums"
-                        >{{ selectedPending.dates }} ·
-                        {{ selectedPending.days }}
-                        {{
-                            selectedPending.days === '1' ? 'day' : 'days'
-                        }}</span
-                    >
-                </div>
-                <div class="flex gap-2">
-                    <div
-                        class="flex-1 rounded-[14px] bg-[#f8f8fa] px-3 py-2.5 dark:bg-muted/60"
-                    >
-                        <div class="text-xs text-muted-foreground">
-                            Balance now
-                        </div>
-                        <div class="text-[20px] font-semibold tabular-nums">
-                            {{ selectedPending.balanceNow ?? '—' }}
-                        </div>
-                    </div>
-                    <div
-                        class="flex-1 rounded-[14px] bg-primary/[0.08] px-3 py-2.5 dark:bg-primary/20"
-                    >
-                        <div class="text-xs text-muted-foreground">
-                            Left after this
-                        </div>
-                        <div
-                            class="text-[20px] font-semibold text-primary tabular-nums dark:text-foreground"
-                        >
-                            {{ selectedPending.leftAfter ?? '—' }}
-                        </div>
-                    </div>
-                </div>
-                <p
-                    v-if="selectedPending.reason"
-                    class="text-xs break-words text-muted-foreground"
-                >
-                    Reason: {{ selectedPending.reason }}
-                </p>
-                <p
-                    v-if="selectedPending.evidenceReference"
-                    class="text-xs break-words text-muted-foreground"
-                >
-                    Evidence reference:
-                    {{ selectedPending.evidenceReference }}
-                </p>
-                <p
-                    v-if="selectedPending.evidence"
-                    class="flex flex-wrap items-center gap-2 text-sm"
-                    data-test="evidence-line"
-                >
-                    <span class="text-muted-foreground"
-                        >Evidence:
-                        {{
-                            fileCountText(selectedPending.evidence.files)
-                        }}</span
-                    >
-                    <button
-                        v-if="selectedPending.evidence.files.length > 0"
-                        type="button"
-                        class="inline-flex min-h-11 cursor-pointer items-center rounded-full bg-[#f4f4f6] px-3.5 text-[12.5px] font-semibold sm:min-h-9 dark:bg-muted"
-                        @click="openEvidence(selectedPending)"
-                    >
-                        View<span class="sr-only">
-                            files for {{ selectedPending.type }},
-                            {{ selectedPending.dates }}</span
-                        >
-                    </button>
-                    <button
-                        v-if="selectedPending.evidence.canAdd"
-                        type="button"
-                        class="inline-flex min-h-11 cursor-pointer items-center rounded-full bg-[#f4f4f6] px-3.5 text-[12.5px] font-semibold sm:min-h-9 dark:bg-muted"
-                        @click="openEvidence(selectedPending)"
-                    >
-                        Add file<span class="sr-only">
-                            to {{ selectedPending.type }},
-                            {{ selectedPending.dates }}</span
-                        >
-                    </button>
-                </p>
-                <ul
-                    v-if="selectedPending.warnings.length > 0"
-                    class="flex flex-col gap-1"
-                >
-                    <li
-                        v-for="w in selectedPending.warnings"
-                        :key="w"
-                        class="border-l-4 border-l-warning pl-2 text-xs"
-                    >
-                        {{ w }}
-                    </li>
-                </ul>
-                <div class="text-xs text-muted-foreground">
-                    Nobody decides their own leave. An HR Manager's leave goes
-                    to the Director.
-                </div>
-                <div class="flex gap-2">
-                    <button
-                        type="button"
-                        class="min-h-11 flex-1 cursor-pointer rounded-full bg-[#f4f4f6] font-medium dark:bg-muted"
-                        @click="openAction('reject', selectedPending)"
-                    >
-                        Reject…
-                    </button>
-                    <button
-                        type="button"
-                        class="min-h-11 flex-[2] cursor-pointer rounded-full bg-primary font-semibold text-primary-foreground hover:bg-primary/90"
-                        @click="openAction('approve', selectedPending)"
-                    >
-                        Approve
-                    </button>
-                </div>
-            </section>
-            <section
-                v-if="selectedPending"
-                class="flex flex-col gap-1.5 rounded-[26px] bg-card px-[18px] py-4 shadow-card ring-1 ring-foreground/[0.04]"
-                data-test="roster-on"
-            >
-                <h2 class="text-[15px] font-semibold">
-                    Roster on those days<template
-                        v-if="selectedPending.rosterBranch"
-                    >
-                        at {{ selectedPending.rosterBranch }}</template
-                    >
-                </h2>
-                <ul
-                    v-if="selectedPending.rosterOn.length"
-                    class="rounded-xl bg-warning-wash px-2.5 py-2 text-[12.5px] text-warning tabular-nums"
-                >
-                    <li v-for="d in selectedPending.rosterOn" :key="d.date">
-                        {{ d.label }}: {{ d.rostered }}
-                        {{
-                            d.rostered === 1
-                                ? 'other rostered'
-                                : 'others rostered'
-                        }}, {{ d.onLeave }} on leave
-                    </li>
-                </ul>
-                <p v-else class="text-[12.5px] text-muted-foreground">—</p>
-            </section>
-        </aside>
-    </div>
-
-    <div class="flex w-full flex-col gap-4 px-4 py-4 md:px-5">
         <!-- My leave -->
         <section
             v-if="leave.tab === 'my' && leave.my"
@@ -858,354 +390,265 @@ const pill = (on: boolean) =>
                 description="Ask HR to add the leave types for the clinic."
             />
             <template v-else>
-                <div :class="HERO" data-test="leave-hero">
-                    <span aria-hidden="true" :class="HERO_GLOW"></span>
-                    <div class="relative min-w-0 flex-1">
-                        <h3 class="text-[13px] font-normal opacity-85">
-                            <template v-if="heroBalance"
-                                >Your {{ heroBalance.name.toLowerCase() }} for
-                                {{ leave.today.slice(0, 4) }}</template
-                            ><template v-else
-                                >Balance for
-                                {{ leave.today.slice(0, 4) }}</template
+                <div
+                    :class="HR_CARD"
+                    class="flex flex-col gap-3 p-[18px]"
+                    data-test="leave-hero"
+                >
+                    <div
+                        class="flex flex-wrap items-start justify-between gap-3"
+                    >
+                        <div class="min-w-0">
+                            <h3 :class="HR_H2">
+                                <template v-if="heroBalance"
+                                    >Your
+                                    {{ heroBalance.name.toLowerCase() }} for
+                                    {{ leave.today.slice(0, 4) }}</template
+                                ><template v-else
+                                    >Balance for
+                                    {{ leave.today.slice(0, 4) }}</template
+                                >
+                            </h3>
+                            <p
+                                v-if="heroBalance"
+                                class="text-[12.5px] text-muted-foreground tabular-nums"
                             >
-                        </h3>
-                        <p
-                            class="mt-1 text-[30px] leading-tight font-bold tracking-[-0.03em] tabular-nums lg:text-[40px]"
-                        >
-                            <template v-if="heroBalance"
-                                >{{ heroBalance.left }}
-                                {{ dayWord(heroBalance.left) }} left</template
-                            ><template v-else>No counted leave</template>
-                        </p>
-                        <div
-                            v-if="heroBalance"
-                            :class="HERO_TRACK"
-                            role="img"
-                            :aria-label="`${heroBalance.left} of ${heroBalance.entitled} days left`"
-                        >
-                            <i
-                                :class="HERO_FILL"
-                                :style="{
-                                    width: `${leftPercent(heroBalance)}%`,
-                                }"
-                            ></i>
+                                of {{ heroBalance.entitled }} · taken
+                                {{ heroBalance.taken }} · booked
+                                {{ heroBalance.booked }}
+                            </p>
                         </div>
-                        <p
-                            v-if="heroBalance"
-                            class="mt-2 text-[13px] tabular-nums opacity-90"
-                        >
-                            of {{ heroBalance.entitled }} · taken
-                            {{ heroBalance.taken }} · booked
-                            {{ heroBalance.booked }}
-                        </p>
                         <Button
-                            :class="HERO_BTN"
-                            class="mt-4"
+                            class="max-sm:w-full"
                             data-test="apply-leave"
                             @click="openApply"
                             >Apply for leave</Button
                         >
                     </div>
-                    <div class="relative flex flex-wrap gap-2.5">
-                        <div :class="HERO_TILE">
-                            <span class="text-[12px] opacity-85">Waiting</span
-                            ><span class="text-[24px] font-bold tabular-nums">{{
-                                myWaiting
-                            }}</span>
+                    <p
+                        class="rounded-[14px] bg-info-wash px-4 py-2.5 text-[26px] leading-tight font-bold tracking-[-0.02em] text-info tabular-nums lg:text-[30px]"
+                    >
+                        <template v-if="heroBalance"
+                            >{{ heroBalance.left }}
+                            {{ dayWord(heroBalance.left) }} left</template
+                        ><template v-else>No counted leave</template>
+                    </p>
+                    <dl class="grid grid-cols-2 gap-2">
+                        <div class="rounded-[14px] bg-muted/60 px-3.5 py-2.5">
+                            <dt class="text-xs text-muted-foreground">
+                                Waiting
+                            </dt>
+                            <dd class="font-semibold tabular-nums">
+                                {{ myWaiting }}
+                            </dd>
                         </div>
-                        <div :class="HERO_TILE">
-                            <span class="text-[12px] opacity-85"
-                                >Next leave</span
-                            ><span class="text-[17px] font-bold">{{
-                                nextLeave ? nextLeave.dates : 'None booked'
-                            }}</span>
+                        <div class="rounded-[14px] bg-muted/60 px-3.5 py-2.5">
+                            <dt class="text-xs text-muted-foreground">
+                                Next leave
+                            </dt>
+                            <dd class="font-semibold">
+                                {{
+                                    nextLeave ? nextLeave.dates : 'None booked'
+                                }}
+                            </dd>
                         </div>
-                    </div>
+                    </dl>
                 </div>
                 <ul
                     v-if="otherBalances.length > 0"
-                    class="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3"
+                    class="grid gap-4 sm:grid-cols-2"
                     data-test="balances"
                 >
                     <li
-                        v-for="(b, i) in otherBalances"
+                        v-for="b in otherBalances"
                         :key="b.typeId"
-                        class="rounded-[22px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
+                        :class="HR_CARD"
+                        class="p-[18px]"
                     >
-                        <div class="flex items-baseline gap-2">
-                            <h4 class="min-w-0 flex-1 text-sm font-semibold">
-                                {{ b.name }}
-                            </h4>
-                            <span
-                                class="text-[20px] font-semibold tabular-nums"
-                                >{{ b.left }}</span
-                            ><span
-                                class="text-[12.5px] text-muted-foreground tabular-nums"
-                                >of {{ b.entitled }} left</span
-                            >
-                        </div>
-                        <div
-                            class="mt-2.5 h-2 overflow-hidden rounded-full bg-muted"
-                            aria-hidden="true"
-                        >
-                            <i
-                                class="block h-full rounded-full"
-                                :class="BAR_TONES[i % BAR_TONES.length]"
-                                :style="{ width: `${leftPercent(b)}%` }"
-                            ></i>
-                        </div>
+                        <h3 class="text-[15px] font-semibold">{{ b.name }}</h3>
                         <p
-                            class="mt-2 text-[12.5px] text-muted-foreground tabular-nums"
+                            class="text-[12.5px] text-muted-foreground tabular-nums"
                         >
                             Taken {{ b.taken }} · Booked {{ b.booked }}
                         </p>
+                        <div
+                            class="mt-2.5 rounded-[14px] bg-muted/60 px-3.5 py-2.5"
+                        >
+                            <p
+                                class="text-xs text-muted-foreground tabular-nums"
+                            >
+                                of {{ b.entitled }} left
+                            </p>
+                            <p class="font-semibold tabular-nums">
+                                {{ b.left }}
+                            </p>
+                        </div>
                     </li>
                 </ul>
-                <p
-                    v-if="leave.my.balances.some((x) => !x.counted)"
-                    class="text-[12.5px] text-muted-foreground"
-                    data-test="not-counted"
-                >
-                    <template
-                        v-for="(b, i) in leave.my.balances.filter(
-                            (x) => !x.counted,
-                        )"
-                        :key="b.typeId"
-                        ><template v-if="i > 0"> · </template>{{ b.name }}: Not
-                        counted</template
-                    >
-                </p>
 
-                <h3 class="mt-1 text-[17px] font-semibold tracking-[-0.01em]">
-                    My requests
-                </h3>
-                <EmptyState
-                    v-if="leave.my.requests.length === 0"
-                    title="No leave requests yet."
-                    description="Apply for leave to see it here."
-                />
-                <template v-else>
-                    <div
-                        class="hidden rounded-[26px] bg-card p-2 shadow-card ring-1 ring-foreground/[0.04] lg:block"
-                    >
-                        <OperationalTable
-                            label="My leave requests"
-                            :columns="6"
-                            min-width="760px"
+                <div :class="HR_CARD" class="flex flex-col gap-3 p-[18px]">
+                    <div>
+                        <h3 :class="HR_H2">My requests</h3>
+                        <p
+                            v-if="leave.my.balances.some((x) => !x.counted)"
+                            class="text-[12.5px] text-muted-foreground"
+                            data-test="not-counted"
                         >
-                            <template #head>
-                                <tr>
-                                    <th scope="col">Dates</th>
-                                    <th scope="col">Type</th>
-                                    <th scope="col">Days</th>
-                                    <th scope="col">Status</th>
-                                    <th scope="col">Evidence</th>
-                                    <th scope="col">
-                                        <span class="sr-only">Action</span>
-                                    </th>
-                                </tr>
-                            </template>
-                            <template #body>
-                                <tr
-                                    v-for="r in leave.my.requests"
-                                    :key="r.publicId"
-                                >
-                                    <td>{{ r.dates }}</td>
-                                    <td>{{ r.type }}</td>
-                                    <td class="tabular-nums">{{ r.days }}</td>
-                                    <td>
-                                        <StatusBadge
-                                            :status="`leave_${r.status}`"
-                                            :label="r.statusLabel"
-                                            :tone="statusTone[r.status]"
-                                        />
-                                    </td>
-                                    <td>
-                                        <p
-                                            v-if="r.evidence"
-                                            class="flex flex-wrap items-center gap-2 text-sm"
-                                            data-test="evidence-cell"
-                                        >
-                                            <span class="text-muted-foreground"
-                                                >Evidence:
-                                                {{
-                                                    fileCountText(
-                                                        r.evidence.files,
-                                                    )
-                                                }}</span
-                                            >
-                                            <Button
-                                                v-if="
-                                                    r.evidence.files.length > 0
-                                                "
-                                                size="sm"
-                                                variant="outline"
-                                                class="min-h-11 sm:min-h-8"
-                                                @click="openEvidence(r)"
-                                                >View<span class="sr-only">
-                                                    files for {{ r.type }},
-                                                    {{ r.dates }}</span
-                                                ></Button
-                                            >
-                                            <Button
-                                                v-if="r.evidence.canAdd"
-                                                size="sm"
-                                                variant="outline"
-                                                class="min-h-11 sm:min-h-8"
-                                                @click="openEvidence(r)"
-                                                >Add file<span class="sr-only">
-                                                    to {{ r.type }},
-                                                    {{ r.dates }}</span
-                                                ></Button
-                                            >
-                                        </p>
-                                    </td>
-                                    <td class="text-right">
-                                        <Button
-                                            v-if="r.canCancel"
-                                            size="sm"
-                                            variant="outline"
-                                            @click="openAction('cancel', r)"
-                                            >Cancel request</Button
-                                        >
-                                    </td>
-                                </tr>
-                            </template>
-                        </OperationalTable>
+                            {{
+                                leave.my.balances
+                                    .filter((x) => !x.counted)
+                                    .map((b) => `${b.name}: Not counted`)
+                                    .join(' · ')
+                            }}
+                        </p>
                     </div>
-                    <ul class="flex flex-col gap-3 lg:hidden">
-                        <li
-                            v-for="r in leave.my.requests"
-                            :key="r.publicId"
-                            class="flex flex-col gap-2 rounded-[22px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
-                        >
-                            <div
-                                class="flex flex-wrap items-center justify-between gap-2"
+                    <EmptyState
+                        v-if="leave.my.requests.length === 0"
+                        title="No leave requests yet."
+                        description="Apply for leave to see it here."
+                    />
+                    <OperationalTable
+                        v-else
+                        label="My leave requests"
+                        :columns="6"
+                        fit
+                        min-width="760px"
+                        :class="HR_TABLE"
+                    >
+                        <template #head>
+                            <tr>
+                                <th scope="col">Dates</th>
+                                <th scope="col">Type</th>
+                                <th scope="col">Days</th>
+                                <th scope="col">Status</th>
+                                <th scope="col">Evidence</th>
+                                <th scope="col">
+                                    <span class="sr-only">Action</span>
+                                </th>
+                            </tr>
+                        </template>
+                        <template #body>
+                            <tr
+                                v-for="r in leave.my.requests"
+                                :key="r.publicId"
                             >
-                                <p class="text-sm font-medium">{{ r.dates }}</p>
-                                <StatusBadge
-                                    :status="`leave_${r.status}`"
-                                    :label="r.statusLabel"
-                                    :tone="statusTone[r.status]"
-                                />
-                            </div>
-                            <p class="text-sm text-muted-foreground">
-                                {{ r.type }} · {{ r.days }}
-                                {{ r.days === '1' ? 'day' : 'days' }}
-                            </p>
-                            <p
-                                v-if="r.evidence"
-                                class="flex flex-wrap items-center gap-2 text-sm"
-                                data-test="evidence-line"
-                            >
-                                <span class="text-muted-foreground"
-                                    >Evidence:
-                                    {{ fileCountText(r.evidence.files) }}</span
+                                <td class="font-semibold">{{ r.dates }}</td>
+                                <td>{{ r.type }}</td>
+                                <td class="tabular-nums">{{ r.days }}</td>
+                                <td>
+                                    <span :class="statusChip[r.status]">{{
+                                        r.statusLabel
+                                    }}</span>
+                                </td>
+                                <td :class="!r.evidence && 'max-sm:!hidden'">
+                                    <button
+                                        v-if="
+                                            r.evidence &&
+                                            (r.evidence.files.length > 0 ||
+                                                r.evidence.canAdd)
+                                        "
+                                        type="button"
+                                        :class="HR_LINK.blue"
+                                        data-test="evidence-cell"
+                                        @click="openEvidence(r)"
+                                    >
+                                        {{
+                                            r.evidence.files.length > 0
+                                                ? `${fileCountText(r.evidence.files)} · View`
+                                                : 'Add file'
+                                        }}<span class="sr-only">
+                                            for {{ r.type }},
+                                            {{ r.dates }}</span
+                                        >
+                                    </button>
+                                    <span
+                                        v-else-if="r.evidence"
+                                        class="text-muted-foreground"
+                                        >{{
+                                            fileCountText(r.evidence.files)
+                                        }}</span
+                                    >
+                                </td>
+                                <td
+                                    class="text-right"
+                                    :class="!r.canCancel && 'max-sm:!hidden'"
                                 >
-                                <Button
-                                    v-if="r.evidence.files.length > 0"
-                                    size="sm"
-                                    variant="outline"
-                                    class="min-h-11 sm:min-h-8"
-                                    @click="openEvidence(r)"
-                                    >View<span class="sr-only">
-                                        files for {{ r.type }},
-                                        {{ r.dates }}</span
-                                    ></Button
-                                >
-                                <Button
-                                    v-if="r.evidence.canAdd"
-                                    size="sm"
-                                    variant="outline"
-                                    class="min-h-11 sm:min-h-8"
-                                    @click="openEvidence(r)"
-                                    >Add file<span class="sr-only">
-                                        to {{ r.type }}, {{ r.dates }}</span
-                                    ></Button
-                                >
-                            </p>
-                            <Button
-                                v-if="r.canCancel"
-                                variant="outline"
-                                class="min-h-11 w-full sm:w-fit"
-                                @click="openAction('cancel', r)"
-                                >Cancel request</Button
-                            >
-                        </li>
-                    </ul>
-                </template>
+                                    <Button
+                                        v-if="r.canCancel"
+                                        variant="outline"
+                                        :class="HR_ROW"
+                                        @click="openAction('cancel', r)"
+                                        >Cancel request</Button
+                                    >
+                                </td>
+                            </tr>
+                        </template>
+                    </OperationalTable>
+                </div>
             </template>
         </section>
 
         <!-- Team calendar -->
         <section
-            v-if="leave.tab === 'calendar' && calendar"
+            v-if="calendar"
             aria-labelledby="calendar-title"
-            class="flex flex-col gap-3"
+            :class="HR_CARD"
+            class="flex flex-col gap-3 p-[18px]"
+            data-test="team-calendar"
         >
-            <h2 id="calendar-title" class="sr-only">Team calendar</h2>
-            <div class="flex flex-wrap items-center gap-3">
-                <div
-                    v-if="branchPills"
-                    class="relative inline-flex w-fit max-w-full flex-wrap rounded-full bg-muted p-[3px]"
-                    role="group"
-                    aria-label="Branch"
-                    data-test="calendar-branch-pills"
-                >
-                    <SlidingPill remember="hr-leave-calendar-branch" />
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 id="calendar-title" :class="HR_H2">Team calendar</h2>
+                <div class="flex items-center gap-2">
                     <Button
-                        v-for="b in leave.branches"
-                        :key="b.id"
-                        variant="ghost"
-                        size="sm"
-                        class="min-h-11 rounded-full sm:min-h-8"
-                        :class="
-                            b.id === leave.branchId
-                                ? 'bg-card text-foreground shadow-card hover:bg-card hover:text-foreground'
-                                : 'text-muted-foreground'
-                        "
-                        :aria-pressed="b.id === leave.branchId"
-                        @click="visit({ branch: b.id, month: calendar?.month })"
-                        >{{ b.name }}</Button
-                    >
-                </div>
-                <div v-else class="grid w-full gap-1 sm:w-56">
-                    <Label for="calendar-branch" class="sr-only">Branch</Label>
-                    <OperationalSelect
-                        id="calendar-branch"
-                        :model-value="leave.branchId ?? ''"
-                        :options="branchOptions"
-                        label="Branch"
-                        @update:model-value="
-                            (v: string | number) =>
-                                visit({ branch: v, month: calendar?.month })
-                        "
-                    />
-                </div>
-                <div class="flex items-center gap-1 lg:ml-auto">
-                    <Button
-                        variant="ghost"
                         size="icon"
-                        class="size-11 rounded-full text-primary sm:size-8"
+                        class="rounded-full"
                         aria-label="Previous month"
                         @click="visit({ month: calendar.previous })"
                         ><ChevronLeft class="size-4" aria-hidden="true"
                     /></Button>
                     <span
-                        class="px-2 text-sm font-semibold whitespace-nowrap tabular-nums"
+                        class="inline-flex min-h-11 items-center rounded-full bg-muted px-4 text-[13.5px] font-semibold whitespace-nowrap tabular-nums lg:min-h-9"
+                        aria-live="polite"
                         data-test="month-label"
                         >{{ calendar.monthLabel }}</span
                     >
                     <Button
-                        variant="ghost"
                         size="icon"
-                        class="size-11 rounded-full text-primary sm:size-8"
+                        class="rounded-full"
                         aria-label="Next month"
                         @click="visit({ month: calendar.next })"
                         ><ChevronRight class="size-4" aria-hidden="true"
                     /></Button>
                 </div>
+            </div>
+            <PolicyTabs
+                v-if="branchPills"
+                :model-value="String(leave.branchId)"
+                :options="
+                    leave.branches.map((b) => ({
+                        value: String(b.id),
+                        label: b.name,
+                    }))
+                "
+                label="Branch"
+                remember="hr-leave-calendar-branch"
+                data-test="calendar-branch-pills"
+                @update:model-value="
+                    (v: string) => visit({ branch: v, month: calendar?.month })
+                "
+            />
+            <div v-else class="grid w-full gap-1 sm:w-56">
+                <Label for="calendar-branch" class="sr-only">Branch</Label>
+                <OperationalSelect
+                    id="calendar-branch"
+                    :model-value="leave.branchId ?? ''"
+                    :options="branchOptions"
+                    label="Branch"
+                    @update:model-value="
+                        (v: string | number) =>
+                            visit({ branch: v, month: calendar?.month })
+                    "
+                />
             </div>
             <p
                 v-if="!calendar.workingDaysSet"
@@ -1213,9 +656,7 @@ const pill = (on: boolean) =>
             >
                 Working days are not set up for this branch yet.
             </p>
-            <div
-                class="hidden rounded-[26px] bg-card p-3 shadow-card ring-1 ring-foreground/[0.04] lg:block"
-            >
+            <div class="hidden lg:block">
                 <!-- Fixed layout: 28-31 narrow day columns share the width, so the month fits at 1366 with no sideways scroll (TABLE-RULE). -->
                 <table
                     class="w-full table-fixed text-sm"
@@ -1225,7 +666,7 @@ const pill = (on: boolean) =>
                         <tr>
                             <th
                                 scope="col"
-                                class="w-48 py-1 pr-2 text-left text-[13px] font-semibold text-muted-foreground"
+                                class="w-44 py-1.5 pr-2 text-left text-[12.5px] font-semibold text-muted-foreground"
                             >
                                 Staff
                             </th>
@@ -1233,11 +674,7 @@ const pill = (on: boolean) =>
                                 v-for="day in calendar.days"
                                 :key="day.date"
                                 scope="col"
-                                class="px-0 py-1 text-center text-xs font-medium"
-                                :class="[
-                                    day.holiday ? 'bg-muted' : '',
-                                    !day.working ? 'text-muted-foreground' : '',
-                                ]"
+                                class="px-0 py-1.5 text-center text-[12.5px] font-semibold text-muted-foreground"
                                 :title="day.holiday ?? undefined"
                             >
                                 <span class="block">{{ day.weekday[0] }}</span>
@@ -1254,7 +691,7 @@ const pill = (on: boolean) =>
                         <tr v-if="calendar.rows.length === 0">
                             <td
                                 :colspan="calendar.days.length + 1"
-                                class="py-6 text-center text-sm text-muted-foreground"
+                                class="border-t border-border/60 py-6 text-center text-sm text-muted-foreground"
                             >
                                 Nobody is on approved leave this month.
                             </td>
@@ -1262,11 +699,11 @@ const pill = (on: boolean) =>
                         <tr
                             v-for="row in calendar.rows"
                             :key="row.name"
-                            class="border-t border-background"
+                            class="border-t border-border/60"
                         >
                             <th
                                 scope="row"
-                                class="truncate py-1.5 pr-2 text-left text-sm font-medium"
+                                class="truncate py-2.5 pr-2 text-left text-sm font-semibold"
                                 :title="row.name"
                             >
                                 {{ row.name }}
@@ -1274,12 +711,11 @@ const pill = (on: boolean) =>
                             <td
                                 v-for="day in calendar.days"
                                 :key="day.date"
-                                class="px-0 py-1.5 text-center text-xs"
-                                :class="day.holiday ? 'bg-muted' : ''"
+                                class="px-0 py-2.5"
                             >
                                 <span
                                     v-if="row.cells[day.date]"
-                                    class="mx-px flex h-6 items-center justify-center rounded-md text-xs font-semibold"
+                                    class="mx-auto flex h-[22px] w-[18px] items-center justify-center rounded-full text-xs font-semibold"
                                     :class="LEAVE_CELL[row.cells[day.date]]"
                                     :title="
                                         cellName(
@@ -1301,28 +737,20 @@ const pill = (on: boolean) =>
                                         )
                                     }}</span></span
                                 >
+                                <span
+                                    v-else-if="day.holiday"
+                                    aria-hidden="true"
+                                    class="mx-auto block h-[22px] w-[18px] rounded-full bg-muted"
+                                ></span>
                             </td>
                         </tr>
                     </tbody>
                 </table>
-                <p
-                    class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground"
-                >
-                    <span class="inline-flex items-center gap-1.5"
-                        ><span
-                            aria-hidden="true"
-                            class="inline-block size-3 rounded-[4px]"
-                            :class="LEAVE_CELL.full"
-                        ></span
-                        >On leave</span
-                    ><span class="inline-flex items-center gap-1.5"
-                        ><span
-                            aria-hidden="true"
-                            class="inline-block size-3 rounded-[4px]"
-                            :class="LEAVE_CELL.half"
-                        ></span
-                        >Half day</span
-                    ><span>Shaded columns are public holidays.</span>
+                <p :class="HR_NOTE" class="mt-3">
+                    Blue = On leave · ½ = Half day · Grey = public
+                    holiday<template v-if="holidayNames"
+                        >. {{ holidayNames }}</template
+                    >
                 </p>
             </div>
             <ul class="flex flex-col gap-2 lg:hidden" data-test="calendar-days">
@@ -1335,7 +763,7 @@ const pill = (on: boolean) =>
                 <li
                     v-for="day in calendarDays"
                     :key="day.date"
-                    class="rounded-[18px] bg-card p-3 text-sm shadow-card ring-1 ring-foreground/[0.04]"
+                    class="border-t border-border/60 py-2.5 text-sm"
                 >
                     <p class="flex flex-wrap items-center gap-2">
                         <span class="font-medium">{{ day.label }}</span>
@@ -2143,345 +1571,283 @@ const pill = (on: boolean) =>
             </HrFormDialog>
         </section>
 
-        <!-- Apply sheet -->
-        <Sheet v-model:open="applyOpen">
-            <SheetContent
-                side="right"
-                class="w-full gap-0 overflow-y-auto sm:max-w-lg"
-                data-test="apply-sheet"
+        <!-- Apply -->
+        <HrFormDialog
+            v-model:open="applyOpen"
+            title="Apply for leave"
+            :hero="{
+                label: chosenType?.name ?? 'Choose a leave type',
+                value: applyDates,
+                detail: applyDetail,
+            }"
+            data-test="apply-sheet"
+        >
+            <p
+                class="sr-only"
+                role="status"
+                aria-live="polite"
+                data-test="apply-summary"
             >
-                <SheetHeader class="px-4 pt-5 pb-3">
-                    <SheetTitle>Apply for leave</SheetTitle>
-                    <SheetDescription class="sr-only"
-                        >Someone else approves your request.</SheetDescription
-                    >
-                </SheetHeader>
-                <form
-                    id="apply-form"
-                    class="flex flex-1 flex-col gap-3 px-4 pb-4"
-                    @submit.prevent="sendApply"
+                {{ preview.text }}
+            </p>
+            <form
+                id="apply-form"
+                class="flex flex-col gap-3.5"
+                @submit.prevent="sendApply"
+            >
+                <p
+                    v-if="
+                        !preview.text &&
+                        preview.error &&
+                        preview.error !== applyForm.errors.end_date
+                    "
+                    class="text-sm text-destructive"
+                    role="status"
+                    aria-live="polite"
                 >
-                    <!-- The request as the approver will see it; it follows the form. -->
+                    {{ preview.error }}
+                </p>
+
+                <section class="flex flex-col gap-1.5">
+                    <Label for="apply-type">Leave type *</Label>
                     <div
-                        class="flex items-center gap-3 rounded-[20px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] px-4 py-3.5 text-white dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]"
-                        data-test="apply-band"
+                        id="apply-type"
+                        class="grid grid-cols-2 gap-1.5 sm:grid-cols-3"
+                        role="group"
+                        aria-label="Leave type"
+                        data-test="apply-type-cards"
                     >
-                        <div
-                            v-if="applyTile"
-                            class="flex min-w-12 flex-col items-center rounded-[14px] bg-white/[0.18] px-2.5 py-1.5 leading-tight"
+                        <button
+                            v-for="t in leave.my?.types ?? []"
+                            :key="t.id"
+                            type="button"
+                            class="flex min-h-14 flex-col items-start justify-center rounded-[14px] px-3 py-2 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            :class="
+                                String(applyForm.leave_type_id) === String(t.id)
+                                    ? 'bg-primary/15 text-foreground'
+                                    : 'bg-muted text-foreground/80 hover:bg-muted/70'
+                            "
+                            :aria-pressed="
+                                String(applyForm.leave_type_id) === String(t.id)
+                            "
+                            @click="applyForm.leave_type_id = t.id"
                         >
                             <span
-                                class="text-lg font-bold whitespace-nowrap tabular-nums"
-                                >{{ applyTile.day }}</span
-                            >
-                            <span class="text-xs whitespace-nowrap">{{
-                                applyTile.sub
-                            }}</span>
-                        </div>
-                        <div class="flex min-w-0 flex-col gap-0.5">
-                            <p
-                                v-if="preview.text"
-                                class="text-base font-semibold"
-                                role="status"
-                                aria-live="polite"
-                                data-test="apply-summary"
-                            >
-                                {{ preview.text }}
-                            </p>
-                            <p v-else class="text-base font-semibold">
-                                {{
-                                    applyForm.start_date
-                                        ? 'Counting the working days…'
-                                        : 'Choose your dates'
-                                }}
-                            </p>
-                            <p class="truncate text-[12.5px] text-white/85">
-                                {{ applyLine }}
-                            </p>
-                            <p class="mt-1 flex flex-wrap gap-1.5">
-                                <span
-                                    class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
-                                    >Someone else approves your request</span
-                                >
-                            </p>
-                        </div>
-                    </div>
-                    <p
-                        v-if="
-                            !preview.text &&
-                            preview.error &&
-                            preview.error !== applyForm.errors.end_date
-                        "
-                        class="text-sm text-destructive"
-                        role="status"
-                        aria-live="polite"
-                    >
-                        {{ preview.error }}
-                    </p>
-
-                    <section
-                        class="flex flex-col gap-1.5 rounded-[18px] bg-muted/50 px-4 py-3"
-                    >
-                        <Label for="apply-type">Leave type *</Label>
-                        <div
-                            id="apply-type"
-                            class="grid grid-cols-2 gap-1.5 sm:grid-cols-3"
-                            role="group"
-                            aria-label="Leave type"
-                            data-test="apply-type-cards"
-                        >
-                            <button
-                                v-for="t in leave.my?.types ?? []"
-                                :key="t.id"
-                                type="button"
-                                class="flex min-h-14 flex-col items-start justify-center rounded-[14px] px-3 py-2 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                class="text-[13px] leading-tight"
                                 :class="
                                     String(applyForm.leave_type_id) ===
                                     String(t.id)
-                                        ? 'bg-primary/15 text-foreground'
-                                        : 'bg-muted text-foreground/80 hover:bg-muted/70'
+                                        ? 'font-semibold'
+                                        : 'font-medium'
                                 "
-                                :aria-pressed="
-                                    String(applyForm.leave_type_id) ===
-                                    String(t.id)
-                                "
-                                @click="applyForm.leave_type_id = t.id"
+                                >{{ t.name }}</span
                             >
-                                <span
-                                    class="text-[13px] leading-tight"
-                                    :class="
-                                        String(applyForm.leave_type_id) ===
-                                        String(t.id)
-                                            ? 'font-semibold'
-                                            : 'font-medium'
-                                    "
-                                    >{{ t.name }}</span
-                                >
-                                <span class="text-xs text-muted-foreground">{{
-                                    typeLeft(t)
-                                }}</span>
-                            </button>
-                        </div>
-                        <InputError :message="applyForm.errors.leave_type_id" />
-                    </section>
+                            <span class="text-xs text-muted-foreground">{{
+                                typeLeft(t)
+                            }}</span>
+                        </button>
+                    </div>
+                    <InputError :message="applyForm.errors.leave_type_id" />
+                </section>
 
-                    <section
-                        class="flex flex-col gap-3 rounded-[18px] bg-muted/50 px-4 py-3"
-                    >
-                        <div class="grid grid-cols-2 items-start gap-3">
-                            <div class="grid gap-1.5">
-                                <Label for="apply-start">Start date *</Label>
-                                <DateField
-                                    id="apply-start"
-                                    v-model="applyForm.start_date"
-                                    :aria-invalid="
-                                        applyForm.errors.start_date
-                                            ? 'true'
-                                            : undefined
-                                    "
-                                    @change="
-                                        applyForm.end_date ||
-                                        (applyForm.end_date =
-                                            applyForm.start_date)
-                                    "
-                                />
-                                <InputError
-                                    :message="applyForm.errors.start_date"
-                                />
-                            </div>
-                            <div class="grid gap-1.5">
-                                <Label for="apply-end">End date *</Label>
-                                <DateField
-                                    id="apply-end"
-                                    v-model="applyForm.end_date"
-                                    :min="applyForm.start_date || undefined"
-                                    :aria-invalid="
-                                        applyForm.errors.end_date
-                                            ? 'true'
-                                            : undefined
-                                    "
-                                />
-                                <InputError
-                                    :message="applyForm.errors.end_date"
-                                />
-                            </div>
+                <section class="flex flex-col gap-3">
+                    <div class="grid grid-cols-2 items-start gap-3">
+                        <div class="grid gap-1.5">
+                            <Label for="apply-start">Start date *</Label>
+                            <DateField
+                                id="apply-start"
+                                v-model="applyForm.start_date"
+                                :aria-invalid="
+                                    applyForm.errors.start_date
+                                        ? 'true'
+                                        : undefined
+                                "
+                                @change="
+                                    applyForm.end_date ||
+                                    (applyForm.end_date = applyForm.start_date)
+                                "
+                            />
+                            <InputError
+                                :message="applyForm.errors.start_date"
+                            />
                         </div>
-                        <template v-if="chosenType?.allowHalfDays">
-                            <div class="grid gap-1.5">
-                                <Label for="apply-first">{{
+                        <div class="grid gap-1.5">
+                            <Label for="apply-end">End date *</Label>
+                            <DateField
+                                id="apply-end"
+                                v-model="applyForm.end_date"
+                                :min="applyForm.start_date || undefined"
+                                :aria-invalid="
+                                    applyForm.errors.end_date
+                                        ? 'true'
+                                        : undefined
+                                "
+                            />
+                            <InputError :message="applyForm.errors.end_date" />
+                        </div>
+                    </div>
+                    <template v-if="chosenType?.allowHalfDays">
+                        <div class="grid gap-1.5">
+                            <Label for="apply-first">{{
+                                singleDay
+                                    ? 'Half day'
+                                    : 'Half day on the first day'
+                            }}</Label>
+                            <div
+                                id="apply-first"
+                                class="relative grid grid-cols-1 gap-0.5 rounded-[18px] bg-muted p-[3px] sm:inline-flex sm:w-fit sm:max-w-full sm:flex-wrap sm:rounded-full"
+                                role="group"
+                                :aria-label="
                                     singleDay
                                         ? 'Half day'
                                         : 'Half day on the first day'
-                                }}</Label>
-                                <div
-                                    id="apply-first"
-                                    class="relative grid grid-cols-1 gap-0.5 rounded-[18px] bg-muted p-[3px] sm:inline-flex sm:w-fit sm:max-w-full sm:flex-wrap sm:rounded-full"
-                                    role="group"
-                                    :aria-label="
-                                        singleDay
-                                            ? 'Half day'
-                                            : 'Half day on the first day'
+                                "
+                            >
+                                <SlidingPill />
+                                <Button
+                                    v-for="o in firstDayOptions"
+                                    :key="o.value"
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    class="min-h-11 rounded-full sm:min-h-8"
+                                    :class="
+                                        pill(applyForm.start_part === o.value)
                                     "
+                                    :aria-pressed="
+                                        applyForm.start_part === o.value
+                                    "
+                                    @click="applyForm.start_part = o.value"
+                                    >{{ o.label }}</Button
                                 >
-                                    <SlidingPill />
-                                    <Button
-                                        v-for="o in firstDayOptions"
-                                        :key="o.value"
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        class="min-h-11 rounded-full sm:min-h-8"
-                                        :class="
-                                            pill(
-                                                applyForm.start_part ===
-                                                    o.value,
-                                            )
-                                        "
-                                        :aria-pressed="
-                                            applyForm.start_part === o.value
-                                        "
-                                        @click="applyForm.start_part = o.value"
-                                        >{{ o.label }}</Button
-                                    >
-                                </div>
-                                <InputError
-                                    :message="applyForm.errors.start_part"
-                                />
                             </div>
-                            <div v-if="!singleDay" class="grid gap-1.5">
-                                <Label for="apply-last"
-                                    >Half day on the last day</Label
-                                >
-                                <div
-                                    id="apply-last"
-                                    class="relative grid grid-cols-1 gap-0.5 rounded-[18px] bg-muted p-[3px] sm:inline-flex sm:w-fit sm:max-w-full sm:flex-wrap sm:rounded-full"
-                                    role="group"
-                                    aria-label="Half day on the last day"
-                                >
-                                    <SlidingPill />
-                                    <Button
-                                        v-for="o in lastDayOptions"
-                                        :key="o.value"
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        class="min-h-11 rounded-full sm:min-h-8"
-                                        :class="
-                                            pill(applyForm.end_part === o.value)
-                                        "
-                                        :aria-pressed="
-                                            applyForm.end_part === o.value
-                                        "
-                                        @click="applyForm.end_part = o.value"
-                                        >{{ o.label }}</Button
-                                    >
-                                </div>
-                                <InputError
-                                    :message="applyForm.errors.end_part"
-                                />
-                            </div>
-                        </template>
-                    </section>
-
-                    <section
-                        class="flex flex-col gap-3 rounded-[18px] bg-muted/50 px-4 py-3"
-                    >
-                        <div class="grid gap-1.5">
-                            <Label for="apply-reason">Reason</Label>
-                            <Textarea
-                                id="apply-reason"
-                                v-model="applyForm.reason"
-                                maxlength="300"
-                                rows="3"
-                                aria-describedby="apply-reason-help"
-                            />
-                            <p
-                                id="apply-reason-help"
-                                class="text-xs text-muted-foreground"
-                            >
-                                Do not write medical details here.
-                            </p>
-                            <InputError :message="applyForm.errors.reason" />
-                        </div>
-                        <div
-                            v-if="chosenType?.evidenceNeeded"
-                            class="grid gap-1.5"
-                        >
-                            <Label for="apply-evidence"
-                                >Evidence reference</Label
-                            >
-                            <Input
-                                id="apply-evidence"
-                                v-model="applyForm.evidence_reference"
-                                maxlength="100"
-                                class="h-11 sm:h-9"
-                                aria-describedby="apply-evidence-help"
-                            />
-                            <p
-                                id="apply-evidence-help"
-                                class="text-xs text-muted-foreground"
-                            >
-                                For example, the MC serial number. HR checks the
-                                paper copy.
-                            </p>
                             <InputError
-                                :message="applyForm.errors.evidence_reference"
+                                :message="applyForm.errors.start_part"
                             />
                         </div>
-                        <div
-                            v-if="chosenType?.acceptsFiles"
-                            class="grid gap-1.5"
-                            data-test="apply-files"
-                        >
-                            <span
-                                class="text-sm font-medium"
-                                id="apply-files-label"
-                                >Photo or PDF (optional)</span
+                        <div v-if="!singleDay" class="grid gap-1.5">
+                            <Label for="apply-last"
+                                >Half day on the last day</Label
                             >
-                            <input
-                                ref="applyFileInput"
-                                type="file"
-                                class="sr-only"
-                                accept="image/jpeg,image/png,application/pdf"
-                                multiple
-                                tabindex="-1"
-                                aria-hidden="true"
-                                @change="chooseApplyFiles"
-                            />
-                            <Button
-                                type="button"
-                                variant="outline"
-                                class="min-h-11 w-full sm:min-h-9 sm:w-fit"
-                                aria-describedby="apply-files-help"
-                                :disabled="applyForm.evidence_files.length >= 3"
-                                @click="applyFileInput?.click()"
-                                >Add a photo or PDF</Button
+                            <div
+                                id="apply-last"
+                                class="relative grid grid-cols-1 gap-0.5 rounded-[18px] bg-muted p-[3px] sm:inline-flex sm:w-fit sm:max-w-full sm:flex-wrap sm:rounded-full"
+                                role="group"
+                                aria-label="Half day on the last day"
                             >
-                            <ul
-                                v-if="applyForm.evidence_files.length > 0"
-                                class="flex flex-col gap-1 text-sm"
-                            >
-                                <li
-                                    v-for="(f, i) in applyForm.evidence_files"
-                                    :key="`${f.name}-${i}`"
-                                    class="flex min-w-0 items-center justify-between gap-2"
+                                <SlidingPill />
+                                <Button
+                                    v-for="o in lastDayOptions"
+                                    :key="o.value"
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    class="min-h-11 rounded-full sm:min-h-8"
+                                    :class="
+                                        pill(applyForm.end_part === o.value)
+                                    "
+                                    :aria-pressed="
+                                        applyForm.end_part === o.value
+                                    "
+                                    @click="applyForm.end_part = o.value"
+                                    >{{ o.label }}</Button
                                 >
-                                    <span class="min-w-0 truncate"
-                                        >{{ f.name }} ·
-                                        {{ sizeLabel(f.size) }}</span
-                                    >
-                                    <Button
-                                        type="button"
-                                        variant="link"
-                                        class="min-h-11 min-w-11 shrink-0 px-3 sm:min-h-8"
-                                        :aria-label="`Remove ${f.name}`"
-                                        @click="dropApplyFile(i)"
-                                        >Remove</Button
-                                    >
-                                </li>
-                            </ul>
-                            <!-- prettier-ignore -->
-                            <p
+                            </div>
+                            <InputError :message="applyForm.errors.end_part" />
+                        </div>
+                    </template>
+                </section>
+
+                <section class="flex flex-col gap-3">
+                    <div class="grid gap-1.5">
+                        <Label for="apply-reason">Reason</Label>
+                        <Textarea
+                            id="apply-reason"
+                            v-model="applyForm.reason"
+                            maxlength="300"
+                            rows="3"
+                            aria-describedby="apply-reason-help"
+                        />
+                        <p
+                            id="apply-reason-help"
+                            class="text-xs text-muted-foreground"
+                        >
+                            Do not write medical details here.
+                        </p>
+                        <InputError :message="applyForm.errors.reason" />
+                    </div>
+                    <div v-if="chosenType?.evidenceNeeded" class="grid gap-1.5">
+                        <Label for="apply-evidence">Evidence reference</Label>
+                        <Input
+                            id="apply-evidence"
+                            v-model="applyForm.evidence_reference"
+                            maxlength="100"
+                            class="h-11 sm:h-9"
+                            aria-describedby="apply-evidence-help"
+                        />
+                        <p
+                            id="apply-evidence-help"
+                            class="text-xs text-muted-foreground"
+                        >
+                            For example, the MC serial number. HR checks the
+                            paper copy.
+                        </p>
+                        <InputError
+                            :message="applyForm.errors.evidence_reference"
+                        />
+                    </div>
+                    <div
+                        v-if="chosenType?.acceptsFiles"
+                        class="grid gap-1.5"
+                        data-test="apply-files"
+                    >
+                        <span class="text-sm font-medium" id="apply-files-label"
+                            >Photo or PDF (optional)</span
+                        >
+                        <input
+                            ref="applyFileInput"
+                            type="file"
+                            class="sr-only"
+                            accept="image/jpeg,image/png,application/pdf"
+                            multiple
+                            tabindex="-1"
+                            aria-hidden="true"
+                            @change="chooseApplyFiles"
+                        />
+                        <Button
+                            type="button"
+                            variant="outline"
+                            class="min-h-11 w-full sm:min-h-9 sm:w-fit"
+                            aria-describedby="apply-files-help"
+                            :disabled="applyForm.evidence_files.length >= 3"
+                            @click="applyFileInput?.click()"
+                            >Add a photo or PDF</Button
+                        >
+                        <ul
+                            v-if="applyForm.evidence_files.length > 0"
+                            class="flex flex-col gap-1 text-sm"
+                        >
+                            <li
+                                v-for="(f, i) in applyForm.evidence_files"
+                                :key="`${f.name}-${i}`"
+                                class="flex min-w-0 items-center justify-between gap-2"
+                            >
+                                <span class="min-w-0 truncate"
+                                    >{{ f.name }} ·
+                                    {{ sizeLabel(f.size) }}</span
+                                >
+                                <Button
+                                    type="button"
+                                    variant="link"
+                                    class="min-h-11 min-w-11 shrink-0 px-3 sm:min-h-8"
+                                    :aria-label="`Remove ${f.name}`"
+                                    @click="dropApplyFile(i)"
+                                    >Remove</Button
+                                >
+                            </li>
+                        </ul>
+                        <!-- prettier-ignore -->
+                        <p
                                 id="apply-files-help"
                                 class="text-xs text-muted-foreground"
                             >
@@ -2494,206 +1860,191 @@ const pill = (on: boolean) =>
                                     your leave.</template
                                 >
                             </p>
-                            <InputError :message="applyFileError" />
-                        </div>
-                    </section>
-                </form>
-                <div
-                    class="sticky bottom-0 z-10 mt-auto flex gap-2 border-t bg-background px-4 py-3"
-                    data-test="apply-foot"
-                >
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        class="min-h-11 flex-1"
-                        @click="applyOpen = false"
-                        >Cancel</Button
-                    >
-                    <Button
-                        type="submit"
-                        form="apply-form"
-                        class="min-h-11 flex-[2]"
-                        :disabled="applyForm.processing"
-                        >{{
-                            applyForm.processing
-                                ? applyForm.evidence_files.length > 0
-                                    ? 'Uploading…'
-                                    : 'Sending…'
-                                : 'Send request'
-                        }}</Button
-                    >
-                </div>
-            </SheetContent>
-        </Sheet>
-
-        <!-- Evidence panel (HR-2b) -->
-        <Sheet v-model:open="evidence.open">
-            <SheetContent
-                side="right"
-                class="w-full gap-0 overflow-y-auto sm:max-w-lg"
-            >
-                <SheetHeader class="px-4 pt-5 pb-3">
-                    <SheetTitle>Evidence</SheetTitle>
-                    <SheetDescription class="sr-only"
-                        >The photos and PDFs for this leave
-                        request.</SheetDescription
-                    >
-                </SheetHeader>
-                <div
-                    v-if="evidenceRow?.evidence"
-                    class="flex flex-1 flex-col gap-3 px-4 pb-4"
-                    data-test="evidence-panel"
-                >
-                    <!-- Owner picked B (9 Dec): a blue band, then the files as tiles, two to a row. -->
-                    <div
-                        class="flex flex-col gap-0.5 rounded-[20px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] px-4 py-3.5 text-white dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]"
-                        data-test="evidence-band"
-                    >
-                        <p class="text-base font-semibold">
-                            {{ fileCountText(evidenceRow.evidence.files) }}
-                        </p>
-                        <p class="text-[12.5px] text-white/85">
-                            {{
-                                evidenceRow.person
-                                    ? `${evidenceRow.person} · `
-                                    : ''
-                            }}{{ evidenceRow.type }} · {{ evidenceRow.dates }}
-                        </p>
-                        <p
-                            v-if="evidenceRow.evidence.retentionDays"
-                            class="mt-1 flex flex-wrap gap-1.5"
-                        >
-                            <span
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
-                                >Files are kept for
-                                {{ evidenceRow.evidence.retentionDays }} days
-                                after the leave</span
-                            >
-                        </p>
+                        <InputError :message="applyFileError" />
                     </div>
-                    <EmptyState
-                        v-if="evidenceRow.evidence.files.length === 0"
-                        title="No files yet."
-                        description="Add a photo or PDF of the MC."
-                    />
-                    <ul
-                        v-else
-                        class="grid grid-cols-2 gap-2"
-                        data-test="evidence-grid"
-                    >
-                        <li
-                            v-for="f in evidenceRow.evidence.files"
-                            :key="f.publicId"
-                            class="flex min-w-0 flex-col gap-2 rounded-[18px] bg-muted/50 p-2"
-                        >
-                            <a
-                                v-if="f.kind !== 'pdf'"
-                                :href="f.url"
-                                target="_blank"
-                                rel="noopener"
-                                class="block rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                :aria-label="`Open ${f.label} full size`"
-                            >
-                                <div
-                                    class="overflow-hidden rounded-lg border bg-muted p-2"
-                                >
-                                    <img
-                                        :src="f.url"
-                                        :alt="
-                                            photoAlt(
-                                                f,
-                                                evidenceRow.evidence.files,
-                                            )
-                                        "
-                                        class="mx-auto block h-28 w-full object-cover"
-                                        loading="lazy"
-                                    />
-                                </div>
-                            </a>
-                            <a
-                                v-else
-                                :href="f.url"
-                                class="flex h-[8.5rem] flex-col items-center justify-center gap-1 rounded-lg bg-muted text-sm font-medium text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                            >
-                                <FileText
-                                    class="size-7 text-muted-foreground"
-                                    aria-hidden="true"
-                                />
-                                Download PDF<span class="sr-only">
-                                    {{ f.label }}</span
-                                >
-                            </a>
-                            <div class="flex flex-col gap-0.5 px-1">
-                                <p class="truncate text-[13px] font-medium">
-                                    {{ f.label }} · {{ f.size }}
-                                </p>
-                                <p class="text-xs text-muted-foreground">
-                                    Added by {{ f.addedBy }} on {{ f.addedOn
-                                    }}<template v-if="f.onBehalf">
-                                        (paper copy scanned by HR)</template
-                                    >
-                                </p>
-                                <Button
-                                    v-if="f.canRemove"
-                                    variant="ghost"
-                                    size="sm"
-                                    class="-ml-2 min-h-11 w-fit px-2 text-destructive sm:min-h-8"
-                                    :aria-label="`Remove ${f.label}`"
-                                    @click="openRemoval(f)"
-                                    >Remove</Button
-                                >
-                            </div>
-                        </li>
-                    </ul>
-                    <template v-if="evidenceRow.evidence.canAdd">
-                        <input
-                            ref="evidenceFileInput"
-                            type="file"
-                            class="sr-only"
-                            accept="image/jpeg,image/png,application/pdf"
-                            tabindex="-1"
-                            aria-hidden="true"
-                            @change="uploadEvidence"
-                        />
-                        <p
-                            id="evidence-help"
-                            class="text-xs text-muted-foreground"
-                        >
-                            JPG, PNG or PDF, up to 5 MB. Tap a photo to see it
-                            full size.
-                        </p>
-                        <InputError :message="evidence.error" />
-                    </template>
-                </div>
-                <div
-                    class="sticky bottom-0 z-10 mt-auto flex gap-2 border-t bg-background px-4 py-3"
-                    data-test="evidence-foot"
+                </section>
+            </form>
+            <template #foot>
+                <Button
+                    type="button"
+                    variant="outline"
+                    @click="applyOpen = false"
+                    >Cancel</Button
                 >
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        class="min-h-11 flex-1"
-                        @click="evidence.open = false"
-                        >Close</Button
-                    >
-                    <Button
-                        v-if="evidenceRow?.evidence?.canAdd"
-                        type="button"
-                        class="min-h-11 flex-[2]"
-                        aria-describedby="evidence-help"
-                        :disabled="evidence.uploading"
-                        @click="evidenceFileInput?.click()"
-                        >{{
-                            evidence.uploading
+                <Button
+                    type="submit"
+                    form="apply-form"
+                    :disabled="applyForm.processing"
+                    >{{
+                        applyForm.processing
+                            ? applyForm.evidence_files.length > 0
                                 ? 'Uploading…'
-                                : 'Add a photo or PDF'
-                        }}</Button
+                                : 'Sending…'
+                            : 'Send request'
+                    }}</Button
+                >
+            </template>
+        </HrFormDialog>
+
+        <!-- One request, then who covers its shifts -->
+        <RequestDialog
+            v-if="requestRow && leave.approvals"
+            v-model:open="request.open"
+            :row="requestRow"
+            :approved="leave.approvals.approved"
+            :today="leave.today"
+            :cover="cover"
+            :cover-error="coverError"
+            :can-cover="holds('hr.roster.manage.organisation')"
+            @approve="openAction('approve', requestRow)"
+            @reject="openAction('reject', requestRow)"
+            @cancel="openAction('manager-cancel', requestRow)"
+            @cover="openCover(requestRow)"
+            @evidence="'evidence' in requestRow && openEvidence(requestRow)"
+        />
+        <CoverPicker
+            v-if="requestRow"
+            v-model:open="coverOpen"
+            :row="requestRow"
+            :cover="cover"
+            :cover-error="coverError"
+            :can-post="holds('hr.open_shifts.manage.organisation')"
+        />
+
+        <!-- Evidence panel (HR-2b). The keys mount this and the questions after the request's pop-up, so they open on top. -->
+        <HrFormDialog
+            :key="`evidence-${request.id}`"
+            v-model:open="evidence.open"
+            title="Evidence"
+            :hero="{
+                label: dots(evidenceRow?.person, evidenceRow?.type),
+                value: fileCountText(evidenceRow?.evidence?.files ?? []),
+                detail: evidenceRow?.dates,
+            }"
+        >
+            <div
+                v-if="evidenceRow?.evidence"
+                class="flex flex-col gap-3"
+                data-test="evidence-panel"
+            >
+                <EmptyState
+                    v-if="evidenceRow.evidence.files.length === 0"
+                    title="No files yet."
+                    description="Add a photo or PDF of the MC."
+                />
+                <ul
+                    v-else
+                    class="grid grid-cols-2 gap-2"
+                    data-test="evidence-grid"
+                >
+                    <li
+                        v-for="f in evidenceRow.evidence.files"
+                        :key="f.publicId"
+                        class="flex min-w-0 flex-col gap-2 rounded-[18px] bg-muted/50 p-2"
                     >
-                </div>
-            </SheetContent>
-        </Sheet>
+                        <a
+                            v-if="f.kind !== 'pdf'"
+                            :href="f.url"
+                            target="_blank"
+                            rel="noopener"
+                            class="block rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            :aria-label="`Open ${f.label} full size`"
+                        >
+                            <div
+                                class="overflow-hidden rounded-lg border bg-muted p-2"
+                            >
+                                <img
+                                    :src="f.url"
+                                    :alt="
+                                        photoAlt(f, evidenceRow.evidence.files)
+                                    "
+                                    class="mx-auto block h-28 w-full object-cover"
+                                    loading="lazy"
+                                />
+                            </div>
+                        </a>
+                        <a
+                            v-else
+                            :href="f.url"
+                            class="flex h-[8.5rem] flex-col items-center justify-center gap-1 rounded-lg bg-muted text-sm font-medium text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        >
+                            <FileText
+                                class="size-7 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                            Download PDF<span class="sr-only">
+                                {{ f.label }}</span
+                            >
+                        </a>
+                        <div class="flex flex-col gap-0.5 px-1">
+                            <p class="truncate text-[13px] font-medium">
+                                {{ f.label }} · {{ f.size }}
+                            </p>
+                            <p class="text-xs text-muted-foreground">
+                                Added by {{ f.addedBy }} on {{ f.addedOn
+                                }}<template v-if="f.onBehalf">
+                                    (paper copy scanned by HR)</template
+                                >
+                            </p>
+                            <Button
+                                v-if="f.canRemove"
+                                variant="ghost"
+                                size="sm"
+                                class="-ml-2 min-h-11 w-fit px-2 text-destructive sm:min-h-8"
+                                :aria-label="`Remove ${f.label}`"
+                                @click="openRemoval(f)"
+                                >Remove</Button
+                            >
+                        </div>
+                    </li>
+                </ul>
+                <template v-if="evidenceRow.evidence.canAdd">
+                    <input
+                        ref="evidenceFileInput"
+                        type="file"
+                        class="sr-only"
+                        accept="image/jpeg,image/png,application/pdf"
+                        tabindex="-1"
+                        aria-hidden="true"
+                        @change="uploadEvidence"
+                    />
+                    <p id="evidence-help" class="text-xs text-muted-foreground">
+                        JPG, PNG or PDF, up to 5 MB. Tap a photo to see it full
+                        size.
+                    </p>
+                    <InputError :message="evidence.error" />
+                </template>
+                <p
+                    v-if="evidenceRow.evidence.retentionDays"
+                    class="text-xs text-muted-foreground"
+                >
+                    Files are kept for
+                    {{ evidenceRow.evidence.retentionDays }} days after the
+                    leave.
+                </p>
+            </div>
+            <template #foot>
+                <Button
+                    type="button"
+                    variant="outline"
+                    @click="evidence.open = false"
+                    >Close</Button
+                >
+                <Button
+                    v-if="evidenceRow?.evidence?.canAdd"
+                    type="button"
+                    aria-describedby="evidence-help"
+                    :disabled="evidence.uploading"
+                    @click="evidenceFileInput?.click()"
+                    >{{
+                        evidence.uploading ? 'Uploading…' : 'Add a photo or PDF'
+                    }}</Button
+                >
+            </template>
+        </HrFormDialog>
 
         <OperationalConfirmDialog
+            :key="`removal-${request.id}`"
             v-model:open="removal.open"
             title="Remove this file?"
             description="The file is deleted. A record that it was added and removed stays."
@@ -2987,12 +2338,15 @@ const pill = (on: boolean) =>
         >
 
         <OperationalConfirmDialog
+            :key="`action-${request.id}`"
             v-model:open="action.open"
             :title="actionText.title"
             :description="actionText.description"
             :hero="{
                 label: 'Leave request',
-                value: action.row?.days,
+                value:
+                    action.row &&
+                    `${action.row.days} ${dayWord(action.row.days)}`,
                 detail: actionDetail,
             }"
             :confirm-label="actionText.confirm"

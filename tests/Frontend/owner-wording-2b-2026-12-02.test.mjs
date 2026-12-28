@@ -9,10 +9,11 @@ const read = (path) =>
         ' ',
     );
 
-test('Leave: the approvals list is "Waiting for your approval"', () => {
-    const leave = read('resources/js/pages/HR/Leave.vue');
+test('Leave: the approvals list is "Waiting" under "Leave requests" (owner, 28 Dec 2026)', () => {
+    const leave = read('resources/js/components/hr/leave/RequestList.vue');
 
-    assert.match(leave, /Waiting for your approval/);
+    assert.match(leave, /Leave requests<\/h2>/);
+    assert.match(leave, /\['pending', 'Waiting'\]/);
     assert.doesNotMatch(leave, /Waiting for you </);
 });
 

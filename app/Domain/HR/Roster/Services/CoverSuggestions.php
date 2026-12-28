@@ -18,7 +18,7 @@ use Illuminate\Support\Collection;
 /**
  * Who can cover a short day in a draft week (owner, 28 Dec 2026, prototype Idea 29). People with the missing role who are
  * assigned to the branch that day, not on approved leave and not already working that day. Under the weekly limit, with
- * no expired credential and from this branch come first, then the fewest planned hours. A suggestion only: adding a
+ * no leave request waiting, no expired credential and from this branch come first, then the fewest planned hours. A suggestion only: adding a
  * person runs every normal shift check, and the week still needs approval. Read only.
  */
 final class CoverSuggestions
@@ -32,7 +32,7 @@ final class CoverSuggestions
     public function __construct(private RosterRules $rules, private LeaveCalendar $leave) {}
 
     /**
-     * @param  list<array{date:string, session:string, role:string, count:int, minimum:int}>  $gaps
+     * @param  list<array{date:string, session:string, role:string, count:int, minimum:int, shift?:RosterShift}>  $gaps  a gap with a shift is that person's own shift to cover, at its own times
      * @param  Collection<int, RosterShift>  $shifts
      * @param  Collection<int, User>  $people
      * @return list<array<string, mixed>>
@@ -63,7 +63,7 @@ final class CoverSuggestions
             ->where(fn ($q) => $q->where('roster_version_id', $version->id)->orWhereIn('roster_version_id', RosterVersion::query()->select('id')
                 ->where('organisation_id', $actor->organisation_id)->where('status', 'approved')->where('roster_week_id', '<>', $version->roster_week_id)))
             ->get()->groupBy('staff_user_id');
-        $leave = $this->leave->overlapping($ids, $from, $to)->groupBy('user_id');
+        $leave = $this->leave->overlapping($ids, $from, $to, ['approved', 'pending'])->groupBy('user_id');
         $limit = ComplianceRulesService::workHours((int) $actor->organisation_id)['maxWeekMinutes'] ?? null;
         $credentials = $actor->can(CredentialPermissions::MANAGE) ? app(CredentialService::class)->forCover((int) $actor->organisation_id, $ids) : null;
 
@@ -74,7 +74,7 @@ final class CoverSuggestions
             $sessions = $group->pluck('session')->all();
             // Short both morning and afternoon: one full-day shift counts for both.
             $session = in_array('morning', $sessions, true) && in_array('afternoon', $sessions, true) ? 'full_day' : $sessions[0];
-            [$start, $end, $break] = $this->times($branch, $session);
+            [$start, $end, $break] = isset($group[0]['shift']) ? $this->timesOf($group[0]['shift'], $zone) : $this->times($branch, $session);
             $day = CarbonImmutable::createFromFormat('!Y-m-d', $date, $zone) ?: $weekStart;
             $startsAt = $day->setTimeFromTimeString($start);
             $endsAt = $day->setTimeFromTimeString($end);
@@ -91,8 +91,8 @@ final class CoverSuggestions
                 }
                 $shifts = $busy->get($u->id, collect());
                 $works = $shifts->contains(fn (RosterShift $s): bool => $s->starts_at->setTimezone($zone)->toDateString() === $date || ($s->starts_at < $endsAt && $s->ends_at > $startsAt));
-                $away = $leave->get($u->id, collect())->contains(fn ($r): bool => $r->start_date->toDateString() <= $date && $r->end_date->toDateString() >= $date);
-                if ($works || $away) {
+                $off = $leave->get($u->id, collect())->filter(fn ($r): bool => $r->start_date->toDateString() <= $date && $r->end_date->toDateString() >= $date);
+                if ($works || $off->contains('status', 'approved')) {
                     return null;
                 }
                 $planned = (int) $shifts->reject(fn (RosterShift $s): bool => RosterRules::isOnCall($s->session_type))
@@ -111,8 +111,8 @@ final class CoverSuggestions
                         isset($credentials['held'][$u->id]) => 'Credentials valid',
                         default => 'No credential on file',
                     },
-                    'warning' => $over ? 'Over '.round($limit / 60, 1).' h' : ($expired === null ? null : $expired['type'].' ends '.$this->rules->dayLabel(CarbonImmutable::parse($expired['expiresOn']))),
-                    'score' => ($over ? 4 : 0) + ($expired === null ? 0 : 2) + ($other ? 1 : 0) + $planned / 60000];
+                    'warning' => $off->isNotEmpty() ? 'Asked for leave' : ($over ? 'Over '.round($limit / 60, 1).' h' : ($expired === null ? null : $expired['type'].' ends '.$this->rules->dayLabel(CarbonImmutable::parse($expired['expiresOn'])))),
+                    'score' => ($off->isNotEmpty() ? 8 : 0) + ($over ? 4 : 0) + ($expired === null ? 0 : 2) + ($other ? 1 : 0) + $planned / 60000];
             })->filter()->sortBy('score')->take(self::MAX_CHOICES)->map(fn (array $c): array => array_diff_key($c, ['score' => true]))->values()->all();
 
             $onShift = $shifts->filter(fn (RosterShift $s): bool => ! RosterRules::isOnCall($s->session_type) && $s->starts_at->setTimezone($zone)->toDateString() === $date)
@@ -136,6 +136,12 @@ final class CoverSuggestions
             return [...(self::TIMES[$session] ?? self::TIMES['other']), 0];
         }
 
-        return [$last->starts_at->setTimezone($branch->timezone)->format('H:i'), $last->ends_at->setTimezone($branch->timezone)->format('H:i'), (int) $last->break_minutes];
+        return $this->timesOf($last, $branch->timezone);
+    }
+
+    /** @return array{string, string, int} */
+    private function timesOf(RosterShift $shift, string $zone): array
+    {
+        return [$shift->starts_at->setTimezone($zone)->format('H:i'), $shift->ends_at->setTimezone($zone)->format('H:i'), (int) $shift->break_minutes];
     }
 }

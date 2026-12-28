@@ -3,7 +3,8 @@ import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 
 /** The parts of one HR Policies page, as sliding pills inside its first card. */
 defineProps<{
-    options: { value: string; label: string }[];
+    /** A count is grey; `due` makes it blue, for work that waits. */
+    options: { value: string; label: string; count?: number; due?: boolean }[];
     label: string;
     remember: string;
 }>();
@@ -30,7 +31,17 @@ const model = defineModel<string>({ required: true });
             :aria-pressed="model === option.value"
             @click="model = option.value"
         >
-            {{ option.label }}
+            {{ option.label
+            }}<span
+                v-if="option.count !== undefined"
+                class="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-xs leading-[18px] font-bold tabular-nums"
+                :class="
+                    option.due
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-foreground/10 text-foreground/80'
+                "
+                >{{ option.count }}</span
+            >
         </button>
     </div>
 </template>

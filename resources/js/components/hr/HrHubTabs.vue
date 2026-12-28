@@ -433,10 +433,17 @@ const menu = computed<{ label: string; pills: Pill[] }>(() => {
         ]
             .filter((tab) => holds(tab.any) && !manages(tab))
             .concat(
-                // A manager's own shifts: the same page, opened on their own part.
-                manages(HUBS.time.tabs[1]) && holds(['hr.roster.view.own'])
-                    ? [{ ...HUBS.time.tabs[1], href: '/hr/roster?tab=my' }]
-                    : [],
+                // A manager's own shifts and leave: the same pages, opened on their own part.
+                HUBS.time.tabs
+                    .filter(
+                        (tab) =>
+                            (tab.key === 'roster' || tab.key === 'leave') &&
+                            manages(tab) &&
+                            holds(
+                                tab.any.filter((name) => name.endsWith('.own')),
+                            ),
+                    )
+                    .map((tab) => ({ ...tab, href: `${tab.href}?tab=my` })),
             );
 
         return {

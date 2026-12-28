@@ -16,8 +16,10 @@ const props = defineProps<{
     branch: string;
     /** The filled-in open shift form, for a person who may post one. */
     postHref: string | null;
-    processing: boolean;
-    errors: string[];
+    processing?: boolean;
+    errors?: string[];
+    /** The week is already approved: the change starts on the roster, so nobody is added from here. */
+    rosterHref?: string;
 }>();
 defineEmits<{ add: [staffUserId: number] }>();
 const open = defineModel<boolean>('open', { required: true });
@@ -53,6 +55,7 @@ const line = (c: CoverChoice) =>
         }"
         data-test="cover-dialog"
     >
+        <slot />
         <ErrorState v-for="error in errors" :key="error" :message="error" />
         <p
             v-if="day.choices.length === 0"
@@ -64,17 +67,21 @@ const line = (c: CoverChoice) =>
         </p>
         <fieldset v-else class="flex flex-col gap-2">
             <legend class="sr-only">Who covers this shift?</legend>
-            <label
+            <component
+                :is="rosterHref ? 'div' : 'label'"
                 v-for="(c, i) in day.choices"
                 :key="c.id"
-                class="flex min-h-[60px] cursor-pointer items-center gap-3 rounded-[14px] border px-4 py-2.5 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+                class="flex min-h-[60px] items-center gap-3 rounded-[14px] border px-4 py-2.5 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
                 :class="
-                    chosen === c.id
-                        ? 'border-primary bg-info-wash'
-                        : 'border-border hover:bg-muted/50'
+                    rosterHref
+                        ? 'border-border'
+                        : chosen === c.id
+                          ? 'cursor-pointer border-primary bg-info-wash'
+                          : 'cursor-pointer border-border hover:bg-muted/50'
                 "
             >
                 <input
+                    v-if="!rosterHref"
                     v-model="chosen"
                     type="radio"
                     name="cover"
@@ -96,7 +103,7 @@ const line = (c: CoverChoice) =>
                 <span v-else-if="c.otherBranch" :class="HR_CHIP.grey"
                     >Other branch</span
                 >
-            </label>
+            </component>
         </fieldset>
         <p class="text-[12.5px] text-muted-foreground">
             People on leave or already working that day are not shown. The
@@ -112,7 +119,14 @@ const line = (c: CoverChoice) =>
                 <Link :href="postHref">Post as open shift</Link>
             </Button>
             <Button
-                v-if="person"
+                v-if="rosterHref"
+                as-child
+                class="h-auto min-h-11 flex-1 font-semibold"
+            >
+                <Link :href="rosterHref">Open the roster</Link>
+            </Button>
+            <Button
+                v-else-if="person"
                 :disabled="processing"
                 @click="$emit('add', person.id)"
                 >{{

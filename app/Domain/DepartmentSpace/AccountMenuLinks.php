@@ -46,7 +46,7 @@ final class AccountMenuLinks
             ['hr.sops.acknowledge.own', 'My Procedures', 'hr.sops.index'],
         ] as [$permission, $title, $route]) {
             if ($actor->can($permission)) {
-                $links[] = ['title' => $title, 'href' => route($route, absolute: false)];
+                $links[] = ['title' => $title, 'href' => route($route, $route === 'hr.leave.index' ? ['tab' => 'my'] : [], false)];
             }
         }
 
