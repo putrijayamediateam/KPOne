@@ -15,6 +15,7 @@ use App\Http\Controllers\AutoAssignSettingController;
 use App\Http\Controllers\BillingApprovalLimitController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\BillingReviewController;
+use App\Http\Controllers\BillingSearchController;
 use App\Http\Controllers\BillingWorkController;
 use App\Http\Controllers\BranchContextController;
 use App\Http\Controllers\BranchController;
@@ -925,6 +926,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('inventory-services-settings/suppliers/{supplier}', [SupplierSettingsController::class, 'update'])->middleware(['permission:inventory.suppliers.manage.organisation', 'throttle:20,1'])->name('supplier-settings.update');
     });
 
+    // POST so the typed name or IC never sits in a URL; its own throttle bucket, so typing never uses up another action's.
+    Route::post('billing-search', BillingSearchController::class)
+        ->middleware(['permission:billing.view.branch,billing.summary.branch,panel.claims.manage.branch', 'throttle:60,1,billing-search', 'sensitive.no-store'])->name('billing.search');
     Route::get('panel-responsibility', [BillingWorkController::class, 'panel'])->middleware('sensitive.no-store')->name('clinic.panel-responsibility');
     // PCA-2: Panel claim adjustments (request and withdraw need the request permission; confirm needs the confirm permission).
     Route::post('panel-claims/allocations/{allocation}/adjustments', [PanelClaimAdjustmentController::class, 'request'])->middleware(['permission:panel.claims.adjustments.request.branch', 'throttle:20,1'])->name('panel-claim-adjustments.request');
