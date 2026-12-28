@@ -3,6 +3,7 @@ import { router } from '@inertiajs/vue3';
 import { LoaderCircle, PhoneCall, TriangleAlert } from '@lucide/vue';
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef } from 'vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
@@ -17,7 +18,6 @@ import {
     callNextDescription,
     callNextLabel,
     callNextSwapMessage,
-    callNextTitle,
     sameCandidate,
 } from '@/lib/call-next';
 import { formatDate } from '@/lib/presentation';
@@ -271,113 +271,100 @@ const triageZoneTone = (zone: 'red' | 'yellow' | 'green' | null) =>
 
     <Dialog :open="open" @update:open="setOpen">
         <DialogContent
-            class="gap-5 border-border/80 bg-popover p-5 shadow-2xl shadow-black/15 sm:max-w-md sm:p-6 dark:border-border"
+            class="confirm-card sm:max-w-md"
             :show-close-button="!processing"
             data-testid="call-next-dialog"
             @open-auto-focus="onOpenAutoFocus"
         >
-            <DialogHeader class="gap-3 text-left">
-                <div class="flex items-start gap-3.5">
-                    <div
-                        class="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"
-                        aria-hidden="true"
-                    >
-                        <PhoneCall class="size-5" />
-                    </div>
-                    <div class="min-w-0 space-y-1.5 pr-6">
-                        <DialogTitle
-                            ref="title"
-                            tabindex="-1"
-                            class="text-lg leading-6 break-words outline-none"
-                            >{{
-                                gone || !confirmed
-                                    ? goneTitle
-                                    : callNextTitle(confirmed)
-                            }}</DialogTitle
-                        >
-                        <DialogDescription class="leading-5">{{
-                            gone || !confirmed
-                                ? goneReason
-                                : callNextDescription(confirmed)
-                        }}</DialogDescription>
-                    </div>
-                </div>
+            <DialogHeader>
+                <DialogTitle ref="title" tabindex="-1" class="outline-none">{{
+                    gone || !confirmed ? goneTitle : 'Call this patient?'
+                }}</DialogTitle>
             </DialogHeader>
-
-            <div
+            <ConfirmHero
                 v-if="confirmed && !gone"
-                class="rounded-2xl bg-muted/60 px-4 py-3"
+                label="Queue number"
+                :value="confirmed.queueNumber"
+                :detail="`${confirmed.patientName} · ${confirmed.patientNumber}`"
                 data-testid="call-next-candidate"
-            >
-                <div class="flex flex-wrap items-center gap-2">
-                    <p class="font-medium text-foreground">
-                        {{ confirmed.patientName }}
-                    </p>
-                    <StatusBadge
-                        v-if="confirmed.priority === 'urgent'"
-                        status="urgent"
-                        label="Urgent"
-                        tone="danger"
-                    />
-                    <StatusBadge
+            />
+
+            <div class="confirm-panel">
+                <DialogDescription>{{
+                    gone || !confirmed
+                        ? goneReason
+                        : callNextDescription(confirmed)
+                }}</DialogDescription>
+
+                <div v-if="confirmed && !gone" class="empty:hidden">
+                    <div class="flex flex-wrap items-center gap-2 empty:hidden">
+                        <StatusBadge
+                            v-if="confirmed.priority === 'urgent'"
+                            status="urgent"
+                            label="Urgent"
+                            tone="danger"
+                        />
+                        <StatusBadge
+                            v-if="confirmed.carryOver"
+                            status="carry_over"
+                            label="Carry-over"
+                            tone="neutral"
+                        />
+                        <!-- TRI-1c: the zone, only for CA, CA Supervisor and the patient's own doctor. -->
+                        <StatusBadge
+                            v-if="confirmed.triage?.triaged"
+                            status="triage_zone"
+                            :label="triageZoneLabel(confirmed.triage.zone)"
+                            :tone="triageZoneTone(confirmed.triage.zone)"
+                            data-testid="call-next-triage-zone"
+                        />
+                    </div>
+                    <p
                         v-if="confirmed.carryOver"
-                        status="carry_over"
-                        label="Carry-over"
-                        tone="neutral"
-                    />
-                    <!-- TRI-1c: the zone, only for CA, CA Supervisor and the patient's own doctor. -->
-                    <StatusBadge
-                        v-if="confirmed.triage?.triaged"
-                        status="triage_zone"
-                        :label="triageZoneLabel(confirmed.triage.zone)"
-                        :tone="triageZoneTone(confirmed.triage.zone)"
-                        data-testid="call-next-triage-zone"
-                    />
+                        class="mt-1 text-xs text-muted-foreground"
+                    >
+                        Waiting since
+                        {{ formatDate(confirmed.operationalDate) }}.
+                    </p>
+                    <!-- TRI-1c (owner, 22 Nov 2026): a warning only; calling is never blocked. -->
+                    <p
+                        v-if="confirmed.triage && !confirmed.triage.triaged"
+                        class="mt-1 text-xs text-muted-foreground"
+                        data-testid="call-next-no-triage"
+                    >
+                        No triage yet. You can still call.
+                    </p>
                 </div>
-                <p class="mt-1 text-xs text-muted-foreground">
-                    Queue {{ confirmed.queueNumber }} ·
-                    {{ confirmed.patientNumber }}
+
+                <!-- Daniel (Q-4b): the swap must be hard to miss. The live region below already reads it once. -->
+                <p
+                    v-if="notice && !gone"
+                    class="flex items-start gap-2 rounded-lg border border-warning/25 bg-warning/10 px-3 py-2 text-xs text-warning-strong"
+                    data-testid="call-next-notice"
+                >
+                    <TriangleAlert
+                        class="mt-px size-3.5 shrink-0"
+                        aria-hidden="true"
+                    />
+                    <span>{{ notice }}</span>
                 </p>
                 <p
-                    v-if="confirmed.carryOver"
-                    class="mt-1 text-xs text-muted-foreground"
+                    class="sr-only"
+                    aria-live="polite"
+                    data-testid="call-next-live"
                 >
-                    Waiting since {{ formatDate(confirmed.operationalDate) }}.
+                    {{ liveMessage }}
                 </p>
-                <!-- TRI-1c (owner, 22 Nov 2026): a warning only; calling is never blocked. -->
                 <p
-                    v-if="confirmed.triage && !confirmed.triage.triaged"
-                    class="mt-1 text-xs text-muted-foreground"
-                    data-testid="call-next-no-triage"
+                    v-if="error"
+                    role="alert"
+                    class="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
                 >
-                    No triage yet. You can still call.
+                    {{ error }}
                 </p>
             </div>
 
-            <!-- Daniel (Q-4b): the swap must be hard to miss. The live region below already reads it once. -->
-            <p
-                v-if="notice && !gone"
-                class="-mt-2 flex items-start gap-2 rounded-lg border border-warning/25 bg-warning/10 px-3 py-2 text-xs text-warning-strong"
-                data-testid="call-next-notice"
-            >
-                <TriangleAlert
-                    class="mt-px size-3.5 shrink-0"
-                    aria-hidden="true"
-                />
-                <span>{{ notice }}</span>
-            </p>
-            <p class="sr-only" aria-live="polite" data-testid="call-next-live">
-                {{ liveMessage }}
-            </p>
-            <p
-                v-if="error"
-                role="alert"
-                class="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
-            >
-                {{ error }}
-            </p>
-
-            <DialogFooter class="gap-2 sm:gap-2">
+            <DialogFooter class="confirm-actions">
                 <Button
                     type="button"
                     variant="outline"

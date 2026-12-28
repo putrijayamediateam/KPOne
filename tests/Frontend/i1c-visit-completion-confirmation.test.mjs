@@ -112,6 +112,7 @@ const dialogStub = defineComponent({
         open: Boolean,
         title: String,
         description: String,
+        hero: Object,
         confirmLabel: String,
         processing: Boolean,
         error: String,
@@ -122,6 +123,7 @@ const dialogStub = defineComponent({
         () =>
             h('section', { 'data-open': props.open, role: 'dialog' }, [
                 h('h2', props.title),
+                h('strong', props.hero?.value),
                 h('p', props.description),
                 h(
                     'button',
@@ -195,7 +197,7 @@ test('completion dialog identifies the current Visit dynamically and preserves c
     await nextTick();
     assert.match(
         renderedText(mounted.root),
-        /Complete Visitation KPV-SYNTHETIC-A\?/,
+        /Complete this visitation\?\s+KPV-SYNTHETIC-A/,
     );
     assert.match(
         renderedText(mounted.root),
@@ -207,7 +209,7 @@ test('completion dialog identifies the current Visit dynamically and preserves c
     await nextTick();
     assert.match(
         renderedText(mounted.root),
-        /Complete Visitation KPV-SYNTHETIC-B\?/,
+        /Complete this visitation\?\s+KPV-SYNTHETIC-B/,
     );
     assert.doesNotMatch(renderedText(mounted.root), /KPV-SYNTHETIC-A/);
 });

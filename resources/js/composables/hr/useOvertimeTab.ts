@@ -152,10 +152,12 @@ export function useOvertimeTab(props: {
         );
     };
     const description = computed(() => {
-        const t = dialog.target;
+        if (dialog.mode === 'reject') {
+            return 'The staff member sees the reason you choose.';
+        }
 
-        return t
-            ? `${t.person} · ${t.dayLabel} · ${t.dayTypeLabel} · asked for ${t.requestedLabel}`
+        return dialog.target
+            ? `Asked for ${dialog.target.requestedLabel}.`
             : '';
     });
 

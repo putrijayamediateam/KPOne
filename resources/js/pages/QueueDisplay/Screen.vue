@@ -10,6 +10,7 @@ import {
     watch,
 } from 'vue';
 import TvThemeBackdrop from '@/components/queue-display/TvThemeBackdrop.vue';
+import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { JsonRequestError, requestJson } from '@/lib/json-client';
 import type { DisplayCall, DisplayFeed } from '@/lib/queue-display';
 import {
@@ -336,10 +337,10 @@ const poll = async () => {
     }
 };
 
+const signingOut = ref(false);
 const signOut = () => {
-    if (window.confirm('Sign out of this TV display?')) {
-        router.post('/logout');
-    }
+    signingOut.value = false;
+    router.post('/logout');
 };
 
 let pollTimer: number | undefined;
@@ -897,11 +898,20 @@ onBeforeUnmount(() => {
                         ? 'bg-white/10 text-[#cfd8ea] hover:bg-white/15'
                         : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
                 "
-                @click="signOut"
+                @click="signingOut = true"
             >
                 Sign out
             </button>
         </div>
+        <OperationalConfirmDialog
+            v-model:open="signingOut"
+            title="Sign out of this TV?"
+            description="The TV stops showing the queue until someone signs in again."
+            :hero="{ label: 'This screen', value: 'TV display' }"
+            confirm-label="Sign out"
+            destructive
+            @confirm="signOut"
+        />
     </div>
 </template>
 

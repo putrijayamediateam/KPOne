@@ -9,6 +9,8 @@ import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.v
 const props = defineProps<{
     open: boolean;
     unsavedItems: string[];
+    /** Patient and queue number, shown in the big card. */
+    patient?: string;
     processing: boolean;
     processingAction: 'confirm' | 'secondary';
     error: string;
@@ -20,21 +22,27 @@ const emit = defineEmits<{
     'continue-without-saving': [];
 }>();
 
-const joinWithAnd = (items: string[]): string =>
-    items.length <= 1
-        ? (items[0] ?? 'work')
-        : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+const unsavedText = computed(() => {
+    const items = props.unsavedItems;
+    const list =
+        items.length <= 1
+            ? (items[0] ?? 'work')
+            : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 
-const description = computed(
-    () => `Not saved yet: ${joinWithAnd(props.unsavedItems)}.`,
-);
+    return list.charAt(0).toUpperCase() + list.slice(1);
+});
 </script>
 
 <template>
     <OperationalConfirmDialog
         :open="open"
-        title="Unsaved clinical work"
-        :description="description"
+        title="Save before you continue?"
+        description="Choose what to do with the work you have not saved."
+        :hero="{
+            label: 'Not saved yet',
+            value: unsavedText,
+            detail: patient,
+        }"
         confirm-label="Save and continue"
         processing-label="Saving…"
         secondary-label="Discard and continue"

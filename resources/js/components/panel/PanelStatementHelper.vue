@@ -691,8 +691,13 @@ const useTicked = () =>
                 </div>
                 <OperationalConfirmDialog
                     v-model:open="confirmingRemove"
-                    :title="`Remove the statement uploaded ${statement?.uploadedDate ?? ''}?`"
-                    :description="`Its ${statement?.rowCount ?? 0} rows and their matches are removed from this page. Payments already recorded are not changed. To use it again, upload the file again.`"
+                    title="Remove this statement?"
+                    description="The rows and their matches are removed from this page. Payments already recorded are not changed. To use it again, upload the file again."
+                    :hero="{
+                        label: 'Statement',
+                        value: `${statement?.rowCount ?? 0} rows`,
+                        detail: `Uploaded ${statement?.uploadedDate ?? ''}`,
+                    }"
                     confirm-label="Remove statement"
                     processing-label="Removing…"
                     :processing="removing"

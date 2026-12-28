@@ -836,11 +836,13 @@ const helpfulTips = [
         <OperationalConfirmDialog
             :open="withdrawing !== null"
             title="Withdraw this SOP?"
-            :description="
-                withdrawing
-                    ? `${withdrawing.title}. It leaves everyone's SOPs to read. Its versions and acknowledgements are kept. It cannot come back; publish a new SOP instead.`
-                    : ''
-            "
+            description="It leaves everyone's SOPs to read. Its versions and acknowledgements are kept. It cannot come back; publish a new SOP instead."
+            :hero="{
+                label: 'SOP',
+                value: withdrawing?.title,
+                detail: 'Published',
+            }"
+            destructive
             confirm-label="Withdraw"
             processing-label="Withdrawing…"
             :processing="withdrawBusy"

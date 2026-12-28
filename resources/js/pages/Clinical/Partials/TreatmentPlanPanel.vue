@@ -16,11 +16,8 @@ import PanelMedicineWarnings from '@/components/PanelMedicineWarnings.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
-    DialogClose,
     DialogContent,
     DialogDescription,
-    DialogFooter,
-    DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
 import {
@@ -29,6 +26,7 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { OperationalSelect } from '@/components/ui/select';
 import { usePanelMedicineWarnings } from '@/composables/usePanelMedicineWarnings';
 import { quantityProblem } from '@/lib/quantity-check';
@@ -41,6 +39,8 @@ import type {
 
 const props = defineProps<{
     visitNumber: string;
+    patientName: string;
+    queueNumber: string;
     branchId: number;
     plan: TreatmentPlanPage;
     visitVersion: number;
@@ -2095,75 +2095,66 @@ defineExpose({
                 >
             </div>
         </div>
-        <Dialog v-model:open="sendOpen">
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>Complete consultation?</DialogTitle>
-                    <DialogDescription v-if="plan.medicines.length > 0"
-                        >This will send the current Treatment Plan to Dispensary
-                        for medicine preparation. You can continue the
-                        consultation only if the case is returned from
-                        Dispensary.</DialogDescription
-                    >
-                    <DialogDescription v-else
-                        >This will complete the current consultation and send
-                        the Patient to Billing. No physical Dispensary handoff
-                        or stock movement is required.</DialogDescription
-                    >
-                </DialogHeader>
-                <div
-                    v-for="(service, index) in plan.services"
-                    :key="service.publicId"
-                    class="space-y-2 border-t py-2 text-sm"
-                >
-                    <p>
-                        {{ service.displayName }} · Ordered
-                        {{ service.quantityOrdered }} {{ service.unit }}
-                    </p>
-                    <label :for="`performed-${service.publicId}`"
-                        >Service disposition</label
-                    >
-                    <OperationalSelect
-                        :id="`performed-${service.publicId}`"
-                        v-model="sendForm.service_deliveries[index].disposition"
-                        label="Service disposition"
-                        :options="dispositionOptions"
-                    />
-                    <label
-                        v-if="
-                            sendForm.service_deliveries[index].disposition ===
-                            'performed'
-                        "
-                        class="block"
-                        ><span>Performed quantity</span
-                        ><input
-                            v-model="
-                                sendForm.service_deliveries[index]
-                                    .quantity_performed
-                            "
-                            inputmode="decimal"
-                            class="ml-2 h-9 w-24 rounded-md border border-input bg-card px-2 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
-                    /></label>
-                </div>
-                <p
-                    v-if="servicesReset"
-                    class="text-xs text-muted-foreground"
-                    data-testid="services-reconfirm"
-                >
-                    Services changed. Please confirm each one again.
+        <OperationalConfirmDialog
+            v-model:open="sendOpen"
+            title="Complete consultation?"
+            :description="
+                plan.medicines.length > 0
+                    ? 'This will send the current Treatment Plan to Dispensary for medicine preparation. You can continue the consultation only if the case is returned from Dispensary.'
+                    : 'This will complete the current consultation and send the Patient to Billing. No physical Dispensary handoff or stock movement is required.'
+            "
+            :hero="{
+                label: 'Patient',
+                value: patientName,
+                detail: `${queueNumber} · goes to ${plan.medicines.length > 0 ? 'Dispensary' : 'Billing'}`,
+            }"
+            confirm-label="Complete Consultation"
+            processing-label="Completing…"
+            :processing="sendForm.processing"
+            :error="Object.values(sendForm.errors)[0]"
+            @confirm="sendToDispensary"
+        >
+            <div
+                v-for="(service, index) in plan.services"
+                :key="service.publicId"
+                class="space-y-2 border-t py-2 text-sm"
+            >
+                <p>
+                    {{ service.displayName }} · Ordered
+                    {{ service.quantityOrdered }} {{ service.unit }}
                 </p>
-                <InputError :message="Object.values(sendForm.errors)[0]" />
-                <DialogFooter>
-                    <DialogClose as-child
-                        ><Button variant="outline">Cancel</Button></DialogClose
-                    >
-                    <Button
-                        :disabled="sendForm.processing"
-                        @click="sendToDispensary"
-                        >Complete Consultation</Button
-                    >
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+                <label :for="`performed-${service.publicId}`"
+                    >Service disposition</label
+                >
+                <OperationalSelect
+                    :id="`performed-${service.publicId}`"
+                    v-model="sendForm.service_deliveries[index].disposition"
+                    label="Service disposition"
+                    :options="dispositionOptions"
+                />
+                <label
+                    v-if="
+                        sendForm.service_deliveries[index].disposition ===
+                        'performed'
+                    "
+                    class="block"
+                    ><span>Performed quantity</span
+                    ><input
+                        v-model="
+                            sendForm.service_deliveries[index]
+                                .quantity_performed
+                        "
+                        inputmode="decimal"
+                        class="ml-2 h-9 w-24 rounded-md border border-input bg-card px-2 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+                /></label>
+            </div>
+            <p
+                v-if="servicesReset"
+                class="text-xs text-muted-foreground"
+                data-testid="services-reconfirm"
+            >
+                Services changed. Please confirm each one again.
+            </p>
+        </OperationalConfirmDialog>
     </section>
 </template>

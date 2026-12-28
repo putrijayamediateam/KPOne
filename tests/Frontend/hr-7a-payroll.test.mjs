@@ -44,7 +44,7 @@ test('the new page and components compile', () => {
     }
 });
 
-test('every payroll page carries the accountant line, and nothing is red', () => {
+test('every payroll page carries the accountant line, and only the reject and end pop-ups are red', () => {
     assert.match(
         template('note'),
         /Statutory\s+figures\s+come\s+from\s+the\s+tables\s+the\s+clinic\s+entered\s+and\s+checked\s+in\s+KPJaya\.\s+Check\s+them\s+against\s+current\s+law\s+\(official\s+KWSP\/EPF,\s+PERKESO\/SOCSO,\s+HRD\s+Corp\s+and\s+LHDN\s+schedules\)\s+before\s+real\s+use\.\s+Synthetic\s+data\s+only\./,
@@ -58,7 +58,13 @@ test('every payroll page carries the accountant line, and nothing is red', () =>
     for (const key of Object.keys(files)) {
         assert.doesNotMatch(
             source[key],
-            /tone="danger"|'danger'|text-red|bg-red|destructive\s*$/m,
+            /tone="danger"|'danger'|text-red|bg-red/m,
+            files[key],
+        );
+        // Owner, 28 Dec 2026 (confirm pop-ups, design E): the two confirm pop-ups on the page, nothing else.
+        assert.equal(
+            source[key].match(/destructive(?=\s*$|=")/gm)?.length ?? 0,
+            key === 'page' ? 2 : 0,
             files[key],
         );
     }

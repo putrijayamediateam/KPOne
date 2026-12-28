@@ -8,6 +8,7 @@ import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.v
 const props = defineProps<{
     open: boolean;
     visitNumber: string;
+    patientName?: string;
     branchId: number;
     visitLockVersion: number;
     invoiceLockVersion: number;
@@ -76,16 +77,13 @@ const submit = () => {
 <template>
     <OperationalConfirmDialog
         :open="open"
-        :title="
-            paidReceipt
-                ? 'Payment received'
-                : `Complete Visitation ${visitNumber}?`
-        "
+        :title="paidReceipt ? 'Payment received' : 'Complete this visitation?'"
         :description="
             paidReceipt
                 ? `Print the receipt for the patient, then complete Visitation ${visitNumber}. This preserves the finalized financial evidence and closes ordinary Visit editing.`
                 : 'This preserves the finalized financial evidence and closes ordinary Visit editing.'
         "
+        :hero="{ label: 'Visitation', value: visitNumber, detail: patientName }"
         confirm-label="Complete Visitation"
         :cancel-label="paidReceipt ? 'Not now' : undefined"
         processing-label="Completing…"

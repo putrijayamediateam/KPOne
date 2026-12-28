@@ -4,15 +4,8 @@ import { router } from '@inertiajs/vue3';
 import { computed, ref, useId } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import OperationalSelect from '@/components/ui/select/OperationalSelect.vue';
 import { Textarea } from '@/components/ui/textarea';
 import { getInitials } from '@/composables/useInitials';
@@ -75,11 +68,6 @@ const reasonErrorId = `approval-panel-reason-error-${uid}`;
 // The card's Reject is destructive-outline: the card is not the confirm step (Daniel).
 const REJECT_OUTLINE =
     'border-destructive/50 text-destructive hover:border-destructive hover:bg-destructive/10 hover:text-destructive';
-
-// The confirm in the dialog is filled destructive. It uses the theme's own text colour on the fill and never the
-// shared button's 60% dark fill, so its text is at least 4.5:1 (6.5:1 light, 8.0:1 dark).
-const REJECT_FILLED =
-    'bg-destructive text-destructive-foreground hover:bg-destructive/90 dark:bg-destructive dark:hover:bg-destructive/90';
 
 const busy = ref<'approve' | 'reject' | null>(null);
 const errors = ref<Record<string, string>>({});
@@ -266,76 +254,49 @@ const confirmReject = () => {
             data-test="approval-panel-error"
         />
 
-        <Dialog :open="rejectOpen" @update:open="setRejectOpen">
-            <DialogContent
-                class="motion-reduce:transition-none motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none sm:max-w-md"
-            >
-                <DialogHeader class="text-left sm:text-left">
-                    <DialogTitle class="pr-8 text-left"
-                        >Reject: {{ title }}</DialogTitle
-                    >
-                    <DialogDescription class="text-left">
-                        Say why you are rejecting it. A reason is required.
-                    </DialogDescription>
-                </DialogHeader>
-                <form
-                    class="flex flex-col gap-2"
-                    novalidate
-                    @submit.prevent="confirmReject"
-                >
-                    <Label :for="reasonId">{{
-                        reject.reasonLabel ?? 'Reason'
-                    }}</Label>
-                    <OperationalSelect
-                        v-if="reject.reasons?.length"
-                        :id="reasonId"
-                        v-model="reason"
-                        :options="reject.reasons"
-                        :label="reject.reasonLabel ?? 'Reason'"
-                        placeholder="Choose a reason"
-                        :invalid="reasonError !== ''"
-                        :describedby="reasonErrorId"
-                        trigger-class="max-sm:h-11"
-                    />
-                    <Textarea
-                        v-else
-                        :id="reasonId"
-                        :model-value="String(reason)"
-                        rows="3"
-                        :maxlength="reject.maxLength ?? 500"
-                        :aria-invalid="reasonError !== '' || undefined"
-                        @update:model-value="reason = String($event)"
-                        :aria-describedby="reasonErrorId"
-                    />
-                    <InputError :id="reasonErrorId" :message="reasonError" />
-                    <InputError
-                        :message="otherError"
-                        data-test="approval-panel-dialog-error"
-                    />
-                    <DialogFooter class="mt-2 gap-2">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            class="max-sm:h-11"
-                            data-test="approval-panel-reject-cancel"
-                            @click="setRejectOpen(false)"
-                        >
-                            Cancel
-                        </Button>
-                        <!-- Daniel: the dialog's Reject is the confirm step, so it is filled destructive (as Cancel visit). -->
-                        <Button
-                            type="submit"
-                            variant="destructive"
-                            :class="[REJECT_FILLED, 'max-sm:h-11']"
-                            :disabled="busy !== null"
-                            :aria-disabled="!reasonGiven || undefined"
-                            data-test="approval-panel-reject-confirm"
-                        >
-                            {{ busy === 'reject' ? 'Rejecting…' : 'Reject' }}
-                        </Button>
-                    </DialogFooter>
-                </form>
-            </DialogContent>
-        </Dialog>
+        <OperationalConfirmDialog
+            :open="rejectOpen"
+            title="Reject this request?"
+            description="Say why you are rejecting it. A reason is required."
+            :hero="{
+                label: 'To reject',
+                value: title,
+                detail: `Recorded by ${recordedBy}`,
+            }"
+            confirm-label="Reject"
+            processing-label="Rejecting…"
+            destructive
+            :processing="busy !== null"
+            @update:open="setRejectOpen"
+            @confirm="confirmReject"
+        >
+            <Label :for="reasonId">{{ reject.reasonLabel ?? 'Reason' }}</Label>
+            <OperationalSelect
+                v-if="reject.reasons?.length"
+                :id="reasonId"
+                v-model="reason"
+                :options="reject.reasons"
+                :label="reject.reasonLabel ?? 'Reason'"
+                placeholder="Choose a reason"
+                :invalid="reasonError !== ''"
+                :describedby="reasonErrorId"
+                trigger-class="max-sm:h-11"
+            />
+            <Textarea
+                v-else
+                :id="reasonId"
+                :model-value="String(reason)"
+                rows="3"
+                :maxlength="reject.maxLength ?? 500"
+                :aria-invalid="reasonError !== '' || undefined"
+                @update:model-value="reason = String($event)"
+                :aria-describedby="reasonErrorId"
+            />
+            <InputError :id="reasonErrorId" :message="reasonError" />
+            <InputError
+                :message="otherError"
+                data-test="approval-panel-dialog-error"
+            />
+        </OperationalConfirmDialog>
     </section>
 </template>

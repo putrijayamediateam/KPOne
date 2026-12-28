@@ -49,5 +49,6 @@ test('rows are one line at 1366 with a labelled Order or supplier column', () =>
 test('dialog boxes are tints, not borders', () => {
     assert.doesNotMatch(page, /rounded-\[14px\] border bg-card p-4/);
     assert.doesNotMatch(page, /border border-input p-2 text-sm/);
-    assert.match(page, /has-checked:ring-primary\/60/);
+    // Owner, 28 Dec 2026: reasons are the shared pop-up's chips (app.css .confirm-card).
+    assert.match(page, /<OperationalConfirmDialog[\s\S]*type="radio"/);
 });

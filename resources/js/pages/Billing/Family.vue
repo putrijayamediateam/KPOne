@@ -660,8 +660,15 @@ const anchorBillingUrl = computed(
         <OperationalConfirmDialog
             v-model:open="removeOpen"
             title="Remove from family bill?"
-            :description="`${removing?.name ?? 'This person'} will pay on their own billing page. No money or invoice changes, and you can put them back.`"
+            description="This person will pay on their own billing page. No money or invoice changes, and you can put them back."
+            :hero="{
+                label: 'Family member',
+                value: removing?.name ?? 'This person',
+                detail: 'Family bill',
+            }"
+            destructive
             confirm-label="Remove from family bill"
+            cancel-label="Keep in family bill"
             :processing="busy"
             :error="removing ? error : ''"
             @confirm="confirmRemove"

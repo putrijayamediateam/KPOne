@@ -16,6 +16,7 @@ import PatientFormFields from '@/components/patient/PatientFormFields.vue';
 import PhoneInput from '@/components/patient/PhoneInput.vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
+import LeavePageDialog from '@/components/ui/LeavePageDialog.vue';
 import { OperationalSelect } from '@/components/ui/select';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { useClearErrorsOnEdit } from '@/composables/useClearErrorsOnEdit';
@@ -156,7 +157,8 @@ const form = useForm<
     duplicate_override: false,
     then_register: thenRegister,
 });
-useLeaveGuard(form);
+const leaveGuard = useLeaveGuard(form);
+const leaving = leaveGuard.asking;
 useClearErrorsOnEdit(form);
 // Opened from Register visit's search: fill in what was typed there (an IC, a phone number or a name).
 const typed = thenRegister
@@ -1071,6 +1073,7 @@ const moreDetailsOpen = computed(
                 </div>
             </div>
         </main>
+        <LeavePageDialog v-model:open="leaving" @leave="leaveGuard.leave" />
     </div>
 </template>
 

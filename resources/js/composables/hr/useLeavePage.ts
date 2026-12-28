@@ -686,6 +686,13 @@ export function useLeavePage(props: LeavePageProps) {
         processing: false,
         error: '',
     });
+    const actionDetail = computed(() => {
+        const row = action.row;
+
+        return row
+            ? ['person' in row ? row.person : row.type, row.dates].join(' · ')
+            : '';
+    });
     const actionText = computed(() => {
         const copies = {
             cancel: {
@@ -956,23 +963,27 @@ export function useLeavePage(props: LeavePageProps) {
                     preview && preview.lines > 0
                         ? `This adds ${preview.lines} balance ${preview.lines === 1 ? 'line' : 'lines'} for ${preview.people} ${preview.people === 1 ? 'person' : 'people'}. Pressing it again later adds only what changed.`
                         : 'Everyone already has this year’s entitlement. Nothing will change.',
+                detail: 'Entitlement',
                 confirm: 'Give entitlement',
             },
             'carry-forward': {
                 title: `Carry forward from ${y}?`,
                 description: `Unused days, up to each type’s limit, move to ${y + 1}. This runs once per type.`,
+                detail: 'Unused days',
                 confirm: 'Carry forward',
             },
             // HR-DEFAULTS: the owner's draft defaults (Employment Act 1955 minimums); it only adds, never replaces.
             defaults: {
                 title: `Use KPJaya defaults for ${y}?`,
                 description: defaultsDescription.value,
+                detail: 'KPJaya defaults',
                 confirm: 'Add these defaults',
             },
             expire: {
                 title: `Expire carried days for ${y}?`,
                 description:
                     'Carried days not used before each type’s expiry date are removed.',
+                detail: 'Carried days',
                 confirm: 'Expire carried days',
             },
         }[yearAction.kind];
@@ -1191,6 +1202,7 @@ export function useLeavePage(props: LeavePageProps) {
         confirmRemoval,
         removalReasons,
         action,
+        actionDetail,
         actionText,
         actionPayrollLine,
         actionDisabled,

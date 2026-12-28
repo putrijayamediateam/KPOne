@@ -1041,6 +1041,7 @@ const errorFor = (field: string) =>
                             >
                                 <PackConversionBlock
                                     :sku-public-id="sku.publicId"
+                                    :item-name="sku.item.genericName"
                                     :block="sku.packConversion"
                                     :filters="skus.filters"
                                 />
@@ -1059,8 +1060,13 @@ const errorFor = (field: string) =>
         />
         <OperationalConfirmDialog
             :open="confirming !== null"
-            title="Turn this off while it has stock?"
-            :description="`${confirming?.skuCode ?? ''} still has stock on hand. Turning it off stops ordering, receiving and dispensing; the stock and its history stay. Use a governed write-off or transfer to move the stock.`"
+            title="Turn this item off?"
+            description="Turning it off stops ordering, receiving and dispensing; the stock and its history stay. Use a governed write-off or transfer to move the stock."
+            :hero="{
+                label: 'Still in stock',
+                value: confirming?.skuCode,
+                detail: confirming?.item.genericName,
+            }"
             confirm-label="Save and turn off"
             processing-label="Saving…"
             :processing="form.processing"

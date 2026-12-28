@@ -2402,6 +2402,8 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                             ref="treatmentPlanPanelRef"
                             @request-complete="requestComplete"
                             :visit-number="clinical.visit.visitNumber"
+                            :patient-name="clinical.patient.name"
+                            :queue-number="clinical.queue.queueNumber"
                             :branch-id="clinical.branch.id"
                             :plan="clinical.treatmentPlan"
                             :visit-version="clinical.visit.lockVersion"
@@ -2906,6 +2908,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
         <UnsavedClinicalWorkDialog
             :open="unsavedWorkOpen"
             :unsaved-items="unsavedItems"
+            :patient="`${clinical.patient.name} · ${clinical.queue.queueNumber}`"
             :processing="unsavedWorkProcessing"
             :processing-action="unsavedWorkAction"
             :error="unsavedWorkError"
@@ -2916,6 +2919,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
         <UnsavedClinicalWorkContinueDialog
             :open="continueOpen"
             :unsaved-items="unsavedItems"
+            :patient="`${clinical.patient.name} · ${clinical.queue.queueNumber}`"
             :processing="continueProcessing"
             :processing-action="continueAction"
             :error="continueError"

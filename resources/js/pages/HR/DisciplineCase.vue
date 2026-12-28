@@ -390,6 +390,11 @@ const CARD =
             :open="outcome.open"
             title="Record the outcome?"
             description="This closes the case. Nothing more can be added, and the outcome cannot be changed. KPJaya does not end employment or change the account."
+            :hero="{
+                label: 'Discipline case',
+                value: props.case.person,
+                detail: `Incident on ${props.case.incidentOn}`,
+            }"
             destructive
             confirm-label="Record outcome and close"
             cancel-label="Keep open"

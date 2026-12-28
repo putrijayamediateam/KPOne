@@ -643,7 +643,12 @@ const tone = (status: Status) =>
         <OperationalConfirmDialog
             v-model:open="approveOpen"
             title="Approve this list?"
-            :description="`${list.panel}'s ${list.month} list applies to Panel visits from the date you choose.`"
+            description="It applies to Panel visits from the date you choose."
+            :hero="{
+                label: 'Medicine list',
+                value: list.month,
+                detail: list.panel,
+            }"
             confirm-label="Approve"
             :processing="busy"
             :confirm-disabled="effectiveFrom === ''"
@@ -669,6 +674,11 @@ const tone = (status: Status) =>
             v-model:open="rejectOpen"
             title="Reject this list?"
             description="The Panel Officer sees your reason and starts a new list."
+            :hero="{
+                label: 'Medicine list',
+                value: list.month,
+                detail: list.panel,
+            }"
             confirm-label="Reject"
             destructive
             :processing="busy"
@@ -686,7 +696,12 @@ const tone = (status: Status) =>
         <OperationalConfirmDialog
             v-model:open="discardOpen"
             title="Discard this draft?"
-            :description="`${list.panel}'s ${list.month} draft is closed and kept as history. You can start a new list.`"
+            description="The draft is closed and kept as history. You can start a new list."
+            :hero="{
+                label: 'Medicine list',
+                value: list.month,
+                detail: list.panel,
+            }"
             confirm-label="Discard draft"
             destructive
             :processing="busy"

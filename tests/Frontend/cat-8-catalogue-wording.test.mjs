@@ -14,13 +14,13 @@ const picker = read(
 );
 
 test('activate and deactivate confirm titles are sentence case', () => {
-    assert.match(medicine, /'Deactivate medicine'/);
-    assert.match(medicine, /'Activate medicine'/);
-    assert.match(service, /'Deactivate clinical service'/);
-    assert.match(service, /'Activate clinical service'/);
+    assert.match(medicine, /'Deactivate this medicine\?'/);
+    assert.match(medicine, /'Activate this medicine\?'/);
+    assert.match(service, /'Deactivate this service\?'/);
+    assert.match(service, /'Activate this service\?'/);
     assert.doesNotMatch(
         medicine + service,
-        /'(De)?[Aa]ctivate (Medicine|Clinical Service)'/,
+        /'(De)?[Aa]ctivate (this )?(Medicine|Clinical Service|Service)\??'/,
     );
 });
 

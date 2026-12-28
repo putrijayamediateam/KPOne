@@ -4,6 +4,7 @@ import { Search, Undo2 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 
 type Option = { value: string; label: string };
 type MergeRequestRow = {
@@ -162,22 +163,44 @@ const submitUnmerge = (patientNumber: string, lockVersion: number) => {
     );
 };
 
-const decide = (
-    request: MergeRequestRow,
-    action: 'approve' | 'reject' | 'withdraw',
-) => {
-    const question =
-        action === 'approve'
-            ? request.kind === 'merge'
-                ? `Approve merging ${request.mergedPatientNumber} into ${request.keptPatientNumber}?`
-                : `Approve unmerging ${request.mergedPatientNumber} from ${request.keptPatientNumber}?`
-            : action === 'reject'
-              ? 'Reject this request?'
-              : 'Withdraw your request?';
+const deciding = ref<{
+    request: MergeRequestRow;
+    action: 'approve' | 'reject' | 'withdraw';
+} | null>(null);
+const decisionWords = computed(() => {
+    const request = deciding.value?.request;
+    const kind = request?.kind === 'merge' ? 'merge' : 'unmerge';
+    const merged = request?.mergedPatientNumber ?? '';
+    const kept = request?.keptPatientNumber ?? '';
 
-    if (!confirm(question)) {
+    return {
+        approve: {
+            title: `Approve this ${kind}?`,
+            description:
+                kind === 'merge'
+                    ? `${merged} will point to ${kept}. Nothing is moved, and ${merged} takes no new visits or edits after this.`
+                    : `${merged} is split out from ${kept} and becomes a record of its own again.`,
+            confirm: 'Approve',
+        },
+        reject: {
+            title: 'Reject this request?',
+            description: 'Both records stay as they are.',
+            confirm: 'Reject',
+        },
+        withdraw: {
+            title: 'Withdraw your request?',
+            description: 'Both records stay as they are.',
+            confirm: 'Withdraw',
+        },
+    }[deciding.value?.action ?? 'approve'];
+});
+const decide = () => {
+    if (!deciding.value) {
         return;
     }
+
+    const { request, action } = deciding.value;
+    deciding.value = null;
 
     router.post(
         `/patient-merges/${request.publicId}/${action}`,
@@ -314,14 +337,14 @@ const rows = (summary: Summary) => [
                     <Button
                         class="max-lg:min-h-11"
                         size="sm"
-                        @click="decide(request, 'approve')"
+                        @click="deciding = { request, action: 'approve' }"
                         >Approve</Button
                     >
                     <Button
                         class="max-lg:min-h-11"
                         size="sm"
                         variant="outline"
-                        @click="decide(request, 'reject')"
+                        @click="deciding = { request, action: 'reject' }"
                         >Reject</Button
                     >
                 </template>
@@ -330,7 +353,7 @@ const rows = (summary: Summary) => [
                     class="max-lg:min-h-11"
                     size="sm"
                     variant="outline"
-                    @click="decide(request, 'withdraw')"
+                    @click="deciding = { request, action: 'withdraw' }"
                     >Withdraw</Button
                 >
                 <span
@@ -473,5 +496,21 @@ const rows = (summary: Summary) => [
                 />
             </div>
         </template>
+        <OperationalConfirmDialog
+            :open="deciding !== null"
+            :title="decisionWords.title"
+            :description="decisionWords.description"
+            :hero="{
+                label:
+                    deciding?.request.kind === 'unmerge'
+                        ? 'Unmerge request'
+                        : 'Merge request',
+                value: `${deciding?.request.mergedPatientNumber ?? ''} and ${deciding?.request.keptPatientNumber ?? ''}`,
+            }"
+            :confirm-label="decisionWords.confirm"
+            :destructive="deciding?.action !== 'approve'"
+            @update:open="(open) => !open && (deciding = null)"
+            @confirm="decide"
+        />
     </section>
 </template>

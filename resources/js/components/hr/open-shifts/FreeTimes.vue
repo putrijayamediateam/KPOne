@@ -410,7 +410,13 @@ const usePill = (on: boolean) =>
         <OperationalConfirmDialog
             :open="withdrawing.item !== null"
             title="Withdraw this free time?"
-            :description="`HR will no longer see your free time on ${withdrawing.item?.when ?? ''}.`"
+            description="HR will no longer see this free time."
+            :hero="{
+                label: 'Your free time',
+                value: withdrawing.item?.when,
+                detail: withdrawing.item?.branch,
+            }"
+            destructive
             confirm-label="Withdraw"
             processing-label="Withdrawing…"
             :processing="busy.id === withdrawing.item?.id"
@@ -422,8 +428,14 @@ const usePill = (on: boolean) =>
         <!-- Decline with a reason -->
         <OperationalConfirmDialog
             :open="declining.item !== null"
-            :title="`Decline ${declining.item?.locum ?? ''}'s free time?`"
+            title="Decline this free time?"
             description="The locum sees that it was not used, with the reason."
+            :hero="{
+                label: 'Free time',
+                value: declining.item?.when,
+                detail: declining.item?.locum,
+            }"
+            destructive
             confirm-label="Decline"
             processing-label="Declining…"
             :processing="busy.id === declining.item?.id"
