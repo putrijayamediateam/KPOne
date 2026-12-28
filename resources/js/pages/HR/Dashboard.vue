@@ -692,7 +692,7 @@ const monthTotal = computed(() => {
                                             >Set minimum</ActionLink
                                         >
                                         <ActionLink
-                                            :href="`/hr/roster?branch=${branch.id}`"
+                                            :href="`/hr/roster?tab=planner&branch=${branch.id}`"
                                             variant="outline"
                                             class="min-h-9 rounded-full px-4 text-[13px] font-semibold max-lg:min-h-11"
                                             >Open roster planner</ActionLink

@@ -27,8 +27,8 @@ test('HR-9b: the cost card shows only when the server sends a figure, never per 
     assert.doesNotMatch(page, /branch\.staffCost|branch\.cost/);
 });
 
-test('HR-9b: only the approve-payroll holder gets a figure, and only approved or locked runs count', () => {
-    assert.match(cost, /PayrollPermissions::APPROVE/);
+test('HR-9b: only who prepares payroll gets a figure (owner, 28 Dec 2026), and only approved or locked runs count', () => {
+    assert.match(cost, /PayrollPermissions::PREPARE/);
     assert.match(cost, /\['approved', 'locked'\]/);
     assert.match(cost, /return null;/);
     assert.match(dashboard, /\$this->cost->forMonth\(\$actor, \$month\)/);

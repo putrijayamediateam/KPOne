@@ -97,7 +97,7 @@ final class HrPriorityActions
         foreach ($branches as $branch) {
             if (data_get($branch, 'today.staffing.state') === 'short') {
                 $lines[] = $this->line('today', $branch['name'].' is short of staff', implode(' ', data_get($branch, 'today.staffing.messages', [])),
-                    $post ? 'Post an open shift' : 'Open Roster', $post ? '/hr/open-shifts' : '/hr/roster');
+                    $post ? 'Post an open shift' : 'Open Roster', $post ? '/hr/open-shifts' : '/hr/roster?tab=planner');
             }
         }
 

@@ -11,18 +11,26 @@ import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
  */
 type Hub = 'time' | 'pay' | 'conduct' | 'people' | 'notices';
 // `under` names the pill this page sits in, when it is not a pill of its own.
+// `section` marks a tab that is one part of a page; `count` is a blue number beside it.
 type Tab = {
     key: string;
     label: string;
     href: string;
     any: string[];
     under?: string;
+    section?: string;
+    count?: number;
 };
 type Pill = { key: string; label: string; tabs: Tab[] };
 
 const props = defineProps<{
     hub: Hub;
     current: string;
+    /** A manager looking at their own part of the page (My Employment). */
+    own?: boolean;
+    /** The part of the page that is open, for a pill whose tabs are parts of a page. */
+    section?: string;
+    counts?: { open: number; free: number } | null;
 }>();
 
 const HUBS: Record<Hub, { label: string; tabs: Tab[] }> = {
@@ -227,7 +235,8 @@ const MY_CLINICIAN: Tab = {
     any: ['encounters.view.own'],
 };
 const MY: { key: string; label: string; keys: string[] }[] = [
-    { key: 'roster', label: 'Roster', keys: ['roster', 'open-shifts'] },
+    { key: 'roster', label: 'Roster', keys: ['roster'] },
+    { key: 'open-shifts', label: 'Open shifts', keys: ['open-shifts'] },
     { key: 'locum-pay', label: 'My pay statement', keys: ['locum-pay'] },
     { key: 'leave', label: 'Leave', keys: ['leave'] },
     { key: 'attendance', label: 'Attendance', keys: ['attendance'] },
@@ -255,28 +264,73 @@ const holds = (names: string[]) =>
 const manages = (tab: Tab) =>
     holds(tab.any.filter((name) => name.endsWith('.organisation')));
 
+// The Roster pill: the planner and the open shift lists are one page (owner, 28 Dec 2026). The addresses are unchanged.
+const ROSTER = '/hr/roster?tab=planner';
+const OPEN = '/hr/open-shifts?tab=';
+const part = (
+    section: string,
+    label: string,
+    href: string,
+    any: string[],
+    count?: number,
+): Tab => ({ key: section, section, label, href, any, count });
+const rosterTabs = computed<Tab[]>(() => {
+    const post = ['hr.open_shifts.manage.organisation'];
+
+    return [
+        part('planner', 'Planner', ROSTER, [
+            'hr.roster.manage.organisation',
+            'hr.roster.approve.organisation',
+        ]),
+        part('open', 'Open shifts', `${OPEN}open`, post, props.counts?.open),
+        part('closed', 'Filled or withdrawn', `${OPEN}closed`, post),
+        part('free', 'Free times', `${OPEN}free`, post, props.counts?.free),
+    ].filter((tab) => holds(tab.any));
+});
+const locumTabs = computed<Tab[]>(() => {
+    const ask = ['hr.open_shifts.request.own'];
+
+    return [
+        part('available', 'Open shifts', `${OPEN}available`, ask),
+        part('mine', 'My asks', `${OPEN}mine`, ask),
+        part('free', 'Free times', `${OPEN}free`, [
+            'hr.locum_availability.propose.own',
+        ]),
+    ].filter((tab) => holds(tab.any));
+});
+
 const own = computed(
-    () => !manages(HUBS[props.hub].tabs.find((t) => t.key === props.current)!),
+    () =>
+        props.own ||
+        !manages(HUBS[props.hub].tabs.find((t) => t.key === props.current)!),
 );
 const menu = computed<{ label: string; pills: Pill[] }>(() => {
     if (own.value) {
         const mine = [
             ...Object.values(HUBS).flatMap((hub) => hub.tabs),
             MY_CLINICIAN,
-        ].filter((tab) => holds(tab.any) && !manages(tab));
+        ]
+            .filter((tab) => holds(tab.any) && !manages(tab))
+            .concat(
+                // A manager's own shifts: the same page, opened on their own part.
+                manages(HUBS.time.tabs[1]) && holds(['hr.roster.view.own'])
+                    ? [{ ...HUBS.time.tabs[1], href: '/hr/roster?tab=my' }]
+                    : [],
+            );
 
         return {
             label: 'My Employment',
             pills: MY.map((pill) => ({
                 key: pill.key,
                 label: pill.label,
-                tabs: mine
-                    .filter((tab) => pill.keys.includes(tab.key))
-                    .map((tab) =>
-                        tab.key === 'records'
-                            ? { ...tab, label: 'My HR details' }
-                            : tab,
-                    ),
+                tabs: (pill.key === 'open-shifts'
+                    ? locumTabs.value
+                    : mine.filter((tab) => pill.keys.includes(tab.key))
+                ).map((tab) =>
+                    tab.key === 'records'
+                        ? { ...tab, label: 'My HR details' }
+                        : tab,
+                ),
             })).filter((pill) => pill.tabs.length > 0),
         };
     }
@@ -289,9 +343,12 @@ const menu = computed<{ label: string; pills: Pill[] }>(() => {
             .map((tab) => ({
                 key: tab.key,
                 label: tab.label,
-                tabs: tabs.filter(
-                    (t) => t.key === tab.key || t.under === tab.key,
-                ),
+                tabs:
+                    tab.key === 'roster'
+                        ? rosterTabs.value
+                        : tabs.filter(
+                              (t) => t.key === tab.key || t.under === tab.key,
+                          ),
             }));
     };
 
@@ -315,9 +372,15 @@ const menu = computed<{ label: string; pills: Pill[] }>(() => {
 });
 const chosen = computed(() =>
     menu.value.pills.find((pill) =>
-        pill.tabs.some((tab) => tab.key === props.current),
+        // Both pages of the Roster pill have no pill of their own for a manager.
+        !own.value && props.current === 'open-shifts'
+            ? pill.key === 'roster'
+            : pill.key === props.current ||
+              pill.tabs.some((tab) => tab.key === props.current),
     ),
 );
+const isOpen = (tab: Tab) =>
+    tab.section ? tab.section === props.section : tab.key === props.current;
 
 // One row that scrolls sideways on a phone; the right edge fades while more tabs are hidden there.
 const nav = ref<HTMLElement | null>(null);
@@ -397,14 +460,19 @@ onBeforeUnmount(() => {
                 :key="tab.key"
                 :href="tab.href"
                 prefetch
-                :aria-current="tab.key === current ? 'page' : undefined"
+                :aria-current="isOpen(tab) ? 'page' : undefined"
                 class="-mb-px inline-flex min-h-11 shrink-0 items-center border-b-2 text-[13.5px] font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
                 :class="
-                    tab.key === current
+                    isOpen(tab)
                         ? 'border-primary text-primary'
                         : 'border-transparent text-muted-foreground hover:text-foreground'
                 "
-                >{{ tab.label }}</Link
+                >{{ tab.label
+                }}<span
+                    v-if="tab.count"
+                    class="ml-2 inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs leading-[18px] font-bold text-primary-foreground tabular-nums"
+                    >{{ tab.count }}</span
+                ></Link
             >
         </nav>
     </div>

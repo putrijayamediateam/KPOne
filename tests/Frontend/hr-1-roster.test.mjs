@@ -19,9 +19,9 @@ test('HR-1 roster page compiles with one page header and the three tabs', () => 
         }).errors,
         [],
     );
-    assert.equal((template.match(/<PageHeader/g) ?? []).length, 1);
-    assert.match(template, /eyebrow="Human Capital"/);
-    assert.match(template, /title="Roster"/);
+    // Owner, 28 Dec 2026: one plain heading over the Time and Attendance pills, as in the HR prototype.
+    assert.equal((template.match(/<h1\b/g) ?? []).length, 1);
+    assert.match(template, /<h1[^>]*>\s*Roster\s*<\/h1>/);
     assert.match(source, /my: 'My roster'/);
     assert.match(source, /planner: 'Planner'/);
     assert.match(source, /minimums: 'Minimum staffing'/);
