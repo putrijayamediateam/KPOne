@@ -1,11 +1,22 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import { ChevronRight, Ellipsis, Phone, Plus } from '@lucide/vue';
+import {
+    ChevronRight,
+    Ellipsis,
+    Phone,
+    Plus,
+    Square,
+    SquareCheck,
+} from '@lucide/vue';
 import { computed, ref } from 'vue';
 import CompliancePanel from '@/components/hr/compliance/CompliancePanel.vue';
 import ComplianceRules from '@/components/hr/compliance/ComplianceRules.vue';
 import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import HrHubTabs from '@/components/hr/HrHubTabs.vue';
+import HrPolicies from '@/components/hr/HrPolicies.vue';
+import PolicyCard from '@/components/hr/policies/PolicyCard.vue';
+import PolicyTable from '@/components/hr/policies/PolicyTable.vue';
+import PolicyTabs from '@/components/hr/policies/PolicyTabs.vue';
 import CoverDialog from '@/components/hr/roster/CoverDialog.vue';
 import MonthCalendar from '@/components/hr/roster/MonthCalendar.vue';
 import PeriodSwitch from '@/components/hr/roster/PeriodSwitch.vue';
@@ -39,6 +50,8 @@ import type {
 import {
     HR_CARD,
     HR_CHIP,
+    HR_NOTE,
+    HR_ROW,
     SHIFT_LEAVE,
     SHIFT_NEED,
     SOFT_BUTTON,
@@ -135,6 +148,10 @@ const {
     minimumForm,
     saveMinimums,
     minimumsEmpty,
+    minimumSession,
+    editMinimum,
+    closeMinimum,
+    togglePlanStations,
     onLeave,
     minimumError,
 } = useRosterPage(props);
@@ -379,11 +396,17 @@ const myShifts = computed(() =>
 </script>
 
 <template>
-    <Head title="Roster" />
+    <Head :title="roster.tab === 'minimums' ? 'HR Policies' : 'Roster'" />
+    <HrPolicies v-if="roster.tab === 'minimums'" section="minimums" />
     <div
-        class="flex min-w-0 flex-1 flex-col gap-4 px-5 pt-5 pb-6 text-[14px] leading-[1.45] lg:px-7"
+        class="flex min-w-0 flex-1 flex-col gap-4 pb-6 text-[14px] leading-[1.45]"
+        :class="
+            roster.tab === 'minimums'
+                ? 'px-4 pt-4 md:px-5'
+                : 'px-5 pt-5 lg:px-7'
+        "
     >
-        <header class="flex flex-col gap-2">
+        <header v-if="roster.tab !== 'minimums'" class="flex flex-col gap-2">
             <h1 class="text-[26px] font-semibold tracking-[-0.02em]">Roster</h1>
             <p class="-mt-2 text-[13px] text-muted-foreground">
                 {{
@@ -396,7 +419,7 @@ const myShifts = computed(() =>
                 hub="time"
                 current="roster"
                 :own="roster.tab === 'my'"
-                :section="roster.tab === 'minimums' ? 'planner' : roster.tab"
+                :section="roster.tab"
                 :counts="roster.counts"
             />
         </header>
@@ -1416,123 +1439,169 @@ const myShifts = computed(() =>
             </template>
         </section>
 
-        <!-- Minimum staffing: reached from the planner until the HR Policies page is built. -->
-        <section
-            v-if="roster.tab === 'minimums' && roster.minimums"
-            aria-labelledby="minimums-title"
-            :class="HR_CARD"
-            class="flex flex-col gap-3 p-[18px]"
-        >
-            <div>
-                <h2
-                    id="minimums-title"
-                    class="text-[17px] font-semibold tracking-[-0.01em]"
-                >
-                    Minimum staffing
-                </h2>
-                <p class="text-[12.5px] text-muted-foreground">
-                    Shown as a warning on the planner. It never blocks approval.
-                </p>
-            </div>
-            <div class="grid w-full gap-2 sm:w-56">
-                <Label for="minimum-branch">Branch</Label>
-                <OperationalSelect
-                    id="minimum-branch"
-                    :model-value="roster.minimums.branch.id"
+        <!-- Minimum staffing, a page of HR Policies -->
+        <template v-if="roster.tab === 'minimums' && roster.minimums">
+            <PolicyCard
+                title="Minimum staffing"
+                sub="Shown as a warning on the planner. It never blocks approval."
+            >
+                <PolicyTabs
+                    :model-value="String(roster.minimums.branch.id)"
                     :options="
                         roster.minimums.branches.map((b) => ({
-                            value: b.id,
+                            value: String(b.id),
                             label: b.name,
                         }))
                     "
                     label="Branch"
+                    remember="hr-minimums-branch"
                     @update:model-value="changeBranch"
                 />
-            </div>
-            <ErrorState v-if="errors.minimums" :message="errors.minimums" />
-            <p v-if="minimumsEmpty" class="text-xs text-muted-foreground">
-                No minimums set for {{ roster.minimums.branch.name }}.
-            </p>
-
-            <div class="hidden md:block">
-                <OperationalTable
-                    :label="`Minimum staffing for ${roster.minimums.branch.name}`"
-                    :columns="4"
-                    min-width="560px"
+                <ErrorState
+                    v-if="errors.minimums && !minimumSession"
+                    :message="errors.minimums"
+                />
+                <p v-if="minimumsEmpty" class="text-xs text-muted-foreground">
+                    No minimums set for {{ roster.minimums.branch.name }}.
+                </p>
+                <PolicyTable
+                    class="max-sm:hidden"
+                    :caption="`Minimum staffing for ${roster.minimums.branch.name}`"
+                    :heads="[
+                        'Session',
+                        ...roster.minimums.roles.map((r) => r.plural),
+                        '',
+                    ]"
+                    :widths="[
+                        'w-[24%]',
+                        ...roster.minimums.roles.map(() => ''),
+                        'w-16',
+                    ]"
                 >
-                    <template #head>
-                        <tr>
-                            <th scope="col">Session</th>
-                            <th
-                                v-for="role in roster.minimums.roles"
-                                :key="role.value"
-                                scope="col"
-                            >
-                                {{ role.plural }}
-                            </th>
-                        </tr>
-                    </template>
-                    <template #body>
-                        <tr
-                            v-for="session in roster.staffingSessions"
-                            :key="session.value"
+                    <tr
+                        v-for="session in roster.staffingSessions"
+                        :key="session.value"
+                    >
+                        <th scope="row">{{ session.label }}</th>
+                        <td
+                            v-for="role in roster.minimums.roles"
+                            :key="role.value"
+                            class="tabular-nums"
                         >
-                            <th scope="row" class="font-medium">
-                                {{ session.label }}
-                            </th>
-                            <td
-                                v-for="role in roster.minimums.roles"
-                                :key="role.value"
+                            {{
+                                roster.minimums.values[session.value]?.[
+                                    role.value
+                                ] ?? 0
+                            }}
+                        </td>
+                        <td>
+                            <button
+                                type="button"
+                                :class="HR_ROW.blue"
+                                :aria-label="`Edit ${session.label}`"
+                                @click="editMinimum(session)"
                             >
-                                <Input
-                                    :id="`min-${session.value}-${role.value}`"
-                                    v-model="
-                                        minimumForm.values[session.value][
-                                            role.value
-                                        ]
-                                    "
-                                    type="number"
-                                    min="0"
-                                    max="20"
-                                    class="w-24 tabular-nums"
-                                    :aria-label="`Minimum ${role.plural}, ${session.label}, ${roster.minimums.branch.name}`"
-                                    :aria-invalid="
-                                        minimumError(session.value, role.value)
-                                            ? 'true'
-                                            : undefined
-                                    "
-                                />
-                                <InputError
-                                    :message="
-                                        minimumError(session.value, role.value)
-                                    "
-                                />
-                            </td>
-                        </tr>
-                    </template>
-                </OperationalTable>
-            </div>
-            <ul class="flex flex-col gap-3 md:hidden">
-                <li
-                    v-for="session in roster.staffingSessions"
-                    :key="session.value"
-                    class="rounded-xl border bg-card p-4"
+                                Edit
+                            </button>
+                        </td>
+                    </tr>
+                </PolicyTable>
+                <ul class="flex flex-col sm:hidden">
+                    <li
+                        v-for="session in roster.staffingSessions"
+                        :key="session.value"
+                        class="flex items-center gap-2 border-t border-border/60 py-1.5 text-[13.5px]"
+                    >
+                        <span class="min-w-0 flex-1"
+                            ><b class="font-semibold">{{ session.label }}</b
+                            ><span
+                                class="block text-[12.5px] text-muted-foreground"
+                                >{{
+                                    dots(
+                                        ...roster.minimums.roles.map(
+                                            (r) =>
+                                                `${r.plural} ${roster.minimums?.values[session.value]?.[r.value] ?? 0}`,
+                                        ),
+                                    )
+                                }}</span
+                            ></span
+                        >
+                        <button
+                            type="button"
+                            :class="HR_ROW.blue"
+                            :aria-label="`Edit ${session.label}`"
+                            @click="editMinimum(session)"
+                        >
+                            Edit
+                        </button>
+                    </li>
+                </ul>
+                <p :class="HR_NOTE">
+                    Plan stations: Show a warning in the planner when a CA, CA
+                    Supervisor or Medical Assistant shift has no station. A
+                    warning only: weeks can still be sent and approved.
+                </p>
+                <Button
+                    variant="outline"
+                    class="min-h-11 w-fit sm:min-h-9"
+                    role="switch"
+                    :aria-checked="roster.minimums.planStations"
+                    :disabled="minimumForm.processing"
+                    data-test="plan-stations"
+                    @click="togglePlanStations"
                 >
-                    <h3 class="text-sm font-semibold">{{ session.label }}</h3>
-                    <div class="mt-2 grid gap-3">
+                    <SquareCheck
+                        v-if="roster.minimums.planStations"
+                        class="size-4 text-primary"
+                        aria-hidden="true"
+                    />
+                    <Square
+                        v-else
+                        class="size-4 text-muted-foreground"
+                        aria-hidden="true"
+                    />
+                    Plan stations at {{ roster.minimums.branch.name }}
+                </Button>
+                <InputError :message="errors.plan_stations" />
+            </PolicyCard>
+
+            <ComplianceRules
+                v-if="roster.minimums.compliance"
+                :settings="roster.minimums.compliance"
+                :branch="roster.minimums.branch"
+                :week="roster.week.start"
+            />
+
+            <HrFormDialog
+                :open="minimumSession !== null"
+                title="Edit minimum staffing"
+                :hero="{
+                    label: 'Session',
+                    value: minimumSession?.label,
+                    detail: roster.minimums.branch.name,
+                }"
+                width="sm:max-w-[480px]"
+                @update:open="(v) => !v && closeMinimum()"
+            >
+                <form
+                    id="minimum-form"
+                    class="grid gap-4 sm:grid-cols-2"
+                    @submit.prevent="saveMinimums(closeMinimum)"
+                >
+                    <template v-if="minimumSession">
                         <div
                             v-for="role in roster.minimums.roles"
                             :key="role.value"
-                            class="grid gap-2"
+                            class="grid content-start gap-1.5"
                         >
                             <Label
-                                :for="`min-m-${session.value}-${role.value}`"
+                                :for="`min-${minimumSession.value}-${role.value}`"
                                 >{{ role.plural }}</Label
                             >
                             <Input
-                                :id="`min-m-${session.value}-${role.value}`"
+                                :id="`min-${minimumSession.value}-${role.value}`"
                                 v-model="
-                                    minimumForm.values[session.value][
+                                    minimumForm.values[minimumSession.value][
                                         role.value
                                     ]
                                 "
@@ -1541,58 +1610,44 @@ const myShifts = computed(() =>
                                 max="20"
                                 class="tabular-nums"
                                 :aria-invalid="
-                                    minimumError(session.value, role.value)
+                                    minimumError(
+                                        minimumSession.value,
+                                        role.value,
+                                    )
                                         ? 'true'
                                         : undefined
                                 "
                             />
                             <InputError
                                 :message="
-                                    minimumError(session.value, role.value)
+                                    minimumError(
+                                        minimumSession.value,
+                                        role.value,
+                                    )
                                 "
                             />
                         </div>
-                    </div>
-                </li>
-            </ul>
-            <label
-                class="flex min-h-11 cursor-pointer items-start gap-3 rounded-md border p-3 text-sm"
-                data-test="plan-stations"
-            >
-                <input
-                    v-model="minimumForm.plan_stations"
-                    type="checkbox"
-                    class="mt-0.5 size-4 shrink-0 accent-primary"
-                />
-                <span class="flex flex-col">
-                    <span class="font-medium"
-                        >Plan stations at
-                        {{ roster.minimums.branch.name }}</span
+                    </template>
+                </form>
+                <ErrorState v-if="errors.minimums" :message="errors.minimums" />
+                <template #foot>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        @click="closeMinimum"
+                        >Cancel</Button
                     >
-                    <span class="text-muted-foreground"
-                        >Show a warning in the planner when a CA, CA Supervisor
-                        or Medical Assistant shift has no station. A warning
-                        only: weeks can still be sent and approved.</span
+                    <Button
+                        type="submit"
+                        form="minimum-form"
+                        :disabled="minimumForm.processing"
+                        >{{
+                            minimumForm.processing ? 'Saving…' : 'Save minimums'
+                        }}</Button
                     >
-                </span>
-            </label>
-            <InputError :message="errors.plan_stations" />
-            <div>
-                <Button
-                    :disabled="minimumForm.processing"
-                    @click="saveMinimums"
-                >
-                    {{ minimumForm.processing ? 'Saving…' : 'Save minimums' }}
-                </Button>
-            </div>
-
-            <ComplianceRules
-                v-if="roster.minimums.compliance"
-                :settings="roster.minimums.compliance"
-                :branch="roster.minimums.branch"
-                :week="roster.week.start"
-            />
-        </section>
+                </template>
+            </HrFormDialog>
+        </template>
 
         <OperationalConfirmDialog
             v-model:open="dialog.open"

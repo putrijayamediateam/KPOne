@@ -8,8 +8,15 @@ import { computed, ref } from 'vue';
 import ClaimSheet from '@/components/hr/claims/ClaimSheet.vue';
 import ReceiptList from '@/components/hr/claims/ReceiptList.vue';
 import { paidLine, statusTone } from '@/components/hr/claims/types';
+import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import HrHubTabs from '@/components/hr/HrHubTabs.vue';
+import HrPolicies from '@/components/hr/HrPolicies.vue';
 import InfoDisclosure from '@/components/hr/InfoDisclosure.vue';
+import PolicyCard from '@/components/hr/policies/PolicyCard.vue';
+import PolicyFacts from '@/components/hr/policies/PolicyFacts.vue';
+import PolicyTable from '@/components/hr/policies/PolicyTable.vue';
+import type { VersionsView } from '@/components/hr/policies/PolicyVersionsDialog.vue';
+import PolicyVersionsDialog from '@/components/hr/policies/PolicyVersionsDialog.vue';
 import SyntheticNote from '@/components/hr/records/SyntheticNote.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -19,13 +26,6 @@ import { Label } from '@/components/ui/label';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
-import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState, ErrorState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
@@ -34,6 +34,7 @@ import { Textarea } from '@/components/ui/textarea';
 
 import { useClaimsPage } from '@/composables/hr/useClaimsPage';
 import type { ClaimsPageProps } from '@/composables/hr/useClaimsPage';
+import { HR_NOTE, HR_ROW } from '@/lib/hr-ui';
 import { myr } from '@/types/billing';
 
 const props = defineProps<ClaimsPageProps>();
@@ -174,8 +175,7 @@ const hasDetail = computed(
     () =>
         (props.claims.tab === 'my' && selectedMy.value !== null) ||
         props.claims.tab === 'approvals' ||
-        (props.claims.tab === 'pay' && selectedPay.value !== null) ||
-        props.claims.tab === 'settings',
+        (props.claims.tab === 'pay' && selectedPay.value !== null),
 );
 const HERO =
     'relative flex flex-col gap-5 overflow-clip rounded-[26px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] p-5 text-white shadow-card lg:flex-row lg:items-center lg:gap-6 lg:p-6 dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]';
@@ -230,6 +230,21 @@ const {
     dialogOpen,
 } = useClaimsPage(props);
 
+const settingsOpen = ref(false);
+const versions = ref<VersionsView | null>(null);
+const showVersions = (
+    c: NonNullable<typeof props.claims.settings>['categories'][number],
+) => {
+    versions.value = {
+        label: 'Claim category',
+        name: c.name,
+        rows: c.versions.map((v) => ({
+            id: v.version,
+            text: `Version ${v.version} · ${v.name} · ${v.needsReceipt ? 'needs a receipt' : 'receipt optional'} · ${limitWords(v)}${v.isActive ? '' : ' · not used'} · ${v.on} by ${v.by}`,
+        })),
+    };
+};
+
 // Category panel band: the card staff see in New claim, from the RM amounts typed.
 const rmText = (v: string) => {
     const n = Number(v);
@@ -259,12 +274,18 @@ const categoryChips = computed(() => {
 </script>
 
 <template>
-    <Head title="Staff claims" />
+    <Head :title="claims.tab === 'settings' ? 'HR Policies' : 'Staff claims'" />
+    <HrPolicies v-if="claims.tab === 'settings'" section="claims" />
     <div
         class="flex min-w-0 flex-1 flex-col gap-4 pt-4 pb-5 text-[14px] leading-[1.45] [&>:not(header)]:mx-5"
         data-test="hr-claims"
     >
-        <PageHeader eyebrow="Human Capital" title="Staff claims" class="mx-5">
+        <PageHeader
+            v-if="claims.tab !== 'settings'"
+            eyebrow="Human Capital"
+            title="Staff claims"
+            class="mx-5"
+        >
             <template #title-extra>
                 <HrHubTabs hub="pay" current="claims" />
             </template>
@@ -301,6 +322,7 @@ const categoryChips = computed(() => {
             </template>
         </PageHeader>
         <details
+            v-if="claims.tab !== 'settings'"
             class="group rounded-[26px] bg-card text-sm shadow-card ring-1 ring-foreground/[0.04]"
             data-test="claims-about"
         >
@@ -339,866 +361,956 @@ const categoryChips = computed(() => {
             :message="errors.claims"
         />
 
-        <section
-            :class="HERO"
-            aria-label="Claims at a glance"
-            data-test="claims-hero"
-        >
-            <span
-                aria-hidden="true"
-                class="pointer-events-none absolute -top-20 -right-16 size-72 rounded-full bg-white/[0.08]"
-            ></span>
-            <div class="relative flex min-w-0 flex-1 flex-col gap-0.5">
-                <p class="text-[13px] text-white/85">{{ hero.label }}</p>
-                <p
-                    class="text-[34px] leading-tight font-bold tracking-[-0.02em] tabular-nums"
-                >
-                    {{ hero.value }}
-                </p>
-                <p class="text-[13px] text-white/85">{{ hero.sub }}</p>
-            </div>
-            <dl
-                v-if="hero.tiles.length"
-                class="relative grid grid-cols-2 gap-2.5 sm:flex"
-                data-test="claims-strip"
+        <template v-if="claims.tab !== 'settings'">
+            <section
+                :class="HERO"
+                aria-label="Claims at a glance"
+                data-test="claims-hero"
             >
-                <div v-for="t in hero.tiles" :key="t.label" :class="HERO_TILE">
-                    <dt class="text-xs text-white/85">{{ t.label }}</dt>
-                    <dd
-                        class="text-[17px] font-semibold whitespace-nowrap tabular-nums lg:text-[20px]"
+                <span
+                    aria-hidden="true"
+                    class="pointer-events-none absolute -top-20 -right-16 size-72 rounded-full bg-white/[0.08]"
+                ></span>
+                <div class="relative flex min-w-0 flex-1 flex-col gap-0.5">
+                    <p class="text-[13px] text-white/85">{{ hero.label }}</p>
+                    <p
+                        class="text-[34px] leading-tight font-bold tracking-[-0.02em] tabular-nums"
                     >
-                        {{ t.value }}
-                    </dd>
+                        {{ hero.value }}
+                    </p>
+                    <p class="text-[13px] text-white/85">{{ hero.sub }}</p>
                 </div>
-            </dl>
-            <Button
-                v-if="claims.setUp"
-                class="relative self-start bg-white px-5 font-semibold text-[#0062cc] hover:bg-white/90 max-lg:min-h-11 lg:self-center"
-                data-test="claim-new"
-                @click="newClaim"
-                >New claim</Button
-            >
-        </section>
-
-        <div
-            class="grid items-start gap-4"
-            :class="hasDetail ? 'xl:grid-cols-[minmax(0,1fr)_340px]' : ''"
-        >
-            <!-- Left: the list of the open section -->
-            <main class="flex min-w-0 flex-col gap-3.5">
-                <!-- My claims -->
-                <section
-                    v-if="claims.tab === 'my' && claims.my"
-                    aria-labelledby="my-claims-title"
-                    :class="[card, 'flex flex-col gap-0.5 !px-3.5 !pb-2.5']"
-                    data-test="my-claims"
+                <dl
+                    v-if="hero.tiles.length"
+                    class="relative grid grid-cols-2 gap-2.5 sm:flex"
+                    data-test="claims-strip"
                 >
                     <div
-                        class="mx-1.5 mb-1 flex flex-wrap items-baseline gap-2.5"
+                        v-for="t in hero.tiles"
+                        :key="t.label"
+                        :class="HERO_TILE"
                     >
-                        <h2
-                            id="my-claims-title"
-                            class="text-[17px] font-semibold"
+                        <dt class="text-xs text-white/85">{{ t.label }}</dt>
+                        <dd
+                            class="text-[17px] font-semibold whitespace-nowrap tabular-nums lg:text-[20px]"
                         >
-                            My claims
-                        </h2>
-                        <span class="text-xs text-muted-foreground"
-                            >Newest first</span
-                        >
+                            {{ t.value }}
+                        </dd>
                     </div>
-                    <EmptyState
-                        v-if="!claims.setUp"
-                        title="Staff claims are not set up yet."
-                        description="HR adds the claim categories first. Ask HR if you need to claim something."
-                    />
-                    <EmptyState
-                        v-else-if="!claims.my.length"
-                        title="No claims yet."
-                        description="Press New claim to claim back what you paid for the clinic."
-                    />
-                    <template v-else>
-                        <div :class="headRow">
-                            <span class="w-[82px] flex-none">Claim</span>
-                            <span class="flex-[1_1_200px]">What</span>
-                            <span class="w-24 flex-none text-right"
-                                >Amount</span
+                </dl>
+                <Button
+                    v-if="claims.setUp"
+                    class="relative self-start bg-white px-5 font-semibold text-[#0062cc] hover:bg-white/90 max-lg:min-h-11 lg:self-center"
+                    data-test="claim-new"
+                    @click="newClaim"
+                    >New claim</Button
+                >
+            </section>
+
+            <div
+                class="grid items-start gap-4"
+                :class="hasDetail ? 'xl:grid-cols-[minmax(0,1fr)_340px]' : ''"
+            >
+                <!-- Left: the list of the open section -->
+                <main class="flex min-w-0 flex-col gap-3.5">
+                    <!-- My claims -->
+                    <section
+                        v-if="claims.tab === 'my' && claims.my"
+                        aria-labelledby="my-claims-title"
+                        :class="[card, 'flex flex-col gap-0.5 !px-3.5 !pb-2.5']"
+                        data-test="my-claims"
+                    >
+                        <div
+                            class="mx-1.5 mb-1 flex flex-wrap items-baseline gap-2.5"
+                        >
+                            <h2
+                                id="my-claims-title"
+                                class="text-[17px] font-semibold"
                             >
-                            <span
-                                class="w-[150px] flex-none text-center max-lg:hidden"
-                                >Status</span
+                                My claims
+                            </h2>
+                            <span class="text-xs text-muted-foreground"
+                                >Newest first</span
                             >
                         </div>
-                        <button
-                            v-for="row in claims.my"
-                            :key="row.id"
-                            type="button"
-                            :class="rowClass(selectedMy?.id === row.id)"
-                            :aria-pressed="selectedMy?.id === row.id"
-                            data-test="my-claim"
-                            @click="selectedId = row.id"
-                        >
-                            <span :class="numCell">{{ row.number }}</span>
-                            <span class="min-w-0 flex-[1_1_200px]"
-                                ><span
-                                    class="block"
-                                    :class="
-                                        selectedMy?.id === row.id
-                                            ? 'font-semibold'
-                                            : 'font-medium'
-                                    "
-                                    >{{ row.category }}</span
-                                ><span class="text-xs text-muted-foreground"
-                                    >{{ row.spentOn }} ·
-                                    {{
-                                        receiptWords(row.receipts.length)
-                                    }}</span
-                                ><span class="mt-1 block lg:hidden"
+                        <EmptyState
+                            v-if="!claims.setUp"
+                            title="Staff claims are not set up yet."
+                            description="HR adds the claim categories first. Ask HR if you need to claim something."
+                        />
+                        <EmptyState
+                            v-else-if="!claims.my.length"
+                            title="No claims yet."
+                            description="Press New claim to claim back what you paid for the clinic."
+                        />
+                        <template v-else>
+                            <div :class="headRow">
+                                <span class="w-[82px] flex-none">Claim</span>
+                                <span class="flex-[1_1_200px]">What</span>
+                                <span class="w-24 flex-none text-right"
+                                    >Amount</span
+                                >
+                                <span
+                                    class="w-[150px] flex-none text-center max-lg:hidden"
+                                    >Status</span
+                                >
+                            </div>
+                            <button
+                                v-for="row in claims.my"
+                                :key="row.id"
+                                type="button"
+                                :class="rowClass(selectedMy?.id === row.id)"
+                                :aria-pressed="selectedMy?.id === row.id"
+                                data-test="my-claim"
+                                @click="selectedId = row.id"
+                            >
+                                <span :class="numCell">{{ row.number }}</span>
+                                <span class="min-w-0 flex-[1_1_200px]"
+                                    ><span
+                                        class="block"
+                                        :class="
+                                            selectedMy?.id === row.id
+                                                ? 'font-semibold'
+                                                : 'font-medium'
+                                        "
+                                        >{{ row.category }}</span
+                                    ><span class="text-xs text-muted-foreground"
+                                        >{{ row.spentOn }} ·
+                                        {{
+                                            receiptWords(row.receipts.length)
+                                        }}</span
+                                    ><span class="mt-1 block lg:hidden"
+                                        ><StatusBadge
+                                            :status="row.status"
+                                            :label="row.statusWords"
+                                            :tone="
+                                                statusTone(row.status)
+                                            " /></span
+                                ></span>
+                                <span :class="amtCell">{{ row.amount }}</span>
+                                <span :class="statusCell"
                                     ><StatusBadge
                                         :status="row.status"
                                         :label="row.statusWords"
-                                        :tone="statusTone(row.status)" /></span
-                            ></span>
-                            <span :class="amtCell">{{ row.amount }}</span>
-                            <span :class="statusCell"
-                                ><StatusBadge
-                                    :status="row.status"
-                                    :label="row.statusWords"
-                                    :tone="statusTone(row.status)"
-                            /></span>
-                        </button>
-                    </template>
-                </section>
+                                        :tone="statusTone(row.status)"
+                                /></span>
+                            </button>
+                        </template>
+                    </section>
 
-                <!-- Approvals -->
-                <section
-                    v-if="claims.tab === 'approvals' && claims.approvals"
-                    aria-labelledby="approvals-title"
-                    :class="[card, 'flex flex-col gap-0.5 !px-3.5 !pb-2.5']"
-                    data-test="claim-approvals"
-                >
-                    <div
-                        class="mx-1.5 mb-1 flex flex-wrap items-baseline gap-2.5"
+                    <!-- Approvals -->
+                    <section
+                        v-if="claims.tab === 'approvals' && claims.approvals"
+                        aria-labelledby="approvals-title"
+                        :class="[card, 'flex flex-col gap-0.5 !px-3.5 !pb-2.5']"
+                        data-test="claim-approvals"
                     >
-                        <h2
-                            id="approvals-title"
-                            class="text-[17px] font-semibold"
+                        <div
+                            class="mx-1.5 mb-1 flex flex-wrap items-baseline gap-2.5"
                         >
-                            Waiting for approval
-                        </h2>
-                        <span class="text-xs text-muted-foreground"
-                            >Oldest first · no partial approval</span
-                        >
-                    </div>
-                    <EmptyState
-                        v-if="!claims.approvals.claims.length"
-                        title="Nothing waiting for approval."
-                        description="Claims staff send appear here. Limits only warn; you decide."
-                    />
-                    <template v-else>
-                        <div :class="headRow">
-                            <span class="w-[82px] flex-none">Claim</span>
-                            <span class="flex-[1_1_200px]">Who and what</span>
-                            <span class="w-24 flex-none text-right"
-                                >Amount</span
+                            <h2
+                                id="approvals-title"
+                                class="text-[17px] font-semibold"
+                            >
+                                Waiting for approval
+                            </h2>
+                            <span class="text-xs text-muted-foreground"
+                                >Oldest first · no partial approval</span
                             >
                         </div>
-                        <ul
-                            class="flex flex-col gap-0.5"
-                            data-test="approval-list"
-                            aria-label="Claims waiting for approval"
-                        >
-                            <li
-                                v-for="row in claims.approvals.claims"
-                                :key="row.id"
-                            >
-                                <button
-                                    type="button"
-                                    :class="
-                                        rowClass(
-                                            selectedApproval?.id === row.id,
-                                        )
-                                    "
-                                    :aria-pressed="
-                                        selectedApproval?.id === row.id
-                                    "
-                                    @click="selectedApprovalId = row.id"
+                        <EmptyState
+                            v-if="!claims.approvals.claims.length"
+                            title="Nothing waiting for approval."
+                            description="Claims staff send appear here. Limits only warn; you decide."
+                        />
+                        <template v-else>
+                            <div :class="headRow">
+                                <span class="w-[82px] flex-none">Claim</span>
+                                <span class="flex-[1_1_200px]"
+                                    >Who and what</span
                                 >
-                                    <span :class="numCell">{{
-                                        row.number
-                                    }}</span>
-                                    <span class="min-w-0 flex-[1_1_200px]"
-                                        ><span
-                                            class="block"
-                                            :class="
-                                                selectedApproval?.id === row.id
-                                                    ? 'font-semibold'
-                                                    : 'font-medium'
-                                            "
-                                            >{{ row.person }}</span
-                                        ><span
-                                            class="text-xs text-muted-foreground"
-                                            >{{ row.category }} ·
-                                            {{ row.spentOn }} ·
-                                            {{
-                                                receiptWords(
-                                                    row.receipts.length,
-                                                )
-                                            }}</span
-                                        ><span
-                                            v-if="row.refusal"
-                                            class="block text-xs text-warning"
-                                            data-test="approval-row-hint"
-                                            >{{ row.refusal }}</span
-                                        ></span
+                                <span class="w-24 flex-none text-right"
+                                    >Amount</span
+                                >
+                            </div>
+                            <ul
+                                class="flex flex-col gap-0.5"
+                                data-test="approval-list"
+                                aria-label="Claims waiting for approval"
+                            >
+                                <li
+                                    v-for="row in claims.approvals.claims"
+                                    :key="row.id"
+                                >
+                                    <button
+                                        type="button"
+                                        :class="
+                                            rowClass(
+                                                selectedApproval?.id === row.id,
+                                            )
+                                        "
+                                        :aria-pressed="
+                                            selectedApproval?.id === row.id
+                                        "
+                                        @click="selectedApprovalId = row.id"
                                     >
-                                    <span :class="amtCell">{{
-                                        row.amount
-                                    }}</span>
-                                </button>
+                                        <span :class="numCell">{{
+                                            row.number
+                                        }}</span>
+                                        <span class="min-w-0 flex-[1_1_200px]"
+                                            ><span
+                                                class="block"
+                                                :class="
+                                                    selectedApproval?.id ===
+                                                    row.id
+                                                        ? 'font-semibold'
+                                                        : 'font-medium'
+                                                "
+                                                >{{ row.person }}</span
+                                            ><span
+                                                class="text-xs text-muted-foreground"
+                                                >{{ row.category }} ·
+                                                {{ row.spentOn }} ·
+                                                {{
+                                                    receiptWords(
+                                                        row.receipts.length,
+                                                    )
+                                                }}</span
+                                            ><span
+                                                v-if="row.refusal"
+                                                class="block text-xs text-warning"
+                                                data-test="approval-row-hint"
+                                                >{{ row.refusal }}</span
+                                            ></span
+                                        >
+                                        <span :class="amtCell">{{
+                                            row.amount
+                                        }}</span>
+                                    </button>
+                                </li>
+                            </ul>
+                        </template>
+                    </section>
+
+                    <!-- Pay -->
+                    <section
+                        v-if="claims.tab === 'pay' && claims.pay"
+                        aria-labelledby="pay-title"
+                        :class="[card, 'flex flex-col gap-0.5 !px-3.5 !pb-2.5']"
+                        data-test="claim-pay"
+                    >
+                        <div
+                            class="mx-1.5 mb-1 flex flex-wrap items-baseline gap-2.5"
+                        >
+                            <h2
+                                id="pay-title"
+                                class="text-[17px] font-semibold"
+                            >
+                                Approved claims
+                            </h2>
+                            <span class="text-xs text-muted-foreground"
+                                >KPJaya pays nothing. Record a claim as paid
+                                once it was paid outside KPJaya.</span
+                            >
+                            <span class="text-xs text-muted-foreground"
+                                >Not linked to daily cash closing.</span
+                            >
+                        </div>
+                        <EmptyState
+                            v-if="!claims.pay.claims.length"
+                            title="No approved claims to pay."
+                            description="Approved claims appear here until they are recorded as paid."
+                        />
+                        <template v-else>
+                            <div :class="headRow" class="max-lg:hidden">
+                                <span class="w-[82px] flex-none">Claim</span>
+                                <span class="flex-[1_1_200px]"
+                                    >Who and what</span
+                                >
+                                <span class="w-24 flex-none text-right"
+                                    >Amount</span
+                                >
+                                <span
+                                    class="w-[150px] flex-none text-center max-lg:hidden"
+                                    >Status</span
+                                >
+                            </div>
+                            <button
+                                v-for="row in claims.pay.claims"
+                                :key="row.id"
+                                type="button"
+                                :class="rowClass(selectedPay?.id === row.id)"
+                                :aria-pressed="selectedPay?.id === row.id"
+                                data-test="pay-card"
+                                @click="selectedId = row.id"
+                            >
+                                <span :class="numCell">{{ row.number }}</span>
+                                <span class="min-w-0 flex-[1_1_200px]"
+                                    ><span
+                                        class="block"
+                                        :class="
+                                            selectedPay?.id === row.id
+                                                ? 'font-semibold'
+                                                : 'font-medium'
+                                        "
+                                        >{{ row.person }}</span
+                                    ><span class="text-xs text-muted-foreground"
+                                        >{{ row.category }} ·
+                                        {{ row.branch }}</span
+                                    ><span class="mt-1 block lg:hidden"
+                                        ><StatusBadge
+                                            :status="row.status"
+                                            :label="row.statusWords"
+                                            :tone="
+                                                statusTone(row.status)
+                                            " /></span
+                                ></span>
+                                <span :class="amtCell">{{ row.amount }}</span>
+                                <span :class="statusCell"
+                                    ><StatusBadge
+                                        :status="row.status"
+                                        :label="row.statusWords"
+                                        :tone="statusTone(row.status)"
+                                /></span>
+                            </button>
+                        </template>
+                    </section>
+
+                    <!-- Monthly -->
+                    <section
+                        v-if="claims.tab === 'monthly' && claims.monthly"
+                        aria-labelledby="monthly-title"
+                        :class="[card, 'flex flex-col gap-3 !px-3.5 !pb-3']"
+                        data-test="claim-monthly"
+                    >
+                        <form
+                            class="flex flex-wrap items-end gap-2"
+                            @submit.prevent="showMonth"
+                        >
+                            <div class="grid gap-1.5">
+                                <Label for="claim-month">Month</Label>
+                                <MonthField id="claim-month" v-model="month" />
+                            </div>
+                            <Button
+                                type="submit"
+                                variant="secondary"
+                                class="max-lg:min-h-11"
+                                >Show</Button
+                            >
+                        </form>
+                        <div
+                            class="mx-1.5 flex flex-wrap items-baseline gap-2.5"
+                        >
+                            <h2
+                                id="monthly-title"
+                                class="text-[17px] font-semibold"
+                            >
+                                Approved and paid claims ·
+                                {{ claims.monthly.monthLabel }}
+                            </h2>
+                            <span class="text-xs text-muted-foreground"
+                                >By the date paid by staff.</span
+                            >
+                            <span class="text-xs text-muted-foreground"
+                                >On screen only: there is no download.</span
+                            >
+                        </div>
+                        <EmptyState
+                            v-if="!claims.monthly.rows.length"
+                            :title="`No approved claims in ${claims.monthly.monthLabel}.`"
+                            description="Choose another month."
+                        />
+                        <div v-else class="overflow-x-auto">
+                            <table
+                                class="w-full min-w-[36rem] text-[13px] lg:min-w-0"
+                            >
+                                <thead>
+                                    <tr
+                                        class="text-left text-xs font-medium text-muted-foreground"
+                                    >
+                                        <th
+                                            scope="col"
+                                            class="px-2.5 py-1.5 font-semibold"
+                                        >
+                                            Branch
+                                        </th>
+                                        <th
+                                            scope="col"
+                                            class="px-2.5 py-1.5 font-semibold"
+                                        >
+                                            Category
+                                        </th>
+                                        <th
+                                            scope="col"
+                                            class="px-2.5 py-1.5 text-right font-semibold"
+                                        >
+                                            Claims
+                                        </th>
+                                        <th
+                                            scope="col"
+                                            class="px-2.5 py-1.5 text-right font-semibold"
+                                        >
+                                            Total
+                                        </th>
+                                        <th
+                                            scope="col"
+                                            class="px-2.5 py-1.5 text-right font-semibold"
+                                        >
+                                            Paid
+                                        </th>
+                                        <th
+                                            scope="col"
+                                            class="px-2.5 py-1.5 text-right font-semibold"
+                                        >
+                                            Not paid yet
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody class="tabular-nums">
+                                    <tr
+                                        v-for="r in claims.monthly.rows"
+                                        :key="r.branch + r.category"
+                                        class="border-b border-foreground/5"
+                                    >
+                                        <td class="min-h-11 px-2.5 py-3">
+                                            {{ r.branch }}
+                                        </td>
+                                        <td class="px-2.5 py-3">
+                                            {{ r.category }}
+                                        </td>
+                                        <td class="px-2.5 py-3 text-right">
+                                            {{ r.claims }}
+                                        </td>
+                                        <td
+                                            class="px-2.5 py-3 text-right font-semibold"
+                                        >
+                                            {{ myr(r.totalSen) }}
+                                        </td>
+                                        <td class="px-2.5 py-3 text-right">
+                                            {{ myr(r.paidSen) }}
+                                        </td>
+                                        <td class="px-2.5 py-3 text-right">
+                                            {{ myr(r.unpaidSen) }}
+                                        </td>
+                                    </tr>
+                                    <tr
+                                        class="border-t-2 border-foreground font-semibold"
+                                        data-test="claim-monthly-total"
+                                    >
+                                        <th
+                                            scope="row"
+                                            colspan="2"
+                                            class="px-2.5 py-3 text-left"
+                                        >
+                                            Total
+                                        </th>
+                                        <td class="px-2.5 py-3 text-right">
+                                            {{ claims.monthly.total.claims }}
+                                        </td>
+                                        <td class="px-2.5 py-3 text-right">
+                                            {{
+                                                myr(
+                                                    claims.monthly.total
+                                                        .totalSen,
+                                                )
+                                            }}
+                                        </td>
+                                        <td class="px-2.5 py-3 text-right">
+                                            {{
+                                                myr(
+                                                    claims.monthly.total
+                                                        .paidSen,
+                                                )
+                                            }}
+                                        </td>
+                                        <td class="px-2.5 py-3 text-right">
+                                            {{
+                                                myr(
+                                                    claims.monthly.total
+                                                        .unpaidSen,
+                                                )
+                                            }}
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                </main>
+
+                <!-- Right: the open claim, settings, who decides -->
+                <aside v-if="hasDetail" class="flex min-w-0 flex-col gap-3.5">
+                    <!-- My claim detail -->
+                    <article
+                        v-if="claims.tab === 'my' && selectedMy"
+                        :class="[card, 'flex flex-col gap-2.5']"
+                        :aria-labelledby="`claim-${selectedMy.id}`"
+                    >
+                        <div class="flex items-center gap-2">
+                            <h3
+                                :id="`claim-${selectedMy.id}`"
+                                class="text-[17px] font-semibold tracking-[-0.01em]"
+                            >
+                                {{ selectedMy.number }}
+                            </h3>
+                            <StatusBadge
+                                :status="selectedMy.status"
+                                :label="selectedMy.statusWords"
+                                :tone="statusTone(selectedMy.status)"
+                            />
+                        </div>
+                        <div
+                            class="text-[26px] font-semibold tracking-[-0.02em] tabular-nums"
+                        >
+                            {{ selectedMy.amount }}
+                        </div>
+                        <dl class="flex flex-col text-[13px]">
+                            <div :class="fact">
+                                <dt class="text-muted-foreground">Category</dt>
+                                <dd class="text-right font-medium">
+                                    {{ selectedMy.category }}
+                                </dd>
+                            </div>
+                            <div :class="fact">
+                                <dt class="text-muted-foreground">
+                                    Paid by you on
+                                </dt>
+                                <dd class="text-right font-medium">
+                                    {{ selectedMy.spentOn }}
+                                </dd>
+                            </div>
+                            <div :class="fact">
+                                <dt class="text-muted-foreground">Branch</dt>
+                                <dd class="text-right font-medium">
+                                    {{ selectedMy.branch }}
+                                </dd>
+                            </div>
+                        </dl>
+                        <p
+                            v-if="selectedMy.purpose"
+                            class="text-sm break-words"
+                        >
+                            {{ selectedMy.purpose }}
+                        </p>
+                        <p
+                            v-if="selectedMy.waitingFor"
+                            class="text-sm text-muted-foreground"
+                        >
+                            {{ selectedMy.waitingFor }}.
+                        </p>
+                        <p
+                            v-if="selectedMy.rejectReason"
+                            class="text-sm"
+                            data-test="claim-reject-reason"
+                        >
+                            Rejected: {{ selectedMy.rejectReason
+                            }}<template v-if="selectedMy.rejectNote">
+                                · {{ selectedMy.rejectNote }}</template
+                            ><template v-if="selectedMy.decidedBy">
+                                · by {{ selectedMy.decidedBy }}</template
+                            >
+                        </p>
+                        <p
+                            v-if="selectedMy.reversed"
+                            class="text-sm text-muted-foreground"
+                        >
+                            Payment reversed on {{ selectedMy.reversed.on }}:
+                            {{ selectedMy.reversed.reason }}. The claim is back
+                            to Approved.
+                        </p>
+                        <p
+                            v-if="selectedMy.paid"
+                            class="text-sm text-muted-foreground tabular-nums"
+                        >
+                            {{ paidLine(selectedMy) }}
+                        </p>
+                        <ReceiptList :receipts="selectedMy.receipts" />
+                        <div
+                            v-if="
+                                selectedMy.canWithdraw || selectedMy.canResend
+                            "
+                            class="flex flex-wrap gap-2"
+                        >
+                            <Button
+                                v-if="selectedMy.canWithdraw"
+                                variant="secondary"
+                                class="max-lg:min-h-11"
+                                @click="askWithdraw(selectedMy)"
+                                >Cancel claim</Button
+                            >
+                            <Button
+                                v-if="selectedMy.canResend"
+                                variant="secondary"
+                                class="max-lg:min-h-11"
+                                data-test="claim-resend"
+                                @click="resend(selectedMy)"
+                                >Send a new claim</Button
+                            >
+                        </div>
+                    </article>
+
+                    <!-- Approval detail -->
+                    <article
+                        v-if="claims.tab === 'approvals' && selectedApproval"
+                        :key="selectedApproval.id"
+                        :class="[card, 'flex flex-col gap-2.5']"
+                        :aria-labelledby="`approve-${selectedApproval.id}`"
+                        data-test="approval-card"
+                    >
+                        <div class="flex items-center gap-2">
+                            <h3
+                                :id="`approve-${selectedApproval.id}`"
+                                class="text-[17px] font-semibold tracking-[-0.01em]"
+                            >
+                                {{ selectedApproval.number }}
+                            </h3>
+                            <StatusBadge
+                                :status="selectedApproval.status"
+                                :label="selectedApproval.statusWords"
+                                :tone="statusTone(selectedApproval.status)"
+                            />
+                        </div>
+                        <div
+                            class="text-[26px] font-semibold tracking-[-0.02em] tabular-nums"
+                        >
+                            {{ selectedApproval.amount }}
+                        </div>
+                        <dl class="flex flex-col text-[13px]">
+                            <div :class="fact">
+                                <dt class="text-muted-foreground">Claimant</dt>
+                                <dd class="text-right font-medium">
+                                    {{ selectedApproval.person }}
+                                </dd>
+                            </div>
+                            <div :class="fact">
+                                <dt class="text-muted-foreground">Category</dt>
+                                <dd class="text-right font-medium">
+                                    {{ selectedApproval.category }}
+                                </dd>
+                            </div>
+                            <div :class="fact">
+                                <dt class="text-muted-foreground">Paid on</dt>
+                                <dd class="text-right font-medium">
+                                    {{ selectedApproval.spentOn }}
+                                </dd>
+                            </div>
+                            <div :class="fact">
+                                <dt class="text-muted-foreground">Branch</dt>
+                                <dd class="text-right font-medium">
+                                    {{ selectedApproval.branch }}
+                                </dd>
+                            </div>
+                        </dl>
+                        <p
+                            v-if="selectedApproval.purpose"
+                            class="text-sm break-words"
+                        >
+                            {{ selectedApproval.purpose }}
+                        </p>
+                        <p class="text-sm text-muted-foreground tabular-nums">
+                            {{ limitLine(selectedApproval) }}
+                        </p>
+                        <ul
+                            v-if="selectedApproval.warnings.length"
+                            class="flex flex-wrap gap-2"
+                            data-test="claim-warnings"
+                        >
+                            <li v-for="w in selectedApproval.warnings" :key="w">
+                                <StatusBadge
+                                    status="warning"
+                                    :label="w"
+                                    tone="warning"
+                                />
                             </li>
                         </ul>
-                    </template>
-                </section>
-
-                <!-- Pay -->
-                <section
-                    v-if="claims.tab === 'pay' && claims.pay"
-                    aria-labelledby="pay-title"
-                    :class="[card, 'flex flex-col gap-0.5 !px-3.5 !pb-2.5']"
-                    data-test="claim-pay"
-                >
-                    <div
-                        class="mx-1.5 mb-1 flex flex-wrap items-baseline gap-2.5"
-                    >
-                        <h2 id="pay-title" class="text-[17px] font-semibold">
-                            Approved claims
-                        </h2>
-                        <span class="text-xs text-muted-foreground"
-                            >KPJaya pays nothing. Record a claim as paid once it
-                            was paid outside KPJaya.</span
+                        <ReceiptList
+                            :receipts="selectedApproval.receipts"
+                            thumbnails
+                        />
+                        <p
+                            v-if="selectedApproval.refusal"
+                            class="text-sm text-muted-foreground"
+                            data-test="claim-refusal"
                         >
-                        <span class="text-xs text-muted-foreground"
-                            >Not linked to daily cash closing.</span
-                        >
-                    </div>
-                    <EmptyState
-                        v-if="!claims.pay.claims.length"
-                        title="No approved claims to pay."
-                        description="Approved claims appear here until they are recorded as paid."
-                    />
-                    <template v-else>
-                        <div :class="headRow" class="max-lg:hidden">
-                            <span class="w-[82px] flex-none">Claim</span>
-                            <span class="flex-[1_1_200px]">Who and what</span>
-                            <span class="w-24 flex-none text-right"
-                                >Amount</span
+                            {{ selectedApproval.refusal }}
+                        </p>
+                        <div v-else class="flex flex-wrap gap-2">
+                            <Button
+                                class="max-lg:min-h-11"
+                                data-test="claim-approve"
+                                variant="secondary"
+                                @click="
+                                    askDecision(selectedApproval, 'approve')
+                                "
+                                >Approve</Button
                             >
-                            <span
-                                class="w-[150px] flex-none text-center max-lg:hidden"
-                                >Status</span
-                            >
-                        </div>
-                        <button
-                            v-for="row in claims.pay.claims"
-                            :key="row.id"
-                            type="button"
-                            :class="rowClass(selectedPay?.id === row.id)"
-                            :aria-pressed="selectedPay?.id === row.id"
-                            data-test="pay-card"
-                            @click="selectedId = row.id"
-                        >
-                            <span :class="numCell">{{ row.number }}</span>
-                            <span class="min-w-0 flex-[1_1_200px]"
-                                ><span
-                                    class="block"
-                                    :class="
-                                        selectedPay?.id === row.id
-                                            ? 'font-semibold'
-                                            : 'font-medium'
-                                    "
-                                    >{{ row.person }}</span
-                                ><span class="text-xs text-muted-foreground"
-                                    >{{ row.category }} · {{ row.branch }}</span
-                                ><span class="mt-1 block lg:hidden"
-                                    ><StatusBadge
-                                        :status="row.status"
-                                        :label="row.statusWords"
-                                        :tone="statusTone(row.status)" /></span
-                            ></span>
-                            <span :class="amtCell">{{ row.amount }}</span>
-                            <span :class="statusCell"
-                                ><StatusBadge
-                                    :status="row.status"
-                                    :label="row.statusWords"
-                                    :tone="statusTone(row.status)"
-                            /></span>
-                        </button>
-                    </template>
-                </section>
-
-                <!-- Monthly -->
-                <section
-                    v-if="claims.tab === 'monthly' && claims.monthly"
-                    aria-labelledby="monthly-title"
-                    :class="[card, 'flex flex-col gap-3 !px-3.5 !pb-3']"
-                    data-test="claim-monthly"
-                >
-                    <form
-                        class="flex flex-wrap items-end gap-2"
-                        @submit.prevent="showMonth"
-                    >
-                        <div class="grid gap-1.5">
-                            <Label for="claim-month">Month</Label>
-                            <MonthField id="claim-month" v-model="month" />
-                        </div>
-                        <Button
-                            type="submit"
-                            variant="secondary"
-                            class="max-lg:min-h-11"
-                            >Show</Button
-                        >
-                    </form>
-                    <div class="mx-1.5 flex flex-wrap items-baseline gap-2.5">
-                        <h2
-                            id="monthly-title"
-                            class="text-[17px] font-semibold"
-                        >
-                            Approved and paid claims ·
-                            {{ claims.monthly.monthLabel }}
-                        </h2>
-                        <span class="text-xs text-muted-foreground"
-                            >By the date paid by staff.</span
-                        >
-                        <span class="text-xs text-muted-foreground"
-                            >On screen only: there is no download.</span
-                        >
-                    </div>
-                    <EmptyState
-                        v-if="!claims.monthly.rows.length"
-                        :title="`No approved claims in ${claims.monthly.monthLabel}.`"
-                        description="Choose another month."
-                    />
-                    <div v-else class="overflow-x-auto">
-                        <table
-                            class="w-full min-w-[36rem] text-[13px] lg:min-w-0"
-                        >
-                            <thead>
-                                <tr
-                                    class="text-left text-xs font-medium text-muted-foreground"
-                                >
-                                    <th
-                                        scope="col"
-                                        class="px-2.5 py-1.5 font-semibold"
-                                    >
-                                        Branch
-                                    </th>
-                                    <th
-                                        scope="col"
-                                        class="px-2.5 py-1.5 font-semibold"
-                                    >
-                                        Category
-                                    </th>
-                                    <th
-                                        scope="col"
-                                        class="px-2.5 py-1.5 text-right font-semibold"
-                                    >
-                                        Claims
-                                    </th>
-                                    <th
-                                        scope="col"
-                                        class="px-2.5 py-1.5 text-right font-semibold"
-                                    >
-                                        Total
-                                    </th>
-                                    <th
-                                        scope="col"
-                                        class="px-2.5 py-1.5 text-right font-semibold"
-                                    >
-                                        Paid
-                                    </th>
-                                    <th
-                                        scope="col"
-                                        class="px-2.5 py-1.5 text-right font-semibold"
-                                    >
-                                        Not paid yet
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody class="tabular-nums">
-                                <tr
-                                    v-for="r in claims.monthly.rows"
-                                    :key="r.branch + r.category"
-                                    class="border-b border-foreground/5"
-                                >
-                                    <td class="min-h-11 px-2.5 py-3">
-                                        {{ r.branch }}
-                                    </td>
-                                    <td class="px-2.5 py-3">
-                                        {{ r.category }}
-                                    </td>
-                                    <td class="px-2.5 py-3 text-right">
-                                        {{ r.claims }}
-                                    </td>
-                                    <td
-                                        class="px-2.5 py-3 text-right font-semibold"
-                                    >
-                                        {{ myr(r.totalSen) }}
-                                    </td>
-                                    <td class="px-2.5 py-3 text-right">
-                                        {{ myr(r.paidSen) }}
-                                    </td>
-                                    <td class="px-2.5 py-3 text-right">
-                                        {{ myr(r.unpaidSen) }}
-                                    </td>
-                                </tr>
-                                <tr
-                                    class="border-t-2 border-foreground font-semibold"
-                                    data-test="claim-monthly-total"
-                                >
-                                    <th
-                                        scope="row"
-                                        colspan="2"
-                                        class="px-2.5 py-3 text-left"
-                                    >
-                                        Total
-                                    </th>
-                                    <td class="px-2.5 py-3 text-right">
-                                        {{ claims.monthly.total.claims }}
-                                    </td>
-                                    <td class="px-2.5 py-3 text-right">
-                                        {{ myr(claims.monthly.total.totalSen) }}
-                                    </td>
-                                    <td class="px-2.5 py-3 text-right">
-                                        {{ myr(claims.monthly.total.paidSen) }}
-                                    </td>
-                                    <td class="px-2.5 py-3 text-right">
-                                        {{
-                                            myr(claims.monthly.total.unpaidSen)
-                                        }}
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
-
-                <!-- Settings: categories -->
-                <section
-                    v-if="claims.tab === 'settings' && claims.settings"
-                    aria-labelledby="claim-settings-title"
-                    :class="[card, 'flex flex-col gap-0.5 !px-3.5 !pb-2.5']"
-                    data-test="claim-settings"
-                >
-                    <div
-                        class="mx-1.5 mb-1 flex flex-wrap items-center gap-2.5"
-                    >
-                        <h2
-                            id="claim-settings-title"
-                            class="text-[17px] font-semibold"
-                        >
-                            Categories
-                        </h2>
-                        <Button
-                            variant="secondary"
-                            class="ml-auto max-lg:min-h-11"
-                            data-test="category-add"
-                            @click="editCategory(null)"
-                            >Add a category</Button
-                        >
-                    </div>
-                    <EmptyState
-                        v-if="!claims.settings.categories.length"
-                        title="No categories yet."
-                        description="KPJaya ships none. Add the categories staff may claim; each can need a receipt and have limits that warn."
-                    />
-                    <div
-                        v-if="unusedSuggestions.length"
-                        class="flex flex-wrap items-center gap-2 px-1.5 pb-2 text-sm"
-                    >
-                        <span class="text-muted-foreground">Suggested:</span>
-                        <Button
-                            v-for="s in unusedSuggestions"
-                            :key="s"
-                            variant="secondary"
-                            size="sm"
-                            class="max-lg:min-h-11"
-                            @click="editCategory(null, s)"
-                            >{{ s }}</Button
-                        >
-                    </div>
-                    <article
-                        v-for="c in claims.settings.categories"
-                        :key="c.id"
-                        class="flex flex-col gap-1 border-b border-foreground/5 px-2.5 py-2 last:border-0"
-                        data-test="claim-category"
-                    >
-                        <div class="flex min-h-11 flex-wrap items-center gap-3">
-                            <div class="min-w-0 flex-1">
-                                <p class="font-medium">
-                                    {{ c.name }}
-                                    <StatusBadge
-                                        v-if="!c.isActive"
-                                        status="inactive"
-                                        label="Not used"
-                                        tone="neutral"
-                                    />
-                                </p>
-                                <p
-                                    class="text-xs text-muted-foreground tabular-nums"
-                                >
-                                    {{
-                                        c.needsReceipt
-                                            ? 'Needs a receipt'
-                                            : 'Receipt optional'
-                                    }}
-                                    · {{ limitWords(c) }}
-                                </p>
-                            </div>
                             <Button
                                 variant="ghost"
                                 class="max-lg:min-h-11"
-                                :aria-label="`Change ${c.name}`"
-                                @click="editCategory(c)"
-                                >Change</Button
+                                data-test="claim-reject"
+                                @click="askDecision(selectedApproval, 'reject')"
+                                >Reject</Button
                             >
                         </div>
-                        <details class="text-sm">
-                            <summary
-                                class="min-h-11 cursor-pointer py-2 text-muted-foreground lg:min-h-0"
+                    </article>
+
+                    <!-- Pay detail -->
+                    <article
+                        v-if="claims.tab === 'pay' && selectedPay"
+                        :class="[card, 'flex flex-col gap-2.5']"
+                        :aria-labelledby="`pay-${selectedPay.id}`"
+                    >
+                        <div class="flex items-center gap-2">
+                            <h3
+                                :id="`pay-${selectedPay.id}`"
+                                class="text-[17px] font-semibold tracking-[-0.01em]"
+                            >
+                                {{ selectedPay.number }}
+                            </h3>
+                            <StatusBadge
+                                :status="selectedPay.status"
+                                :label="selectedPay.statusWords"
+                                :tone="statusTone(selectedPay.status)"
+                            />
+                        </div>
+                        <div
+                            class="text-[26px] font-semibold tracking-[-0.02em] tabular-nums"
+                        >
+                            {{ selectedPay.amount }}
+                        </div>
+                        <dl class="flex flex-col text-[13px]">
+                            <div :class="fact">
+                                <dt class="text-muted-foreground">Person</dt>
+                                <dd class="text-right font-medium">
+                                    {{ selectedPay.person }}
+                                </dd>
+                            </div>
+                            <div :class="fact">
+                                <dt class="text-muted-foreground">Category</dt>
+                                <dd class="text-right font-medium">
+                                    {{ selectedPay.category }}
+                                </dd>
+                            </div>
+                            <div :class="fact">
+                                <dt class="text-muted-foreground">Branch</dt>
+                                <dd class="text-right font-medium">
+                                    {{ selectedPay.branch }}
+                                </dd>
+                            </div>
+                        </dl>
+                        <p
+                            v-if="selectedPay.paid"
+                            class="text-sm text-muted-foreground tabular-nums"
+                        >
+                            {{ paidLine(selectedPay) }}
+                        </p>
+                        <div v-if="selectedPay.reversed">
+                            <StatusBadge
+                                status="reversed"
+                                :label="`Payment reversed: ${selectedPay.reversed.reason}`"
+                                tone="neutral"
+                            />
+                        </div>
+                        <ReceiptList :receipts="selectedPay.receipts" />
+                        <p
+                            v-if="selectedPay.refusal"
+                            class="text-sm text-muted-foreground"
+                        >
+                            {{ selectedPay.refusal }}
+                        </p>
+                        <Button
+                            v-else-if="selectedPay.status === 'approved'"
+                            variant="secondary"
+                            class="self-start max-lg:min-h-11"
+                            data-test="claim-record-payment"
+                            @click="askPay(selectedPay)"
+                            >Record payment</Button
+                        >
+                        <Button
+                            v-else-if="selectedPay.status === 'paid'"
+                            variant="ghost"
+                            class="self-start max-lg:min-h-11"
+                            @click="askReverse(selectedPay)"
+                            >Reverse payment</Button
+                        >
+                    </article>
+
+                    <!-- Who decides -->
+                    <InfoDisclosure
+                        v-if="claims.tab === 'approvals' && claims.approvals"
+                        title="Who decides"
+                        class="!rounded-[26px] !border-0 shadow-card ring-1 ring-foreground/[0.04]"
+                        data-test="who-decides"
+                    >
+                        <ul class="list-disc space-y-1 pl-5">
+                            <li>
+                                The Director and the HR Manager approve or
+                                reject a claim. Nobody decides their own.
+                            </li>
+                            <li>
+                                Only a Director approves an HR Manager's claim.
+                            </li>
+                            <li v-if="claims.approvals.rules.directorLevel">
+                                A claim over
+                                {{ claims.approvals.rules.directorLevel }} waits
+                                for the Director.
+                            </li>
+                            <li v-else>No Director level is set.</li>
+                            <li>
+                                The Finance Officer or the Director records
+                                payment, never the claimant or the person who
+                                approved it.
+                            </li>
+                        </ul>
+                    </InfoDisclosure>
+                </aside>
+            </div>
+        </template>
+
+        <!-- Settings, a page of HR Policies -->
+        <template v-else-if="claims.settings">
+            <PolicyCard title="Claim categories in use" :sub="hero.sub">
+                <p
+                    class="rounded-[10px] bg-info-wash px-3.5 py-2 text-[26px] leading-tight font-bold text-primary tabular-nums"
+                >
+                    {{ hero.value }}
+                </p>
+                <PolicyFacts :facts="hero.tiles" />
+            </PolicyCard>
+            <PolicyCard title="Categories" data-test="claim-settings">
+                <template #actions
+                    ><Button
+                        class="min-h-11 sm:min-h-9"
+                        data-test="category-add"
+                        @click="editCategory(null)"
+                        >Add a category</Button
+                    ></template
+                >
+                <EmptyState
+                    v-if="!claims.settings.categories.length"
+                    title="No categories yet."
+                    description="KPJaya ships none. Add the categories staff may claim; each can need a receipt and have limits that warn."
+                />
+                <PolicyTable
+                    v-else
+                    caption="Claim categories"
+                    :heads="['Category', 'Rules', '']"
+                    :widths="['w-[28%]', '', 'w-[11.5rem] max-sm:w-28']"
+                >
+                    <tr
+                        v-for="c in claims.settings.categories"
+                        :key="c.id"
+                        data-test="claim-category"
+                    >
+                        <th scope="row">
+                            {{ c.name
+                            }}<span
+                                v-if="!c.isActive"
+                                class="block text-[12px] font-normal text-muted-foreground"
+                                >Not used</span
+                            >
+                        </th>
+                        <td class="tabular-nums">
+                            {{
+                                c.needsReceipt
+                                    ? 'Needs a receipt'
+                                    : 'Receipt optional'
+                            }}
+                            · {{ limitWords(c) }}
+                        </td>
+                        <td>
+                            <button
+                                type="button"
+                                :class="HR_ROW.blue"
+                                :aria-label="`Versions of ${c.name}`"
+                                @click="showVersions(c)"
                             >
                                 Versions ({{ c.versions.length }})
-                            </summary>
-                            <ul class="flex flex-col divide-y">
-                                <li
-                                    v-for="v in c.versions"
-                                    :key="v.version"
-                                    class="py-1.5 tabular-nums"
-                                >
-                                    Version {{ v.version }} · {{ v.name }} ·
-                                    {{
-                                        v.needsReceipt
-                                            ? 'needs a receipt'
-                                            : 'receipt optional'
-                                    }}
-                                    · {{ limitWords(v)
-                                    }}{{ v.isActive ? '' : ' · not used' }} ·
-                                    {{ v.on }} by {{ v.by }}
-                                </li>
-                            </ul>
-                        </details>
-                    </article>
-                </section>
-            </main>
-
-            <!-- Right: the open claim, settings, who decides -->
-            <aside v-if="hasDetail" class="flex min-w-0 flex-col gap-3.5">
-                <!-- My claim detail -->
-                <article
-                    v-if="claims.tab === 'my' && selectedMy"
-                    :class="[card, 'flex flex-col gap-2.5']"
-                    :aria-labelledby="`claim-${selectedMy.id}`"
+                            </button>
+                            <button
+                                type="button"
+                                :class="HR_ROW.blue"
+                                :aria-label="`Change ${c.name}`"
+                                @click="editCategory(c)"
+                            >
+                                Change
+                            </button>
+                        </td>
+                    </tr>
+                </PolicyTable>
+                <div
+                    v-if="unusedSuggestions.length"
+                    class="flex flex-wrap items-center gap-2"
                 >
-                    <div class="flex items-center gap-2">
-                        <h3
-                            :id="`claim-${selectedMy.id}`"
-                            class="text-[17px] font-semibold tracking-[-0.01em]"
-                        >
-                            {{ selectedMy.number }}
-                        </h3>
-                        <StatusBadge
-                            :status="selectedMy.status"
-                            :label="selectedMy.statusWords"
-                            :tone="statusTone(selectedMy.status)"
-                        />
-                    </div>
-                    <div
-                        class="text-[26px] font-semibold tracking-[-0.02em] tabular-nums"
-                    >
-                        {{ selectedMy.amount }}
-                    </div>
-                    <dl class="flex flex-col text-[13px]">
-                        <div :class="fact">
-                            <dt class="text-muted-foreground">Category</dt>
-                            <dd class="text-right font-medium">
-                                {{ selectedMy.category }}
-                            </dd>
-                        </div>
-                        <div :class="fact">
-                            <dt class="text-muted-foreground">
-                                Paid by you on
-                            </dt>
-                            <dd class="text-right font-medium">
-                                {{ selectedMy.spentOn }}
-                            </dd>
-                        </div>
-                        <div :class="fact">
-                            <dt class="text-muted-foreground">Branch</dt>
-                            <dd class="text-right font-medium">
-                                {{ selectedMy.branch }}
-                            </dd>
-                        </div>
-                    </dl>
-                    <p v-if="selectedMy.purpose" class="text-sm break-words">
-                        {{ selectedMy.purpose }}
-                    </p>
-                    <p
-                        v-if="selectedMy.waitingFor"
-                        class="text-sm text-muted-foreground"
-                    >
-                        {{ selectedMy.waitingFor }}.
-                    </p>
-                    <p
-                        v-if="selectedMy.rejectReason"
-                        class="text-sm"
-                        data-test="claim-reject-reason"
-                    >
-                        Rejected: {{ selectedMy.rejectReason
-                        }}<template v-if="selectedMy.rejectNote">
-                            · {{ selectedMy.rejectNote }}</template
-                        ><template v-if="selectedMy.decidedBy">
-                            · by {{ selectedMy.decidedBy }}</template
-                        >
-                    </p>
-                    <p
-                        v-if="selectedMy.reversed"
-                        class="text-sm text-muted-foreground"
-                    >
-                        Payment reversed on {{ selectedMy.reversed.on }}:
-                        {{ selectedMy.reversed.reason }}. The claim is back to
-                        Approved.
-                    </p>
-                    <p
-                        v-if="selectedMy.paid"
-                        class="text-sm text-muted-foreground tabular-nums"
-                    >
-                        {{ paidLine(selectedMy) }}
-                    </p>
-                    <ReceiptList :receipts="selectedMy.receipts" />
-                    <div
-                        v-if="selectedMy.canWithdraw || selectedMy.canResend"
-                        class="flex flex-wrap gap-2"
-                    >
-                        <Button
-                            v-if="selectedMy.canWithdraw"
-                            variant="secondary"
-                            class="max-lg:min-h-11"
-                            @click="askWithdraw(selectedMy)"
-                            >Cancel claim</Button
-                        >
-                        <Button
-                            v-if="selectedMy.canResend"
-                            variant="secondary"
-                            class="max-lg:min-h-11"
-                            data-test="claim-resend"
-                            @click="resend(selectedMy)"
-                            >Send a new claim</Button
-                        >
-                    </div>
-                </article>
-
-                <!-- Approval detail -->
-                <article
-                    v-if="claims.tab === 'approvals' && selectedApproval"
-                    :key="selectedApproval.id"
-                    :class="[card, 'flex flex-col gap-2.5']"
-                    :aria-labelledby="`approve-${selectedApproval.id}`"
-                    data-test="approval-card"
-                >
-                    <div class="flex items-center gap-2">
-                        <h3
-                            :id="`approve-${selectedApproval.id}`"
-                            class="text-[17px] font-semibold tracking-[-0.01em]"
-                        >
-                            {{ selectedApproval.number }}
-                        </h3>
-                        <StatusBadge
-                            :status="selectedApproval.status"
-                            :label="selectedApproval.statusWords"
-                            :tone="statusTone(selectedApproval.status)"
-                        />
-                    </div>
-                    <div
-                        class="text-[26px] font-semibold tracking-[-0.02em] tabular-nums"
-                    >
-                        {{ selectedApproval.amount }}
-                    </div>
-                    <dl class="flex flex-col text-[13px]">
-                        <div :class="fact">
-                            <dt class="text-muted-foreground">Claimant</dt>
-                            <dd class="text-right font-medium">
-                                {{ selectedApproval.person }}
-                            </dd>
-                        </div>
-                        <div :class="fact">
-                            <dt class="text-muted-foreground">Category</dt>
-                            <dd class="text-right font-medium">
-                                {{ selectedApproval.category }}
-                            </dd>
-                        </div>
-                        <div :class="fact">
-                            <dt class="text-muted-foreground">Paid on</dt>
-                            <dd class="text-right font-medium">
-                                {{ selectedApproval.spentOn }}
-                            </dd>
-                        </div>
-                        <div :class="fact">
-                            <dt class="text-muted-foreground">Branch</dt>
-                            <dd class="text-right font-medium">
-                                {{ selectedApproval.branch }}
-                            </dd>
-                        </div>
-                    </dl>
-                    <p
-                        v-if="selectedApproval.purpose"
-                        class="text-sm break-words"
-                    >
-                        {{ selectedApproval.purpose }}
-                    </p>
-                    <p class="text-sm text-muted-foreground tabular-nums">
-                        {{ limitLine(selectedApproval) }}
-                    </p>
-                    <ul
-                        v-if="selectedApproval.warnings.length"
-                        class="flex flex-wrap gap-2"
-                        data-test="claim-warnings"
-                    >
-                        <li v-for="w in selectedApproval.warnings" :key="w">
-                            <StatusBadge
-                                status="warning"
-                                :label="w"
-                                tone="warning"
-                            />
-                        </li>
-                    </ul>
-                    <ReceiptList
-                        :receipts="selectedApproval.receipts"
-                        thumbnails
-                    />
-                    <p
-                        v-if="selectedApproval.refusal"
-                        class="text-sm text-muted-foreground"
-                        data-test="claim-refusal"
-                    >
-                        {{ selectedApproval.refusal }}
-                    </p>
-                    <div v-else class="flex flex-wrap gap-2">
-                        <Button
-                            class="max-lg:min-h-11"
-                            data-test="claim-approve"
-                            variant="secondary"
-                            @click="askDecision(selectedApproval, 'approve')"
-                            >Approve</Button
-                        >
-                        <Button
-                            variant="ghost"
-                            class="max-lg:min-h-11"
-                            data-test="claim-reject"
-                            @click="askDecision(selectedApproval, 'reject')"
-                            >Reject</Button
-                        >
-                    </div>
-                </article>
-
-                <!-- Pay detail -->
-                <article
-                    v-if="claims.tab === 'pay' && selectedPay"
-                    :class="[card, 'flex flex-col gap-2.5']"
-                    :aria-labelledby="`pay-${selectedPay.id}`"
-                >
-                    <div class="flex items-center gap-2">
-                        <h3
-                            :id="`pay-${selectedPay.id}`"
-                            class="text-[17px] font-semibold tracking-[-0.01em]"
-                        >
-                            {{ selectedPay.number }}
-                        </h3>
-                        <StatusBadge
-                            :status="selectedPay.status"
-                            :label="selectedPay.statusWords"
-                            :tone="statusTone(selectedPay.status)"
-                        />
-                    </div>
-                    <div
-                        class="text-[26px] font-semibold tracking-[-0.02em] tabular-nums"
-                    >
-                        {{ selectedPay.amount }}
-                    </div>
-                    <dl class="flex flex-col text-[13px]">
-                        <div :class="fact">
-                            <dt class="text-muted-foreground">Person</dt>
-                            <dd class="text-right font-medium">
-                                {{ selectedPay.person }}
-                            </dd>
-                        </div>
-                        <div :class="fact">
-                            <dt class="text-muted-foreground">Category</dt>
-                            <dd class="text-right font-medium">
-                                {{ selectedPay.category }}
-                            </dd>
-                        </div>
-                        <div :class="fact">
-                            <dt class="text-muted-foreground">Branch</dt>
-                            <dd class="text-right font-medium">
-                                {{ selectedPay.branch }}
-                            </dd>
-                        </div>
-                    </dl>
-                    <p
-                        v-if="selectedPay.paid"
-                        class="text-sm text-muted-foreground tabular-nums"
-                    >
-                        {{ paidLine(selectedPay) }}
-                    </p>
-                    <div v-if="selectedPay.reversed">
-                        <StatusBadge
-                            status="reversed"
-                            :label="`Payment reversed: ${selectedPay.reversed.reason}`"
-                            tone="neutral"
-                        />
-                    </div>
-                    <ReceiptList :receipts="selectedPay.receipts" />
-                    <p
-                        v-if="selectedPay.refusal"
-                        class="text-sm text-muted-foreground"
-                    >
-                        {{ selectedPay.refusal }}
-                    </p>
-                    <Button
-                        v-else-if="selectedPay.status === 'approved'"
-                        variant="secondary"
-                        class="self-start max-lg:min-h-11"
-                        data-test="claim-record-payment"
-                        @click="askPay(selectedPay)"
-                        >Record payment</Button
+                    <span class="text-[13px] text-muted-foreground"
+                        >Suggested:</span
                     >
                     <Button
-                        v-else-if="selectedPay.status === 'paid'"
-                        variant="ghost"
-                        class="self-start max-lg:min-h-11"
-                        @click="askReverse(selectedPay)"
-                        >Reverse payment</Button
+                        v-for="s in unusedSuggestions"
+                        :key="s"
+                        variant="outline"
+                        size="sm"
+                        class="max-lg:min-h-11"
+                        @click="editCategory(null, s)"
+                        >{{ s }}</Button
                     >
-                </article>
-
-                <!-- Settings form -->
+                </div>
+            </PolicyCard>
+            <PolicyCard
+                title="Approval and dates"
+                sub="KPJaya ships no number. Nothing counts until you save. Each save is a new version."
+            >
+                <template #actions
+                    ><Button
+                        variant="outline"
+                        class="min-h-11 sm:min-h-9"
+                        aria-label="Change approval and dates"
+                        @click="settingsOpen = true"
+                        >Change</Button
+                    ></template
+                >
+                <PolicyFacts
+                    :facts="[
+                        {
+                            label: 'Director approves claims above',
+                            value: hero.tiles[0]?.value ?? 'Not set',
+                        },
+                        {
+                            label: 'How far back a claim may go (days)',
+                            value: claims.settings.daysBack ?? 'No limit',
+                        },
+                    ]"
+                />
+                <p :class="HR_NOTE">
+                    {{
+                        claims.settings.version
+                            ? `Version ${claims.settings.version} saved.`
+                            : 'Not saved yet.'
+                    }}
+                </p>
+            </PolicyCard>
+            <HrFormDialog
+                v-model:open="settingsOpen"
+                title="Change approval and dates"
+                :hero="{
+                    label: 'Staff claims',
+                    value: 'Approval and dates',
+                    detail: 'Each save is a new version',
+                }"
+                width="sm:max-w-[480px]"
+            >
                 <form
-                    v-if="claims.tab === 'settings' && claims.settings"
-                    :class="[card, 'flex flex-col gap-3']"
-                    @submit.prevent="saveSettings"
+                    id="claim-settings-form"
+                    class="grid gap-4"
+                    @submit.prevent="saveSettings(() => (settingsOpen = false))"
                 >
-                    <h3 class="text-[15px] font-semibold">
-                        Approval and dates
-                    </h3>
-                    <p class="text-sm text-muted-foreground">
-                        KPJaya ships no number. Nothing counts until you save.
-                        Each save is a new version.
-                    </p>
-                    <div class="grid gap-1.5">
+                    <ErrorState v-if="errors.claims" :message="errors.claims" />
+                    <div class="grid content-start gap-1.5">
                         <Label for="claim-director-level"
                             >Director approves claims above</Label
                         >
                         <div
-                            class="flex w-44 items-stretch overflow-hidden rounded-[10px] border border-input bg-transparent focus-within:ring-2 focus-within:ring-ring dark:bg-field-fill/30"
+                            class="flex items-stretch overflow-hidden rounded-[10px] border border-input bg-transparent focus-within:ring-2 focus-within:ring-ring dark:bg-field-fill/30"
                         >
                             <span
                                 class="flex items-center self-stretch rounded-l-md border-r bg-muted px-3 text-sm font-medium text-foreground"
@@ -1222,7 +1334,7 @@ const categoryChips = computed(() => {
                         </p>
                         <InputError :message="errors.director_level" />
                     </div>
-                    <div class="grid gap-1.5">
+                    <div class="grid content-start gap-1.5">
                         <Label for="claim-days-back"
                             >How far back a claim may go (days)</Label
                         >
@@ -1236,7 +1348,7 @@ const categoryChips = computed(() => {
                             :placeholder="
                                 String(claims.options.suggestedDaysBack)
                             "
-                            class="w-32 max-lg:h-11"
+                            class="max-lg:h-11"
                             aria-describedby="claim-days-back-help"
                         />
                         <p
@@ -1249,54 +1361,27 @@ const categoryChips = computed(() => {
                         </p>
                         <InputError :message="errors.days_back" />
                     </div>
-                    <p class="text-sm text-muted-foreground">
-                        {{
-                            claims.settings.version
-                                ? `Version ${claims.settings.version} saved.`
-                                : 'Not saved yet.'
-                        }}
-                    </p>
-                    <Button
+                </form>
+                <template #foot
+                    ><Button
+                        type="button"
+                        variant="outline"
+                        @click="settingsOpen = false"
+                        >Cancel</Button
+                    ><Button
                         type="submit"
-                        variant="secondary"
-                        class="self-start max-lg:min-h-11"
+                        form="claim-settings-form"
                         :disabled="settingsForm.processing"
-                    >
-                        {{
+                        >{{
                             settingsForm.processing
                                 ? 'Saving…'
                                 : 'Save settings'
-                        }}
-                    </Button>
-                </form>
-
-                <!-- Who decides -->
-                <InfoDisclosure
-                    v-if="claims.tab === 'approvals' && claims.approvals"
-                    title="Who decides"
-                    class="!rounded-[26px] !border-0 shadow-card ring-1 ring-foreground/[0.04]"
-                    data-test="who-decides"
+                        }}</Button
+                    ></template
                 >
-                    <ul class="list-disc space-y-1 pl-5">
-                        <li>
-                            The Director and the HR Manager approve or reject a
-                            claim. Nobody decides their own.
-                        </li>
-                        <li>Only a Director approves an HR Manager's claim.</li>
-                        <li v-if="claims.approvals.rules.directorLevel">
-                            A claim over
-                            {{ claims.approvals.rules.directorLevel }} waits for
-                            the Director.
-                        </li>
-                        <li v-else>No Director level is set.</li>
-                        <li>
-                            The Finance Officer or the Director records payment,
-                            never the claimant or the person who approved it.
-                        </li>
-                    </ul>
-                </InfoDisclosure>
-            </aside>
-        </div>
+            </HrFormDialog>
+            <PolicyVersionsDialog v-model="versions" />
+        </template>
 
         <ClaimSheet
             v-model:open="sheet.open"
@@ -1502,190 +1587,157 @@ const categoryChips = computed(() => {
             </div>
         </OperationalConfirmDialog>
 
-        <Sheet v-model:open="categoryForm.open">
-            <SheetContent
-                class="w-full gap-0 overflow-y-auto sm:max-w-lg"
-                data-test="category-sheet"
+        <HrFormDialog
+            v-model:open="categoryForm.open"
+            :title="
+                categoryForm.category
+                    ? `Change ${categoryForm.category.name}`
+                    : 'Add a category'
+            "
+            :hero="{
+                label: categoryForm.category
+                    ? 'Claim category'
+                    : 'Staff see it like this in New claim',
+                value: categoryForm.name || 'New category',
+                detail: [categoryLimitLine, ...categoryChips].join(' · '),
+            }"
+            data-test="category-sheet"
+        >
+            <form
+                id="category-form"
+                class="flex flex-col gap-3"
+                @submit.prevent="saveCategory"
             >
-                <SheetHeader class="px-4 pt-5 pb-3">
-                    <SheetTitle>{{
-                        categoryForm.category
-                            ? `Change ${categoryForm.category.name}`
-                            : 'Add a category'
-                    }}</SheetTitle>
-                    <SheetDescription class="sr-only"
-                        >Saves a new version; earlier versions stay listed.
-                        Limits only warn the approver.</SheetDescription
-                    >
-                </SheetHeader>
-                <form
-                    id="category-form"
-                    class="flex flex-1 flex-col gap-3 px-4 pb-4"
-                    @submit.prevent="saveCategory"
+                <ErrorState v-if="errors.claims" :message="errors.claims" />
+
+                <section
+                    class="flex flex-col gap-1.5 rounded-[18px] bg-muted/50 px-4 py-3"
                 >
-                    <ErrorState v-if="errors.claims" :message="errors.claims" />
-                    <!-- Owner picked C (9 Dec): the band previews the card staff see in New claim. -->
+                    <Label for="category-name">Name *</Label>
+                    <Input
+                        id="category-name"
+                        v-model="categoryForm.name"
+                        maxlength="60"
+                        class="max-lg:h-11"
+                    />
+                    <InputError :message="errors.name" />
+                </section>
+
+                <section
+                    class="flex flex-col rounded-[18px] bg-muted/50 px-4 py-1.5"
+                >
                     <div
-                        class="flex flex-col gap-2 rounded-[20px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] px-4 py-3.5 text-white dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]"
-                        data-test="category-band"
+                        class="flex min-h-11 items-center justify-between gap-3 py-1"
                     >
-                        <p class="text-[12.5px] text-white/85">
-                            Staff see it like this in New claim
-                        </p>
-                        <div
-                            class="flex w-fit max-w-full min-w-40 flex-col rounded-[14px] bg-white/[0.18] px-3 py-2"
+                        <Label for="category-needs-receipt"
+                            >Needs a receipt</Label
                         >
-                            <span class="truncate text-[13px] font-semibold">{{
-                                categoryForm.name || 'New category'
-                            }}</span>
-                            <span class="text-xs text-white/85">{{
-                                categoryLimitLine
-                            }}</span>
-                        </div>
-                        <p class="flex flex-wrap gap-1.5">
-                            <span
-                                v-for="c in categoryChips"
-                                :key="c"
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
-                                >{{ c }}</span
-                            >
-                        </p>
-                    </div>
-
-                    <section
-                        class="flex flex-col gap-1.5 rounded-[18px] bg-muted/50 px-4 py-3"
-                    >
-                        <Label for="category-name">Name *</Label>
-                        <Input
-                            id="category-name"
-                            v-model="categoryForm.name"
-                            maxlength="60"
-                            class="max-lg:h-11"
+                        <Switch
+                            id="category-needs-receipt"
+                            :model-value="categoryForm.needsReceipt"
+                            hide-word
+                            @update:model-value="
+                                (v) => (categoryForm.needsReceipt = v)
+                            "
                         />
-                        <InputError :message="errors.name" />
-                    </section>
-
-                    <section
-                        class="flex flex-col rounded-[18px] bg-muted/50 px-4 py-1.5"
+                    </div>
+                    <div
+                        v-if="categoryForm.category"
+                        class="flex min-h-11 items-center justify-between gap-3 py-1"
                     >
-                        <div
-                            class="flex min-h-11 items-center justify-between gap-3 py-1"
-                        >
-                            <Label for="category-needs-receipt"
-                                >Needs a receipt</Label
+                        <span class="flex flex-col">
+                            <Label for="category-in-use">In use</Label>
+                            <span class="text-xs text-muted-foreground"
+                                >Staff can choose it.</span
                             >
-                            <Switch
-                                id="category-needs-receipt"
-                                :model-value="categoryForm.needsReceipt"
-                                hide-word
-                                @update:model-value="
-                                    (v) => (categoryForm.needsReceipt = v)
-                                "
-                            />
-                        </div>
-                        <div
-                            v-if="categoryForm.category"
-                            class="flex min-h-11 items-center justify-between gap-3 py-1"
-                        >
-                            <span class="flex flex-col">
-                                <Label for="category-in-use">In use</Label>
-                                <span class="text-xs text-muted-foreground"
-                                    >Staff can choose it.</span
-                                >
-                            </span>
-                            <Switch
-                                id="category-in-use"
-                                :model-value="categoryForm.isActive"
-                                hide-word
-                                @update:model-value="
-                                    (v) => (categoryForm.isActive = v)
-                                "
-                            />
-                        </div>
-                    </section>
+                        </span>
+                        <Switch
+                            id="category-in-use"
+                            :model-value="categoryForm.isActive"
+                            hide-word
+                            @update:model-value="
+                                (v) => (categoryForm.isActive = v)
+                            "
+                        />
+                    </div>
+                </section>
 
-                    <section
-                        class="flex flex-col gap-1.5 rounded-[18px] bg-muted/50 px-4 py-3"
-                    >
-                        <div class="grid grid-cols-2 items-end gap-3">
-                            <div class="grid gap-1.5">
-                                <Label for="category-per-claim"
-                                    >Limit a claim</Label
-                                >
-                                <div
-                                    class="flex items-baseline gap-1.5 rounded-[16px] bg-muted px-3 py-1 focus-within:ring-2 focus-within:ring-ring"
-                                >
-                                    <span
-                                        class="text-sm font-medium text-muted-foreground"
-                                        aria-hidden="true"
-                                        >RM</span
-                                    >
-                                    <Input
-                                        id="category-per-claim"
-                                        v-model="categoryForm.perClaim"
-                                        inputmode="decimal"
-                                        placeholder="No limit"
-                                        class="h-10 border-0 bg-transparent px-0 text-xl font-bold tabular-nums shadow-none placeholder:text-sm placeholder:font-normal focus-visible:ring-0 md:text-xl dark:bg-transparent"
-                                    />
-                                </div>
-                                <InputError :message="errors.per_claim_limit" />
-                            </div>
-                            <div class="grid gap-1.5">
-                                <Label for="category-monthly"
-                                    >Limit a month for each person</Label
-                                >
-                                <div
-                                    class="flex items-baseline gap-1.5 rounded-[16px] bg-muted px-3 py-1 focus-within:ring-2 focus-within:ring-ring"
-                                >
-                                    <span
-                                        class="text-sm font-medium text-muted-foreground"
-                                        aria-hidden="true"
-                                        >RM</span
-                                    >
-                                    <Input
-                                        id="category-monthly"
-                                        v-model="categoryForm.monthly"
-                                        inputmode="decimal"
-                                        placeholder="No limit"
-                                        class="h-10 border-0 bg-transparent px-0 text-xl font-bold tabular-nums shadow-none placeholder:text-sm placeholder:font-normal focus-visible:ring-0 md:text-xl dark:bg-transparent"
-                                    />
-                                </div>
-                                <InputError :message="errors.monthly_limit" />
-                            </div>
-                        </div>
-                        <p class="text-xs text-muted-foreground">
-                            Optional. Limits only warn the approver. Saves a new
-                            version; earlier versions stay listed.
-                        </p>
-                    </section>
-                </form>
-                <div
-                    class="sticky bottom-0 z-10 mt-auto flex gap-2 border-t bg-background px-4 py-3"
-                    data-test="category-foot"
+                <section
+                    class="flex flex-col gap-1.5 rounded-[18px] bg-muted/50 px-4 py-3"
                 >
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        class="min-h-11 flex-1"
-                        @click="categoryForm.open = false"
-                        >Cancel</Button
-                    >
-                    <Button
-                        type="submit"
-                        form="category-form"
-                        class="min-h-11 flex-[2]"
-                        :disabled="categoryForm.processing"
-                    >
-                        {{
-                            categoryForm.processing
-                                ? 'Saving…'
-                                : categoryForm.category
-                                  ? 'Save new version'
-                                  : 'Save category'
-                        }}
-                    </Button>
-                </div>
-            </SheetContent>
-        </Sheet>
+                    <div class="grid grid-cols-2 items-end gap-3">
+                        <div class="grid gap-1.5">
+                            <Label for="category-per-claim"
+                                >Limit a claim</Label
+                            >
+                            <div
+                                class="flex items-baseline gap-1.5 rounded-[16px] bg-muted px-3 py-1 focus-within:ring-2 focus-within:ring-ring"
+                            >
+                                <span
+                                    class="text-sm font-medium text-muted-foreground"
+                                    aria-hidden="true"
+                                    >RM</span
+                                >
+                                <Input
+                                    id="category-per-claim"
+                                    v-model="categoryForm.perClaim"
+                                    inputmode="decimal"
+                                    placeholder="No limit"
+                                    class="h-10 border-0 bg-transparent px-0 text-xl font-bold tabular-nums shadow-none placeholder:text-sm placeholder:font-normal focus-visible:ring-0 md:text-xl dark:bg-transparent"
+                                />
+                            </div>
+                            <InputError :message="errors.per_claim_limit" />
+                        </div>
+                        <div class="grid gap-1.5">
+                            <Label for="category-monthly"
+                                >Limit a month for each person</Label
+                            >
+                            <div
+                                class="flex items-baseline gap-1.5 rounded-[16px] bg-muted px-3 py-1 focus-within:ring-2 focus-within:ring-ring"
+                            >
+                                <span
+                                    class="text-sm font-medium text-muted-foreground"
+                                    aria-hidden="true"
+                                    >RM</span
+                                >
+                                <Input
+                                    id="category-monthly"
+                                    v-model="categoryForm.monthly"
+                                    inputmode="decimal"
+                                    placeholder="No limit"
+                                    class="h-10 border-0 bg-transparent px-0 text-xl font-bold tabular-nums shadow-none placeholder:text-sm placeholder:font-normal focus-visible:ring-0 md:text-xl dark:bg-transparent"
+                                />
+                            </div>
+                            <InputError :message="errors.monthly_limit" />
+                        </div>
+                    </div>
+                    <p class="text-xs text-muted-foreground">
+                        Optional. Limits only warn the approver. Saves a new
+                        version; earlier versions stay listed.
+                    </p>
+                </section>
+            </form>
+            <template #foot>
+                <Button
+                    type="button"
+                    variant="outline"
+                    @click="categoryForm.open = false"
+                    >Cancel</Button
+                >
+                <Button
+                    type="submit"
+                    form="category-form"
+                    :disabled="categoryForm.processing"
+                >
+                    {{
+                        categoryForm.processing
+                            ? 'Saving…'
+                            : categoryForm.category
+                              ? 'Save new version'
+                              : 'Save category'
+                    }}
+                </Button>
+            </template></HrFormDialog
+        >
     </div>
 </template>

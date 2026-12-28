@@ -376,12 +376,32 @@ export function useRecordsPage(props: RecordsPageProps) {
         },
         { immediate: true },
     );
+    // The days are typed in a pop-up; Save then asks in words, as before.
+    const retentionEdit = ref<Retention | null>(null);
+    const editRetention = (r: Retention) => {
+        retentionDays[r.category] = r.days === null ? '' : String(r.days);
+        retentionEdit.value = r;
+    };
+    const reviewRetention = () => {
+        if (retentionEdit.value) {
+            askRetention(retentionEdit.value);
+            retentionEdit.value = null;
+        }
+    };
     const newItem = reactive({
+        open: false,
         list: 'onboarding',
         label: '',
         aboutAccount: false,
         processing: false,
     });
+    const startItem = (list: string) =>
+        Object.assign(newItem, {
+            open: true,
+            list,
+            label: '',
+            aboutAccount: false,
+        });
     const addItem = () => {
         newItem.processing = true;
         router.post(
@@ -394,8 +414,7 @@ export function useRecordsPage(props: RecordsPageProps) {
             },
             {
                 preserveScroll: true,
-                onSuccess: () =>
-                    Object.assign(newItem, { label: '', aboutAccount: false }),
+                onSuccess: () => (newItem.open = false),
                 onFinish: () => (newItem.processing = false),
             },
         );
@@ -545,12 +564,16 @@ export function useRecordsPage(props: RecordsPageProps) {
         correctionStatus,
         retentionConfirm,
         retentionLine,
-        askRetention,
+        editRetention,
+        retentionEdit,
+        reviewRetention,
+        dayCount,
         retentionAsked,
         retentionMessage,
         sendRetention,
         retentionDays,
         newItem,
+        startItem,
         addItem,
         archiveItem,
         files,

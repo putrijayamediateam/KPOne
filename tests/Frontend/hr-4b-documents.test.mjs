@@ -107,5 +107,5 @@ test('My HR details lists your own documents; settings sit under Staff files wit
         /Changes to \$\{dayCount\(r\.pendingDays\)\} on/,
     );
     assert.match(source.records, /toLocaleString\('en-US'\)/);
-    assert.match(records, /\{\{ r\.label \}\} \(days\)/);
+    assert.match(records, /<Label for="retention-days">Days<\/Label>/);
 });

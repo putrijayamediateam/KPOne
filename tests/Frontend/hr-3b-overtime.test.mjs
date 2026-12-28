@@ -139,7 +139,7 @@ test('overtime settings tick no role by default and say no money is worked out',
         source.settings,
         /roles: \[\.\.\.\(props\.card\.current\?\.roles \?\? \[\]\)\]/,
     );
-    assert.match(template('settings'), /no money is worked out/);
+    assert.match(template('settings'), /no money is worked\s+out/);
     assert.match(
         template('settings'),
         /A warning only\. It never stops a clock-in or a/,

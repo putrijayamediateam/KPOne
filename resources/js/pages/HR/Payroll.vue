@@ -5,7 +5,9 @@
 import { Head } from '@inertiajs/vue3';
 import { ChevronDown } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import HrHubTabs from '@/components/hr/HrHubTabs.vue';
+import HrPolicies from '@/components/hr/HrPolicies.vue';
 import AccountantNote from '@/components/hr/payroll/AccountantNote.vue';
 import ExportsTab from '@/components/hr/payroll/ExportsTab.vue';
 import MtdScheduleSheet from '@/components/hr/payroll/MtdScheduleSheet.vue';
@@ -19,6 +21,11 @@ import {
     tableWords,
     tone,
 } from '@/components/hr/payroll/types';
+import PolicyCard from '@/components/hr/policies/PolicyCard.vue';
+import PolicyFacts from '@/components/hr/policies/PolicyFacts.vue';
+import PolicyTable from '@/components/hr/policies/PolicyTable.vue';
+import PolicyTabs from '@/components/hr/policies/PolicyTabs.vue';
+import PolicyVersions from '@/components/hr/policies/PolicyVersions.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -26,19 +33,13 @@ import { Label } from '@/components/ui/label';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
-import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState, ErrorState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
 import { Switch } from '@/components/ui/switch';
 import { usePayrollPage } from '@/composables/hr/usePayrollPage';
 import type { PayrollPageProps } from '@/composables/hr/usePayrollPage';
+import { HR_NOTE, HR_ROW } from '@/lib/hr-ui';
 
 const props = defineProps<PayrollPageProps>();
 const {
@@ -169,7 +170,7 @@ type SettingsSection = 'groups' | 'types' | 'lines' | 'rates';
 const settingsSections: { value: SettingsSection; label: string }[] = [
     { value: 'groups', label: 'Pay groups' },
     { value: 'types', label: 'Pay item types' },
-    { value: 'lines', label: 'Items used by runs' },
+    { value: 'lines', label: 'Run line types' },
     { value: 'rates', label: 'Rates' },
 ];
 const entryName = (target: Parameters<typeof noun>[0]) => {
@@ -187,15 +188,54 @@ const decisionText = computed(() =>
             : 'It counts from that date and never changes; a later change is a new profile.',
 );
 const settingsSection = ref<SettingsSection>('groups');
+// Tables and Settings are pages of HR Policies (owner, 28 Dec 2026).
+const policySection = computed(() =>
+    props.payroll.tab === 'tables'
+        ? 'tables'
+        : props.payroll.tab === 'settings'
+          ? 'payroll'
+          : null,
+);
+const linesOpen = ref(false);
+const ratesOpen = ref(false);
+const lineFacts = computed(() => {
+    const saved = props.payroll.settings?.lineTypes;
+    const name = (
+        options: { value: string | number; label: string }[],
+        id?: string | number | null,
+    ) => options.find((o) => String(o.value) === String(id))?.label;
+    const { allowanceTypes, deductionTypes, refundTypes } =
+        props.payroll.options;
+
+    return [
+        {
+            label: 'Overtime',
+            value: name(allowanceTypes, saved?.overtime) ?? 'Not set',
+        },
+        {
+            label: 'Unpaid leave',
+            value: name(deductionTypes, saved?.unpaidLeave) ?? 'Not set',
+        },
+        {
+            label: 'Staff claim refunds',
+            value: name(refundTypes, saved?.claim) ?? 'Not set',
+        },
+    ];
+});
 </script>
 
 <template>
-    <Head title="Payroll" />
+    <Head :title="policySection ? 'HR Policies' : 'Payroll'" />
+    <HrPolicies v-if="policySection" :section="policySection" />
     <div
         class="flex w-full min-w-0 flex-1 flex-col gap-4 px-4 py-4 text-[14px] leading-[1.45] md:px-5"
         data-test="hr-payroll"
     >
-        <PageHeader eyebrow="Human Capital" title="Payroll">
+        <PageHeader
+            v-if="!policySection"
+            eyebrow="Human Capital"
+            title="Payroll"
+        >
             <template #title-extra>
                 <HrHubTabs hub="pay" current="payroll" />
             </template>
@@ -228,6 +268,7 @@ const settingsSection = ref<SettingsSection>('groups');
         </PageHeader>
         <!-- Owner, 9 Dec 2026: the two notes fold away, as on the payroll run. -->
         <details
+            v-if="!policySection"
             class="group -mt-2 rounded-[26px] bg-card text-sm shadow-card ring-1 ring-foreground/[0.04]"
             data-test="payroll-about"
         >
@@ -243,7 +284,7 @@ const settingsSection = ref<SettingsSection>('groups');
             <div class="flex flex-col gap-1 px-4 pb-4">
                 <p class="text-[13px] text-muted-foreground">
                     Payroll runs, pay profiles, statutory tables and pay
-                    settings. A second person checks each one before it counts.
+                    settings. Each one is checked before it counts.
                     <span
                         class="ml-1 inline-flex rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground"
                         >KPJaya makes no payment and files nothing.</span
@@ -658,288 +699,190 @@ const settingsSection = ref<SettingsSection>('groups');
                 </div>
             </section>
 
-            <!-- Tables -->
-            <section
-                v-if="payroll.tab === 'tables' && payroll.tables"
-                aria-labelledby="tables-title"
-                class="flex flex-col gap-3"
-                data-test="statutory-tables"
-            >
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex flex-col gap-1">
-                        <h2 id="tables-title" class="text-base font-semibold">
-                            Statutory tables
-                        </h2>
-                        <p class="text-sm text-muted-foreground">
-                            EPF, SOCSO, EIS and the HRD Corp levy, entered by
-                            the clinic from the official tables. KPJaya ships no
-                            statutory number.
-                        </p>
-                    </div>
-                    <Button
-                        variant="outline"
-                        class="max-lg:min-h-11"
-                        data-test="table-enter"
-                        @click="tableSheet = true"
-                        >Enter a table</Button
-                    >
-                </div>
-                <EmptyState
-                    v-if="!payroll.tables.tables.length"
-                    title="No tables checked yet."
-                    description="Enter a table from the official figures; someone else checks it before it counts."
-                />
-                <article
-                    v-for="t in payroll.tables.tables"
-                    :key="t.id"
-                    class="flex flex-col gap-3 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
-                    :aria-labelledby="`table-${t.id}`"
-                    data-test="statutory-table"
+            <!-- Tables, a page of HR Policies -->
+            <template v-if="payroll.tab === 'tables' && payroll.tables">
+                <PolicyCard
+                    title="Statutory tables"
+                    sub="EPF, SOCSO, EIS and the HRD Corp levy, entered by the clinic from the official tables. KPJaya ships no statutory number."
+                    data-test="statutory-tables"
                 >
-                    <div
-                        class="flex flex-wrap items-start justify-between gap-2"
+                    <template #actions
+                        ><Button
+                            class="min-h-11 sm:min-h-9"
+                            data-test="table-enter"
+                            @click="tableSheet = true"
+                            >Enter a table</Button
+                        ></template
                     >
-                        <div class="min-w-0">
-                            <h3
-                                :id="`table-${t.id}`"
-                                class="text-base font-semibold break-words"
+                    <EmptyState
+                        v-if="!payroll.tables.tables.length"
+                        title="No tables checked yet."
+                        description="Enter a table from the official figures; it counts after it is checked."
+                    />
+                </PolicyCard>
+                <div
+                    v-if="payroll.tables.tables.length"
+                    class="grid items-start gap-4 xl:grid-cols-2"
+                >
+                    <PolicyCard
+                        v-for="t in payroll.tables.tables"
+                        :key="t.id"
+                        :title="`${t.schemeLabel} · ${t.category}`"
+                        :sub="`From ${day(t.effectiveFrom)} · ${t.roundingLabel} · Source: ${t.sourceNote}`"
+                        data-test="statutory-table"
+                    >
+                        <template #chip
+                            ><StatusBadge
+                                :status="t.status"
+                                :label="
+                                    t.reason
+                                        ? `${tableWords[t.status]}: ${t.reason}`
+                                        : tableWords[t.status]
+                                "
+                                :tone="tone(t.status)"
+                        /></template>
+                        <ul class="flex flex-col sm:hidden" aria-label="Bands">
+                            <li
+                                v-for="(r, i) in t.rows"
+                                :key="i"
+                                class="border-t border-border/60 py-2 text-[13.5px]"
                             >
-                                {{ t.schemeLabel }} · {{ t.category }}
-                            </h3>
-                            <p class="text-sm text-muted-foreground">
-                                From {{ day(t.effectiveFrom) }} ·
-                                {{ t.roundingLabel }}
+                                <dl class="flex flex-col gap-0.5">
+                                    <div class="flex justify-between gap-3">
+                                        <dt class="text-muted-foreground">
+                                            Wages from
+                                        </dt>
+                                        <dd class="tabular-nums">
+                                            {{ r.from }}
+                                        </dd>
+                                    </div>
+                                    <div class="flex justify-between gap-3">
+                                        <dt class="text-muted-foreground">
+                                            To
+                                        </dt>
+                                        <dd class="tabular-nums">
+                                            {{ r.to ?? 'and above' }}
+                                        </dd>
+                                    </div>
+                                    <div class="flex justify-between gap-3">
+                                        <dt class="text-muted-foreground">
+                                            Employee
+                                        </dt>
+                                        <dd class="tabular-nums">
+                                            {{ r.employee }}
+                                        </dd>
+                                    </div>
+                                    <div class="flex justify-between gap-3">
+                                        <dt class="text-muted-foreground">
+                                            Employer
+                                        </dt>
+                                        <dd class="tabular-nums">
+                                            {{ r.employer }}
+                                        </dd>
+                                    </div>
+                                </dl>
+                            </li>
+                        </ul>
+                        <PolicyTable
+                            class="max-sm:hidden"
+                            caption="Bands"
+                            :heads="[
+                                'Wages from',
+                                'To',
+                                'Employee',
+                                'Employer',
+                            ]"
+                        >
+                            <tr v-for="(r, i) in t.rows" :key="i">
+                                <td class="tabular-nums">{{ r.from }}</td>
+                                <td class="tabular-nums">
+                                    {{ r.to ?? 'and above' }}
+                                </td>
+                                <td class="tabular-nums">{{ r.employee }}</td>
+                                <td class="text-left! tabular-nums">
+                                    {{ r.employer }}
+                                </td>
+                            </tr>
+                        </PolicyTable>
+                        <p :class="HR_NOTE">
+                            Entered by {{ t.enteredBy }} on {{ on(t.enteredAt)
+                            }}<template v-if="t.decidedBy && t.decidedAt">
+                                ·
+                                {{
+                                    t.status === 'rejected'
+                                        ? 'Rejected'
+                                        : 'Checked'
+                                }}
+                                by {{ t.decidedBy }} on
+                                {{ on(t.decidedAt) }}</template
+                            >
+                        </p>
+                        <div
+                            v-if="t.status === 'entered'"
+                            class="flex flex-wrap items-center gap-2"
+                        >
+                            <template v-if="t.canDecide">
+                                <Button
+                                    class="min-h-11 bg-success text-white hover:bg-success/90 sm:min-h-9"
+                                    data-test="table-check"
+                                    @click="askDecide(tableTarget(t), 'check')"
+                                    >Check</Button
+                                >
+                                <Button
+                                    variant="outline"
+                                    class="min-h-11 border-destructive/40 text-destructive hover:text-destructive sm:min-h-9"
+                                    data-test="table-reject"
+                                    @click="askDecide(tableTarget(t), 'reject')"
+                                    >Reject</Button
+                                >
+                            </template>
+                            <p
+                                v-else-if="t.decideRefusal"
+                                class="text-sm text-muted-foreground"
+                            >
+                                {{ t.decideRefusal }}
                             </p>
+                            <Button
+                                v-if="t.canWithdraw"
+                                variant="outline"
+                                class="min-h-11 sm:min-h-9"
+                                data-test="table-withdraw"
+                                @click="askWithdraw(tableTarget(t))"
+                                >Withdraw</Button
+                            >
                         </div>
-                        <StatusBadge
-                            :status="t.status"
-                            :label="
-                                t.reason
-                                    ? `${tableWords[t.status]}: ${t.reason}`
-                                    : tableWords[t.status]
-                            "
-                            :tone="tone(t.status)"
-                        />
-                    </div>
-                    <p class="text-sm break-words">
-                        Source: {{ t.sourceNote }}
-                    </p>
-                    <ul
-                        class="flex flex-col gap-2 sm:hidden"
-                        aria-label="Bands"
-                    >
-                        <li
-                            v-for="(r, i) in t.rows"
-                            :key="i"
-                            class="rounded-[18px] bg-muted/40 p-3 text-sm"
-                        >
-                            <dl class="flex flex-col gap-1">
-                                <div
-                                    class="flex items-baseline justify-between gap-3"
-                                >
-                                    <dt class="text-muted-foreground">
-                                        Wages from
-                                    </dt>
-                                    <dd class="text-right tabular-nums">
-                                        {{ r.from }}
-                                    </dd>
-                                </div>
-                                <div
-                                    class="flex items-baseline justify-between gap-3"
-                                >
-                                    <dt class="text-muted-foreground">To</dt>
-                                    <dd class="text-right tabular-nums">
-                                        {{ r.to ?? 'and above' }}
-                                    </dd>
-                                </div>
-                                <div
-                                    class="flex items-baseline justify-between gap-3"
-                                >
-                                    <dt class="text-muted-foreground">
-                                        Employee
-                                    </dt>
-                                    <dd class="text-right tabular-nums">
-                                        {{ r.employee }}
-                                    </dd>
-                                </div>
-                                <div
-                                    class="flex items-baseline justify-between gap-3"
-                                >
-                                    <dt class="text-muted-foreground">
-                                        Employer
-                                    </dt>
-                                    <dd class="text-right tabular-nums">
-                                        {{ r.employer }}
-                                    </dd>
-                                </div>
-                            </dl>
-                        </li>
-                    </ul>
-                    <div
-                        class="hidden overflow-x-auto rounded-lg border sm:block"
-                    >
-                        <table
-                            class="w-full text-[13px] [&_td]:px-2 [&_th]:px-2"
-                        >
-                            <thead class="bg-muted/50 text-left">
-                                <tr>
-                                    <th
-                                        scope="col"
-                                        class="px-3 py-2 font-medium"
-                                    >
-                                        Wages from
-                                    </th>
-                                    <th
-                                        scope="col"
-                                        class="px-3 py-2 font-medium"
-                                    >
-                                        To
-                                    </th>
-                                    <th
-                                        scope="col"
-                                        class="px-3 py-2 text-right font-medium"
-                                    >
-                                        Employee
-                                    </th>
-                                    <th
-                                        scope="col"
-                                        class="px-3 py-2 text-right font-medium"
-                                    >
-                                        Employer
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr
-                                    v-for="(r, i) in t.rows"
-                                    :key="i"
-                                    class="border-t tabular-nums"
-                                >
-                                    <td class="px-3 py-2 whitespace-nowrap">
-                                        {{ r.from }}
-                                    </td>
-                                    <td class="px-3 py-2 whitespace-nowrap">
-                                        {{ r.to ?? 'and above' }}
-                                    </td>
-                                    <td
-                                        class="px-3 py-2 text-right whitespace-nowrap"
-                                    >
-                                        {{ r.employee }}
-                                    </td>
-                                    <td
-                                        class="px-3 py-2 text-right whitespace-nowrap"
-                                    >
-                                        {{ r.employer }}
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                    <p class="text-xs text-muted-foreground">
-                        Entered by {{ t.enteredBy }} on {{ on(t.enteredAt)
-                        }}<template v-if="t.decidedBy && t.decidedAt">
-                            ·
-                            {{
-                                t.status === 'rejected' ? 'Rejected' : 'Checked'
-                            }}
-                            by {{ t.decidedBy }} on
-                            {{ on(t.decidedAt) }}</template
-                        >
-                    </p>
-                    <div
-                        v-if="t.status === 'entered'"
-                        class="flex flex-wrap items-center gap-2"
-                    >
-                        <template v-if="t.canDecide">
-                            <Button
-                                variant="outline"
-                                class="max-lg:min-h-11"
-                                data-test="table-check"
-                                @click="askDecide(tableTarget(t), 'check')"
-                                >Check</Button
-                            >
-                            <Button
-                                variant="outline"
-                                class="max-lg:min-h-11"
-                                data-test="table-reject"
-                                @click="askDecide(tableTarget(t), 'reject')"
-                                >Reject</Button
-                            >
-                        </template>
-                        <p
-                            v-else-if="t.decideRefusal"
-                            class="text-sm text-muted-foreground"
-                        >
-                            {{ t.decideRefusal }}
-                        </p>
-                        <Button
-                            v-if="t.canWithdraw"
-                            variant="outline"
-                            class="max-lg:min-h-11"
-                            data-test="table-withdraw"
-                            @click="askWithdraw(tableTarget(t))"
-                            >Withdraw</Button
-                        >
-                    </div>
-                </article>
-            </section>
-
-            <!-- HR-7d: the yearly MTD schedules (HR-PLAN 18.2), on the Tables tab after the statutory tables. -->
-            <section
-                v-if="payroll.tab === 'tables' && payroll.tables"
-                aria-labelledby="mtd-title"
-                class="flex flex-col gap-3"
-                data-test="mtd-schedules"
-            >
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex flex-col gap-1">
-                        <h2 id="mtd-title" class="text-base font-semibold">
-                            MTD (PCB) schedules
-                        </h2>
-                        <p class="max-w-prose text-sm text-muted-foreground">
-                            The year's chargeable income bands and reliefs,
-                            entered by the clinic from LHDN's published
-                            schedule. Once checked, KPJaya works out MTD on
-                            monthly runs for staff whose pay profile has MTD
-                            details. KPJaya ships no tax number.
-                        </p>
-                    </div>
-                    <Button
-                        variant="outline"
-                        class="max-lg:min-h-11"
-                        data-test="mtd-enter"
-                        @click="mtdSheet = true"
-                        >Enter an MTD schedule</Button
-                    >
+                    </PolicyCard>
                 </div>
-                <EmptyState
-                    v-if="!payroll.tables.mtdSchedules.length"
-                    title="No MTD schedule yet."
-                    description="Until a schedule is checked for the year, MTD is typed for each person on each run."
-                />
-                <article
+
+                <!-- HR-7d: the yearly MTD schedules (HR-PLAN 18.2), after the statutory tables. -->
+                <PolicyCard
+                    title="MTD (PCB) schedules"
+                    sub="The year's chargeable income bands and reliefs, entered by the clinic from LHDN's published schedule. Once checked, KPJaya works out MTD on monthly runs for staff whose pay profile has MTD details. KPJaya ships no tax number."
+                    data-test="mtd-schedules"
+                >
+                    <template #actions
+                        ><Button
+                            class="min-h-11 sm:min-h-9"
+                            data-test="mtd-enter"
+                            @click="mtdSheet = true"
+                            >Enter an MTD schedule</Button
+                        ></template
+                    >
+                    <EmptyState
+                        v-if="!payroll.tables.mtdSchedules.length"
+                        title="No MTD schedule yet."
+                        description="Until a schedule is checked for the year, MTD is typed for each person on each run."
+                    />
+                </PolicyCard>
+                <PolicyCard
                     v-for="m in payroll.tables.mtdSchedules"
                     :key="m.id"
-                    class="flex flex-col gap-3 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
-                    :aria-labelledby="`mtd-${m.id}`"
+                    :title="`MTD schedule · ${m.year}`"
+                    :sub="`${m.rounding} · nothing deducted below ${m.minimum} · Source: ${m.sourceNote}`"
                     data-test="mtd-schedule"
                 >
-                    <div
-                        class="flex flex-wrap items-start justify-between gap-2"
-                    >
-                        <div class="min-w-0">
-                            <h3
-                                :id="`mtd-${m.id}`"
-                                class="text-base font-semibold"
-                            >
-                                MTD schedule · {{ m.year }}
-                            </h3>
-                            <p class="text-sm text-muted-foreground">
-                                {{ m.rounding }} · nothing deducted below
-                                {{ m.minimum }}
-                            </p>
-                        </div>
-                        <StatusBadge
+                    <template #chip
+                        ><StatusBadge
                             :status="m.status"
                             :label="
                                 m.reason
@@ -947,162 +890,83 @@ const settingsSection = ref<SettingsSection>('groups');
                                     : tableWords[m.status]
                             "
                             :tone="tone(m.status)"
-                        />
-                    </div>
-                    <p class="text-sm break-words">
-                        Source: {{ m.sourceNote }}
-                    </p>
-                    <dl class="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-                        <div
-                            v-for="r in m.reliefs"
-                            :key="r.label"
-                            class="flex justify-between gap-3 border-b py-1"
-                        >
-                            <dt class="text-muted-foreground">
-                                {{ r.label }}
-                            </dt>
-                            <dd class="tabular-nums">{{ r.amount }}</dd>
-                        </div>
-                    </dl>
-                    <ul
-                        class="flex flex-col gap-2 sm:hidden"
-                        aria-label="Bands"
-                    >
+                    /></template>
+                    <PolicyFacts
+                        :facts="
+                            m.reliefs.map((r) => ({
+                                label: r.label,
+                                value: r.amount,
+                            }))
+                        "
+                    />
+                    <ul class="flex flex-col sm:hidden" aria-label="Bands">
                         <li
                             v-for="(r, i) in m.rows"
                             :key="i"
-                            class="rounded-[18px] bg-muted/40 p-3 text-sm"
+                            class="border-t border-border/60 py-2 text-[13.5px]"
                         >
-                            <dl class="flex flex-col gap-1">
-                                <div
-                                    class="flex items-baseline justify-between gap-3"
-                                >
+                            <dl class="flex flex-col gap-0.5">
+                                <div class="flex justify-between gap-3">
                                     <dt class="text-muted-foreground">
                                         From (M)
                                     </dt>
-                                    <dd class="text-right tabular-nums">
-                                        {{ r.from }}
-                                    </dd>
+                                    <dd class="tabular-nums">{{ r.from }}</dd>
                                 </div>
-                                <div
-                                    class="flex items-baseline justify-between gap-3"
-                                >
+                                <div class="flex justify-between gap-3">
                                     <dt class="text-muted-foreground">To</dt>
-                                    <dd class="text-right tabular-nums">
+                                    <dd class="tabular-nums">
                                         {{ r.to ?? 'and above' }}
                                     </dd>
                                 </div>
-                                <div
-                                    class="flex items-baseline justify-between gap-3"
-                                >
+                                <div class="flex justify-between gap-3">
                                     <dt class="text-muted-foreground">
                                         Rate (R)
                                     </dt>
-                                    <dd class="text-right tabular-nums">
-                                        {{ r.rate }}
-                                    </dd>
+                                    <dd class="tabular-nums">{{ r.rate }}</dd>
                                 </div>
-                                <div
-                                    class="flex items-baseline justify-between gap-3"
-                                >
+                                <div class="flex justify-between gap-3">
                                     <dt class="text-muted-foreground">
                                         Tax on M, categories 1 and 3
                                     </dt>
-                                    <dd class="text-right tabular-nums">
+                                    <dd class="tabular-nums">
                                         {{ r.baseCat13 }}
                                     </dd>
                                 </div>
-                                <div
-                                    class="flex items-baseline justify-between gap-3"
-                                >
+                                <div class="flex justify-between gap-3">
                                     <dt class="text-muted-foreground">
                                         Tax on M, category 2
                                     </dt>
-                                    <dd class="text-right tabular-nums">
+                                    <dd class="tabular-nums">
                                         {{ r.baseCat2 }}
                                     </dd>
                                 </div>
                             </dl>
                         </li>
                     </ul>
-                    <div
-                        class="hidden overflow-x-auto rounded-lg border sm:block"
+                    <PolicyTable
+                        class="max-sm:hidden"
+                        caption="Bands"
+                        :heads="[
+                            'From (M)',
+                            'To',
+                            'Rate (R)',
+                            'Tax on M, categories 1 and 3',
+                            'Tax on M, category 2',
+                        ]"
                     >
-                        <table
-                            class="w-full text-[13px] [&_td]:px-2 [&_th]:px-2"
-                        >
-                            <caption class="sr-only">
-                                Chargeable income bands for
-                                {{
-                                    m.year
-                                }}
-                            </caption>
-                            <thead class="bg-muted/50 text-left">
-                                <tr>
-                                    <th
-                                        scope="col"
-                                        class="px-3 py-2 font-medium"
-                                    >
-                                        From (M)
-                                    </th>
-                                    <th
-                                        scope="col"
-                                        class="px-3 py-2 font-medium"
-                                    >
-                                        To
-                                    </th>
-                                    <th
-                                        scope="col"
-                                        class="px-3 py-2 text-right font-medium"
-                                    >
-                                        Rate (R)
-                                    </th>
-                                    <th
-                                        scope="col"
-                                        class="px-3 py-2 text-right font-medium"
-                                    >
-                                        Tax on M, categories 1 and 3
-                                    </th>
-                                    <th
-                                        scope="col"
-                                        class="px-3 py-2 text-right font-medium"
-                                    >
-                                        Tax on M, category 2
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr
-                                    v-for="(r, i) in m.rows"
-                                    :key="i"
-                                    class="border-t tabular-nums"
-                                >
-                                    <td class="px-3 py-2 whitespace-nowrap">
-                                        {{ r.from }}
-                                    </td>
-                                    <td class="px-3 py-2 whitespace-nowrap">
-                                        {{ r.to ?? 'and above' }}
-                                    </td>
-                                    <td
-                                        class="px-3 py-2 text-right whitespace-nowrap"
-                                    >
-                                        {{ r.rate }}
-                                    </td>
-                                    <td
-                                        class="px-3 py-2 text-right whitespace-nowrap"
-                                    >
-                                        {{ r.baseCat13 }}
-                                    </td>
-                                    <td
-                                        class="px-3 py-2 text-right whitespace-nowrap"
-                                    >
-                                        {{ r.baseCat2 }}
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                    <p class="text-xs text-muted-foreground">
+                        <tr v-for="(r, i) in m.rows" :key="i">
+                            <td class="tabular-nums">{{ r.from }}</td>
+                            <td class="tabular-nums">
+                                {{ r.to ?? 'and above' }}
+                            </td>
+                            <td class="tabular-nums">{{ r.rate }}</td>
+                            <td class="tabular-nums">{{ r.baseCat13 }}</td>
+                            <td class="text-left! tabular-nums">
+                                {{ r.baseCat2 }}
+                            </td>
+                        </tr>
+                    </PolicyTable>
+                    <p :class="HR_NOTE">
                         Entered by {{ m.enteredBy }} on {{ on(m.enteredAt)
                         }}<template v-if="m.decidedBy && m.decidedAt">
                             ·
@@ -1119,15 +983,14 @@ const settingsSection = ref<SettingsSection>('groups');
                     >
                         <template v-if="m.canDecide">
                             <Button
-                                variant="outline"
-                                class="max-lg:min-h-11"
+                                class="min-h-11 bg-success text-white hover:bg-success/90 sm:min-h-9"
                                 data-test="mtd-check"
                                 @click="askDecide(mtdTarget(m), 'check')"
                                 >Check</Button
                             >
                             <Button
                                 variant="outline"
-                                class="max-lg:min-h-11"
+                                class="min-h-11 border-destructive/40 text-destructive hover:text-destructive sm:min-h-9"
                                 data-test="mtd-reject"
                                 @click="askDecide(mtdTarget(m), 'reject')"
                                 >Reject</Button
@@ -1142,135 +1005,132 @@ const settingsSection = ref<SettingsSection>('groups');
                         <Button
                             v-if="m.canWithdraw"
                             variant="outline"
-                            class="max-lg:min-h-11"
+                            class="min-h-11 sm:min-h-9"
                             data-test="mtd-withdraw"
                             @click="askWithdraw(mtdTarget(m))"
                             >Withdraw</Button
                         >
                     </div>
-                </article>
-            </section>
+                </PolicyCard>
+            </template>
 
-            <!-- Settings -->
-            <section
-                v-if="payroll.tab === 'settings' && payroll.settings"
-                aria-labelledby="settings-title"
-                class="flex flex-col gap-4"
-                data-test="payroll-settings"
-            >
-                <h2 id="settings-title" class="sr-only">Payroll settings</h2>
-                <div
-                    class="relative inline-flex w-fit max-w-full flex-wrap items-center gap-0.5 rounded-full bg-muted p-1"
-                    role="group"
-                    aria-label="Settings section"
-                    data-test="settings-sections"
+            <!-- Settings, a page of HR Policies -->
+            <template v-if="payroll.tab === 'settings' && payroll.settings">
+                <PolicyCard
+                    title="Payroll settings"
+                    data-test="payroll-settings"
                 >
-                    <SlidingPill remember="hr-payroll-settings" />
-                    <button
-                        v-for="sec in settingsSections"
-                        :key="sec.value"
-                        type="button"
-                        class="inline-flex min-h-11 cursor-pointer items-center rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
-                        :class="
-                            settingsSection === sec.value
-                                ? 'font-semibold text-foreground'
-                                : ''
-                        "
-                        :aria-pressed="settingsSection === sec.value"
-                        :aria-controls="`payroll-settings-${sec.value}`"
-                        @click="settingsSection = sec.value"
-                    >
-                        {{ sec.label }}
-                    </button>
-                </div>
-
-                <div
-                    v-show="settingsSection === 'groups'"
-                    id="payroll-settings-groups"
-                    class="flex flex-col gap-3"
+                    <PolicyTabs
+                        v-model="settingsSection"
+                        :options="settingsSections"
+                        label="Payroll settings"
+                        remember="hr-payroll-settings"
+                        data-test="settings-sections"
+                    />
+                </PolicyCard>
+                <PolicyCard
+                    v-if="settingsSection === 'groups'"
+                    title="Pay groups"
                 >
-                    <div
-                        class="flex flex-wrap items-center justify-between gap-2"
-                    >
-                        <h3 class="text-base font-semibold">Pay groups</h3>
-                        <Button
-                            variant="outline"
-                            class="max-lg:min-h-11"
+                    <template #actions
+                        ><Button
+                            class="min-h-11 sm:min-h-9"
                             data-test="group-add"
                             @click="openGroup(null)"
                             >Add a pay group</Button
-                        >
-                    </div>
+                        ></template
+                    >
                     <EmptyState
                         v-if="!payroll.settings.groups.length"
                         title="No pay group yet."
                         description="For example one monthly group for everyone."
                     />
-                    <ul
+                    <PolicyTable
                         v-else
-                        class="flex flex-col divide-y rounded-[26px] bg-card shadow-card ring-1 ring-foreground/[0.04]"
+                        caption="Pay groups"
+                        :heads="['Name', 'Pay day', '']"
+                        :widths="['w-[38%]', '', 'w-20']"
                     >
-                        <li
+                        <tr
                             v-for="g in payroll.settings.groups"
                             :key="g.id"
-                            class="flex flex-wrap items-center justify-between gap-2 p-3"
                             data-test="pay-group"
                         >
-                            <div class="min-w-0">
-                                <p class="font-medium break-words">
-                                    {{ g.name }}
-                                </p>
-                                <p class="text-sm text-muted-foreground">
-                                    {{
-                                        g.payDay
-                                            ? `Pay day ${g.payDay} of each month`
-                                            : 'Pay day not set'
-                                    }}
-                                    ·
-                                    {{ g.isActive ? 'In use' : 'Not in use' }}
-                                </p>
-                            </div>
-                            <Button
-                                variant="outline"
-                                class="max-lg:min-h-11"
-                                :aria-label="`Change ${g.name}`"
-                                @click="openGroup(g)"
-                                >Change</Button
-                            >
-                        </li>
-                    </ul>
-                </div>
-
-                <div
-                    v-show="settingsSection === 'types'"
-                    id="payroll-settings-types"
-                    class="flex flex-col gap-3"
+                            <th scope="row">{{ g.name }}</th>
+                            <td>
+                                {{
+                                    g.payDay
+                                        ? `Pay day ${g.payDay} of each month`
+                                        : 'Pay day not set'
+                                }}
+                                · {{ g.isActive ? 'In use' : 'Not in use' }}
+                            </td>
+                            <td>
+                                <button
+                                    type="button"
+                                    :class="HR_ROW.blue"
+                                    :aria-label="`Change ${g.name}`"
+                                    @click="openGroup(g)"
+                                >
+                                    Change
+                                </button>
+                            </td>
+                        </tr>
+                    </PolicyTable>
+                </PolicyCard>
+                <PolicyCard
+                    v-if="settingsSection === 'types'"
+                    title="Pay item types"
+                    sub="The clinic decides which items count for each scheme. Each save is a new version."
                 >
-                    <div
-                        class="flex flex-wrap items-center justify-between gap-2"
-                    >
-                        <div>
-                            <h3 class="text-base font-semibold">
-                                Pay item types
-                            </h3>
-                            <p class="text-sm text-muted-foreground">
-                                The clinic decides which items count for each
-                                scheme. Each save is a new version.
-                            </p>
-                        </div>
-                        <Button
-                            variant="outline"
-                            class="max-lg:min-h-11"
+                    <template #actions
+                        ><Button
+                            class="min-h-11 sm:min-h-9"
                             data-test="type-add"
                             @click="openType(null)"
                             >Add a pay item type</Button
+                        ></template
+                    >
+                    <PolicyTable
+                        v-if="payroll.settings.itemTypes.length"
+                        caption="Pay item types"
+                        :heads="['Name', 'Counts for', '']"
+                        :widths="['w-[28%]', '', 'w-20']"
+                    >
+                        <tr
+                            v-for="t in payroll.settings.itemTypes"
+                            :key="t.id"
+                            data-test="item-type"
                         >
-                    </div>
+                            <th scope="row">{{ t.name }}</th>
+                            <td>
+                                {{ t.kindLabel }} · counts for
+                                {{
+                                    schemeFlags
+                                        .filter((f) => t[f.key])
+                                        .map((f) => f.label)
+                                        .join(', ') || 'no scheme'
+                                }}
+                                · {{ t.isActive ? 'In use' : 'Not in use' }} ·
+                                version {{ t.version }}
+                            </td>
+                            <td>
+                                <button
+                                    type="button"
+                                    :class="HR_ROW.blue"
+                                    :aria-label="`Change ${t.name}`"
+                                    @click="openType(t)"
+                                >
+                                    Change
+                                </button>
+                            </td>
+                        </tr>
+                    </PolicyTable>
                     <div
                         v-if="unusedSuggestions.length"
                         class="flex flex-wrap items-center gap-2"
                     >
-                        <span class="text-sm text-muted-foreground"
+                        <span class="text-[13px] text-muted-foreground"
                             >Suggested:</span
                         >
                         <Button
@@ -1283,222 +1143,244 @@ const settingsSection = ref<SettingsSection>('groups');
                             >{{ name }}</Button
                         >
                     </div>
-                    <ul
-                        v-if="payroll.settings.itemTypes.length"
-                        class="flex flex-col divide-y rounded-[26px] bg-card shadow-card ring-1 ring-foreground/[0.04]"
+                </PolicyCard>
+                <PolicyCard
+                    v-if="settingsSection === 'lines'"
+                    title="Pay item types used by runs"
+                    sub="Which pay item type a run uses for overtime, unpaid leave and staff claim refunds, so it knows which schemes each counts for. Each save is a new version. Unpaid leave lowers the EPF, SOCSO or EIS wage only when its pay item type counts for that scheme."
+                >
+                    <template #actions
+                        ><Button
+                            variant="outline"
+                            class="min-h-11 sm:min-h-9"
+                            @click="linesOpen = true"
+                            >Change</Button
+                        ></template
                     >
-                        <li
-                            v-for="t in payroll.settings.itemTypes"
-                            :key="t.id"
-                            class="flex flex-wrap items-center justify-between gap-2 p-3"
-                            data-test="item-type"
+                    <PolicyFacts :facts="lineFacts" />
+                    <HrFormDialog
+                        v-model:open="linesOpen"
+                        title="Change run line types"
+                        :hero="{
+                            label: 'Payroll runs',
+                            value: 'Pay item types',
+                            detail: 'Each save is a new version',
+                        }"
+                        width="sm:max-w-[480px]"
+                    >
+                        <form
+                            id="line-types-form"
+                            class="grid gap-4"
+                            data-test="line-types"
+                            @submit.prevent="
+                                saveLineTypes(() => (linesOpen = false))
+                            "
                         >
-                            <div class="min-w-0">
-                                <p class="font-medium break-words">
-                                    {{ t.name }}
-                                </p>
-                                <p class="text-sm text-muted-foreground">
-                                    {{ t.kindLabel }} · counts for
-                                    {{
-                                        schemeFlags
-                                            .filter((f) => t[f.key])
-                                            .map((f) => f.label)
-                                            .join(', ') || 'no scheme'
-                                    }}
-                                    ·
-                                    {{ t.isActive ? 'In use' : 'Not in use' }}
-                                    · version {{ t.version }}
-                                </p>
+                            <ErrorState v-if="failure" :message="failure" />
+
+                            <div class="grid content-start gap-1.5">
+                                <Label for="line-overtime"
+                                    ><span id="line-overtime-label"
+                                        >Overtime</span
+                                    ></Label
+                                >
+                                <OperationalSelect
+                                    id="line-overtime"
+                                    v-model="lineTypes.overtime"
+                                    labelledby="line-overtime-label"
+                                    label="Overtime"
+                                    placeholder="Choose an earnings type"
+                                    trigger-class="max-lg:h-11"
+                                    :options="payroll.options.allowanceTypes"
+                                    :invalid="!!errors.overtime_type_id"
+                                />
+                                <InputError
+                                    :message="errors.overtime_type_id"
+                                />
                             </div>
-                            <Button
+                            <div class="grid content-start gap-1.5">
+                                <Label for="line-unpaid"
+                                    ><span id="line-unpaid-label"
+                                        >Unpaid leave</span
+                                    ></Label
+                                >
+                                <OperationalSelect
+                                    id="line-unpaid"
+                                    v-model="lineTypes.unpaidLeave"
+                                    labelledby="line-unpaid-label"
+                                    label="Unpaid leave"
+                                    placeholder="Choose a deduction type"
+                                    trigger-class="max-lg:h-11"
+                                    :options="payroll.options.deductionTypes"
+                                    :invalid="!!errors.unpaid_leave_type_id"
+                                />
+                                <InputError
+                                    :message="errors.unpaid_leave_type_id"
+                                />
+                            </div>
+                            <div class="grid content-start gap-1.5">
+                                <Label for="line-claim"
+                                    ><span id="line-claim-label"
+                                        >Staff claim refunds</span
+                                    ></Label
+                                >
+                                <OperationalSelect
+                                    id="line-claim"
+                                    v-model="lineTypes.claim"
+                                    labelledby="line-claim-label"
+                                    label="Staff claim refunds"
+                                    placeholder="Choose a refund type"
+                                    trigger-class="max-lg:h-11"
+                                    :options="payroll.options.refundTypes"
+                                    :invalid="!!errors.claim_type_id"
+                                />
+                                <InputError :message="errors.claim_type_id" />
+                            </div>
+                        </form>
+                        <template #foot
+                            ><Button
+                                type="button"
                                 variant="outline"
-                                class="max-lg:min-h-11"
-                                :aria-label="`Change ${t.name}`"
-                                @click="openType(t)"
-                                >Change</Button
-                            >
-                        </li>
-                    </ul>
-                </div>
-
-                <form
-                    v-show="settingsSection === 'lines'"
-                    id="payroll-settings-lines"
-                    class="flex flex-col gap-3 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
-                    aria-labelledby="line-types-title"
-                    data-test="line-types"
-                    @submit.prevent="saveLineTypes"
-                >
-                    <div>
-                        <h3
-                            id="line-types-title"
-                            class="text-base font-semibold"
+                                @click="linesOpen = false"
+                                >Cancel</Button
+                            ><Button
+                                type="submit"
+                                form="line-types-form"
+                                :disabled="lineTypes.processing"
+                                data-test="line-types-save"
+                                >{{
+                                    lineTypes.processing
+                                        ? 'Saving…'
+                                        : 'Save run line types'
+                                }}</Button
+                            ></template
                         >
-                            Pay item types used by runs
-                        </h3>
-                        <p class="text-sm text-muted-foreground">
-                            Which pay item type a run uses for overtime, unpaid
-                            leave and staff claim refunds, so it knows which
-                            schemes each counts for. Each save is a new version.
-                            Unpaid leave lowers the EPF, SOCSO or EIS wage only
-                            when its pay item type counts for that scheme.
-                        </p>
-                    </div>
-                    <div class="flex flex-wrap gap-4">
-                        <div class="grid min-w-52 gap-1.5">
-                            <Label for="line-overtime"
-                                ><span id="line-overtime-label"
-                                    >Overtime</span
-                                ></Label
-                            >
-                            <OperationalSelect
-                                id="line-overtime"
-                                v-model="lineTypes.overtime"
-                                labelledby="line-overtime-label"
-                                label="Overtime"
-                                placeholder="Choose an earnings type"
-                                trigger-class="max-lg:h-11"
-                                :options="payroll.options.allowanceTypes"
-                                :invalid="!!errors.overtime_type_id"
-                            />
-                            <InputError :message="errors.overtime_type_id" />
-                        </div>
-                        <div class="grid min-w-52 gap-1.5">
-                            <Label for="line-unpaid"
-                                ><span id="line-unpaid-label"
-                                    >Unpaid leave</span
-                                ></Label
-                            >
-                            <OperationalSelect
-                                id="line-unpaid"
-                                v-model="lineTypes.unpaidLeave"
-                                labelledby="line-unpaid-label"
-                                label="Unpaid leave"
-                                placeholder="Choose a deduction type"
-                                trigger-class="max-lg:h-11"
-                                :options="payroll.options.deductionTypes"
-                                :invalid="!!errors.unpaid_leave_type_id"
-                            />
-                            <InputError
-                                :message="errors.unpaid_leave_type_id"
-                            />
-                        </div>
-                        <div class="grid min-w-52 gap-1.5">
-                            <Label for="line-claim"
-                                ><span id="line-claim-label"
-                                    >Staff claim refunds</span
-                                ></Label
-                            >
-                            <OperationalSelect
-                                id="line-claim"
-                                v-model="lineTypes.claim"
-                                labelledby="line-claim-label"
-                                label="Staff claim refunds"
-                                placeholder="Choose a refund type"
-                                trigger-class="max-lg:h-11"
-                                :options="payroll.options.refundTypes"
-                                :invalid="!!errors.claim_type_id"
-                            />
-                            <InputError :message="errors.claim_type_id" />
-                        </div>
-                    </div>
-                    <Button
-                        type="submit"
-                        variant="outline"
-                        class="self-start max-lg:min-h-11"
-                        :disabled="lineTypes.processing"
-                        data-test="line-types-save"
-                        >{{
-                            lineTypes.processing
-                                ? 'Saving…'
-                                : 'Save run line types'
-                        }}</Button
-                    >
-                </form>
-
-                <form
-                    v-show="settingsSection === 'rates'"
-                    id="payroll-settings-rates"
-                    class="flex flex-col gap-3 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
-                    aria-labelledby="rates-title"
-                    data-test="rate-settings"
-                    @submit.prevent="saveRates"
+                    </HrFormDialog>
+                </PolicyCard>
+                <PolicyCard
+                    v-if="settingsSection === 'rates'"
+                    title="Rate settings"
+                    sub="How a day's and an hour's rate come from a monthly salary, for overtime and unpaid leave. KPJaya ships no divisor; the clinic enters them."
                 >
-                    <div>
-                        <h3 id="rates-title" class="text-base font-semibold">
-                            Rate settings
-                        </h3>
-                        <p class="text-sm text-muted-foreground">
-                            How a day's and an hour's rate come from a monthly
-                            salary, for overtime and unpaid leave. KPJaya ships
-                            no divisor; the clinic enters them.
-                        </p>
-                    </div>
-                    <div class="flex flex-wrap gap-4">
-                        <div class="grid gap-1.5">
-                            <Label for="rate-daily">Days in a month *</Label>
-                            <Input
-                                id="rate-daily"
-                                v-model="rates.daily"
-                                inputmode="decimal"
-                                class="w-32 text-right tabular-nums max-lg:h-11"
-                                aria-describedby="rate-daily-help"
-                                :aria-invalid="!!errors.daily_divisor"
-                            />
-                            <p
-                                id="rate-daily-help"
-                                class="text-xs text-muted-foreground"
-                            >
-                                Basic salary ÷ this = a day's rate. For example
-                                26.
-                            </p>
-                            <InputError :message="errors.daily_divisor" />
-                        </div>
-                        <div class="grid gap-1.5">
-                            <Label for="rate-hourly">Hours in a day *</Label>
-                            <Input
-                                id="rate-hourly"
-                                v-model="rates.hourly"
-                                inputmode="decimal"
-                                class="w-32 text-right tabular-nums max-lg:h-11"
-                                aria-describedby="rate-hourly-help"
-                                :aria-invalid="!!errors.hourly_divisor"
-                            />
-                            <p
-                                id="rate-hourly-help"
-                                class="text-xs text-muted-foreground"
-                            >
-                                A day's rate ÷ this = an hour's rate. For
-                                example 8.
-                            </p>
-                            <InputError :message="errors.hourly_divisor" />
-                        </div>
-                    </div>
-                    <Button
-                        type="submit"
-                        variant="outline"
-                        class="self-start max-lg:min-h-11"
-                        :disabled="rates.processing"
-                        data-test="rates-save"
-                        >{{
-                            rates.processing ? 'Saving…' : 'Save rate settings'
-                        }}</Button
+                    <template #actions
+                        ><Button
+                            variant="outline"
+                            class="min-h-11 sm:min-h-9"
+                            @click="ratesOpen = true"
+                            >Change</Button
+                        ></template
                     >
-                    <ul
-                        v-if="payroll.settings.rates.history.length"
-                        class="flex flex-col gap-1 text-xs text-muted-foreground"
+                    <PolicyFacts
+                        :facts="[
+                            {
+                                label: 'Days in a month',
+                                value:
+                                    payroll.settings.rates.daily || 'Not set',
+                            },
+                            {
+                                label: 'Hours in a day',
+                                value:
+                                    payroll.settings.rates.hourly || 'Not set',
+                            },
+                        ]"
+                    />
+                    <PolicyVersions
+                        title="Saved versions"
+                        :rows="
+                            payroll.settings.rates.history.map((h) => ({
+                                id: h.version,
+                                text: `Version ${h.version}: ${h.daily} days, ${h.hourly} hours · ${h.by} on ${on(h.at)}`,
+                            }))
+                        "
+                    />
+                    <HrFormDialog
+                        v-model:open="ratesOpen"
+                        title="Change rate settings"
+                        :hero="{
+                            label: 'Rate settings',
+                            value: `${rates.daily || '–'} days · ${rates.hourly || '–'} hours`,
+                            detail: 'Each save is a new version',
+                        }"
+                        width="sm:max-w-[480px]"
                     >
-                        <li
-                            v-for="h in payroll.settings.rates.history"
-                            :key="h.version"
+                        <form
+                            id="rates-form"
+                            class="grid gap-4 sm:grid-cols-2"
+                            data-test="rate-settings"
+                            @submit.prevent="
+                                saveRates(() => (ratesOpen = false))
+                            "
                         >
-                            Version {{ h.version }}: {{ h.daily }} days,
-                            {{ h.hourly }} hours · {{ h.by }} on
-                            {{ on(h.at) }}
-                        </li>
-                    </ul>
-                </form>
-            </section>
+                            <ErrorState
+                                v-if="failure"
+                                class="sm:col-span-2"
+                                :message="failure"
+                            />
+
+                            <div class="grid content-start gap-1.5">
+                                <Label for="rate-daily"
+                                    >Days in a month *</Label
+                                >
+                                <Input
+                                    id="rate-daily"
+                                    v-model="rates.daily"
+                                    inputmode="decimal"
+                                    class="tabular-nums max-lg:h-11"
+                                    aria-describedby="rate-daily-help"
+                                    :aria-invalid="!!errors.daily_divisor"
+                                />
+                                <p
+                                    id="rate-daily-help"
+                                    class="text-xs text-muted-foreground"
+                                >
+                                    Basic salary ÷ this = a day's rate. For
+                                    example 26.
+                                </p>
+                                <InputError :message="errors.daily_divisor" />
+                            </div>
+                            <div class="grid content-start gap-1.5">
+                                <Label for="rate-hourly"
+                                    >Hours in a day *</Label
+                                >
+                                <Input
+                                    id="rate-hourly"
+                                    v-model="rates.hourly"
+                                    inputmode="decimal"
+                                    class="tabular-nums max-lg:h-11"
+                                    aria-describedby="rate-hourly-help"
+                                    :aria-invalid="!!errors.hourly_divisor"
+                                />
+                                <p
+                                    id="rate-hourly-help"
+                                    class="text-xs text-muted-foreground"
+                                >
+                                    A day's rate ÷ this = an hour's rate. For
+                                    example 8.
+                                </p>
+                                <InputError :message="errors.hourly_divisor" />
+                            </div>
+                        </form>
+                        <template #foot
+                            ><Button
+                                type="button"
+                                variant="outline"
+                                @click="ratesOpen = false"
+                                >Cancel</Button
+                            ><Button
+                                type="submit"
+                                form="rates-form"
+                                :disabled="rates.processing"
+                                data-test="rates-save"
+                                >{{
+                                    rates.processing
+                                        ? 'Saving…'
+                                        : 'Save rate settings'
+                                }}</Button
+                            ></template
+                        >
+                    </HrFormDialog>
+                </PolicyCard>
+            </template>
         </div>
 
         <ProfileSheet
@@ -1596,272 +1478,213 @@ const settingsSection = ref<SettingsSection>('groups');
             @confirm="withdraw"
         />
 
-        <Sheet v-model:open="groupForm.open">
-            <SheetContent
-                class="w-full gap-0 overflow-y-auto sm:max-w-md"
-                data-test="group-sheet"
+        <HrFormDialog
+            v-model:open="groupForm.open"
+            :title="
+                groupForm.group
+                    ? `Change ${groupForm.group.name}`
+                    : 'Add a pay group'
+            "
+            :hero="{
+                label: 'Pay group',
+                value: groupForm.name.trim() || 'New pay group',
+                detail: groupChips.join(' · '),
+            }"
+            width="sm:max-w-[480px]"
+            data-test="group-sheet"
+        >
+            <form
+                id="group-form"
+                class="flex flex-col gap-3"
+                @submit.prevent="saveGroup"
             >
-                <SheetHeader class="px-4 pt-5 pr-12 pb-3">
-                    <SheetTitle>{{
-                        groupForm.group
-                            ? `Change ${groupForm.group.name}`
-                            : 'Add a pay group'
-                    }}</SheetTitle>
-                    <SheetDescription class="sr-only"
-                        >Each pay profile belongs to one pay
-                        group.</SheetDescription
-                    >
-                </SheetHeader>
-                <form
-                    id="group-form"
-                    class="flex flex-1 flex-col gap-3 px-4 pb-4"
-                    @submit.prevent="saveGroup"
+                <ErrorState v-if="failure" :message="failure" />
+                <section
+                    class="flex flex-col gap-3 rounded-[18px] bg-muted/50 px-4 py-3"
                 >
-                    <ErrorState v-if="failure" :message="failure" />
-                    <!-- Owner picked A (9 Dec): the group as typed in the band, soft groups, a switch. -->
-                    <div
-                        class="flex flex-col gap-0.5 rounded-[20px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] px-4 py-3.5 text-white dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]"
-                        data-test="group-band"
-                    >
-                        <p class="text-[12.5px] text-white/85">Pay group</p>
-                        <p class="truncate text-xl font-extrabold">
-                            {{ groupForm.name.trim() || 'New pay group' }}
-                        </p>
-                        <p class="mt-1 flex flex-wrap gap-1.5">
-                            <span
-                                v-for="c in groupChips"
-                                :key="c"
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
-                                >{{ c }}</span
-                            >
-                        </p>
+                    <div class="grid gap-1.5">
+                        <Label for="group-name">Name *</Label>
+                        <Input
+                            id="group-name"
+                            v-model="groupForm.name"
+                            maxlength="60"
+                            class="max-lg:h-11"
+                            :aria-invalid="!!errors.name"
+                        />
+                        <InputError :message="errors.name" />
                     </div>
-                    <section
-                        class="flex flex-col gap-3 rounded-[18px] bg-muted/50 px-4 py-3"
-                    >
-                        <div class="grid gap-1.5">
-                            <Label for="group-name">Name *</Label>
-                            <Input
-                                id="group-name"
-                                v-model="groupForm.name"
-                                maxlength="60"
-                                class="max-lg:h-11"
-                                :aria-invalid="!!errors.name"
-                            />
-                            <InputError :message="errors.name" />
-                        </div>
-                        <div class="grid gap-1.5">
-                            <Label for="group-pay-day"
-                                >Pay day (optional)</Label
+                    <div class="grid gap-1.5">
+                        <Label for="group-pay-day">Pay day (optional)</Label>
+                        <Input
+                            id="group-pay-day"
+                            v-model="groupForm.payDay"
+                            inputmode="numeric"
+                            class="w-24 text-right tabular-nums max-lg:h-11"
+                            aria-describedby="group-pay-day-help"
+                            :aria-invalid="!!errors.pay_day"
+                        />
+                        <p
+                            id="group-pay-day-help"
+                            class="text-xs text-muted-foreground"
+                        >
+                            Day of the month, 1 to 31.
+                        </p>
+                        <InputError :message="errors.pay_day" />
+                    </div>
+                </section>
+                <section
+                    v-if="groupForm.group"
+                    class="flex min-h-11 items-center justify-between gap-3 rounded-[18px] bg-muted/50 px-4 py-2"
+                >
+                    <Label for="group-in-use">In use</Label>
+                    <Switch
+                        id="group-in-use"
+                        :model-value="groupForm.isActive"
+                        hide-word
+                        @update:model-value="(v) => (groupForm.isActive = v)"
+                    />
+                </section>
+            </form>
+            <template #foot>
+                <Button
+                    type="button"
+                    variant="outline"
+                    @click="groupForm.open = false"
+                    >Cancel</Button
+                >
+                <Button
+                    type="submit"
+                    form="group-form"
+                    :disabled="groupForm.processing"
+                    >{{
+                        groupForm.processing ? 'Saving…' : 'Save pay group'
+                    }}</Button
+                >
+            </template></HrFormDialog
+        >
+
+        <HrFormDialog
+            v-model:open="typeForm.open"
+            :title="
+                typeForm.type
+                    ? `Change ${typeForm.type.name}`
+                    : 'Add a pay item type'
+            "
+            :hero="{
+                label: typeKindLabel,
+                value: typeForm.name.trim() || 'New pay item type',
+                detail: typeChips.join(' · '),
+            }"
+            width="sm:max-w-[560px]"
+            data-test="type-sheet"
+        >
+            <form
+                id="type-form"
+                class="flex flex-col gap-3"
+                @submit.prevent="saveType"
+            >
+                <ErrorState v-if="failure" :message="failure" />
+                <section
+                    class="flex flex-col gap-3 rounded-[18px] bg-muted/50 px-4 py-3"
+                >
+                    <div class="grid gap-1.5">
+                        <Label for="type-name">Name *</Label>
+                        <Input
+                            id="type-name"
+                            v-model="typeForm.name"
+                            maxlength="60"
+                            class="max-lg:h-11"
+                            :aria-invalid="!!errors.name"
+                        />
+                        <InputError :message="errors.name" />
+                    </div>
+                    <div class="grid gap-1.5">
+                        <Label for="type-kind"
+                            ><span id="type-kind-label">Kind *</span></Label
+                        >
+                        <div
+                            id="type-kind"
+                            class="relative grid grid-cols-3 gap-0.5 rounded-[18px] bg-muted p-[3px] sm:inline-flex sm:w-fit sm:max-w-full sm:flex-wrap sm:rounded-full"
+                            role="group"
+                            aria-labelledby="type-kind-label"
+                        >
+                            <SlidingPill />
+                            <Button
+                                v-for="k in payroll.options.kinds"
+                                :key="k.value"
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                class="min-h-11 rounded-full sm:min-h-8"
+                                :class="
+                                    sheetPill(typeForm.kind === String(k.value))
+                                "
+                                :aria-pressed="
+                                    typeForm.kind === String(k.value)
+                                "
+                                @click="typeForm.kind = String(k.value)"
+                                >{{ k.label }}</Button
                             >
-                            <Input
-                                id="group-pay-day"
-                                v-model="groupForm.payDay"
-                                inputmode="numeric"
-                                class="w-24 text-right tabular-nums max-lg:h-11"
-                                aria-describedby="group-pay-day-help"
-                                :aria-invalid="!!errors.pay_day"
-                            />
-                            <p
-                                id="group-pay-day-help"
-                                class="text-xs text-muted-foreground"
-                            >
-                                Day of the month, 1 to 31.
-                            </p>
-                            <InputError :message="errors.pay_day" />
                         </div>
-                    </section>
-                    <section
-                        v-if="groupForm.group"
-                        class="flex min-h-11 items-center justify-between gap-3 rounded-[18px] bg-muted/50 px-4 py-2"
+                        <InputError :message="errors.kind" />
+                    </div>
+                </section>
+                <fieldset
+                    class="flex flex-col rounded-[18px] bg-muted/50 px-4 py-2"
+                >
+                    <legend class="sr-only">Counts as wages for</legend>
+                    <p class="pt-1 text-sm font-medium" aria-hidden="true">
+                        Counts as wages for
+                    </p>
+                    <div
+                        v-for="f in schemeFlags"
+                        :key="f.key"
+                        class="flex min-h-11 items-center justify-between gap-3"
                     >
-                        <Label for="group-in-use">In use</Label>
+                        <Label :for="`type-flag-${f.key}`">{{ f.label }}</Label>
                         <Switch
-                            id="group-in-use"
-                            :model-value="groupForm.isActive"
+                            :id="`type-flag-${f.key}`"
+                            :model-value="typeForm.flags[f.key]"
                             hide-word
                             @update:model-value="
-                                (v) => (groupForm.isActive = v)
+                                (v) => (typeForm.flags[f.key] = v)
                             "
                         />
-                    </section>
-                </form>
-                <div
-                    class="sticky bottom-0 z-10 mt-auto flex gap-2 border-t bg-background px-4 py-3"
-                    data-test="group-foot"
-                >
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        class="min-h-11 flex-1"
-                        @click="groupForm.open = false"
-                        >Cancel</Button
-                    >
-                    <Button
-                        type="submit"
-                        form="group-form"
-                        class="min-h-11 flex-[2]"
-                        :disabled="groupForm.processing"
-                        >{{
-                            groupForm.processing ? 'Saving…' : 'Save pay group'
-                        }}</Button
-                    >
-                </div>
-            </SheetContent>
-        </Sheet>
-
-        <Sheet v-model:open="typeForm.open">
-            <SheetContent
-                class="w-full gap-0 overflow-y-auto sm:max-w-md"
-                data-test="type-sheet"
-            >
-                <SheetHeader class="px-4 pt-5 pr-12 pb-3">
-                    <SheetTitle>{{
-                        typeForm.type
-                            ? `Change ${typeForm.type.name}`
-                            : 'Add a pay item type'
-                    }}</SheetTitle>
-                    <SheetDescription class="sr-only"
-                        >Saves a new version; profiles keep the version they
-                        used.</SheetDescription
-                    >
-                </SheetHeader>
-                <form
-                    id="type-form"
-                    class="flex flex-1 flex-col gap-3 px-4 pb-4"
-                    @submit.prevent="saveType"
-                >
-                    <ErrorState v-if="failure" :message="failure" />
-                    <div
-                        class="flex flex-col gap-0.5 rounded-[20px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] px-4 py-3.5 text-white dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]"
-                        data-test="type-band"
-                    >
-                        <p class="text-[12.5px] text-white/85">
-                            {{ typeKindLabel }}
-                        </p>
-                        <p class="truncate text-xl font-extrabold">
-                            {{ typeForm.name.trim() || 'New pay item type' }}
-                        </p>
-                        <p class="mt-1 flex flex-wrap gap-1.5">
-                            <span
-                                v-for="c in typeChips"
-                                :key="c"
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
-                                >{{ c }}</span
-                            >
-                        </p>
                     </div>
-                    <section
-                        class="flex flex-col gap-3 rounded-[18px] bg-muted/50 px-4 py-3"
-                    >
-                        <div class="grid gap-1.5">
-                            <Label for="type-name">Name *</Label>
-                            <Input
-                                id="type-name"
-                                v-model="typeForm.name"
-                                maxlength="60"
-                                class="max-lg:h-11"
-                                :aria-invalid="!!errors.name"
-                            />
-                            <InputError :message="errors.name" />
-                        </div>
-                        <div class="grid gap-1.5">
-                            <Label for="type-kind"
-                                ><span id="type-kind-label">Kind *</span></Label
-                            >
-                            <div
-                                id="type-kind"
-                                class="relative grid grid-cols-3 gap-0.5 rounded-[18px] bg-muted p-[3px] sm:inline-flex sm:w-fit sm:max-w-full sm:flex-wrap sm:rounded-full"
-                                role="group"
-                                aria-labelledby="type-kind-label"
-                            >
-                                <SlidingPill />
-                                <Button
-                                    v-for="k in payroll.options.kinds"
-                                    :key="k.value"
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    class="min-h-11 rounded-full sm:min-h-8"
-                                    :class="
-                                        sheetPill(
-                                            typeForm.kind === String(k.value),
-                                        )
-                                    "
-                                    :aria-pressed="
-                                        typeForm.kind === String(k.value)
-                                    "
-                                    @click="typeForm.kind = String(k.value)"
-                                    >{{ k.label }}</Button
-                                >
-                            </div>
-                            <InputError :message="errors.kind" />
-                        </div>
-                    </section>
-                    <fieldset
-                        class="flex flex-col rounded-[18px] bg-muted/50 px-4 py-2"
-                    >
-                        <legend class="sr-only">Counts as wages for</legend>
-                        <p class="pt-1 text-sm font-medium" aria-hidden="true">
-                            Counts as wages for
-                        </p>
-                        <div
-                            v-for="f in schemeFlags"
-                            :key="f.key"
-                            class="flex min-h-11 items-center justify-between gap-3"
-                        >
-                            <Label :for="`type-flag-${f.key}`">{{
-                                f.label
-                            }}</Label>
-                            <Switch
-                                :id="`type-flag-${f.key}`"
-                                :model-value="typeForm.flags[f.key]"
-                                hide-word
-                                @update:model-value="
-                                    (v) => (typeForm.flags[f.key] = v)
-                                "
-                            />
-                        </div>
-                    </fieldset>
-                    <section
-                        v-if="typeForm.type"
-                        class="flex min-h-11 items-center justify-between gap-3 rounded-[18px] bg-muted/50 px-4 py-2"
-                    >
-                        <Label for="type-in-use">In use</Label>
-                        <Switch
-                            id="type-in-use"
-                            :model-value="typeForm.isActive"
-                            hide-word
-                            @update:model-value="(v) => (typeForm.isActive = v)"
-                        />
-                    </section>
-                </form>
-                <div
-                    class="sticky bottom-0 z-10 mt-auto flex gap-2 border-t bg-background px-4 py-3"
-                    data-test="type-foot"
+                </fieldset>
+                <section
+                    v-if="typeForm.type"
+                    class="flex min-h-11 items-center justify-between gap-3 rounded-[18px] bg-muted/50 px-4 py-2"
                 >
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        class="min-h-11 flex-1"
-                        @click="typeForm.open = false"
-                        >Cancel</Button
-                    >
-                    <Button
-                        type="submit"
-                        form="type-form"
-                        class="min-h-11 flex-[2]"
-                        :disabled="typeForm.processing"
-                        >{{
-                            typeForm.processing
-                                ? 'Saving…'
-                                : typeForm.type
-                                  ? 'Save new version'
-                                  : 'Save pay item type'
-                        }}</Button
-                    >
-                </div>
-            </SheetContent>
-        </Sheet>
+                    <Label for="type-in-use">In use</Label>
+                    <Switch
+                        id="type-in-use"
+                        :model-value="typeForm.isActive"
+                        hide-word
+                        @update:model-value="(v) => (typeForm.isActive = v)"
+                    />
+                </section>
+            </form>
+            <template #foot>
+                <Button
+                    type="button"
+                    variant="outline"
+                    @click="typeForm.open = false"
+                    >Cancel</Button
+                >
+                <Button
+                    type="submit"
+                    form="type-form"
+                    :disabled="typeForm.processing"
+                    >{{
+                        typeForm.processing
+                            ? 'Saving…'
+                            : typeForm.type
+                              ? 'Save new version'
+                              : 'Save pay item type'
+                    }}</Button
+                >
+            </template></HrFormDialog
+        >
     </div>
 </template>

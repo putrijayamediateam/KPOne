@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
+import { Settings } from '@lucide/vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 
@@ -10,6 +11,7 @@ import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
  * (the same permissions the routes check); each page keeps its own address, forms, data and server calls.
  */
 type Hub = 'time' | 'pay' | 'conduct' | 'people' | 'notices';
+type Policies = 'policies';
 // `under` names the pill this page sits in, when it is not a pill of its own.
 // `section` marks a tab that is one part of a page; `count` is a blue number beside it.
 type Tab = {
@@ -24,7 +26,7 @@ type Tab = {
 type Pill = { key: string; label: string; tabs: Tab[] };
 
 const props = defineProps<{
-    hub: Hub;
+    hub: Hub | Policies;
     current: string;
     /** A manager looking at their own part of the page (My Employment). */
     own?: boolean;
@@ -299,12 +301,143 @@ const locumTabs = computed<Tab[]>(() => {
     ].filter((tab) => holds(tab.any));
 });
 
+// HR Policies: the settings tab of each page, grouped as the HR menus are (owner, 28 Dec 2026).
+const POLICIES: Pill[] = (
+    [
+        [
+            'time',
+            'Time and Attendance',
+            [
+                ['leave', 'Leave', '/hr/leave?tab=settings', 'leave.manage'],
+                [
+                    'attendance',
+                    'Attendance',
+                    '/hr/attendance?tab=settings',
+                    'attendance.review',
+                ],
+                [
+                    'minimums',
+                    'Minimum staffing',
+                    '/hr/roster?tab=minimums',
+                    'roster.manage',
+                ],
+            ],
+        ],
+        [
+            'pay',
+            'Payroll and Claims',
+            [
+                [
+                    'payroll',
+                    'Payroll',
+                    '/hr/payroll?tab=settings',
+                    'payroll.prepare',
+                ],
+                [
+                    'tables',
+                    'Tables',
+                    '/hr/payroll?tab=tables',
+                    'payroll.prepare',
+                ],
+                [
+                    'claims',
+                    'Staff claims',
+                    '/hr/claims?tab=settings',
+                    'claims.manage',
+                ],
+            ],
+        ],
+        [
+            'people',
+            'Employee Management',
+            [
+                [
+                    'records',
+                    'Staff files',
+                    '/hr/records?tab=settings',
+                    'records.manage',
+                ],
+                [
+                    'credentials',
+                    'Credential types',
+                    '/hr/credentials?tab=settings',
+                    'credentials.manage',
+                ],
+                [
+                    'applications',
+                    'Job applications',
+                    '/hr/applications?tab=settings',
+                    'applications.manage',
+                ],
+            ],
+        ],
+        [
+            'conduct',
+            'Notices and conduct',
+            [
+                [
+                    'letters',
+                    'Letter templates',
+                    '/hr/letters?tab=templates',
+                    'letters.issue',
+                ],
+                [
+                    'messages',
+                    'Message channels',
+                    '/hr/messages?tab=settings',
+                    'messages.manage',
+                ],
+                [
+                    'appraisals',
+                    'Appraisal criteria',
+                    '/hr/appraisals?tab=criteria',
+                    'appraisal.manage',
+                ],
+            ],
+        ],
+    ] as [string, string, [string, string, string, string][]][]
+).map(([key, label, tabs]) => ({
+    key,
+    label,
+    tabs: tabs.map(([k, l, href, permission]) => ({
+        key: `policy-${k}`,
+        section: k,
+        label: l,
+        href,
+        any: [`hr.${permission}.organisation`],
+    })),
+}));
+const policies = computed(() =>
+    POLICIES.map((pill) => ({
+        ...pill,
+        tabs: pill.tabs.filter((tab) => holds(tab.any)),
+    })).filter((pill) => pill.tabs.length > 0),
+);
+// The button opens the group this page belongs to.
+const policiesHref = computed(() => {
+    const group = props.hub === 'notices' ? 'conduct' : props.hub;
+
+    return props.hub === 'policies' || own.value
+        ? null
+        : ((
+              policies.value.find((pill) => pill.key === group) ??
+              policies.value[0]
+          )?.tabs[0].href ?? null);
+});
+
 const own = computed(
     () =>
-        props.own ||
-        !manages(HUBS[props.hub].tabs.find((t) => t.key === props.current)!),
+        props.hub !== 'policies' &&
+        (props.own ||
+            !manages(
+                HUBS[props.hub].tabs.find((t) => t.key === props.current)!,
+            )),
 );
 const menu = computed<{ label: string; pills: Pill[] }>(() => {
+    if (props.hub === 'policies') {
+        return { label: 'HR Policies', pills: policies.value };
+    }
+
     if (own.value) {
         const mine = [
             ...Object.values(HUBS).flatMap((hub) => hub.tabs),
@@ -372,15 +505,20 @@ const menu = computed<{ label: string; pills: Pill[] }>(() => {
 });
 const chosen = computed(() =>
     menu.value.pills.find((pill) =>
-        // Both pages of the Roster pill have no pill of their own for a manager.
-        !own.value && props.current === 'open-shifts'
-            ? pill.key === 'roster'
-            : pill.key === props.current ||
-              pill.tabs.some((tab) => tab.key === props.current),
+        props.hub === 'policies'
+            ? pill.tabs.some((tab) => tab.section === props.current)
+            : // Both pages of the Roster pill have no pill of their own for a manager.
+              !own.value && props.current === 'open-shifts'
+              ? pill.key === 'roster'
+              : pill.key === props.current ||
+                pill.tabs.some((tab) => tab.key === props.current),
     ),
 );
 const isOpen = (tab: Tab) =>
-    tab.section ? tab.section === props.section : tab.key === props.current;
+    tab.section
+        ? tab.section ===
+          (props.hub === 'policies' ? props.current : props.section)
+        : tab.key === props.current;
 
 // One row that scrolls sideways on a phone; the right edge fades while more tabs are hidden there.
 const nav = ref<HTMLElement | null>(null);
@@ -422,33 +560,48 @@ onBeforeUnmount(() => {
 <template>
     <!-- w-full: under the page title on its own line, never beside it. -->
     <div class="flex w-full min-w-0 flex-col gap-2 pt-1">
-        <nav
-            v-if="menu.pills.length > 1"
-            ref="nav"
-            :aria-label="menu.label"
-            class="flex w-fit max-w-full min-w-0 [scrollbar-width:none] flex-nowrap gap-0.5 overflow-x-auto rounded-full bg-muted p-[3px]"
-            :class="
-                moreRight &&
-                '[mask-image:linear-gradient(to_right,#000_calc(100%-4rem),transparent)]'
-            "
-            data-testid="hr-hub-tabs"
+        <div
+            v-if="menu.pills.length > 1 || policiesHref"
+            class="flex w-full min-w-0 flex-wrap items-center gap-2"
         >
-            <SlidingPill :remember="`hr-hub-${menu.label}`" />
-            <Link
-                v-for="pill in menu.pills"
-                :key="pill.key"
-                :href="pill.tabs[0].href"
-                prefetch
-                :aria-current="pill.key === chosen?.key ? 'page' : undefined"
-                class="inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-[13.5px] font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+            <nav
+                v-if="menu.pills.length > 1"
+                ref="nav"
+                :aria-label="menu.label"
+                class="flex w-fit max-w-full min-w-0 [scrollbar-width:none] flex-nowrap gap-0.5 overflow-x-auto rounded-full bg-muted p-[3px]"
                 :class="
-                    pill.key === chosen?.key
-                        ? 'bg-card text-foreground shadow-card'
-                        : 'text-muted-foreground hover:text-foreground'
+                    moreRight &&
+                    '[mask-image:linear-gradient(to_right,#000_calc(100%-4rem),transparent)]'
                 "
-                >{{ pill.label }}</Link
+                data-testid="hr-hub-tabs"
             >
-        </nav>
+                <SlidingPill :remember="`hr-hub-${menu.label}`" />
+                <Link
+                    v-for="pill in menu.pills"
+                    :key="pill.key"
+                    :href="pill.tabs[0].href"
+                    prefetch
+                    :aria-current="
+                        pill.key === chosen?.key ? 'page' : undefined
+                    "
+                    class="inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-[13.5px] font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                    :class="
+                        pill.key === chosen?.key
+                            ? 'bg-card text-foreground shadow-card'
+                            : 'text-muted-foreground hover:text-foreground'
+                    "
+                    >{{ pill.label }}</Link
+                >
+            </nav>
+            <Link
+                v-if="policiesHref"
+                :href="policiesHref"
+                class="ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-4 text-[13px] font-semibold hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                data-testid="hr-policies"
+            >
+                <Settings class="size-4" aria-hidden="true" />HR Policies
+            </Link>
+        </div>
         <nav
             v-if="chosen && chosen.tabs.length > 1"
             :aria-label="chosen.label"

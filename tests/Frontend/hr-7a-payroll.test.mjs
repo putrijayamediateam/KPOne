@@ -93,19 +93,16 @@ test('the table sheet names each band, keeps its error under the row and ships n
 test('decisions are outline buttons; the person who entered it sees why they cannot decide', () => {
     const page = template('page');
 
-    for (const test of [
-        'profile-confirm',
-        'profile-reject',
-        'table-check',
-        'table-reject',
-    ]) {
+    for (const test of ['profile-confirm', 'profile-reject', 'table-reject']) {
         assert.match(
             page,
-            new RegExp(`variant="outline"[\\s\\S]{0,160}data-test="${test}"`),
+            new RegExp(`variant="outline"[\\s\\S]{0,200}data-test="${test}"`),
             test,
         );
     }
 
+    // Mark as checked is the green button (HR Policies, 28 Dec 2026).
+    assert.match(page, /bg-success[^"]*"\s+data-test="table-check"/);
     assert.match(page, /\{\{ person\.waiting\.decideRefusal \}\}/);
     assert.match(page, /\{\{ t\.decideRefusal \}\}/);
     assert.match(

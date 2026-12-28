@@ -51,16 +51,16 @@ test('register: the whole row picks the person', () => {
     assert.doesNotMatch(page, /data-test="enter-record"/);
 });
 
-test('credential types: a list with helpful info; Add a credential type opens a sheet that closes on save', () => {
+test('credential types: a table; Add a credential type opens a pop-up that closes on save', () => {
     assert.match(page, /data-test="add-type-open"/);
-    assert.match(flat, /<Sheet v-model:open="addOpen">/);
+    assert.match(flat, /<HrFormDialog v-model:open="addOpen"/);
     assert.match(
         flat,
         /@submit\.prevent=" ?addType\(\(\) => \(addOpen = false\)\) ?"/,
     );
     assert.match(composable, /const addType = \(onSaved\?: \(\) => void\)/);
     assert.match(composable, /onSaved\?\.\(\);/);
-    assert.match(flat, /<HelpfulInfo about="The credentials each role needs\./);
+    assert.match(flat, /<PolicyTable v-else caption="Credential types"/);
 });
 
 test('Waiting for check in fewer words: the dates, what it replaces, Details for the body and reference, and who entered it', () => {

@@ -3,11 +3,16 @@
 // HR-PLAN 12.2 and 12.6, with Daniel's early look folded in.
 import { Head } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
-import HelpfulInfo from '@/components/billing/HelpfulInfo.vue';
 import RecordSheet from '@/components/hr/credentials/RecordSheet.vue';
 import StatusChip from '@/components/hr/credentials/StatusChip.vue';
 import WorkPermitWarnings from '@/components/hr/credentials/WorkPermitWarnings.vue';
+import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import HrHubTabs from '@/components/hr/HrHubTabs.vue';
+import HrPolicies from '@/components/hr/HrPolicies.vue';
+import PolicyCard from '@/components/hr/policies/PolicyCard.vue';
+import PolicyTable from '@/components/hr/policies/PolicyTable.vue';
+import type { VersionsView } from '@/components/hr/policies/PolicyVersionsDialog.vue';
+import PolicyVersionsDialog from '@/components/hr/policies/PolicyVersionsDialog.vue';
 import MaskedValue from '@/components/hr/records/MaskedValue.vue';
 import SyntheticNote from '@/components/hr/records/SyntheticNote.vue';
 import { dateLabel } from '@/components/hr/records/types';
@@ -18,13 +23,6 @@ import { Label } from '@/components/ui/label';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
-import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState, ErrorState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
@@ -34,6 +32,7 @@ import type {
     CredentialsPageProps,
     Waiting,
 } from '@/composables/hr/useCredentialsPage';
+import { dots, HR_ROW } from '@/lib/hr-ui';
 
 const props = defineProps<CredentialsPageProps>();
 
@@ -101,6 +100,22 @@ const recordSpan = (r: Waiting['new'], w: Waiting) =>
             ? `Done · ${dateLabel(r.issuedOn)}`
             : 'Not done'
         : `${dateLabel(r.issuedOn)} – ${r.expiresOn ? dateLabel(r.expiresOn) : 'no expiry'}`;
+const policies = computed(() =>
+    props.credentials.tab === 'settings' ? props.credentials.settings : null,
+);
+const versions = ref<VersionsView | null>(null);
+const showVersions = (
+    t: NonNullable<typeof props.credentials.settings>['types'][number],
+) => {
+    versions.value = {
+        label: 'Credential type',
+        name: t.name,
+        rows: t.versions.map((v) => ({
+            id: v.version,
+            text: `Version ${v.version}: ${v.name} · warn from ${v.warnFromDays} days · ${roleList(v.roles)} · ${v.by}, ${dateLabel(v.at)}`,
+        })),
+    };
+};
 const railStatus = computed(() =>
     statusOptions.map((opt) => ({
         ...opt,
@@ -118,8 +133,398 @@ const railStatus = computed(() =>
 </script>
 
 <template>
-    <Head :title="credentials.canManage ? 'Credentials' : 'My credentials'" />
+    <Head
+        :title="
+            policies
+                ? 'HR Policies'
+                : credentials.canManage
+                  ? 'Credentials'
+                  : 'My credentials'
+        "
+    />
+    <!-- Credential types, a page of HR Policies -->
+    <template v-if="policies">
+        <HrPolicies section="credentials" />
+        <div
+            class="flex min-w-0 flex-col gap-4 px-4 py-4 text-[14px] leading-[1.45] md:px-5"
+        >
+            <ErrorState
+                v-if="errors.credentials && !edit.open && !addOpen"
+                :message="errors.credentials"
+            />
+            <PolicyCard title="Credential types" data-test="credential-types">
+                <template #actions
+                    ><Button
+                        class="min-h-11 sm:min-h-9"
+                        data-test="add-type-open"
+                        @click="addOpen = true"
+                        >Add a credential type</Button
+                    ></template
+                >
+                <EmptyState
+                    v-if="!policies.types.length"
+                    title="No credential types yet."
+                    description="Add the first one. Until then the register is empty and nobody sees warnings."
+                />
+                <PolicyTable
+                    v-else
+                    caption="Credential types"
+                    :heads="['Type', 'Rule', '']"
+                    :widths="['w-[26%]', '', 'w-[17rem] max-sm:w-28']"
+                >
+                    <tr
+                        v-for="t in policies.types"
+                        :key="t.typeId"
+                        data-test="type-card"
+                    >
+                        <th scope="row">
+                            {{ t.name
+                            }}<span
+                                class="block text-[12px] font-normal text-muted-foreground"
+                                >{{
+                                    dots(t.code, !t.isActive && 'Archived')
+                                }}</span
+                            >
+                        </th>
+                        <td>
+                            {{
+                                t.healthItem
+                                    ? 'Health item · Done or Not done'
+                                    : t.workPermit
+                                      ? `Work permit · warn from ${t.warnFromDays} days`
+                                      : t.expires
+                                        ? `Expires · warn from ${t.warnFromDays} days`
+                                        : 'Does not expire'
+                            }}<span
+                                class="block text-[12.5px] text-muted-foreground"
+                                >{{ roleList(t.roles) }}</span
+                            >
+                        </td>
+                        <td>
+                            <button
+                                type="button"
+                                :class="HR_ROW.blue"
+                                :aria-label="`Saved versions of ${t.name}`"
+                                @click="showVersions(t)"
+                            >
+                                Saved versions ({{ t.versions.length }})
+                            </button>
+                            <template v-if="t.isActive">
+                                <button
+                                    type="button"
+                                    :class="HR_ROW.blue"
+                                    :aria-label="`Change ${t.name}`"
+                                    @click="startEdit(t)"
+                                >
+                                    Change
+                                </button>
+                                <button
+                                    type="button"
+                                    :class="HR_ROW.red"
+                                    :aria-label="`Archive ${t.name}`"
+                                    @click="archiving = t"
+                                >
+                                    Archive
+                                </button>
+                            </template>
+                        </td>
+                    </tr>
+                </PolicyTable>
+            </PolicyCard>
+        </div>
+        <PolicyVersionsDialog v-model="versions" />
+        <HrFormDialog
+            v-model:open="addOpen"
+            title="Add a credential type"
+            description="For example APC, BLS, ACLS or Hepatitis B vaccination. Nothing counts until you save it."
+            :hero="{
+                label: 'Credential type',
+                value: newType.name.trim() || 'New type',
+                detail: newType.code.toUpperCase() || undefined,
+            }"
+            data-test="add-type-sheet"
+        >
+            <form
+                id="add-type-form"
+                class="grid gap-4 sm:grid-cols-2"
+                data-test="add-type"
+                @submit.prevent="addType(() => (addOpen = false))"
+            >
+                <ErrorState
+                    class="sm:col-span-2"
+                    v-if="errors.credentials"
+                    :message="errors.credentials"
+                />
+                <div class="grid content-start gap-1.5">
+                    <Label for="type-name">Name *</Label>
+                    <Input
+                        id="type-name"
+                        v-model="newType.name"
+                        maxlength="120"
+                        class="max-lg:h-11"
+                    />
+                    <InputError :message="errors.name" />
+                </div>
+                <div class="grid content-start gap-1.5">
+                    <Label for="type-code">Short code *</Label>
+                    <Input
+                        id="type-code"
+                        v-model="newType.code"
+                        maxlength="16"
+                        class="uppercase max-lg:h-11"
+                        autocomplete="off"
+                    />
+                    <p class="text-xs text-muted-foreground">
+                        For example APC. It cannot change later.
+                    </p>
+                    <InputError :message="errors.code" />
+                </div>
+                <div class="grid content-start gap-1.5">
+                    <Label for="type-health"
+                        ><span id="type-health-label"
+                            >Health item *</span
+                        ></Label
+                    >
+                    <OperationalSelect
+                        id="type-health"
+                        labelledby="type-health-label"
+                        v-model="newType.health"
+                        trigger-class="max-lg:!h-11"
+                        label="Health item"
+                        :options="yesNo"
+                    />
+                    <p class="text-xs text-muted-foreground">
+                        A health item records only Done or Not done and a date,
+                        and is seen only by the person and by managers. It does
+                        not expire.
+                    </p>
+                    <InputError :message="errors.health_item" />
+                </div>
+                <div
+                    v-if="newType.health !== 'yes'"
+                    class="grid content-start gap-1.5"
+                >
+                    <Label for="type-expires"
+                        ><span id="type-expires-label">Expires *</span></Label
+                    >
+                    <OperationalSelect
+                        id="type-expires"
+                        labelledby="type-expires-label"
+                        v-model="newType.expires"
+                        trigger-class="max-lg:!h-11"
+                        label="Expires"
+                        :options="yesNo"
+                    />
+                    <InputError :message="errors.expires" />
+                </div>
+                <div
+                    v-if="newType.health !== 'yes' && newType.expires === 'yes'"
+                    class="grid content-start gap-1.5"
+                >
+                    <Label for="type-permit"
+                        ><span id="type-permit-label"
+                            >Work permit *</span
+                        ></Label
+                    >
+                    <OperationalSelect
+                        id="type-permit"
+                        labelledby="type-permit-label"
+                        v-model="newType.permit"
+                        trigger-class="max-lg:!h-11"
+                        label="Work permit"
+                        placeholder="Choose"
+                        :options="yesNo"
+                    />
+                    <p class="text-xs text-muted-foreground">
+                        For a foreign worker's permit. Its expiry shows as a
+                        warning on the staff file and here. It cannot change
+                        later.
+                    </p>
+                    <InputError :message="errors.work_permit" />
+                </div>
+                <div
+                    v-if="newType.health !== 'yes'"
+                    class="grid content-start gap-1.5"
+                >
+                    <Label for="type-warn"
+                        >Warn from (days before expiry) *</Label
+                    >
+                    <Input
+                        id="type-warn"
+                        v-model="newType.warn"
+                        type="number"
+                        min="1"
+                        max="365"
+                        inputmode="numeric"
+                        class="max-lg:h-11"
+                    />
+                    <InputError :message="errors.warn_from_days" />
+                </div>
+                <fieldset class="grid gap-x-4 sm:col-span-2 sm:grid-cols-2">
+                    <legend class="mb-1 text-sm font-medium">
+                        Roles that need it
+                    </legend>
+                    <label
+                        v-for="r in credentials.options.roles"
+                        :key="r.value"
+                        class="flex min-h-11 items-center gap-2 text-sm lg:min-h-8"
+                    >
+                        <input
+                            v-model="newType.roles"
+                            type="checkbox"
+                            :value="r.value"
+                            class="size-4"
+                        />
+                        {{ r.label }}
+                    </label>
+                    <InputError :message="errors.roles" />
+                </fieldset>
+            </form>
+            <p
+                v-if="permitMissing"
+                id="type-save-missing"
+                class="text-xs text-muted-foreground"
+            >
+                {{ permitMissing }}
+            </p>
+            <template #foot>
+                <Button type="button" variant="outline" @click="addOpen = false"
+                    >Cancel</Button
+                >
+                <Button
+                    type="submit"
+                    form="add-type-form"
+                    :disabled="newType.processing || permitMissing !== ''"
+                    :aria-describedby="
+                        permitMissing ? 'type-save-missing' : undefined
+                    "
+                    data-test="type-save"
+                    >{{ newType.processing ? 'Saving…' : 'Save type' }}</Button
+                >
+            </template>
+        </HrFormDialog>
+        <HrFormDialog
+            v-model:open="edit.open"
+            :title="`Change ${edit.type?.name}`"
+            description="Saves a new version; earlier versions stay listed. Whether it expires or is a health item cannot change."
+            :hero="{
+                label: 'Credential type',
+                value: edit.name || edit.type?.name,
+                detail: edit.type?.code,
+            }"
+            data-test="type-sheet"
+        >
+            <form
+                id="edit-type-form"
+                class="grid gap-4 sm:grid-cols-2"
+                @submit.prevent="saveEdit"
+            >
+                <ErrorState
+                    class="sm:col-span-2"
+                    v-if="errors.credentials"
+                    :message="errors.credentials"
+                />
+                <div class="grid content-start gap-1.5">
+                    <Label for="edit-name">Name *</Label>
+                    <Input
+                        id="edit-name"
+                        v-model="edit.name"
+                        maxlength="120"
+                        class="max-lg:h-11"
+                    />
+                    <InputError :message="errors.name" />
+                </div>
+                <div
+                    v-if="!edit.type?.healthItem"
+                    class="grid content-start gap-1.5"
+                >
+                    <Label for="edit-warn"
+                        >Warn from (days before expiry) *</Label
+                    >
+                    <Input
+                        id="edit-warn"
+                        v-model="edit.warn"
+                        type="number"
+                        min="1"
+                        max="365"
+                        inputmode="numeric"
+                        class="max-lg:h-11"
+                    />
+                    <InputError :message="errors.warn_from_days" />
+                </div>
+                <fieldset class="grid gap-x-4 sm:col-span-2 sm:grid-cols-2">
+                    <legend class="mb-1 text-sm font-medium">
+                        Roles that need it
+                    </legend>
+                    <label
+                        v-for="r in credentials.options.roles"
+                        :key="r.value"
+                        class="flex min-h-11 items-center gap-2 text-sm lg:min-h-8"
+                    >
+                        <input
+                            v-model="edit.roles"
+                            type="checkbox"
+                            :value="r.value"
+                            class="size-4"
+                        />
+                        {{ r.label }}
+                    </label>
+                </fieldset>
+            </form>
+            <template #foot>
+                <Button
+                    type="button"
+                    variant="outline"
+                    @click="edit.open = false"
+                    >Cancel</Button
+                >
+                <Button
+                    type="submit"
+                    form="edit-type-form"
+                    :disabled="edit.processing"
+                    >{{
+                        edit.processing ? 'Saving…' : 'Save new version'
+                    }}</Button
+                >
+            </template>
+        </HrFormDialog>
+        <OperationalConfirmDialog
+            :open="permitConfirm"
+            title="Save this type as a work permit?"
+            description="Its expiry will show as a warning on the staff file, the register and the HR dashboard. Whether it is a work permit cannot change later."
+            :hero="{
+                label: 'Credential type',
+                value: newType.name.trim(),
+                detail: 'New type',
+            }"
+            confirm-label="Save as a work permit"
+            processing-label="Saving…"
+            :processing="newType.processing"
+            :error="errors.work_permit"
+            @update:open="(v: boolean) => !v && (permitConfirm = false)"
+            @confirm="addType"
+        />
+
+        <OperationalConfirmDialog
+            :open="archiving !== null"
+            title="Archive this credential type?"
+            description="It leaves the register and takes no new records. Records already kept stay. It cannot come back; add a new type instead."
+            :hero="{
+                label: 'Credential type',
+                value: archiving?.name,
+                detail: 'In the register',
+            }"
+            destructive
+            confirm-label="Archive"
+            processing-label="Archiving…"
+            :processing="archiveBusy"
+            :error="errors.credentials"
+            @update:open="(v: boolean) => !v && (archiving = null)"
+            @confirm="archiveType"
+        />
+    </template>
     <div
+        v-else
         class="flex min-w-0 flex-1 flex-col gap-4 pt-4 pb-5 text-[14px] leading-[1.45]"
         data-test="hr-credentials"
     >
@@ -1002,335 +1407,6 @@ const railStatus = computed(() =>
                         </div>
                     </template>
                 </section>
-
-                <!-- Credential types -->
-                <section
-                    v-if="
-                        credentials.tab === 'settings' && credentials.settings
-                    "
-                    aria-labelledby="types-title"
-                    class="flex flex-col gap-4"
-                    data-test="credential-types"
-                >
-                    <div
-                        class="flex flex-wrap items-center justify-between gap-2"
-                    >
-                        <h2 id="types-title" class="text-base font-semibold">
-                            Credential types
-                        </h2>
-                        <Button
-                            class="max-lg:min-h-11"
-                            data-test="add-type-open"
-                            @click="addOpen = true"
-                            >Add a credential type</Button
-                        >
-                    </div>
-                    <div
-                        class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]"
-                    >
-                        <Sheet v-model:open="addOpen">
-                            <SheetContent
-                                class="w-full overflow-y-auto sm:max-w-md"
-                                data-test="add-type-sheet"
-                            >
-                                <SheetHeader>
-                                    <SheetTitle
-                                        >Add a credential type</SheetTitle
-                                    >
-                                    <SheetDescription
-                                        >For example APC, BLS, ACLS or Hepatitis
-                                        B vaccination. Nothing counts until you
-                                        save it.</SheetDescription
-                                    >
-                                </SheetHeader>
-                                <form
-                                    class="flex flex-col gap-4 px-4 pb-6"
-                                    data-test="add-type"
-                                    @submit.prevent="
-                                        addType(() => (addOpen = false))
-                                    "
-                                >
-                                    <ErrorState
-                                        v-if="errors.credentials"
-                                        :message="errors.credentials"
-                                    />
-                                    <div class="grid gap-1.5">
-                                        <Label for="type-name">Name *</Label>
-                                        <Input
-                                            id="type-name"
-                                            v-model="newType.name"
-                                            maxlength="120"
-                                            class="max-lg:h-11"
-                                        />
-                                        <InputError :message="errors.name" />
-                                    </div>
-                                    <div class="grid gap-1.5">
-                                        <Label for="type-code"
-                                            >Short code *</Label
-                                        >
-                                        <Input
-                                            id="type-code"
-                                            v-model="newType.code"
-                                            maxlength="16"
-                                            class="w-40 uppercase max-lg:h-11"
-                                            autocomplete="off"
-                                        />
-                                        <p
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            For example APC. It cannot change
-                                            later.
-                                        </p>
-                                        <InputError :message="errors.code" />
-                                    </div>
-                                    <div class="grid gap-1.5">
-                                        <Label for="type-health"
-                                            ><span id="type-health-label"
-                                                >Health item *</span
-                                            ></Label
-                                        >
-                                        <OperationalSelect
-                                            id="type-health"
-                                            labelledby="type-health-label"
-                                            v-model="newType.health"
-                                            trigger-class="w-40 max-lg:!h-11"
-                                            label="Health item"
-                                            :options="yesNo"
-                                        />
-                                        <p
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            A health item records only Done or
-                                            Not done and a date, and is seen
-                                            only by the person and by managers.
-                                            It does not expire.
-                                        </p>
-                                        <InputError
-                                            :message="errors.health_item"
-                                        />
-                                    </div>
-                                    <div
-                                        v-if="newType.health !== 'yes'"
-                                        class="grid gap-1.5"
-                                    >
-                                        <Label for="type-expires"
-                                            ><span id="type-expires-label"
-                                                >Expires *</span
-                                            ></Label
-                                        >
-                                        <OperationalSelect
-                                            id="type-expires"
-                                            labelledby="type-expires-label"
-                                            v-model="newType.expires"
-                                            trigger-class="w-40 max-lg:!h-11"
-                                            label="Expires"
-                                            :options="yesNo"
-                                        />
-                                        <InputError :message="errors.expires" />
-                                    </div>
-                                    <div
-                                        v-if="
-                                            newType.health !== 'yes' &&
-                                            newType.expires === 'yes'
-                                        "
-                                        class="grid gap-1.5"
-                                    >
-                                        <Label for="type-permit"
-                                            ><span id="type-permit-label"
-                                                >Work permit *</span
-                                            ></Label
-                                        >
-                                        <OperationalSelect
-                                            id="type-permit"
-                                            labelledby="type-permit-label"
-                                            v-model="newType.permit"
-                                            trigger-class="w-40 max-lg:!h-11"
-                                            label="Work permit"
-                                            placeholder="Choose"
-                                            :options="yesNo"
-                                        />
-                                        <p
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            For a foreign worker's permit. Its
-                                            expiry shows as a warning on the
-                                            staff file and here. It cannot
-                                            change later.
-                                        </p>
-                                        <InputError
-                                            :message="errors.work_permit"
-                                        />
-                                    </div>
-                                    <div
-                                        v-if="newType.health !== 'yes'"
-                                        class="grid gap-1.5"
-                                    >
-                                        <Label for="type-warn"
-                                            >Warn from (days before expiry)
-                                            *</Label
-                                        >
-                                        <Input
-                                            id="type-warn"
-                                            v-model="newType.warn"
-                                            type="number"
-                                            min="1"
-                                            max="365"
-                                            inputmode="numeric"
-                                            class="w-32 max-lg:h-11"
-                                        />
-                                        <InputError
-                                            :message="errors.warn_from_days"
-                                        />
-                                    </div>
-                                    <fieldset class="flex flex-col gap-1">
-                                        <legend
-                                            class="mb-1 text-sm font-medium"
-                                        >
-                                            Roles that need it
-                                        </legend>
-                                        <label
-                                            v-for="r in credentials.options
-                                                .roles"
-                                            :key="r.value"
-                                            class="flex min-h-11 items-center gap-2 text-sm lg:min-h-0"
-                                        >
-                                            <input
-                                                v-model="newType.roles"
-                                                type="checkbox"
-                                                :value="r.value"
-                                                class="size-4"
-                                            />
-                                            {{ r.label }}
-                                        </label>
-                                        <InputError :message="errors.roles" />
-                                    </fieldset>
-                                    <Button
-                                        type="submit"
-                                        class="self-start max-lg:min-h-11"
-                                        :disabled="
-                                            newType.processing ||
-                                            permitMissing !== ''
-                                        "
-                                        :aria-describedby="
-                                            permitMissing
-                                                ? 'type-save-missing'
-                                                : undefined
-                                        "
-                                        data-test="type-save"
-                                        >{{
-                                            newType.processing
-                                                ? 'Saving…'
-                                                : 'Save type'
-                                        }}</Button
-                                    >
-                                    <p
-                                        v-if="permitMissing"
-                                        id="type-save-missing"
-                                        class="text-xs text-muted-foreground"
-                                    >
-                                        {{ permitMissing }}
-                                    </p>
-                                </form>
-                            </SheetContent>
-                        </Sheet>
-
-                        <div class="flex flex-col gap-3">
-                            <EmptyState
-                                v-if="!credentials.settings.types.length"
-                                title="No credential types yet."
-                                description="Add the first one. Until then the register is empty and nobody sees warnings."
-                            />
-                            <article
-                                v-for="t in credentials.settings.types"
-                                :key="t.typeId"
-                                class="flex flex-col gap-2 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
-                                :class="{ 'opacity-70': !t.isActive }"
-                                data-test="type-card"
-                            >
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <h3
-                                        class="text-sm font-semibold break-words"
-                                    >
-                                        {{ t.name }}
-                                    </h3>
-                                    <span
-                                        class="text-xs text-muted-foreground"
-                                        >{{ t.code }}</span
-                                    >
-                                    <StatusBadge
-                                        v-if="!t.isActive"
-                                        status="archived"
-                                        label="Archived"
-                                        tone="neutral"
-                                    />
-                                </div>
-                                <p class="text-sm">
-                                    {{
-                                        t.healthItem
-                                            ? 'Health item · Done or Not done'
-                                            : t.workPermit
-                                              ? `Work permit · warn from ${t.warnFromDays} days`
-                                              : t.expires
-                                                ? `Expires · warn from ${t.warnFromDays} days`
-                                                : 'Does not expire'
-                                    }}
-                                </p>
-                                <p class="text-sm text-muted-foreground">
-                                    {{ roleList(t.roles) }}
-                                </p>
-                                <div
-                                    v-if="t.isActive"
-                                    class="flex flex-wrap gap-2"
-                                >
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        class="max-lg:min-h-11"
-                                        @click="startEdit(t)"
-                                        >Change</Button
-                                    >
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        class="max-lg:min-h-11"
-                                        @click="archiving = t"
-                                        >Archive</Button
-                                    >
-                                </div>
-                                <details class="text-sm">
-                                    <summary
-                                        class="min-h-11 cursor-pointer content-center text-muted-foreground lg:min-h-0"
-                                    >
-                                        Saved versions ({{ t.versions.length }})
-                                    </summary>
-                                    <ol
-                                        class="mt-2 flex flex-col gap-1 text-xs"
-                                    >
-                                        <li
-                                            v-for="v in t.versions"
-                                            :key="v.version"
-                                        >
-                                            Version {{ v.version }}:
-                                            {{ v.name }} · warn from
-                                            {{ v.warnFromDays }} days ·
-                                            {{ roleList(v.roles) }} ·
-                                            {{ v.by }},
-                                            {{ dateLabel(v.at) }}
-                                        </li>
-                                    </ol>
-                                </details>
-                            </article>
-                        </div>
-                        <HelpfulInfo
-                            about="The credentials each role needs. Everyone with that role gets a warning before one expires."
-                            :tips="[
-                                'Changing a type saves a new version; earlier versions stay listed.',
-                                'A health item records only Done or Not done and a date.',
-                                'Warnings only: nothing here stops clinical work.',
-                            ]"
-                        />
-                    </div>
-                </section>
             </div>
         </div>
 
@@ -1416,115 +1492,5 @@ const railStatus = computed(() =>
                 />
             </div>
         </OperationalConfirmDialog>
-
-        <OperationalConfirmDialog
-            :open="permitConfirm"
-            title="Save this type as a work permit?"
-            description="Its expiry will show as a warning on the staff file, the register and the HR dashboard. Whether it is a work permit cannot change later."
-            :hero="{
-                label: 'Credential type',
-                value: newType.name.trim(),
-                detail: 'New type',
-            }"
-            confirm-label="Save as a work permit"
-            processing-label="Saving…"
-            :processing="newType.processing"
-            :error="errors.work_permit"
-            @update:open="(v: boolean) => !v && (permitConfirm = false)"
-            @confirm="addType"
-        />
-
-        <OperationalConfirmDialog
-            :open="archiving !== null"
-            title="Archive this credential type?"
-            description="It leaves the register and takes no new records. Records already kept stay. It cannot come back; add a new type instead."
-            :hero="{
-                label: 'Credential type',
-                value: archiving?.name,
-                detail: 'In the register',
-            }"
-            destructive
-            confirm-label="Archive"
-            processing-label="Archiving…"
-            :processing="archiveBusy"
-            :error="errors.credentials"
-            @update:open="(v: boolean) => !v && (archiving = null)"
-            @confirm="archiveType"
-        />
-
-        <Sheet v-model:open="edit.open">
-            <SheetContent
-                class="w-full overflow-y-auto sm:max-w-md"
-                data-test="type-sheet"
-            >
-                <SheetHeader>
-                    <SheetTitle>Change {{ edit.type?.name }}</SheetTitle>
-                    <SheetDescription
-                        >Saves a new version; earlier versions stay listed.
-                        Whether it expires or is a health item cannot
-                        change.</SheetDescription
-                    >
-                </SheetHeader>
-                <form
-                    class="flex flex-col gap-4 px-4 pb-6"
-                    @submit.prevent="saveEdit"
-                >
-                    <ErrorState
-                        v-if="errors.credentials"
-                        :message="errors.credentials"
-                    />
-                    <div class="grid gap-1.5">
-                        <Label for="edit-name">Name *</Label>
-                        <Input
-                            id="edit-name"
-                            v-model="edit.name"
-                            maxlength="120"
-                            class="max-lg:h-11"
-                        />
-                        <InputError :message="errors.name" />
-                    </div>
-                    <div v-if="!edit.type?.healthItem" class="grid gap-1.5">
-                        <Label for="edit-warn"
-                            >Warn from (days before expiry) *</Label
-                        >
-                        <Input
-                            id="edit-warn"
-                            v-model="edit.warn"
-                            type="number"
-                            min="1"
-                            max="365"
-                            inputmode="numeric"
-                            class="w-32 max-lg:h-11"
-                        />
-                        <InputError :message="errors.warn_from_days" />
-                    </div>
-                    <fieldset class="flex flex-col gap-1">
-                        <legend class="mb-1 text-sm font-medium">
-                            Roles that need it
-                        </legend>
-                        <label
-                            v-for="r in credentials.options.roles"
-                            :key="r.value"
-                            class="flex min-h-11 items-center gap-2 text-sm lg:min-h-0"
-                        >
-                            <input
-                                v-model="edit.roles"
-                                type="checkbox"
-                                :value="r.value"
-                                class="size-4"
-                            />
-                            {{ r.label }}
-                        </label>
-                    </fieldset>
-                    <Button
-                        type="submit"
-                        class="max-lg:min-h-11"
-                        :disabled="edit.processing"
-                    >
-                        {{ edit.processing ? 'Saving…' : 'Save new version' }}
-                    </Button>
-                </form>
-            </SheetContent>
-        </Sheet>
     </div>
 </template>

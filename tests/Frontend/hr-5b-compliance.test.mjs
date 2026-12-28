@@ -58,7 +58,7 @@ test('the planner shows a worded chip in warning tone and a side panel that says
     );
 });
 
-test('rules: KPJaya ships no number, the form only suggests, each limit can be left empty, and the outline saves have visible labels', () => {
+test('rules: KPJaya ships no number, the form only suggests, each limit can be left empty, and each pop-up saves its own rule', () => {
     const rules = template('rules');
     assert.match(
         rules,
@@ -74,7 +74,7 @@ test('rules: KPJaya ships no number, the form only suggests, each limit can be l
     for (const t of ['coverage-save', 'work-hours-save']) {
         assert.match(
             rules,
-            new RegExp(`variant="outline"[\\s\\S]{0,200}data-test="${t}"`),
+            new RegExp(`type="submit"[\\s\\S]{0,200}data-test="${t}"`),
         );
     }
 

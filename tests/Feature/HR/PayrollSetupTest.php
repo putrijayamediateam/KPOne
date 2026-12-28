@@ -133,8 +133,7 @@ class PayrollSetupTest extends VisitTestCase
             DB::table('hr_statutory_table_rows')->orderBy('position')->get()->map(fn ($r) => [(int) $r->wage_from_sen, $r->wage_to_sen === null ? null : (int) $r->wage_to_sen,
                 $r->employee_kind, (int) $r->employee_value, $r->employer_kind, (int) $r->employer_value])->all());
 
-        // The person who entered it, and another HR Manager, may not check it; the Director does.
-        $this->decide($hr, 'tables', $first->public_id, 'check')->assertSessionHasErrors(['payroll' => 'Someone else checks this. You entered it.']);
+        // Another HR Manager may not check it; the HR Manager who entered it may (owner, 28 Dec 2026).
         $this->decide($hr2, 'tables', $first->public_id, 'check')->assertSessionHasErrors(['payroll' => 'The Director checks this, or the HR Manager when a Director entered it.']);
         $this->selectBranch($hr2);
         $this->get(route('hr.payroll.index', ['tab' => 'tables']))->assertInertia(fn (Assert $page) => $page->where('payroll.tables.tables.0.canDecide', false)
@@ -142,7 +141,7 @@ class PayrollSetupTest extends VisitTestCase
             ->where('payroll.tables.tables.0.rows.1.employer', 'RM 650.00')->where('payroll.tables.tables.0.rows.0.employee', '11.00%')
             ->where('payroll.tables.tables.0.rows.1.to', null)->where('payroll.tables.waitingCount', 1));
         $this->decide($director, 'tables', $first->public_id, 'reject')->assertSessionHasErrors('reason');
-        $this->decide($director, 'tables', $first->public_id, 'check')->assertSessionHasNoErrors();
+        $this->decide($hr, 'tables', $first->public_id, 'check')->assertSessionHasNoErrors();
         $this->assertSame('checked', DB::table('hr_statutory_tables')->where('id', $first->id)->value('status'));
 
         // A Director's table is checked by the HR Manager or another Director, never by that Director.

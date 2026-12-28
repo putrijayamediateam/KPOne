@@ -5,7 +5,6 @@ namespace App\Domain\HR\Roster\Services;
 use App\Domain\HR\Compliance\Services\ComplianceRulesService;
 use App\Domain\HR\Credentials\CredentialPermissions;
 use App\Domain\HR\Credentials\Services\CredentialService;
-use App\Domain\HR\Credentials\Services\WorkPermits;
 use App\Domain\HR\Leave\Services\LeaveCalendar;
 use App\Domain\HR\OpenShifts\Services\OpenShiftService;
 use App\Domain\HR\Roster\Models\RosterShift;
@@ -15,7 +14,6 @@ use App\Domain\Organisation\Models\Branch;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Who can cover a short day in a draft week (owner, 28 Dec 2026, prototype Idea 29). People with the missing role who are
@@ -67,7 +65,7 @@ final class CoverSuggestions
             ->get()->groupBy('staff_user_id');
         $leave = $this->leave->overlapping($ids, $from, $to)->groupBy('user_id');
         $limit = ComplianceRulesService::workHours((int) $actor->organisation_id)['maxWeekMinutes'] ?? null;
-        $credentials = $actor->can(CredentialPermissions::MANAGE) ? $this->credentials($actor, $ids) : null;
+        $credentials = $actor->can(CredentialPermissions::MANAGE) ? app(CredentialService::class)->forCover((int) $actor->organisation_id, $ids) : null;
 
         $rows = [];
         foreach (collect($gaps)->groupBy(fn (array $g): string => $g['date'].'|'.$g['role']) as $group) {
@@ -139,27 +137,5 @@ final class CoverSuggestions
         }
 
         return [$last->starts_at->setTimezone($branch->timezone)->format('H:i'), $last->ends_at->setTimezone($branch->timezone)->format('H:i'), (int) $last->break_minutes];
-    }
-
-    /**
-     * @param  list<int>  $ids
-     * @return array{due: array<int, list<array{type:string, expiresOn:string}>>, held: array<int, true>}
-     */
-    private function credentials(User $actor, array $ids): array
-    {
-        $workers = DB::table('hr_workers')->whereIn('user_id', $ids)->pluck('user_id', 'public_id');
-        $today = app(CredentialService::class)->today((int) $actor->organisation_id);
-        $due = [];
-        foreach ([true, false] as $permits) {
-            foreach (WorkPermits::due((int) $actor->organisation_id, $today, permits: $permits) as $c) {
-                if (isset($workers[$c['workerId']])) {
-                    $due[(int) $workers[$c['workerId']]][] = ['type' => $c['type'], 'expiresOn' => $c['expiresOn']];
-                }
-            }
-        }
-        $held = DB::table('hr_credential_records as r')->join('hr_workers as w', 'w.id', '=', 'r.worker_id')->whereIn('w.user_id', $ids)->where('r.status', 'accepted')
-            ->distinct()->pluck('w.user_id')->mapWithKeys(fn ($id): array => [(int) $id => true])->all();
-
-        return ['due' => $due, 'held' => $held];
     }
 }

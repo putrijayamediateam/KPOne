@@ -456,4 +456,28 @@ final class CredentialService
 
         return CarbonImmutable::now(is_string($zone) ? $zone : 'UTC')->toDateString();
     }
+
+    /**
+     * For the roster's cover suggestions: credentials that expired or expire soon, and who has an accepted one.
+     *
+     * @param  list<int>  $ids
+     * @return array{due: array<int, list<array{type:string, expiresOn:string}>>, held: array<int, true>}
+     */
+    public function forCover(int $organisationId, array $ids): array
+    {
+        $workers = DB::table('hr_workers')->whereIn('user_id', $ids)->pluck('user_id', 'public_id');
+        $today = $this->today($organisationId);
+        $due = [];
+        foreach ([true, false] as $permits) {
+            foreach (WorkPermits::due($organisationId, $today, permits: $permits) as $c) {
+                if (isset($workers[$c['workerId']])) {
+                    $due[(int) $workers[$c['workerId']]][] = ['type' => $c['type'], 'expiresOn' => $c['expiresOn']];
+                }
+            }
+        }
+        $held = DB::table('hr_credential_records as r')->join('hr_workers as w', 'w.id', '=', 'r.worker_id')->whereIn('w.user_id', $ids)->where('r.status', 'accepted')
+            ->distinct()->pluck('w.user_id')->mapWithKeys(fn ($id): array => [(int) $id => true])->all();
+
+        return ['due' => $due, 'held' => $held];
+    }
 }

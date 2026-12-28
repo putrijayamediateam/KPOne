@@ -89,6 +89,6 @@ test('the Director turns it on at one branch with a consent text, and turning it
     assert.match(card, /OperationalConfirmDialog[\s\S]{0,200}form\.confirmOff/);
     assert.match(
         page,
-        /<LocationCheckSettings\s+v-if="attendance\.settings\.location"/,
+        /<LocationCheckSettings\s+v-if="\s*settingsSection === 'location' &&\s+attendance\.settings\.location\s*"/,
     );
 });

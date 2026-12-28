@@ -3,13 +3,19 @@ import { Head } from '@inertiajs/vue3';
 import {
     CalendarCheck,
     CalendarX,
+    Check,
     ChevronLeft,
     ChevronRight,
     FileText,
     Trash2,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import HrHubTabs from '@/components/hr/HrHubTabs.vue';
+import HrPolicies from '@/components/hr/HrPolicies.vue';
+import PolicyCard from '@/components/hr/policies/PolicyCard.vue';
+import PolicyTable from '@/components/hr/policies/PolicyTable.vue';
+import PolicyTabs from '@/components/hr/policies/PolicyTabs.vue';
 import InputError from '@/components/InputError.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -45,6 +51,7 @@ import type {
     Settings,
     Calendar,
 } from '@/composables/hr/useLeavePage';
+import { dots, hrDate, HR_NOTE, HR_ROW } from '@/lib/hr-ui';
 
 const props = defineProps<{
     leave: {
@@ -157,6 +164,29 @@ const settingsSections: { value: SettingsSection; label: string }[] = [
     { value: 'entries', label: 'Balances and adjustments' },
 ];
 const settingsSection = ref<SettingsSection>('types');
+const personOpen = ref(false);
+const holidayOpen = ref(false);
+const entryOpen = ref(false);
+const roleEdit = ref<Option | null>(null);
+// The table shows what is saved; the pop-up edits a copy that Cancel puts back.
+const savedDays = (typeId: number, role: string) =>
+    props.leave.settings?.entitlements.find(
+        (e) => e.leaveTypeId === typeId && e.role === role,
+    )?.days ?? '';
+// One line for each person with their own figure.
+const entitledPeople = computed(() =>
+    Object.values(
+        Object.groupBy(personEntitlements.value, (e) => e.userId ?? 0),
+    ).flatMap((rows) => (rows ? [rows] : [])),
+);
+const editRole = (role: Option) => {
+    resetEntitlements();
+    roleEdit.value = role;
+};
+const closeRole = () => {
+    roleEdit.value = null;
+    resetEntitlements();
+};
 
 const initials = (name: string) =>
     name
@@ -220,6 +250,7 @@ const {
     yesNo,
     balanceTypes,
     entitlementValues,
+    resetEntitlements,
     personEntitlements,
     entitlementSaving,
     saveEntitlements,
@@ -325,8 +356,10 @@ const pill = (on: boolean) =>
 </script>
 
 <template>
-    <Head title="Leave" />
+    <Head :title="leave.tab === 'settings' ? 'HR Policies' : 'Leave'" />
+    <HrPolicies v-if="leave.tab === 'settings'" section="leave" />
     <header
+        v-else
         class="flex flex-wrap items-end gap-x-4 gap-y-3 px-4 pt-4 text-[14px] leading-[1.45] md:px-5"
         data-test="hr-leave"
     >
@@ -1291,442 +1324,620 @@ const pill = (on: boolean) =>
         <!-- Settings -->
         <section
             v-if="leave.tab === 'settings' && leave.settings"
-            aria-labelledby="settings-title"
+            aria-label="Leave settings"
             class="flex flex-col gap-4"
         >
-            <h2 id="settings-title" class="sr-only">Leave settings</h2>
-            <div class="flex flex-wrap items-end gap-3">
-                <div
-                    class="relative inline-flex w-fit max-w-full flex-wrap items-center gap-0.5 rounded-full bg-muted p-1 lg:mr-auto"
-                    role="group"
-                    aria-label="Settings section"
-                    data-test="settings-sections"
-                >
-                    <SlidingPill remember="hr-leave-settings" />
-                    <button
-                        v-for="sec in settingsSections"
-                        :key="sec.value"
-                        type="button"
-                        class="inline-flex min-h-11 cursor-pointer items-center rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
-                        :class="
-                            settingsSection === sec.value
-                                ? 'font-semibold text-foreground'
-                                : ''
-                        "
-                        :aria-pressed="settingsSection === sec.value"
-                        :aria-controls="`leave-settings-${sec.value}`"
-                        @click="settingsSection = sec.value"
-                    >
-                        {{ sec.label }}
-                    </button>
-                </div>
-                <div class="grid w-full gap-2 sm:w-40">
-                    <Label for="settings-year">Year</Label>
-                    <OperationalSelect
-                        id="settings-year"
-                        :model-value="leave.year"
-                        :options="yearOptions"
-                        label="Year"
-                        @update:model-value="
-                            (v: string | number) => visit({ year: v })
-                        "
+            <PolicyCard title="Leave settings">
+                <div class="flex flex-wrap items-end gap-3">
+                    <PolicyTabs
+                        v-model="settingsSection"
+                        :options="settingsSections"
+                        label="Leave settings"
+                        remember="hr-leave-settings"
+                        class="lg:mr-auto"
+                        data-test="settings-sections"
                     />
+                    <div class="grid w-full gap-2 sm:w-32">
+                        <Label for="settings-year">Year</Label>
+                        <OperationalSelect
+                            id="settings-year"
+                            :model-value="leave.year"
+                            :options="yearOptions"
+                            label="Year"
+                            @update:model-value="
+                                (v: string | number) => visit({ year: v })
+                            "
+                        />
+                    </div>
+                    <div class="grid w-full gap-2 sm:w-52">
+                        <Label for="settings-branch">Branch</Label>
+                        <OperationalSelect
+                            id="settings-branch"
+                            :model-value="leave.branchId ?? ''"
+                            :options="branchOptions"
+                            label="Branch"
+                            @update:model-value="
+                                (v: string | number) => visit({ branch: v })
+                            "
+                        />
+                    </div>
                 </div>
-                <div class="grid w-full gap-2 sm:w-56">
-                    <Label for="settings-branch">Branch</Label>
-                    <OperationalSelect
-                        id="settings-branch"
-                        :model-value="leave.branchId ?? ''"
-                        :options="branchOptions"
-                        label="Branch"
-                        @update:model-value="
-                            (v: string | number) => visit({ branch: v })
-                        "
-                    />
-                </div>
-            </div>
+            </PolicyCard>
 
             <!-- 1. Leave types -->
-            <div
-                v-show="settingsSection === 'types'"
-                id="leave-settings-types"
-                class="rounded-[26px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+            <PolicyCard
+                v-if="settingsSection === 'types'"
+                title="Leave types"
+                sub="Add the types the clinic uses, or start from the KPJaya defaults."
                 data-test="types-card"
             >
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <h3
-                            class="text-[17px] font-semibold tracking-[-0.01em]"
-                        >
-                            Leave types
-                        </h3>
-                        <p class="text-xs text-muted-foreground">
-                            Add the types the clinic uses, or start from the
-                            KPJaya defaults.
-                        </p>
-                    </div>
-                    <div class="flex flex-wrap gap-2">
-                        <Button
-                            variant="outline"
-                            class="min-h-11 sm:min-h-9"
-                            data-test="use-defaults"
-                            @click="openYear('defaults')"
-                            >Use KPJaya defaults</Button
-                        >
-                        <Button
-                            variant="outline"
-                            class="min-h-11 sm:min-h-9"
-                            @click="openType()"
-                            >Add leave type</Button
-                        >
-                    </div>
-                </div>
+                <template #actions>
+                    <Button
+                        variant="outline"
+                        class="min-h-11 sm:min-h-9"
+                        data-test="use-defaults"
+                        @click="openYear('defaults')"
+                        >Use KPJaya defaults</Button
+                    >
+                    <Button class="min-h-11 sm:min-h-9" @click="openType()"
+                        >Add leave type</Button
+                    >
+                </template>
+                <p
+                    v-if="leave.settings.types.length === 0"
+                    class="text-sm text-muted-foreground"
+                >
+                    No leave types yet.
+                </p>
+                <PolicyTable
+                    v-else
+                    caption="Leave types"
+                    :heads="['Type', 'Rules', '']"
+                    :widths="['w-[34%]', '', 'w-[9.5rem]']"
+                >
+                    <tr v-for="t in leave.settings.types" :key="t.id">
+                        <th scope="row">
+                            {{ t.name }} · {{ t.code }}
+                            <span
+                                v-if="t.setByDefaults || !t.isActive"
+                                class="block text-[12px] leading-snug font-normal text-muted-foreground"
+                                >{{
+                                    dots(
+                                        !t.isActive && 'Archived',
+                                        t.setByDefaults && 'KPJaya default',
+                                    )
+                                }}</span
+                            >
+                        </th>
+                        <td>
+                            Paid {{ yesNo(t.isPaid) }} · Balance
+                            {{ yesNo(t.usesBalance) }} · Half days
+                            {{ yesNo(t.allowHalfDays) }} · Evidence
+                            {{ yesNo(t.evidenceNeeded)
+                            }}<template v-if="t.carryMaxDays">
+                                · Carry up to {{ t.carryMaxDays }}</template
+                            >
+                        </td>
+                        <td>
+                            <button
+                                type="button"
+                                :class="HR_ROW.blue"
+                                :aria-label="`Edit ${t.name}`"
+                                @click="openType(t)"
+                            >
+                                Edit
+                            </button>
+                            <button
+                                type="button"
+                                :class="HR_ROW.blue"
+                                :aria-label="`${t.isActive ? 'Archive' : 'Restore'} ${t.name}`"
+                                @click="archiveType(t)"
+                            >
+                                {{ t.isActive ? 'Archive' : 'Restore' }}
+                            </button>
+                        </td>
+                    </tr>
+                </PolicyTable>
                 <p
                     v-if="leave.settings.types.some((t) => t.setByDefaults)"
-                    class="mt-2 text-xs text-muted-foreground"
+                    :class="HR_NOTE"
                     data-test="defaults-label"
                 >
                     {{ leave.settings.defaults.label }}
                 </p>
-                <p
-                    v-if="leave.settings.types.length === 0"
-                    class="mt-3 text-sm text-muted-foreground"
-                >
-                    No leave types yet.
-                </p>
-                <ul v-else class="mt-3 flex flex-col divide-y">
-                    <li
-                        v-for="t in leave.settings.types"
-                        :key="t.id"
-                        class="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
-                    >
-                        <div class="min-w-0">
-                            <p class="font-medium">
-                                {{ t.name }}
-                                <span class="text-xs text-muted-foreground"
-                                    >· {{ t.code }}</span
-                                >
-                                <Badge
-                                    v-if="!t.isActive"
-                                    variant="outline"
-                                    class="ml-1"
-                                    >Archived</Badge
-                                >
-                                <Badge
-                                    v-if="t.setByDefaults"
-                                    variant="outline"
-                                    class="ml-1"
-                                    >KPJaya default</Badge
-                                >
-                            </p>
-                            <p class="text-xs text-muted-foreground">
-                                Paid {{ yesNo(t.isPaid) }} · Balance
-                                {{ yesNo(t.usesBalance) }} · Half days
-                                {{ yesNo(t.allowHalfDays) }} · Evidence
-                                {{ yesNo(t.evidenceNeeded) }}
-                                <template v-if="t.carryMaxDays">
-                                    · Carry up to {{ t.carryMaxDays }}</template
-                                >
-                            </p>
-                        </div>
-                        <div class="flex gap-2">
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                class="min-h-11 sm:min-h-8"
-                                @click="openType(t)"
-                                >Edit</Button
-                            >
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                class="min-h-11 sm:min-h-8"
-                                @click="archiveType(t)"
-                                >{{
-                                    t.isActive ? 'Archive' : 'Restore'
-                                }}</Button
-                            >
-                        </div>
-                    </li>
-                </ul>
-            </div>
+            </PolicyCard>
 
             <!-- 2. Entitlements -->
-            <div
-                v-show="settingsSection === 'entitlements'"
-                id="leave-settings-entitlements"
-                class="rounded-[26px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
-                data-test="entitlements-card"
-            >
-                <h3 class="text-[17px] font-semibold tracking-[-0.01em]">
-                    Entitlements for {{ leave.year }}
-                </h3>
-                <p class="text-xs text-muted-foreground">
-                    Days per year by role, in steps of 0.5. A person row wins
-                    over the role. Nothing reaches a balance until you give the
-                    entitlement.
-                </p>
-                <p
-                    v-if="
-                        leave.settings.entitlements.some((e) => e.setByDefaults)
-                    "
-                    class="mt-1 text-xs text-muted-foreground"
-                    data-test="defaults-entitlement-label"
+            <template v-if="settingsSection === 'entitlements'">
+                <PolicyCard
+                    :title="`Entitlements for ${leave.year}`"
+                    sub="Days per year by role, in steps of 0.5. A person row wins over the role. Nothing reaches a balance until you give the entitlement."
+                    data-test="entitlements-card"
                 >
-                    Some figures here come from KPJaya defaults:
-                    {{ leave.settings.defaults.label }}
-                </p>
-                <ErrorState
-                    v-if="errors.entitlements"
-                    :message="errors.entitlements"
-                    class="mt-2"
-                />
-                <p
-                    v-if="balanceTypes.length === 0"
-                    class="mt-3 text-sm text-muted-foreground"
-                >
-                    Add a leave type that counts against a balance first.
-                </p>
-                <template v-else>
-                    <!-- One card per role, one labelled field per leave type, at every width: a table of variable width would scroll sideways at 1366 (TABLE-RULE). -->
-                    <ul
-                        class="mt-3 grid gap-3 sm:grid-cols-2 2xl:grid-cols-3"
-                        data-test="entitlement-cards"
-                    >
-                        <li
-                            v-for="role in leave.settings.roles"
-                            :key="role.value"
-                            class="rounded-[18px] bg-background p-3"
-                        >
-                            <h4 class="text-sm font-medium">
-                                {{ role.label }}
-                            </h4>
-                            <div class="mt-2 grid grid-cols-2 gap-3">
-                                <div
-                                    v-for="t in balanceTypes"
-                                    :key="t.id"
-                                    class="grid gap-1"
-                                >
-                                    <Label
-                                        :for="`ent-${t.id}-${role.value}`"
-                                        class="text-xs"
-                                        ><span class="sr-only"
-                                            >{{ role.label }}, </span
-                                        >{{ t.name }} days</Label
-                                    >
-                                    <Input
-                                        :id="`ent-${t.id}-${role.value}`"
-                                        v-model="
-                                            entitlementValues[
-                                                `${t.id}:${role.value}`
-                                            ]
-                                        "
-                                        inputmode="decimal"
-                                        class="h-11 tabular-nums"
-                                    />
-                                </div>
-                            </div>
-                        </li>
-                    </ul>
-                    <InputError
-                        v-for="(message, key) in errors"
-                        v-show="String(key).startsWith('rows.')"
-                        :key="key"
-                        :message="message"
+                    <ErrorState
+                        v-if="errors.entitlements"
+                        :message="errors.entitlements"
                     />
-                    <div
-                        class="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap"
+                    <p
+                        v-if="balanceTypes.length === 0"
+                        class="text-sm text-muted-foreground"
                     >
-                        <Button
-                            class="min-h-11 sm:min-h-9"
-                            :disabled="entitlementSaving"
-                            @click="saveEntitlements"
-                            >Save entitlements</Button
+                        Add a leave type that counts against a balance first.
+                    </p>
+                    <template v-else>
+                        <div class="max-sm:hidden">
+                            <PolicyTable
+                                caption="Days per year by role"
+                                :heads="[
+                                    'Role',
+                                    ...balanceTypes.map(
+                                        (t) => `${t.name} days`,
+                                    ),
+                                    '',
+                                ]"
+                                :widths="[
+                                    'w-[24%]',
+                                    ...balanceTypes.map(() => ''),
+                                    'w-16',
+                                ]"
+                            >
+                                <tr
+                                    v-for="role in leave.settings.roles"
+                                    :key="role.value"
+                                >
+                                    <th scope="row">{{ role.label }}</th>
+                                    <td
+                                        v-for="t in balanceTypes"
+                                        :key="t.id"
+                                        class="tabular-nums"
+                                    >
+                                        {{ savedDays(t.id, role.value) || '—' }}
+                                    </td>
+                                    <td>
+                                        <button
+                                            type="button"
+                                            :class="HR_ROW.blue"
+                                            :aria-label="`Edit ${role.label}`"
+                                            @click="editRole(role)"
+                                        >
+                                            Edit
+                                        </button>
+                                    </td>
+                                </tr>
+                            </PolicyTable>
+                        </div>
+                        <ul
+                            class="flex flex-col divide-y divide-border/60 sm:hidden"
                         >
+                            <li
+                                v-for="role in leave.settings.roles"
+                                :key="role.value"
+                                class="flex items-center gap-2 py-1.5 text-[13.5px]"
+                            >
+                                <span class="min-w-0 flex-1"
+                                    ><b class="font-semibold">{{
+                                        role.label
+                                    }}</b
+                                    ><span
+                                        class="block text-[12.5px] text-muted-foreground"
+                                        >{{
+                                            dots(
+                                                ...balanceTypes.map(
+                                                    (t) =>
+                                                        `${t.name} ${savedDays(t.id, role.value) || '—'}`,
+                                                ),
+                                            )
+                                        }}</span
+                                    ></span
+                                ><button
+                                    type="button"
+                                    :class="HR_ROW.blue"
+                                    :aria-label="`Edit ${role.label}`"
+                                    @click="editRole(role)"
+                                >
+                                    Edit
+                                </button>
+                            </li>
+                        </ul>
+                        <div class="flex flex-wrap gap-2">
+                            <Button
+                                variant="outline"
+                                class="min-h-11 sm:min-h-9"
+                                data-test="grant"
+                                @click="openYear('grant')"
+                                >Give this year's entitlement</Button
+                            >
+                            <Button
+                                variant="outline"
+                                class="min-h-11 sm:min-h-9"
+                                @click="openYear('carry-forward')"
+                                >Carry forward from {{ leave.year }}</Button
+                            >
+                            <Button
+                                variant="outline"
+                                class="min-h-11 sm:min-h-9"
+                                @click="openYear('expire')"
+                                >Expire carried days</Button
+                            >
+                        </div>
+                        <InputError :message="errors.year" />
+                        <p
+                            v-if="
+                                leave.settings.entitlements.some(
+                                    (e) => e.setByDefaults,
+                                )
+                            "
+                            :class="HR_NOTE"
+                            data-test="defaults-entitlement-label"
+                        >
+                            Some figures here come from KPJaya defaults:
+                            {{ leave.settings.defaults.label }}
+                        </p>
+                    </template>
+                </PolicyCard>
+                <PolicyCard
+                    v-if="balanceTypes.length > 0"
+                    title="Set for one person"
+                >
+                    <template #actions>
                         <Button
                             variant="outline"
                             class="min-h-11 sm:min-h-9"
-                            data-test="grant"
-                            @click="openYear('grant')"
-                            >Give this year's entitlement</Button
+                            @click="personOpen = true"
+                            >Set for one person</Button
                         >
-                        <Button
-                            variant="outline"
-                            class="min-h-11 sm:min-h-9"
-                            @click="openYear('carry-forward')"
-                            >Carry forward from {{ leave.year }}</Button
-                        >
-                        <Button
-                            variant="outline"
-                            class="min-h-11 text-destructive sm:ml-4 sm:min-h-9"
-                            @click="openYear('expire')"
-                            >Expire carried days</Button
-                        >
-                    </div>
-                    <InputError :message="errors.year" />
-
-                    <h4 class="mt-4 text-sm font-semibold">
-                        Set for one person
-                    </h4>
+                    </template>
                     <ul
                         v-if="personEntitlements.length > 0"
-                        class="mt-1 text-sm text-muted-foreground"
+                        class="flex flex-col text-[13.5px]"
                     >
                         <li
-                            v-for="e in personEntitlements"
-                            :key="`${e.leaveTypeId}:${e.userId}`"
+                            v-for="row in entitledPeople"
+                            :key="row[0].userId ?? 0"
+                            class="flex flex-wrap gap-x-4 border-t border-border/60 py-2"
                         >
-                            {{ e.person }} · {{ typeName(e.leaveTypeId) }} ·
-                            {{ e.days
-                            }}<span v-if="e.setByDefaults">
-                                · KPJaya default</span
+                            <b class="w-56 max-w-full font-semibold">{{
+                                row[0].person
+                            }}</b>
+                            <span class="tabular-nums"
+                                ><template v-for="(e, i) in row" :key="i"
+                                    >{{ i ? ' · ' : ''
+                                    }}{{ typeName(e.leaveTypeId) }}
+                                    {{ e.days }}</template
+                                ><span
+                                    v-if="row.some((e) => e.setByDefaults)"
+                                    class="text-muted-foreground"
+                                >
+                                    · KPJaya default</span
+                                ></span
                             >
                         </li>
                     </ul>
-                    <form
-                        class="mt-2 grid gap-3 sm:grid-cols-[1fr_1fr_6rem_auto] sm:items-end"
-                        @submit.prevent="savePerson"
-                    >
-                        <div class="grid gap-2">
-                            <Label for="person-entitlement-user">Person</Label>
-                            <OperationalSelect
-                                id="person-entitlement-user"
-                                v-model="personForm.user_id"
-                                :options="peopleOptions"
-                                label="Person"
-                                placeholder="Choose a person"
-                            />
-                        </div>
-                        <div class="grid gap-2">
-                            <Label for="person-entitlement-type"
-                                >Leave type</Label
-                            >
-                            <OperationalSelect
-                                id="person-entitlement-type"
-                                v-model="personForm.leave_type_id"
-                                :options="balanceTypeOptions"
-                                label="Leave type"
-                                placeholder="Choose a type"
-                            />
-                        </div>
-                        <div class="grid gap-2">
-                            <Label for="person-entitlement-days">Days</Label>
-                            <Input
-                                id="person-entitlement-days"
-                                v-model="personForm.days"
-                                inputmode="decimal"
-                                class="h-11 sm:h-9"
-                            />
-                        </div>
-                        <Button
-                            type="submit"
-                            variant="outline"
-                            class="min-h-11 sm:min-h-9"
-                            :disabled="personForm.processing"
-                            >Save for person</Button
-                        >
-                    </form>
-                </template>
-            </div>
+                    <p v-else class="text-[13.5px] text-muted-foreground">
+                        Nobody has their own figure.
+                    </p>
+                </PolicyCard>
+            </template>
 
             <!-- 3. Working days -->
-            <div
-                v-show="settingsSection === 'working'"
-                id="leave-settings-working"
-                class="rounded-[26px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+            <PolicyCard
+                v-if="settingsSection === 'working'"
+                :title="`Working days · ${branchName}`"
+                sub="Leave counts only these weekdays. Requests already sent keep their day count."
                 data-test="working-days-card"
             >
-                <h3 class="text-[17px] font-semibold tracking-[-0.01em]">
-                    Working days ·
-                    {{
-                        leave.branches.find((b) => b.id === leave.branchId)
-                            ?.name
-                    }}
-                </h3>
-                <p class="text-xs text-muted-foreground">
-                    Leave counts only these weekdays. Requests already sent keep
-                    their day count.
-                </p>
-                <fieldset class="mt-3">
-                    <legend class="sr-only">Working weekdays</legend>
-                    <div class="flex flex-wrap gap-x-4 gap-y-2">
-                        <div
-                            v-for="d in weekdays"
-                            :key="d.value"
-                            class="flex min-h-11 items-center gap-2 sm:min-h-9"
-                        >
-                            <Checkbox
-                                :id="`weekday-${d.value}`"
-                                :model-value="workingDays.includes(d.value)"
-                                @update:model-value="
-                                    (v) => toggleDay(d.value, v === true)
-                                "
-                            />
-                            <Label :for="`weekday-${d.value}`">{{
-                                d.label
-                            }}</Label>
-                        </div>
-                    </div>
-                </fieldset>
+                <div
+                    role="group"
+                    aria-label="Working weekdays"
+                    class="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7"
+                >
+                    <button
+                        v-for="d in weekdays"
+                        :key="d.value"
+                        type="button"
+                        :aria-pressed="workingDays.includes(d.value)"
+                        class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-[12px] border text-[13.5px] font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        :class="
+                            workingDays.includes(d.value)
+                                ? 'border-primary bg-info-wash text-foreground'
+                                : 'border-border bg-card text-foreground hover:bg-muted'
+                        "
+                        @click="
+                            toggleDay(d.value, !workingDays.includes(d.value))
+                        "
+                    >
+                        <Check
+                            v-if="workingDays.includes(d.value)"
+                            class="size-4"
+                            aria-hidden="true"
+                        />{{ d.label }}
+                    </button>
+                </div>
                 <InputError :message="errors.weekdays" />
                 <Button
-                    variant="outline"
-                    class="mt-3 min-h-11 sm:min-h-9"
+                    class="min-h-11 w-fit sm:min-h-9"
                     @click="saveWorkingDays"
                     >Save working days</Button
                 >
-            </div>
+            </PolicyCard>
 
             <!-- 4. Public holidays -->
-            <div
-                v-show="settingsSection === 'holidays'"
-                id="leave-settings-holidays"
-                class="rounded-[26px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+            <PolicyCard
+                v-if="settingsSection === 'holidays'"
+                :title="`Public holidays ${leave.year} · ${branchName}`"
+                sub="KPJaya ships no holiday list. Add each one for this branch."
                 data-test="holidays-card"
             >
-                <h3 class="text-[17px] font-semibold tracking-[-0.01em]">
-                    Public holidays {{ leave.year }} ·
-                    {{
-                        leave.branches.find((b) => b.id === leave.branchId)
-                            ?.name
-                    }}
-                </h3>
-                <p class="text-xs text-muted-foreground">
-                    KPJaya ships no holiday list. Add each one for this branch.
-                </p>
+                <template #actions>
+                    <Button
+                        class="min-h-11 sm:min-h-9"
+                        @click="holidayOpen = true"
+                        >Add holiday</Button
+                    >
+                </template>
                 <InputError :message="errors.holiday" />
                 <p
                     v-if="leave.settings.holidays.length === 0"
-                    class="mt-3 text-sm text-muted-foreground"
+                    class="text-sm text-muted-foreground"
                 >
                     No public holidays for {{ leave.year }} yet.
                 </p>
-                <ul v-else class="mt-3 flex flex-col divide-y">
-                    <li
-                        v-for="h in leave.settings.holidays"
-                        :key="h.id"
-                        class="flex items-center justify-between gap-2 py-2 text-sm"
-                    >
-                        <span
-                            ><span class="tabular-nums">{{ h.label }}</span> ·
-                            {{ h.name }}</span
-                        >
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            class="min-h-11 sm:min-h-8"
-                            :aria-label="`Remove ${h.name}, ${h.label}`"
-                            @click="removeHoliday(h.id)"
-                            >Remove</Button
-                        >
-                    </li>
-                </ul>
-                <form
-                    class="mt-3 grid gap-3 sm:grid-cols-[12rem_1fr_auto] sm:items-end"
-                    @submit.prevent="addHoliday"
+                <PolicyTable
+                    v-else
+                    caption="Public holidays"
+                    :heads="['Date', 'Name', '']"
+                    :widths="['w-[30%]', '', 'w-24']"
                 >
-                    <div class="grid gap-2">
-                        <Label for="holiday-date">Date</Label>
+                    <tr v-for="h in leave.settings.holidays" :key="h.id">
+                        <td class="tabular-nums">{{ h.label }}</td>
+                        <th scope="row">{{ h.name }}</th>
+                        <td>
+                            <button
+                                type="button"
+                                :class="HR_ROW.red"
+                                :aria-label="`Remove ${h.name}, ${h.label}`"
+                                @click="removeHoliday(h.id)"
+                            >
+                                Remove
+                            </button>
+                        </td>
+                    </tr>
+                </PolicyTable>
+            </PolicyCard>
+
+            <!-- 5. Opening balances and adjustments -->
+            <PolicyCard
+                v-if="settingsSection === 'entries'"
+                title="Opening balances and adjustments"
+                sub="Each one counts after it is confirmed."
+                data-test="entries-card"
+            >
+                <template #actions>
+                    <Button
+                        class="min-h-11 sm:min-h-9"
+                        @click="entryOpen = true"
+                        >Add an entry</Button
+                    >
+                </template>
+                <p
+                    v-if="leave.settings.entries.length === 0"
+                    class="text-sm text-muted-foreground"
+                >
+                    No opening balances or adjustments for {{ leave.year }}.
+                </p>
+                <PolicyTable
+                    v-else
+                    caption="Opening balances and adjustments"
+                    :heads="['Person', 'Days', 'Status', '']"
+                    :widths="['w-[34%]', '', 'w-[10rem]', 'w-[9rem]']"
+                    data-test="entries"
+                >
+                    <tr v-for="e in leave.settings.entries" :key="e.publicId">
+                        <th scope="row">
+                            {{ e.person }} · {{ e.type }} {{ e.year }}
+                        </th>
+                        <td>
+                            <span class="tabular-nums">{{ e.days }}</span> ·
+                            {{
+                                e.kind === 'opening'
+                                    ? 'Opening balance'
+                                    : e.reason
+                            }}
+                            <span
+                                class="block text-[12.5px] text-muted-foreground"
+                                >Entered by {{ e.enteredBy
+                                }}<template v-if="e.note">
+                                    · {{ e.note }}</template
+                                ></span
+                            >
+                        </td>
+                        <td>
+                            <StatusBadge
+                                :status="`leave_check_${e.status}`"
+                                :label="entryLabel[e.status]"
+                                :tone="entryTone[e.status]"
+                            />
+                        </td>
+                        <td>
+                            <template v-if="e.canDecide">
+                                <button
+                                    type="button"
+                                    :class="HR_ROW.green"
+                                    :aria-label="`Confirm ${e.person}, ${e.days} days`"
+                                    @click="decideEntry(e, 'confirm')"
+                                >
+                                    Confirm
+                                </button>
+                                <button
+                                    type="button"
+                                    :class="HR_ROW.red"
+                                    :aria-label="`Reject ${e.person}, ${e.days} days`"
+                                    @click="decideEntry(e, 'reject')"
+                                >
+                                    Reject
+                                </button>
+                            </template>
+                            <span
+                                v-else-if="e.status === 'pending'"
+                                class="text-xs text-muted-foreground"
+                                >Another manager checks this.</span
+                            >
+                        </td>
+                    </tr>
+                </PolicyTable>
+            </PolicyCard>
+
+            <HrFormDialog
+                :open="roleEdit !== null"
+                title="Edit entitlement"
+                :hero="{
+                    label: 'Days per year',
+                    value: roleEdit?.label,
+                    detail: String(leave.year),
+                }"
+                width="sm:max-w-[480px]"
+                @update:open="(v) => !v && closeRole()"
+            >
+                <form
+                    id="role-form"
+                    class="grid gap-4 sm:grid-cols-2"
+                    data-test="entitlement-cards"
+                    @submit.prevent="saveEntitlements(closeRole)"
+                >
+                    <template
+                        v-for="role in roleEdit ? [roleEdit] : []"
+                        :key="role.value"
+                    >
+                        <div
+                            v-for="t in balanceTypes"
+                            :key="t.id"
+                            class="grid gap-1"
+                        >
+                            <Label :for="`ent-${t.id}-${role.value}`"
+                                >{{ t.name }} days</Label
+                            >
+                            <Input
+                                :id="`ent-${t.id}-${role.value}`"
+                                v-model="
+                                    entitlementValues[`${t.id}:${role.value}`]
+                                "
+                                inputmode="decimal"
+                                class="h-11 tabular-nums"
+                            />
+                        </div>
+                    </template>
+                </form>
+                <InputError
+                    v-for="(message, key) in errors"
+                    v-show="String(key).startsWith('rows.')"
+                    :key="key"
+                    :message="message"
+                />
+                <template #foot>
+                    <Button type="button" variant="outline" @click="closeRole"
+                        >Cancel</Button
+                    >
+                    <Button
+                        type="submit"
+                        form="role-form"
+                        :disabled="entitlementSaving"
+                        >Save entitlements</Button
+                    >
+                </template>
+            </HrFormDialog>
+
+            <HrFormDialog
+                v-model:open="personOpen"
+                title="Set for one person"
+                :hero="{
+                    label: `Entitlement ${leave.year}`,
+                    value:
+                        peopleOptions.find(
+                            (p) => p.value === personForm.user_id,
+                        )?.label ?? 'Choose a person',
+                    detail: 'This figure wins over the role.',
+                }"
+                width="sm:max-w-[480px]"
+            >
+                <form
+                    id="person-form"
+                    class="grid gap-4"
+                    @submit.prevent="savePerson(() => (personOpen = false))"
+                >
+                    <div class="grid gap-1.5">
+                        <Label for="person-entitlement-user">Person *</Label>
+                        <OperationalSelect
+                            id="person-entitlement-user"
+                            v-model="personForm.user_id"
+                            :options="peopleOptions"
+                            label="Person"
+                            placeholder="Choose a person"
+                        />
+                    </div>
+                    <div class="grid gap-1.5">
+                        <Label for="person-entitlement-type"
+                            >Leave type *</Label
+                        >
+                        <OperationalSelect
+                            id="person-entitlement-type"
+                            v-model="personForm.leave_type_id"
+                            :options="balanceTypeOptions"
+                            label="Leave type"
+                            placeholder="Choose a type"
+                        />
+                    </div>
+                    <div class="grid gap-1.5">
+                        <Label for="person-entitlement-days">Days *</Label>
+                        <Input
+                            id="person-entitlement-days"
+                            v-model="personForm.days"
+                            inputmode="decimal"
+                            class="h-11"
+                        />
+                    </div>
+                    <InputError
+                        v-for="(message, key) in errors"
+                        v-show="
+                            String(key).startsWith('rows') ||
+                            key === 'entitlements'
+                        "
+                        :key="key"
+                        :message="message"
+                    />
+                </form>
+                <template #foot>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        @click="personOpen = false"
+                        >Cancel</Button
+                    >
+                    <Button
+                        type="submit"
+                        form="person-form"
+                        :disabled="personForm.processing"
+                        >Save for person</Button
+                    >
+                </template>
+            </HrFormDialog>
+
+            <HrFormDialog
+                v-model:open="holidayOpen"
+                title="Add public holiday"
+                :hero="{
+                    label: `Public holiday · ${branchName}`,
+                    value: holidayForm.name || 'New holiday',
+                    detail: hrDate(holidayForm.holiday_date),
+                }"
+                width="sm:max-w-[480px]"
+            >
+                <form
+                    id="holiday-form"
+                    class="grid gap-4"
+                    @submit.prevent="addHoliday(() => (holidayOpen = false))"
+                >
+                    <div class="grid gap-1.5">
+                        <Label for="holiday-date">Date *</Label>
                         <DateField
                             id="holiday-date"
                             v-model="holidayForm.holiday_date"
@@ -1735,44 +1946,58 @@ const pill = (on: boolean) =>
                             :message="holidayForm.errors.holiday_date"
                         />
                     </div>
-                    <div class="grid gap-2">
-                        <Label for="holiday-name">Name</Label>
+                    <div class="grid gap-1.5">
+                        <Label for="holiday-name">Name *</Label>
                         <Input
                             id="holiday-name"
                             v-model="holidayForm.name"
                             maxlength="80"
-                            class="h-11 sm:h-9"
+                            class="h-11"
                         />
                         <InputError :message="holidayForm.errors.name" />
                     </div>
+                </form>
+                <template #foot>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        @click="holidayOpen = false"
+                        >Cancel</Button
+                    >
                     <Button
                         type="submit"
-                        variant="outline"
-                        class="min-h-11 sm:min-h-9"
+                        form="holiday-form"
                         :disabled="holidayForm.processing"
                         >Add holiday</Button
                     >
-                </form>
-            </div>
+                </template>
+            </HrFormDialog>
 
-            <!-- 5. Opening balances and adjustments -->
-            <div
-                v-show="settingsSection === 'entries'"
-                id="leave-settings-entries"
-                class="rounded-[26px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
-                data-test="entries-card"
+            <HrFormDialog
+                v-model:open="entryOpen"
+                title="Add an entry"
+                :hero="{
+                    label:
+                        entryForm.kind === 'opening'
+                            ? `Opening balance ${leave.year}`
+                            : `Adjustment ${leave.year}`,
+                    value:
+                        peopleOptions.find((p) => p.value === entryForm.user_id)
+                            ?.label ?? 'Choose a person',
+                    detail: dots(
+                        balanceTypeOptions.find(
+                            (t) => t.value === entryForm.leave_type_id,
+                        )?.label,
+                        entryForm.days && `${entryForm.days} days`,
+                    ),
+                }"
             >
-                <h3 class="text-[17px] font-semibold tracking-[-0.01em]">
-                    Opening balances and adjustments
-                </h3>
-                <p class="text-xs text-muted-foreground">
-                    Another manager checks each one before it counts.
-                </p>
                 <form
-                    class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
-                    @submit.prevent="saveEntry"
+                    id="entry-form"
+                    class="grid gap-4 sm:grid-cols-2"
+                    @submit.prevent="saveEntry(() => (entryOpen = false))"
                 >
-                    <div class="grid gap-2">
+                    <div class="grid content-start gap-1.5">
                         <Label for="entry-kind">Entry</Label>
                         <OperationalSelect
                             id="entry-kind"
@@ -1784,7 +2009,7 @@ const pill = (on: boolean) =>
                             label="Entry"
                         />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid content-start gap-1.5">
                         <Label for="entry-person">Person *</Label>
                         <OperationalSelect
                             id="entry-person"
@@ -1796,7 +2021,7 @@ const pill = (on: boolean) =>
                         />
                         <InputError :message="entryForm.errors.user_id" />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid content-start gap-1.5">
                         <Label for="entry-type">Leave type *</Label>
                         <OperationalSelect
                             id="entry-type"
@@ -1808,13 +2033,13 @@ const pill = (on: boolean) =>
                         />
                         <InputError :message="entryForm.errors.leave_type_id" />
                     </div>
-                    <div class="grid gap-2">
+                    <div class="grid content-start gap-1.5">
                         <Label for="entry-days">Days *</Label>
                         <Input
                             id="entry-days"
                             v-model="entryForm.days"
                             inputmode="decimal"
-                            class="h-11 sm:h-9"
+                            class="h-11"
                             aria-describedby="entry-days-help"
                         />
                         <p
@@ -1830,7 +2055,7 @@ const pill = (on: boolean) =>
                         <InputError :message="entryForm.errors.days" />
                     </div>
                     <template v-if="entryForm.kind === 'adjustment'">
-                        <div class="grid gap-2">
+                        <div class="grid content-start gap-1.5">
                             <Label for="entry-reason">Reason *</Label>
                             <OperationalSelect
                                 id="entry-reason"
@@ -1844,7 +2069,7 @@ const pill = (on: boolean) =>
                                 :message="entryForm.errors.reason_code"
                             />
                         </div>
-                        <div class="grid gap-2">
+                        <div class="grid content-start gap-1.5">
                             <Label for="entry-note">Note</Label>
                             <Textarea
                                 id="entry-note"
@@ -1855,82 +2080,22 @@ const pill = (on: boolean) =>
                             <InputError :message="entryForm.errors.note" />
                         </div>
                     </template>
-                    <div class="flex items-end">
-                        <Button
-                            type="submit"
-                            variant="outline"
-                            class="min-h-11 w-full sm:min-h-9 sm:w-fit"
-                            :disabled="entryForm.processing"
-                            >Send for a check</Button
-                        >
-                    </div>
                 </form>
-                <p
-                    v-if="leave.settings.entries.length === 0"
-                    class="mt-3 text-sm text-muted-foreground"
-                >
-                    No opening balances or adjustments for {{ leave.year }}.
-                </p>
-                <ul
-                    v-else
-                    class="mt-3 flex flex-col divide-y"
-                    data-test="entries"
-                >
-                    <li
-                        v-for="e in leave.settings.entries"
-                        :key="e.publicId"
-                        class="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
+                <template #foot>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        @click="entryOpen = false"
+                        >Cancel</Button
                     >
-                        <div class="min-w-0">
-                            <p>
-                                <span class="font-medium">{{ e.person }}</span>
-                                · {{ e.type }} {{ e.year }} ·
-                                <span class="tabular-nums">{{ e.days }}</span>
-                                ·
-                                {{
-                                    e.kind === 'opening'
-                                        ? 'Opening balance'
-                                        : e.reason
-                                }}
-                            </p>
-                            <p class="text-xs text-muted-foreground">
-                                Entered by {{ e.enteredBy
-                                }}<template v-if="e.note">
-                                    · {{ e.note }}</template
-                                >
-                            </p>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <StatusBadge
-                                :status="`leave_check_${e.status}`"
-                                :label="entryLabel[e.status]"
-                                :tone="entryTone[e.status]"
-                            />
-                            <template v-if="e.canDecide">
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    class="min-h-11 sm:min-h-8"
-                                    @click="decideEntry(e, 'confirm')"
-                                    >Confirm</Button
-                                >
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    class="min-h-11 sm:min-h-8"
-                                    @click="decideEntry(e, 'reject')"
-                                    >Reject</Button
-                                >
-                            </template>
-                            <span
-                                v-else-if="e.status === 'pending'"
-                                class="text-xs text-muted-foreground"
-                                >Another manager checks this.</span
-                            >
-                        </div>
-                    </li>
-                </ul>
-            </div>
+                    <Button
+                        type="submit"
+                        form="entry-form"
+                        :disabled="entryForm.processing"
+                        >Add entry</Button
+                    >
+                </template>
+            </HrFormDialog>
         </section>
 
         <!-- Apply sheet -->
@@ -2516,169 +2681,127 @@ const pill = (on: boolean) =>
             </div>
         </OperationalConfirmDialog>
 
-        <!-- Leave type sheet -->
-        <Sheet v-model:open="typeOpen">
-            <SheetContent
-                side="right"
-                class="w-full gap-0 overflow-y-auto sm:max-w-lg"
-                data-test="type-sheet"
+        <!-- Leave type -->
+        <HrFormDialog
+            v-model:open="typeOpen"
+            :title="
+                typeForm.leave_type_id ? 'Edit leave type' : 'Add leave type'
+            "
+            description="A type in use keeps its balance and half-day settings."
+            :hero="{
+                label: typeForm.code || 'Leave type',
+                value: typeForm.name || 'New leave type',
+                detail: dots(...typeChips),
+            }"
+            data-test="type-sheet"
+        >
+            <form
+                id="type-form"
+                class="flex flex-col gap-3"
+                @submit.prevent="saveType"
             >
-                <SheetHeader class="px-4 pt-5 pb-3">
-                    <SheetTitle>{{
-                        typeForm.leave_type_id
-                            ? 'Edit leave type'
-                            : 'Add leave type'
-                    }}</SheetTitle>
-                    <SheetDescription class="sr-only"
-                        >A type in use keeps its balance and half-day
-                        settings.</SheetDescription
-                    >
-                </SheetHeader>
-                <form
-                    id="type-form"
-                    class="flex flex-1 flex-col gap-3 px-4 pb-4"
-                    @submit.prevent="saveType"
+                <section
+                    class="flex flex-col gap-1.5 rounded-[18px] bg-muted/50 px-4 py-3"
                 >
-                    <!-- Owner picked B (9 Dec): a blue band that sums up the type, then the rules as switch rows. -->
-                    <div
-                        class="flex items-center gap-3 rounded-[20px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] px-4 py-3.5 text-white dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]"
-                        data-test="type-band"
-                    >
-                        <div
-                            :class="
-                                typeForm.code.length > 4
-                                    ? 'text-xs'
-                                    : 'text-base'
-                            "
-                            class="flex h-12 max-w-28 min-w-12 shrink-0 items-center justify-center truncate rounded-[14px] bg-white/[0.18] px-2.5 font-extrabold uppercase"
-                        >
-                            {{ typeForm.code || '?' }}
+                    <div class="grid grid-cols-[7rem_minmax(0,1fr)] gap-3">
+                        <div class="grid gap-1.5">
+                            <Label for="type-code">Code *</Label>
+                            <Input
+                                id="type-code"
+                                v-model="typeForm.code"
+                                maxlength="20"
+                                class="h-11 uppercase sm:h-9"
+                                :disabled="!!typeForm.leave_type_id"
+                                aria-describedby="type-code-help"
+                            />
                         </div>
-                        <div class="flex min-w-0 flex-col gap-0.5">
-                            <p class="truncate text-base font-semibold">
-                                {{ typeForm.name || 'New leave type' }}
-                            </p>
-                            <p
-                                v-if="typeChips.length"
-                                class="mt-1 flex flex-wrap gap-1.5"
-                            >
-                                <span
-                                    v-for="c in typeChips"
-                                    :key="c"
-                                    class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
-                                    >{{ c }}</span
-                                >
-                            </p>
+                        <div class="grid gap-1.5">
+                            <Label for="type-name">Name *</Label>
+                            <Input
+                                id="type-name"
+                                v-model="typeForm.name"
+                                maxlength="60"
+                                class="h-11 sm:h-9"
+                            />
                         </div>
                     </div>
-
-                    <section
-                        class="flex flex-col gap-1.5 rounded-[18px] bg-muted/50 px-4 py-3"
+                    <p
+                        id="type-code-help"
+                        class="text-xs text-muted-foreground"
                     >
-                        <div class="grid grid-cols-[7rem_minmax(0,1fr)] gap-3">
-                            <div class="grid gap-1.5">
-                                <Label for="type-code">Code *</Label>
-                                <Input
-                                    id="type-code"
-                                    v-model="typeForm.code"
-                                    maxlength="20"
-                                    class="h-11 uppercase sm:h-9"
-                                    :disabled="!!typeForm.leave_type_id"
-                                    aria-describedby="type-code-help"
-                                />
-                            </div>
-                            <div class="grid gap-1.5">
-                                <Label for="type-name">Name *</Label>
-                                <Input
-                                    id="type-name"
-                                    v-model="typeForm.name"
-                                    maxlength="60"
-                                    class="h-11 sm:h-9"
-                                />
-                            </div>
-                        </div>
-                        <p
-                            id="type-code-help"
-                            class="text-xs text-muted-foreground"
-                        >
-                            For example AL. It cannot change later.
-                        </p>
-                        <InputError :message="typeForm.errors.code" />
-                        <InputError :message="typeForm.errors.name" />
-                    </section>
+                        For example AL. It cannot change later.
+                    </p>
+                    <InputError :message="typeForm.errors.code" />
+                    <InputError :message="typeForm.errors.name" />
+                </section>
 
-                    <section
-                        class="flex flex-col rounded-[18px] bg-muted/50 px-4 py-1.5"
-                        aria-label="Rules"
-                        data-test="type-rules"
+                <section
+                    class="flex flex-col rounded-[18px] bg-muted/50 px-4 py-1.5"
+                    aria-label="Rules"
+                    data-test="type-rules"
+                >
+                    <div
+                        v-for="f in flags"
+                        :key="f.key"
+                        class="flex min-h-11 items-center justify-between gap-3 py-1"
                     >
+                        <span class="flex min-w-0 flex-col">
+                            <Label :for="`type-${f.key}`">{{ f.label }}</Label>
+                            <span
+                                v-if="f.key === 'allow_negative'"
+                                class="text-xs text-muted-foreground"
+                                >Only when it counts against a balance.</span
+                            >
+                        </span>
+                        <Switch
+                            :id="`type-${f.key}`"
+                            :model-value="flagValue(f.key)"
+                            :disabled="
+                                f.key === 'allow_negative' &&
+                                !typeForm.uses_balance
+                            "
+                            hide-word
+                            @update:model-value="
+                                (v) => setFlag(f.key, v === true)
+                            "
+                        />
+                    </div>
+                    <InputError :message="typeForm.errors.uses_balance" />
+                    <div data-test="type-evidence" class="flex flex-col">
                         <div
-                            v-for="f in flags"
-                            :key="f.key"
                             class="flex min-h-11 items-center justify-between gap-3 py-1"
                         >
-                            <span class="flex min-w-0 flex-col">
-                                <Label :for="`type-${f.key}`">{{
-                                    f.label
-                                }}</Label>
-                                <span
-                                    v-if="f.key === 'allow_negative'"
-                                    class="text-xs text-muted-foreground"
-                                    >Only when it counts against a
-                                    balance.</span
-                                >
-                            </span>
+                            <Label for="type-accepts-files"
+                                >Accept evidence files</Label
+                            >
                             <Switch
-                                :id="`type-${f.key}`"
-                                :model-value="flagValue(f.key)"
-                                :disabled="
-                                    f.key === 'allow_negative' &&
-                                    !typeForm.uses_balance
-                                "
+                                id="type-accepts-files"
+                                :model-value="typeForm.accepts_evidence_files"
                                 hide-word
                                 @update:model-value="
-                                    (v) => setFlag(f.key, v === true)
+                                    (v) =>
+                                        (typeForm.accepts_evidence_files =
+                                            v === true)
                                 "
                             />
                         </div>
-                        <InputError :message="typeForm.errors.uses_balance" />
-                        <div data-test="type-evidence" class="flex flex-col">
-                            <div
-                                class="flex min-h-11 items-center justify-between gap-3 py-1"
+                        <div
+                            v-if="typeForm.accepts_evidence_files"
+                            class="grid gap-1.5 pt-1 pb-2"
+                        >
+                            <Label for="type-retention"
+                                >Keep files for (days after the leave ends)
+                                *</Label
                             >
-                                <Label for="type-accepts-files"
-                                    >Accept evidence files</Label
-                                >
-                                <Switch
-                                    id="type-accepts-files"
-                                    :model-value="
-                                        typeForm.accepts_evidence_files
-                                    "
-                                    hide-word
-                                    @update:model-value="
-                                        (v) =>
-                                            (typeForm.accepts_evidence_files =
-                                                v === true)
-                                    "
-                                />
-                            </div>
-                            <div
-                                v-if="typeForm.accepts_evidence_files"
-                                class="grid gap-1.5 pt-1 pb-2"
-                            >
-                                <Label for="type-retention"
-                                    >Keep files for (days after the leave ends)
-                                    *</Label
-                                >
-                                <Input
-                                    id="type-retention"
-                                    v-model="typeForm.evidence_retention_days"
-                                    inputmode="numeric"
-                                    class="h-11 w-32 sm:h-9"
-                                    aria-describedby="type-retention-help"
-                                />
-                                <!-- prettier-ignore -->
-                                <p
+                            <Input
+                                id="type-retention"
+                                v-model="typeForm.evidence_retention_days"
+                                inputmode="numeric"
+                                class="h-11 w-32 sm:h-9"
+                                aria-describedby="type-retention-help"
+                            />
+                            <!-- prettier-ignore -->
+                            <p
                                     id="type-retention-help"
                                     class="text-xs text-muted-foreground"
                                 >
@@ -2687,8 +2810,8 @@ const pill = (on: boolean) =>
                                     you lower the days, files already older than
                                     that are deleted the next night.
                                 </p>
-                                <!-- prettier-ignore -->
-                                <p
+                            <!-- prettier-ignore -->
+                            <p
                                     v-if="savedRetentionDays > MAX_EVIDENCE_DAYS"
                                     class="text-xs text-muted-foreground"
                                     data-test="type-retention-over-cap"
@@ -2700,84 +2823,73 @@ const pill = (on: boolean) =>
                                     the 7 years win. Enter 2,555 or fewer to save a
                                     change.
                                 </p>
-                                <InputError
-                                    :message="
-                                        typeForm.errors.evidence_retention_days
-                                    "
-                                />
-                            </div>
+                            <InputError
+                                :message="
+                                    typeForm.errors.evidence_retention_days
+                                "
+                            />
                         </div>
-                    </section>
+                    </div>
+                </section>
 
-                    <section
-                        v-if="typeForm.uses_balance"
-                        class="flex flex-col gap-1.5 rounded-[18px] bg-muted/50 px-4 py-3"
-                    >
-                        <div class="grid grid-cols-2 items-start gap-3">
-                            <div class="grid gap-1.5">
-                                <Label for="type-carry"
-                                    >Carry forward up to (days)</Label
-                                >
-                                <Input
-                                    id="type-carry"
-                                    v-model="typeForm.carry_max_days"
-                                    inputmode="decimal"
-                                    class="h-11 sm:h-9"
-                                    aria-describedby="type-carry-help"
-                                />
-                            </div>
-                            <div
-                                v-if="typeForm.carry_max_days"
-                                class="grid gap-1.5"
-                            >
-                                <Label for="type-expiry"
-                                    >Carried days expire on (MM-DD)</Label
-                                >
-                                <Input
-                                    id="type-expiry"
-                                    v-model="typeForm.carry_expires_on"
-                                    placeholder="03-31"
-                                    maxlength="5"
-                                    class="h-11 sm:h-9"
-                                />
-                            </div>
-                        </div>
-                        <p
-                            id="type-carry-help"
-                            class="text-xs text-muted-foreground"
-                        >
-                            Leave empty for no carry-forward.
-                        </p>
-                        <InputError :message="typeForm.errors.carry_max_days" />
-                        <InputError
-                            :message="typeForm.errors.carry_expires_on"
-                        />
-                    </section>
-                    <p class="text-xs text-muted-foreground">
-                        A type in use keeps its balance and half-day settings.
-                    </p>
-                </form>
-                <div
-                    class="sticky bottom-0 z-10 mt-auto flex gap-2 border-t bg-background px-4 py-3"
-                    data-test="type-foot"
+                <section
+                    v-if="typeForm.uses_balance"
+                    class="flex flex-col gap-1.5 rounded-[18px] bg-muted/50 px-4 py-3"
                 >
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        class="min-h-11 flex-1"
-                        @click="typeOpen = false"
-                        >Cancel</Button
+                    <div class="grid grid-cols-2 items-start gap-3">
+                        <div class="grid gap-1.5">
+                            <Label for="type-carry"
+                                >Carry forward up to (days)</Label
+                            >
+                            <Input
+                                id="type-carry"
+                                v-model="typeForm.carry_max_days"
+                                inputmode="decimal"
+                                class="h-11 sm:h-9"
+                                aria-describedby="type-carry-help"
+                            />
+                        </div>
+                        <div
+                            v-if="typeForm.carry_max_days"
+                            class="grid gap-1.5"
+                        >
+                            <Label for="type-expiry"
+                                >Carried days expire on (MM-DD)</Label
+                            >
+                            <Input
+                                id="type-expiry"
+                                v-model="typeForm.carry_expires_on"
+                                placeholder="03-31"
+                                maxlength="5"
+                                class="h-11 sm:h-9"
+                            />
+                        </div>
+                    </div>
+                    <p
+                        id="type-carry-help"
+                        class="text-xs text-muted-foreground"
                     >
-                    <Button
-                        type="submit"
-                        form="type-form"
-                        class="min-h-11 flex-[2]"
-                        :disabled="typeForm.processing"
-                        >Save leave type</Button
-                    >
-                </div>
-            </SheetContent>
-        </Sheet>
+                        Leave empty for no carry-forward.
+                    </p>
+                    <InputError :message="typeForm.errors.carry_max_days" />
+                    <InputError :message="typeForm.errors.carry_expires_on" />
+                </section>
+            </form>
+            <template #foot>
+                <Button
+                    type="button"
+                    variant="outline"
+                    @click="typeOpen = false"
+                    >Cancel</Button
+                >
+                <Button
+                    type="submit"
+                    form="type-form"
+                    :disabled="typeForm.processing"
+                    >Save leave type</Button
+                >
+            </template></HrFormDialog
+        >
 
         <OperationalConfirmDialog
             v-model:open="action.open"

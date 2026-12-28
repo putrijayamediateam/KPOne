@@ -706,7 +706,7 @@ export function useRosterPage(props: RosterProps) {
         ) as Record<string, Record<string, number | string>>,
         plan_stations: props.roster.minimums?.planStations ?? false,
     });
-    const saveMinimums = () => {
+    const saveMinimums = (done?: () => void) => {
         const m = props.roster.minimums;
 
         if (!m) {
@@ -721,7 +721,29 @@ export function useRosterPage(props: RosterProps) {
                 plan_stations: data.plan_stations,
                 expected_lock_version: m.lockVersion,
             }))
-            .put('/hr/roster/minimum-staffing', { preserveScroll: true });
+            .put('/hr/roster/minimum-staffing', {
+                preserveScroll: true,
+                onSuccess: () => done?.(),
+            });
+    };
+    // One session at a time in a pop-up; every opening starts from what is saved.
+    const minimumSession = ref<{ value: string; label: string } | null>(null);
+    const resetMinimums = () => {
+        minimumForm.values = JSON.parse(
+            JSON.stringify(props.roster.minimums?.values ?? {}),
+        );
+        minimumForm.plan_stations =
+            props.roster.minimums?.planStations ?? false;
+    };
+    const editMinimum = (session: { value: string; label: string }) => {
+        resetMinimums();
+        minimumSession.value = session;
+    };
+    const closeMinimum = () => (minimumSession.value = null);
+    const togglePlanStations = () => {
+        resetMinimums();
+        minimumForm.plan_stations = !minimumForm.plan_stations;
+        saveMinimums();
     };
     const minimumsEmpty = computed(() =>
         Object.values(props.roster.minimums?.values ?? {}).every((roles) =>
@@ -794,6 +816,10 @@ export function useRosterPage(props: RosterProps) {
         minimumForm,
         saveMinimums,
         minimumsEmpty,
+        minimumSession,
+        editMinimum,
+        closeMinimum,
+        togglePlanStations,
         onLeave,
         minimumError,
     };

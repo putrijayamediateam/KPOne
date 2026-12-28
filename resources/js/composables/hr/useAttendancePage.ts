@@ -197,24 +197,27 @@ export const useAttendancePage = (props: AttendanceProps) => {
         settings: 'Settings',
     };
     const tabs = computed(() =>
-        props.attendance.tabs.map((value) => ({
-            value,
-            text: tabLabels[value],
-            // Owner rule (8 Dec 2026): the pill shows its count as a blue badge, on 0 too; label stays the tab's spoken name.
-            count:
-                value === 'review'
-                    ? props.attendance.pendingCount
-                    : value === 'overtime'
-                      ? props.attendance.overtimePendingCount
-                      : null,
-            label:
-                value === 'review' && props.attendance.pendingCount > 0
-                    ? `Review (${props.attendance.pendingCount})`
-                    : value === 'overtime' &&
-                        props.attendance.overtimePendingCount > 0
-                      ? `Overtime (${props.attendance.overtimePendingCount})`
-                      : tabLabels[value],
-        })),
+        // The settings open from HR Policies (owner, 28 Dec 2026), so they are not a tab here.
+        props.attendance.tabs
+            .filter((value) => value !== 'settings')
+            .map((value) => ({
+                value,
+                text: tabLabels[value],
+                // Owner rule (8 Dec 2026): the pill shows its count as a blue badge, on 0 too; label stays the tab's spoken name.
+                count:
+                    value === 'review'
+                        ? props.attendance.pendingCount
+                        : value === 'overtime'
+                          ? props.attendance.overtimePendingCount
+                          : null,
+                label:
+                    value === 'review' && props.attendance.pendingCount > 0
+                        ? `Review (${props.attendance.pendingCount})`
+                        : value === 'overtime' &&
+                            props.attendance.overtimePendingCount > 0
+                          ? `Overtime (${props.attendance.overtimePendingCount})`
+                          : tabLabels[value],
+            })),
     );
     const reviewQuery = computed(() => ({
         review_branch: props.attendance.review?.branch?.id,
@@ -633,7 +636,7 @@ export const useAttendancePage = (props: AttendanceProps) => {
         processing: false,
         key: crypto.randomUUID(),
     });
-    const sendSettings = () => {
+    const sendSettings = (done?: () => void) => {
         settingsForm.processing = true;
         router.put(
             '/hr/attendance/settings',
@@ -648,12 +651,13 @@ export const useAttendancePage = (props: AttendanceProps) => {
                 preserveScroll: true,
                 onSuccess: () => {
                     settingsForm.key = crypto.randomUUID();
+                    done?.();
                 },
                 onFinish: () => (settingsForm.processing = false),
             },
         );
     };
-    const saveSettings = () => sendSettings();
+    const saveSettings = (done?: () => void) => sendSettings(done);
 
     const reviewBranchOptions = computed(() =>
         (props.attendance.review?.branches ?? []).map((b) => ({

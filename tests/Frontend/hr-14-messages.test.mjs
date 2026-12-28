@@ -37,11 +37,11 @@ test('settings send the expected version, a cap and the clinic price, and ship n
     assert.match(source, /monthly_cap:/);
     assert.match(template, /KPJaya ships no number/);
     assert.match(template, /placeholder="Not set"/);
-    assert.match(template, /:disabled="!s\.connected"/);
+    assert.match(template, /<template v-if="s\.connected">/);
     // Nothing is saved ahead for a channel that is not connected, and Save is the primary button only with changes.
     assert.match(template, /Settings open when this channel is connected\./);
-    assert.match(template, /:variant="dirty\(s\) \? 'default' : 'outline'"/);
-    assert.match(template, /· cost \{\{ s\.cost \}\}/);
+    assert.match(template, /!dirty\(channel\)/);
+    assert.match(source, /`cost \$\{s\.cost\}`/);
 });
 
 test('the sent list never shows message text, and the page keeps nothing in the browser', () => {

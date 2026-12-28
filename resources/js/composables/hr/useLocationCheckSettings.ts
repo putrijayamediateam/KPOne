@@ -40,19 +40,13 @@ export function useLocationCheckSettings(props: { card: LocationCheckCard }) {
     fill();
     watch(() => [form.branchId, props.card], fill);
 
-    const branchOptions = computed(() =>
-        props.card.branches.map((b) => ({
-            value: String(b.id),
-            label: b.enabled ? `${b.name} (on)` : b.name,
-        })),
-    );
     const blockedBy = computed(() =>
         onAt.value && String(onAt.value.id) !== form.branchId
             ? onAt.value
             : null,
     );
 
-    const put = (enabled: boolean) => {
+    const put = (enabled: boolean, done?: () => void) => {
         form.processing = true;
         router.put(
             '/hr/attendance/location-check',
@@ -71,6 +65,7 @@ export function useLocationCheckSettings(props: { card: LocationCheckCard }) {
                 onSuccess: () => {
                     form.key = crypto.randomUUID();
                     form.confirmOff = false;
+                    done?.();
                 },
                 onFinish: () => (form.processing = false),
             },
@@ -84,7 +79,6 @@ export function useLocationCheckSettings(props: { card: LocationCheckCard }) {
         form,
         branch,
         fill,
-        branchOptions,
         blockedBy,
         put,
     };

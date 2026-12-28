@@ -28,7 +28,13 @@ import type {
     SummaryTabData,
 } from '@/components/hr/attendance/types';
 import { weekTone } from '@/components/hr/attendance/types';
+import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import HrHubTabs from '@/components/hr/HrHubTabs.vue';
+import HrPolicies from '@/components/hr/HrPolicies.vue';
+import PolicyCard from '@/components/hr/policies/PolicyCard.vue';
+import PolicyFacts from '@/components/hr/policies/PolicyFacts.vue';
+import PolicyTabs from '@/components/hr/policies/PolicyTabs.vue';
+import PolicyVersions from '@/components/hr/policies/PolicyVersions.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { DateField, DateTimeField } from '@/components/ui/date-field';
@@ -56,6 +62,7 @@ import type {
     Row,
     Correction,
 } from '@/composables/hr/useAttendancePage';
+import { hrDate } from '@/lib/hr-ui';
 
 const props = defineProps<{
     /** HR-5a: your own expiring or expired credentials, in words. */
@@ -284,7 +291,7 @@ type SettingsSection = 'attendance' | 'overtime' | 'location' | 'photos';
 const settingsSections = computed(() => {
     const s = props.attendance.settings;
     const list: { value: SettingsSection; label: string }[] = [
-        { value: 'attendance', label: 'Clock rules' },
+        { value: 'attendance', label: 'Attendance' },
         { value: 'overtime', label: 'Overtime' },
     ];
 
@@ -293,17 +300,41 @@ const settingsSections = computed(() => {
     }
 
     if (s?.photoStorage) {
-        list.push({ value: 'photos', label: 'Photo storage' });
+        list.push({ value: 'photos', label: 'Photos' });
     }
 
     return list;
 });
 const settingsSection = ref<SettingsSection>('attendance');
+const settingsOpen = ref(false);
+const clockFacts = computed(() => {
+    const s = props.attendance.settings;
+    const now = s?.current ?? s?.suggested;
+
+    return [
+        { label: 'Grace minutes', value: now?.graceMinutes ?? '' },
+        {
+            label: 'Forgotten clock-out after (minutes)',
+            value: now?.forgottenWindowMinutes ?? '',
+        },
+        {
+            label: 'Corrections up to (days back)',
+            value: now?.correctionDays ?? '',
+        },
+        ...(s?.current
+            ? [{ label: 'Applies from', value: s.current.effectiveFrom }]
+            : []),
+    ];
+});
 </script>
 
 <template>
-    <Head title="Attendance" />
+    <Head
+        :title="attendance.tab === 'settings' ? 'HR Policies' : 'Attendance'"
+    />
+    <HrPolicies v-if="attendance.tab === 'settings'" section="attendance" />
     <header
+        v-else
         class="flex flex-wrap items-end gap-x-4 gap-y-3 px-4 pt-4 text-[14px] leading-[1.45] md:px-5"
         data-test="hr-attendance"
     >
@@ -1490,39 +1521,34 @@ const settingsSection = ref<SettingsSection>('attendance');
         <!-- Settings -->
         <section
             v-if="attendance.tab === 'settings' && attendance.settings"
-            aria-labelledby="settings-title"
+            aria-label="Attendance settings"
             class="flex flex-col gap-4"
         >
-            <h2 id="settings-title" class="sr-only">Attendance settings</h2>
-            <div
-                class="relative inline-flex w-fit max-w-full flex-wrap items-center gap-0.5 rounded-full bg-muted p-1"
-                role="group"
-                aria-label="Settings section"
-                data-test="settings-sections"
+            <PolicyCard title="Attendance settings">
+                <PolicyTabs
+                    v-model="settingsSection"
+                    :options="settingsSections"
+                    label="Attendance settings"
+                    remember="hr-attendance-settings"
+                    data-test="settings-sections"
+                />
+            </PolicyCard>
+            <PolicyCard
+                v-if="settingsSection === 'attendance'"
+                title="Attendance"
+                :sub="
+                    attendance.settings.current
+                        ? `In force since ${attendance.settings.current.effectiveFrom}.`
+                        : undefined
+                "
             >
-                <SlidingPill remember="hr-attendance-settings" />
-                <button
-                    v-for="sec in settingsSections"
-                    :key="sec.value"
-                    type="button"
-                    class="inline-flex min-h-11 cursor-pointer items-center rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
-                    :class="
-                        settingsSection === sec.value
-                            ? 'font-semibold text-foreground'
-                            : ''
-                    "
-                    :aria-pressed="settingsSection === sec.value"
-                    :aria-controls="`attendance-settings-${sec.value}`"
-                    @click="settingsSection = sec.value"
+                <template #actions
+                    ><Button
+                        class="min-h-11 sm:min-h-9"
+                        @click="settingsOpen = true"
+                        >Change settings</Button
+                    ></template
                 >
-                    {{ sec.label }}
-                </button>
-            </div>
-            <div
-                v-show="settingsSection === 'attendance'"
-                id="attendance-settings-attendance"
-                class="flex flex-col gap-4"
-            >
                 <p
                     v-if="!attendance.settings.current"
                     class="text-sm text-muted-foreground"
@@ -1532,149 +1558,152 @@ const settingsSection = ref<SettingsSection>('attendance');
                     suggestions from the clinic HR proposal; nothing counts
                     until you save.
                 </p>
-                <p v-else class="text-sm text-muted-foreground">
-                    In force since
-                    {{ attendance.settings.current.effectiveFrom }}.
-                </p>
-                <form
-                    class="grid max-w-xl gap-4 rounded-[22px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
-                    data-test="settings-form"
-                    @submit.prevent="saveSettings"
+                <PolicyFacts :facts="clockFacts" />
+                <PolicyVersions
+                    title="Saved versions"
+                    :rows="
+                        attendance.settings.history.map((v) => ({
+                            id: v.id,
+                            text: `From ${v.effectiveFrom}: ${v.summary}`,
+                            by: v.by,
+                        }))
+                    "
+                />
+                <HrFormDialog
+                    v-model:open="settingsOpen"
+                    title="Change attendance settings"
+                    :hero="{
+                        label: 'Applies from',
+                        value:
+                            hrDate(settingsForm.effective_from) ||
+                            'Choose a date',
+                        detail: 'Past days keep the settings they had.',
+                    }"
                 >
-                    <div class="grid gap-1">
-                        <Label for="grace-minutes">Grace minutes *</Label>
-                        <Input
-                            id="grace-minutes"
-                            v-model="settingsForm.grace_minutes"
-                            inputmode="numeric"
-                            class="min-h-11 sm:min-h-9"
-                            aria-describedby="grace-help"
-                        />
-                        <p
-                            id="grace-help"
-                            class="text-xs text-muted-foreground"
+                    <form
+                        id="attendance-settings-form"
+                        class="grid gap-4 sm:grid-cols-2"
+                        data-test="settings-form"
+                        @submit.prevent="
+                            saveSettings(() => (settingsOpen = false))
+                        "
+                    >
+                        <div class="grid content-start gap-1">
+                            <Label for="grace-minutes">Grace minutes *</Label>
+                            <Input
+                                id="grace-minutes"
+                                v-model="settingsForm.grace_minutes"
+                                inputmode="numeric"
+                                class="min-h-11 sm:min-h-9"
+                                aria-describedby="grace-help"
+                            />
+                            <p
+                                id="grace-help"
+                                class="text-xs text-muted-foreground"
+                            >
+                                Minutes after the shift starts before a clock-in
+                                counts as late, and before the end for leaving
+                                early.
+                            </p>
+                            <InputError :message="errors.grace_minutes" />
+                        </div>
+                        <div class="grid content-start gap-1">
+                            <Label for="forgotten-window"
+                                >Forgotten clock-out after (minutes) *</Label
+                            >
+                            <Input
+                                id="forgotten-window"
+                                v-model="settingsForm.forgotten_window_minutes"
+                                inputmode="numeric"
+                                class="min-h-11 sm:min-h-9"
+                                aria-describedby="forgotten-help"
+                            />
+                            <p
+                                id="forgotten-help"
+                                class="text-xs text-muted-foreground"
+                            >
+                                Minutes after the shift ends before "No
+                                clock-out" shows. Nothing is closed
+                                automatically.
+                            </p>
+                            <InputError
+                                :message="errors.forgotten_window_minutes"
+                            />
+                        </div>
+                        <div class="grid content-start gap-1">
+                            <Label for="correction-days"
+                                >Corrections up to (days back) *</Label
+                            >
+                            <Input
+                                id="correction-days"
+                                v-model="settingsForm.correction_days"
+                                inputmode="numeric"
+                                class="min-h-11 sm:min-h-9"
+                                aria-describedby="correction-help"
+                            />
+                            <p
+                                id="correction-help"
+                                class="text-xs text-muted-foreground"
+                            >
+                                How far back staff may propose a corrected time.
+                            </p>
+                            <InputError :message="errors.correction_days" />
+                        </div>
+                        <div class="grid content-start gap-1">
+                            <Label for="effective-from">Applies from *</Label>
+                            <DateField
+                                id="effective-from"
+                                v-model="settingsForm.effective_from"
+                                aria-describedby="effective-help"
+                            />
+                            <p
+                                id="effective-help"
+                                class="text-xs text-muted-foreground"
+                            >
+                                Past days keep the settings they had.
+                            </p>
+                            <InputError :message="errors.effective_from" />
+                        </div>
+                    </form>
+                    <template #foot>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            @click="settingsOpen = false"
+                            >Cancel</Button
                         >
-                            Minutes after the shift starts before a clock-in
-                            counts as late, and before the end for leaving
-                            early.
-                        </p>
-                        <InputError :message="errors.grace_minutes" />
-                    </div>
-                    <div class="grid gap-1">
-                        <Label for="forgotten-window"
-                            >Forgotten clock-out after (minutes) *</Label
-                        >
-                        <Input
-                            id="forgotten-window"
-                            v-model="settingsForm.forgotten_window_minutes"
-                            inputmode="numeric"
-                            class="min-h-11 sm:min-h-9"
-                            aria-describedby="forgotten-help"
-                        />
-                        <p
-                            id="forgotten-help"
-                            class="text-xs text-muted-foreground"
-                        >
-                            Minutes after the shift ends before "No clock-out"
-                            shows. Nothing is closed automatically.
-                        </p>
-                        <InputError
-                            :message="errors.forgotten_window_minutes"
-                        />
-                    </div>
-                    <div class="grid gap-1">
-                        <Label for="correction-days"
-                            >Corrections up to (days back) *</Label
-                        >
-                        <Input
-                            id="correction-days"
-                            v-model="settingsForm.correction_days"
-                            inputmode="numeric"
-                            class="min-h-11 sm:min-h-9"
-                            aria-describedby="correction-help"
-                        />
-                        <p
-                            id="correction-help"
-                            class="text-xs text-muted-foreground"
-                        >
-                            How far back staff may propose a corrected time.
-                        </p>
-                        <InputError :message="errors.correction_days" />
-                    </div>
-                    <div class="grid gap-1">
-                        <Label for="effective-from">Applies from *</Label>
-                        <DateField
-                            id="effective-from"
-                            v-model="settingsForm.effective_from"
-                            aria-describedby="effective-help"
-                        />
-                        <p
-                            id="effective-help"
-                            class="text-xs text-muted-foreground"
-                        >
-                            Past days keep the settings they had.
-                        </p>
-                        <InputError :message="errors.effective_from" />
-                    </div>
-                    <div>
                         <Button
                             type="submit"
-                            class="min-h-11 sm:min-h-9"
+                            form="attendance-settings-form"
                             :disabled="settingsForm.processing"
-                        >
-                            {{
+                            >{{
                                 settingsForm.processing
                                     ? 'Saving…'
                                     : 'Save settings'
-                            }}
-                        </Button>
-                    </div>
-                </form>
-                <div
-                    v-if="attendance.settings.history.length > 0"
-                    class="flex flex-col gap-2"
-                >
-                    <h3 class="text-sm font-semibold">Saved versions</h3>
-                    <ul class="flex flex-col gap-1 text-sm">
-                        <li
-                            v-for="v in attendance.settings.history"
-                            :key="v.id"
+                            }}</Button
                         >
-                            From {{ v.effectiveFrom }}: {{ v.summary }}
-                            <span class="text-muted-foreground"
-                                >({{ v.by }})</span
-                            >
-                        </li>
-                    </ul>
-                </div>
-            </div>
-            <div
-                v-show="settingsSection === 'overtime'"
-                id="attendance-settings-overtime"
-            >
-                <OvertimeSettingsForm
-                    :card="attendance.settings.overtime"
-                    :today="attendance.settings.today"
-                />
-            </div>
-            <div
-                v-show="settingsSection === 'location'"
-                id="attendance-settings-location"
-            >
-                <LocationCheckSettings
-                    v-if="attendance.settings.location"
-                    :card="attendance.settings.location"
-                />
-            </div>
-            <div
-                v-show="settingsSection === 'photos'"
-                id="attendance-settings-photos"
-            >
-                <PhotoStorageCard
-                    v-if="attendance.settings.photoStorage"
-                    :card="attendance.settings.photoStorage"
-                />
-            </div>
+                    </template>
+                </HrFormDialog>
+            </PolicyCard>
+            <OvertimeSettingsForm
+                v-if="settingsSection === 'overtime'"
+                :card="attendance.settings.overtime"
+                :today="attendance.settings.today"
+            />
+            <LocationCheckSettings
+                v-if="
+                    settingsSection === 'location' &&
+                    attendance.settings.location
+                "
+                :card="attendance.settings.location"
+            />
+            <PhotoStorageCard
+                v-if="
+                    settingsSection === 'photos' &&
+                    attendance.settings.photoStorage
+                "
+                :card="attendance.settings.photoStorage"
+            />
         </section>
 
         <!-- Clock out confirm (Daniel: only Clock out asks) -->

@@ -123,7 +123,10 @@ export function usePayrollPage(props: PayrollPageProps) {
         exports: 'Exports',
     };
     const tabs = computed(() =>
-        props.payroll.tabs.map((value) => ({ value, label: tabLabels[value] })),
+        // Tables and Settings open from HR Policies (owner, 28 Dec 2026).
+        props.payroll.tabs
+            .filter((value) => value !== 'tables' && value !== 'settings')
+            .map((value) => ({ value, label: tabLabels[value] })),
     );
     const selectTab = (value: string | number) =>
         router.get('/hr/payroll', { tab: value }, { preserveScroll: true });
@@ -383,7 +386,7 @@ export function usePayrollPage(props: PayrollPageProps) {
         key: crypto.randomUUID(),
         processing: false,
     });
-    const saveLineTypes = () => {
+    const saveLineTypes = (done?: () => void) => {
         lineTypes.processing = true;
         router.post(
             '/hr/payroll/line-types',
@@ -397,7 +400,10 @@ export function usePayrollPage(props: PayrollPageProps) {
             },
             {
                 preserveScroll: true,
-                onSuccess: () => (lineTypes.key = crypto.randomUUID()),
+                onSuccess: () => {
+                    lineTypes.key = crypto.randomUUID();
+                    done?.();
+                },
                 onFinish: () => (lineTypes.processing = false),
             },
         );
@@ -408,7 +414,7 @@ export function usePayrollPage(props: PayrollPageProps) {
         key: crypto.randomUUID(),
         processing: false,
     });
-    const saveRates = () => {
+    const saveRates = (done?: () => void) => {
         rates.processing = true;
         router.post(
             '/hr/payroll/rates',
@@ -420,7 +426,10 @@ export function usePayrollPage(props: PayrollPageProps) {
             },
             {
                 preserveScroll: true,
-                onSuccess: () => (rates.key = crypto.randomUUID()),
+                onSuccess: () => {
+                    rates.key = crypto.randomUUID();
+                    done?.();
+                },
                 onFinish: () => (rates.processing = false),
             },
         );

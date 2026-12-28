@@ -3,8 +3,13 @@
 // (everyone), each channel's switch, price and monthly cap, and the messages sent (Director, HR Manager). HR-PLAN 15.3.
 import { Head } from '@inertiajs/vue3';
 import { ChevronDown } from '@lucide/vue';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import HrHubTabs from '@/components/hr/HrHubTabs.vue';
+import HrPolicies from '@/components/hr/HrPolicies.vue';
+import PolicyCard from '@/components/hr/policies/PolicyCard.vue';
+import PolicyFacts from '@/components/hr/policies/PolicyFacts.vue';
+import PolicyRows from '@/components/hr/policies/PolicyRows.vue';
 import SyntheticNote from '@/components/hr/records/SyntheticNote.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -16,7 +21,11 @@ import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState, ErrorState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
 import { useMessagesPage } from '@/composables/hr/useMessagesPage';
-import type { MessagesPageProps } from '@/composables/hr/useMessagesPage';
+import type {
+    ChannelSettings,
+    MessagesPageProps,
+} from '@/composables/hr/useMessagesPage';
+import { HR_NOTE } from '@/lib/hr-ui';
 
 const props = defineProps<MessagesPageProps>();
 
@@ -29,6 +38,7 @@ const {
     forms,
     dirty,
     errorFor,
+    resetForm,
     save,
     sentPages,
     goSent,
@@ -37,33 +47,8 @@ const {
 } = useMessagesPage(props);
 
 // Page 102 C (owner, 9 Dec 2026): the hero shows the open section's figures from what the page already loaded.
-const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 const hero = computed(() => {
     const m = props.messages;
-
-    if (m.tab === 'settings' && m.settings) {
-        const on = m.settings.filter((c) => c.connected && c.enabled).length;
-
-        return {
-            label: 'Channels switched on',
-            value: `${on} of ${m.settings.length}`,
-            sub: m.settings[0] ? `${m.settings[0].month} so far` : '',
-            tiles: [
-                {
-                    label: 'Sent',
-                    value: String(sum(m.settings.map((c) => c.sent))),
-                },
-                {
-                    label: 'Failed',
-                    value: String(sum(m.settings.map((c) => c.failed))),
-                },
-                {
-                    label: 'Not sent (cap reached)',
-                    value: String(sum(m.settings.map((c) => c.skipped))),
-                },
-            ],
-        };
-    }
 
     if (m.tab === 'sent' && m.sent) {
         return {
@@ -89,6 +74,24 @@ const hero = computed(() => {
         })),
     };
 });
+// One channel is changed at a time, in a pop-up that starts from the saved values.
+const channel = ref<ChannelSettings | null>(null);
+const channelForm = computed(() =>
+    channel.value ? forms[channel.value.channel] : undefined,
+);
+const editChannel = (s: ChannelSettings) => {
+    resetForm(s);
+    channel.value = s;
+};
+const countLine = (s: ChannelSettings) =>
+    [
+        `${s.month}: ${s.sent} sent${s.monthlyCap ? ` of ${s.monthlyCap}` : ''}`,
+        s.cost && `cost ${s.cost}`,
+        s.failed && `${s.failed} failed`,
+        s.skipped && `${s.skipped} not sent (cap reached)`,
+    ]
+        .filter(Boolean)
+        .join(' · ');
 const tabCount = (value: string): number | null =>
     value === 'sent' && props.messages.sent ? props.messages.sent.total : null;
 // Owner, 9 Dec 2026 ("a lot of words"): the long explanations fold into closed rows; one line each stays in view.
@@ -103,8 +106,191 @@ const HERO_TILE =
 </script>
 
 <template>
-    <Head title="Messages" />
+    <Head :title="messages.tab === 'settings' ? 'HR Policies' : 'Messages'" />
+    <!-- Message channels, a page of HR Policies -->
+    <template v-if="messages.tab === 'settings' && messages.settings">
+        <HrPolicies section="messages" />
+        <div
+            class="flex min-w-0 flex-col gap-4 px-4 py-4 text-[14px] leading-[1.45] md:px-5"
+            data-test="message-settings"
+        >
+            <ErrorState v-if="failure" :message="failure" />
+            <div class="grid items-start gap-4 lg:grid-cols-3">
+                <PolicyCard
+                    v-for="s in messages.settings"
+                    :key="s.channel"
+                    :title="s.label"
+                    :sub="
+                        s.connected
+                            ? `${s.people} staff chose it.`
+                            : 'Settings open when this channel is connected.'
+                    "
+                    :data-test="`settings-${s.channel}`"
+                >
+                    <template #chip>
+                        <StatusBadge
+                            v-if="!s.connected"
+                            status="not_connected"
+                            label="Not connected"
+                            tone="neutral"
+                        />
+                        <StatusBadge
+                            v-else
+                            :status="s.enabled ? 'on' : 'off'"
+                            :label="s.enabled ? 'On' : 'Off'"
+                            :tone="s.enabled ? 'success' : 'neutral'"
+                        />
+                    </template>
+                    <template v-if="s.connected">
+                        <PolicyFacts
+                            :facts="[
+                                {
+                                    label: 'Price per message (RM)',
+                                    value:
+                                        s.price?.replace(/^RM /, '') ??
+                                        'Not set',
+                                },
+                                {
+                                    label: 'Monthly cap',
+                                    value: s.monthlyCap ?? 'Not set',
+                                },
+                            ]"
+                        />
+                        <p
+                            :class="HR_NOTE"
+                            class="tabular-nums"
+                            :data-test="`count-${s.channel}`"
+                        >
+                            {{ countLine(s) }}
+                        </p>
+                        <div>
+                            <Button
+                                variant="outline"
+                                class="min-h-11 sm:min-h-9"
+                                :aria-label="`Change ${s.label}`"
+                                @click="editChannel(s)"
+                                >Change</Button
+                            >
+                        </div>
+                    </template>
+                </PolicyCard>
+            </div>
+            <PolicyCard
+                title="What staff can be told"
+                sub="KPJaya sends only these messages. Nobody types message text, so a message never carries a patient, an amount, a leave type or reason, or an identity or bank value."
+            >
+                <PolicyRows
+                    :rows="
+                        messages.templates.map((t) => ({
+                            label: `${t.label}:`,
+                            value: `&quot;${t.example}&quot;`,
+                        }))
+                    "
+                />
+            </PolicyCard>
+        </div>
+        <HrFormDialog
+            :open="channel !== null"
+            :title="`Change ${channel?.label ?? ''}`"
+            description="A channel sends only when it is connected, switched on here and under its monthly cap. The price is the clinic's own figure, used to show this month's cost; KPJaya ships no number."
+            :hero="{
+                label: 'Channel',
+                value: channel?.label,
+                detail: channelForm?.enabled ? 'Switched on' : 'Switched off',
+            }"
+            width="sm:max-w-[520px]"
+            data-test="channel-sheet"
+            @update:open="(v: boolean) => !v && (channel = null)"
+        >
+            <form
+                v-if="channel && channelForm"
+                id="channel-form"
+                class="grid gap-4 sm:grid-cols-2"
+                @submit.prevent="save(channel, () => (channel = null))"
+            >
+                <div class="sm:col-span-2">
+                    <label class="flex min-h-11 items-center gap-3 text-sm"
+                        ><input
+                            v-model="channelForm.enabled"
+                            type="checkbox"
+                            class="size-5"
+                            :aria-invalid="
+                                errorFor(channel.channel, 'enabled')
+                                    ? 'true'
+                                    : undefined
+                            "
+                            aria-describedby="channel-enabled-error"
+                            :data-test="`enabled-${channel.channel}`"
+                        />
+                        Switched on</label
+                    >
+                    <InputError
+                        id="channel-enabled-error"
+                        :message="errorFor(channel.channel, 'enabled')"
+                    />
+                </div>
+                <div class="grid content-start gap-1.5">
+                    <Label for="channel-price">Price per message (RM)</Label>
+                    <Input
+                        id="channel-price"
+                        v-model="channelForm.price"
+                        inputmode="decimal"
+                        placeholder="Not set"
+                        class="max-lg:min-h-11"
+                        :aria-invalid="
+                            errorFor(channel.channel, 'price')
+                                ? 'true'
+                                : undefined
+                        "
+                        aria-describedby="channel-price-error"
+                    />
+                    <InputError
+                        id="channel-price-error"
+                        :message="errorFor(channel.channel, 'price')"
+                    />
+                </div>
+                <div class="grid content-start gap-1.5">
+                    <Label for="channel-cap">Monthly cap</Label>
+                    <Input
+                        id="channel-cap"
+                        v-model="channelForm.cap"
+                        inputmode="numeric"
+                        placeholder="Not set"
+                        class="max-lg:min-h-11"
+                        :aria-invalid="
+                            errorFor(channel.channel, 'monthly_cap')
+                                ? 'true'
+                                : undefined
+                        "
+                        aria-describedby="channel-cap-error"
+                    />
+                    <InputError
+                        id="channel-cap-error"
+                        :message="errorFor(channel.channel, 'monthly_cap')"
+                    />
+                </div>
+            </form>
+            <template #foot>
+                <Button type="button" variant="outline" @click="channel = null"
+                    >Cancel</Button
+                >
+                <Button
+                    type="submit"
+                    form="channel-form"
+                    :disabled="
+                        !channel ||
+                        !channelForm ||
+                        !dirty(channel) ||
+                        channelForm.processing
+                    "
+                    data-test="channel-save"
+                    >{{ channelForm?.processing ? 'Saving…' : 'Save' }}</Button
+                >
+            </template>
+        </HrFormDialog>
+    </template>
     <div
+        v-else
         class="flex min-w-0 flex-1 flex-col gap-4 pt-4 pb-5 text-[14px] leading-[1.45] [&>:not(header)]:mx-5"
         data-test="hr-messages"
     >
@@ -306,175 +492,6 @@ const HERO_TILE =
                     </ul>
                 </section>
             </div>
-        </section>
-
-        <!-- Settings -->
-        <section
-            v-if="messages.tab === 'settings' && messages.settings"
-            aria-labelledby="settings-title"
-            class="flex flex-col gap-3"
-            data-test="message-settings"
-        >
-            <h2 id="settings-title" class="sr-only">Channel settings</h2>
-            <div class="grid items-start gap-3 xl:grid-cols-3">
-                <article
-                    v-for="s in messages.settings"
-                    :key="s.channel"
-                    class="@container flex flex-col gap-3 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
-                    :data-test="`settings-${s.channel}`"
-                >
-                    <div
-                        class="flex flex-wrap items-start justify-between gap-2"
-                    >
-                        <div class="min-w-0">
-                            <h3 class="font-semibold">{{ s.label }}</h3>
-                            <p
-                                v-if="s.connected"
-                                class="text-sm text-muted-foreground"
-                            >
-                                {{ s.people }} staff chose it.
-                            </p>
-                        </div>
-                        <StatusBadge
-                            v-if="!s.connected"
-                            status="not_connected"
-                            label="Not connected"
-                            tone="neutral"
-                        />
-                        <StatusBadge
-                            v-else
-                            :status="s.enabled ? 'on' : 'off'"
-                            :label="s.enabled ? 'On' : 'Off'"
-                            :tone="s.enabled ? 'success' : 'neutral'"
-                        />
-                    </div>
-                    <p
-                        v-if="s.connected"
-                        class="text-sm tabular-nums"
-                        :data-test="`count-${s.channel}`"
-                    >
-                        {{ s.month }}: {{ s.sent }} sent<template
-                            v-if="s.monthlyCap"
-                        >
-                            of {{ s.monthlyCap }}</template
-                        ><template v-if="s.cost"> · cost {{ s.cost }}</template
-                        ><template v-if="s.failed">
-                            · {{ s.failed }} failed</template
-                        ><template v-if="s.skipped">
-                            · {{ s.skipped }} not sent (cap reached)</template
-                        >
-                    </p>
-                    <p
-                        v-if="!s.connected"
-                        class="text-sm text-muted-foreground"
-                        :data-test="`settings-closed-${s.channel}`"
-                    >
-                        Settings open when this channel is connected.
-                    </p>
-                    <form
-                        v-if="forms[s.channel] && s.connected"
-                        class="grid gap-3 @xl:grid-cols-[minmax(0,1fr)_12rem_10rem_auto] @xl:items-start"
-                        @submit.prevent="save(s)"
-                    >
-                        <!-- Centred on the fields beside it: their label (20 px) and gap (6 px) sit above them. -->
-                        <div class="flex flex-col gap-1 @xl:pt-[1.375rem]">
-                            <label
-                                class="flex min-h-11 items-center gap-3 text-sm"
-                            >
-                                <input
-                                    v-model="forms[s.channel].enabled"
-                                    type="checkbox"
-                                    class="size-5"
-                                    :disabled="!s.connected"
-                                    :aria-invalid="
-                                        errorFor(s.channel, 'enabled')
-                                            ? 'true'
-                                            : undefined
-                                    "
-                                    :aria-describedby="`enabled-${s.channel}-error`"
-                                    :data-test="`enabled-${s.channel}`"
-                                />
-                                Switched on
-                            </label>
-                            <InputError
-                                :id="`enabled-${s.channel}-error`"
-                                :message="errorFor(s.channel, 'enabled')"
-                            />
-                        </div>
-                        <div class="flex flex-col gap-1.5">
-                            <Label :for="`price-${s.channel}`"
-                                >Price per message (RM)</Label
-                            >
-                            <Input
-                                :id="`price-${s.channel}`"
-                                v-model="forms[s.channel].price"
-                                inputmode="decimal"
-                                placeholder="Not set"
-                                class="max-lg:min-h-11"
-                                :disabled="!s.connected"
-                                :aria-invalid="
-                                    errorFor(s.channel, 'price')
-                                        ? 'true'
-                                        : undefined
-                                "
-                                :aria-describedby="`price-${s.channel}-error`"
-                            />
-                            <InputError
-                                :id="`price-${s.channel}-error`"
-                                :message="errorFor(s.channel, 'price')"
-                            />
-                        </div>
-                        <div class="flex flex-col gap-1.5">
-                            <Label :for="`cap-${s.channel}`">Monthly cap</Label>
-                            <Input
-                                :id="`cap-${s.channel}`"
-                                v-model="forms[s.channel].cap"
-                                inputmode="numeric"
-                                placeholder="Not set"
-                                class="max-lg:min-h-11"
-                                :disabled="!s.connected"
-                                :aria-invalid="
-                                    errorFor(s.channel, 'monthly_cap')
-                                        ? 'true'
-                                        : undefined
-                                "
-                                :aria-describedby="`cap-${s.channel}-error`"
-                            />
-                            <InputError
-                                :id="`cap-${s.channel}-error`"
-                                :message="errorFor(s.channel, 'monthly_cap')"
-                            />
-                        </div>
-                        <Button
-                            type="submit"
-                            class="max-lg:min-h-11 @xl:mt-[1.625rem]"
-                            :variant="dirty(s) ? 'default' : 'outline'"
-                            :disabled="
-                                !s.connected ||
-                                !dirty(s) ||
-                                forms[s.channel].processing
-                            "
-                            :data-test="`save-${s.channel}`"
-                            >Save</Button
-                        >
-                    </form>
-                </article>
-            </div>
-            <details :class="FOLD" data-test="settings-how">
-                <summary :class="FOLD_SUMMARY">
-                    How sending works
-                    <ChevronDown
-                        class="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
-                        aria-hidden="true"
-                    />
-                </summary>
-                <!-- prettier-ignore -->
-                <p class="px-4 pb-4 text-muted-foreground">
-                    A channel sends only when it is connected, switched on here and under its
-                    monthly cap. The price is the clinic's own figure, used to show this
-                    month's cost; KPJaya ships no number.
-                </p>
-            </details>
         </section>
 
         <!-- Sent -->

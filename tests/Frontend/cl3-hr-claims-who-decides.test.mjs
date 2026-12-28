@@ -16,5 +16,5 @@ test('the approvals tab says who decides, from the real rules', () => {
     assert.match(page, /Only a Director approves an HR Manager's claim\./);
     assert.match(page, /claims\.approvals\.rules\.directorLevel/);
     assert.match(page, /No Director level is set\./);
-    assert.match(page, /never the claimant or the person who approved it/);
+    assert.match(page, /never the claimant or the person who\s+approved it/);
 });

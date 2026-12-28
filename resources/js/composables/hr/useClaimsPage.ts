@@ -94,7 +94,10 @@ export function useClaimsPage(props: ClaimsPageProps) {
         settings: 'Settings',
     };
     const tabs = computed(() =>
-        props.claims.tabs.map((value) => ({ value, label: tabLabels[value] })),
+        // Settings open from HR Policies (owner, 28 Dec 2026).
+        props.claims.tabs
+            .filter((value) => value !== 'settings')
+            .map((value) => ({ value, label: tabLabels[value] })),
     );
     const selectTab = (value: string | number) =>
         router.get('/hr/claims', { tab: value }, { preserveScroll: true });
@@ -299,7 +302,7 @@ export function useClaimsPage(props: ClaimsPageProps) {
             }),
         { immediate: true },
     );
-    const saveSettings = () => {
+    const saveSettings = (done?: () => void) => {
         settingsForm.processing = true;
         router.post(
             '/hr/claims/settings',
@@ -311,6 +314,7 @@ export function useClaimsPage(props: ClaimsPageProps) {
             },
             {
                 preserveScroll: true,
+                onSuccess: () => done?.(),
                 onFinish: () => (settingsForm.processing = false),
             },
         );

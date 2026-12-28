@@ -94,7 +94,10 @@ export function useLettersPage(props: LettersPageProps) {
         templates: 'Templates',
     };
     const tabs = computed(() =>
-        props.letters.tabs.map((value) => ({ value, label: tabLabels[value] })),
+        // templates opens from HR Policies (owner, 28 Dec 2026).
+        props.letters.tabs
+            .filter((value) => value !== 'templates')
+            .map((value) => ({ value, label: tabLabels[value] })),
     );
     // The pill moves on the click; the page keeps its state while the server answers, so the slide stays smooth.
     const shownTab = ref<string>(props.letters.tab);

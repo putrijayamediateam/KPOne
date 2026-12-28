@@ -207,19 +207,19 @@ class RecordsController extends Controller
 
     public function saveRetention(Request $request, DocumentService $documents): RedirectResponse
     {
-        return $this->run($request, route('hr.records.index', ['tab' => 'files']), 'Retention saved.', fn () => $documents->saveRetention($request->user(),
+        return $this->run($request, route('hr.records.index', ['tab' => 'settings']), 'Retention saved.', fn () => $documents->saveRetention($request->user(),
             $request->only(['category', 'retention_days', 'expected_lock_version', 'idempotency_key'])));
     }
 
     public function addChecklistItem(Request $request, ChecklistService $checklists): RedirectResponse
     {
-        return $this->run($request, route('hr.records.index', ['tab' => 'files']), 'Item added.', fn () => $checklists->addItem($request->user(),
+        return $this->run($request, route('hr.records.index', ['tab' => 'settings']), 'Item added.', fn () => $checklists->addItem($request->user(),
             $request->only(['list', 'label', 'about_account', 'idempotency_key'])));
     }
 
     public function archiveChecklistItem(Request $request, ChecklistService $checklists, string $checklistItem): RedirectResponse
     {
-        return $this->run($request, route('hr.records.index', ['tab' => 'files']), 'Item archived.', fn () => $checklists->archiveItem($request->user(), $checklistItem,
+        return $this->run($request, route('hr.records.index', ['tab' => 'settings']), 'Item archived.', fn () => $checklists->archiveItem($request->user(), $checklistItem,
             $request->only(['expected_lock_version', 'idempotency_key'])));
     }
 

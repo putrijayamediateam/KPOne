@@ -46,7 +46,9 @@ final class RecordsPageService
         $canFiles = $actor->can(RecordPermissions::VIEW_ORGANISATION);
         $canManage = $actor->can(RecordPermissions::MANAGE);
         $tabs = array_keys(array_filter(['my' => $canOwn, 'files' => $canFiles]));
-        $tab = in_array($query['tab'] ?? null, $tabs, true) ? (string) $query['tab'] : ($tabs[0] ?? 'my');
+        // The settings open on HR Policies, not as a tab of this page (owner, 28 Dec 2026).
+        $openable = $canManage ? [...$tabs, 'settings'] : $tabs;
+        $tab = in_array($query['tab'] ?? null, $openable, true) ? (string) $query['tab'] : ($tabs[0] ?? 'my');
 
         return [
             'tab' => $tab,
@@ -59,7 +61,7 @@ final class RecordsPageService
             'payslips' => $canOwn && $tab === 'my' ? $this->payslips->mine($actor) : [],
             'files' => $canFiles && $tab === 'files' ? $this->files($actor, $query) : null,
             // HR-4b settings (retention and checklist items) sit under Staff files, for managers.
-            'settings' => $canManage && $tab === 'files' ? $this->settings($actor) : null,
+            'settings' => $canManage && $tab === 'settings' ? $this->settings($actor) : null,
         ];
     }
 

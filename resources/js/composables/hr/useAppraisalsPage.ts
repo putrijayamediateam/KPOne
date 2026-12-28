@@ -74,10 +74,13 @@ export function useAppraisalsPage(props: AppraisalsPageProps) {
         criteria: 'Criteria',
     };
     const tabs = computed(() =>
-        props.appraisals.tabs.map((value) => ({
-            value,
-            label: tabLabels[value],
-        })),
+        // criteria opens from HR Policies (owner, 28 Dec 2026).
+        props.appraisals.tabs
+            .filter((value) => value !== 'criteria')
+            .map((value) => ({
+                value,
+                label: tabLabels[value],
+            })),
     );
     const selectTab = (value: string | number) =>
         router.get('/hr/appraisals', { tab: value }, { preserveScroll: true });

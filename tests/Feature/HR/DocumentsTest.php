@@ -161,7 +161,7 @@ class DocumentsTest extends VisitTestCase
         $save(0, 0)->assertSessionHasErrors('retention_days');
         // A first retention waits GRACE_DAYS before the purge may use it (Suresh, S1).
         $save(30, 0)->assertSessionHasNoErrors();
-        $this->get(route('hr.records.index', ['tab' => 'files']))->assertInertia(fn (Assert $page) => $page->where('records.settings.retentions.0.days', null)
+        $this->get(route('hr.records.index', ['tab' => 'settings']))->assertInertia(fn (Assert $page) => $page->where('records.settings.retentions.0.days', null)
             ->where('records.settings.retentions.0.pendingDays', 30)->where('records.settings.retentions.0.pendingFrom', '2027-03-15'));
         $this->assertSame(0, app(DocumentService::class)->purgeExpired());
 
@@ -184,10 +184,10 @@ class DocumentsTest extends VisitTestCase
         $this->selectBranch($hr);
         $save(3000, 1)->assertSessionHasNoErrors();
         $save(10, 2)->assertSessionHasNoErrors();
-        $this->get(route('hr.records.index', ['tab' => 'files']))->assertInertia(fn (Assert $page) => $page->where('records.settings.retentions.0.days', 3000)
+        $this->get(route('hr.records.index', ['tab' => 'settings']))->assertInertia(fn (Assert $page) => $page->where('records.settings.retentions.0.days', 3000)
             ->where('records.settings.retentions.0.pendingDays', 10));
         $save('', 3)->assertSessionHasNoErrors();
-        $this->get(route('hr.records.index', ['tab' => 'files']))->assertInertia(fn (Assert $page) => $page->where('records.settings.retentions.0.days', null)
+        $this->get(route('hr.records.index', ['tab' => 'settings']))->assertInertia(fn (Assert $page) => $page->where('records.settings.retentions.0.days', null)
             ->where('records.settings.retentions.0.pendingDays', null));
         $save(30, 1)->assertSessionHasErrors(['records' => 'This was changed by someone else. Reload to see the latest version.']);
     }

@@ -24,8 +24,11 @@ test('Classic Attendance renders its own markup and no V2 part', () => {
 });
 
 test('Classic Settings Save sends without keeping page state, and renews its key once saved', () => {
-    assert.match(composable, /const saveSettings = \(\) => sendSettings\(\);/);
-    assert.match(classic, /@submit\.prevent="saveSettings"/);
+    assert.match(
+        composable,
+        /const saveSettings = \(done\?: \(\) => void\) => sendSettings\(done\);/,
+    );
+    assert.match(classic, /saveSettings\(\(\) => \(settingsOpen = false\)\)/);
     assert.match(
         composable,
         /onSuccess: \(\) => \{\s+settingsForm\.key = crypto\.randomUUID\(\);/,

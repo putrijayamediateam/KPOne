@@ -461,6 +461,10 @@ final class PayrollSetupService
      */
     public function deciderRefusal(User $actor, int $enteredBy, ?int $workerUserId, string $verb = 'checks'): ?string
     {
+        // Owner, 28 Dec 2026: the HR Manager also checks tables they entered. Pay profiles keep the second person.
+        if ($enteredBy === $actor->id && $verb === 'checks' && $actor->hasRole('hr_manager')) {
+            return null;
+        }
         if ($enteredBy === $actor->id) {
             return "Someone else {$verb} this. You entered it.";
         }

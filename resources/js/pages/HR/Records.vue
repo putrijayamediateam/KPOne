@@ -3,7 +3,11 @@
 import { Head, Link } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import HelpfulInfo from '@/components/billing/HelpfulInfo.vue';
+import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import HrHubTabs from '@/components/hr/HrHubTabs.vue';
+import HrPolicies from '@/components/hr/HrPolicies.vue';
+import PolicyCard from '@/components/hr/policies/PolicyCard.vue';
+import PolicyTable from '@/components/hr/policies/PolicyTable.vue';
 import CorrectionSheet from '@/components/hr/records/CorrectionSheet.vue';
 import DocumentList from '@/components/hr/records/DocumentList.vue';
 import OutsideExportCard from '@/components/hr/records/OutsideExportCard.vue';
@@ -35,6 +39,7 @@ import { StatusBadge } from '@/components/ui/status';
 import { useRecordsPage } from '@/composables/hr/useRecordsPage';
 import type { RecordsPageProps } from '@/composables/hr/useRecordsPage';
 import { openRow } from '@/composables/useRowLink';
+import { HR_ROW } from '@/lib/hr-ui';
 
 const props = defineProps<RecordsPageProps>();
 
@@ -62,12 +67,16 @@ const {
     correctionStatus,
     retentionConfirm,
     retentionLine,
-    askRetention,
+    editRetention,
+    retentionEdit,
+    reviewRetention,
+    dayCount,
     retentionAsked,
     retentionMessage,
     sendRetention,
     retentionDays,
     newItem,
+    startItem,
     addItem,
     archiveItem,
     files,
@@ -86,6 +95,13 @@ const {
     startLocum,
     sendLocum,
 } = useRecordsPage(props);
+
+const CHECKLISTS = [
+    { value: 'onboarding', label: 'Onboarding' },
+    { value: 'offboarding', label: 'Offboarding' },
+] as const;
+const itemsOf = (list: string) =>
+    props.records.settings?.items.filter((i) => i.list === list) ?? [];
 
 // Contact, open-file and locum panels (owner picked A, 9 Dec): the Open shifts panel look; the band repeats what is typed.
 const RECORDS_BAND =
@@ -175,10 +191,232 @@ const pillBadge =
 <template>
     <Head
         :title="
-            records.tabs.includes('files') ? 'Staff files' : 'My HR details'
+            records.settings
+                ? 'HR Policies'
+                : records.tabs.includes('files')
+                  ? 'Staff files'
+                  : 'My HR details'
         "
     />
-    <div class="flex w-full flex-col gap-4 px-4 py-4 md:px-5">
+    <!-- Documents and checklist items, a page of HR Policies -->
+    <template v-if="records.settings">
+        <HrPolicies section="records" />
+        <div
+            class="flex min-w-0 flex-col gap-4 px-4 py-4 text-[14px] leading-[1.45] md:px-5"
+            data-test="records-settings"
+        >
+            <ErrorState
+                v-if="errors.records && !retentionConfirm.row"
+                :message="errors.records"
+            />
+            <PolicyCard
+                title="Documents and checklist settings"
+                :sub="`How long documents are kept: days after the person's last employment period ends. KPJaya ships no number; until you enter one, documents of that type are kept. The files of anyone with no ended employment period are always kept. A first or shorter retention starts after ${records.settings.graceDays} days, so a mistake can be undone.`"
+            >
+                <PolicyTable
+                    caption="How long documents are kept"
+                    :heads="['Document', 'Kept for', '']"
+                    :widths="['w-[38%]', '', 'w-28']"
+                >
+                    <tr
+                        v-for="r in records.settings.retentions"
+                        :key="r.category"
+                        data-test="retention-row"
+                    >
+                        <th scope="row">{{ r.label }}</th>
+                        <td>
+                            {{
+                                r.days === null
+                                    ? 'Not set (kept)'
+                                    : dayCount(r.days)
+                            }}<span
+                                v-if="r.pendingDays && r.pendingFrom"
+                                class="block text-[12.5px] text-muted-foreground"
+                                >Changes to {{ dayCount(r.pendingDays) }} on
+                                {{ dateLabel(r.pendingFrom) }}</span
+                            >
+                        </td>
+                        <td>
+                            <button
+                                type="button"
+                                :class="HR_ROW.blue"
+                                :aria-label="`Change how long ${r.label} is kept`"
+                                @click="editRetention(r)"
+                            >
+                                Change
+                            </button>
+                        </td>
+                    </tr>
+                </PolicyTable>
+            </PolicyCard>
+            <div class="grid items-start gap-4 lg:grid-cols-2">
+                <PolicyCard
+                    v-for="list in CHECKLISTS"
+                    :key="list.value"
+                    :title="list.label"
+                    sub="Checklist items"
+                    :data-test="`checklist-${list.value}`"
+                >
+                    <p
+                        v-if="!itemsOf(list.value).length"
+                        class="text-[13.5px] text-muted-foreground"
+                    >
+                        No items yet.
+                    </p>
+                    <PolicyTable
+                        v-else
+                        :caption="`${list.label} checklist items`"
+                        :heads="['Item', '']"
+                        :widths="['', 'w-28']"
+                    >
+                        <tr v-for="item in itemsOf(list.value)" :key="item.id">
+                            <th scope="row">
+                                {{ item.label
+                                }}<span
+                                    v-if="item.aboutAccount"
+                                    class="block text-[12px] font-normal text-muted-foreground"
+                                    >asks the account administrator</span
+                                >
+                            </th>
+                            <td>
+                                <button
+                                    type="button"
+                                    :class="HR_ROW.blue"
+                                    :aria-label="`Archive ${item.label}`"
+                                    @click="archiveItem(item)"
+                                >
+                                    Archive
+                                </button>
+                            </td>
+                        </tr>
+                    </PolicyTable>
+                    <div>
+                        <Button
+                            variant="outline"
+                            class="min-h-11 sm:min-h-9"
+                            :aria-label="`Add item to ${list.label}`"
+                            @click="startItem(list.value)"
+                            >Add item</Button
+                        >
+                    </div>
+                </PolicyCard>
+            </div>
+        </div>
+        <HrFormDialog
+            :open="retentionEdit !== null"
+            title="Change how long it is kept"
+            description="Days after the person's last employment period ends. Leave it empty to keep these documents."
+            :hero="{
+                label: 'Document',
+                value: retentionEdit?.label,
+                detail: retentionEdit
+                    ? retentionLine(retentionEdit)
+                    : undefined,
+            }"
+            width="sm:max-w-[480px]"
+            data-test="retention-sheet"
+            @update:open="(v: boolean) => !v && (retentionEdit = null)"
+        >
+            <form
+                v-if="retentionEdit"
+                id="retention-form"
+                class="grid gap-1.5"
+                data-test="retention-form"
+                @submit.prevent="reviewRetention"
+            >
+                <Label for="retention-days">Days</Label>
+                <Input
+                    id="retention-days"
+                    v-model="retentionDays[retentionEdit.category]"
+                    type="number"
+                    min="1"
+                    max="36500"
+                    inputmode="numeric"
+                    class="max-lg:h-11"
+                    placeholder="Not set"
+                />
+            </form>
+            <template #foot>
+                <Button
+                    type="button"
+                    variant="outline"
+                    @click="retentionEdit = null"
+                    >Cancel</Button
+                >
+                <Button type="submit" form="retention-form">Save</Button>
+            </template>
+        </HrFormDialog>
+        <HrFormDialog
+            v-model:open="newItem.open"
+            title="Add a checklist item"
+            :hero="{
+                label:
+                    CHECKLISTS.find((l) => l.value === newItem.list)?.label ??
+                    '',
+                value: newItem.label.trim() || 'New item',
+                detail: newItem.aboutAccount
+                    ? 'Asks the account administrator'
+                    : undefined,
+            }"
+            width="sm:max-w-[480px]"
+            data-test="item-sheet"
+        >
+            <form id="item-form" class="grid gap-4" @submit.prevent="addItem">
+                <div class="grid gap-1.5">
+                    <Label for="item-label">Item</Label>
+                    <Input
+                        id="item-label"
+                        v-model="newItem.label"
+                        maxlength="160"
+                        class="max-lg:h-11"
+                        :aria-invalid="!!errors.label"
+                    />
+                    <InputError :message="errors.label" />
+                </div>
+                <label
+                    class="flex min-h-11 items-center gap-2 text-sm lg:min-h-8"
+                    ><input
+                        v-model="newItem.aboutAccount"
+                        type="checkbox"
+                        class="size-4"
+                    />
+                    About the KPJaya account (HR asks the account
+                    administrator)</label
+                >
+            </form>
+            <template #foot>
+                <Button
+                    type="button"
+                    variant="outline"
+                    @click="newItem.open = false"
+                    >Cancel</Button
+                >
+                <Button
+                    type="submit"
+                    form="item-form"
+                    :disabled="newItem.processing"
+                    >{{ newItem.processing ? 'Saving…' : 'Add item' }}</Button
+                >
+            </template>
+        </HrFormDialog>
+        <OperationalConfirmDialog
+            :open="retentionConfirm.row !== null"
+            title="Save this retention?"
+            :description="retentionMessage"
+            :hero="{
+                label: 'Keep files for',
+                value: retentionAsked,
+                detail: `${retentionConfirm.row?.label ?? ''}, after the last day`,
+            }"
+            confirm-label="Save"
+            processing-label="Saving…"
+            :processing="retentionConfirm.processing"
+            :error="errors.retention_days ?? errors.records"
+            @update:open="(v: boolean) => !v && (retentionConfirm.row = null)"
+            @confirm="sendRetention"
+        />
+    </template>
+    <div v-else class="flex w-full flex-col gap-4 px-4 py-4 md:px-5">
         <div class="flex flex-col gap-1">
             <!-- People hub (owner, 9 Dec 2026): the hub tabs beside the title, this page's sections on the right. -->
             <!-- leading-[1.45] as on Credentials and Job applications, so the hub tabs sit on the same line on all three. -->
@@ -974,198 +1212,6 @@ const pillBadge =
                     v-if="records.tab === 'files' && records.canManage"
                 />
 
-                <!-- HR-4b settings: retention per document type and checklist items (managers, under Staff files) -->
-                <details
-                    v-if="records.tab === 'files' && records.settings"
-                    class="rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
-                    data-test="records-settings"
-                >
-                    <summary
-                        class="min-h-11 cursor-pointer content-center text-sm font-semibold lg:min-h-0"
-                    >
-                        Documents and checklist settings
-                    </summary>
-                    <div class="mt-4 grid gap-6 lg:grid-cols-2">
-                        <section
-                            aria-labelledby="retention-title"
-                            class="flex flex-col gap-3"
-                        >
-                            <h3
-                                id="retention-title"
-                                class="text-sm font-semibold"
-                            >
-                                How long documents are kept
-                            </h3>
-                            <p class="text-xs text-muted-foreground">
-                                Days after the person's last employment period
-                                ends. KPJaya ships no number; until you enter
-                                one, documents of that type are kept. The files
-                                of anyone with no ended employment period are
-                                always kept. A first or shorter retention starts
-                                after {{ records.settings.graceDays }}
-                                days, so a mistake can be undone.
-                            </p>
-                            <ErrorState
-                                v-if="errors.records && !retentionConfirm.row"
-                                :message="errors.records"
-                            />
-                            <form
-                                v-for="r in records.settings.retentions"
-                                :key="r.category"
-                                class="flex flex-col gap-1"
-                                data-test="retention-form"
-                                @submit.prevent="askRetention(r)"
-                            >
-                                <div class="flex flex-wrap items-end gap-2">
-                                    <div class="grid min-w-0 gap-1.5">
-                                        <Label :for="`retention-${r.category}`"
-                                            >{{ r.label }} (days)</Label
-                                        >
-                                        <Input
-                                            :id="`retention-${r.category}`"
-                                            v-model="retentionDays[r.category]"
-                                            type="number"
-                                            min="1"
-                                            max="36500"
-                                            inputmode="numeric"
-                                            class="w-32 max-lg:h-11"
-                                            placeholder="Not set"
-                                        />
-                                    </div>
-                                    <Button
-                                        type="submit"
-                                        variant="outline"
-                                        class="max-lg:min-h-11"
-                                        >Save</Button
-                                    >
-                                </div>
-                                <p class="text-xs text-muted-foreground">
-                                    {{ retentionLine(r) }}
-                                </p>
-                            </form>
-                            <InputError :message="errors.retention_days" />
-                        </section>
-                        <section
-                            aria-labelledby="items-title"
-                            class="flex flex-col gap-3"
-                        >
-                            <h3 id="items-title" class="text-sm font-semibold">
-                                Checklist items
-                            </h3>
-                            <div
-                                v-for="list in [
-                                    'onboarding',
-                                    'offboarding',
-                                ] as const"
-                                :key="list"
-                                class="flex flex-col gap-2"
-                            >
-                                <p class="text-sm font-medium">
-                                    {{
-                                        list === 'onboarding'
-                                            ? 'Onboarding'
-                                            : 'Offboarding'
-                                    }}
-                                </p>
-                                <p
-                                    v-if="
-                                        !records.settings.items.some(
-                                            (i) => i.list === list,
-                                        )
-                                    "
-                                    class="text-sm text-muted-foreground"
-                                >
-                                    No items yet.
-                                </p>
-                                <ul class="flex flex-col divide-y">
-                                    <li
-                                        v-for="item in records.settings.items.filter(
-                                            (i) => i.list === list,
-                                        )"
-                                        :key="item.id"
-                                        class="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
-                                    >
-                                        <span
-                                            >{{ item.label
-                                            }}<span
-                                                v-if="item.aboutAccount"
-                                                class="text-muted-foreground"
-                                            >
-                                                · asks the account
-                                                administrator</span
-                                            ></span
-                                        >
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            class="max-lg:min-h-11"
-                                            @click="archiveItem(item)"
-                                            >Archive</Button
-                                        >
-                                    </li>
-                                </ul>
-                            </div>
-                            <form
-                                class="flex flex-col gap-3 border-t pt-3"
-                                @submit.prevent="addItem"
-                            >
-                                <div class="grid gap-1.5">
-                                    <Label for="item-list"
-                                        ><span id="item-list-label"
-                                            >List</span
-                                        ></Label
-                                    >
-                                    <OperationalSelect
-                                        id="item-list"
-                                        labelledby="item-list-label"
-                                        v-model="newItem.list"
-                                        trigger-class="max-lg:h-11"
-                                        label="List"
-                                        :options="[
-                                            {
-                                                value: 'onboarding',
-                                                label: 'Onboarding',
-                                            },
-                                            {
-                                                value: 'offboarding',
-                                                label: 'Offboarding',
-                                            },
-                                        ]"
-                                    />
-                                </div>
-                                <div class="grid gap-1.5">
-                                    <Label for="item-label">Item</Label>
-                                    <Input
-                                        id="item-label"
-                                        v-model="newItem.label"
-                                        maxlength="160"
-                                        class="max-lg:h-11"
-                                        :aria-invalid="!!errors.label"
-                                    />
-                                    <InputError :message="errors.label" />
-                                </div>
-                                <label
-                                    class="flex min-h-11 items-center gap-2 text-sm lg:min-h-0"
-                                >
-                                    <input
-                                        v-model="newItem.aboutAccount"
-                                        type="checkbox"
-                                        class="size-4"
-                                    />
-                                    About the KPJaya account (HR asks the
-                                    account administrator)
-                                </label>
-                                <Button
-                                    type="submit"
-                                    variant="outline"
-                                    class="self-start max-lg:min-h-11"
-                                    :disabled="newItem.processing"
-                                    >Add item</Button
-                                >
-                            </form>
-                        </section>
-                    </div>
-                </details>
                 <HelpfulInfo :about="filesHelpAbout" :tips="filesHelpTips" />
             </div>
         </section>
@@ -1547,23 +1593,6 @@ const pillBadge =
                 </div>
             </SheetContent>
         </Sheet>
-
-        <OperationalConfirmDialog
-            :open="retentionConfirm.row !== null"
-            title="Save this retention?"
-            :description="retentionMessage"
-            :hero="{
-                label: 'Keep files for',
-                value: retentionAsked,
-                detail: `${retentionConfirm.row?.label ?? ''}, after the last day`,
-            }"
-            confirm-label="Save"
-            processing-label="Saving…"
-            :processing="retentionConfirm.processing"
-            :error="errors.retention_days ?? errors.records"
-            @update:open="(v: boolean) => !v && (retentionConfirm.row = null)"
-            @confirm="sendRetention"
-        />
 
         <OperationalConfirmDialog
             :open="withdrawing !== null"

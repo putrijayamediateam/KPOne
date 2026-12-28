@@ -4,7 +4,11 @@
 import { Head, Link } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import HelpfulInfo from '@/components/billing/HelpfulInfo.vue';
+import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import HrHubTabs from '@/components/hr/HrHubTabs.vue';
+import HrPolicies from '@/components/hr/HrPolicies.vue';
+import PolicyCard from '@/components/hr/policies/PolicyCard.vue';
+import PolicyTable from '@/components/hr/policies/PolicyTable.vue';
 import SyntheticNote from '@/components/hr/records/SyntheticNote.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -27,6 +31,7 @@ import { EmptyState, ErrorState } from '@/components/ui/state';
 import { useLettersPage } from '@/composables/hr/useLettersPage';
 import type { LettersPageProps } from '@/composables/hr/useLettersPage';
 import { openRow } from '@/composables/useRowLink';
+import { HR_ROW } from '@/lib/hr-ui';
 
 const props = defineProps<LettersPageProps>();
 
@@ -160,8 +165,300 @@ const tplLangHasError = (l: 'en' | 'bm') =>
 </script>
 
 <template>
-    <Head title="Letters" />
+    <Head :title="shownTab === 'templates' ? 'HR Policies' : 'Letters'" />
+    <!-- Letter templates (Director, HR Manager), a page of HR Policies -->
+    <template v-if="shownTab === 'templates'">
+        <HrPolicies section="letters" />
+        <div
+            class="flex min-w-0 flex-col gap-4 px-4 py-4 text-[14px] leading-[1.45] md:px-5"
+            data-test="letter-templates"
+        >
+            <ErrorState
+                v-if="failure && !tpl.open && !retiring"
+                :message="failure"
+            />
+            <PolicyCard
+                title="Templates"
+                sub="KPJaya ships no letter wording. Have the clinic's adviser approve each template before real use."
+            >
+                <template #actions
+                    ><Button
+                        class="min-h-11 sm:min-h-9"
+                        data-test="template-new"
+                        @click="startTemplate()"
+                        >New template</Button
+                    ></template
+                >
+                <EmptyState
+                    v-if="!letters.templates.length"
+                    title="No templates yet."
+                    description="Write the clinic's own wording in English and Malay."
+                />
+                <PolicyTable
+                    v-else
+                    caption="Letter templates"
+                    :heads="['Template', 'Kind of letter', '']"
+                    :widths="['w-[42%]', '', 'w-36']"
+                >
+                    <tr
+                        v-for="template in letters.templates"
+                        :key="template.id"
+                        :class="
+                            template.retired
+                                ? ''
+                                : 'cursor-pointer hover:bg-muted/60'
+                        "
+                        data-test="letter-template"
+                        @click="
+                            openRow(
+                                $event,
+                                template.retired
+                                    ? null
+                                    : () => startTemplate(template),
+                            )
+                        "
+                    >
+                        <th scope="row">{{ template.title }}</th>
+                        <td>
+                            {{ template.typeLabel }} · version
+                            {{ template.version }}
+                        </td>
+                        <td>
+                            <span
+                                v-if="template.retired"
+                                :class="[chip, TONE.mute]"
+                                >Retired</span
+                            >
+                            <template v-else>
+                                <button
+                                    type="button"
+                                    :class="HR_ROW.blue"
+                                    :aria-label="`Edit ${template.title}`"
+                                    @click="startTemplate(template)"
+                                >
+                                    Edit
+                                </button>
+                                <button
+                                    type="button"
+                                    :class="HR_ROW.red"
+                                    :aria-label="`Retire ${template.title}`"
+                                    @click="askRetire(template)"
+                                >
+                                    Retire
+                                </button>
+                            </template>
+                        </td>
+                    </tr>
+                </PolicyTable>
+            </PolicyCard>
+        </div>
+        <HrFormDialog
+            v-model:open="tpl.open"
+            :title="tpl.id ? 'Edit template' : 'New template'"
+            description="Each save is a new version. Letters already issued keep their own text."
+            :hero="{
+                label: 'Letter template',
+                value: tpl.title || 'Untitled template',
+                detail:
+                    [
+                        tpl.type && props.letters.types[tpl.type],
+                        detailsAllowed && 'Takes a paragraph',
+                    ]
+                        .filter(Boolean)
+                        .join(' · ') || undefined,
+            }"
+            width="sm:max-w-[680px]"
+            data-test="template-sheet"
+        >
+            <form
+                id="template-form"
+                class="flex flex-col gap-3"
+                @submit.prevent="saveTemplate"
+            >
+                <ErrorState v-if="failure" :message="failure" />
+                <section v-if="!tpl.id" class="flex flex-col gap-1.5">
+                    <p id="tpl-type-label" class="text-[12.5px] font-medium">
+                        Kind of letter *
+                    </p>
+                    <div
+                        class="relative grid grid-cols-2 rounded-[18px] bg-muted p-[3px] sm:inline-flex sm:w-fit sm:max-w-full sm:flex-wrap sm:rounded-full"
+                        role="group"
+                        aria-labelledby="tpl-type-label"
+                        data-test="template-type"
+                    >
+                        <SlidingPill />
+                        <Button
+                            v-for="k in option(letters.types)"
+                            :key="k.value"
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            class="min-h-11 rounded-full sm:min-h-8"
+                            :class="
+                                tpl.type === k.value
+                                    ? 'bg-card text-foreground shadow-card hover:bg-card hover:text-foreground'
+                                    : 'text-muted-foreground'
+                            "
+                            :aria-pressed="tpl.type === k.value"
+                            @click="tpl.type = k.value"
+                            >{{ k.label }}</Button
+                        >
+                    </div>
+                    <InputError :message="errors.type" />
+                </section>
+                <section class="flex flex-col gap-3">
+                    <div
+                        class="relative grid grid-cols-2 rounded-full bg-muted p-[3px]"
+                        role="group"
+                        aria-label="Language"
+                        data-test="template-language"
+                    >
+                        <SlidingPill />
+                        <Button
+                            v-for="l in [
+                                { value: 'en', label: 'English' },
+                                { value: 'bm', label: 'Malay' },
+                            ] as const"
+                            :key="l.value"
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            class="min-h-11 gap-1.5 rounded-full sm:min-h-8"
+                            :class="
+                                tplLang === l.value
+                                    ? 'bg-card text-foreground shadow-card hover:bg-card hover:text-foreground'
+                                    : 'text-muted-foreground'
+                            "
+                            :aria-pressed="tplLang === l.value"
+                            @click="tplLang = l.value"
+                            >{{ l.label
+                            }}<template v-if="tplLangHasError(l.value)"
+                                ><span
+                                    class="size-1.5 rounded-full bg-destructive"
+                                    aria-hidden="true"
+                                ></span
+                                ><span class="sr-only"
+                                    >(has a mistake)</span
+                                ></template
+                            ></Button
+                        >
+                    </div>
+                    <div v-show="tplLang === 'en'" class="flex flex-col gap-3">
+                        <div class="grid gap-1.5">
+                            <Label for="tpl-title">English title *</Label>
+                            <Input
+                                id="tpl-title"
+                                v-model="tpl.title"
+                                maxlength="80"
+                                class="max-lg:h-11"
+                                :aria-invalid="!!errors.title"
+                            />
+                            <InputError :message="errors.title" />
+                        </div>
+                        <div class="grid gap-1.5">
+                            <Label for="tpl-en">English text *</Label>
+                            <textarea
+                                id="tpl-en"
+                                v-model="tpl.bodyEn"
+                                rows="10"
+                                maxlength="5000"
+                                :class="textareaClass"
+                                aria-describedby="tpl-fields-help"
+                                :aria-invalid="
+                                    errors.body_en ? 'true' : undefined
+                                "
+                            ></textarea>
+                            <InputError :message="errors.body_en" />
+                        </div>
+                    </div>
+                    <div v-show="tplLang === 'bm'" class="flex flex-col gap-3">
+                        <div class="grid gap-1.5">
+                            <Label for="tpl-title-bm">Malay title *</Label>
+                            <Input
+                                id="tpl-title-bm"
+                                v-model="tpl.titleBm"
+                                maxlength="80"
+                                class="max-lg:h-11"
+                                aria-describedby="tpl-title-bm-help"
+                                :aria-invalid="!!errors.title_bm"
+                            />
+                            <p
+                                id="tpl-title-bm-help"
+                                class="text-xs text-muted-foreground"
+                            >
+                                A Malay letter prints the Malay title.
+                            </p>
+                            <InputError :message="errors.title_bm" />
+                        </div>
+                        <div class="grid gap-1.5">
+                            <Label for="tpl-bm">Malay text *</Label>
+                            <textarea
+                                id="tpl-bm"
+                                v-model="tpl.bodyBm"
+                                rows="10"
+                                maxlength="5000"
+                                :class="textareaClass"
+                                aria-describedby="tpl-fields-help"
+                                :aria-invalid="
+                                    errors.body_bm ? 'true' : undefined
+                                "
+                            ></textarea>
+                            <InputError :message="errors.body_bm" />
+                        </div>
+                    </div>
+                    <p
+                        id="tpl-fields-help"
+                        class="text-xs text-muted-foreground"
+                    >
+                        Fields KPJaya fills: {{ fields }}.
+                        <template v-if="detailsAllowed"
+                            >{details} is the paragraph you write for each
+                            letter.</template
+                        ><template v-else
+                            >{details} is only for warning and show-cause
+                            letters.</template
+                        >
+                    </p>
+                </section>
+            </form>
+            <template #foot>
+                <Button
+                    type="button"
+                    variant="outline"
+                    @click="tpl.open = false"
+                    >Cancel</Button
+                >
+                <Button
+                    type="submit"
+                    form="template-form"
+                    :disabled="tpl.processing"
+                    data-test="template-save"
+                >
+                    {{ tpl.processing ? 'Saving…' : 'Save template' }}
+                </Button>
+            </template></HrFormDialog
+        >
+        <OperationalConfirmDialog
+            :open="retiring !== null"
+            title="Retire this template?"
+            description="It can no longer be used to issue letters. Letters already issued are kept."
+            :hero="{
+                label: 'Letter template',
+                value: retiring?.title,
+                detail: 'In use',
+            }"
+            destructive
+            confirm-label="Retire"
+            cancel-label="Keep template"
+            processing-label="Retiring…"
+            :processing="retireBusy"
+            :error="failure"
+            @update:open="(v: boolean) => !v && (retiring = null)"
+            @confirm="sendRetire"
+        />
+    </template>
     <div
+        v-else
         class="flex min-w-0 flex-1 flex-col gap-4 pt-4 pb-5 text-[14px] leading-[1.45]"
         data-test="hr-letters"
     >
@@ -213,7 +510,7 @@ const tplLangHasError = (l: 'en' | 'bm') =>
         </div>
 
         <ErrorState
-            v-if="failure && !tpl.open && !voiding && !giving && !issue.open"
+            v-if="failure && !voiding && !giving && !issue.open"
             class="mx-5"
             :message="failure"
         />
@@ -828,101 +1125,6 @@ const tplLangHasError = (l: 'en' | 'bm') =>
             </SheetContent>
         </Sheet>
 
-        <!-- Templates (Director, HR Manager) -->
-        <section
-            v-if="shownTab === 'templates'"
-            aria-labelledby="templates-title"
-            class="mx-5 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]"
-            data-test="letter-templates"
-        >
-            <div :class="[card, 'flex min-w-0 flex-col gap-2 p-4']">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <h2
-                        id="templates-title"
-                        class="text-[17px] font-semibold tracking-[-0.01em]"
-                    >
-                        Templates
-                    </h2>
-                    <button
-                        type="button"
-                        :class="ghost"
-                        data-test="template-new"
-                        @click="startTemplate()"
-                    >
-                        New template
-                    </button>
-                </div>
-                <EmptyState
-                    v-if="!letters.templates.length"
-                    title="No templates yet."
-                    description="Write the clinic's own wording in English and Malay."
-                />
-                <ul v-else class="flex flex-col gap-0.5">
-                    <li
-                        v-for="template in letters.templates"
-                        :key="template.id"
-                        :class="[
-                            'flex min-h-11 flex-wrap items-center justify-between gap-3 rounded-xl px-2.5 py-2 transition-colors',
-                            template.retired
-                                ? ''
-                                : 'cursor-pointer hover:bg-muted/60',
-                        ]"
-                        data-test="letter-template"
-                        @click="
-                            openRow(
-                                $event,
-                                template.retired
-                                    ? null
-                                    : () => startTemplate(template),
-                            )
-                        "
-                    >
-                        <div class="min-w-0">
-                            <p class="font-medium break-words">
-                                {{ template.title }}
-                            </p>
-                            <p class="text-xs text-muted-foreground">
-                                {{ template.typeLabel }} · version
-                                {{ template.version }}
-                            </p>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <span
-                                v-if="template.retired"
-                                :class="[chip, TONE.mute]"
-                                >Retired</span
-                            >
-                            <template v-else>
-                                <button
-                                    type="button"
-                                    :class="ghost"
-                                    :aria-label="`Edit ${template.title}`"
-                                    @click="startTemplate(template)"
-                                >
-                                    Edit
-                                </button>
-                                <button
-                                    type="button"
-                                    :class="ghost"
-                                    :aria-label="`Retire ${template.title}`"
-                                    @click="askRetire(template)"
-                                >
-                                    Retire
-                                </button>
-                            </template>
-                        </div>
-                    </li>
-                </ul>
-            </div>
-            <HelpfulInfo
-                about="KPJaya ships no letter wording. Have the clinic's adviser approve each template before real use."
-                :tips="[
-                    'A change is a new template version. Letters already issued keep their own text.',
-                    'Retire a template to stop new letters from it.',
-                ]"
-            />
-        </section>
-
         <OperationalConfirmDialog
             :open="confirmIssue"
             :title="
@@ -1002,252 +1204,5 @@ const tplLangHasError = (l: 'en' | 'bm') =>
                 <InputError :message="errors.given_on" />
             </div>
         </OperationalConfirmDialog>
-
-        <!-- Template sheet (owner, 10 Dec 2026: the Open shifts panel, with English and Malay tabs) -->
-        <Sheet v-model:open="tpl.open">
-            <SheetContent
-                class="w-full gap-0 overflow-y-auto sm:max-w-lg"
-                data-test="template-sheet"
-            >
-                <SheetHeader class="px-4 pt-5 pb-3">
-                    <SheetTitle>{{
-                        tpl.id ? 'Edit template' : 'New template'
-                    }}</SheetTitle>
-                    <SheetDescription class="sr-only"
-                        >Each save is a new version. Letters already issued keep
-                        their own text.</SheetDescription
-                    >
-                </SheetHeader>
-                <form
-                    id="template-form"
-                    class="flex flex-1 flex-col gap-3 px-4 pb-4"
-                    @submit.prevent="saveTemplate"
-                >
-                    <ErrorState v-if="failure" :message="failure" />
-                    <div
-                        class="flex flex-col gap-0.5 rounded-[20px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] px-4 py-3.5 text-white dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]"
-                        aria-live="polite"
-                        data-test="template-band"
-                    >
-                        <p class="truncate text-base font-semibold">
-                            {{ tpl.title || 'Untitled template' }}
-                        </p>
-                        <p class="text-[12.5px] text-white/85">
-                            Each save is a new version. Issued letters keep
-                            their text.
-                        </p>
-                        <p v-if="tpl.type" class="mt-1 flex flex-wrap gap-1.5">
-                            <span
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
-                                >{{ props.letters.types[tpl.type] }}</span
-                            >
-                            <span
-                                v-if="detailsAllowed"
-                                class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
-                                >Takes a paragraph</span
-                            >
-                        </p>
-                    </div>
-                    <section
-                        v-if="!tpl.id"
-                        class="flex flex-col gap-1.5 rounded-[18px] bg-muted/50 px-4 py-3"
-                    >
-                        <p
-                            id="tpl-type-label"
-                            class="text-[12.5px] font-medium"
-                        >
-                            Kind of letter *
-                        </p>
-                        <div
-                            class="relative grid grid-cols-2 rounded-[18px] bg-muted p-[3px] sm:inline-flex sm:w-fit sm:max-w-full sm:flex-wrap sm:rounded-full"
-                            role="group"
-                            aria-labelledby="tpl-type-label"
-                            data-test="template-type"
-                        >
-                            <SlidingPill />
-                            <Button
-                                v-for="k in option(letters.types)"
-                                :key="k.value"
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                class="min-h-11 rounded-full sm:min-h-8"
-                                :class="
-                                    tpl.type === k.value
-                                        ? 'bg-card text-foreground shadow-card hover:bg-card hover:text-foreground'
-                                        : 'text-muted-foreground'
-                                "
-                                :aria-pressed="tpl.type === k.value"
-                                @click="tpl.type = k.value"
-                                >{{ k.label }}</Button
-                            >
-                        </div>
-                        <InputError :message="errors.type" />
-                    </section>
-                    <section
-                        class="flex flex-col gap-3 rounded-[18px] bg-muted/50 px-4 py-3"
-                    >
-                        <div
-                            class="relative grid grid-cols-2 rounded-full bg-muted p-[3px]"
-                            role="group"
-                            aria-label="Language"
-                            data-test="template-language"
-                        >
-                            <SlidingPill />
-                            <Button
-                                v-for="l in [
-                                    { value: 'en', label: 'English' },
-                                    { value: 'bm', label: 'Malay' },
-                                ] as const"
-                                :key="l.value"
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                class="min-h-11 gap-1.5 rounded-full sm:min-h-8"
-                                :class="
-                                    tplLang === l.value
-                                        ? 'bg-card text-foreground shadow-card hover:bg-card hover:text-foreground'
-                                        : 'text-muted-foreground'
-                                "
-                                :aria-pressed="tplLang === l.value"
-                                @click="tplLang = l.value"
-                                >{{ l.label
-                                }}<template v-if="tplLangHasError(l.value)"
-                                    ><span
-                                        class="size-1.5 rounded-full bg-destructive"
-                                        aria-hidden="true"
-                                    ></span
-                                    ><span class="sr-only"
-                                        >(has a mistake)</span
-                                    ></template
-                                ></Button
-                            >
-                        </div>
-                        <div
-                            v-show="tplLang === 'en'"
-                            class="flex flex-col gap-3"
-                        >
-                            <div class="grid gap-1.5">
-                                <Label for="tpl-title">English title *</Label>
-                                <Input
-                                    id="tpl-title"
-                                    v-model="tpl.title"
-                                    maxlength="80"
-                                    class="max-lg:h-11"
-                                    :aria-invalid="!!errors.title"
-                                />
-                                <InputError :message="errors.title" />
-                            </div>
-                            <div class="grid gap-1.5">
-                                <Label for="tpl-en">English text *</Label>
-                                <textarea
-                                    id="tpl-en"
-                                    v-model="tpl.bodyEn"
-                                    rows="10"
-                                    maxlength="5000"
-                                    :class="textareaClass"
-                                    aria-describedby="tpl-fields-help"
-                                    :aria-invalid="
-                                        errors.body_en ? 'true' : undefined
-                                    "
-                                ></textarea>
-                                <InputError :message="errors.body_en" />
-                            </div>
-                        </div>
-                        <div
-                            v-show="tplLang === 'bm'"
-                            class="flex flex-col gap-3"
-                        >
-                            <div class="grid gap-1.5">
-                                <Label for="tpl-title-bm">Malay title *</Label>
-                                <Input
-                                    id="tpl-title-bm"
-                                    v-model="tpl.titleBm"
-                                    maxlength="80"
-                                    class="max-lg:h-11"
-                                    aria-describedby="tpl-title-bm-help"
-                                    :aria-invalid="!!errors.title_bm"
-                                />
-                                <p
-                                    id="tpl-title-bm-help"
-                                    class="text-xs text-muted-foreground"
-                                >
-                                    A Malay letter prints the Malay title.
-                                </p>
-                                <InputError :message="errors.title_bm" />
-                            </div>
-                            <div class="grid gap-1.5">
-                                <Label for="tpl-bm">Malay text *</Label>
-                                <textarea
-                                    id="tpl-bm"
-                                    v-model="tpl.bodyBm"
-                                    rows="10"
-                                    maxlength="5000"
-                                    :class="textareaClass"
-                                    aria-describedby="tpl-fields-help"
-                                    :aria-invalid="
-                                        errors.body_bm ? 'true' : undefined
-                                    "
-                                ></textarea>
-                                <InputError :message="errors.body_bm" />
-                            </div>
-                        </div>
-                        <p
-                            id="tpl-fields-help"
-                            class="text-xs text-muted-foreground"
-                        >
-                            Fields KPJaya fills: {{ fields }}.
-                            <template v-if="detailsAllowed"
-                                >{details} is the paragraph you write for each
-                                letter.</template
-                            ><template v-else
-                                >{details} is only for warning and show-cause
-                                letters.</template
-                            >
-                        </p>
-                    </section>
-                </form>
-                <div
-                    class="sticky bottom-0 z-10 mt-auto flex gap-2 border-t bg-background px-4 py-3"
-                    data-test="template-foot"
-                >
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        class="min-h-11 flex-1"
-                        @click="tpl.open = false"
-                        >Cancel</Button
-                    >
-                    <Button
-                        type="submit"
-                        form="template-form"
-                        class="min-h-11 flex-[2]"
-                        :disabled="tpl.processing"
-                        data-test="template-save"
-                    >
-                        {{ tpl.processing ? 'Saving…' : 'Save template' }}
-                    </Button>
-                </div>
-            </SheetContent>
-        </Sheet>
-
-        <OperationalConfirmDialog
-            :open="retiring !== null"
-            title="Retire this template?"
-            description="It can no longer be used to issue letters. Letters already issued are kept."
-            :hero="{
-                label: 'Letter template',
-                value: retiring?.title,
-                detail: 'In use',
-            }"
-            destructive
-            confirm-label="Retire"
-            cancel-label="Keep template"
-            processing-label="Retiring…"
-            :processing="retireBusy"
-            :error="failure"
-            @update:open="(v: boolean) => !v && (retiring = null)"
-            @confirm="sendRetire"
-        />
     </div>
 </template>

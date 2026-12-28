@@ -132,7 +132,7 @@ test('Daniel: no primary button in a list; the primary lives in the dialog', () 
     );
     assert.match(
         template,
-        /variant="outline"\s+class="min-h-11 sm:min-h-8"\s+@click="decideEntry\(e, 'confirm'\)"/,
+        /:class="HR_ROW\.green"[\s\S]{0,200}@click="decideEntry\(e, 'confirm'\)"/,
     );
     assert.match(source, /confirm: 'Approve leave'/);
     assert.equal((template.match(/<CalendarCheck/g) ?? []).length, 2);

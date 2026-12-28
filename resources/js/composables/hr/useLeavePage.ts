@@ -226,12 +226,15 @@ export function useLeavePage(props: LeavePageProps) {
         settings: 'Settings',
     };
     const tabs = computed(() =>
-        props.leave.tabs.map((value) => ({
-            value,
-            label: tabLabels[value],
-            // Owner rule (8 Dec 2026): a pill's count is a solid blue badge, shown on 0 too.
-            count: value === 'approvals' ? props.leave.approvalCount : null,
-        })),
+        // The settings open from HR Policies (owner, 28 Dec 2026), so they are not a tab here.
+        props.leave.tabs
+            .filter((value) => value !== 'settings')
+            .map((value) => ({
+                value,
+                label: tabLabels[value],
+                // Owner rule (8 Dec 2026): a pill's count is a solid blue badge, shown on 0 too.
+                count: value === 'approvals' ? props.leave.approvalCount : null,
+            })),
     );
     const statusTone: Record<
         Status,
@@ -909,7 +912,7 @@ export function useLeavePage(props: LeavePageProps) {
         () => props.leave.settings?.entitlements.filter((e) => e.userId) ?? [],
     );
     const entitlementSaving = ref(false);
-    const saveEntitlements = () => {
+    const saveEntitlements = (done?: () => void) => {
         const rows = Object.entries(entitlementValues)
             .filter(([, days]) => days !== '' && days !== undefined)
             .map(([key, days]) => {
@@ -922,6 +925,7 @@ export function useLeavePage(props: LeavePageProps) {
             { year: props.leave.year, rows },
             {
                 preserveScroll: true,
+                onSuccess: () => done?.(),
                 onStart: () => (entitlementSaving.value = true),
                 onFinish: () => (entitlementSaving.value = false),
             },
@@ -932,7 +936,7 @@ export function useLeavePage(props: LeavePageProps) {
         leave_type_id: '' as string | number,
         days: '',
     });
-    const savePerson = () =>
+    const savePerson = (done?: () => void) =>
         personForm
             .transform((data) => ({
                 year: props.leave.year,
@@ -940,7 +944,10 @@ export function useLeavePage(props: LeavePageProps) {
             }))
             .put('/hr/leave/entitlements', {
                 preserveScroll: true,
-                onSuccess: () => personForm.reset(),
+                onSuccess: () => {
+                    personForm.reset();
+                    done?.();
+                },
             });
 
     // Year-end actions share one dialog.
@@ -1063,7 +1070,7 @@ export function useLeavePage(props: LeavePageProps) {
             { preserveScroll: true },
         );
     const holidayForm = useForm({ holiday_date: '', name: '' });
-    const addHoliday = () =>
+    const addHoliday = (done?: () => void) =>
         holidayForm
             .transform((data) => ({
                 ...data,
@@ -1072,7 +1079,10 @@ export function useLeavePage(props: LeavePageProps) {
             }))
             .post('/hr/leave/holidays', {
                 preserveScroll: true,
-                onSuccess: () => holidayForm.reset(),
+                onSuccess: () => {
+                    holidayForm.reset();
+                    done?.();
+                },
             });
     const removeHoliday = (id: number) =>
         router.delete(`/hr/leave/holidays/${id}`, {
@@ -1090,7 +1100,7 @@ export function useLeavePage(props: LeavePageProps) {
         reason_code: '',
         note: '',
     });
-    const saveEntry = () =>
+    const saveEntry = (done?: () => void) =>
         entryForm
             .transform((data) => ({
                 ...data,
@@ -1103,6 +1113,7 @@ export function useLeavePage(props: LeavePageProps) {
                     preserveScroll: true,
                     onSuccess: () => {
                         entryForm.reset();
+                        done?.();
                         entryKey.value = crypto.randomUUID();
                     },
                 },

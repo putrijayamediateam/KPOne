@@ -5,7 +5,11 @@ import { Head, Link } from '@inertiajs/vue3';
 import { Check } from '@lucide/vue';
 import { computed } from 'vue';
 import ConductHero from '@/components/hr/conduct/ConductHero.vue';
+import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import HrHubTabs from '@/components/hr/HrHubTabs.vue';
+import HrPolicies from '@/components/hr/HrPolicies.vue';
+import PolicyCard from '@/components/hr/policies/PolicyCard.vue';
+import PolicyRows from '@/components/hr/policies/PolicyRows.vue';
 import SyntheticNote from '@/components/hr/records/SyntheticNote.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -118,8 +122,164 @@ const hero = computed(() => {
 </script>
 
 <template>
-    <Head title="Appraisals" />
+    <Head
+        :title="appraisals.tab === 'criteria' ? 'HR Policies' : 'Appraisals'"
+    />
+    <!-- Appraisal criteria, a page of HR Policies -->
+    <template v-if="appraisals.tab === 'criteria'">
+        <HrPolicies section="appraisals" />
+        <div
+            class="flex min-w-0 flex-col gap-4 px-4 py-4 text-[14px] leading-[1.45] md:px-5"
+            data-test="appraisal-criteria"
+        >
+            <ErrorState
+                v-if="failure && !criteriaForm.editing"
+                :message="failure"
+            />
+            <PolicyCard
+                :title="
+                    appraisals.criteria
+                        ? `Criteria · version ${appraisals.criteria.version}`
+                        : 'Criteria'
+                "
+                sub="KPJaya ships no criteria. Each save is a new version; a cycle keeps the version it was opened with."
+            >
+                <template #actions
+                    ><Button
+                        variant="outline"
+                        class="min-h-11 sm:min-h-9"
+                        data-test="criteria-edit"
+                        @click="startCriteria"
+                        >{{
+                            appraisals.criteria
+                                ? 'Change criteria'
+                                : 'Enter criteria'
+                        }}</Button
+                    ></template
+                >
+                <EmptyState
+                    v-if="!appraisals.criteria"
+                    title="No criteria yet."
+                    :description="`Enter up to ${appraisals.maxCriteria} criteria, for example teamwork or punctuality.`"
+                />
+                <PolicyRows
+                    v-else
+                    :rows="
+                        appraisals.criteria.items.map((c, i) => ({
+                            label: `${i + 1}. ${c.title}`,
+                            value: c.description,
+                        }))
+                    "
+                />
+            </PolicyCard>
+        </div>
+        <HrFormDialog
+            v-model:open="criteriaForm.editing"
+            :title="appraisals.criteria ? 'Change criteria' : 'Enter criteria'"
+            description="Each save is a new version; a cycle keeps the version it was opened with."
+            :hero="{
+                label: 'Appraisal criteria',
+                value: `${criteriaForm.items.length} of ${appraisals.maxCriteria}`,
+                detail: appraisals.criteria
+                    ? `Now: version ${appraisals.criteria.version}`
+                    : undefined,
+            }"
+            data-test="criteria-sheet"
+        >
+            <form
+                id="criteria-form"
+                class="flex flex-col gap-3"
+                data-test="criteria-form"
+                @submit.prevent="saveCriteria"
+            >
+                <ErrorState v-if="failure" :message="failure" />
+                <fieldset
+                    v-for="(c, i) in criteriaForm.items"
+                    :key="i"
+                    class="flex flex-col gap-2 rounded-[14px] border p-3"
+                >
+                    <legend class="px-1 text-sm font-medium">
+                        Criterion {{ i + 1 }}
+                    </legend>
+                    <div class="grid gap-1.5">
+                        <Label :for="`crit-title-${i}`">Title *</Label>
+                        <Input
+                            :id="`crit-title-${i}`"
+                            v-model="c.title"
+                            maxlength="80"
+                            class="max-lg:h-11"
+                            :aria-invalid="!!errors[`criteria.${i}.title`]"
+                        />
+                        <InputError :message="errors[`criteria.${i}.title`]" />
+                    </div>
+                    <div class="grid gap-1.5">
+                        <Label :for="`crit-desc-${i}`"
+                            >What it means (optional)</Label
+                        >
+                        <textarea
+                            :id="`crit-desc-${i}`"
+                            v-model="c.description"
+                            rows="2"
+                            maxlength="300"
+                            :class="textareaClass"
+                            :aria-invalid="
+                                errors[`criteria.${i}.description`]
+                                    ? 'true'
+                                    : undefined
+                            "
+                        ></textarea>
+                        <InputError
+                            :message="errors[`criteria.${i}.description`]"
+                        />
+                    </div>
+                    <Button
+                        v-if="criteriaForm.items.length > 1"
+                        type="button"
+                        variant="outline"
+                        class="self-start max-lg:min-h-11"
+                        :aria-label="`Remove criterion ${i + 1}`"
+                        @click="removeCriterion(i)"
+                        >Remove</Button
+                    >
+                </fieldset>
+                <div class="flex flex-wrap items-center gap-2">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        class="max-lg:min-h-11"
+                        :disabled="
+                            criteriaForm.items.length >= appraisals.maxCriteria
+                        "
+                        @click="addCriterion"
+                        >Add a criterion</Button
+                    >
+                    <span class="text-sm text-muted-foreground"
+                        >{{ criteriaForm.items.length }} of
+                        {{ appraisals.maxCriteria }}</span
+                    >
+                </div>
+            </form>
+            <template #foot>
+                <Button
+                    type="button"
+                    variant="outline"
+                    @click="criteriaForm.editing = false"
+                    >Cancel</Button
+                >
+                <Button
+                    type="submit"
+                    form="criteria-form"
+                    :disabled="criteriaForm.processing"
+                    data-test="criteria-save"
+                    >{{
+                        criteriaForm.processing ? 'Saving…' : 'Save criteria'
+                    }}</Button
+                >
+            </template>
+        </HrFormDialog>
+    </template>
     <div
+        v-else
         class="flex w-full min-w-0 flex-1 flex-col gap-4 px-4 py-4 text-[14px] leading-[1.45] md:px-5"
         data-test="hr-appraisals"
     >
@@ -398,155 +558,6 @@ const hero = computed(() => {
                     </ul>
                 </section>
             </div>
-        </section>
-
-        <!-- Criteria -->
-        <section
-            v-if="appraisals.tab === 'criteria'"
-            aria-labelledby="criteria-title"
-            class="flex flex-col gap-3"
-            data-test="appraisal-criteria"
-        >
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <h2
-                    id="criteria-title"
-                    class="text-[17px] font-semibold tracking-[-0.01em]"
-                >
-                    Criteria<template v-if="appraisals.criteria">
-                        · version {{ appraisals.criteria.version }}</template
-                    >
-                </h2>
-                <Button
-                    v-if="!criteriaForm.editing"
-                    variant="outline"
-                    class="max-lg:min-h-11"
-                    data-test="criteria-edit"
-                    @click="startCriteria"
-                    >{{
-                        appraisals.criteria
-                            ? 'Change criteria'
-                            : 'Enter criteria'
-                    }}</Button
-                >
-            </div>
-            <p class="text-sm text-muted-foreground">
-                KPJaya ships no criteria. Each save is a new version; a cycle
-                keeps the version it was opened with.
-            </p>
-            <template v-if="!criteriaForm.editing">
-                <EmptyState
-                    v-if="!appraisals.criteria"
-                    title="No criteria yet."
-                    :description="`Enter up to ${appraisals.maxCriteria} criteria, for example teamwork or punctuality.`"
-                />
-                <ol
-                    v-else
-                    class="flex list-decimal flex-col gap-2 rounded-[26px] bg-card py-4 pr-5 pl-10 shadow-card ring-1 ring-foreground/[0.04]"
-                >
-                    <li v-for="(c, i) in appraisals.criteria.items" :key="i">
-                        <p class="font-medium">{{ c.title }}</p>
-                        <p
-                            v-if="c.description"
-                            class="text-sm text-muted-foreground"
-                        >
-                            {{ c.description }}
-                        </p>
-                    </li>
-                </ol>
-            </template>
-            <form
-                v-else
-                class="flex flex-col gap-3 rounded-[26px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
-                data-test="criteria-form"
-                @submit.prevent="saveCriteria"
-            >
-                <ErrorState v-if="failure" :message="failure" />
-                <fieldset
-                    v-for="(c, i) in criteriaForm.items"
-                    :key="i"
-                    class="flex flex-col gap-2 rounded-lg border p-3"
-                >
-                    <legend class="px-1 text-sm font-medium">
-                        Criterion {{ i + 1 }}
-                    </legend>
-                    <div class="grid gap-1.5">
-                        <Label :for="`crit-title-${i}`">Title *</Label>
-                        <Input
-                            :id="`crit-title-${i}`"
-                            v-model="c.title"
-                            maxlength="80"
-                            class="max-lg:h-11"
-                            :aria-invalid="!!errors[`criteria.${i}.title`]"
-                        />
-                        <InputError :message="errors[`criteria.${i}.title`]" />
-                    </div>
-                    <div class="grid gap-1.5">
-                        <Label :for="`crit-desc-${i}`"
-                            >What it means (optional)</Label
-                        >
-                        <textarea
-                            :id="`crit-desc-${i}`"
-                            v-model="c.description"
-                            rows="2"
-                            maxlength="300"
-                            :class="textareaClass"
-                            :aria-invalid="
-                                errors[`criteria.${i}.description`]
-                                    ? 'true'
-                                    : undefined
-                            "
-                        ></textarea>
-                        <InputError
-                            :message="errors[`criteria.${i}.description`]"
-                        />
-                    </div>
-                    <Button
-                        v-if="criteriaForm.items.length > 1"
-                        type="button"
-                        variant="outline"
-                        class="self-start max-lg:min-h-11"
-                        :aria-label="`Remove criterion ${i + 1}`"
-                        @click="removeCriterion(i)"
-                        >Remove</Button
-                    >
-                </fieldset>
-                <div class="flex flex-wrap items-center gap-2">
-                    <Button
-                        type="button"
-                        variant="outline"
-                        class="max-lg:min-h-11"
-                        :disabled="
-                            criteriaForm.items.length >= appraisals.maxCriteria
-                        "
-                        @click="addCriterion"
-                        >Add a criterion</Button
-                    >
-                    <span class="text-sm text-muted-foreground"
-                        >{{ criteriaForm.items.length }} of
-                        {{ appraisals.maxCriteria }}</span
-                    >
-                </div>
-                <div class="flex flex-wrap gap-2">
-                    <Button
-                        type="submit"
-                        class="max-lg:min-h-11"
-                        :disabled="criteriaForm.processing"
-                        data-test="criteria-save"
-                        >{{
-                            criteriaForm.processing
-                                ? 'Saving…'
-                                : 'Save criteria'
-                        }}</Button
-                    >
-                    <Button
-                        type="button"
-                        variant="outline"
-                        class="max-lg:min-h-11"
-                        @click="criteriaForm.editing = false"
-                        >Cancel</Button
-                    >
-                </div>
-            </form>
         </section>
 
         <!-- Open a cycle (side-panel review, layout B, 9 Dec): live preview band, soft groups, staff as tap-to-toggle

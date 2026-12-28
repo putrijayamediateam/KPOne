@@ -44,12 +44,12 @@ test('Cancel and Issue letter sit in a sticky footer outside the form', () => {
 });
 
 // Owner, 10 Dec 2026 (template panel, B): band, kind pills, English / Malay tabs over one group, sticky footer.
-const tStart = flat.indexOf('<Sheet v-model:open="tpl.open">');
-const tplSheet = flat.slice(tStart, flat.indexOf('</Sheet>', tStart));
+const tStart = flat.indexOf('<HrFormDialog v-model:open="tpl.open"');
+const tplSheet = flat.slice(tStart, flat.indexOf('</HrFormDialog', tStart));
 
 test('the template panel has a band, kind pills and English / Malay tabs', () => {
-    assert.match(tplSheet, /data-test="template-band"/);
-    assert.match(tplSheet, /\{\{ tpl.title \|\| 'Untitled template' \}\}/);
+    assert.match(tplSheet, /label: 'Letter template'/);
+    assert.match(tplSheet, /value: tpl.title \|\| 'Untitled template'/);
     assert.match(tplSheet, /data-test="template-type" > <SlidingPill \/>/);
     assert.doesNotMatch(tplSheet, /OperationalSelect/);
     assert.match(tplSheet, /data-test="template-language" > <SlidingPill \/>/);
@@ -59,12 +59,6 @@ test('the template panel has a band, kind pills and English / Malay tabs', () =>
 });
 
 test('Cancel and Save template sit in a sticky footer outside the form', () => {
-    assert.match(
-        tplSheet,
-        /<\/form> <div class="sticky bottom-0 z-10 mt-auto flex gap-2 border-t bg-background px-4 py-3" data-test="template-foot"/,
-    );
-    assert.match(
-        tplSheet,
-        /type="submit" form="template-form" class="min-h-11 flex-\[2\]"/,
-    );
+    assert.match(tplSheet, /<\/form> <template #foot>/);
+    assert.match(tplSheet, /type="submit" form="template-form"/);
 });

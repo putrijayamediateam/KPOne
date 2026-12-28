@@ -265,7 +265,7 @@ final class LeavePageService
             'type' => (string) ($typeNames[$e->leave_type_id] ?? 'Leave'), 'year' => $e->year, 'days' => LeaveSupport::days($e->halves),
             'reason' => $kind === 'adjustment' ? (LeaveEntryService::ADJUSTMENT_REASONS[$e->reason_code ?? ''] ?? null) : null,
             'note' => $kind === 'adjustment' ? $e->note_encrypted : null, 'status' => $e->status,
-            'enteredBy' => (string) ($names[$e->entered_by_user_id] ?? 'Staff member'), 'canDecide' => $e->status === 'pending' && $e->entered_by_user_id !== $actor->id,
+            'enteredBy' => (string) ($names[$e->entered_by_user_id] ?? 'Staff member'), 'canDecide' => $e->status === 'pending' && LeaveEntryService::mayDecide($actor, $e),
             'lockVersion' => $e->lock_version];
         $entries = collect([
             ...LeaveOpening::query()->where('organisation_id', $actor->organisation_id)->where(fn ($q) => $q->where('status', 'pending')->orWhere('year', $year))->orderByDesc('id')->limit(100)->get()->map(fn ($e) => $entry($e, 'opening')),

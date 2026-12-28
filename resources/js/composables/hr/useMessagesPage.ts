@@ -75,10 +75,13 @@ export function useMessagesPage(props: MessagesPageProps) {
         sent: 'Sent',
     };
     const tabs = computed(() =>
-        props.messages.tabs.map((value) => ({
-            value,
-            label: tabLabels[value],
-        })),
+        // settings opens from HR Policies (owner, 28 Dec 2026).
+        props.messages.tabs
+            .filter((value) => value !== 'settings')
+            .map((value) => ({
+                value,
+                label: tabLabels[value],
+            })),
     );
     const selectTab = (value: string | number) =>
         router.get('/hr/messages', { tab: value }, { preserveScroll: true });
@@ -158,7 +161,14 @@ export function useMessagesPage(props: MessagesPageProps) {
         channel: string,
         key: 'enabled' | 'price' | 'monthly_cap',
     ) => (lastSaved.value === channel ? errors.value[key] : undefined);
-    const save = (s: ChannelSettings) => {
+    const resetForm = (s: ChannelSettings) => {
+        forms[s.channel] = {
+            ...saved(s),
+            key: crypto.randomUUID(),
+            processing: false,
+        };
+    };
+    const save = (s: ChannelSettings, done?: () => void) => {
         const f = forms[s.channel];
         lastSaved.value = s.channel;
         f.processing = true;
@@ -173,7 +183,10 @@ export function useMessagesPage(props: MessagesPageProps) {
             },
             {
                 preserveScroll: true,
-                onSuccess: () => (f.key = crypto.randomUUID()),
+                onSuccess: () => {
+                    f.key = crypto.randomUUID();
+                    done?.();
+                },
                 // Focus moves to the first field with an error in this card.
                 onError: () =>
                     nextTick(() => {
@@ -245,6 +258,7 @@ export function useMessagesPage(props: MessagesPageProps) {
         forms,
         dirty,
         errorFor,
+        resetForm,
         save,
         sentPages,
         goSent,

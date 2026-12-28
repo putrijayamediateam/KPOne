@@ -201,10 +201,13 @@ export function useApplicationsPage(props: ApplicationsPageProps) {
         settings: 'Settings',
     };
     const tabs = computed(() =>
-        props.applications.tabs.map((value) => ({
-            value,
-            label: tabLabels[value],
-        })),
+        // settings opens from HR Policies (owner, 28 Dec 2026).
+        props.applications.tabs
+            .filter((value) => value !== 'settings')
+            .map((value) => ({
+                value,
+                label: tabLabels[value],
+            })),
     );
     const selectTab = (value: string | number) =>
         router.get(
@@ -586,6 +589,7 @@ export function useApplicationsPage(props: ApplicationsPageProps) {
 
     // ---- Settings: the phone-screening call checklist (HR-17a) ----
     const checklist = reactive({
+        open: false,
         text: props.applications.checklist.items.join('\n'),
         key: crypto.randomUUID(),
         processing: false,
@@ -604,7 +608,7 @@ export function useApplicationsPage(props: ApplicationsPageProps) {
             },
             {
                 preserveScroll: true,
-                onSuccess: () => (checklist.key = crypto.randomUUID()),
+                onSuccess: () => (checklist.open = false),
                 onFinish: () => (checklist.processing = false),
             },
         );
@@ -628,6 +632,7 @@ export function useApplicationsPage(props: ApplicationsPageProps) {
 
     // ---- Settings ----
     const retention = reactive({
+        open: false,
         days: props.applications.settings.retentionDays?.toString() ?? '',
         key: crypto.randomUUID(),
         processing: false,
@@ -644,7 +649,7 @@ export function useApplicationsPage(props: ApplicationsPageProps) {
             },
             {
                 preserveScroll: true,
-                onSuccess: () => (retention.key = crypto.randomUUID()),
+                onSuccess: () => (retention.open = false),
                 onFinish: () => (retention.processing = false),
             },
         );
@@ -652,6 +657,7 @@ export function useApplicationsPage(props: ApplicationsPageProps) {
 
     // HR-17e: the talent pool period, invitations and the staff-account request (HR-PLAN 19.8).
     const poolDays = reactive({
+        open: false,
         days: props.applications.pool.days?.toString() ?? '',
         key: crypto.randomUUID(),
         processing: false,
@@ -673,11 +679,30 @@ export function useApplicationsPage(props: ApplicationsPageProps) {
             },
             {
                 preserveScroll: true,
-                onSuccess: () => (poolDays.key = crypto.randomUUID()),
+                onSuccess: () => (poolDays.open = false),
                 onFinish: () => (poolDays.processing = false),
             },
         );
     };
+    // Each pop-up starts from the saved value with a fresh key.
+    const editRetention = () =>
+        Object.assign(retention, {
+            open: true,
+            days: props.applications.settings.retentionDays?.toString() ?? '',
+            key: crypto.randomUUID(),
+        });
+    const editPoolDays = () =>
+        Object.assign(poolDays, {
+            open: true,
+            days: props.applications.pool.days?.toString() ?? '',
+            key: crypto.randomUUID(),
+        });
+    const editChecklist = () =>
+        Object.assign(checklist, {
+            open: true,
+            text: props.applications.checklist.items.join('\n'),
+            key: crypto.randomUUID(),
+        });
     const invitePick = reactive<Record<string, string>>({});
     const inviting = ref<{ member: PoolMember; position: Option } | null>(null);
     const inviteKey = ref(crypto.randomUUID());
@@ -828,6 +853,7 @@ export function useApplicationsPage(props: ApplicationsPageProps) {
     // HR-17d: interview documents per position type (HR-PLAN 19.7).
     const DOCS_MAX = 10;
     const documentForm = reactive({
+        open: false,
         type: props.applications.options.types[0]?.value ?? 'ca',
         title: '',
         file: null as File | null,
@@ -864,6 +890,7 @@ export function useApplicationsPage(props: ApplicationsPageProps) {
                 preserveScroll: true,
                 onSuccess: () => {
                     Object.assign(documentForm, {
+                        open: false,
                         title: '',
                         file: null,
                         key: crypto.randomUUID(),
@@ -949,6 +976,9 @@ export function useApplicationsPage(props: ApplicationsPageProps) {
         startEdit,
         savePosition,
         checklist,
+        editRetention,
+        editPoolDays,
+        editChecklist,
         saveChecklist,
         checklistDirty,
         retentionDirty,

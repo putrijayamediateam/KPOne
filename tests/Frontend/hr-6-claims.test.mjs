@@ -82,11 +82,11 @@ test('Approvals: the claimant never gets Approve or Reject, warnings are worded 
     const page = template('page');
     assert.match(
         page,
-        /v-if="row\.refusal"[\s\S]{0,200}\{\{ row\.refusal \}\}/,
+        /v-if="row\.refusal"[\s\S]{0,260}\{\{ row\.refusal \}\}/,
     );
     assert.match(
         page,
-        /<div v-else class="flex flex-wrap gap-2">[\s\S]{0,200}<Button\s+class="max-lg:min-h-11"\s+data-test="claim-approve"[\s\S]{0,100}askDecision\(selectedApproval, 'approve'\)/,
+        /<div v-else class="flex flex-wrap gap-2">[\s\S]{0,200}<Button\s+class="max-lg:min-h-11"\s+data-test="claim-approve"[\s\S]{0,160}askDecision\(selectedApproval, 'approve'\)/,
     );
     assert.match(page, /tone="warning"/);
     const receipts = template('receipts');
