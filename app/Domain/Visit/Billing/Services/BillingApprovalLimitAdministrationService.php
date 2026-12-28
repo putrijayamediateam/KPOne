@@ -4,6 +4,7 @@ namespace App\Domain\Visit\Billing\Services;
 
 use App\Domain\Access\BranchAccessService;
 use App\Domain\Audit\AuditRecorder;
+use App\Domain\HR\Roster\Services\RosterRules;
 use App\Domain\Organisation\Models\Branch;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -28,14 +29,14 @@ class BillingApprovalLimitAdministrationService
     ) {}
 
     /**
-     * @return array<int, array{id:int, name:string, email:string, canPanelApprove:bool, canDefermentApprove:bool, panelLimitSen:int|null, defermentLimitSen:int|null}>
+     * @return array<int, array{id:int, name:string, email:string, role:string|null, canPanelApprove:bool, canDefermentApprove:bool, panelLimitSen:int|null, defermentLimitSen:int|null}>
      */
     public function rows(User $actor, Branch $branch): array
     {
         $this->authorize($actor);
         abort_unless($this->branchAccess->canSelect($actor, $branch), 404);
 
-        $users = User::query()
+        $users = User::query()->with('roles')
             ->where('organisation_id', $actor->organisation_id)
             ->where('is_active', true)
             ->orderBy('name')
@@ -65,6 +66,7 @@ class BillingApprovalLimitAdministrationService
                 'id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,
+                'role' => collect(RosterRules::ROLE_LABELS)->first(fn (string $label, string $name): bool => $user->roles->contains('name', $name)),
                 'canPanelApprove' => $canPanelApprove,
                 'canDefermentApprove' => $canDefermentApprove,
                 'panelLimitSen' => $canPanelApprove ? $this->limitValue($byCapability->get('panel')) : null,

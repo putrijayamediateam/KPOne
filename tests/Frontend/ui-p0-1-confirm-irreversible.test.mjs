@@ -54,7 +54,7 @@ const confirmed = [
     ],
     [
         'resources/js/pages/BillingApprovalLimits/Index.vue',
-        /@click="\s*clearing = \{ row, capability: 'panel' \}\s*"/,
+        /@click="askClear\(row\)"/,
         /title="Clear this limit\?"[\s\S]*?detail:[^}]*clearing\?\.row\.name/,
     ],
 ];
@@ -94,8 +94,15 @@ test('refund and cash-closing decisions keep one idempotency key per attempt', (
 
 test('approval limits block a second save while one is running', () => {
     const page = read('resources/js/pages/BillingApprovalLimits/Index.vue');
-    assert.match(page, /if \(saving\.value\) \{\s*return;\s*\}/);
-    assert.match(page, /saving \|\|\s*currentLimit\(row, 'panel'\) === null/);
+    assert.match(
+        page,
+        /const canSave = computed\(\s*\(\) =>\s*!saving\.value &&/,
+    );
+    assert.match(
+        page,
+        /if \(!clearing\.value \|\| saving\.value\) \{\s*return;\s*\}/,
+    );
+    assert.match(page, /saving \|\| limitsSet\(row\)\.length === 0/);
 });
 
 test('the dispensary Remove buttons are quiet and red, not outline like Save', () => {

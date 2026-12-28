@@ -132,13 +132,13 @@ for (const [path, name, placeholder] of [
 test('UX-3: each Billing approval limit field is named by its column and the approver', () => {
     const inputs = elements(
         template('resources/js/pages/BillingApprovalLimits/Index.vue'),
-    ).filter((node) => node.tag === 'Input');
+    ).filter((node) => node.tag === 'input');
 
     assert.deepEqual(
         inputs.map((node) => bound(node, 'aria-label')),
         [
-            '`Panel approval limit (sen) for ${row.name}`',
-            '`Pay later approval limit (sen) for ${row.name}`',
+            '`Panel approval limit (RM) for ${editing.name}`',
+            '`Pay later approval limit (RM) for ${editing.name}`',
         ],
     );
 });
