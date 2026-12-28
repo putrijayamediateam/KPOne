@@ -22,7 +22,7 @@ import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { StatusBadge } from '@/components/ui/status';
 import { openRow } from '@/composables/useRowLink';
 import { formatInventoryReason } from '@/lib/inventory-picker';
-import { formatDate } from '@/lib/presentation';
+import { formatDate, formatDateTime } from '@/lib/presentation';
 import type { ScannedSku } from '@/lib/scan';
 import { trimQuantity } from '@/lib/supplier-terms';
 type Target = {
@@ -35,6 +35,7 @@ type Target = {
     batch_number: string;
     expiry_date: string;
     location: string;
+    item?: string;
 };
 type Action = {
     id: number;
@@ -46,6 +47,8 @@ type Action = {
     lock_version: number;
     movement_id: number | null;
     created_at: string;
+    /** Owner pick A (28 Dec 2026): who did it, by the staff-directory rule ("You", a name or "Staff member"). */
+    by?: string | null;
 };
 type Case = {
     id: number;
@@ -67,6 +70,7 @@ type Case = {
     stock_unit: string;
     batch_number: string;
     location: string;
+    expiry_date?: string | null;
     /** Run test (owner, 21 Dec 2026): WO-2612-004, the item, the branch and when it was recorded. */
     number?: string | null;
     item?: string | null;
@@ -245,8 +249,39 @@ const open = ref(false);
 const history = ref<Case | null>(null);
 const returning = ref<Case | null>(null);
 const label = ref('');
+// Owner pick A (28 Dec 2026): the count pop-up shows the medicine as a card, not a code line.
+const subject = ref<{
+    item: string;
+    code: string;
+    batch: string;
+    place: string;
+    expiry: string;
+    unit: string;
+} | null>(null);
+const historyWords: Record<string, string> = {
+    created: 'Count started',
+    counted: 'Counted',
+    recounted: 'Recounted',
+    approved: 'Approved and posted',
+    returned: 'Sent back',
+};
+const historyTitle = (entry: Action) => {
+    const word =
+        props.stock.mode !== 'count' && entry.action === 'created'
+            ? 'Proposed'
+            : (historyWords[entry.action] ?? entry.action.replaceAll('_', ' '));
+    const quantity =
+        entry.quantity !== null && entry.quantity !== undefined
+            ? ` ${trimQuantity(entry.quantity)} ${history.value?.stock_unit ?? ''}`
+            : '';
+
+    return `${word}${quantity}`.trim();
+};
 const endpoint = ref('');
 const operation = ref('');
+const isCountEntry = computed(() =>
+    ['counted', 'recounted'].includes(operation.value),
+);
 const form = useForm({
     expected_branch_id: props.stock.branchId,
     lock_version: 0,
@@ -393,6 +428,14 @@ function showTarget(row: Target) {
     form.balance_version = row.lock_version;
     form.unit = row.stock_unit;
     // Blind count: no on-hand quantity in count mode.
+    subject.value = {
+        item: row.item ?? row.sku_code,
+        code: row.sku_code,
+        batch: row.batch_number,
+        place: row.location,
+        expiry: row.expiry_date ?? '',
+        unit: row.stock_unit,
+    };
     label.value =
         row.quantity === undefined
             ? `${row.sku_code} · ${row.batch_number} · ${row.location}`
@@ -408,6 +451,14 @@ function showCase(row: Case, action: string) {
     form.retry_key = crypto.randomUUID();
     form.lock_version = row.lock_version;
     form.unit = row.stock_unit;
+    subject.value = {
+        item: row.item ?? row.sku_code,
+        code: row.sku_code,
+        batch: row.batch_number,
+        place: row.location,
+        expiry: row.expiry_date ?? '',
+        unit: row.stock_unit,
+    };
     label.value = row.blind
         ? `${row.sku_code} · ${row.batch_number} · Count what is there; the expected quantity is not shown`
         : `${row.sku_code} · ${row.batch_number} · Snapshot ${trimQuantity(row.expected_quantity ?? '')} ${row.stock_unit}`;
@@ -2289,16 +2340,40 @@ const targetColumns =
                                 ? 'Propose write-off'
                                 : operation === 'reversal'
                                   ? 'Propose reversal'
-                                  : 'Record physical count'
+                                  : operation === 'recounted'
+                                    ? 'Record recount'
+                                    : 'Record count'
                     }}</DialogTitle
-                    ><DialogDescription
-                        >What you save cannot be changed later. If the stock
-                        moved since the snapshot, the save is refused and
-                        nothing is posted.</DialogDescription
-                    ></DialogHeader
+                    ><DialogDescription>{{
+                        isCountEntry
+                            ? 'Count what is on the shelf. The system quantity is hidden.'
+                            : 'What you save cannot be changed later. If the stock moved since the snapshot, the save is refused and nothing is posted.'
+                    }}</DialogDescription></DialogHeader
                 >
                 <form class="space-y-4" @submit.prevent="submit">
-                    <p class="break-words">{{ label }}</p>
+                    <div
+                        v-if="isCountEntry && subject"
+                        class="rounded-[12px] bg-[#f5f5f7] px-3.5 py-3 dark:bg-white/5"
+                        data-testid="count-subject"
+                    >
+                        <p class="text-[15px] font-semibold break-words">
+                            {{ subject.item }}
+                        </p>
+                        <p class="mt-0.5 text-[12.5px] text-muted-foreground">
+                            {{ subject.code }} · {{ subject.place }}
+                        </p>
+                        <div class="mt-2 flex flex-wrap gap-1.5">
+                            <span
+                                class="rounded-full bg-[#e8f0fe] px-2.5 py-0.5 text-xs font-semibold text-[#1a4fa0] dark:bg-[#1a4fa0]/30 dark:text-[#9cc0ff]"
+                                >Batch {{ subject.batch }}</span
+                            ><span
+                                v-if="subject.expiry"
+                                class="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold"
+                                >Exp {{ formatDate(subject.expiry) }}</span
+                            >
+                        </div>
+                    </div>
+                    <p v-else class="break-words">{{ label }}</p>
                     <label
                         v-if="
                             ['writeoff', 'counted', 'recounted'].includes(
@@ -2306,17 +2381,35 @@ const targetColumns =
                             )
                         "
                         class="block"
-                        ><span>{{
+                        ><span class="text-xs font-semibold">{{
                             operation === 'writeoff'
                                 ? 'Write-off quantity'
-                                : 'Physical quantity counted'
+                                : 'How many did you count?'
                         }}</span
-                        ><input
-                            v-model="form.quantity"
-                            inputmode="decimal"
-                            maxlength="16"
-                            class="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3"
-                    /></label>
+                        ><span class="relative mt-1.5 block"
+                            ><input
+                                v-model="form.quantity"
+                                inputmode="decimal"
+                                maxlength="16"
+                                :class="
+                                    isCountEntry
+                                        ? 'min-h-16 w-full rounded-[12px] border border-input bg-field-fill px-24 text-center text-[28px] font-bold tabular-nums'
+                                        : 'min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3'
+                                "
+                            /><span
+                                v-if="isCountEntry && subject"
+                                class="pointer-events-none absolute inset-y-0 right-4 flex items-center text-sm text-muted-foreground"
+                                >{{ subject.unit }}</span
+                            ></span
+                        ></label
+                    >
+                    <p
+                        v-if="isCountEntry"
+                        class="text-xs text-muted-foreground"
+                    >
+                        Once saved it cannot be changed. If stock moved since
+                        the count started, the save is refused.
+                    </p>
                     <template v-if="operation === 'writeoff'"
                         ><label class="block"
                             ><span>Reason</span
@@ -2368,7 +2461,7 @@ const targetColumns =
                         @click="closeStale"
                         >Close this count and take a new snapshot</Button
                     >
-                    <div class="flex flex-wrap gap-2">
+                    <div class="flex flex-wrap justify-end gap-2">
                         <button
                             type="button"
                             class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
@@ -2383,7 +2476,9 @@ const targetColumns =
                             {{
                                 operation === 'approved'
                                     ? 'Approve and post movement'
-                                    : 'Save evidence'
+                                    : isCountEntry
+                                      ? 'Save count'
+                                      : 'Save evidence'
                             }}
                         </button>
                     </div>
@@ -2443,40 +2538,63 @@ const targetColumns =
                 :show-close-button="false"
                 class="max-h-[90dvh] overflow-y-auto"
                 ><DialogHeader
-                    ><DialogTitle>Immutable evidence history</DialogTitle
+                    ><DialogTitle>{{
+                        stock.mode === 'count'
+                            ? 'Count history'
+                            : 'Write-off history'
+                    }}</DialogTitle
                     ><DialogDescription
-                        >Original counts and recounts are retained. No edit or
-                        delete.</DialogDescription
+                        >{{ history?.item ?? history?.sku_code }} · Batch
+                        {{ history?.batch_number }}</DialogDescription
                     ></DialogHeader
                 >
-                <article
-                    v-for="entry in history?.history"
-                    :key="entry.id"
-                    class="space-y-1 border-t py-2"
+                <ol
+                    class="relative ml-1.5 space-y-3 border-l-2 border-[#e5e5ea] pl-4 dark:border-white/10"
+                    aria-label="History"
                 >
-                    <p>
-                        {{ entry.action }} · Staff {{ entry.actor_user_id }} ·
-                        Version {{ entry.lock_version }}
-                    </p>
-                    <p
-                        v-if="
-                            entry.quantity !== null &&
-                            entry.quantity !== undefined
-                        "
+                    <li
+                        v-for="(entry, index) in [
+                            ...(history?.history ?? []),
+                        ].reverse()"
+                        :key="entry.id"
+                        class="relative"
                     >
-                        Quantity {{ entry.quantity }}
-                    </p>
-                    <p>{{ states[entry.state] }}</p>
-                    <p v-if="entry.movement_id">
-                        Movement {{ entry.movement_id }}
-                    </p>
-                </article>
-                <button
-                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
-                    @click="history = null"
-                >
-                    Close history
-                </button></DialogContent
+                        <span
+                            class="absolute top-1 -left-[23px] size-2.5 rounded-full"
+                            :class="
+                                index === 0
+                                    ? 'bg-[#006ae0]'
+                                    : 'bg-[#c7c7cc] dark:bg-white/30'
+                            "
+                            aria-hidden="true"
+                        ></span>
+                        <p class="text-[13.5px] font-semibold">
+                            {{ historyTitle(entry) }}
+                        </p>
+                        <p class="text-[12.5px] text-muted-foreground">
+                            {{ entry.by ?? 'Staff member' }} ·
+                            {{ formatDateTime(entry.created_at) }}
+                        </p>
+                        <p
+                            v-if="index === 0"
+                            class="mt-0.5 text-[12.5px] text-muted-foreground"
+                        >
+                            {{ states[entry.state] }}
+                        </p>
+                    </li>
+                </ol>
+                <p class="text-xs text-muted-foreground">
+                    Every count and recount is kept. Nothing can be edited or
+                    deleted.
+                </p>
+                <div class="flex justify-end">
+                    <button
+                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
+                        @click="history = null"
+                    >
+                        Close
+                    </button>
+                </div></DialogContent
             ></Dialog
         >
     </main>
