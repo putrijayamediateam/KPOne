@@ -11,6 +11,7 @@ const navigation = read('resources/js/lib/workspace-navigation.ts');
 const service = read('app/Domain/Visit/Services/PanelSettingsService.php');
 
 test('Panel Setup lists Panels with tabs, search, Edit and Archive', () => {
+    assert.match(index, /label: 'All'/);
     assert.match(index, /label: 'Active'/);
     assert.match(index, /label: 'Archived'/);
     assert.match(index, /Add\s+panel/);

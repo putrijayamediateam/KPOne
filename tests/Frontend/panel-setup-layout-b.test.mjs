@@ -4,7 +4,7 @@ import test from 'node:test';
 
 // Page review 9 Dec 2026, page 115 Panel setup, layout B (owner pick): Panel setup hub header and tabs, the Panels
 // list full width with counted pill tabs and an Edit button, then the claim message and self-pay methods side by side.
-// Billing and Panel page 9 (owner, 28 Dec 2026): laid out like the prototype: Active and Archived buttons, Edit and
+// Billing and Panel page 9 (owner, 28 Dec 2026): laid out like the prototype: All, Active and Archived buttons, Edit and
 // Archive on each row, the claim message full width; the self-pay methods list is not repeated here (owner, 22 Dec).
 const page = readFileSync(
     new URL(
@@ -21,7 +21,9 @@ test('Panel setup uses the hub header and tabs, not PageHeader', () => {
     assert.match(page, /<Head v-if="!backdrop" title="Panel setup" \/>/);
 });
 
-test('Active and Archived are buttons on the card, the chosen one marked', () => {
+test('All, Active and Archived are buttons with their count, the chosen one marked', () => {
+    assert.match(page, /v-if="counts\[item\.key\]"/);
+    assert.match(page, /v-for="tier in panel\.priceTiers"/);
     assert.match(page, /:aria-pressed="tab === item\.key"/);
     assert.match(page, /go\(\{ tab: item\.key, page: 1 \}\)/);
 });

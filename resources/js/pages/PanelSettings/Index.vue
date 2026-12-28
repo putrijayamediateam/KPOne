@@ -63,7 +63,9 @@ const go = (params: { tab?: string; q?: string; page?: number }) => {
         { preserveScroll: true, preserveState: true },
     );
 };
+// Owner, 28 Dec 2026: nothing the page had before is lost, so All, the counts, the status and the price books stay.
 const tabs = [
+    { key: 'all', label: 'All' },
     { key: 'active', label: 'Active' },
     { key: 'archived', label: 'Archived' },
 ] as const;
@@ -193,6 +195,11 @@ const saveMessage = () =>
                     @click="go({ tab: item.key, page: 1 })"
                 >
                     {{ item.label }}
+                    <span
+                        v-if="counts[item.key]"
+                        class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[12px] font-semibold text-primary-foreground tabular-nums"
+                        >{{ counts[item.key] }}</span
+                    >
                 </Button>
                 <Button
                     type="button"
@@ -243,6 +250,26 @@ const saveMessage = () =>
                             <div class="text-[12.5px] text-muted-foreground">
                                 {{ panel.code }}
                             </div>
+                            <div class="mt-1 flex flex-wrap gap-1">
+                                <span
+                                    class="rounded-full px-2 py-0.5 text-[12px] font-semibold"
+                                    :class="
+                                        panel.isActive
+                                            ? 'bg-success-wash text-success'
+                                            : 'bg-muted text-muted-foreground'
+                                    "
+                                    >{{
+                                        panel.isActive ? 'Active' : 'Archived'
+                                    }}</span
+                                >
+                                <span
+                                    v-for="tier in panel.priceTiers"
+                                    :key="tier"
+                                    class="rounded-full bg-muted px-2 py-0.5 text-[12px] text-muted-foreground"
+                                    :title="`Price book: ${tier}`"
+                                    >{{ tier }}</span
+                                >
+                            </div>
                         </td>
                         <td>{{ panel.type ?? '—' }}</td>
                         <td class="max-w-64">
@@ -290,7 +317,7 @@ const saveMessage = () =>
                             {{ panel.followUpDays }}
                             {{ panel.followUpDays === 1 ? 'day' : 'days' }}
                         </td>
-                        <td class="tabular-nums">
+                        <td class="whitespace-nowrap tabular-nums">
                             <div
                                 class="text-[12px] text-muted-foreground md:hidden"
                             >
@@ -446,6 +473,7 @@ const saveMessage = () =>
                         v-model="messageForm.body"
                         rows="7"
                         :maxlength="claimMessage.maxLength"
+                        placeholder="Type the message, then insert smart fields below"
                         aria-label="Claim message"
                         class="rounded-[10px]! text-[15px]"
                     />

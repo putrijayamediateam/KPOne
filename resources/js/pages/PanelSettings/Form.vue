@@ -170,6 +170,9 @@ const submit = () => {
                     <h1 class="text-[20px] font-bold tracking-[-0.01em]">
                         {{ editing ? 'Edit panel' : 'Add panel' }}
                     </h1>
+                    <p v-if="panel" class="text-[13.5px] font-medium">
+                        {{ panel.name }} · {{ panel.code }}
+                    </p>
                     <p class="text-[13.5px] text-muted-foreground">
                         Panel information · Contact and address · Panel
                         verification · Claim rules
