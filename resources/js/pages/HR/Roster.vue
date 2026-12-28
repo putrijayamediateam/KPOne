@@ -53,6 +53,8 @@ import {
     HR_TABLE,
     hrDate,
     hrSwitch,
+    hrTeams,
+    initials,
     tightTime,
     dots,
     timeSpan,
@@ -346,37 +348,7 @@ const otherVersions = computed(() =>
         v && v.id !== shown.value?.id ? [v] : [],
     ),
 );
-const TEAMS = [
-    {
-        name: 'Doctors',
-        usual: 'Resident Doctor',
-        has: /doctor|locum/i,
-    },
-    {
-        name: 'Clinic Assistants',
-        usual: 'CA',
-        has: /^CA\b/,
-    },
-    {
-        name: 'Medical Assistants',
-        usual: 'Medical Assistant',
-        has: /^Medical Assistant/,
-    },
-    { name: 'Other staff', usual: '', has: /./ },
-];
-const teams = computed(() =>
-    TEAMS.map((team) => ({
-        ...team,
-        rows: (planner.value?.rows ?? []).filter(
-            (row) => TEAMS.find((t) => t.has.test(row.role || '-')) === team,
-        ),
-    })).filter((team) => team.rows.length > 0),
-);
-const initials = (name: string) => {
-    const words = name.replace(/^Dr\.?\s+/i, '').split(/\s+/);
-
-    return `${words[0]?.[0] ?? ''}${words.length > 1 ? words[words.length - 1][0] : ''}`.toUpperCase();
-};
+const teams = computed(() => hrTeams(planner.value?.rows ?? []));
 const shiftDetail = (shift: Shift) =>
     dots(shift.sessionLabel, shift.roomName, shift.stationLabel);
 // "Morning: 1 Doctor, 3 CA": only the shifts and roles that need someone.

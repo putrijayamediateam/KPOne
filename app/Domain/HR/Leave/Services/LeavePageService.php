@@ -232,11 +232,11 @@ final class LeavePageService
             $days[] = ['date' => $date, 'day' => $d->day, 'weekday' => $d->format('D'), 'label' => $d->format('D j M'),
                 'holiday' => $holidays[$date] ?? null, 'working' => in_array($d->dayOfWeekIso, $working, true)];
         }
-        $requests = LeaveRequest::query()->with('person')->where('branch_id', $branch->id)->where('status', 'approved')
+        $requests = LeaveRequest::query()->with('person.roles')->where('branch_id', $branch->id)->where('status', 'approved')
             ->whereDate('start_date', '<=', $end->toDateString())->whereDate('end_date', '>=', $start->toDateString())->orderBy('start_date')->get();
         $rows = [];
         foreach ($requests as $r) {
-            $row = $rows[$r->user_id] ?? ['name' => $r->person->name ?? 'Staff member', 'cells' => []];
+            $row = $rows[$r->user_id] ?? ['name' => $r->person->name ?? 'Staff member', 'role' => $this->roleLabel($r->person), 'cells' => []];
             for ($d = CarbonImmutable::parse($r->start_date->toDateString()); $d->lessThanOrEqualTo(CarbonImmutable::parse($r->end_date->toDateString())); $d = $d->addDay()) {
                 $date = $d->toDateString();
                 if ($date < $start->toDateString() || $date > $end->toDateString() || isset($holidays[$date]) || ! in_array($d->dayOfWeekIso, $working, true)) {

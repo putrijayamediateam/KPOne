@@ -234,7 +234,11 @@ export type Calendar = {
         holiday: string | null;
         working: boolean;
     }[];
-    rows: { name: string; cells: Record<string, 'full' | 'half'> }[];
+    rows: {
+        name: string;
+        role: string;
+        cells: Record<string, 'full' | 'half'>;
+    }[];
 };
 
 type LeavePageProps = {
@@ -1220,13 +1224,9 @@ export function useLeavePage(props: LeavePageProps) {
         (calendar.value?.days ?? [])
             .map((day) => ({
                 ...day,
-                people: (calendar.value?.rows ?? [])
-                    .filter((row) => row.cells[day.date])
-                    .map((row) =>
-                        row.cells[day.date] === 'half'
-                            ? `${row.name} (half day)`
-                            : row.name,
-                    ),
+                people: (calendar.value?.rows ?? []).filter(
+                    (row) => row.cells[day.date],
+                ),
             }))
             .filter((day) => day.people.length > 0 || day.holiday),
     );

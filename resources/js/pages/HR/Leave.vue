@@ -1,14 +1,6 @@
 <script setup lang="ts">
 import { Head, usePage } from '@inertiajs/vue3';
-import {
-    CalendarCheck,
-    CalendarX,
-    Check,
-    ChevronLeft,
-    ChevronRight,
-    FileText,
-    Trash2,
-} from '@lucide/vue';
+import { CalendarCheck, CalendarX, Check, FileText, Trash2 } from '@lucide/vue';
 import { computed, reactive, ref } from 'vue';
 import HrFormDialog from '@/components/hr/HrFormDialog.vue';
 import HrHubTabs from '@/components/hr/HrHubTabs.vue';
@@ -20,8 +12,8 @@ import PolicyCard from '@/components/hr/policies/PolicyCard.vue';
 import PolicyTable from '@/components/hr/policies/PolicyTable.vue';
 import PolicyTabs from '@/components/hr/policies/PolicyTabs.vue';
 import PolicyTick from '@/components/hr/policies/PolicyTick.vue';
+import PeriodSwitch from '@/components/hr/roster/PeriodSwitch.vue';
 import InputError from '@/components/InputError.vue';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DateField } from '@/components/ui/date-field';
@@ -58,6 +50,10 @@ import {
     HR_NOTE,
     HR_ROW,
     HR_TABLE,
+    hrTeams,
+    initials,
+    SHIFT_DAY,
+    SHIFT_NIGHT,
 } from '@/lib/hr-ui';
 
 const props = defineProps<{
@@ -86,11 +82,6 @@ const props = defineProps<{
         cancelReasons: Option[];
     };
 }>();
-
-const LEAVE_CELL: Record<'full' | 'half', string> = {
-    full: 'bg-primary text-primary-foreground',
-    half: 'bg-info-wash text-info',
-};
 
 const dayWord = (n: string) => (n === '1' ? 'day' : 'days');
 const countedBalances = computed(
@@ -321,6 +312,28 @@ const holds = (name: string) =>
     (
         (page.props.auth as { permissions?: string[] })?.permissions ?? []
     ).includes(name);
+// The calendar in the look of the Roster (owner, 28 Dec 2026): days in a row join into one bar.
+const calendarTeams = computed(() => hrTeams(calendar.value?.rows ?? []));
+const daysAway = computed(() =>
+    (calendar.value?.rows ?? []).reduce(
+        (n, row) =>
+            n +
+            Object.values(row.cells).reduce(
+                (sum, cell) => sum + (cell === 'half' ? 0.5 : 1),
+                0,
+            ),
+        0,
+    ),
+);
+const leaveBar = (cells: Record<string, 'full' | 'half'>, index: number) => {
+    const at = (i: number) => cells[calendar.value?.days[i]?.date ?? ''];
+
+    return [
+        at(index) === 'half' ? SHIFT_DAY : SHIFT_NIGHT,
+        at(index - 1) === at(index) ? '' : 'ml-0.5 rounded-l-[9px]',
+        at(index + 1) === at(index) ? '' : 'mr-0.5 rounded-r-[9px]',
+    ];
+};
 const holidayNames = computed(() =>
     (calendar.value?.days ?? [])
         .filter((d) => d.holiday)
@@ -593,69 +606,64 @@ const pill = (on: boolean) =>
             v-if="calendar"
             aria-labelledby="calendar-title"
             :class="HR_CARD"
-            class="flex flex-col gap-3 p-[18px]"
+            class="overflow-hidden"
             data-test="team-calendar"
         >
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <h2 id="calendar-title" :class="HR_H2">Team calendar</h2>
-                <div class="flex items-center gap-2">
-                    <Button
-                        size="icon"
-                        class="rounded-full"
-                        aria-label="Previous month"
-                        @click="visit({ month: calendar.previous })"
-                        ><ChevronLeft class="size-4" aria-hidden="true"
-                    /></Button>
-                    <span
-                        class="inline-flex min-h-11 items-center rounded-full bg-muted px-4 text-[13.5px] font-semibold whitespace-nowrap tabular-nums lg:min-h-9"
-                        aria-live="polite"
+            <div class="flex flex-col gap-4 p-5">
+                <div>
+                    <h2 id="calendar-title" :class="HR_H2">Team calendar</h2>
+                    <p class="mt-0.5 text-[13px] text-muted-foreground">
+                        {{
+                            calendar.workingDaysSet
+                                ? 'Approved leave only.'
+                                : 'Working days are not set up for this branch yet.'
+                        }}
+                    </p>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <PolicyTabs
+                        v-if="branchPills"
+                        :model-value="String(leave.branchId)"
+                        :options="
+                            leave.branches.map((b) => ({
+                                value: String(b.id),
+                                label: b.name,
+                            }))
+                        "
+                        label="Branch"
+                        remember="hr-leave-calendar-branch"
+                        data-test="calendar-branch-pills"
+                        @update:model-value="
+                            (v: string) =>
+                                visit({ branch: v, month: calendar?.month })
+                        "
+                    />
+                    <div v-else class="grid w-full gap-1 sm:w-56">
+                        <Label for="calendar-branch" class="sr-only"
+                            >Branch</Label
+                        >
+                        <OperationalSelect
+                            id="calendar-branch"
+                            :model-value="leave.branchId ?? ''"
+                            :options="branchOptions"
+                            label="Branch"
+                            @update:model-value="
+                                (v: string | number) =>
+                                    visit({ branch: v, month: calendar?.month })
+                            "
+                        />
+                    </div>
+                    <PeriodSwitch
+                        period="month"
+                        :label="calendar.monthLabel"
+                        :at-current="calendar.month === leave.today.slice(0, 7)"
                         data-test="month-label"
-                        >{{ calendar.monthLabel }}</span
-                    >
-                    <Button
-                        size="icon"
-                        class="rounded-full"
-                        aria-label="Next month"
-                        @click="visit({ month: calendar.next })"
-                        ><ChevronRight class="size-4" aria-hidden="true"
-                    /></Button>
+                        @previous="visit({ month: calendar.previous })"
+                        @next="visit({ month: calendar.next })"
+                        @current="visit({ month: leave.today.slice(0, 7) })"
+                    />
                 </div>
             </div>
-            <PolicyTabs
-                v-if="branchPills"
-                :model-value="String(leave.branchId)"
-                :options="
-                    leave.branches.map((b) => ({
-                        value: String(b.id),
-                        label: b.name,
-                    }))
-                "
-                label="Branch"
-                remember="hr-leave-calendar-branch"
-                data-test="calendar-branch-pills"
-                @update:model-value="
-                    (v: string) => visit({ branch: v, month: calendar?.month })
-                "
-            />
-            <div v-else class="grid w-full gap-1 sm:w-56">
-                <Label for="calendar-branch" class="sr-only">Branch</Label>
-                <OperationalSelect
-                    id="calendar-branch"
-                    :model-value="leave.branchId ?? ''"
-                    :options="branchOptions"
-                    label="Branch"
-                    @update:model-value="
-                        (v: string | number) =>
-                            visit({ branch: v, month: calendar?.month })
-                    "
-                />
-            </div>
-            <p
-                v-if="!calendar.workingDaysSet"
-                class="text-sm text-muted-foreground"
-            >
-                Working days are not set up for this branch yet.
-            </p>
             <div class="hidden lg:block">
                 <!-- Fixed layout: 28-31 narrow day columns share the width, so the month fits at 1366 with no sideways scroll (TABLE-RULE). -->
                 <table
@@ -663,60 +671,109 @@ const pill = (on: boolean) =>
                     :aria-label="`Leave for ${branchName}, ${calendar.monthLabel}`"
                 >
                     <thead>
-                        <tr>
+                        <tr class="border-y border-border/60">
                             <th
                                 scope="col"
-                                class="w-44 py-1.5 pr-2 text-left text-[12.5px] font-semibold text-muted-foreground"
+                                class="w-[21%] px-5 py-3 text-left align-bottom text-[12.5px] font-normal text-muted-foreground tabular-nums"
                             >
-                                Staff
+                                <span class="sr-only">Staff: </span
+                                >{{ calendar.rows.length }} staff ·
+                                {{ daysAway }}
+                                {{ daysAway === 1 ? 'day' : 'days' }} away
                             </th>
                             <th
                                 v-for="day in calendar.days"
                                 :key="day.date"
                                 scope="col"
-                                class="px-0 py-1.5 text-center text-[12.5px] font-semibold text-muted-foreground"
+                                class="px-0 py-3 text-center font-normal"
+                                :class="day.holiday && 'bg-muted/60'"
                                 :title="day.holiday ?? undefined"
+                                :aria-label="
+                                    dots(day.label, day.holiday ?? undefined)
+                                "
+                                :aria-current="
+                                    day.date === leave.today
+                                        ? 'date'
+                                        : undefined
+                                "
                             >
-                                <span class="block">{{ day.weekday[0] }}</span>
-                                <span class="block tabular-nums">{{
-                                    day.day
-                                }}</span>
-                                <span v-if="day.holiday" class="sr-only">{{
-                                    day.holiday
-                                }}</span>
+                                <span
+                                    class="block text-[12px] text-muted-foreground"
+                                    >{{ day.weekday[0] }}</span
+                                >
+                                <span
+                                    class="block text-[14px] font-semibold tabular-nums"
+                                    :class="
+                                        day.date === leave.today
+                                            ? 'text-primary'
+                                            : !day.working &&
+                                              'text-muted-foreground'
+                                    "
+                                    >{{ day.day }}</span
+                                >
                             </th>
+                            <th class="w-3 p-0" aria-hidden="true"></th>
                         </tr>
                     </thead>
-                    <tbody>
-                        <tr v-if="calendar.rows.length === 0">
+                    <tbody v-if="calendar.rows.length === 0">
+                        <tr>
                             <td
-                                :colspan="calendar.days.length + 1"
-                                class="border-t border-border/60 py-6 text-center text-sm text-muted-foreground"
+                                :colspan="calendar.days.length + 2"
+                                class="px-5 py-10 text-center text-[13.5px] text-muted-foreground"
                             >
                                 Nobody is on approved leave this month.
                             </td>
                         </tr>
+                    </tbody>
+                    <tbody v-for="team in calendarTeams" :key="team.name">
+                        <tr>
+                            <th
+                                scope="rowgroup"
+                                :colspan="calendar.days.length + 2"
+                                class="px-5 pt-4 pb-1.5 text-left text-[12px] font-semibold text-muted-foreground"
+                            >
+                                {{ team.name }}
+                            </th>
+                        </tr>
                         <tr
-                            v-for="row in calendar.rows"
+                            v-for="row in team.rows"
                             :key="row.name"
-                            class="border-t border-border/60"
+                            class="transition-colors hover:bg-muted/35"
                         >
                             <th
                                 scope="row"
-                                class="truncate py-2.5 pr-2 text-left text-sm font-semibold"
-                                :title="row.name"
+                                class="py-1 pr-2 pl-5 text-left font-normal"
                             >
-                                {{ row.name }}
+                                <span class="flex items-center gap-2.5">
+                                    <span
+                                        class="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-[12px] font-semibold text-muted-foreground"
+                                        aria-hidden="true"
+                                        >{{ initials(row.name) }}</span
+                                    >
+                                    <span class="min-w-0">
+                                        <span
+                                            class="line-clamp-2 text-[13.5px] leading-tight font-semibold"
+                                            :title="row.name"
+                                            >{{ row.name }}</span
+                                        >
+                                        <span
+                                            v-if="row.role !== team.usual"
+                                            class="block text-[12px] leading-tight text-muted-foreground"
+                                            >{{ row.role }}</span
+                                        >
+                                    </span>
+                                </span>
                             </th>
                             <td
-                                v-for="day in calendar.days"
+                                v-for="(day, index) in calendar.days"
                                 :key="day.date"
-                                class="px-0 py-2.5"
+                                class="px-0 py-1"
+                                :class="day.holiday && 'bg-muted/60'"
                             >
                                 <span
                                     v-if="row.cells[day.date]"
-                                    class="mx-auto flex h-[22px] w-[18px] items-center justify-center rounded-full text-xs font-semibold"
-                                    :class="LEAVE_CELL[row.cells[day.date]]"
+                                    class="flex h-9 items-center justify-center text-[12px] font-semibold"
+                                    :class="leaveBar(row.cells, index)"
                                     :title="
                                         cellName(
                                             row.name,
@@ -724,11 +781,10 @@ const pill = (on: boolean) =>
                                             row.cells[day.date],
                                         )
                                     "
-                                    ><span aria-hidden="true">{{
-                                        row.cells[day.date] === 'half'
-                                            ? '½'
-                                            : ''
-                                    }}</span
+                                    ><span
+                                        v-if="row.cells[day.date] === 'half'"
+                                        aria-hidden="true"
+                                        >½</span
                                     ><span class="sr-only">{{
                                         cellName(
                                             row.name,
@@ -737,23 +793,46 @@ const pill = (on: boolean) =>
                                         )
                                     }}</span></span
                                 >
-                                <span
-                                    v-else-if="day.holiday"
-                                    aria-hidden="true"
-                                    class="mx-auto block h-[22px] w-[18px] rounded-full bg-muted"
-                                ></span>
                             </td>
+                            <td aria-hidden="true"></td>
                         </tr>
                     </tbody>
                 </table>
-                <p :class="HR_NOTE" class="mt-3">
-                    Blue = On leave · ½ = Half day · Grey = public
-                    holiday<template v-if="holidayNames"
-                        >. {{ holidayNames }}</template
+                <div
+                    class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-border/60 px-5 py-3 text-[12px] text-muted-foreground"
+                >
+                    <span class="inline-flex items-center gap-1.5"
+                        ><span
+                            class="size-3.5 rounded-[5px]"
+                            :class="SHIFT_NIGHT"
+                            aria-hidden="true"
+                        ></span
+                        >On leave</span
                     >
-                </p>
+                    <span class="inline-flex items-center gap-1.5"
+                        ><span
+                            class="size-3.5 rounded-[5px]"
+                            :class="SHIFT_DAY"
+                            aria-hidden="true"
+                        ></span
+                        >Half day</span
+                    >
+                    <span class="inline-flex items-center gap-1.5"
+                        ><span
+                            class="size-3.5 rounded-[5px] bg-muted ring-1 ring-foreground/10 ring-inset"
+                            aria-hidden="true"
+                        ></span
+                        >Public holiday</span
+                    >
+                    <span v-if="holidayNames" class="ml-auto">{{
+                        holidayNames
+                    }}</span>
+                </div>
             </div>
-            <ul class="flex flex-col gap-2 lg:hidden" data-test="calendar-days">
+            <ul
+                class="flex flex-col gap-3 px-4 pb-4 lg:hidden"
+                data-test="calendar-days"
+            >
                 <li
                     v-if="calendarDays.length === 0"
                     class="text-sm text-muted-foreground"
@@ -763,19 +842,36 @@ const pill = (on: boolean) =>
                 <li
                     v-for="day in calendarDays"
                     :key="day.date"
-                    class="border-t border-border/60 py-2.5 text-sm"
+                    class="rounded-[14px] bg-muted/50 p-4"
                 >
-                    <p class="flex flex-wrap items-center gap-2">
-                        <span class="font-medium">{{ day.label }}</span>
-                        <Badge v-if="day.holiday" variant="outline"
-                            >Public holiday</Badge
-                        >
-                    </p>
+                    <h3 class="text-sm font-semibold">{{ day.label }}</h3>
                     <p v-if="day.holiday" class="text-xs text-muted-foreground">
-                        {{ day.holiday }}
+                        Public holiday: {{ day.holiday }}
                     </p>
-                    <p v-if="day.people.length > 0" class="mt-1">
-                        {{ day.people.join(', ') }}
+                    <p
+                        v-for="person in day.people"
+                        :key="person.name"
+                        class="mt-2 flex items-center gap-2.5 text-sm font-medium"
+                    >
+                        <span
+                            class="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-[12px] font-semibold text-muted-foreground"
+                            aria-hidden="true"
+                            >{{ initials(person.name) }}</span
+                        >
+                        <span class="min-w-0 flex-1">{{ person.name }}</span>
+                        <span
+                            class="rounded-full px-2.5 py-1 text-[12px] font-semibold"
+                            :class="
+                                person.cells[day.date] === 'half'
+                                    ? SHIFT_DAY
+                                    : SHIFT_NIGHT
+                            "
+                            >{{
+                                person.cells[day.date] === 'half'
+                                    ? 'Half day'
+                                    : 'On leave'
+                            }}</span
+                        >
                     </p>
                 </li>
             </ul>

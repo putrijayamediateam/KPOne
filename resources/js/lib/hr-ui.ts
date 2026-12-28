@@ -85,6 +85,39 @@ export const SHIFT_LEAVE = `${BLOCK}bg-[repeating-linear-gradient(135deg,transpa
 export const SHIFT_NEED =
     'inline-flex cursor-pointer items-center gap-0.5 rounded-full bg-warning-wash px-2 py-0.5 text-[12px] font-semibold text-warning hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
 
+/** The initials in a person's grey circle, without the "Dr.". */
+export const initials = (name: string) => {
+    const words = name.replace(/^Dr\.?\s+/i, '').split(/\s+/);
+
+    return `${words[0]?.[0] ?? ''}${words.length > 1 ? words[words.length - 1][0] : ''}`.toUpperCase();
+};
+const TEAMS = [
+    {
+        name: 'Doctors',
+        usual: 'Resident Doctor',
+        has: /doctor|locum/i,
+    },
+    {
+        name: 'Clinic Assistants',
+        usual: 'CA',
+        has: /^CA\b/,
+    },
+    {
+        name: 'Medical Assistants',
+        usual: 'Medical Assistant',
+        has: /^Medical Assistant/,
+    },
+    { name: 'Other staff', usual: '', has: /./ },
+];
+/** Rows under their team heading, on the roster and the leave calendar; empty teams are left out. */
+export const hrTeams = <T extends { role: string }>(rows: T[]) =>
+    TEAMS.map((team) => ({
+        ...team,
+        rows: rows.filter(
+            (row) => TEAMS.find((t) => t.has.test(row.role || '-')) === team,
+        ),
+    })).filter((team) => team.rows.length > 0);
+
 // ---- HR Policies (owner, 28 Dec 2026) ----
 /** The one button of a table row, as on Money setup (owner, 28 Dec 2026); anything else is a link in its pop-up. */
 export const HR_ROW = 'h-11 rounded-full px-4 text-[13px] font-semibold sm:h-8';
