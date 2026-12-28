@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { Head, router, usePage } from '@inertiajs/vue3';
+import { Download } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import AgePyramid from '@/components/insights/charts/AgePyramid.vue';
 import AreaLineChart from '@/components/insights/charts/AreaLineChart.vue';
@@ -10,14 +11,23 @@ import RankingBars from '@/components/insights/charts/RankingBars.vue';
 import { labelStep } from '@/components/insights/charts/shades';
 import SparkTile from '@/components/insights/charts/SparkTile.vue';
 import StackedColumnChart from '@/components/insights/charts/StackedColumnChart.vue';
-import DateRangePicker from '@/components/insights/DateRangePicker.vue';
+import CountNotes from '@/components/insights/CountNotes.vue';
+import InsightsTabs from '@/components/insights/InsightsTabs.vue';
+import PeriodBar from '@/components/insights/PeriodBar.vue';
+import ReceiptDays from '@/components/insights/ReceiptDays.vue';
 import SalesReconciliation from '@/components/insights/SalesReconciliation.vue';
 import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
-import { useScrollStrip } from '@/composables/useScrollStrip';
+import { rememberInsightsChoice } from '@/lib/insights-filters';
 import { formatDayMonth } from '@/lib/presentation';
 import type {
     InsightsRangeFilters,
@@ -36,6 +46,8 @@ defineOptions({
 
 const props = defineProps<{
     canOverview?: boolean;
+    // Owner, 28 Dec 2026: false for people outside management, who get no sales or payment figures.
+    canSeeSales?: boolean;
     summaryDownloadUrl: string | null;
     dailyDownloadUrl: string | null;
     filters: InsightsRangeFilters;
@@ -69,14 +81,6 @@ const downloadError = computed(
         page.props.errors.doctor ||
         '',
 );
-const exportDirty = computed(
-    () =>
-        selectedBranch.value !== props.filters.branch ||
-        from.value !== props.filters.from ||
-        to.value !== props.filters.to ||
-        doctor.value !==
-            (props.filters.doctor ? String(props.filters.doctor) : ''),
-);
 const searches = ref<Record<string, string>>({});
 const section = computed(() => props.filters.section);
 const report = computed(() => props.data.report);
@@ -97,7 +101,6 @@ const doctorOptions = computed(() => [
     })),
 ]);
 
-// BIL-31: the Overview tab shows only to holders of the overview permission (Director, Finance Officer).
 // Short search placeholders (owner-approved wording): the full ranking title does not fit the box.
 const searchPlaceholder = (title: string) =>
     title.startsWith('Services')
@@ -110,17 +113,6 @@ const searchPlaceholder = (title: string) =>
               ? 'Search providers'
               : `Search ${title.toLocaleLowerCase()}`;
 
-const sections = [
-    { id: 'today', title: 'Today', href: '/insights/today' },
-    ...(props.canOverview
-        ? [{ id: 'overview', title: 'Overview', href: '/insights/overview' }]
-        : []),
-    { id: 'sales', title: 'Sales', href: '/insights/sales' },
-    { id: 'in-clinic', title: 'In-clinic', href: '/insights/in-clinic' },
-    { id: 'payments', title: 'Payments', href: '/insights/payments' },
-    { id: 'inventory', title: 'Inventory', href: '/insights/inventory' },
-    { id: 'patients', title: 'Patients', href: '/insights/patients' },
-];
 const titles: Record<InsightsRangeFilters['section'], string> = {
     sales: 'Sales',
     'in-clinic': 'In-clinic',
@@ -129,11 +121,6 @@ const titles: Record<InsightsRangeFilters['section'], string> = {
     patients: 'Patients',
 };
 const title = computed(() => titles[section.value]);
-
-// 390 px: the report tabs are one scrolling row; the current report is brought into view and the hidden edge fades.
-const reportTabs = ref<HTMLElement | null>(null);
-const { measure: measureReportTabs, fadeStyle: reportTabsFade } =
-    useScrollStrip(reportTabs, '[aria-current="page"]');
 
 const money = (amountSen: number) =>
     new Intl.NumberFormat('en-MY', {
@@ -249,34 +236,38 @@ const cardRows = computed(() => {
             {
                 label: 'Recorded wastage',
                 value: `${value.summary.wastageUnits} units`,
-                note: 'Stocktake losses, damage adjustments and approved write-offs for expiry or other reasons. Reversed write-offs and reversed count losses are left out. Counts all stock units together.',
             },
             {
                 label: 'Treatment-room waste',
                 value: `${value.summary.treatmentWasteUnits} units`,
-                note: 'Stock wasted in treatment rooms (opened, spilled or broken, contaminated or other). Reversed entries are left out. Not included in Recorded wastage. Counts all stock units together.',
             },
-            {
-                label: 'Inventory value',
-                value: 'Unavailable',
-                note: 'Inventory receipt costs are not recorded.',
-            },
-            {
-                label: 'Cost of inventory sold',
-                value: 'Unavailable',
-                note: 'No stock-cost valuation method is recorded.',
-            },
+            // Owner, 28 Dec 2026: the Stock value report's own figures, only for people who may see cost.
+            ...(value.cost
+                ? [
+                      {
+                          label: 'Inventory value',
+                          value: money(value.cost.valueSen),
+                          note: `At weighted average cost, at the end of the period.${value.cost.uncostedItems ? ` ${value.cost.uncostedItems} items have stock with no cost yet, which is not counted.` : ''}`,
+                      },
+                      {
+                          label: 'Cost of inventory sold',
+                          value:
+                              value.cost.usedSen === null
+                                  ? '—'
+                                  : money(value.cost.usedSen),
+                          note:
+                              value.cost.usedSen === null
+                                  ? 'Choose 92 days or fewer to see this.'
+                                  : 'At weighted average cost: stock dispensed and used in treatment rooms.',
+                      },
+                  ]
+                : []),
         ];
     }
 
     return [
         { label: 'Patients', value: String(value.summary.patients) },
         { label: 'Visits', value: String(value.summary.visits) },
-        {
-            label: 'Appointments',
-            value: 'Unavailable',
-            note: 'Appointment records are not part of the current system.',
-        },
     ];
 });
 
@@ -300,7 +291,11 @@ const tableGroups = computed<TableGroup[]>(() => {
                 rows: value.medicines,
                 truncated: value.rankingTruncated.medicines,
             },
-            { title: 'Packages ranking', rows: value.packages },
+            {
+                title: 'Packages ranking',
+                rows: value.packages,
+                truncated: value.rankingTruncated.packages,
+            },
             {
                 title: 'Provider · net invoice sales',
                 rows: value.providers,
@@ -317,7 +312,7 @@ const tableGroups = computed<TableGroup[]>(() => {
         ];
     }
 
-    if (value.kind === 'inventory') {
+    if (value.kind === 'inventory' && value.medicineSales) {
         return [
             {
                 title: 'Medicines · gross item sales',
@@ -404,19 +399,19 @@ const visibleGroups = computed(() => {
 });
 
 const applyFilters = () => {
-    router.get(
-        `/insights/${section.value}`,
-        {
-            branch:
-                selectedBranch.value === 'all'
-                    ? undefined
-                    : selectedBranch.value,
-            from: from.value,
-            to: to.value,
-            doctor: doctor.value || undefined,
-        },
-        { preserveScroll: true, replace: true },
-    );
+    const choice = {
+        branch:
+            selectedBranch.value === 'all' ? undefined : selectedBranch.value,
+        from: from.value,
+        to: to.value,
+        doctor: doctor.value || undefined,
+    };
+
+    rememberInsightsChoice(page.props.auth.user?.id ?? 0, choice);
+    router.get(`/insights/${section.value}`, choice, {
+        preserveScroll: true,
+        replace: true,
+    });
 };
 
 const applyDateRange = (range: { from: string; to: string }) => {
@@ -606,6 +601,89 @@ const countSlices = (counts: Record<string, number>) =>
     }));
 const countTotal = (counts: Record<string, number>) =>
     String(Object.values(counts).reduce((sum, count) => sum + count, 0));
+
+const downloads = computed(() => [
+    ...(props.summaryDownloadUrl
+        ? [{ label: 'Sales summary (CSV)', url: props.summaryDownloadUrl }]
+        : []),
+    ...(props.dailyDownloadUrl
+        ? [
+              {
+                  label:
+                      section.value === 'sales'
+                          ? 'Net invoice sales by day (CSV)'
+                          : 'Receipts by day and payment method (CSV)',
+                  url: props.dailyDownloadUrl,
+              },
+          ]
+        : []),
+]);
+const notes = computed(() => {
+    const kind = report.value.kind;
+
+    return [
+        {
+            text: 'Each figure is compared with the previous period of the same length.',
+        },
+        ...(kind === 'sales'
+            ? [
+                  {
+                      label: 'Net invoice sales',
+                      text: 'gross items + surcharges − discounts − refund credits ± Panel claim adjustments, on the day the invoice was finalised. Refund credits and Panel claim adjustments count on the day they were approved or confirmed, so past days never change.',
+                  },
+                  {
+                      label: 'Rankings',
+                      text: 'gross item values; discounts are not shared out per item.',
+                  },
+                  {
+                      label: 'Patients',
+                      text: 'one patient counts once a day, so the days need not add up to the period.',
+                  },
+                  {
+                      label: 'Packages',
+                      text: 'a package counts at its price in Packages. Its items count at their share of that price in Services and Medicines.',
+                  },
+              ]
+            : []),
+        ...(kind === 'payments'
+            ? [
+                  {
+                      label: 'Receipts',
+                      text: 'the day the money was received, not the invoice day. A later reversal is taken off that same day. This matches Card Terminal Reconciliation.',
+                  },
+                  {
+                      label: 'Payments received and Payment method',
+                      text: 'money matched to finalised invoices, so they may differ from the receipts by day.',
+                  },
+                  {
+                      label: 'Panel',
+                      text: 'claims are grouped by the invoice day; Panel payments use the day they were recorded. They are separate from patient receipts.',
+                  },
+              ]
+            : []),
+        ...(kind === 'inventory'
+            ? [
+                  {
+                      label: 'Recorded wastage',
+                      text: 'stocktake losses, damage and approved write-offs, all stock units together. Reversed entries are left out.',
+                  },
+                  {
+                      label: 'Treatment-room waste',
+                      text: 'stock opened, spilled, broken or contaminated in treatment rooms. Not part of Recorded wastage.',
+                  },
+              ]
+            : []),
+        ...(kind === 'patients'
+            ? [
+                  {
+                      label: 'Appointments',
+                      text: 'not shown, because KPJaya has no appointment records.',
+                  },
+              ]
+            : []),
+        { text: 'Totals only. No patient list or patient-level ranking.' },
+    ];
+});
 </script>
 
 <template>
@@ -619,230 +697,75 @@ const countTotal = (counts: Record<string, number>) =>
                     eyebrow="Insights"
                     :title="title"
                     :description="`${formatDate(data.from)}${data.from === data.to ? '' : ` – ${formatDate(data.to)}`} · Compared with ${formatDate(data.previousFrom)}${data.previousFrom === data.previousTo ? '' : ` – ${formatDate(data.previousTo)}`}`"
-                />
-
-                <nav
-                    ref="reportTabs"
-                    class="flex w-fit max-w-full min-w-0 [scrollbar-width:none] flex-nowrap gap-0.5 overflow-x-auto rounded-full bg-muted p-[3px]"
-                    :style="reportTabsFade"
-                    aria-label="Insights reports"
-                    @scroll.passive="measureReportTabs"
                 >
-                    <SlidingPill remember="insights" />
-                    <Link
-                        v-for="item in sections"
-                        :key="item.id"
-                        :href="item.href"
-                        prefetch
-                        :aria-current="item.id === section ? 'page' : undefined"
-                        class="inline-flex shrink-0 items-center rounded-full px-4 text-[13.5px] font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-lg:min-h-11 lg:min-h-9"
-                        :class="
-                            item.id === section
-                                ? 'bg-card text-foreground shadow-card'
-                                : 'text-muted-foreground hover:text-foreground'
-                        "
-                        >{{ item.title }}</Link
+                    <template v-if="downloads.length" #actions>
+                        <DropdownMenu>
+                            <DropdownMenuTrigger as-child
+                                ><Button variant="outline" class="rounded-full"
+                                    ><Download
+                                        class="size-4"
+                                        aria-hidden="true"
+                                    />Download</Button
+                                ></DropdownMenuTrigger
+                            >
+                            <DropdownMenuContent align="end" class="w-72">
+                                <DropdownMenuItem
+                                    v-for="item in downloads"
+                                    :key="item.url"
+                                    as-child
+                                    ><a :href="item.url">{{
+                                        item.label
+                                    }}</a></DropdownMenuItem
+                                >
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </template>
+                </PageHeader>
+
+                <InsightsTabs />
+
+                <PeriodBar :from="from" :to="to" @change="applyDateRange">
+                    <div
+                        class="max-w-44 flex-1 basis-32 max-sm:max-w-none max-sm:basis-full"
                     >
-                </nav>
-
-                <form
-                    class="flex flex-wrap items-end gap-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
-                    @submit.prevent="applyFilters"
-                >
-                    <label class="grid gap-1 text-xs font-medium">
-                        Branch
                         <OperationalSelect
                             id="insights-filter-branch"
                             v-model="selectedBranch"
                             label="Branch"
                             :options="branchOptions"
-                            trigger-class="h-10 min-w-52"
+                            trigger-class="h-9 w-full max-lg:h-11"
+                            @update:model-value="applyFilters"
                         />
-                    </label>
-                    <label
+                    </div>
+                    <div
                         v-if="section !== 'inventory'"
-                        class="grid gap-1 text-xs font-medium"
+                        class="max-w-44 flex-1 basis-32 max-sm:max-w-none max-sm:basis-full"
                     >
-                        Doctor
                         <OperationalSelect
                             id="insights-filter-doctor"
                             v-model="doctor"
                             label="Doctor"
                             :options="doctorOptions"
-                            trigger-class="h-10 min-w-52"
+                            trigger-class="h-9 w-full max-lg:h-11"
+                            @update:model-value="applyFilters"
                         />
-                    </label>
-                    <label
-                        class="grid gap-1 text-xs font-medium max-lg:[&_button]:h-11"
-                    >
-                        Date range
-                        <DateRangePicker
-                            :from="from"
-                            :to="to"
-                            @change="applyDateRange"
-                        />
-                    </label>
-                    <Button
-                        type="submit"
-                        class="rounded-full bg-foreground px-5 font-semibold text-background hover:bg-foreground/90 dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/90"
-                        >Apply filters</Button
-                    >
-                </form>
-
-                <div
-                    v-if="section === 'sales' && summaryDownloadUrl"
-                    class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
-                    aria-label="Sales summary download"
-                >
-                    <div class="min-w-0 text-sm">
-                        <h2 class="font-semibold">Sales summary</h2>
-                        <p class="text-muted-foreground">
-                            Aggregate summary only. Current results for the
-                            applied filters; generated time is included. Tables
-                            are not included.
-                        </p>
-                        <p v-if="exportDirty" role="status">
-                            Apply filters before downloading.
-                        </p>
-                        <p v-if="downloadError" role="alert">
-                            {{ downloadError }}
-                        </p>
                     </div>
-                    <Button
-                        v-if="!exportDirty"
-                        as-child
-                        variant="outline"
-                        class="w-full sm:w-auto"
-                        ><a :href="summaryDownloadUrl"
-                            >Download summary CSV</a
-                        ></Button
-                    >
-                    <Button
-                        v-else
-                        disabled
-                        variant="outline"
-                        class="w-full sm:w-auto"
-                        >Download summary CSV</Button
-                    >
-                </div>
+                </PeriodBar>
+                <p
+                    v-if="downloadError"
+                    role="alert"
+                    class="rounded-xl bg-destructive/10 p-3 text-sm text-destructive"
+                >
+                    {{ downloadError }}
+                </p>
 
                 <section
-                    v-if="dailyDownloadUrl"
-                    aria-label="Daily aggregate download"
-                    class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
-                >
-                    <div class="min-w-0 text-sm">
-                        <h2 class="font-semibold">
-                            {{
-                                section === 'sales'
-                                    ? 'Daily net invoice sales'
-                                    : 'Daily receipts by payment method'
-                            }}
-                        </h2>
-                        <p class="text-muted-foreground">
-                            {{
-                                section === 'sales'
-                                    ? 'Invoice finalisation date, current adjusted payable; refund credits and Panel claim adjustments on the day they were approved or confirmed. Matches the daily trend. Empty dates are zero.'
-                                    : 'Receipt date, not invoice date. Original receipts less reversed receipts = currently posted receipts. Later reversals restate the original receipt date; not refund-date cash flow. Panel claim remittances excluded.'
-                            }}
-                        </p>
-                        <p v-if="exportDirty" role="status">
-                            Apply filters before downloading.
-                        </p>
-                        <p v-if="downloadError" role="alert">
-                            {{ downloadError }}
-                        </p>
-                    </div>
-                    <Button
-                        v-if="!exportDirty"
-                        as-child
-                        variant="outline"
-                        class="w-full sm:w-auto"
-                        ><a :href="dailyDownloadUrl">{{
-                            section === 'sales'
-                                ? 'Download daily CSV'
-                                : 'Download receipts by payment method CSV'
-                        }}</a></Button
-                    >
-                    <Button
-                        v-else
-                        disabled
-                        variant="outline"
-                        class="w-full sm:w-auto"
-                        >{{
-                            section === 'sales'
-                                ? 'Download daily CSV'
-                                : 'Download receipts by payment method CSV'
-                        }}</Button
-                    >
-                </section>
-
-                <section
-                    v-if="report.kind === 'payments'"
-                    aria-label="Receipt-date reconciliation"
-                    class="min-w-0 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
-                >
-                    <h2 class="font-semibold">
-                        Receipts by local business date and payment method
-                    </h2>
-                    <p class="my-2 text-sm text-muted-foreground">
-                        Receipt amounts, including later reversals on their
-                        original receipt date. Net matches the current posted
-                        receipts used by terminal reconciliation. The existing
-                        Payments received card and Payment method ranking use
-                        posted allocations against finalised invoices and may
-                        differ. These bases are not combined. Zero-only rows are
-                        hidden here; the CSV includes every date/method.
-                    </p>
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left text-sm">
-                            <thead>
-                                <tr>
-                                    <th class="p-2">Local receipt date</th>
-                                    <th class="p-2">Payment method</th>
-                                    <th class="p-2">Receipts (MYR)</th>
-                                    <th class="p-2">Reversed (MYR)</th>
-                                    <th class="p-2">Net received (MYR)</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr v-if="visibleReceiptRows.length === 0">
-                                    <td
-                                        colspan="5"
-                                        class="p-2 text-muted-foreground"
-                                    >
-                                        No receipts for this period.
-                                    </td>
-                                </tr>
-                                <tr
-                                    v-for="row in visibleReceiptRows"
-                                    :key="`${row.date}:${row.methodCode}`"
-                                >
-                                    <td class="p-2 whitespace-nowrap">
-                                        {{ formatDate(row.date) }}
-                                    </td>
-                                    <td class="p-2">
-                                        {{
-                                            row.methodCode === '(none)'
-                                                ? 'No receipts'
-                                                : `${row.method} (${row.methodCode})`
-                                        }}
-                                    </td>
-                                    <td class="p-2">
-                                        {{ money(row.receiptsSen) }}
-                                    </td>
-                                    <td class="p-2">
-                                        {{ money(row.reversedSen) }}
-                                    </td>
-                                    <td class="p-2">{{ money(row.netSen) }}</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
-
-                <section
-                    class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
+                    class="grid gap-3 sm:grid-cols-2"
+                    :class="
+                        { 2: '', 4: 'xl:grid-cols-4', 5: 'xl:grid-cols-5' }[
+                            cardRows.length
+                        ] ?? 'xl:grid-cols-3'
+                    "
                     :aria-label="`${title} summary`"
                 >
                     <SparkTile
@@ -924,17 +847,6 @@ const countTotal = (counts: Record<string, number>) =>
                             </button>
                         </div>
                     </div>
-                    <p
-                        v-if="report.kind === 'sales'"
-                        class="mt-2 text-sm text-muted-foreground"
-                    >
-                        The number under each date is that day's patients.
-                        Patients are distinct patient records in the net-sales
-                        invoice cohort, once per local finalisation date across
-                        selected branches. Repeat invoices on that date count
-                        once; another date counts again. Daily counts need not
-                        sum to the period distinct count.
-                    </p>
                     <div
                         class="mt-4 grid min-w-0 gap-4"
                         :class="
@@ -1032,17 +944,6 @@ const countTotal = (counts: Record<string, number>) =>
                     </div>
                 </section>
 
-                <p
-                    v-if="report.kind === 'payments'"
-                    class="rounded-xl border border-dashed p-4 text-sm text-muted-foreground"
-                >
-                    Panel claim packs, accepted amounts and current outstanding
-                    are grouped by the Invoice finalization date in this range.
-                    Panel remittances received use their recorded receipt date.
-                    Panel claim remittances are separate from patient receipts
-                    and do not change Invoice balances.
-                </p>
-
                 <div
                     v-if="receiptChart"
                     class="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]"
@@ -1051,13 +952,12 @@ const countTotal = (counts: Record<string, number>) =>
                         class="min-w-0 rounded-2xl bg-card p-4 shadow-card md:p-5 dark:ring-1 dark:ring-white/5"
                         aria-labelledby="insights-receipts-chart"
                     >
-                        <h2 id="insights-receipts-chart" class="font-semibold">
+                        <h2
+                            id="insights-receipts-chart"
+                            class="mb-4 font-semibold"
+                        >
                             Net received each day, by payment method
                         </h2>
-                        <p class="mt-1 mb-4 text-xs text-muted-foreground">
-                            Receipt date, from the receipts table below. Point
-                            at a day for its breakdown.
-                        </p>
                         <StackedColumnChart
                             v-if="receiptChart.columns.length"
                             label="Net received each day, by payment method"
@@ -1102,6 +1002,11 @@ const countTotal = (counts: Record<string, number>) =>
                     </section>
                 </div>
 
+                <ReceiptDays
+                    v-if="report.kind === 'payments'"
+                    :rows="visibleReceiptRows"
+                />
+
                 <section
                     v-if="hourlyPatients.length"
                     class="min-w-0 rounded-2xl bg-card p-4 shadow-card md:p-5 dark:ring-1 dark:ring-white/5"
@@ -1139,7 +1044,7 @@ const countTotal = (counts: Record<string, number>) =>
                     class="grid gap-4 xl:grid-cols-2"
                 >
                     <article
-                        class="rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+                        class="rounded-2xl bg-card p-4 shadow-card xl:col-span-2 dark:ring-1 dark:ring-white/5"
                     >
                         <h2 class="mb-4 font-semibold">Visit priority</h2>
                         <DonutChart
@@ -1176,7 +1081,7 @@ const countTotal = (counts: Record<string, number>) =>
                             appointment schedule.
                         </p>
                         <table
-                            class="mt-4 w-full min-w-[760px] text-center text-xs"
+                            class="mt-4 w-full min-w-[640px] text-center text-xs"
                         >
                             <thead>
                                 <tr>
@@ -1256,16 +1161,10 @@ const countTotal = (counts: Record<string, number>) =>
                             height-class="h-44"
                         />
                     </article>
-                    <p
-                        class="rounded-xl border border-dashed p-4 text-sm text-muted-foreground xl:col-span-2"
-                    >
-                        Walk-in versus appointment is not available: the current
-                        system records visits but has no appointment records.
-                    </p>
                 </section>
 
                 <section
-                    v-if="report.kind === 'inventory'"
+                    v-if="report.kind === 'inventory' && report.medicineSales"
                     class="min-w-0 rounded-2xl bg-card p-4 shadow-card md:p-5 dark:ring-1 dark:ring-white/5"
                     aria-labelledby="insights-top-medicines"
                 >
@@ -1293,6 +1192,12 @@ const countTotal = (counts: Record<string, number>) =>
                         v-for="group in visibleGroups"
                         :key="group.title"
                         class="min-w-0 overflow-hidden rounded-2xl bg-card shadow-card dark:ring-1 dark:ring-white/5"
+                        :class="
+                            group.title === 'Panel claim outcomes' ||
+                            visibleGroups.length === 1
+                                ? 'xl:col-span-2'
+                                : ''
+                        "
                     >
                         <div
                             class="flex flex-wrap items-center justify-between gap-3 border-b p-4"
@@ -1442,20 +1347,24 @@ const countTotal = (counts: Record<string, number>) =>
                                                         row.billedSen !==
                                                         undefined
                                                     "
-                                                    >{{
-                                                        money(
-                                                            row.approvedSen ??
-                                                                0,
-                                                        )
-                                                    }}
-                                                    approved ·
-                                                    {{
-                                                        money(
-                                                            row.rejectedSen ??
-                                                                0,
-                                                        )
-                                                    }}
-                                                    rejected</template
+                                                    ><span class="block"
+                                                        >{{
+                                                            money(
+                                                                row.approvedSen ??
+                                                                    0,
+                                                            )
+                                                        }}
+                                                        approved</span
+                                                    ><span
+                                                        class="block text-xs text-muted-foreground"
+                                                        >{{
+                                                            money(
+                                                                row.rejectedSen ??
+                                                                    0,
+                                                            )
+                                                        }}
+                                                        rejected</span
+                                                    ></template
                                                 >
                                                 <template v-else>{{
                                                     row.patients ??
@@ -1475,12 +1384,7 @@ const countTotal = (counts: Record<string, number>) =>
                                             "
                                             class="p-6 text-center text-muted-foreground"
                                         >
-                                            {{
-                                                group.title ===
-                                                'Packages ranking'
-                                                    ? 'Package billing is not supported.'
-                                                    : 'No data for this period.'
-                                            }}
+                                            No data for this period.
                                         </td>
                                     </tr>
                                 </tbody>
@@ -1488,39 +1392,8 @@ const countTotal = (counts: Record<string, number>) =>
                         </div>
                     </article>
                 </section>
-
-                <p
-                    v-if="report.kind === 'sales'"
-                    class="rounded-xl border border-dashed p-4 text-sm text-muted-foreground"
-                >
-                    Package sales are unavailable because package line items are
-                    not supported by the current billing catalogue.
-                </p>
             </main>
-            <details
-                class="rounded-2xl bg-card px-4 py-3 shadow-card md:px-5 dark:ring-1 dark:ring-white/5"
-                aria-label="How this tab counts"
-            >
-                <summary
-                    class="cursor-pointer text-[15px] font-semibold marker:text-muted-foreground"
-                >
-                    How this tab counts
-                </summary>
-                <ul class="mt-2 grid gap-1.5 text-[13px] text-muted-foreground">
-                    <li>
-                        Each figure is compared with the previous period of the
-                        same length.
-                    </li>
-                    <li>
-                        Sales are net of invoice adjustments; item rankings stay
-                        gross.
-                    </li>
-                    <li>
-                        Aggregates only. No patient list or patient-level
-                        ranking.
-                    </li>
-                </ul>
-            </details>
+            <CountNotes :lines="notes" />
         </div>
     </div>
 </template>

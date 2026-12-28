@@ -32,6 +32,7 @@ use App\Domain\Organisation\Compliance\CompliancePermissions;
 use App\Domain\Organisation\Website\WebsitePermissions;
 use App\Domain\Queue\Readiness\CallHoldPermissions;
 use App\Domain\Queue\Treatment\TreatmentStepPermissions;
+use App\Domain\Shared\Services\InsightsSalesAccess;
 use App\Domain\Visit\Assignment\AutoAssignPermissions;
 
 final class PermissionCatalogue
@@ -149,6 +150,7 @@ final class PermissionCatalogue
             'access.manage.organisation',
             'audit.view.organisation',
             'insights.view.organisation',
+            InsightsSalesAccess::PERMISSION,
             'reports.sales.export.organisation',
             'reports.payments.export.organisation',
             'reports.patient_billing.view.branch',
@@ -602,6 +604,9 @@ final class PermissionCatalogue
 
         foreach ($roles as $role => $permissions) {
             $roles[$role] = [...$permissions, 'insights.view.organisation'];
+        }
+        foreach (InsightsSalesAccess::HOLDERS as $holder) {
+            $roles[$holder][] = InsightsSalesAccess::PERMISSION;
         }
 
         // A shared waiting-room TV account: it sees only the called numbers and rooms of its own

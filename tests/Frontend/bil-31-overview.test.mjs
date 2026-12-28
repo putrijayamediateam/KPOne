@@ -10,18 +10,15 @@ const read = (path) =>
         ' ',
     );
 
-for (const page of ['Today', 'Report']) {
-    test(`BIL-31: the ${page} page shows the Overview tab only with the permission prop, after Today`, () => {
-        const source = read(`resources/js/pages/Insights/${page}.vue`);
-        assert.match(source, /canOverview\?: boolean;/);
-        const today = source.indexOf("{ id: 'today', title: 'Today'");
-        const overview = source.indexOf(
-            "? [{ id: 'overview', title: 'Overview', href: '/insights/overview' }]",
-        );
-        assert.ok(today > 0 && overview > today, 'Overview after Today');
-        assert.match(source, /\.\.\.\(props\.canOverview/);
-    });
-}
+test('BIL-31: the Insights tabs show Overview only with its permission, after Today', () => {
+    const tabs = read('resources/js/components/insights/InsightsTabs.vue');
+    assert.match(
+        tabs,
+        /label: 'Overview', href: '\/insights\/overview', permission: 'insights\.overview\.view\.organisation'/,
+    );
+    assert.ok(tabs.indexOf("'Overview'") > tabs.indexOf("'Today'"));
+    assert.match(tabs, /permissions\.includes\(tab\.permission\)/);
+});
 
 test('BIL-31: the overview shows counts and amounts only, with no red or green', () => {
     const page = read('resources/js/pages/Insights/Overview.vue');

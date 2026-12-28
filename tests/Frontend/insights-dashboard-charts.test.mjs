@@ -14,11 +14,13 @@ const chart = (name) =>
 
 test('the three Insights pages share link tabs that slide between pages', () => {
     for (const page of [today, overview, report]) {
-        assert.match(page, /<SlidingPill remember="insights" \/>/);
-        assert.match(page, /<Link\s+v-for="item in sections"/);
-        assert.match(page, /\bprefetch\b/);
-        assert.doesNotMatch(page, /<a\s+v-for="item in sections"/);
+        assert.match(page, /<InsightsTabs \/>/);
     }
+
+    const tabs = read('resources/js/components/insights/InsightsTabs.vue');
+    assert.match(tabs, /<SlidingPill remember="insights" \/>/);
+    assert.match(tabs, /<Link\s+v-for="tab in tabs"/);
+    assert.match(tabs, /\bprefetch\b/);
 });
 
 test('Today: tiles switch the hourly chart, with a donut and ranking bars', () => {
@@ -32,8 +34,12 @@ test('Today: tiles switch the hourly chart, with a donut and ranking bars', () =
     assert.match(today, /time\.previousAverage/);
 });
 
-test('Overview: a gauge per branch target and the branch radar, still with no red or green', () => {
-    assert.match(overview, /<GaugeRing/);
+test('Overview: a bar per branch target and the branch radar, still with no red or green', () => {
+    // Reports idea 5 (owner, 28 Dec 2026): the target is a bar in the branch's own row.
+    assert.match(
+        overview,
+        /<th class="w-\[34%\] py-2 pl-8 text-left font-medium">\s*Target/,
+    );
     assert.match(overview, /<RadarChart/);
     assert.match(overview, /v-if="overview\.branches\.length > 1"/);
     assert.match(overview, /Math\.min\(100, row\.target\.percent \?\? 0\)/);
@@ -62,7 +68,6 @@ test('the charts use the blue family only and keep the fixed OTC row last', () =
         'CalendarHeatmap',
         'ColumnChart',
         'DonutChart',
-        'GaugeRing',
         'RadarChart',
         'RankingBars',
         'SparkTile',

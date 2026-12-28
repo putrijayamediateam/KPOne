@@ -25,14 +25,14 @@ class AgentToolGatewayTest extends VisitTestCase
 {
     /** Contract section 5; `system.health` (AG-10) and the connector's tools (CN-1) join the registry by tag. */
     private const CONTRACT = [
-        'insights.today' => 'insights.view.organisation',
-        'insights.sales_summary' => 'insights.view.organisation',
+        'insights.today' => 'insights.sales.view.organisation',
+        'insights.sales_summary' => 'insights.sales.view.organisation',
         'inventory.stock_review' => 'inventory.view.branch',
         'inventory.branch_balances' => 'inventory.view.branch',
         'inventory.dispensing_activity' => 'inventory.view.branch',
         'inventory.stock_counts' => 'inventory.view.branch',
         'clinic.day_summary' => 'insights.view.organisation',
-        'money.day_summary' => 'insights.view.organisation',
+        'money.day_summary' => 'insights.sales.view.organisation',
         'panel.claims_summary' => 'insights.view.organisation',
         'system.health' => 'ai_agents.view.organisation',
         'connector.list_branches' => 'ai_connector.use.organisation',

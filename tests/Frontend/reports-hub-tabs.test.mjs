@@ -45,7 +45,7 @@ test('both report pages use one Reports header with the tabs and no empty placeh
         );
         assert.match(
             flat,
-            /<PageHeader title="Reports"[^>]*\/> <ReportNav \/>/,
+            /<PageHeader title="Reports"[^>]*(\/>|>.*?<\/PageHeader\s*>) <ReportNav \/>/,
             path,
         );
         assert.doesNotMatch(

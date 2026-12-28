@@ -2,6 +2,7 @@
 
 namespace App\Domain\Access;
 
+use App\Domain\Shared\Services\InsightsSalesAccess;
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Spatie\Permission\Models\Role;
@@ -90,6 +91,11 @@ class StaffAuthorityService
     private function covers(Collection $actorPermissions, string $proposedPermission): bool
     {
         if ($actorPermissions->contains($proposedPermission)) {
+            return true;
+        }
+
+        // Until 28 Dec 2026 every role saw Insights sales, so limiting them must not change who may assign which role.
+        if ($proposedPermission === InsightsSalesAccess::PERMISSION) {
             return true;
         }
 

@@ -43,6 +43,8 @@ class RoleOneRolesTest extends VisitTestCase
                 'hr.records.view.own',
                 'hr.roster.view.own',
                 'hr.sops.acknowledge.own',
+                // Owner, 28 Dec 2026: sales figures in Insights are for management only.
+                'insights.sales.view.organisation',
                 'insights.view.organisation',
                 // Roles review (owner, 30 Nov 2026): the controlled-drug register (view only) and count variance approval.
                 'inventory.activity.export.branch',
@@ -91,6 +93,8 @@ class RoleOneRolesTest extends VisitTestCase
                 'hr.records.view.own',
                 'hr.roster.view.own',
                 'hr.sops.acknowledge.own',
+                // Owner, 28 Dec 2026: sales figures in Insights are for management only.
+                'insights.sales.view.organisation',
                 'insights.view.organisation',
                 'inventory.cost.view.organisation',
                 'inventory.stock.all_branches.view.organisation',

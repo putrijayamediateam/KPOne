@@ -17,17 +17,15 @@ test('the eyebrow prints just "Insights" when there is no date or month, and is 
 });
 
 test('the report tabs scroll with the shared edge fade on Today and Overview, as on the other report pages', () => {
+    // Reports idea 1 (owner, 28 Dec 2026): every Insights page uses the one InsightsTabs.
+    const tabs = read('resources/js/components/insights/InsightsTabs.vue');
+
     for (const page of [today, overview]) {
-        assert.match(
-            page,
-            /useScrollStrip\(reportTabs, '\[aria-current="page"\]'\)/,
-        );
-        assert.match(page, /:style="reportTabsFade"/);
-        assert.match(page, /@scroll\.passive="measureReportTabs"/);
+        assert.match(page, /<InsightsTabs \/>/);
     }
 
-    assert.match(
-        today,
-        /:aria-current="item\.id === 'today' \? 'page' : undefined"/,
-    );
+    assert.match(tabs, /useScrollStrip\(strip, '\[aria-current="page"\]'\)/);
+    assert.match(tabs, /:style="fadeStyle"/);
+    assert.match(tabs, /@scroll\.passive="measure"/);
+    assert.match(tabs, /:aria-current="tab\.current \? 'page' : undefined"/);
 });

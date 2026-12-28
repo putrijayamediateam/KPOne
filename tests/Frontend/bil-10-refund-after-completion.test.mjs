@@ -39,8 +39,14 @@ test('Insights shows refund credits as their own row, dated by approval', () => 
     assert.ok(reconciliation.includes('Refund credits'));
     assert.ok(reconciliation.includes('totals.refundCreditsSen'));
     assert.ok(
-        reconciliation.includes(
-            'Refund credits count on the day the refund after completion was approved.',
+        readFileSync(
+            new URL(
+                '../../resources/js/pages/Insights/Report.vue',
+                import.meta.url,
+            ),
+            'utf8',
+        ).includes(
+            'Refund credits and Panel claim adjustments count on the day they were approved or confirmed, so past days never change.',
         ),
     );
 });

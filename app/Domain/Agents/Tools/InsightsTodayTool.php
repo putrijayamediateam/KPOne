@@ -4,6 +4,7 @@ namespace App\Domain\Agents\Tools;
 
 use App\Domain\Organisation\Models\Branch;
 use App\Domain\Shared\Services\ClinicInsightsService;
+use App\Domain\Shared\Services\InsightsSalesAccess;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 
@@ -22,7 +23,7 @@ final class InsightsTodayTool implements AgentTool
 
     public function requiredPermission(): string
     {
-        return 'insights.view.organisation';
+        return InsightsSalesAccess::PERMISSION;
     }
 
     public function inputSchema(): array

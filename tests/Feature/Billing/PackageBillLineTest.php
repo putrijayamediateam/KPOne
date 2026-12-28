@@ -10,6 +10,7 @@ use App\Domain\Clinical\Packages\PackageCatalogueService;
 use App\Domain\Clinical\Services\CompleteConsultationService;
 use App\Domain\Clinical\Services\ReopenConsultationCheckoutService;
 use App\Domain\Shared\Services\ClinicInsightsReportService;
+use App\Domain\Shared\Services\ClinicInsightsService;
 use App\Domain\Visit\Billing\Models\ChargeDefinition;
 use App\Domain\Visit\Billing\Models\Invoice;
 use App\Domain\Visit\Billing\Models\InvoiceLine;
@@ -89,6 +90,11 @@ class PackageBillLineTest extends BillingTestCase
         $report = app(ClinicInsightsReportService::class)->report($director, 'sales', 'all', $today, $today, null)['report'];
 
         $this->assertSame($invoice->total_sen, array_sum(array_column($report['services'], 'salesSen')));
+        // Owner, 28 Dec 2026: the package is also ranked, once, at its own price.
+        $package = [['name' => 'Synthetic bill package', 'salesSen' => 2500, 'unitsSold' => 1.0, 'patients' => 1]];
+        $this->assertSame($package, $report['packages']);
+        $sold = app(ClinicInsightsService::class)->today($director)['rankings']['packages'];
+        $this->assertSame([['Synthetic bill package', 2500, 1.0, 1]], array_map(fn (array $row): array => [$row['name'], $row['salesSen'], $row['unitsSold'], $row['patients']], $sold));
         DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
     }
 

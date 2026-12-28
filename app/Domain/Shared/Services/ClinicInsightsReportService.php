@@ -318,6 +318,8 @@ class ClinicInsightsReportService
         ];
         $services = $limitRankingRows($serviceRows);
         $medicines = $limitRankingRows($medicineRows);
+        // The package line at its price. Its items are also in the rows above, at their share of that price (PKG-4c).
+        $packages = $limitRankingRows($loadRankings(['package']));
 
         $providersQuery = DB::table('invoices')
             ->join('consultation_checkouts', 'consultation_checkouts.id', '=', 'invoices.consultation_checkout_id')
@@ -372,9 +374,10 @@ class ClinicInsightsReportService
             'rankingTruncated' => [
                 'services' => $services['truncated'],
                 'medicines' => $medicines['truncated'],
+                'packages' => $packages['truncated'],
                 'providers' => $providersTruncated,
             ],
-            'packages' => [],
+            'packages' => $packages['rows'],
             'providers' => $providers,
         ];
     }
