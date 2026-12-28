@@ -5,10 +5,7 @@ import { computed, ref, watch } from 'vue';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 
 type ClinicalSafetyConfirmationKind =
-    | 'declare-no-known'
-    | 'allergy-entered-in-error'
-    | 'problem-resolve'
-    | 'problem-entered-in-error';
+    'allergy-entered-in-error' | 'problem-resolve' | 'problem-entered-in-error';
 
 const props = defineProps<{
     open: boolean;
@@ -35,16 +32,6 @@ const named = (withLabel: (label: string) => string, without: string) =>
 
 const configuration = computed(() => {
     switch (props.kind) {
-        case 'declare-no-known':
-            return {
-                title: 'Declare no known allergies?',
-                description:
-                    'Confirm that you reviewed the current Allergy Profile and identified no known allergies at this time.',
-                confirmLabel: 'Declare no known allergies',
-                processingLabel: 'Declaring…',
-                destructive: false,
-                icon: 'shield',
-            } as const;
         case 'allergy-entered-in-error':
             return {
                 title: named(
@@ -119,7 +106,7 @@ const finish = () => {
 const fail = (errors: Record<string, string>) => {
     const message =
         Object.values(errors)[0] ??
-        (props.kind?.startsWith('allergy') || props.kind === 'declare-no-known'
+        (props.kind?.startsWith('allergy')
             ? 'The Allergy action could not be completed. Review the latest information and try again.'
             : 'The Problem List action could not be completed. Review the latest information and try again.');
     error.value = message;
@@ -141,19 +128,6 @@ const submit = () => {
     processing.value = true;
     error.value = '';
     emit('processing', true);
-
-    if (props.kind === 'declare-no-known') {
-        router.post(
-            `${baseUrl}/allergies/no-known`,
-            {
-                expected_branch_id: props.branchId,
-                profile_lock_version: props.profileLockVersion ?? null,
-            },
-            options(),
-        );
-
-        return;
-    }
 
     if (!props.recordPublicId) {
         finish();

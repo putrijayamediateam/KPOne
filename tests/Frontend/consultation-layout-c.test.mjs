@@ -49,8 +49,6 @@ test('the hero card shows the vitals, the triage zone and the wait as tiles, the
     ]) {
         assert.ok(hero.includes(text), text);
     }
-
-    assert.match(show, /encounterReview\?\.isCurrent === true/);
 });
 
 test('the hero card has the held line, the unsaved list and the only Complete consultation button', () => {
@@ -78,17 +76,19 @@ test('small fixes: the queue number once, a capitalised sex, no meta line, codes
     );
 });
 
-test('the Allergies card no longer repeats "not yet reviewed" and never claims recorded allergies for an unknown status', () => {
-    const panel = readFileSync(
+// Owner, 28 Dec 2026: the allergy line in the blue card is the only allergy place.
+test('an unknown allergy status is never shown as recorded or as none', () => {
+    const bar = readFileSync(
         new URL(
-            '../../resources/js/pages/Clinical/Partials/AllergyProblemPanel.vue',
+            '../../resources/js/pages/Clinical/Partials/AllergyBar.vue',
             import.meta.url,
         ),
         'utf8',
     );
-    assert.doesNotMatch(panel, />\s*Allergy status not yet reviewed\s*</);
-    assert.match(panel, /v-else-if="allergies\.status === 'has_allergies'"/);
-    assert.match(show, /'Allergy status not yet reviewed'/);
+    assert.match(bar, /status === 'has_allergies'/);
+    assert.match(bar, /status === 'no_known_allergies'/);
+    assert.match(bar, /'Allergy status not yet reviewed'/);
+    assert.match(bar, /interpret this as no known allergies/);
 });
 
 test('owner follow-ups on 8 Dec: Print MC, a soft waiting pill, a plain View triage link that Back returns from', () => {

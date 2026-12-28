@@ -15,6 +15,7 @@ class AllergyProfileVersionRequest extends ClinicalSafetyRequest
         return [
             'expected_branch_id' => ['required', 'integer'],
             'profile_lock_version' => ['present', 'nullable', 'integer', 'min:1'],
+            'review' => ['sometimes', 'boolean'],
             'organisation_id' => ['prohibited'],
             'patient_id' => ['prohibited'],
             'status' => ['prohibited'],

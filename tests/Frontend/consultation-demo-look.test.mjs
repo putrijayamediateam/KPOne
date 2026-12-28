@@ -26,12 +26,18 @@ test('the gradient patient card keeps the triage zone chip and the allergy statu
             show.indexOf('<AllergyProblemPanel'),
     );
 
+    // Owner, 28 Dec 2026: the allergy line is its own component, where allergies are also recorded.
+    const bar = readFileSync(
+        'resources/js/pages/Clinical/Partials/AllergyBar.vue',
+        'utf8',
+    );
+
     for (const text of [
         'Allergy status not yet reviewed',
         'No known allergies',
         ' · review required',
     ]) {
-        assert.ok(show.includes(text), text);
+        assert.ok(bar.includes(text), text);
     }
 });
 

@@ -18,7 +18,7 @@ class ClinicalAllergyController extends Controller
         PatientAllergyService $allergies,
     ): RedirectResponse {
         $allergies->declareNoKnown($request->user(), $visit, $request->validated());
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('No known allergies recorded. Review it for this consultation.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $request->boolean('review') ? __('No known allergies recorded.') : __('No known allergies recorded. Review it for this consultation.')]);
 
         return to_route('encounters.show', $visit);
     }
@@ -29,7 +29,7 @@ class ClinicalAllergyController extends Controller
         PatientAllergyService $allergies,
     ): RedirectResponse {
         $allergies->add($request->user(), $visit, $request->validated());
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Allergy recorded. Review the updated profile for this consultation.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $request->boolean('review') ? __('Allergy recorded.') : __('Allergy recorded. Review the updated profile for this consultation.')]);
 
         return to_route('encounters.show', $visit);
     }
@@ -41,7 +41,7 @@ class ClinicalAllergyController extends Controller
         PatientAllergyService $allergies,
     ): RedirectResponse {
         $allergies->update($request->user(), $visit, $allergy, $request->validated());
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Allergy updated. Review the updated profile for this consultation.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $request->boolean('review') ? __('Allergy updated.') : __('Allergy updated. Review the updated profile for this consultation.')]);
 
         return to_route('encounters.show', $visit);
     }

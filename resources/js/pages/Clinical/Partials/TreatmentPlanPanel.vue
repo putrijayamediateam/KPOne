@@ -1247,7 +1247,7 @@ defineExpose({
                 New or changed medicine instructions require a current Allergy
                 Profile review for this consultation. Reordering or withdrawing
                 an existing medicine remains available.
-                <a href="#clinical-safety" class="font-medium underline"
+                <a href="#consultation-allergies" class="font-medium underline"
                     >Review allergies</a
                 >
             </div>

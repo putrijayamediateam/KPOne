@@ -82,3 +82,21 @@ test('the medicine table shows stock and the earliest expiry, and ignores a slow
         assert.ok(plan.includes(text), text);
     }
 });
+
+test('one press records and reviews an allergy answer; only "Entered in error" still asks', () => {
+    const bar = readFileSync(
+        'resources/js/pages/Clinical/Partials/AllergyBar.vue',
+        'utf8',
+    );
+    assert.match(
+        bar,
+        /recordNone = \(\) => send\('no-known', \{ \.\.\.version\(\), \.\.\.andReview\(\) \}\)/,
+    );
+    assert.match(
+        bar,
+        /transform\(\(data\) => \(\{ \.\.\.data, \.\.\.version\(\), \.\.\.andReview\(\) \}\)\)/,
+    );
+    assert.equal((bar.match(/<ClinicalSafetyConfirmDialog/g) ?? []).length, 1);
+    assert.match(bar, /'allergy-entered-in-error'/);
+    assert.match(plan, /href="#consultation-allergies"/);
+});

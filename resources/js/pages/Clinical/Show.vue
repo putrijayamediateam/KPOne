@@ -46,6 +46,7 @@ import {
 } from '@/lib/vitals-from-note';
 import type { NoteReading } from '@/lib/vitals-from-note';
 import type AttendancePage from '@/pages/Attendance/Index.vue';
+import AllergyBar from '@/pages/Clinical/Partials/AllergyBar.vue';
 import AllergyProblemPanel from '@/pages/Clinical/Partials/AllergyProblemPanel.vue';
 import ClinicalHistoryPanel from '@/pages/Clinical/Partials/ClinicalHistoryPanel.vue';
 import DispensaryAttentionPanel from '@/pages/Clinical/Partials/DispensaryAttentionPanel.vue';
@@ -102,44 +103,6 @@ const page = usePage();
 const panelNote = computed(() => props.clinical.visit.panelNote);
 // Demo Consultation: the allergy status as one line under the patient card. Display only; the Review, Record and
 // Declare controls stay in the allergy panel below, and the medicine rule (a current review) is unchanged.
-const allergyLine = computed(() => {
-    const allergies = props.clinical.allergies;
-
-    if (!allergies) {
-        return null;
-    }
-
-    const reviewed = allergies.encounterReview?.isCurrent === true;
-
-    if (allergies.status === 'unknown') {
-        return {
-            text: 'Allergy status not yet reviewed',
-            tone: 'bg-white text-[#8a5a00] dark:bg-card dark:text-amber-300',
-            warn: true,
-        };
-    }
-
-    const suffix = reviewed
-        ? ' · reviewed for this consultation'
-        : ' · review required';
-
-    if (allergies.status === 'no_known_allergies') {
-        return {
-            text: `No known allergies${suffix}`,
-            // Rebuild page 9: the prototype's white line, green when reviewed.
-            tone: reviewed
-                ? 'bg-white text-[#1d7a3a] dark:bg-card dark:text-green-400'
-                : 'bg-white text-[#8a5a00] dark:bg-card dark:text-amber-300',
-            warn: !reviewed,
-        };
-    }
-
-    return {
-        text: `Allergies: ${allergies.records.map((record) => record.allergen).join(', ')}${suffix}`,
-        tone: 'bg-white text-[#c7141f] dark:bg-card dark:text-red-400',
-        warn: true,
-    };
-});
 // Demo Consultation: the helpful-info panel, shown or hidden from the header (under the patient since page review 20).
 const triageGuidelineLabel = computed(
     () => `Triage guideline v${props.clinical.vitalLimits?.versionNumber}.`,
@@ -1012,32 +975,20 @@ const choosePreset = (
         codeSystem,
     );
 };
-// Allergies design B (owner, 21 Dec 2026): Allergies, Conditions and Payment as pill tabs.
-type SafetyTab = 'allergies' | 'problems' | 'payment';
-const safetyTab = ref<SafetyTab>('allergies');
+// Conditions and Payment as pill tabs; allergies are in the blue card (owner, 28 Dec 2026).
+type SafetyTab = 'problems' | 'payment';
+const safetyTab = ref<SafetyTab>('problems');
 const safetyTabs = computed(() => {
-    const allergies = props.clinical.allergies;
-    const reviewed = allergies?.encounterReview?.isCurrent === true;
-
     return [
-        {
-            key: 'allergies' as SafetyTab,
-            label: 'Allergies',
-            ok: reviewed,
-            count: null,
-            warn: !reviewed,
-        },
         {
             key: 'problems' as SafetyTab,
             label: 'Conditions',
-            ok: false,
             count: props.clinical.problems?.active.length ?? null,
             warn: false,
         },
         {
             key: 'payment' as SafetyTab,
             label: 'Payment',
-            ok: false,
             count: null,
             warn: props.clinical.visit.panelEstimate?.over === true,
         },
@@ -1720,20 +1671,17 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                 data-testid="vitals-unsaved"
                 >Not saved yet</span
             >
-            <p
-                v-if="allergyLine"
-                class="flex items-start gap-2 rounded-[12px] px-3.5 py-2.5 text-[13px] font-semibold"
-                :class="allergyLine.tone"
-                role="status"
+            <div
+                id="consultation-allergies"
+                class="scroll-mt-20 rounded-[12px] bg-card px-3.5 py-2.5"
                 data-testid="consultation-allergy-line"
             >
-                <AlertTriangle
-                    v-if="allergyLine.warn"
-                    class="mt-0.5 size-4 shrink-0"
-                    aria-hidden="true"
+                <AllergyBar
+                    :visit-number="clinical.visit.visitNumber"
+                    :branch-id="clinical.branch.id"
+                    :allergies="clinical.allergies"
                 />
-                <span class="min-w-0 break-words">{{ allergyLine.text }}</span>
-            </p>
+            </div>
             <nav
                 class="flex flex-wrap items-center gap-x-1 gap-y-1 text-[14px]"
                 aria-label="Consultation links"
@@ -2315,11 +2263,10 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                         id="consultation-allergies"
                         class="border-t border-border pt-3"
                     >
-                        <!-- Allergies design B (owner, 21 Dec 2026): pill tabs, one part open; the allergy line also stays in the
-                             blue card, and a warning dot marks a tab that needs a look. -->
+                        <!-- Pill tabs, one part open (owner, 21 Dec 2026). Allergies moved to the blue card (owner, 28 Dec 2026). -->
                         <div
                             role="tablist"
-                            aria-label="Allergies, conditions and payment"
+                            aria-label="Conditions and payment"
                             class="relative flex rounded-full bg-muted p-1"
                             data-testid="consultation-safety-tabs"
                         >
@@ -2334,11 +2281,6 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                 @click="safetyTab = tab.key"
                             >
                                 {{ tab.label }}
-                                <Check
-                                    v-if="tab.ok"
-                                    class="size-3.5 text-success"
-                                    aria-label="reviewed"
-                                />
                                 <span
                                     v-if="tab.count !== null"
                                     class="rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold text-primary-foreground tabular-nums"
@@ -2353,16 +2295,9 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                         </div>
                         <div>
                             <AllergyProblemPanel
-                                :section="
-                                    safetyTab === 'payment'
-                                        ? undefined
-                                        : safetyTab
-                                "
-                                v-show="safetyTab !== 'payment'"
+                                v-show="safetyTab === 'problems'"
                                 :visit-number="clinical.visit.visitNumber"
                                 :branch-id="clinical.branch.id"
-                                :time-zone="clinical.branch.timezone"
-                                :allergies="clinical.allergies"
                                 :problems="clinical.problems"
                             />
                         </div>
