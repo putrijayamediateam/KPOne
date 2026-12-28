@@ -4,6 +4,7 @@ namespace App\Domain\DepartmentSpace;
 
 use App\Domain\Access\BranchAccessService;
 use App\Domain\Organisation\Models\Branch;
+use App\Domain\Shared\Services\InsightsSalesAccess;
 use App\Domain\Shared\Services\InvoiceSalesProjection;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -43,7 +44,7 @@ final class RoleHomeTotals
             'month' => CarbonImmutable::now($active->timezone)->format('F Y'),
             'total' => SpaceDisplay::rm($sum),
             'branches' => $rows,
-            'href' => $actor->can('insights.view.organisation') ? route('insights.report', ['section' => 'sales'], absolute: false) : route('reports.daily-summary.index', absolute: false),
+            'href' => $actor->can('insights.view.organisation') && InsightsSalesAccess::allows($actor) ? route('insights.report', ['section' => 'sales'], absolute: false) : route('reports.daily-summary.index', absolute: false),
         ];
     }
 }

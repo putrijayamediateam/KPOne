@@ -22,6 +22,13 @@ doctor list shows only the doctors of its branch: those assigned there today, pl
 attending doctor on a visit there in the last year (a locum or covering doctor). A doctor outside that list is
 refused with 403 on the pages and the downloads. Organisation accounts still see every active doctor.
 
+**Sales for management only (owner decision 28 Dec 2026):** the Sales and Payments tabs, the sales figures and rankings on
+Today and the medicine sales on Inventory need `insights.sales.view.organisation` as well (Director, Finance Officer,
+Account Assistant, Administrator, Business Development and Branch Manager, who stays on its own branch). Everyone else
+keeps patients, waiting times and stock; the server sends no money to them and refuses the two tabs with 403
+(`InsightsSalesAccess`). The agent tools `insights.today`, `insights.sales_summary` and `money.day_summary` ask for the
+same permission.
+
 Reports return aggregates and catalogue/provider ranking labels, not patient names, patient numbers, identity
 documents, or individual financial records. Patient-level outstanding-balance rankings are intentionally not
 available to the all-role report. Patient drill-down remains excluded. RPT-01a, RPT-01b and RPT-02a are merged in PRs #141, #142 and #143. None is production-approved.
@@ -30,7 +37,11 @@ available to the all-role report. Patient drill-down remains excluded. RPT-01a, 
 
 Today has no date filter and refreshes automatically every minute. It compares the selected day with yesterday.
 
-Range reports default to yesterday. Branch and supported doctor filters use the existing KPOne operational
+The Overview tab is one dashboard (owner, 28 Dec 2026): pressing a branch narrows every figure to it, except the side by side
+chart, which always compares all branches; decisions that belong to no branch show under All branches only.
+
+Range reports default to this month so far (owner, 28 Dec 2026); a choice applies at once and goes with the person to the
+next tab. Branch and supported doctor filters use the existing KPOne operational
 dropdown. The date-range picker supports Yesterday, Last 7 days, Last 30 days, Last 90 days, This week, This
 month, This year, Last week, Last month, and a custom start/end date. Weeks start on Monday. Selecting a preset
 or completing a custom range immediately applies the range. Date ranges are inclusive and limited to one year.
@@ -55,12 +66,14 @@ truncation and explains that search covers only the rows shown.
 - **Payments:** aggregates net self-pay and Panel invoice payable, posted receipts, approved panel allocations, and
   outstanding balances. It does not expose a patient-level debt list.
 - **Inventory:** reports supported low-stock, upcoming-expiry, recorded loss/damage (with approved governed write-offs, STK-15b; reversed write-offs and reversed count losses left out, STK-15c), treatment-room waste (STK-15) and medicine-sales
-  measures. Inventory value and cost of sold stock are unavailable because unit receipt costs and a valuation
-  method are not recorded.
+  measures. Inventory value and cost of inventory sold (28 Dec 2026) are the Stock value report's own figures at weighted
+  average cost, shown only to holders of `inventory.valuation.view.organisation` (Director). Like that report, each view
+  writes its audit row, and cost sold needs a range of 92 days or fewer.
 - **Patients:** reports aggregate demographics and visit frequency. Appointment-versus-walk-in is unavailable
   because KPOne has no appointment records.
 
-Package ranking is shown as unsupported because the current billing catalogue has no package line type.
+Package ranking (28 Dec 2026) lists each package line at its price. The items inside a package also count in the service and
+medicine rankings at their share of that price, so the Packages ranking is not added to the others.
 Unsupported values must remain clearly unavailable; they must not be inferred from unrelated records.
 
 All current data and preview accounts are synthetic. No real-patient production approval is granted by this
@@ -123,7 +136,7 @@ Existing Insights viewing does not grant downloads. Administrator gains no patie
 The organisation permission permits selected or all active branches of that organisation, independently of
 which branch is selected for day-to-day work. The export rechecks current actor authority and grants.
 
-Download summary CSV uses the applied Sales filters and the existing report calculations. It includes current
+Download → Sales summary (CSV) uses the applied Sales filters and the existing report calculations. It includes current
 full-cohort gross item sales, invoice discounts/surcharges, net invoice sales, new/returning net sales,
 aggregate patients and net sales per patient. Only the existing total/patient/per-patient comparison metrics
 are included for the previous period. It contains no patient identities, individual invoices, line rankings,
@@ -153,7 +166,7 @@ XLSX/PDF, retained exports and asynchronous/email delivery remain deferred pendi
 
 Two aggregate-only downloads, separate from the RPT-01a summary:
 
-- **Sales → Download daily CSV:** one row per local calendar date, including zero days, from the
+- **Sales → Download → Net invoice sales by day (CSV):** one row per local calendar date, including zero days, from the
   existing `dailyTrend` projection. `Net invoice sales (MYR)` uses the invoice finalisation-date cohort
   and current adjusted payable. `Distinct patients` counts patient records once per local finalisation
   date in that same cohort, deduplicated across invoices and selected branches. The on-screen daily
@@ -162,7 +175,7 @@ Two aggregate-only downloads, separate from the RPT-01a summary:
   Later invoice adjustments restate the original finalisation date; refund credits and Panel claim adjustments
   count on the day they were approved or confirmed; draft and
   voided invoices are excluded. The chart still omits absent dates; the export makes those zeros explicit.
-- **Payments → Download receipts by payment method CSV:** the new receipt-date reconciliation table
+- **Payments → Download → Receipts by day and payment method (CSV):** the new receipt-date reconciliation table
   and CSV share `dailyReceipts` in `ClinicInsightsReportService`. One row per date and governed method
   code, with receipt-time name snapshots, original receipts, reversed receipts and net received. Empty
   days are zeros for methods observed in the period; a completely empty period uses `(none)` per date.

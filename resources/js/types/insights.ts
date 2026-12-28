@@ -40,6 +40,7 @@ export type TodayInsightsReport = {
         previousPatientCount: number;
         previousAveragePerPatientSen: number;
     };
+    // Sales, salesTrend and rankings reach only people who may see sales (canSeeSales); others get the patient counts.
     salesTrend: { hour: number; salesSen: number }[];
     rankings: {
         services: InsightRankingItem[];
@@ -69,6 +70,15 @@ export type RangeInsightRow = {
     outstandingClaimSen?: number;
 };
 
+export type ReceiptRow = {
+    date: string;
+    methodCode: string;
+    method: string;
+    receiptsSen: number;
+    reversedSen: number;
+    netSen: number;
+};
+
 export type InsightsRangeReport =
     | {
           kind: 'sales';
@@ -91,6 +101,7 @@ export type InsightsRangeReport =
           rankingTruncated: {
               services: boolean;
               medicines: boolean;
+              packages: boolean;
               providers: boolean;
           };
       }
@@ -116,14 +127,7 @@ export type InsightsRangeReport =
       }
     | {
           kind: 'payments';
-          dailyReceipts: {
-              date: string;
-              methodCode: string;
-              method: string;
-              receiptsSen: number;
-              reversedSen: number;
-              netSen: number;
-          }[];
+          dailyReceipts: ReceiptRow[];
           summary: {
               selfPaySalesSen: number;
               panelSalesSen: number;
@@ -149,7 +153,14 @@ export type InsightsRangeReport =
               inventoryValueAvailable: boolean;
               costOfInventorySoldAvailable: boolean;
           };
-          medicineSales: RangeInsightRow[];
+          // Only for people who may see sales.
+          medicineSales?: RangeInsightRow[];
+          // Only for people who may see stock cost.
+          cost: {
+              valueSen: number;
+              usedSen: number | null;
+              uncostedItems: number;
+          } | null;
       }
     | {
           kind: 'patients';

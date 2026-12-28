@@ -82,8 +82,9 @@ final class AgentGatewayBranchScopeTest extends VisitTestCase
             $this->assertTrue($person->can('insights.view.organisation'), $role);
             $run = $this->agentRun($person);
             $sources = $this->organisationPermissionSources($person);
-            // The eight Insights data sources are the organisation-permission sources a branch-only person holds today.
-            $this->assertCount(9, $sources, $role);
+            // Nine Insights data sources need only an organisation permission. Three carry sales figures, which only management
+            // reads since 28 Dec 2026, so of these branch-only roles just the Branch Manager holds them.
+            $this->assertCount($role === 'branch_manager' ? 9 : 6, $sources, $role);
             foreach ($sources as $code) {
                 $this->assertRefused(fn () => $this->gateway->call($run, $code, $person), "{$role} {$code} with no branch (the whole organisation)");
                 $this->assertRefused(fn () => $this->gateway->call($run, $code, $person, $this->puchong()), "{$role} {$code} for another branch");
@@ -106,10 +107,10 @@ final class AgentGatewayBranchScopeTest extends VisitTestCase
         ]);
         $run = $this->agentRun($ca);
 
-        $this->assertSame($this->branch->code, $this->gateway->call($run, 'insights.today', $ca, $this->branch)['scope']);
-        $this->assertSame($second->code, $this->gateway->call($run, 'insights.today', $ca, $second)['scope']);
-        $this->assertRefused(fn () => $this->gateway->call($run, 'insights.today', $ca, $third), 'a branch with no assignment');
-        $this->assertRefused(fn () => $this->gateway->call($run, 'insights.today', $ca), 'the whole organisation');
+        $this->assertSame($this->branch->code, $this->gateway->call($run, 'clinic.day_summary', $ca, $this->branch)['scope']);
+        $this->assertSame($second->code, $this->gateway->call($run, 'clinic.day_summary', $ca, $second)['scope']);
+        $this->assertRefused(fn () => $this->gateway->call($run, 'clinic.day_summary', $ca, $third), 'a branch with no assignment');
+        $this->assertRefused(fn () => $this->gateway->call($run, 'clinic.day_summary', $ca), 'the whole organisation');
     }
 
     public function test_a_branch_only_person_with_no_branch_in_effect_today_is_refused(): void

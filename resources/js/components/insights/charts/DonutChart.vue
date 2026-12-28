@@ -2,7 +2,8 @@
 import { computed, ref } from 'vue';
 import { STROKES, SWATCHES, shade } from './shades';
 
-// Part of a whole. Point at a slice or its legend row and the middle shows that part; otherwise it shows the total.
+// Part of a whole. Point at a slice or its legend row and the text beside the ring shows that part; otherwise it shows
+// the total. The figure sits outside the ring so a large amount never touches it (owner, 28 Dec 2026).
 const props = defineProps<{
     label: string;
     slices: { label: string; value: number; display: string }[];
@@ -27,7 +28,7 @@ const arcs = computed(() => {
         return arc;
     });
 });
-const centre = computed(() =>
+const shown = computed(() =>
     active.value === null
         ? { value: props.totalDisplay, label: props.totalLabel }
         : {
@@ -39,13 +40,13 @@ const centre = computed(() =>
 
 <template>
     <div
-        class="flex min-w-0 flex-wrap items-center gap-5"
+        class="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-3"
         data-testid="insight-donut"
     >
-        <div class="relative size-40 shrink-0">
+        <div class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
             <svg
                 viewBox="0 0 42 42"
-                class="size-full -rotate-90"
+                class="size-32 shrink-0 -rotate-90"
                 role="img"
                 :aria-label="`${label}: ${slices.map((slice) => `${slice.label} ${slice.display}`).join(', ')}`"
             >
@@ -74,20 +75,18 @@ const centre = computed(() =>
                     @mouseleave="active = null"
                 />
             </svg>
-            <div
-                class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center"
-                aria-hidden="true"
-            >
+            <!-- A fixed width, so pointing at a part never moves the legend. -->
+            <div class="flex w-40 min-w-0 flex-col gap-1" aria-hidden="true">
                 <span
-                    class="text-lg leading-tight font-semibold tabular-nums"
-                    >{{ centre.value }}</span
+                    class="text-xl leading-tight font-semibold tabular-nums"
+                    >{{ shown.value }}</span
                 >
-                <span class="text-xs leading-tight text-muted-foreground">{{
-                    centre.label
+                <span class="text-[13px] leading-tight text-muted-foreground">{{
+                    shown.label
                 }}</span>
             </div>
         </div>
-        <ul class="grid min-w-0 flex-1 gap-1 text-sm">
+        <ul class="grid min-w-0 flex-1 basis-56 gap-1 text-sm">
             <li
                 v-for="(slice, index) in slices"
                 :key="slice.label"

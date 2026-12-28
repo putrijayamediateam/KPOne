@@ -71,7 +71,7 @@ class TodayInsightsTest extends BillingTestCase
     {
         $this->travelTo(CarbonImmutable::parse('2026-10-01 10:00:00', 'Asia/Kuala_Lumpur'));
         [$doctor, $ca, , $invoice] = $this->finalizedFixture(12345);
-        $actor = $this->actor('marketing');
+        $actor = $this->actor('business_development');
         $this->actingAs($actor);
 
         $this->get(route('insights.today'))
@@ -137,7 +137,7 @@ class TodayInsightsTest extends BillingTestCase
             'completion_evidence' => ['source' => 'synthetic-test'],
         ]);
 
-        $actor = $this->actor('marketing');
+        $actor = $this->actor('business_development');
         $this->actingAs($actor);
 
         $this->get(route('insights.today'))

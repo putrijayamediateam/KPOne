@@ -53,7 +53,7 @@ test('Panel decisions and remittances stay separate from patient invoice payment
 test('Payments Insights labels Panel remittances and accepted claim balances separately', () => {
     assert.match(insights, /Panel remittances received/);
     assert.match(insights, /Panel claims outstanding/);
-    assert.match(insights, /remittances are separate from patient receipts/);
+    assert.match(insights, /They are separate from patient receipts/);
     assert.match(insights, /Panel claim outcomes/);
 });
 

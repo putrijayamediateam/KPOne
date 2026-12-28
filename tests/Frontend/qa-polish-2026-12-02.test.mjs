@@ -15,17 +15,16 @@ test('Insights ranking names wrap in full on a phone and clamp to two lines from
     );
 });
 
-test('Insights Overview "Month so far" figures have room between the columns', () => {
+test('Insights Overview sales figures have room between the columns', () => {
+    // Reports idea 5 (owner, 28 Dec 2026): "Month so far" is now part of "Sales and targets this month".
     const overview = read('resources/js/pages/Insights/Overview.vue');
+    const start = overview.indexOf('data-testid="overview-sales"');
     const table = overview.slice(
-        overview.indexOf('data-testid="overview-month-cards"'),
-        overview.indexOf(
-            '</table>',
-            overview.indexOf('data-testid="overview-month-cards"'),
-        ),
+        start,
+        overview.indexOf('</OperationalTable>', start),
     );
 
-    assert.equal((table.match(/py-2 pl-6 text-right/g) ?? []).length, 12);
+    assert.equal((table.match(/py-[23] pl-4 text-right/g) ?? []).length, 12);
 });
 
 test('daily close dots have a colour per state, with the word always beside them', () => {

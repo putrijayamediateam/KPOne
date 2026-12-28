@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { parse, compileTemplate } from '@vue/compiler-sfc';
-import ts from 'typescript';
 const read = (path) =>
     readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const page = read('resources/js/pages/Insights/Report.vue');
@@ -17,63 +16,27 @@ test('summary-only action compiles, is permission-filtered and wraps at mobile w
         }).errors,
         [],
     );
-    assert.match(page, /section === 'sales' && summaryDownloadUrl/);
-    assert.match(page, /Aggregate summary only/);
-    assert.match(page.replace(/\s+/g, ' '), /Tables are not included/);
-    assert.match(page, /:href="summaryDownloadUrl"/);
-    assert.match(page, /w-full sm:w-auto/);
-    assert.match(page, /v-else\s+disabled/);
+    // Reports idea 3 (owner, 28 Dec 2026): one Download button lists the files this person may take.
+    assert.match(
+        page,
+        /props\.summaryDownloadUrl\s+\? \[\{ label: 'Sales summary \(CSV\)', url: props\.summaryDownloadUrl \}\]/,
+    );
+    assert.match(page, /v-if="downloads\.length"/);
+    assert.match(page, /<a :href="item\.url">/);
     assert.doesNotMatch(page, /localStorage|sessionStorage|v-html/);
 });
 
 test('download cannot silently use unapplied branch, date or doctor controls', () => {
-    const script = parse(page).descriptor.scriptSetup.content;
-    const ast = ts.createSourceFile(
-        'Report.ts',
-        script,
-        ts.ScriptTarget.Latest,
-        true,
-        ts.ScriptKind.TS,
+    // Reports idea 2 (owner, 28 Dec 2026): a choice applies at once, so there is no unapplied state; the links are always the
+    // server's own for the filters on screen.
+    assert.equal(page.match(/@update:model-value="applyFilters"/g)?.length, 2);
+    assert.match(page, /@change="applyDateRange"/);
+    assert.doesNotMatch(page, /exportDirty|Apply filters/);
+    const controller = read(
+        'app/Http/Controllers/ClinicInsightsController.php',
     );
-    let expression;
-    const visit = (node) => {
-        if (
-            ts.isVariableDeclaration(node) &&
-            node.name.getText(ast) === 'exportDirty'
-        ) {
-            expression = node.initializer.arguments[0].body.getText(ast);
-        }
-
-        ts.forEachChild(node, visit);
-    };
-    visit(ast);
-    assert.ok(expression);
-
-    const refs = {
-        selectedBranch: { value: 'all' },
-        from: { value: '2026-10-01' },
-        to: { value: '2026-10-01' },
-        doctor: { value: '' },
-    };
-    const props = {
-        filters: {
-            branch: 'all',
-            from: '2026-10-01',
-            to: '2026-10-01',
-            doctor: null,
-        },
-    };
-    const dirty = () =>
-        new Function('props', ...Object.keys(refs), `return (${expression});`)(
-            props,
-            ...Object.values(refs),
-        );
-    assert.equal(dirty(), false);
-
-    for (const key of Object.keys(refs)) {
-        const old = refs[key].value;
-        refs[key].value = 'different';
-        assert.equal(dirty(), true);
-        refs[key].value = old;
-    }
+    assert.match(
+        controller,
+        /insights\.sales-summary\.download', \['from' => \$from, 'to' => \$to, 'branch' => \$branch, 'doctor'/,
+    );
 });

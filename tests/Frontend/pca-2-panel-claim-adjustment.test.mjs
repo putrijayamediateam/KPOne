@@ -93,7 +93,7 @@ test('PCA-2: a cancelled supplementary claim is explained on its page and under 
     const report = read('resources/js/pages/Reports/BranchReport.vue');
     assert.ok(
         flat(report).includes(
-            'v-if="endpoint === \'/reports/panel-summary\'" class="text-sm text-muted-foreground" > Cancelled supplementary claims are not counted.',
+            "props.endpoint === '/reports/panel-summary' ? [{ text: 'Cancelled supplementary claims are not counted.' }]",
         ),
     );
     assert.match(classicClaim, /claim\.adjustmentClaim\?\.cancelledNote/);

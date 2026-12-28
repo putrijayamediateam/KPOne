@@ -307,18 +307,22 @@ function isInRange(value: string): boolean {
 <template>
     <PopoverRoot v-model:open="open">
         <PopoverTrigger as-child>
-            <button
-                type="button"
-                class="flex h-10 min-w-64 items-center gap-2 rounded-md border border-input bg-card px-3 text-left text-sm shadow-xs transition-colors hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none"
-                aria-label="Choose date range"
-            >
-                <CalendarDays class="size-4 shrink-0 text-muted-foreground" />
-                <span class="truncate">{{ displayLabel }}</span>
-            </button>
+            <slot>
+                <button
+                    type="button"
+                    class="flex h-10 min-w-64 items-center gap-2 rounded-md border border-input bg-card px-3 text-left text-sm shadow-xs transition-colors hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none"
+                    aria-label="Choose date range"
+                >
+                    <CalendarDays
+                        class="size-4 shrink-0 text-muted-foreground"
+                    />
+                    <span class="truncate">{{ displayLabel }}</span>
+                </button>
+            </slot>
         </PopoverTrigger>
         <PopoverPortal>
             <PopoverContent
-                align="end"
+                align="start"
                 :side-offset="8"
                 class="z-50 max-h-[min(85vh,var(--reka-popper-available-height))] w-[min(94vw,780px)] overflow-y-auto rounded-xl border bg-popover text-popover-foreground shadow-xl"
                 aria-label="Date range picker"

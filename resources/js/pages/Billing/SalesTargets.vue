@@ -2,8 +2,9 @@
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { ChevronDown, ChevronLeft, ChevronRight } from '@lucide/vue';
 import { computed, reactive, ref } from 'vue';
-import HelpfulInfo from '@/components/billing/HelpfulInfo.vue';
 import InputError from '@/components/InputError.vue';
+import CountNotes from '@/components/insights/CountNotes.vue';
+import InsightsTabs from '@/components/insights/InsightsTabs.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -186,7 +187,9 @@ const submit = () => {
 <template>
     <Head title="Sales targets" />
     <main class="w-full space-y-4 px-4 py-6 md:px-6 lg:px-8">
-        <PageHeader title="Sales targets" />
+        <PageHeader eyebrow="Insights" title="Sales targets" />
+
+        <InsightsTabs />
 
         <!-- Layout C (owner, 8 Dec 2026): the month, the total for all branches and three counts in one blue card. -->
         <section
@@ -483,11 +486,16 @@ const submit = () => {
             </li>
         </ul>
 
-        <HelpfulInfo
-            about="Each month's target for every branch, and for its doctors. Achieved is net sales, the same figure as Insights."
-            :tips="[
-                'Doctor lines can add up to less than the branch line: medicine-only (OTC) sales and doctors without a target are not in them.',
-                'Doctor targets are separate goals from the branch target.',
+        <CountNotes
+            :lines="[
+                {
+                    label: 'Achieved',
+                    text: 'net sales, the same figure as Insights.',
+                },
+                {
+                    label: 'Doctors',
+                    text: 'doctor lines can add up to less than the branch line: medicine-only (OTC) sales and doctors without a target are not in them. Doctor targets are separate goals.',
+                },
             ]"
         />
 

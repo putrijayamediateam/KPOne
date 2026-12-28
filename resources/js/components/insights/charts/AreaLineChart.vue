@@ -133,8 +133,14 @@ const move = (by: number) => {
             <span
                 v-for="(point, index) in points"
                 :key="`${point.label}-label-${index}`"
-                class="flex-1 truncate text-center text-xs text-muted-foreground"
-                :class="index % step ? 'invisible' : ''"
+                class="flex min-w-0 flex-1 justify-center text-xs whitespace-nowrap text-muted-foreground"
+                :class="
+                    index % step
+                        ? 'invisible'
+                        : (index / step) % 2
+                          ? 'max-sm:invisible'
+                          : ''
+                "
                 >{{ point.label }}</span
             >
         </div>
