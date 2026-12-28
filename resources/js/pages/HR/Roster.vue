@@ -1343,7 +1343,7 @@ const myShifts = computed(() =>
                     aria-labelledby="roster-compliance"
                 >
                     <h3 id="roster-compliance" class="font-semibold">
-                        Compliance
+                        Doctor cover and work hours
                     </h3>
                     <CompliancePanel
                         :compliance="planner.compliance"
