@@ -83,7 +83,7 @@ final class HrDashboardService
         $now = CarbonImmutable::now('UTC');
         $months = $this->monthOptions($now);
         $month = $this->month($query['month'] ?? null, $months);
-        // HR-9b: the clinic-wide staff cost is the Director's alone, never per person or branch (StaffCostService).
+        // HR-9b: the clinic-wide staff cost is for the Director and HR Manager, never per person or branch (StaffCostService).
         $staffCost = $this->cost->forMonth($actor, $month);
         $sections = array_keys(array_filter($can));
         if ($staffCost !== null) {
