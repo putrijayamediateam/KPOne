@@ -224,6 +224,27 @@ final class CycleCountTest extends VisitTestCase
         $this->actingAs($this->actorAt('ca'))->post(route('inventory.governed-counts.cycle'), [...$input, 'retry_key' => (string) Str::uuid()])->assertForbidden();
     }
 
+    public function test_a_long_stock_take_stops_after_its_time_budget_and_the_next_press_opens_the_rest(): void
+    {
+        // Owner, 28 Dec 2026: 262 central store items ran past PHP's time limit; it now opens in parts.
+        $first = (new GovernedStockFixture($this->branch))->build('10.000');
+        $second = (new GovernedStockFixture($this->branch))->build('4.000');
+        $counter = $this->actorAt('ca_supervisor');
+        CycleCountService::$startBudgetSeconds = 0.0;
+        try {
+            $input = ['expected_branch_id' => $this->branch->id, 'class' => 'all'];
+            $this->actingAs($counter)->post(route('inventory.governed-counts.cycle'), [...$input, 'retry_key' => (string) Str::uuid()])
+                ->assertInertiaFlash('toast', ['type' => 'success', 'message' => '1 batch is ready to count. More items are left: press Start again to open the rest.']);
+            $this->actingAs($counter)->post(route('inventory.governed-counts.cycle'), [...$input, 'retry_key' => (string) Str::uuid()])
+                ->assertInertiaFlash('toast', ['type' => 'success', 'message' => '1 batch is ready to count.']);
+        } finally {
+            CycleCountService::$startBudgetSeconds = 20.0;
+        }
+        foreach ([$first, $second] as $f) {
+            $this->assertSame(1, DB::table('inventory_governed_cases')->where('inventory_sku_id', $f['sku']->id)->where('kind', 'count')->count());
+        }
+    }
+
     private function countToZero(User $counter, int $balanceId): void
     {
         $service = app(GovernedStockService::class);

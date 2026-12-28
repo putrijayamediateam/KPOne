@@ -21,6 +21,9 @@ use Ramsey\Uuid\Uuid;
  */
 final class CycleCountService
 {
+    /** Seconds startClass() spends opening counts before it stops and asks for another press (tests set it to 0). */
+    public static float $startBudgetSeconds = 20.0;
+
     /** Days between counts per class (fixed in v1; a branch setting is a possible follow-up). */
     public const INTERVALS = ['A' => 30, 'B' => 60, 'C' => 90];
 
@@ -234,9 +237,13 @@ final class CycleCountService
      * Start every due count of one ABC class at the branch (the class row's "Start count"): each item and location
      * goes through start() with a key derived from the page's key, so a retried press opens nothing twice.
      *
+     * Owner, 28 Dec 2026 (kpjaya.com): a full stock take of 262 central store items ran past PHP's 30-second limit.
+     * Each item opens in its own transaction, so it stops after a time budget and says so; pressing again opens the rest.
+     *
      * @param  array<string, mixed>  $input
+     * @return array{opened: int, more: bool}
      */
-    public function startClass(User $actor, array $input): int
+    public function startClass(User $actor, array $input): array
     {
         $data = Validator::make($input, ['expected_branch_id' => ['required', 'integer'], 'retry_key' => ['required', 'uuid'], 'class' => ['required', 'in:A,B,C,all'], 'central' => ['sometimes', 'boolean']])->validate();
         $branch = app(InventoryAuthorityService::class)->activeBranch($actor, $data);
@@ -246,6 +253,7 @@ final class CycleCountService
         }
         $opened = 0;
         $page = 1;
+        $deadline = microtime(true) + self::$startBudgetSeconds;
         do {
             $due = $this->due($actor, $branch, $page, $central);
             foreach ($due['rows'] as $row) {
@@ -253,12 +261,15 @@ final class CycleCountService
                 if (($data['class'] !== 'all' && $row['class'] !== $data['class']) || $row['open']) {
                     continue;
                 }
+                if ($opened > 0 && microtime(true) > $deadline) {
+                    return ['opened' => $opened, 'more' => true];
+                }
                 $opened += $this->start($actor, ['expected_branch_id' => $branch->id, 'sku_public_id' => $row['skuPublicId'], 'location_public_id' => $row['locationPublicId'], 'central' => $central,
                     'retry_key' => Uuid::uuid5((string) $data['retry_key'], 'pair:'.$row['skuPublicId'].':'.$row['locationPublicId'])->toString()]);
             }
         } while ($page++ < $due['lastPage']);
 
-        return $opened;
+        return ['opened' => $opened, 'more' => false];
     }
 
     /** @param array<string, mixed> $data */
