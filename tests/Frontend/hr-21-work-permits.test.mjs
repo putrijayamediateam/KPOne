@@ -82,13 +82,10 @@ for (const [name, path] of [
 ]) {
     test(`${name} dashboard shows the count only when there is one`, () => {
         const page = read(path);
-        // Owner, 28 Dec 2026 (HR prototype): no separate line; the count sits in Needs attention and each permit is a
-        // Priority actions line. A null count (no permission) shows no number.
-        assert.match(
-            page,
-            /href: '\/hr\/credentials\?tab=register',\s*k: 'Work permits expiring',\s*icon: 'permit',\s*n: props\.dashboard\.workPermits,/,
-        );
-        assert.match(page, /v-if="a\.n !== null"/);
+        // Owner, 28 Dec 2026 (layout A): no count of its own; each permit is a To do line the server sends, and only to a
+        // viewer who manages credentials.
+        assert.match(page, /v-for="\(a, i\) in actions"/);
+        assert.doesNotMatch(page, /Needs attention<\/h2>/);
         assert.match(page, /data-test="priority-actions"/);
     });
 }

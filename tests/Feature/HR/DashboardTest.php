@@ -90,6 +90,7 @@ class DashboardTest extends VisitTestCase
 
         $this->assertSame('Mon 8 Mar', $today['date']);
         $this->assertSame(2, $today['rostered']['count']);
+        $this->assertSame(1, $today['rostered']['in'], 'The doctor has not clocked in yet.');
         $this->assertSame(1, $today['rostered']['doctors']);
         $this->assertFalse($today['rostered']['noDoctor']);
         $this->assertEqualsCanonicalizing([$doctor->name, $ca->name], array_column($today['rostered']['people'], 'name'));
@@ -458,12 +459,18 @@ class DashboardTest extends VisitTestCase
         $cas = User::role('ca')->where('organisation_id', $org)->where('is_active', true)->count();
 
         $this->assertSame(['corrections' => 1, 'overtime' => 1, 'sops' => $cas - 1, 'accountsToConfirm' => 1], $this->dashboard($hr)['attention']);
+        // Layout A (28 Dec 2026): the same counts are To do lines, and "To decide" is the requests in Approvals.
+        $this->assertSame(2, $this->dashboard($hr)['toDecide']);
+        $lines = collect($this->dashboard($hr)['priorities'])->pluck('href', 'what');
+        $this->assertSame('/hr/records', $lines['1 bank change to confirm']);
+        $this->assertSame('/hr/sops', $lines[($cas - 1).($cas === 2 ? ' SOP' : ' SOPs').' not acknowledged']);
         $this->assertSame(3, $this->dashboard($director)['attention']['corrections'], 'The Director neither proposed nor is the subject of any of them.');
 
         // A viewer who may only manage leave gets no count at all.
         $leaveOnly = $this->actor('ca');
         $leaveOnly->givePermissionTo('hr.leave.manage.organisation');
         $this->assertSame(['corrections' => null, 'overtime' => null, 'sops' => null, 'accountsToConfirm' => null], $this->dashboard($leaveOnly)['attention']);
+        $this->assertSame(0, $this->dashboard($leaveOnly)['toDecide']);
     }
 
     public function test_priority_actions_list_the_work_today_first_and_a_line_goes_when_the_work_is_done(): void

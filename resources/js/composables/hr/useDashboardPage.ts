@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 
 /**
  * HR-9 /hr/dashboard page state: the month choice and the display helpers. The one request (`GET /hr/dashboard`) of
@@ -15,6 +15,8 @@ export type Person = {
 export type Today = {
     date: string;
     rostered: {
+        /** How many of the rostered people have clocked in; null when this viewer may not see attendance. */
+        in: number | null;
         count: number;
         doctors: number;
         people: Person[];
@@ -74,15 +76,8 @@ export type DashboardPageProps = {
         months: { value: string; label: string }[];
         attendanceSettingsSaved: boolean;
         staffCost: StaffCost | null;
-        /** HR-21: work permits that expire soon or have expired (credential managers only; null otherwise). */
-        workPermits: number | null;
-        /** Page review 2026-12-08: "Needs attention" counts; null when this viewer may not act on that kind. */
-        attention: {
-            corrections: number | null;
-            overtime: number | null;
-            sops: number | null;
-            accountsToConfirm: number | null;
-        };
+        /** Requests this viewer may decide in Approvals. */
+        toDecide: number;
         /** Owner, 28 Dec 2026: work to do, today first; each line only for someone who may open its page. */
         priorities: PriorityAction[];
         branches: BranchCard[];
@@ -112,24 +107,13 @@ export function useDashboardPage(props: DashboardPageProps) {
         return m === 0 ? `${h} h` : `${h} h ${m} min`;
     }
 
-    function days(value: number): string {
-        return `${value} ${value === 1 ? 'day' : 'days'}`;
-    }
-
-    // The demo's centre column: a tile strip whose three detail tiles open one table, and one flat "Rostered now" list.
     // Everything is added up from the figures the server already sends; nothing is requested or stored.
     const branches = computed(() => props.dashboard.branches);
-    const rosteredTotal = computed(() =>
-        branches.value.reduce((n, b) => n + (b.today?.rostered?.count ?? 0), 0),
-    );
     const clockedTotal = computed(() =>
         branches.value.reduce(
             (n, b) => n + (b.today?.clockedIn?.count ?? 0),
             0,
         ),
-    );
-    const shortBranches = computed(() =>
-        branches.value.filter((b) => b.today?.staffing?.state === 'short'),
     );
     const leaveTotal = computed(() =>
         branches.value.reduce((n, b) => n + (b.today?.onLeave?.count ?? 0), 0),
@@ -144,40 +128,9 @@ export function useDashboardPage(props: DashboardPageProps) {
         branches.value.some((b) => b.month.overtime),
     );
 
-    type Tile = 'short' | 'leave' | 'overtime';
-    const openTile = ref<Tile | null>(null);
-    const overtimeBranch = ref<number | null>(null);
-    function toggleTile(tile: Tile) {
-        openTile.value = openTile.value === tile ? null : tile;
-        overtimeBranch.value = null;
-    }
-
-    const leaveRows = computed(() =>
-        branches.value.flatMap((b) =>
-            (b.today?.onLeave?.people ?? []).map((p) => ({
-                name: p.name,
-                branch: b.name,
-                today: p.half ? 'Half day' : 'On leave',
-            })),
-        ),
-    );
-    const overtimeRows = computed(() =>
-        branches.value
-            .filter((b) => b.month.overtime)
-            .filter(
-                (b) =>
-                    overtimeBranch.value === null ||
-                    overtimeBranch.value === b.id,
-            )
-            .map((b) => ({
-                id: b.id,
-                branch: b.name,
-                minutes: b.month.overtime?.approvedMinutes ?? 0,
-            })),
-    );
-
     type NowRow = {
         key: string;
+        branchId: number;
         name: string;
         initials: string;
         role: string;
@@ -201,6 +154,7 @@ export function useDashboardPage(props: DashboardPageProps) {
 
                 return {
                     key: `${b.id}-${p.name}-${i}`,
+                    branchId: b.id,
                     name: p.name,
                     initials: p.name
                         .replace('Dr. ', '')
@@ -226,18 +180,10 @@ export function useDashboardPage(props: DashboardPageProps) {
         monthLabel,
         chooseMonth,
         hours,
-        days,
-        rosteredTotal,
         clockedTotal,
-        shortBranches,
         leaveTotal,
         overtimeMinutes,
         hasOvertime,
-        openTile,
-        overtimeBranch,
-        toggleTile,
-        leaveRows,
-        overtimeRows,
         rosteredNow,
     };
 }

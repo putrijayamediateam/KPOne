@@ -42,13 +42,15 @@ final class HrPriorityActions
 
     /**
      * @param  list<array<string, mixed>>  $branches  the dashboard's own branch cards (today's staffing is not worked out twice)
+     * @param  array<array-key, array{key: string, label: string, count: int}>  $waiting  from waiting(), so the inbox is read once
+     * @param  array{sops: int|null, accountsToConfirm: int|null, ...}  $attention  the dashboard's own counts (null: not for this viewer)
      * @return list<Line>
      */
-    public function for(User $actor, array $branches, string $today): array
+    public function for(User $actor, array $branches, string $today, array $waiting, array $attention): array
     {
         $day = CarbonImmutable::parse($today);
         $lines = [
-            ...$this->approvals($actor),
+            ...$this->approvals($waiting),
             ...$this->shortBranches($actor, $branches),
             ...($actor->can(IncidentPermissions::MANAGE) ? $this->incidents($actor) : []),
             ...($actor->can(ApplicationPermissions::MANAGE) ? $this->applications($actor) : []),
@@ -56,6 +58,8 @@ final class HrPriorityActions
             ...($actor->can(LetterPermissions::ISSUE) ? $this->letters($actor) : []),
             ...($actor->can(RecordPermissions::VIEW_ORGANISATION) ? $this->people($actor, $day) : []),
             ...($actor->can(CredentialPermissions::MANAGE) ? $this->credentials($actor, $today) : []),
+            ...$this->counted((int) $attention['accountsToConfirm'], 'week', ' bank change to confirm', ' bank changes to confirm', 'Staff files', '/hr/records'),
+            ...$this->counted((int) $attention['sops'], 'soon', ' SOP not acknowledged', ' SOPs not acknowledged', 'Staff still to read them', '/hr/sops'),
             ...($actor->can(AppraisalPermissions::MANAGE) ? $this->appraisals($actor) : []),
         ];
         $order = ['today' => 0, 'week' => 1, 'soon' => 2];
@@ -64,10 +68,18 @@ final class HrPriorityActions
         return $lines;
     }
 
-    /** @return list<Line> */
-    private function approvals(User $actor): array
+    /** @return array<array-key, array{key: string, label: string, count: int}> HR requests this viewer may decide */
+    public function waiting(User $actor): array
     {
-        $waiting = array_filter($this->inbox->waitingIn($actor, 'HR'), fn (array $row): bool => in_array($row['key'], self::APPROVALS, true));
+        return array_filter($this->inbox->waitingIn($actor, 'HR'), fn (array $row): bool => in_array($row['key'], self::APPROVALS, true));
+    }
+
+    /**
+     * @param  array<array-key, array{key: string, label: string, count: int}>  $waiting
+     * @return list<Line>
+     */
+    private function approvals(array $waiting): array
+    {
         $n = array_sum(array_column($waiting, 'count'));
 
         return $n === 0 ? [] : [$this->line('today', $n.($n === 1 ? ' request to decide' : ' requests to decide'),
@@ -195,6 +207,15 @@ final class HrPriorityActions
             ->selectRaw('c.public_id, c.name, count(*) as n')->get()
             ->map(fn (\stdClass $c): array => $this->line('soon', $c->n.((int) $c->n === 1 ? ' appraisal not sent yet' : ' appraisals not sent yet'), (string) $c->name,
                 'Open', '/hr/appraisals?tab=cycles&cycle='.$c->public_id))->all());
+    }
+
+    /**
+     * @param  'today'|'week'|'soon'  $when
+     * @return list<Line>
+     */
+    private function counted(int $n, string $when, string $one, string $many, string $details, string $href): array
+    {
+        return $n === 0 ? [] : [$this->line($when, $n.($n === 1 ? $one : $many), $details, 'Open', $href)];
     }
 
     private function date(string $day): string
