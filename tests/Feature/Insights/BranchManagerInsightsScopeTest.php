@@ -90,7 +90,7 @@ final class BranchManagerInsightsScopeTest extends ClinicalTestCase
             $this->selectBranch($user);
             $this->actingAs($user)->get(route('insights.today', ['branch' => $other]))->assertForbidden();
             $this->actingAs($user)->get(route('insights.report', ['section' => 'sales', 'branch' => 'all']))->assertForbidden();
-            $this->actingAs($user)->get(route('insights.report', ['section' => 'sales']))->assertOk()
+            $this->actingAs($user)->get(route('insights.report', ['section' => 'in-clinic']))->assertOk()
                 ->assertInertia(fn (Assert $page) => $page->where('filters.branch', $this->branch->code)->where('canSeeAllBranches', false));
         }
     }

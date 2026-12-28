@@ -91,7 +91,7 @@ class ClinicInsightsService
             'rankings' => [
                 'services' => $services,
                 'medicines' => $medicines,
-                'packages' => [],
+                'packages' => $this->rankings($actor, $periods, ['package']),
                 'providers' => $providers,
             ],
             'time' => [

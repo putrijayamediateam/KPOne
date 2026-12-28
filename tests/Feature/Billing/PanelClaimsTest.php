@@ -254,6 +254,8 @@ class PanelClaimsTest extends BillingTestCase
             'received_date' => $date,
         ])->assertRedirect();
 
+        // Sales and payment figures in Insights are for management since 28 Dec 2026, so the Director reads them.
+        $this->selectBranch($this->actor('director'), $this->branch);
         $this->get(route('insights.report', [
             'section' => 'payments',
             'branch' => $this->branch->code,

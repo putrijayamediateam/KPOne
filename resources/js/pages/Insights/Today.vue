@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import AreaLineChart from '@/components/insights/charts/AreaLineChart.vue';
 import DonutChart from '@/components/insights/charts/DonutChart.vue';
 import RankingBars from '@/components/insights/charts/RankingBars.vue';
 import SparkTile from '@/components/insights/charts/SparkTile.vue';
+import CountNotes from '@/components/insights/CountNotes.vue';
+import InsightsTabs from '@/components/insights/InsightsTabs.vue';
 import SalesReconciliation from '@/components/insights/SalesReconciliation.vue';
 import {
     Dialog,
@@ -18,7 +20,6 @@ import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
-import { useScrollStrip } from '@/composables/useScrollStrip';
 import { formatDate } from '@/lib/presentation';
 import type { InsightRankingItem, TodayInsightsReport } from '@/types/insights';
 
@@ -37,33 +38,18 @@ const props = defineProps<{
     branches: { code: string; name: string }[];
     // INS-BM-1: false for a branch-only account (for example a Branch Manager or CA), which sees its own branch only.
     canSeeAllBranches?: boolean;
+    // Owner, 28 Dec 2026: false for people outside management. The server then sends no sales, trend or rankings.
+    canSeeSales?: boolean;
     report: TodayInsightsReport;
 }>();
+const seesSales = props.canSeeSales !== false;
 
-// BIL-31: the Overview tab shows only to holders of the overview permission (Director, Finance Officer).
 // The eyebrow names the date only when there is one (no "Insights · —").
 const eyebrow = computed(() => {
     const date = formatDate(props.report.date);
 
     return date === '—' ? 'Insights' : `Insights · ${date}`;
 });
-
-// The report tabs scroll sideways on a phone, so they get the same edge fade as the other report pages.
-const reportTabs = ref<HTMLElement | null>(null);
-const { measure: measureReportTabs, fadeStyle: reportTabsFade } =
-    useScrollStrip(reportTabs, '[aria-current="page"]');
-
-const sections = [
-    { id: 'today', title: 'Today', href: '/insights/today' },
-    ...(props.canOverview
-        ? [{ id: 'overview', title: 'Overview', href: '/insights/overview' }]
-        : []),
-    { id: 'sales', title: 'Sales', href: '/insights/sales' },
-    { id: 'in-clinic', title: 'In-clinic', href: '/insights/in-clinic' },
-    { id: 'payments', title: 'Payments', href: '/insights/payments' },
-    { id: 'inventory', title: 'Inventory', href: '/insights/inventory' },
-    { id: 'patients', title: 'Patients', href: '/insights/patients' },
-];
 
 const branchSelection = ref(props.branch);
 const branchOptions = computed(() => [
@@ -155,7 +141,7 @@ const toggleSort = (key: typeof sortKey.value) => {
 // Page review (owner pick, 9 Dec 2026): a dashboard. The tiles show today's figures with the change from
 // yesterday; the sales and time tiles switch the big chart. Every figure is the server's own; nothing is recalculated.
 type Metric = 'sales' | 'inClinic' | 'waiting' | 'serving';
-const metric = ref<Metric>('sales');
+const metric = ref<Metric>(seesSales ? 'sales' : 'inClinic');
 const metricTitles: Record<Metric, string> = {
     sales: 'Net invoice sales by hour',
     inClinic: 'Average in-clinic time by hour',
@@ -188,6 +174,18 @@ const tone = (
 
 const salesTiles = computed(() => {
     const sales = props.report.sales;
+    const patients = {
+        key: null,
+        label: 'Patients',
+        value: String(sales.patientCount),
+        delta: change(sales.patientCount, sales.previousPatientCount, String),
+        tone: tone(sales.patientCount, sales.previousPatientCount, true),
+        points: undefined,
+    };
+
+    if (!seesSales) {
+        return [patients];
+    }
 
     return [
         {
@@ -198,18 +196,7 @@ const salesTiles = computed(() => {
             tone: tone(sales.totalSen, sales.previousTotalSen, true),
             points: props.report.salesTrend.map((point) => point.salesSen),
         },
-        {
-            key: null,
-            label: 'Patients',
-            value: String(sales.patientCount),
-            delta: change(
-                sales.patientCount,
-                sales.previousPatientCount,
-                String,
-            ),
-            tone: tone(sales.patientCount, sales.previousPatientCount, true),
-            points: undefined,
-        },
+        patients,
         {
             key: null,
             label: 'Net sales per patient',
@@ -348,7 +335,11 @@ onUnmounted(() => {
         <PageHeader
             :eyebrow="eyebrow"
             title="Today"
-            description="Sales and clinic activity, refreshed every minute."
+            :description="
+                seesSales
+                    ? 'Sales and clinic activity, refreshed every minute.'
+                    : 'Clinic activity, refreshed every minute.'
+            "
         >
             <template #actions>
                 <OperationalSelect
@@ -362,32 +353,13 @@ onUnmounted(() => {
             </template>
         </PageHeader>
 
-        <nav
-            ref="reportTabs"
-            class="flex w-fit max-w-full min-w-0 [scrollbar-width:none] flex-nowrap gap-0.5 overflow-x-auto rounded-full bg-muted p-[3px]"
-            :style="reportTabsFade"
-            aria-label="Insights reports"
-            @scroll.passive="measureReportTabs"
-        >
-            <SlidingPill remember="insights" />
-            <Link
-                v-for="item in sections"
-                :key="item.id"
-                :href="item.href"
-                prefetch
-                :aria-current="item.id === 'today' ? 'page' : undefined"
-                class="inline-flex shrink-0 items-center rounded-full px-4 text-[13.5px] font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-lg:min-h-11 lg:min-h-9"
-                :class="
-                    item.id === 'today'
-                        ? 'bg-card text-foreground shadow-card'
-                        : 'text-muted-foreground hover:text-foreground'
-                "
-                >{{ item.title }}</Link
-            >
-        </nav>
+        <InsightsTabs />
 
         <section
-            class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6"
+            class="grid grid-cols-2 gap-3"
+            :class="
+                seesSales ? 'sm:grid-cols-3 xl:grid-cols-6' : 'sm:grid-cols-4'
+            "
             aria-label="Today's figures"
         >
             <SparkTile
@@ -405,7 +377,10 @@ onUnmounted(() => {
         </section>
 
         <div
-            class="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]"
+            class="grid min-w-0 gap-4"
+            :class="
+                seesSales ? 'lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]' : ''
+            "
         >
             <section
                 class="min-w-0 rounded-2xl bg-card p-4 shadow-card md:p-5 dark:ring-1 dark:ring-white/5"
@@ -425,10 +400,12 @@ onUnmounted(() => {
                     :format="chart.format"
                 />
                 <p class="mt-3 text-xs text-muted-foreground">
-                    Press a sales or time tile above to change this chart.
+                    Press a {{ seesSales ? 'sales or time' : 'time' }} tile
+                    above to change this chart.
                 </p>
             </section>
             <section
+                v-if="seesSales"
                 class="min-w-0 rounded-2xl bg-card p-4 shadow-card md:p-5 dark:ring-1 dark:ring-white/5"
                 aria-labelledby="today-mix-title"
             >
@@ -455,9 +432,13 @@ onUnmounted(() => {
             </section>
         </div>
 
-        <SalesReconciliation :totals="report.sales.reconciliation" />
+        <SalesReconciliation
+            v-if="seesSales"
+            :totals="report.sales.reconciliation"
+        />
 
         <section
+            v-if="seesSales"
             class="min-w-0 rounded-2xl bg-card p-4 shadow-card md:p-5 dark:ring-1 dark:ring-white/5"
             aria-label="Today's rankings"
         >
@@ -497,14 +478,10 @@ onUnmounted(() => {
                         fixed: item.fixed,
                     }))
                 "
-                :empty-message="
-                    ranking.kind === 'package'
-                        ? 'Package sales are not supported by the current billing catalogue.'
-                        : 'No sales yet today.'
-                "
+                empty-message="No sales yet today."
             />
             <button
-                v-if="ranking.kind !== 'package' && ranking.items.length"
+                v-if="ranking.items.length"
                 type="button"
                 class="mt-4 inline-flex min-h-11 items-center rounded-full border border-border px-4 text-[13px] font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
                 @click="openDetails(ranking.title, ranking.items, ranking.kind)"
@@ -513,27 +490,28 @@ onUnmounted(() => {
             </button>
         </section>
 
-        <details
-            class="group rounded-2xl bg-card px-4 py-3 shadow-card md:px-5 dark:ring-1 dark:ring-white/5"
-            aria-label="How this tab counts"
-        >
-            <summary
-                class="cursor-pointer text-[15px] font-semibold marker:text-muted-foreground"
-            >
-                How this tab counts
-            </summary>
-            <ul class="mt-2 grid gap-1.5 text-[13px] text-muted-foreground">
-                <li>Comparisons are against yesterday.</li>
-                <li>
-                    Sales are net of invoice adjustments; item rankings stay
-                    gross.
-                </li>
-                <li>
-                    Aggregates only. No patient list or patient-level ranking.
-                </li>
-                <li>Today has no download. Use Sales or Payments.</li>
-            </ul>
-        </details>
+        <CountNotes
+            :lines="[
+                ...(seesSales
+                    ? [
+                          {
+                              label: 'Net invoice sales',
+                              text: 'gross items + surcharges − discounts − refund credits ± Panel claim adjustments. Item rankings stay gross.',
+                          },
+                          {
+                              label: 'Packages',
+                              text: 'a package counts at its price in Packages. Its items count at their share of that price in Services and Medicines.',
+                          },
+                      ]
+                    : []),
+                {
+                    text: 'Today so far is compared with the whole of yesterday.',
+                },
+                {
+                    text: 'Totals only. No patient list or patient-level ranking.',
+                },
+            ]"
+        />
     </div>
 
     <Dialog v-model:open="detailOpen">
@@ -566,7 +544,9 @@ onUnmounted(() => {
                                     {{
                                         detailKind === 'provider'
                                             ? 'Doctor'
-                                            : 'Service / medication'
+                                            : detailKind === 'package'
+                                              ? 'Package'
+                                              : 'Service / medication'
                                     }}
                                 </button>
                             </th>

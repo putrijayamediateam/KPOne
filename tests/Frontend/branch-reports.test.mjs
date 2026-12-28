@@ -25,15 +25,28 @@ test('branch report shell reuses staged chips, guarded runs, safe scrolling and 
     assert.match(page, /MultiSelectFilterChip/);
     assert.match(page, /v-if="canExport"/);
     assert.match(page, /busy \|\| !data \|\| dirty/);
-    // UX-9 (owner-approved change): the page uses the standard table, which holds the scroll box.
-    assert.match(page, /<OperationalTable/);
+
+    // Changed 2026-12-28 (Reports ideas 10 and 11): every report has its own part, each on the standard table.
+    for (const part of [
+        'DailySummaryFigures',
+        'ReceiptDetailTable',
+        'PanelSummaryFigures',
+        'StockMovementTable',
+    ]) {
+        assert.ok(page.includes(`'/reports/`) && page.includes(part), part);
+        assert.match(
+            read(`resources/js/components/reports/${part}.vue`),
+            /<OperationalTable/,
+        );
+    }
+
     assert.match(
         read('resources/js/components/ui/table/OperationalTable.vue'),
         /max-w-full overflow-x-auto/,
     );
     assert.match(
         flatPage,
-        /formatDateTime\(data.generatedAt, branch.timezone\)/,
+        /formatDateTime\(data\.value\.generatedAt, props\.branch\.timezone\)/,
     );
     assert.match(page, /ownGeneration !== generation/);
     assert.match(page, /request\?\.abort/);
@@ -123,7 +136,10 @@ test('Panel summary reuses eligibility and existing accepted-outstanding measure
         'app/Domain/Shared/Services/PanelSummaryReportService.php',
     );
     assert.match(panel, /approvedAllocations/);
-    assert.match(page, /data\.count === 1 \? 'row' : 'rows'/);
+    assert.match(
+        read('resources/js/components/reports/PanelSummaryFigures.vue'),
+        /result\.count === 1 \? 'Panel' : 'Panels'/,
+    );
     assert.match(panel, /PanelClaimAmounts::summary/);
     assert.match(panel, /first submitted date/);
     assert.match(panel, /Unclaimed over 90 days/);
@@ -159,10 +175,10 @@ test('stock summary has exact quantity-only movement reconciliation with no valu
     assert.doesNotMatch(stock, /\(float\)|number_format/);
 });
 
-test('stock opening entries are explained visibly below the results table', () => {
+test('stock opening entries are explained under How this is counted', () => {
     assert.match(
         flatPage,
-        /<\/OperationalTable>[\s\S]*v-if="endpoint === '\/reports\/stock-movement'"[\s\S]*Adjusted includes opening-balance entries recorded during the[\s\S]*selected period\.[\s\S]*aria-label="Report pages"/,
+        /props\.endpoint === '\/reports\/stock-movement' \? \[[\s\S]*Adjusted includes opening-balance entries recorded during the selected period\.[\s\S]*<CountNotes :lines="notes" \/>/,
     );
 });
 
