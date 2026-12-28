@@ -127,6 +127,21 @@ final class PurchasingMenuTest extends VisitTestCase
         $this->assertSame(0, DB::table('audit_logs')->where('event', 'like', 'inventory.supplier_account%')->count());
     }
 
+    public function test_supplier_pills_count_and_filter_active_terms_not_set_and_inactive(): void
+    {
+        $f = $this->billed();
+        $actor = $this->staff('finance_officer');
+        $before = $this->suppliers($actor)['counts'];
+        $make = fn (string $name, bool $active): InventorySupplier => tap($f['supplier']->replicate(['public_id'])->forceFill(['public_id' => (string) Str::uuid(),
+            'code' => 'S'.Str::upper(Str::random(8)), 'name' => $name, 'payment_terms_days' => null, 'is_active' => $active]))->save();
+        $make('Pill Unset', true);
+        $make('Pill Inactive', false);
+
+        $this->assertSame(['active' => $before['active'] + 1, 'unset' => $before['unset'] + 1, 'inactive' => $before['inactive'] + 1], $this->suppliers($actor)['counts']);
+        $this->assertSame(['Pill Unset'], array_column($this->suppliers($actor, ['show' => 'unset', 'q' => 'pill'])['rows'], 'name'));
+        $this->assertSame(['Pill Inactive'], array_column($this->suppliers($actor, ['show' => 'inactive', 'q' => 'pill'])['rows'], 'name'));
+    }
+
     public function test_the_activity_strip_counts_bills_transfers_and_orders_for_this_branch(): void
     {
         $this->billed();

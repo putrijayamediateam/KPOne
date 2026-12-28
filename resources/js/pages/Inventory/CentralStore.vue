@@ -3,6 +3,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { Search } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
+import InventoryEmpty from '@/components/inventory/InventoryEmpty.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -899,12 +900,11 @@ const saveDay = () =>
                     approve, send or receive it on Transfer stock.
                 </p>
             </div>
-            <p
+            <InventoryEmpty
                 v-if="store.requests.length === 0"
-                class="text-sm text-muted-foreground"
-            >
-                No open requests to the store.
-            </p>
+                good
+                title="No open requests to the store."
+            />
             <div v-else class="overflow-x-auto">
                 <table class="w-full text-left text-[13px]">
                     <thead>
