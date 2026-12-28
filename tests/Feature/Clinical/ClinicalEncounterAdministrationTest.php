@@ -68,6 +68,36 @@ class ClinicalEncounterAdministrationTest extends ClinicalTestCase
         }
     }
 
+    public function test_a_vital_sign_that_cannot_be_real_is_refused_and_an_extreme_real_one_is_kept(): void
+    {
+        [$doctor, , $visit, $queue] = $this->servingFixture();
+        $encounter = $this->startEncounter($doctor, $visit, $queue);
+        $save = fn (array $vitals) => app(ClinicalEncounterService::class)->update($doctor, $visit, $this->aggregate($encounter->refresh(), [
+            'vitals' => [...array_fill_keys(['systolic_bp', 'diastolic_bp', 'pulse_bpm', 'temperature_celsius', 'spo2_percent', 'weight_kg', 'height_cm'], null), ...$vitals],
+        ]));
+
+        foreach ([
+            [['systolic_bp' => 1200, 'diastolic_bp' => 80], 'vitals.systolic_bp'],
+            [['systolic_bp' => 80, 'diastolic_bp' => 120], 'vitals.diastolic_bp'],
+            [['diastolic_bp' => 80], null],
+            [['pulse_bpm' => 3000], 'vitals.pulse_bpm'],
+            [['temperature_celsius' => 99], 'vitals.temperature_celsius'],
+        ] as [$vitals, $field]) {
+            try {
+                $save($vitals);
+                $this->fail('Accepted '.json_encode($vitals));
+            } catch (ValidationException $exception) {
+                if ($field !== null) {
+                    $this->assertArrayHasKey($field, $exception->errors());
+                }
+            }
+        }
+        $this->assertDatabaseCount('encounter_vital_observations', 0);
+
+        $save(['systolic_bp' => 60, 'diastolic_bp' => 30, 'pulse_bpm' => 210, 'weight_kg' => 2.8, 'height_cm' => 48]);
+        $this->assertDatabaseHas('encounter_vital_observations', ['clinical_encounter_id' => $encounter->id, 'systolic_bp' => 60, 'pulse_bpm' => 210]);
+    }
+
     public function test_unchanged_save_does_not_create_misleading_update_event_or_version(): void
     {
         [$doctor, , $visit, $queue] = $this->servingFixture();

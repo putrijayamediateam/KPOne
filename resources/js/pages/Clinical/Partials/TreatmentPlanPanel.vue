@@ -10,7 +10,7 @@ import {
     Plus,
     Search,
 } from '@lucide/vue';
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import PanelMedicineWarnings from '@/components/PanelMedicineWarnings.vue';
 import { Button } from '@/components/ui/button';
@@ -29,6 +29,7 @@ import {
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { OperationalSelect } from '@/components/ui/select';
 import { usePanelMedicineWarnings } from '@/composables/usePanelMedicineWarnings';
+import { formatDate } from '@/lib/presentation';
 import { quantityProblem } from '@/lib/quantity-check';
 import { treatmentSaveButtonVariant } from '@/lib/r1c2-presentation';
 import { INDICATION_LABEL_LIMIT, prefillTexts } from '@/lib/treatment-prefill';
@@ -128,6 +129,9 @@ type MedicineSearch = {
     defaultInstruction?: string | null;
     defaultPrecaution?: string | null;
     defaultIndication?: string | null;
+    // Search only: what this branch's dispensary can give now and the expiry that goes out first. Null: no stock link.
+    inStock?: number | null;
+    firstExpiry?: string | null;
 };
 type ServiceSearch = {
     publicId: string;
@@ -450,12 +454,29 @@ const openSearch = (kind: 'medicines' | 'services') => {
     if (!adding.value) {
         (kind === 'medicines' ? medicineResults : serviceResults).value = [];
 
+        if (kind === 'medicines') {
+            medicineQuery.value = '';
+        }
+
         return;
     }
 
     void nextTick(() =>
         (kind === 'medicines' ? medicineInput : serviceInput).value?.focus(),
     );
+};
+// Closing the "+ Add" menu puts the cursor in the open search box, not back on the menu button.
+const focusSearch = (event: Event) => {
+    const box = addingMedicine.value
+        ? medicineInput.value
+        : addingService.value
+          ? serviceInput.value
+          : null;
+
+    if (box) {
+        event.preventDefault();
+        box.focus();
+    }
 };
 // The directions read as one sentence: "1 tablet, Three times daily, 5 days, Oral".
 const directions = (item: {
@@ -510,9 +531,12 @@ const formError = computed(() => {
     );
 });
 
+// Each search gets a number, so a slow answer to an earlier word never replaces a newer one.
+let latestSearch = 0;
 const search = async (kind: 'medicines' | 'services') => {
     const query =
         kind === 'medicines' ? medicineQuery.value : serviceQuery.value;
+    const thisSearch = ++latestSearch;
 
     if (query.trim().length < 2) {
         return;
@@ -553,18 +577,80 @@ const search = async (kind: 'medicines' | 'services') => {
             throw new Error(payload.message);
         }
 
+        if (thisSearch !== latestSearch) {
+            return;
+        }
+
         if (kind === 'medicines') {
             medicineResults.value = payload.data;
+            medicineSearched.value = query.trim();
         } else {
             serviceResults.value = payload.data;
         }
     } catch {
-        searchError.value = 'Catalogue search could not be completed.';
+        if (thisSearch === latestSearch) {
+            searchError.value = 'Catalogue search could not be completed.';
+        }
     } finally {
-        searchingMedicine.value = false;
-        searchingService.value = false;
+        if (thisSearch === latestSearch) {
+            searchingMedicine.value = false;
+            searchingService.value = false;
+        }
     }
 };
+
+// Medicine table (owner, 28 Dec 2026): results come while the doctor types, split by form, with this branch's stock and
+// the earliest expiry. Dispensary already gives the earliest expiry first; the doctor only sees it here.
+const medicineSearched = ref('');
+const medicineForm = ref('');
+let medicineTimer: ReturnType<typeof setTimeout> | undefined;
+watch(medicineQuery, (query) => {
+    clearTimeout(medicineTimer);
+
+    if (query.trim().length < 2) {
+        latestSearch++;
+        searchingMedicine.value = false;
+        medicineResults.value = [];
+        medicineSearched.value = '';
+
+        return;
+    }
+
+    medicineTimer = setTimeout(() => void search('medicines'), 350);
+});
+onBeforeUnmount(() => clearTimeout(medicineTimer));
+const medicineForms = computed(() => {
+    const counts = new Map<string, number>();
+
+    for (const item of medicineResults.value) {
+        const name = item.dosageForm?.trim() || 'Other';
+        counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+
+    return [...counts].map(([name, count]) => ({ name, count }));
+});
+watch(medicineResults, () => (medicineForm.value = ''));
+const medicineRows = computed(() =>
+    medicineResults.value.filter(
+        (item) =>
+            !medicineForm.value ||
+            (item.dosageForm?.trim() || 'Other') === medicineForm.value,
+    ),
+);
+const inPlan = (item: MedicineSearch) =>
+    form.medicines.some((row) => row.catalogue_public_id === item.publicId);
+// The strength shows only when the name does not already say it.
+const extraStrength = (item: MedicineSearch) =>
+    item.strength &&
+    !item.displayName
+        .replace(/\s/g, '')
+        .toLowerCase()
+        .includes(item.strength.replace(/\s/g, '').toLowerCase())
+        ? item.strength
+        : '';
+const expiresSoon = (date: string) =>
+    new Date(`${date}T00:00:00+08:00`).getTime() - Date.now() <
+    90 * 24 * 60 * 60 * 1000;
 
 type PackageMark = { publicId: string; name: string } | null;
 // PKG-4b (owner, 14 Dec 2026): a package is all or nothing. Giving less than it holds, or removing one of its items,
@@ -1115,7 +1201,10 @@ defineExpose({
                             <ChevronDown class="size-4" aria-hidden="true" />
                         </button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
+                    <DropdownMenuContent
+                        align="end"
+                        @close-auto-focus="focusSearch"
+                    >
                         <DropdownMenuItem
                             data-testid="add-medicine"
                             @select="addingMedicine || openSearch('medicines')"
@@ -1158,7 +1247,7 @@ defineExpose({
                 New or changed medicine instructions require a current Allergy
                 Profile review for this consultation. Reordering or withdrawing
                 an existing medicine remains available.
-                <a href="#clinical-safety" class="font-medium underline"
+                <a href="#consultation-allergies" class="font-medium underline"
                     >Review allergies</a
                 >
             </div>
@@ -1168,50 +1257,169 @@ defineExpose({
                 <div
                     v-if="addingMedicine"
                     id="medicine-search"
-                    class="flex flex-wrap items-end gap-2 rounded-2xl bg-primary/5 p-3"
+                    class="space-y-2.5 border-b border-border/70 pb-3"
                 >
-                    <label class="min-w-0 flex-1 text-sm">
-                        <span>Find medicine</span>
+                    <label class="relative block text-sm">
+                        <span class="sr-only">Find medicine</span>
                         <input
                             ref="medicineInput"
                             v-model="medicineQuery"
-                            class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:opacity-70"
+                            class="!h-10 w-full rounded-[10px] !border-[1px] border border-0 border-solid !border-[#c7c7cc] border-input bg-card pr-24 pl-3 text-[14px] outline-none focus-visible:!border-[#007aff] focus-visible:ring-3 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-70 dark:!border-white/20"
                             autocomplete="off"
+                            placeholder="Type a medicine name or code"
+                            :disabled="!medicineSearchOpen"
                             @keyup.enter.prevent="search('medicines')"
                         />
-                    </label>
-                    <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        :disabled="searchingMedicine || !medicineSearchOpen"
-                        @click="search('medicines')"
-                    >
-                        <LoaderCircle
-                            v-if="searchingMedicine"
-                            class="size-4 animate-spin"
-                        /><Search v-else class="size-4" /> Search
-                    </Button>
-                </div>
-                <div
-                    v-if="medicineResults.length"
-                    class="divide-y overflow-hidden rounded-2xl bg-card-quiet"
-                >
-                    <button
-                        v-for="item in medicineResults"
-                        :key="item.publicId"
-                        type="button"
-                        class="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-muted"
-                        @click="addMedicine(item)"
-                    >
                         <span
-                            ><strong>{{ item.displayName }}</strong
-                            ><span class="ml-2 text-xs text-muted-foreground"
-                                >{{ item.code }} ·
-                                {{ item.strength ?? item.unit }}</span
-                            ></span
-                        ><Plus class="size-4" />
-                    </button>
+                            class="absolute top-0 right-3 flex h-10 items-center text-xs text-muted-foreground"
+                            role="status"
+                        >
+                            <LoaderCircle
+                                v-if="searchingMedicine"
+                                class="size-4 animate-spin"
+                                aria-label="Searching"
+                            />
+                            <template v-else-if="medicineSearched">{{
+                                medicineResults.length === 20
+                                    ? 'First 20 shown'
+                                    : `${medicineResults.length} found`
+                            }}</template>
+                        </span>
+                    </label>
+                    <p
+                        v-if="
+                            medicineSearched &&
+                            !searchingMedicine &&
+                            !medicineResults.length
+                        "
+                        class="text-sm text-muted-foreground"
+                    >
+                        No matches. Try another name or code.
+                    </p>
+                    <div
+                        v-if="medicineForms.length > 1"
+                        class="flex flex-wrap gap-1.5"
+                        role="group"
+                        aria-label="Show one form"
+                    >
+                        <button
+                            v-for="pill in [
+                                { name: '', count: medicineResults.length },
+                                ...medicineForms,
+                            ]"
+                            :key="pill.name"
+                            type="button"
+                            class="h-7 rounded-full border px-3 text-xs font-semibold"
+                            :class="
+                                medicineForm === pill.name
+                                    ? 'border-[#006ae0] bg-[#006ae0] text-white'
+                                    : 'border-black/15 bg-card text-foreground hover:bg-muted dark:border-white/15'
+                            "
+                            :aria-pressed="medicineForm === pill.name"
+                            @click="medicineForm = pill.name"
+                        >
+                            {{ pill.name || 'All' }} {{ pill.count }}
+                        </button>
+                    </div>
+                    <table
+                        v-if="medicineResults.length"
+                        class="w-full text-left text-[13px]"
+                        data-testid="medicine-results"
+                    >
+                        <thead>
+                            <tr
+                                class="border-b border-border text-xs text-muted-foreground"
+                            >
+                                <th class="py-1.5 pr-2 pl-1 font-semibold">
+                                    Medicine
+                                </th>
+                                <th class="px-2 py-1.5 font-semibold">
+                                    In stock
+                                </th>
+                                <th class="px-2 py-1.5 font-semibold">
+                                    Expires first
+                                </th>
+                                <th class="py-1.5 pl-2">
+                                    <span class="sr-only">Add</span>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="item in medicineRows"
+                                :key="item.publicId"
+                                class="border-b border-border/60 last:border-b-0"
+                            >
+                                <td class="py-2 pr-2 pl-1">
+                                    <span
+                                        class="block font-semibold break-words"
+                                        :class="
+                                            item.inStock === 0
+                                                ? 'text-muted-foreground'
+                                                : ''
+                                        "
+                                        >{{ item.displayName }}</span
+                                    >
+                                    <span
+                                        class="block text-xs text-muted-foreground"
+                                        >{{ item.code
+                                        }}<template v-if="extraStrength(item)">
+                                            ·
+                                            {{ extraStrength(item) }}</template
+                                        ></span
+                                    >
+                                </td>
+                                <td class="px-2 py-2 whitespace-nowrap">
+                                    <span
+                                        v-if="item.inStock"
+                                        class="rounded-full bg-[#e9f8ee] px-2 py-0.5 text-xs font-semibold text-[#1d7a3a] tabular-nums dark:bg-success/15 dark:text-success"
+                                        >{{ quantityLabel(item.inStock) }}
+                                        {{ item.unit }}</span
+                                    >
+                                    <span
+                                        v-else-if="item.inStock === 0"
+                                        class="rounded-full bg-[#fdecec] px-2 py-0.5 text-xs font-semibold text-[#c7141f] dark:bg-destructive/15 dark:text-destructive"
+                                        >Out of stock</span
+                                    >
+                                    <span
+                                        v-else
+                                        class="text-muted-foreground"
+                                        title="This medicine is not linked to a stock item yet."
+                                        >—</span
+                                    >
+                                </td>
+                                <td
+                                    class="px-2 py-2 whitespace-nowrap tabular-nums"
+                                >
+                                    <span
+                                        v-if="item.firstExpiry"
+                                        :class="
+                                            expiresSoon(item.firstExpiry)
+                                                ? 'rounded-full bg-[#fff4dc] px-2 py-0.5 text-xs font-semibold text-[#8a5a00] dark:bg-warning/15 dark:text-warning-strong'
+                                                : ''
+                                        "
+                                        >{{
+                                            formatDate(item.firstExpiry)
+                                        }}</span
+                                    >
+                                    <span v-else class="text-muted-foreground"
+                                        >—</span
+                                    >
+                                </td>
+                                <td class="py-2 pl-2 text-right">
+                                    <button
+                                        type="button"
+                                        class="h-7 rounded-full border border-[#007aff] bg-card px-3 text-xs font-semibold whitespace-nowrap text-[#006ae0] hover:bg-[#007aff]/5 disabled:border-border disabled:text-muted-foreground dark:text-primary"
+                                        :disabled="inPlan(item)"
+                                        :aria-label="`Add ${item.displayName}`"
+                                        @click="addMedicine(item)"
+                                    >
+                                        {{ inPlan(item) ? 'Added' : '+ Add' }}
+                                    </button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
                 <div
                     v-for="(item, index) in form.medicines"

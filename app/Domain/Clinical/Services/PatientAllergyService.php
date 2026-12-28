@@ -45,6 +45,8 @@ class PatientAllergyService
             }
 
             if ($profile?->status === PatientAllergyProfile::STATUS_NO_KNOWN_ALLERGIES) {
+                $this->reviewIfAsked($actor, $visit, $validated, $profile);
+
                 return $profile;
             }
 
@@ -73,6 +75,7 @@ class PatientAllergyService
             $this->recordVersion($profile, $care->actor);
             $this->assertConsistency($profile, 0);
             $this->auditProfileMutation($profile, $care, ['status']);
+            $this->reviewIfAsked($actor, $visit, $validated, $profile);
 
             return $profile->refresh();
         }, 3);
@@ -87,7 +90,10 @@ class PatientAllergyService
         return DB::transaction(function () use ($actor, $visit, $branch, $validated): PatientAllergyRecord {
             $care = $this->care->lock($actor, $visit, $branch, 'allergies.update.own');
 
-            return $this->createRecord($care->actor, $care->branch, $care->patient, $validated, false);
+            $record = $this->createRecord($care->actor, $care->branch, $care->patient, $validated, false);
+            $this->reviewIfAsked($actor, $visit, $validated, PatientAllergyProfile::query()->findOrFail($record->patient_allergy_profile_id));
+
+            return $record;
         }, 3);
     }
 
@@ -143,6 +149,8 @@ class PatientAllergyService
                 'severity' => $record->severity,
             ];
             if ($before === $changes) {
+                $this->reviewIfAsked($actor, $visit, $validated, $profile);
+
                 return $record;
             }
 
@@ -270,6 +278,22 @@ class PatientAllergyService
         }, 3);
     }
 
+    /**
+     * Owner, 28 Dec 2026: the doctor records and reviews in one press. The change and its review are one transaction,
+     * and review() still checks its own permission.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private function reviewIfAsked(User $actor, Visit $visit, array $validated, PatientAllergyProfile $profile): void
+    {
+        if ($validated['review'] ?? false) {
+            $this->review($actor, $visit, [
+                'expected_branch_id' => $validated['expected_branch_id'],
+                'profile_lock_version' => $profile->lock_version,
+            ]);
+        }
+    }
+
     /** @param array<string, mixed> $attributes
      * @return array<string, mixed>
      */
@@ -278,6 +302,7 @@ class PatientAllergyService
         return Validator::make($attributes, [
             'expected_branch_id' => ['required', 'integer'],
             'profile_lock_version' => ['present', 'nullable', 'integer', 'min:1'],
+            'review' => ['sometimes', 'boolean'],
         ])->validate();
     }
 
@@ -293,6 +318,7 @@ class PatientAllergyService
             'category' => ['nullable', 'string', Rule::in(['medication', 'food', 'environmental', 'other'])],
             'reaction_text' => ['nullable', 'string', 'max:1000'],
             'severity' => ['nullable', 'string', Rule::in(['mild', 'moderate', 'severe'])],
+            'review' => ['sometimes', 'boolean'],
         ])->validate();
 
         $validated['allergen_text'] = trim($validated['allergen_text']);
