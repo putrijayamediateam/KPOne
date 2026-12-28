@@ -17,13 +17,14 @@ const flat = page.replace(/\s+/g, ' ');
 test('DD-103: one approver table that stacks on a phone, with 44 px Change and Clear limit', () => {
     assert.match(flat, /<table v-else class="[^"]*max-md:block/);
     assert.match(flat, /@click="openEdit\(row\)"/);
-    assert.match(flat, /@click="askClear\(row\)"/);
+    assert.match(flat, /@click="askClear\(editing, 'panel'\)"/);
+    assert.match(flat, /@click="askClear\(editing, 'deferment'\)"/);
 
     for (const label of ['Panel approval limit', 'Pay later approval limit']) {
-        assert.ok(flat.includes(`<span>${label} (RM)</span>`), label);
+        assert.ok(flat.includes(`>${label} (RM)</label`), label);
     }
 
-    assert.equal([...page.matchAll(/max-lg:h-11"/g)].length, 2);
+    assert.equal([...page.matchAll(/max-lg:h-11"/g)].length, 1);
 });
 
 test('DD-104: Save is off until a limit changes, and an emptied box never clears a limit', () => {

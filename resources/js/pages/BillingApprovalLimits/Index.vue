@@ -53,13 +53,6 @@ const limitText = (sen: number | null) =>
         : '—';
 const inRinggit = (sen: number | null) =>
     sen === null ? '' : (sen / 100).toFixed(2);
-// The limits this approver has now: only these can be cleared.
-const limitsSet = (row: ApproverRow) =>
-    (['panel', 'deferment'] as const).filter(
-        (capability) =>
-            canSet(row, capability) && currentLimit(row, capability) !== null,
-    );
-
 // One limit call at a time (no double save). Limits are typed in ringgit and sent in sen.
 const saving = ref(false);
 const editing = ref<ApproverRow | null>(null);
@@ -158,9 +151,10 @@ const saveLimits = (queue: Capability[] = [...changes.value]) => {
 
 const clearing = ref<{ row: ApproverRow; capability: Capability } | null>(null);
 const clearError = ref('');
-const askClear = (row: ApproverRow) => {
+const askClear = (row: ApproverRow, capability: Capability) => {
     clearError.value = '';
-    clearing.value = { row, capability: limitsSet(row)[0] };
+    editing.value = null;
+    clearing.value = { row, capability };
 };
 const clearLimit = () => {
     if (!clearing.value || saving.value) {
@@ -290,21 +284,10 @@ const clearLimit = () => {
                                 <Button
                                     type="button"
                                     variant="outline"
-                                    class="h-9 rounded-full px-4 font-semibold max-lg:h-11"
+                                    class="h-9 rounded-full px-5 font-semibold max-lg:h-11"
                                     :aria-label="`Change the limits of ${row.name}`"
                                     @click="openEdit(row)"
                                     >Change</Button
-                                >
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    class="h-9 rounded-full px-4 font-semibold text-destructive hover:text-destructive max-lg:h-11"
-                                    :disabled="
-                                        saving || limitsSet(row).length === 0
-                                    "
-                                    :aria-label="`Clear a limit of ${row.name}`"
-                                    @click="askClear(row)"
-                                    >Clear limit</Button
                                 >
                             </div>
                         </td>
@@ -340,12 +323,25 @@ const clearLimit = () => {
                                 .join(' · ')
                         }}</DialogDescription>
                     </div>
-                    <label
+                    <div
                         v-if="editing.canPanelApprove"
                         class="grid gap-1 text-[13px] font-medium"
                     >
-                        <span>Panel approval limit (RM)</span>
+                        <div class="flex items-center justify-between gap-3">
+                            <label for="limit-panel"
+                                >Panel approval limit (RM)</label
+                            >
+                            <button
+                                v-if="currentLimit(editing, 'panel') !== null"
+                                type="button"
+                                class="font-semibold text-destructive hover:underline max-lg:min-h-11"
+                                @click="askClear(editing, 'panel')"
+                            >
+                                Clear limit
+                            </button>
+                        </div>
                         <input
+                            id="limit-panel"
                             v-model="amounts.panel"
                             :class="box"
                             inputmode="decimal"
@@ -356,19 +352,34 @@ const clearLimit = () => {
                         <InputError
                             :message="fieldErrors.panel ?? hintFor('panel')"
                         />
-                    </label>
+                    </div>
                     <p
                         v-else
                         class="rounded-[14px] bg-[#f5f6f8] px-3 py-2.5 text-[13px] text-muted-foreground dark:bg-white/5"
                     >
                         No Panel approval permission.
                     </p>
-                    <label
+                    <div
                         v-if="editing.canDefermentApprove"
                         class="grid gap-1 text-[13px] font-medium"
                     >
-                        <span>Pay later approval limit (RM)</span>
+                        <div class="flex items-center justify-between gap-3">
+                            <label for="limit-deferment"
+                                >Pay later approval limit (RM)</label
+                            >
+                            <button
+                                v-if="
+                                    currentLimit(editing, 'deferment') !== null
+                                "
+                                type="button"
+                                class="font-semibold text-destructive hover:underline max-lg:min-h-11"
+                                @click="askClear(editing, 'deferment')"
+                            >
+                                Clear limit
+                            </button>
+                        </div>
                         <input
+                            id="limit-deferment"
                             v-model="amounts.deferment"
                             :class="box"
                             inputmode="decimal"
@@ -381,7 +392,7 @@ const clearLimit = () => {
                                 fieldErrors.deferment ?? hintFor('deferment')
                             "
                         />
-                    </label>
+                    </div>
                     <p
                         v-else
                         class="rounded-[14px] bg-[#f5f6f8] px-3 py-2.5 text-[13px] text-muted-foreground dark:bg-white/5"
@@ -424,23 +435,6 @@ const clearLimit = () => {
             destructive
             @update:open="(open) => !open && (clearing = null)"
             @confirm="clearLimit"
-        >
-            <!-- Both limits set: say which one goes. -->
-            <label
-                v-if="clearing && limitsSet(clearing.row).length > 1"
-                class="grid gap-1 text-[13px] font-medium"
-            >
-                <span>Which limit</span>
-                <select v-model="clearing.capability" :class="box">
-                    <option
-                        v-for="capability in limitsSet(clearing.row)"
-                        :key="capability"
-                        :value="capability"
-                    >
-                        {{ capabilityLabel(capability) }}
-                    </option>
-                </select>
-            </label>
-        </OperationalConfirmDialog>
+        />
     </main>
 </template>

@@ -54,7 +54,7 @@ const confirmed = [
     ],
     [
         'resources/js/pages/BillingApprovalLimits/Index.vue',
-        /@click="askClear\(row\)"/,
+        /@click="askClear\(editing, 'panel'\)"/,
         /title="Clear this limit\?"[\s\S]*?detail:[^}]*clearing\?\.row\.name/,
     ],
 ];
@@ -102,7 +102,6 @@ test('approval limits block a second save while one is running', () => {
         page,
         /if \(!clearing\.value \|\| saving\.value\) \{\s*return;\s*\}/,
     );
-    assert.match(page, /saving \|\| limitsSet\(row\)\.length === 0/);
 });
 
 test('the dispensary Remove buttons are quiet and red, not outline like Save', () => {

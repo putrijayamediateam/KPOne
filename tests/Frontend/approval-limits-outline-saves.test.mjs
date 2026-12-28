@@ -12,17 +12,12 @@ const threshold = read(
     'resources/js/components/billing/InvoiceAdjustmentThreshold.vue',
 );
 
-// Page 10 (owner, 28 Dec 2026): the row now has Change and Clear limit, both quiet.
-test('approval limit row buttons are outline buttons', () => {
-    for (const action of ['openEdit', 'askClear']) {
-        assert.match(
-            page,
-            new RegExp(
-                `<Button\\s+type="button"\\s+variant="outline"[^>]*@click="${action}\\(row\\)"`,
-            ),
-            action,
-        );
-    }
+// Page 10 (owner, 28 Dec 2026): each row has one quiet Change button; saving and clearing are in its pop-up.
+test('approval limit rows have one outline button', () => {
+    assert.match(
+        page,
+        /<Button\s+type="button"\s+variant="outline"[^>]*@click="openEdit\(row\)"/,
+    );
 });
 
 test('Save threshold stays the one filled action', () => {

@@ -14,6 +14,7 @@ import {
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
+import { Switch } from '@/components/ui/switch';
 
 type PaymentMethodRow = {
     id: number;
@@ -87,69 +88,13 @@ const create = () => {
         });
 };
 
-const classifying = ref<PaymentMethodRow | null>(null);
-const askReference = ref(false);
-const referenceBusy = ref(false);
 const classificationForm = useForm({
     classification: null as 'cash' | 'non_cash' | null,
     lock_version: 0,
 });
-const beginClassify = (method: PaymentMethodRow) => {
-    classificationForm.clearErrors();
-    classificationForm.classification = method.classification;
-    classificationForm.lock_version = method.lockVersion;
-    askReference.value = method.requiresReference;
-    classifying.value = method;
-};
-// The classification and the reference question are two server calls, so only what changed is sent, one after the other.
-const saveReference = () => {
-    const method = classifying.value;
-
-    if (!method || method.requiresReference === askReference.value) {
-        classifying.value = null;
-
-        return;
-    }
-
-    referenceBusy.value = true;
-    router.patch(
-        `/payment-methods/${method.id}`,
-        {
-            name: method.name,
-            description: method.description,
-            requires_reference: askReference.value,
-            sort_order: method.sortOrder,
-        },
-        {
-            preserveScroll: true,
-            onSuccess: () => (classifying.value = null),
-            onFinish: () => (referenceBusy.value = false),
-        },
-    );
-};
-const saveClassification = () => {
-    if (!classifying.value) {
-        return;
-    }
-
-    if (
-        classificationForm.classification === classifying.value.classification
-    ) {
-        saveReference();
-
-        return;
-    }
-
-    classificationForm.patch(
-        `/payment-methods/${classifying.value.id}/classification`,
-        { preserveScroll: true, onSuccess: saveReference },
-    );
-};
 const editingId = ref<number | null>(null);
-const editingCode = computed(
-    () =>
-        props.methods.find((method) => method.id === editingId.value)?.code ??
-        '',
+const editing = computed(
+    () => props.methods.find((method) => method.id === editingId.value) ?? null,
 );
 const editForm = useForm({
     name: '',
@@ -164,16 +109,15 @@ const beginEdit = (method: PaymentMethodRow) => {
     editForm.requires_reference = method.requiresReference;
     editForm.sort_order = method.sortOrder;
     editForm.clearErrors();
+    classificationForm.clearErrors();
+    classificationForm.classification = method.classification;
+    classificationForm.lock_version = method.lockVersion;
 };
 const cancelEdit = () => {
     editingId.value = null;
     editForm.reset();
 };
-const saveEdit = () => {
-    if (editingId.value === null) {
-        return;
-    }
-
+const saveDetails = () =>
     editForm
         .transform((data) => ({
             ...data,
@@ -183,6 +127,22 @@ const saveEdit = () => {
             preserveScroll: true,
             onSuccess: cancelEdit,
         });
+// One pop-up, two server calls: the classification goes first (only when it changed), then the rest.
+const saveEdit = () => {
+    if (editing.value === null) {
+        return;
+    }
+
+    if (classificationForm.classification === editing.value.classification) {
+        saveDetails();
+
+        return;
+    }
+
+    classificationForm.patch(
+        `/payment-methods/${editingId.value}/classification`,
+        { preserveScroll: true, onSuccess: saveDetails },
+    );
 };
 const changeStatus = (method: PaymentMethodRow) => {
     router.post(
@@ -191,7 +151,7 @@ const changeStatus = (method: PaymentMethodRow) => {
         { preserveScroll: true },
     );
 };
-// Deactivating takes a method off the till, so Deactivate asks first; publishing does not.
+// Deactivating takes a method off the till, so the switch asks first; publishing does not.
 const deactivating = ref<PaymentMethodRow | null>(null);
 const deactivateBusy = ref(false);
 const switchStatus = (method: PaymentMethodRow) => {
@@ -333,57 +293,23 @@ const confirmDeactivate = () => {
                             {{ method.sortOrder }}
                         </td>
                         <td>
-                            <span
-                                class="rounded-full px-2.5 py-1 text-[12px] font-semibold"
-                                :class="
-                                    method.isActive
-                                        ? 'bg-success-wash text-success'
-                                        : 'bg-muted text-muted-foreground'
-                                "
-                                >{{
-                                    method.isActive ? 'Active' : 'Inactive'
-                                }}</span
-                            >
+                            <Switch
+                                :model-value="method.isActive"
+                                :label="`${method.name} active`"
+                                on-word="Active"
+                                off-word="Inactive"
+                                @update:model-value="switchStatus(method)"
+                            />
                         </td>
-                        <td class="max-md:col-span-2">
-                            <div
-                                class="flex flex-wrap gap-2 md:justify-end lg:flex-nowrap"
+                        <td class="max-md:text-right md:text-right">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                class="h-9 rounded-full px-5 font-semibold max-lg:h-11"
+                                :aria-label="`Edit ${method.name}`"
+                                @click="beginEdit(method)"
+                                >Edit</Button
                             >
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    class="h-9 rounded-full px-4 font-semibold max-lg:h-11"
-                                    :aria-label="`Classification of ${method.name}`"
-                                    @click="beginClassify(method)"
-                                    >Classification</Button
-                                >
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    class="h-9 rounded-full px-4 font-semibold max-lg:h-11"
-                                    :aria-label="`Edit name and order of ${method.name}`"
-                                    @click="beginEdit(method)"
-                                    >Edit name and order</Button
-                                >
-                                <Button
-                                    type="button"
-                                    :variant="
-                                        method.isActive ? 'outline' : 'default'
-                                    "
-                                    class="h-9 rounded-full px-4 font-semibold max-lg:h-11"
-                                    :class="
-                                        method.isActive &&
-                                        'text-destructive hover:text-destructive'
-                                    "
-                                    :aria-label="`${method.isActive ? 'Deactivate' : 'Publish'} ${method.name}`"
-                                    @click="switchStatus(method)"
-                                    >{{
-                                        method.isActive
-                                            ? 'Deactivate'
-                                            : 'Publish'
-                                    }}</Button
-                                >
-                            </div>
                         </td>
                     </tr>
                 </tbody>
@@ -475,19 +401,31 @@ const confirmDeactivate = () => {
         </Dialog>
 
         <Dialog
-            :open="classifying !== null"
-            @update:open="!$event && (classifying = null)"
+            :open="editingId !== null"
+            @update:open="!$event && cancelEdit()"
         >
             <DialogContent class="rounded-[22px] p-6 sm:max-w-[520px]">
-                <form class="space-y-4" @submit.prevent="saveClassification">
+                <form class="space-y-4" @submit.prevent="saveEdit">
                     <div>
                         <DialogTitle class="text-[20px] font-bold"
-                            >Classification</DialogTitle
+                            >Edit payment method</DialogTitle
                         >
-                        <DialogDescription class="text-[14px]">{{
-                            classifying?.name
-                        }}</DialogDescription>
+                        <DialogDescription class="text-[14px]"
+                            >Code is retained as the immutable transaction
+                            identifier. {{ editing?.code }}</DialogDescription
+                        >
                     </div>
+                    <label class="grid gap-1 text-[13px] font-medium">
+                        <span>Name *</span>
+                        <input
+                            v-model="editForm.name"
+                            required
+                            autocomplete="off"
+                            maxlength="100"
+                            :class="box"
+                        />
+                        <InputError :message="editForm.errors.name" />
+                    </label>
                     <label class="grid gap-1 text-[13px] font-medium">
                         <span>Counts in reports as</span>
                         <select
@@ -508,60 +446,6 @@ const confirmDeactivate = () => {
                         <InputError
                             :message="classificationForm.errors.lock_version"
                         />
-                    </label>
-                    <label class="flex min-h-11 items-center gap-2 text-[14px]">
-                        <Checkbox
-                            :model-value="askReference"
-                            @update:model-value="askReference = $event === true"
-                        />
-                        Ask for a reference
-                    </label>
-                    <div class="flex justify-end gap-2 border-t pt-4">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            class="h-11 rounded-full px-5 font-semibold"
-                            @click="classifying = null"
-                            >Cancel</Button
-                        >
-                        <Button
-                            type="submit"
-                            class="h-11 rounded-full px-5 font-semibold"
-                            :disabled="
-                                classificationForm.processing || referenceBusy
-                            "
-                            >Save classification</Button
-                        >
-                    </div>
-                </form>
-            </DialogContent>
-        </Dialog>
-
-        <Dialog
-            :open="editingId !== null"
-            @update:open="!$event && cancelEdit()"
-        >
-            <DialogContent class="rounded-[22px] p-6 sm:max-w-[520px]">
-                <form class="space-y-4" @submit.prevent="saveEdit">
-                    <div>
-                        <DialogTitle class="text-[20px] font-bold"
-                            >Edit payment method</DialogTitle
-                        >
-                        <DialogDescription class="text-[14px]"
-                            >Code is retained as the immutable transaction
-                            identifier. {{ editingCode }}</DialogDescription
-                        >
-                    </div>
-                    <label class="grid gap-1 text-[13px] font-medium">
-                        <span>Name *</span>
-                        <input
-                            v-model="editForm.name"
-                            required
-                            autocomplete="off"
-                            maxlength="100"
-                            :class="box"
-                        />
-                        <InputError :message="editForm.errors.name" />
                     </label>
                     <label class="grid gap-1 text-[13px] font-medium">
                         <span>Description (optional)</span>
@@ -604,7 +488,10 @@ const confirmDeactivate = () => {
                         <Button
                             type="submit"
                             class="h-11 rounded-full px-5 font-semibold"
-                            :disabled="editForm.processing"
+                            :disabled="
+                                editForm.processing ||
+                                classificationForm.processing
+                            "
                             >Save changes</Button
                         >
                     </div>

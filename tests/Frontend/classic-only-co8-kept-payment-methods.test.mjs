@@ -10,7 +10,7 @@ const classic = read('resources/js/pages/PaymentMethods/Index.vue');
 test('Classic Payment methods calls its list, classification, update and publish routes', () => {
     for (const route of [
         "'/payment-methods'",
-        '`/payment-methods/${classifying.value.id}/classification`',
+        '`/payment-methods/${editingId.value}/classification`',
         '`/payment-methods/${editingId.value}`',
         "`/payment-methods/${method.id}/${method.isActive ? 'deactivate' : 'publish'}`",
     ]) {
