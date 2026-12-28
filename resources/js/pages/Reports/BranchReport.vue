@@ -1,21 +1,27 @@
 <script setup lang="ts">
 import { Head, usePage } from '@inertiajs/vue3';
-import { ChevronDown } from '@lucide/vue';
+import { Download } from '@lucide/vue';
 import { computed, ref, watch, onBeforeUnmount } from 'vue';
+import CountNotes from '@/components/insights/CountNotes.vue';
+import PeriodBar from '@/components/insights/PeriodBar.vue';
+import DailySummaryFigures from '@/components/reports/DailySummaryFigures.vue';
 import MultiSelectFilterChip from '@/components/reports/MultiSelectFilterChip.vue';
 import ReportNav from '@/components/reports/ReportNav.vue';
 import ScrollFade from '@/components/reports/ScrollFade.vue';
 import { Button } from '@/components/ui/button';
-import { DateField } from '@/components/ui/date-field';
 import { PageHeader } from '@/components/ui/page-header';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { OperationalTable } from '@/components/ui/table';
+import { rememberReportPeriod, reportPeriod } from '@/lib/insights-filters';
+import type { Period } from '@/lib/insights-filters';
 import { formatDateTime } from '@/lib/presentation';
 import {
     isIdentifierHeading,
     numericColumns,
     reportCell,
 } from '@/lib/report-cells';
+import type { ReportResult } from '@/types/reports';
+
 type Filters = {
     expected_branch_id: number;
     from: string;
@@ -24,24 +30,9 @@ type Filters = {
     methods: string[];
     visit_types: string[];
 };
-type Result = {
-    generatedAt: string;
-    count: number;
-    page: number;
-    pages: number;
-    columns: string[];
-    rows: string[][];
-    totals: Record<string, string>;
-    // Clean Look Stage 3: the breakdowns behind two Daily summary columns, from the server (each adds up to its total).
-    breakdowns?: {
-        panel?: { name: string; invoices: number; amount: string }[];
-        due?: { label: string; bills: number; amount: string }[];
-    };
-};
 type Payload = {
     title: string;
     basis: string;
-    basisSummary?: string;
     basisLines?: { label: string | null; text: string }[];
     endpoint: string;
     branch: { id: number; name: string; timezone: string };
@@ -50,15 +41,21 @@ type Payload = {
     options: Partial<
         Record<'methods' | 'visit_types', { value: string; label: string }[]>
     > | null;
-    result: Result | null;
+    result: ReportResult | null;
 };
 const props = defineProps<Payload>();
 defineOptions({ layout: { wide: true } });
 const page = usePage();
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
-const draft = ref(clone(props.filters));
-const applied = ref(clone(props.filters));
-const data = ref<Result | null>(null);
+const userId = page.props.auth.user?.id ?? 0;
+// Every Branch report opens on the same period: This month, or the one last chosen on another report (idea 6).
+const start = (): Filters => ({
+    ...clone(props.filters),
+    ...reportPeriod(userId),
+});
+const draft = ref(start());
+const applied = ref(start());
+const data = ref<ReportResult | null>(null);
 // DD-23: right-align columns that hold only numbers, so money and counts line up, and show
 // dates in the usual KPJaya form. Computed once per result, not per render.
 const numeric = computed(() =>
@@ -71,17 +68,6 @@ const unbroken = computed(
 const cells = computed(
     () => data.value?.rows.map((row) => row.map(reportCell)) ?? [],
 );
-// PCA-3 (Daniel): Panel claim adjustments read as one signed form everywhere: + or a real minus, zero plain.
-const ADJUSTMENTS = 'Panel claim adjustments (confirmation date, MYR)';
-const adjustmentColumn = computed(
-    () => data.value?.columns.indexOf(ADJUSTMENTS) ?? -1,
-);
-const signed = (value: string) =>
-    value === '0.00'
-        ? value
-        : value.startsWith('-')
-          ? `−${value.slice(1)}`
-          : `+${value}`;
 // Clean Look Stage 3: the table's Total row shows the report's own totals, computed on the server across every page
 // (the same figures as the cards above). A column with no matching total stays empty; nothing is summed here.
 const TOTAL_ALIASES: Record<string, string> = {
@@ -103,11 +89,7 @@ const totalCells = computed<string[] | null>(() => {
         const key = column in result.totals ? column : TOTAL_ALIASES[column];
         const value = key === undefined ? undefined : result.totals[key];
 
-        return value === undefined
-            ? ''
-            : column === ADJUSTMENTS
-              ? signed(value)
-              : value;
+        return value ?? '';
     });
 
     return found.some((value) => value !== '') ? found : null;
@@ -122,42 +104,6 @@ const stickyBase =
     "sticky left-0 z-10 after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:w-2 after:translate-x-full after:border-l after:border-border after:bg-gradient-to-r after:from-[color-mix(in_oklab,var(--foreground)_14%,transparent)] after:to-transparent after:content-['']";
 const stickyHead = `${stickyBase} bg-[color-mix(in_oklab,var(--muted)_60%,var(--card))]`;
 const stickyCell = `${stickyBase} bg-card transition-colors [tr:hover_&]:bg-[color-mix(in_oklab,var(--muted)_40%,var(--card))]`;
-// The Panel and Due cards open a breakdown (Daily summary only); the lists come from the server and add up to the cards.
-const PANEL_LABEL = 'Panel approved (invoice finalisation date, MYR)';
-const DUE_LABEL =
-    'Due approved pay-later outstanding (invoice finalisation date, MYR)';
-const openBreakdown = ref<'panel' | 'due' | null>(null);
-const breakdownKind = (label: string): 'panel' | 'due' | null =>
-    data.value?.breakdowns && label === PANEL_LABEL
-        ? 'panel'
-        : data.value?.breakdowns && label === DUE_LABEL
-          ? 'due'
-          : null;
-const toggleBreakdown = (kind: 'panel' | 'due') =>
-    (openBreakdown.value = openBreakdown.value === kind ? null : kind);
-watch(data, () => (openBreakdown.value = null));
-// The breakdown's Total row: the amount is the card's own server total (so it cannot disagree with the card); the count
-// adds the rows' counts.
-const breakdownTotal = computed(() => {
-    const result = data.value;
-    const kind = openBreakdown.value;
-    const rows =
-        kind === 'panel'
-            ? (result?.breakdowns?.panel ?? [])
-            : (result?.breakdowns?.due ?? []);
-
-    if (!result || !kind || rows.length === 0) {
-        return null;
-    }
-
-    return {
-        count: rows.reduce(
-            (sum, row) => sum + ('invoices' in row ? row.invoices : row.bills),
-            0,
-        ),
-        amount: result.totals[kind === 'panel' ? PANEL_LABEL : DUE_LABEL] ?? '',
-    };
-});
 // Panel summary only (demo layout): a mode toggle picks which age columns the table and the bar card show. Every figure
 // is read from the server's own columns and totals; nothing is computed here except bar widths and a row of "N/A" fallbacks.
 const panelSummary = computed(
@@ -251,12 +197,12 @@ const panelTiles = computed(() => [
         hot: false,
     },
 ]);
-// Table rule (30 Nov): no sideways scroll at 1366 px. Transaction Detail and Daily summary have too many columns for one
-// row each, so related server columns share a cell: "id" = two lines (name over detail), "stack" = labelled lines, "one" =
+// Table rule (30 Nov): no sideways scroll at 1366 px. Receipt detail has too many columns for one
+// row each, so related server columns share a cell: "id" = two lines (name over detail), "one" =
 // a single right-aligned figure. Every figure is the server's own; nothing is added, summed or hidden.
 type Group = {
     head: string;
-    kind: 'id' | 'stack' | 'one';
+    kind: 'id' | 'one';
     cols: [string, string?][];
     numeric?: boolean;
 };
@@ -352,81 +298,6 @@ const GROUPS: Record<string, Group[]> = {
         },
         { head: 'Reconciles', kind: 'one', cols: [['Reconciles']] },
     ],
-    '/reports/daily-summary': [
-        { head: 'Date', kind: 'one', cols: [['Local date']] },
-        {
-            head: 'Cash (MYR)',
-            kind: 'stack',
-            numeric: true,
-            cols: [
-                ['Cash original (receipt date, MYR)', 'Original'],
-                ['Cash reversed (receipt date, MYR)', 'Reversed'],
-                ['Cash net (receipt date, MYR)', 'Net'],
-            ],
-        },
-        {
-            head: 'Non-cash (MYR)',
-            kind: 'stack',
-            numeric: true,
-            cols: [
-                ['Non-cash original (receipt date, MYR)', 'Original'],
-                ['Non-cash reversed (receipt date, MYR)', 'Reversed'],
-                ['Non-cash net (receipt date, MYR)', 'Net'],
-            ],
-        },
-        {
-            head: 'Total receipts (MYR)',
-            kind: 'stack',
-            numeric: true,
-            cols: [
-                ['Total original receipts (receipt date, MYR)', 'Original'],
-                ['Total reversed receipts (receipt date, MYR)', 'Reversed'],
-                [
-                    'Total received (Cash + Non-cash) (receipt date, MYR)',
-                    'Received',
-                ],
-            ],
-        },
-        {
-            head: 'Panel approved (MYR)',
-            kind: 'one',
-            numeric: true,
-            cols: [['Panel approved (invoice finalisation date, MYR)']],
-        },
-        {
-            head: 'Due approved pay-later (MYR)',
-            kind: 'one',
-            numeric: true,
-            cols: [
-                [
-                    'Due approved pay-later outstanding (invoice finalisation date, MYR)',
-                ],
-            ],
-        },
-        {
-            head: 'Refunds (MYR)',
-            kind: 'stack',
-            numeric: true,
-            cols: [
-                ['Cash refunds paid (payout date, MYR)', 'Cash paid'],
-                [
-                    'Cash reversed, refund recorded (receipt date, MYR)',
-                    'Cash reversed',
-                ],
-                ['Non-cash refunds paid (payout date, MYR)', 'Non-cash paid'],
-                [
-                    'Refunded after completion (payout date, MYR)',
-                    'After completion',
-                ],
-            ],
-        },
-        {
-            head: 'Panel claim adjustments (MYR)',
-            kind: 'one',
-            numeric: true,
-            cols: [['Panel claim adjustments (confirmation date, MYR)']],
-        },
-    ],
 };
 const groups = computed<Group[] | null>(() =>
     data.value ? (GROUPS[props.endpoint] ?? null) : null,
@@ -446,30 +317,59 @@ const groupValue = (
 
     const shown = cells.value[i]?.[at];
 
-    return shown?.datetime
-        ? shown.text
-        : at === adjustmentColumn.value
-          ? signed(row[at] ?? '')
-          : (row[at] ?? '');
+    return shown?.datetime ? shown.text : (row[at] ?? '');
 };
 const groupTotal = (name: string): string => {
     const at = columnAt(name);
 
     return at < 0 ? '' : (totalCells.value?.[at] ?? '');
 };
-// Static wording from what KPJaya already documents for these reports (no server change).
-const PRIVACY_RULES = [
-    'No identity-document number is shown.',
-    'Each page and each download is recorded before rows show.',
-    'One branch and up to 31 dates per run.',
-    'A download over 5,000 rows is refused, never cut.',
-];
+const daily = computed(() => props.endpoint === '/reports/daily-summary');
+// Every explanation in one closed row (idea 12).
+const notes = computed(() => [
+    ...(props.basisLines?.length
+        ? props.basisLines.map((line) => ({
+              label: line.label ?? undefined,
+              text: line.text,
+          }))
+        : [{ text: props.basis }]),
+    ...(props.endpoint === '/reports/transactions'
+        ? [
+              {
+                  label: 'Privacy',
+                  text: 'No identity-document number is shown. Each page and each download is recorded before rows show.',
+              },
+          ]
+        : []),
+    ...(props.endpoint === '/reports/stock-movement'
+        ? [
+              {
+                  label: 'Who sees this',
+                  text: 'Director, Finance Officer and Administrator. Quantities only: no cost, value, supplier or patient is shown. Every run and download is recorded.',
+              },
+          ]
+        : []),
+    {
+        label: 'Limits',
+        text: 'One branch and up to 31 days at a time. A download over 5,000 rows is refused, never cut.',
+    },
+    ...(daily.value && data.value
+        ? [
+              {
+                  label: 'Prepared',
+                  text: `${formatDateTime(data.value.generatedAt, props.branch.timezone)} (${props.branch.timezone}). A later download can differ.`,
+              },
+          ]
+        : []),
+]);
 const pending = ref<Record<string, boolean>>({});
 const error = ref('');
 const busy = ref(false);
+const saving = ref(false);
 const alive = ref(true);
 let request: AbortController | null = null;
 let generation = 0;
+let turn = 0;
 const dirty = computed(
     () =>
         JSON.stringify({ ...draft.value, page: 1 }) !==
@@ -490,29 +390,62 @@ function clear() {
     data.value = null;
     error.value = '';
     busy.value = false;
+    saving.value = false;
     pending.value = {};
-    draft.value = clone(props.filters);
-    applied.value = clone(props.filters);
+    draft.value = start();
+    applied.value = start();
 }
-watch(() => props.branch.id, clear);
-watch(() => page.props.branchContext?.active?.id, clear);
+// The figures show at once: on opening, on every change, and again when the branch changes.
+watch(
+    [
+        () => props.branch.id,
+        () => page.props.branchContext?.active?.id,
+        () => props.endpoint,
+    ],
+    () => {
+        clear();
+        void perform();
+    },
+    { immediate: true },
+);
 onBeforeUnmount(() => {
     alive.value = false;
     clear();
 });
 async function perform(download = false, targetPage = 1) {
     if (
-        busy.value ||
-        (download && (dirty.value || !data.value || !props.canExport))
+        download &&
+        (saving.value ||
+            busy.value ||
+            dirty.value ||
+            !data.value ||
+            !props.canExport)
     ) {
         return;
     }
 
-    busy.value = true;
-    error.value = '';
-    request = new AbortController();
     const branchId = props.branch.id;
     const ownGeneration = generation;
+    let ownTurn = turn;
+    const controller = new AbortController();
+
+    if (download) {
+        saving.value = true;
+    } else {
+        // A newer choice replaces the one still loading.
+        ownTurn = ++turn;
+        request?.abort();
+        request = controller;
+        busy.value = true;
+    }
+
+    const stale = () =>
+        !alive.value ||
+        branchId !== props.branch.id ||
+        ownGeneration !== generation ||
+        (!download && ownTurn !== turn);
+
+    error.value = '';
     const filters = {
         ...clone(download || targetPage !== 1 ? applied.value : draft.value),
         page: targetPage,
@@ -527,15 +460,11 @@ async function perform(download = false, targetPage = 1) {
                 cache: 'no-store',
                 headers: headers(),
                 body: JSON.stringify(filters),
-                signal: request.signal,
+                signal: controller.signal,
             },
         );
 
-        if (
-            !alive.value ||
-            branchId !== props.branch.id ||
-            ownGeneration !== generation
-        ) {
+        if (stale()) {
             return;
         }
 
@@ -556,11 +485,7 @@ async function perform(download = false, targetPage = 1) {
         if (download) {
             const blob = await response.blob();
 
-            if (
-                !alive.value ||
-                branchId !== props.branch.id ||
-                ownGeneration !== generation
-            ) {
+            if (stale()) {
                 return;
             }
 
@@ -573,11 +498,7 @@ async function perform(download = false, targetPage = 1) {
         } else {
             const payload: Payload = await response.json();
 
-            if (
-                !alive.value ||
-                branchId !== props.branch.id ||
-                ownGeneration !== generation
-            ) {
+            if (stale()) {
                 return;
             }
 
@@ -589,9 +510,7 @@ async function perform(download = false, targetPage = 1) {
         if (
             reason instanceof Error &&
             reason.name !== 'AbortError' &&
-            alive.value &&
-            branchId === props.branch.id &&
-            ownGeneration === generation
+            !stale()
         ) {
             error.value = reason.message;
 
@@ -600,21 +519,20 @@ async function perform(download = false, targetPage = 1) {
             }
         }
     } finally {
-        if (
-            alive.value &&
-            branchId === props.branch.id &&
-            ownGeneration === generation
-        ) {
-            busy.value = false;
+        if (!stale()) {
+            (download ? saving : busy).value = false;
         }
     }
 }
 function applySelection(key: 'methods' | 'visit_types', value: string[]) {
     draft.value[key] = value;
-
-    if (data.value) {
-        void perform();
-    }
+    void perform();
+}
+function applyPeriod(period: Period) {
+    rememberReportPeriod(userId, period);
+    draft.value.from = period.from;
+    draft.value.to = period.to;
+    void perform();
 }
 </script>
 <template>
@@ -623,96 +541,71 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
         class="kp-page-report flex min-w-0 flex-1 flex-col gap-4 px-4 py-6 md:px-6 lg:px-8"
     >
         <!-- Reports hub (owner, 8 Dec 2026, layout A): one header, the reports as page tabs, then one column. -->
-        <PageHeader
-            title="Reports"
-            :description="`${branch.name} · ${branch.timezone}`"
-        />
+        <PageHeader title="Reports"
+            ><template v-if="canExport" #actions
+                ><Button
+                    variant="outline"
+                    class="rounded-full"
+                    :disabled="saving || busy || !data || dirty"
+                    @click="perform(true)"
+                    ><Download class="size-4" aria-hidden="true" />Download
+                    CSV</Button
+                ></template
+            ></PageHeader
+        >
         <ReportNav />
+        <PeriodBar
+            :from="draft.from"
+            :to="draft.to"
+            :max-days="30"
+            @change="applyPeriod"
+        >
+            <MultiSelectFilterChip
+                v-if="options?.methods"
+                label="Payment method"
+                :options="options.methods"
+                :model-value="draft.methods"
+                @update:model-value="applySelection('methods', $event)"
+                @pending="pending.methods = $event"
+            />
+            <MultiSelectFilterChip
+                v-if="options?.visit_types"
+                label="Visit type"
+                :options="options.visit_types"
+                :model-value="draft.visit_types"
+                @update:model-value="applySelection('visit_types', $event)"
+                @pending="pending.visit_types = $event"
+            />
+        </PeriodBar>
         <div class="flex min-w-0 flex-col gap-4">
-            <section
-                aria-label="Report filters"
-                class="space-y-2 rounded-2xl bg-card px-3.5 py-3 shadow-card dark:ring-1 dark:ring-white/5"
-            >
-                <div class="flex flex-wrap items-end gap-2.5">
-                    <label
-                        class="grid min-w-0 flex-[1_1_150px] gap-1 text-[12px] font-medium text-muted-foreground max-sm:flex-[1_1_100%]"
-                        ><span>From</span><DateField v-model="draft.from"
-                    /></label>
-                    <label
-                        class="grid min-w-0 flex-[1_1_150px] gap-1 text-[12px] font-medium text-muted-foreground max-sm:flex-[1_1_100%]"
-                        ><span>To</span><DateField v-model="draft.to"
-                    /></label>
-                    <MultiSelectFilterChip
-                        v-if="options?.methods"
-                        label="Payment method"
-                        :options="options.methods"
-                        :model-value="draft.methods"
-                        @update:model-value="applySelection('methods', $event)"
-                        @pending="pending.methods = $event"
-                    />
-                    <MultiSelectFilterChip
-                        v-if="options?.visit_types"
-                        label="Visit type"
-                        :options="options.visit_types"
-                        :model-value="draft.visit_types"
-                        @update:model-value="
-                            applySelection('visit_types', $event)
-                        "
-                        @pending="pending.visit_types = $event"
-                    />
-                    <Button
-                        class="min-h-10 rounded-full px-[22px] font-semibold"
-                        :disabled="busy"
-                        @click="perform()"
-                        >Run report</Button
-                    >
-                </div>
-                <p class="text-[12.5px] text-muted-foreground">
-                    Maximum 31 local dates. Downloads use applied filters and
-                    current records at their own generation time.
-                </p>
-                <details class="text-[12.5px]" data-testid="report-basis">
-                    <summary
-                        class="cursor-pointer font-medium marker:text-muted-foreground"
-                    >
-                        How this report counts<template v-if="basisSummary"
-                            >:
-                            <span class="font-normal">{{
-                                basisSummary
-                            }}</span></template
-                        ><template v-else>
-                            (read before comparing totals)</template
-                        >
-                    </summary>
-                    <div
-                        v-if="basisLines?.length"
-                        class="mt-2 space-y-2 text-muted-foreground"
-                    >
-                        <p v-for="(line, i) in basisLines" :key="i">
-                            <template v-if="line.label"
-                                ><strong class="font-semibold text-foreground"
-                                    >{{ line.label }}:</strong
-                                >
-                            </template>
-                            {{ line.text }}
-                        </p>
-                    </div>
-                    <p v-else class="mt-2 text-muted-foreground">
-                        {{ basis }}
-                    </p>
-                </details>
-            </section>
-            <p v-if="dirty" class="text-sm text-muted-foreground">
-                Filters have unapplied changes. Run report before downloading.
-            </p>
             <p
                 v-if="error"
                 role="alert"
-                class="rounded-xl bg-destructive/10 p-3 text-sm text-destructive"
+                class="flex flex-wrap items-center gap-3 rounded-xl bg-destructive/10 p-3 text-sm text-destructive"
             >
                 {{ error }}
+                <Button
+                    v-if="!data"
+                    variant="outline"
+                    size="sm"
+                    class="rounded-full"
+                    @click="perform()"
+                    >Try again</Button
+                >
             </p>
-            <template v-if="data">
+            <div
+                v-if="daily && data"
+                class="flex min-w-0 flex-col gap-4 transition-opacity"
+                :class="busy ? 'opacity-60' : ''"
+                :aria-busy="busy"
+            >
+                <DailySummaryFigures
+                    :result="data"
+                    :busy="busy || dirty"
+                    @page="perform(false, $event)"
+                />
+            </div>
+            <template v-else-if="data">
                 <div
                     v-if="panelSummary"
                     class="flex flex-wrap gap-2.5"
@@ -743,133 +636,16 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                         :key="label"
                         class="relative flex min-w-0 flex-[1_1_150px] flex-col gap-0.5 rounded-2xl bg-card px-4 py-2.5 shadow-card dark:ring-1 dark:ring-white/5"
                     >
-                        <button
-                            v-if="breakdownKind(label)"
-                            type="button"
-                            class="absolute top-1 right-1 inline-flex size-11 items-center justify-center rounded-full text-muted-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:size-9"
-                            :aria-expanded="
-                                openBreakdown === breakdownKind(label)
-                            "
-                            :aria-controls="`breakdown-${breakdownKind(label)}`"
-                            :aria-label="
-                                breakdownKind(label) === 'panel'
-                                    ? 'Panel by Panel'
-                                    : 'Due by week'
-                            "
-                            @click="toggleBreakdown(breakdownKind(label)!)"
-                        >
-                            <ChevronDown
-                                class="size-4 transition-transform"
-                                :class="
-                                    openBreakdown === breakdownKind(label)
-                                        ? 'rotate-180'
-                                        : ''
-                                "
-                                aria-hidden="true"
-                            />
-                        </button>
                         <dd
                             class="order-1 text-[18px] font-semibold tracking-[-0.02em] whitespace-nowrap tabular-nums"
                         >
-                            {{ label === ADJUSTMENTS ? signed(value) : value }}
+                            {{ value }}
                         </dd>
                         <dt class="order-2 text-[12.5px] text-muted-foreground">
                             {{ label }}
                         </dt>
-                        <dd
-                            v-if="label === ADJUSTMENTS"
-                            class="order-3 text-[12.5px] text-muted-foreground"
-                        >
-                            Counted on the day it was confirmed.
-                        </dd>
                     </div>
                 </dl>
-                <section
-                    v-if="openBreakdown && data.breakdowns"
-                    :id="`breakdown-${openBreakdown}`"
-                    class="space-y-3 rounded-2xl bg-card px-4 pt-4 pb-2.5 shadow-card dark:ring-1 dark:ring-white/5"
-                    data-testid="report-breakdown"
-                >
-                    <h2 class="text-lg font-semibold tracking-[-0.015em]">
-                        {{
-                            openBreakdown === 'panel'
-                                ? 'Panel by Panel'
-                                : 'Due by week'
-                        }}
-                    </h2>
-                    <OperationalTable
-                        :label="
-                            openBreakdown === 'panel'
-                                ? 'Panel by Panel'
-                                : 'Due by week'
-                        "
-                        :columns="3"
-                        min-width="320px"
-                        :empty="!(data.breakdowns[openBreakdown]?.length ?? 0)"
-                        empty-message="No matching rows."
-                    >
-                        <template #head>
-                            <tr>
-                                <th scope="col">
-                                    {{
-                                        openBreakdown === 'panel'
-                                            ? 'Panel'
-                                            : 'Week'
-                                    }}
-                                </th>
-                                <th scope="col" class="text-right">
-                                    {{
-                                        openBreakdown === 'panel'
-                                            ? 'Invoices'
-                                            : 'Bills'
-                                    }}
-                                </th>
-                                <th scope="col" class="text-right">MYR</th>
-                            </tr>
-                        </template>
-                        <template #body>
-                            <tr
-                                v-for="(item, i) in openBreakdown === 'panel'
-                                    ? (data.breakdowns.panel ?? [])
-                                    : (data.breakdowns.due ?? [])"
-                                :key="i"
-                            >
-                                <td>
-                                    {{
-                                        'name' in item ? item.name : item.label
-                                    }}
-                                </td>
-                                <td class="text-right tabular-nums">
-                                    {{
-                                        'invoices' in item
-                                            ? item.invoices
-                                            : item.bills
-                                    }}
-                                </td>
-                                <td
-                                    class="text-right whitespace-nowrap tabular-nums"
-                                >
-                                    {{ item.amount }}
-                                </td>
-                            </tr>
-                            <tr
-                                v-if="breakdownTotal"
-                                class="border-t-2 bg-card-quiet font-semibold"
-                                data-testid="breakdown-total-row"
-                            >
-                                <td>Total</td>
-                                <td class="text-right tabular-nums">
-                                    {{ breakdownTotal.count }}
-                                </td>
-                                <td
-                                    class="text-right whitespace-nowrap tabular-nums"
-                                >
-                                    {{ breakdownTotal.amount }}
-                                </td>
-                            </tr>
-                        </template>
-                    </OperationalTable>
-                </section>
                 <section
                     class="space-y-3 rounded-2xl bg-card px-4 pt-4 pb-2.5 shadow-card dark:ring-1 dark:ring-white/5"
                 >
@@ -880,14 +656,6 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                             >
                                 {{ title }}
                             </h2>
-                            <Button
-                                v-if="canExport"
-                                class="ml-auto min-h-9 rounded-full border-0 bg-muted font-medium text-foreground shadow-none hover:bg-muted/70"
-                                variant="outline"
-                                :disabled="busy || !data || dirty"
-                                @click="perform(true)"
-                                >Download CSV</Button
-                            >
                         </div>
                         <p class="text-[12.5px] text-muted-foreground">
                             {{ data.count }}
@@ -1183,23 +951,6 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                                             }}</span
                                         >
                                     </template>
-                                    <template
-                                        v-else-if="group.kind === 'stack'"
-                                    >
-                                        <span
-                                            v-for="[name, label] in group.cols"
-                                            :key="name"
-                                            class="flex justify-between gap-3 text-[13px]"
-                                        >
-                                            <span
-                                                class="text-xs text-muted-foreground"
-                                                >{{ label }}</span
-                                            >
-                                            <span>{{
-                                                groupValue(row, i, name)
-                                            }}</span>
-                                        </span>
-                                    </template>
                                     <template v-else>{{
                                         groupValue(row, i, group.cols[0][0])
                                     }}</template>
@@ -1217,21 +968,6 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                                     :class="group.numeric ? 'text-right' : ''"
                                 >
                                     <template v-if="g === 0">Total</template>
-                                    <template
-                                        v-else-if="group.kind === 'stack'"
-                                    >
-                                        <span
-                                            v-for="[name, label] in group.cols"
-                                            :key="name"
-                                            class="flex justify-between gap-3 text-[13px]"
-                                        >
-                                            <span
-                                                class="text-xs font-normal text-muted-foreground"
-                                                >{{ label }}</span
-                                            >
-                                            <span>{{ groupTotal(name) }}</span>
-                                        </span>
-                                    </template>
                                     <template
                                         v-else-if="group.kind === 'one'"
                                         >{{
@@ -1267,9 +1003,7 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                                             {{
                                                 cells[i]?.[j]?.datetime
                                                     ? cells[i][j].text
-                                                    : j === adjustmentColumn
-                                                      ? signed(cell)
-                                                      : cell
+                                                    : cell
                                             }}
                                         </dd>
                                     </div>
@@ -1334,11 +1068,7 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                                                 undefined
                                             "
                                             >{{ cells[i][j].text }}</time
-                                        ><template v-else>{{
-                                            j === adjustmentColumn
-                                                ? signed(cell)
-                                                : cell
-                                        }}</template>
+                                        ><template v-else>{{ cell }}</template>
                                     </td>
                                 </tr>
                                 <tr
@@ -1404,16 +1134,18 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                 </section>
             </template>
             <p
-                v-else-if="!busy && !error"
+                v-else-if="!error"
+                role="status"
                 class="rounded-2xl bg-card p-6 text-sm text-muted-foreground shadow-card dark:ring-1 dark:ring-white/5"
             >
-                Choose a period and run the report. Rows are not loaded
-                automatically.
+                Preparing…
             </p>
         </div>
-        <aside class="kp-right grid min-w-0 items-start gap-4 md:grid-cols-2">
+        <aside
+            v-if="panelSummary"
+            class="kp-right grid min-w-0 items-start gap-4 md:grid-cols-2"
+        >
             <section
-                v-if="panelSummary"
                 class="flex flex-col gap-2.5 rounded-2xl bg-card px-[18px] py-4 shadow-card dark:ring-1 dark:ring-white/5"
                 aria-labelledby="h-age"
             >
@@ -1446,33 +1178,7 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                     words.</span
                 >
             </section>
-            <section
-                v-if="endpoint === '/reports/stock-movement'"
-                class="flex flex-col gap-2 rounded-2xl bg-card px-[18px] py-4 shadow-card dark:ring-1 dark:ring-white/5"
-                aria-label="Who sees this"
-            >
-                <h2 class="text-[15px] font-semibold">Who sees this</h2>
-                <span class="text-[12.5px] text-muted-foreground"
-                    >Director, Finance Officer and Administrator. Quantities
-                    only: no cost, value, supplier or patient is shown. Every
-                    run and download is recorded.</span
-                >
-            </section>
-            <section
-                v-if="endpoint === '/reports/transactions'"
-                class="flex flex-col gap-2 rounded-2xl bg-card px-[18px] py-4 shadow-card dark:ring-1 dark:ring-white/5"
-                aria-label="Privacy and limits"
-            >
-                <h2 class="text-[15px] font-semibold">Privacy and limits</h2>
-                <div
-                    v-for="rule in PRIVACY_RULES"
-                    :key="rule"
-                    class="flex gap-2 text-[12.5px]"
-                >
-                    <span aria-hidden="true" class="text-[#1d7a3a]">✓</span>
-                    <span>{{ rule }}</span>
-                </div>
-            </section>
         </aside>
+        <CountNotes :lines="notes" />
     </div>
 </template>

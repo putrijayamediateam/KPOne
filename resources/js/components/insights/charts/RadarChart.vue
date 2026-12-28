@@ -14,15 +14,16 @@ const active = ref<number | null>(null);
 const dashes = ['', '5 3', '2 3', '8 3 2 3', '1 2', '6 2'];
 const centre = { x: 150, y: 120 };
 const radius = 82;
-const point = (axis: number, score: number) => {
+const at = (axis: number, r: number) => {
     const angle = -Math.PI / 2 + (axis / props.axes.length) * Math.PI * 2;
-    const r = (Math.min(100, Math.max(0, score)) / 100) * radius;
 
     return {
         x: centre.x + Math.cos(angle) * r,
         y: centre.y + Math.sin(angle) * r,
     };
 };
+const point = (axis: number, score: number) =>
+    at(axis, (Math.min(100, Math.max(0, score)) / 100) * radius);
 const polygon = (values: number[]) =>
     values
         .map((value, axis) => {
@@ -36,7 +37,8 @@ const rings = computed(() =>
 );
 const labels = computed(() =>
     props.axes.map((name, axis) => {
-        const p = point(axis, 114);
+        // Outside the largest shape, so a name never sits on a line.
+        const p = at(axis, radius * 1.16);
 
         return {
             name,

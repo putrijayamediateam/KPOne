@@ -61,15 +61,5 @@ const signed = (sign: '+' | '−', sen: number) =>
                 </dd>
             </div>
         </dl>
-        <p class="mt-3 text-xs text-muted-foreground">
-            Gross items + surcharges − discounts − refund credits ± Panel claim
-            adjustments = net invoice sales. Reversed adjustments have no
-            effect. Items, surcharges and discounts use the invoice
-            finalisation-date cohort, including adjustments recorded later.
-            Refund credits count on the day the refund after completion was
-            approved. Panel claim adjustments count on the day they were
-            confirmed, so past days never change. Rankings remain gross item
-            values; no proportional item discounts are applied.
-        </p>
     </section>
 </template>

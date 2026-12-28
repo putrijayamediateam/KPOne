@@ -14,7 +14,7 @@ class RangeInsightsTest extends BillingTestCase
     {
         $this->travelTo(CarbonImmutable::parse('2026-10-01 10:00:00', 'Asia/Kuala_Lumpur'));
         $this->finalizedFixture(12345);
-        $this->actingAs($this->actor('marketing'));
+        $this->actingAs($this->actor('business_development'));
 
         foreach (['sales', 'in-clinic', 'payments', 'inventory', 'patients'] as $section) {
             $this->get(route('insights.report', [
@@ -32,8 +32,8 @@ class RangeInsightsTest extends BillingTestCase
 
     public function test_range_report_uses_an_organisation_scoped_branch_and_rejects_invalid_filters(): void
     {
-        // INS-BM-1 (owner, 27 Nov 2026, option A): a branch-only account (here a CA) sees its own branch only.
-        $this->actingAs($this->actor('ca'));
+        // INS-BM-1 (owner, 27 Nov 2026, option A): a branch-only account (here a Branch Manager) sees its own branch only.
+        $this->actingAs($this->actor('branch_manager'));
         $this->get(route('insights.report', [
             'section' => 'sales',
             'branch' => 'PUCHONG',
@@ -82,7 +82,7 @@ class RangeInsightsTest extends BillingTestCase
     {
         $this->travelTo(CarbonImmutable::parse('2026-10-01 10:00:00', 'Asia/Kuala_Lumpur'));
         [$doctor, , , $invoice] = $this->finalizedFixture(12345);
-        $this->actingAs($this->actor('marketing'));
+        $this->actingAs($this->actor('business_development'));
 
         $this->get(route('insights.report', [
             'section' => 'sales',

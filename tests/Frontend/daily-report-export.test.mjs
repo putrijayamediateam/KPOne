@@ -17,23 +17,19 @@ test('daily aggregate actions compile with permission URLs, bounded mobile layou
         }).errors,
         [],
     );
-    assert.match(page, /v-if="dailyDownloadUrl"/);
-    assert.match(page, /Download daily CSV/);
-    assert.match(page, /Download receipts by payment method CSV/);
-    assert.match(page, /:href="dailyDownloadUrl"/);
-    assert.match(page, /v-if="!exportDirty"/);
-    assert.match(
-        page,
-        /v-else\s+disabled\s+variant="outline"\s+class="w-full sm:w-auto"/,
-    );
-    assert.match(page, /overflow-x-auto/);
-    assert.match(page, /Receipt date, not invoice date/);
-    assert.match(page, /not refund-date cash flow/);
+    assert.match(page, /\.\.\.\(props\.dailyDownloadUrl/);
+    assert.match(page, /Net invoice sales by day \(CSV\)/);
+    assert.match(page, /Receipts by day and payment method \(CSV\)/);
+    assert.match(page, /url: props\.dailyDownloadUrl/);
+    assert.match(page, /the day the money was received, not the invoice day/);
     assert.match(page, /report\.value\.dailyReceipts\.filter/);
-    assert.match(page, /No receipts/);
+    // Reports idea 4 (owner, 28 Dec 2026): one row a day; each method's figures open under it.
+    assert.match(page, /<ReceiptDays/);
+    const days = read('resources/js/components/insights/ReceiptDays.vue');
+    assert.match(days, /No receipts/);
 
     for (const field of ['receiptsSen', 'reversedSen', 'netSen']) {
-        assert.match(page, new RegExp(`money\\(row\\.${field}\\)`));
+        assert.match(days, new RegExp(`myr\\(row\\.${field}\\)`));
     }
 
     assert.doesNotMatch(page, /v-html|localStorage|sessionStorage/);
@@ -45,56 +41,10 @@ test('daily aggregate actions compile with permission URLs, bounded mobile layou
     assert.match(controller, /'from' => \$from, 'to' => \$to/);
 });
 
-test('both downloads use the real dirty expression for branch, dates and doctor filters', () => {
-    const script = parse(page).descriptor.scriptSetup.content;
-    const ast = ts.createSourceFile(
-        'Report.ts',
-        script,
-        ts.ScriptTarget.Latest,
-        true,
-        ts.ScriptKind.TS,
-    );
-    let expression;
-    const visit = (node) => {
-        if (
-            ts.isVariableDeclaration(node) &&
-            node.name.getText(ast) === 'exportDirty'
-        ) {
-            expression = node.initializer.arguments[0].body.getText(ast);
-        }
-
-        ts.forEachChild(node, visit);
-    };
-    visit(ast);
-    const refs = {
-        selectedBranch: { value: 'all' },
-        from: { value: '2026-12-31' },
-        to: { value: '2027-01-02' },
-        doctor: { value: '' },
-    };
-    const props = {
-        filters: {
-            branch: 'all',
-            from: '2026-12-31',
-            to: '2027-01-02',
-            doctor: null,
-        },
-    };
-    const dirty = () =>
-        new Function('props', ...Object.keys(refs), `return (${expression});`)(
-            props,
-            ...Object.values(refs),
-        );
-    assert.equal(dirty(), false);
-
-    for (const key of Object.keys(refs)) {
-        const old = refs[key].value;
-        refs[key].value = 'different';
-        assert.equal(dirty(), true);
-        refs[key].value = old;
-    }
-
-    assert.equal(dirty(), false);
+test('both downloads always use the filters on screen', () => {
+    assert.doesNotMatch(page, /exportDirty|Apply filters/);
+    assert.equal(page.match(/@update:model-value="applyFilters"/g)?.length, 2);
+    assert.match(page, /@change="applyDateRange"/);
 });
 
 test('receipt display hides only all-zero rows and the sales trend exposes daily distinct counts', () => {
@@ -193,8 +143,7 @@ test('receipt display hides only all-zero rows and the sales trend exposes daily
         /point\.patients \}\} \{\{ patientNoun/,
     );
     assert.match(
-        page.replace(/\s+/g, ' '),
-        /The number under each date is that day's patients/,
+        page,
+        /one patient counts once a day, so the days need not add up to the period/,
     );
-    assert.match(page, /Daily counts need not\s+sum/);
 });

@@ -7,7 +7,10 @@ const strip = readFileSync(
     'utf8',
 );
 const space = readFileSync('resources/js/pages/Spaces/Show.vue', 'utf8');
-const insights = readFileSync('resources/js/pages/Insights/Report.vue', 'utf8');
+const insights = readFileSync(
+    'resources/js/components/insights/InsightsTabs.vue',
+    'utf8',
+);
 
 test('the strip composable brings the current item to the start and fades a hidden edge', () => {
     assert.match(
@@ -21,10 +24,10 @@ test('the strip composable brings the current item to the start and fades a hidd
 
 test('the space shell and the Insights tabs share the strip fix', () => {
     assert.match(space, /useScrollStrip\(side, '\[aria-current="page"\]'\)/);
-    assert.match(insights, /useScrollStrip\(\s*reportTabs/);
+    assert.match(insights, /useScrollStrip\(\s*strip/);
     assert.match(
         insights,
-        /:aria-current="item\.id === section \? 'page' : undefined"/,
+        /:aria-current="tab\.current \? 'page' : undefined"/,
     );
 });
 

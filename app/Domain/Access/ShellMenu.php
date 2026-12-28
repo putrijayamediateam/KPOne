@@ -55,12 +55,10 @@ final class ShellMenu
             ['Notices', ['/hr/memos', '/hr/sops', '/hr/letters', '/hr/messages']],
             ['Conduct', ['/hr/incidents', '/hr/discipline', '/hr/appraisals']],
         ]],
+        // Owner, 28 Dec 2026 (Reports idea 1): two rows; Management overview and Sales targets are Insights tabs (InsightsTabs).
         'reports' => ['Reports', 'chart', [
-            ['Insights', ['/insights/today']],
-            ['Management overview', ['/insights/overview']],
-            ['Sales targets', ['/sales-targets']],
+            ['Insights', ['/insights/today', '/insights/overview', '/sales-targets']],
             ['Branch reports', ['/reports/daily-summary', '/reports/transactions', '/reports/billing-detail', '/reports/panel-summary', '/reports/stock-movement']],
-            ['AI agents', ['/agents', '/agents/office', '/agents/daily-summary', '/agents/inbox']],
         ]],
         'settings' => ['Settings', 'settings', [
             ['Clinic settings', ['/business-details', '/registration-settings', '/consultation-settings', '/consultation-settings/review', '/triage-guideline', '/medical-certificate-templates', '/inventory-services-settings/medicine-details', '/dispensary-settings', '/queue-display-settings', '/queue-display']],
@@ -69,13 +67,17 @@ final class ShellMenu
             ['Compliance', ['/clinic-compliance']],
             ['Check-in QR links', ['/public-checkin-links']],
             ['Website drafts', ['/website/*']],
+            ['AI agents', ['/agents', '/agents/office', '/agents/daily-summary', '/agents/inbox']],
         ]],
     ];
 
     /** Inventory hub pages that are not menu rows, so the open hub still lights on them (the pages of inventory-hubs.ts). */
     /** PNL-MED-2: the Medicine lookup is a Panel claims tab with no menu row of its own. */
     // The Dispensing tab's pages (Returns to check, a dispensing case) belong to the Registration board's row.
-    private const BILLING_MATCH = ['Panel claims' => ['/panel-medicines'], 'Registration board' => ['/dispensary', '/follow-ups']];
+    private const PAGE_MATCH = ['Panel claims' => ['/panel-medicines'], 'Registration board' => ['/dispensary', '/follow-ups'],
+        // Owner, 28 Dec 2026: the Insights tabs, and the two pages Branch reports borrows, light Reports and not Home.
+        'Insights' => ['/insights/sales', '/insights/in-clinic', '/insights/payments', '/insights/inventory', '/insights/patients'],
+        'Branch reports' => ['/panel-invoices?via=reports', '/inventory/stock-value?via=reports']];
 
     private const INVENTORY_MATCH = [
         'Inventory' => ['/inventory/reorder-levels', '/inventory/stock-review', '/inventory/batch-holds', '/inventory/recalls', '/inventory/treatment-usage',
@@ -157,7 +159,7 @@ final class ShellMenu
                 $sections[] = [
                     'title' => $hub,
                     'href' => $placed[$key][$hub][0]['href'],
-                    'match' => $key === 'inventory' ? (self::INVENTORY_MATCH[$hub] ?? []) : (self::BILLING_MATCH[$hub] ?? []),
+                    'match' => $key === 'inventory' ? (self::INVENTORY_MATCH[$hub] ?? []) : (self::PAGE_MATCH[$hub] ?? []),
                     'links' => $placed[$key][$hub],
                 ];
             }

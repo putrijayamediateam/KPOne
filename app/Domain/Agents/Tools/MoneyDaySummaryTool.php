@@ -4,6 +4,7 @@ namespace App\Domain\Agents\Tools;
 
 use App\Domain\Organisation\Models\Branch;
 use App\Domain\Shared\Services\ClinicInsightsReportService;
+use App\Domain\Shared\Services\InsightsSalesAccess;
 use App\Domain\Visit\Billing\Models\Invoice;
 use App\Domain\Visit\Billing\Models\PaymentMethod;
 use App\Domain\Visit\Billing\Services\FinancialLedger;
@@ -29,7 +30,7 @@ final class MoneyDaySummaryTool implements SystemReadableTool
 
     public function requiredPermission(): string
     {
-        return 'insights.view.organisation';
+        return InsightsSalesAccess::PERMISSION;
     }
 
     public function inputSchema(): array

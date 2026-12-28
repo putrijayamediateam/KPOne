@@ -94,8 +94,11 @@ const step = computed(() => labelStep(props.columns.length));
             <span
                 v-for="(column, index) in columns"
                 :key="`${column.label}-label-${index}`"
-                class="max-w-16 min-w-0 flex-1 truncate text-center text-xs text-muted-foreground"
-                :class="index % step ? 'invisible' : ''"
+                class="max-w-16 min-w-0 flex-1 text-center text-xs text-muted-foreground"
+                :class="[
+                    step > 1 ? 'whitespace-nowrap' : 'truncate',
+                    index % step ? 'invisible' : '',
+                ]"
                 >{{ column.label }}</span
             >
         </div>

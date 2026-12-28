@@ -4,7 +4,7 @@
  * sebijik"): the prototype's "Stock value at cost" report: Product, On hand, Cost each and Value, with the period filter,
  * then "Margin health and stock value by group". The monthly journal is its own report.
  */
-import { Head } from '@inertiajs/vue3';
+import { Head, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import CsvDownloadButton from '@/components/inventory/CsvDownloadButton.vue';
 import InventoryBranchPicker from '@/components/inventory/InventoryBranchPicker.vue';
@@ -12,6 +12,7 @@ import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import InventoryReportCard from '@/components/inventory/InventoryReportCard.vue';
 import type { ReportPeriod } from '@/components/inventory/InventoryReportCard.vue';
 import InventoryReportTable from '@/components/inventory/InventoryReportTable.vue';
+import ReportNav from '@/components/reports/ReportNav.vue';
 import { PageHeader } from '@/components/ui/page-header';
 import { qty, money, perUnit, periodQuery } from '@/lib/inventory-report';
 
@@ -40,6 +41,15 @@ const props = defineProps<{
     canDownload?: boolean;
 }>();
 
+// Owner, 28 Dec 2026: opened from Reports (?via=reports) the page keeps the Reports tabs, as Panel invoices does; `via`
+// rides along on every filter and the server ignores it.
+const inertiaPage = usePage();
+const via = computed(() =>
+    new URLSearchParams(inertiaPage.url.split('?')[1] ?? '').get('via') ===
+    'reports'
+        ? 'reports'
+        : undefined,
+);
 const options = computed(() => [
     { value: 'all', label: 'All branches' },
     ...props.report.branches.map((b) => ({ value: b.id, label: b.name })),
@@ -84,9 +94,12 @@ const groups = computed(() => {
         <InventoryBranchPicker
             :options="options"
             :value="report.filters.branch"
-            :keep="periodQuery(period)"
+            :keep="{ ...periodQuery(period), via }"
         />
-        <InventoryHubTabs hub="sales" current="value" />
+        <ReportNav v-if="via" />
+        <template v-else
+            ><InventoryHubTabs hub="sales" current="value"
+        /></template>
         <p
             v-for="message in report.refused ?? []"
             :key="message"
@@ -99,7 +112,7 @@ const groups = computed(() => {
             title="Stock value at cost"
             :scope="report.scopeLabel"
             :period="period"
-            :keep="{ branch: report.filters.branch }"
+            :keep="{ branch: report.filters.branch, via }"
             :cols="[
                 { h: 'Product' },
                 { h: 'On hand', right: true },

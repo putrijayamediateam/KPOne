@@ -2,6 +2,7 @@
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, ref } from 'vue';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
+import { withReportPeriod } from '@/lib/insights-filters';
 
 /**
  * Reports hub (owner, 8 Dec 2026, layout A): every report as a sliding page tab, copied from CollectCloseTabs. A tab
@@ -53,6 +54,7 @@ const tabs = computed(() =>
         },
     ].filter((tab) => permissions.value.includes(tab.permission)),
 );
+const userId = computed(() => page.props.auth.user?.id ?? 0);
 const here = computed(() => page.url.split('?')[0]);
 // A tab is current when its path matches (its own ?via=reports is not part of the match).
 const isCurrent = (href: string) => href.split('?')[0] === here.value;
@@ -81,7 +83,7 @@ onMounted(() => {
         <Link
             v-for="tab in tabs"
             :key="tab.href"
-            :href="tab.href"
+            :href="withReportPeriod(userId, tab.href)"
             prefetch
             :aria-current="isCurrent(tab.href) ? 'page' : undefined"
             class="inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-[13.5px] font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"

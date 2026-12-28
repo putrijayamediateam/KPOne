@@ -58,13 +58,15 @@ test('DD-14: no line repeats its own label, and the Cash or Non-cash setting say
     assert.match(services[3][1], /if a setting changes, older days change too/);
 });
 
-test('DD-14: each line is its own paragraph with a bold lead word, and the summary sits in the closed row', () => {
+test('DD-14: each line is its own list item with a bold lead word in the closed row', () => {
+    // Changed 2026-12-28 (Reports idea 12): the shared "How this is counted" row shows the lines.
     const page = flat(read('resources/js/pages/Reports/BranchReport.vue'));
-    assert.match(page, /<p v-for="\(line, i\) in basisLines" :key="i">/);
+    const notes = flat(read('resources/js/components/insights/CountNotes.vue'));
+    assert.match(page, /props\.basisLines\.map\(\(line\) => \(\{/);
+    assert.match(notes, /<li v-for="line in lines" :key="line\.text">/);
     assert.match(
-        page,
-        /<strong class="font-semibold text-foreground" >\{\{ line\.label \}\}:<\/strong >/,
+        notes,
+        /<strong v-if="line\.label" class="font-semibold text-foreground" >\{\{ line\.label \}\}: <\/strong >/,
     );
-    assert.match(page, /How this report counts<template v-if="basisSummary"/);
     assert.doesNotMatch(page, /whitespace-pre-line/);
 });

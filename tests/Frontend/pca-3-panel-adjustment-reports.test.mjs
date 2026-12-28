@@ -16,8 +16,8 @@ test('PCA-3: Insights shows Panel claim adjustments as their own signed row, dat
         /totals\.panelAdjustmentsSen < 0 \? '−' : '\+'/,
     );
     assert.ok(
-        reconciliation.includes(
-            'Panel claim adjustments count on the day they were confirmed, so past days never change.',
+        flat(read('resources/js/pages/Insights/Report.vue')).includes(
+            'Refund credits and Panel claim adjustments count on the day they were approved or confirmed, so past days never change.',
         ),
     );
     assert.match(
@@ -39,9 +39,19 @@ test('PCA-3: Invoice Detail Report and Panel invoices say the Panel adjustment i
     assert.ok(invoices.includes("row.panelAdjustmentSen > 0 ? '+' : '−'"));
 });
 
-test('PCA-3: the Daily summary signs the adjustment column and explains its date under the tile', () => {
-    const page = flat(read('resources/js/pages/Reports/BranchReport.vue'));
-    assert.ok(page.includes('Counted on the day it was confirmed.'));
-    assert.ok(page.includes('j === adjustmentColumn ? signed(cell) : cell'));
-    assert.ok(page.includes('`−${value.slice(1)}`'));
+test('PCA-3: the Daily summary signs the adjustment figure and explains its date in How this is counted', () => {
+    // Changed 2026-12-28 (Reports ideas 7, 8 and 12): the figure sits in the day's details, its date in the closed row.
+    const figures = flat(
+        read('resources/js/components/reports/DailySummaryFigures.vue'),
+    );
+    assert.ok(
+        figures.includes(
+            'name === ADJUSTMENTS && value > 0 ? `+${myr(value)}` : myr(value)',
+        ),
+    );
+    assert.ok(
+        read(
+            'app/Domain/Shared/Services/DailySummaryReportService.php',
+        ).includes('Each counts on the day it was confirmed'),
+    );
 });

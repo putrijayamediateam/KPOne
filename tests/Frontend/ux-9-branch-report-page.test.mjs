@@ -148,12 +148,15 @@ test('UX-9: the page uses the standard table, aligns number columns and folds th
     );
     assert.match(page, /<time\s+v-if="cells\[i\]\?\.\[j\]\?\.datetime"/);
     assert.match(page, /empty-message="No matching rows\."/);
-    // The basis text sits behind "How this report counts", closed by default.
+    // The basis text sits behind "How this is counted", closed by default (2026-12-28, Reports idea 12).
+    assert.match(page, /<CountNotes :lines="notes" \/>/);
+    assert.match(page, /\[\{ text: props\.basis \}\]/);
+    const notes = read('resources/js/components/insights/CountNotes.vue');
     assert.match(
-        page,
-        /<details[^>]*data-testid="report-basis"[\s\S]*?How this report counts[\s\S]*?\{\{ basis \}\}[\s\S]*?<\/details>/,
+        notes,
+        /<details[\s\S]*?How this is counted[\s\S]*?<\/details>/,
     );
-    assert.doesNotMatch(page, /<details[^>]*\bopen\b/);
+    assert.doesNotMatch(notes, /<details[^>]*\bopen\b/);
 });
 
 test('UX-9: the first column stays in view while a wide report scrolls sideways', () => {

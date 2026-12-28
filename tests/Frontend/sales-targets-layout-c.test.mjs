@@ -40,7 +40,7 @@ test('no outlined boxes and the notes fold away', () => {
         page,
         /rounded-xl border bg-card|rounded-lg border bg-muted/,
     );
-    assert.match(page, /<HelpfulInfo/);
+    assert.match(page, /<CountNotes/);
     assert.match(page, /rounded-2xl bg-card px-2 py-1 shadow-card/);
 });
 

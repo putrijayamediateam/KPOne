@@ -13,9 +13,9 @@ test('Insights shows treatment-room waste beside recorded wastage', () => {
     assert.match(report, /Reversed entries are left out\./);
     assert.match(
         report,
-        /Stocktake losses, damage adjustments and approved write-offs for expiry or other reasons\./,
+        /stocktake losses, damage and approved write-offs, all stock units together\./,
     );
-    assert.match(report, /Not included in Recorded wastage\./);
+    assert.match(report, /Not part of Recorded wastage\./);
     assert.match(
         read('resources/js/types/insights.ts'),
         /treatmentWasteUnits: number;/,
