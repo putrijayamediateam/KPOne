@@ -3,8 +3,11 @@
 namespace Tests\Feature\Inventory;
 
 use App\Domain\Access\BranchAccessService;
+use App\Domain\Clinical\Models\MedicineCatalogueItem;
 use App\Domain\Organisation\Inventory\Models\InventoryBatch;
 use App\Domain\Organisation\Inventory\Models\InventoryLocation;
+use App\Domain\Organisation\Inventory\Services\InventoryBatchHoldService;
+use App\Domain\Organisation\Inventory\Services\InventoryRecallService;
 use App\Domain\Organisation\Inventory\Services\TreatmentUsageService;
 use App\Domain\Organisation\Models\Branch;
 use App\Models\User;
@@ -113,6 +116,51 @@ final class StockListPrototypeTest extends VisitTestCase
         // One place at a time: the Central store only.
         $central = $this->list($this->staff('director'), ['branch' => 'central']);
         $this->assertEqualsWithDelta(70.0, $central['products'][0]['onHand'], 0.001);
+    }
+
+    public function test_items_with_nothing_in_the_place_are_listed_apart_and_controlled_items_are_marked(): void
+    {
+        $director = $this->staff('director');
+        $medicine = MedicineCatalogueItem::factory()->create(['organisation_id' => $this->branch->organisation_id, 'is_controlled' => true]);
+        DB::table('medicine_catalogue_inventory_skus')->insert(['organisation_id' => $this->branch->organisation_id, 'medicine_catalogue_item_id' => $medicine->id,
+            'inventory_sku_id' => $this->f['sku']->id, 'is_active' => true,
+            'approved_by_user_id' => $director->id, 'approved_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+        $code = $this->f['sku']->sku_code;
+
+        $here = $this->list($director, ['branch' => 'b'.$this->branch->id]);
+        $this->assertTrue(collect($here['products'])->firstWhere('code', $code)['controlled']);
+        $this->assertNotContains($code, array_column($here['noStock'], 'code'));
+
+        $there = $this->list($director, ['branch' => 'b'.$this->other->id]);
+        $this->assertSame([], $there['products']);
+        $row = collect($there['noStock'])->firstWhere('code', $code);
+        $this->assertSame([true, 0, []], [$row['controlled'], $row['onHand'], $row['batches']]);
+
+        DB::table('inventory_skus')->where('id', $this->f['sku']->id)->update(['is_active' => false]);
+        $this->assertNotContains($code, array_column($this->list($director, ['branch' => 'b'.$this->other->id])['noStock'], 'code'));
+        $this->assertArrayNotHasKey('valueSen', $this->list($this->staff('ca'))['noStock'][0] ?? []);
+    }
+
+    public function test_a_branch_hold_and_a_recall_mark_the_batch_held_and_never_dispense_first(): void
+    {
+        $director = $this->staff('director');
+        $held = $this->f['batch'];
+        $later = $this->batch($held->expiry_date->addYear()->toDateString());
+        $this->balance($this->f['location'], $later, '5.000');
+        $this->balance($this->store, $held, '5.000');
+        $batches = fn (string $place): array => collect($this->list($director, ['branch' => $place])['products'][0]['batches'])
+            ->mapWithKeys(fn (array $row): array => [$row['batch'] => [$row['held'], $row['dispenseFirst']]])->all();
+        $here = 'b'.$this->branch->id;
+        $this->assertSame([false, true], $batches($here)[$held->batch_number]);
+
+        app(InventoryBatchHoldService::class)->act($director, $held->public_id, 'place', ['expected_branch_id' => $this->branch->id, 'lock_version' => 0,
+            'reason' => 'damaged', 'retry_key' => (string) Str::uuid()]);
+        $this->assertSame([[true, false], [false, true]], [$batches($here)[$held->batch_number], $batches($here)[$later->batch_number]]);
+        $this->assertFalse($batches('central')[$held->batch_number][0], 'A branch hold does not reach the Central store.');
+
+        app(InventoryRecallService::class)->start($director, ['expected_branch_id' => $this->branch->id, 'idempotency_key' => (string) Str::uuid(),
+            'sku_public_id' => $this->f['sku']->public_id, 'batch_public_ids' => [$held->public_id], 'reason' => 'supplier_recall']);
+        $this->assertTrue($batches('central')[$held->batch_number][0], 'A recall reaches every place.');
     }
 
     public function test_branch_staff_are_locked_to_their_branch_and_never_get_cost(): void

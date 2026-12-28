@@ -56,8 +56,16 @@ final class StockListService
             ->where('s.organisation_id', $organisationId)->whereIn('s.id', $skuIds)
             ->orderBy('i.generic_name')->orderBy('s.sku_code')->limit(self::LIMIT)
             ->get(['s.id', 's.sku_code', 's.stock_unit', 'i.generic_name', 'i.strength', 'i.dosage_form']);
+        // Owner, 28 Dec 2026: the "No stock" pill lists active items with nothing in the chosen place.
+        $empty = DB::table('inventory_skus as s')->join('inventory_items as i', fn ($join) => $join->on('i.id', '=', 's.inventory_item_id')->on('i.organisation_id', '=', 's.organisation_id'))
+            ->where('s.organisation_id', $organisationId)->where('s.is_active', true)->where('i.is_active', true)->whereNotIn('s.id', $skuIds)
+            ->orderBy('i.generic_name')->orderBy('s.sku_code')->limit(self::LIMIT)
+            ->get(['s.id', 's.sku_code', 's.stock_unit', 'i.generic_name', 'i.strength', 'i.dosage_form']);
+        $controlled = DB::table('medicine_catalogue_inventory_skus as map')->join('medicine_catalogue_items as m', fn ($join) => $join->on('m.id', '=', 'map.medicine_catalogue_item_id')->on('m.organisation_id', '=', 'map.organisation_id'))
+            ->where('map.organisation_id', $organisationId)->where('map.is_active', true)->where('m.is_controlled', true)
+            ->pluck('map.inventory_sku_id')->mapWithKeys(fn (mixed $id): array => [(int) $id => true])->all();
 
-        [$usedByLocation] = $this->reorder->used($organisationId, $zone, $locationIds, $skuIds);
+        [$usedByLocation] = $this->reorder->used($organisationId, $zone, $locationIds, [...$skuIds, ...array_map('intval', $empty->pluck('id')->all())]);
         $usedPerDay = [];
         foreach ($usedByLocation as $locationSku => $milli) {
             $skuId = (int) explode(':', (string) $locationSku)[1];
@@ -84,6 +92,13 @@ final class StockListService
             ->orderBy('l.id')->get(['l.inventory_batch_id as batch', 's.name'])
             ->reduce(fn (array $carry, object $row): array => $carry + [(int) $row->batch => (string) $row->name], []);
 
+        // Same rule as InventoryBatchEligibility: a recall stops the batch everywhere, a safety hold stops it at its branch.
+        $recalled = $batchIds === [] ? [] : DB::table('inventory_batches as b')->join('inventory_skus as s', 's.id', '=', 'b.inventory_sku_id')
+            ->join('inventory_recall_batches as rb', fn ($join) => $join->on('rb.inventory_item_id', '=', 's.inventory_item_id')->on('rb.batch_key', '=', DB::raw('upper(btrim(b.batch_number))'))->where('rb.active', true))
+            ->where('b.organisation_id', $organisationId)->whereIn('b.id', $batchIds)->pluck('b.id', 'b.id')->all();
+        $branchHolds = $batchIds === [] ? [] : DB::table('inventory_batch_hold_states')->where('organisation_id', $organisationId)->whereIn('inventory_batch_id', $batchIds)->whereNotNull('active_action_id')
+            ->get(['inventory_batch_id', 'branch_id'])->mapWithKeys(fn (object $row): array => [$row->inventory_batch_id.':b'.$row->branch_id => true])->all();
+
         $soon = $today->addMonthsNoOverflow(3)->toDateString();
         $byBatch = $balances->groupBy('sku');
         $products = [];
@@ -103,7 +118,8 @@ final class StockListService
                     'batch' => (string) $first->batch_number,
                     'supplier' => $suppliers[(int) $first->batch] ?? null,
                     'expiry' => (string) $first->expiry,
-                    'held' => $first->status !== 'available',
+                    'held' => $first->status !== 'available' || isset($recalled[(int) $first->batch])
+                        || array_filter(array_keys($split), fn (string $place): bool => isset($branchHolds[$first->batch.':'.$place])) !== [],
                     'quantity' => round((float) $batchRows->sum('quantity'), 3),
                     'split' => array_map(fn (string $key, float $quantity): array => ['place' => $places[$key] ?? $key, 'quantity' => round($quantity, 3)], array_keys($split), array_values($split)),
                 ];
@@ -127,6 +143,7 @@ final class StockListService
                 'name' => trim($sku->generic_name.' '.($sku->strength ?? '')),
                 'form' => (string) ($sku->dosage_form ?? ''),
                 'unit' => (string) $sku->stock_unit,
+                'controlled' => isset($controlled[(int) $sku->id]),
                 'onHand' => $onHand,
                 'perDay' => round($perDay, 1),
                 'daysLeft' => $daysLeft,
@@ -149,6 +166,23 @@ final class StockListService
                 ...($canCost ? ['valueSen' => array_sum($valueSen)] : []),
             ],
             'products' => $products,
+            'noStock' => $empty->map(function (object $sku) use ($usedPerDay, $controlled, $canCost): array {
+                $perDay = $usedPerDay[(int) $sku->id] ?? 0.0;
+
+                return [
+                    'code' => (string) $sku->sku_code,
+                    'name' => trim($sku->generic_name.' '.($sku->strength ?? '')),
+                    'form' => (string) ($sku->dosage_form ?? ''),
+                    'unit' => (string) $sku->stock_unit,
+                    'controlled' => isset($controlled[(int) $sku->id]),
+                    'onHand' => 0,
+                    'perDay' => round($perDay, 1),
+                    'daysLeft' => $perDay > 0 ? 0 : null,
+                    'firstExpiry' => null,
+                    'batches' => [],
+                    ...($canCost ? ['valueSen' => null] : []),
+                ];
+            })->values()->all(),
         ];
     }
 
