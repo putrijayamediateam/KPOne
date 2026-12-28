@@ -625,6 +625,10 @@ const clinicalComponent = (checkout, patches) => {
             };
         }
 
+        if (specifier === '@/lib/vital-ranges') {
+            return { VITAL_ORDER: [], vitalRangeProblem: () => '' };
+        }
+
         return new Proxy(
             { default: NullStub },
             {

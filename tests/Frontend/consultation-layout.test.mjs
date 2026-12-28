@@ -102,11 +102,10 @@ test('Compact orders and vitals retain mounted editors separate from draft state
     );
     assert.ok(treatment.includes('item.administration_instruction'));
     assert.ok(show.includes('const vitalsExpanded = ref(false)'));
-    assert.ok(show.includes('Record new'));
+    // Owner, 28 Dec 2026: vitals are typed in the blue card, so its tiles are the summary (a dash when empty).
     assert.match(show, /Record\s+vital\s+signs/);
-    assert.ok(show.includes('No vital signs recorded.'));
     assert.ok(show.includes('Vital signs'));
-    assert.ok(show.includes('data-testid="vitals-summary"'));
+    assert.ok(show.includes('data-testid="consultation-hero-vitals"'));
     assert.ok(show.includes("key.startsWith('vitals.')"));
     assert.ok(safety.includes('Allergy details'));
     assert.ok(safety.includes('Condition details'));
@@ -167,11 +166,10 @@ test('Yezza grid aligns patient halves and groups the full record into one card'
         assert.ok(card.includes(label));
     }
 
-    // Consultation like the prototype (20 Dec 2026): the vitals card (boxes to type in) is in the left column,
-    // opened from "Record vital signs"; Save clinical record is in the hero card.
+    // Owner, 28 Dec 2026: "Record vital signs" turns the blue card's tiles into boxes, above the columns.
     assert.ok(
-        show.indexOf('data-testid="consultation-vitals-bar"') >
-            show.indexOf('data-testid="consultation-record-column"'),
+        show.indexOf('data-testid="consultation-vitals-bar"') <
+            show.indexOf('data-testid="consultation-columns"'),
     );
 
     assert.ok(

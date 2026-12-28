@@ -36,7 +36,9 @@ test('the gradient patient card keeps the triage zone chip and the allergy statu
 });
 
 test('vitals show as four tiles (BP, Temperature, Pulse, SpO₂) from the same form values', () => {
-    assert.match(show, /data-testid="vitals-tiles"/);
+    // Owner, 28 Dec 2026: the second set of tiles at the bottom is gone; the blue card's own tiles are the one place.
+    assert.doesNotMatch(show, /data-testid="vitals-tiles"/);
+    assert.match(show, /data-testid="consultation-hero-vitals"/);
 
     for (const label of [
         "label: 'BP'",
@@ -121,11 +123,11 @@ test('the header is the board title and the back link; the hero card holds Hold,
     }
 });
 
-test('vitals are a left-column card of 2 by 2 tiles, saved with the clinical record', () => {
-    assert.ok(
-        show.indexOf('data-testid="consultation-allergy-line"') <
-            show.indexOf('data-testid="consultation-vitals-bar"'),
-    );
+// Owner, 28 Dec 2026: vitals are typed in the blue card, above the allergy line, not at the bottom of the page.
+test('vitals are typed in the blue card, saved with the clinical record', () => {
+    const editor = show.indexOf('data-testid="consultation-vitals-bar"');
+    assert.ok(show.indexOf('data-testid="consultation-hero"') < editor);
+    assert.ok(editor < show.indexOf('data-testid="consultation-allergy-line"'));
     assert.match(show, /data-testid="vitals-save-hint"/);
     assert.ok(show.includes('Vitals save with the clinical record.'));
 });

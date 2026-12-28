@@ -1223,6 +1223,61 @@ class TreatmentPlanTest extends ClinicalTestCase
         }
     }
 
+    public function test_medicine_search_shows_only_what_this_branch_dispensary_can_give_and_the_earliest_expiry(): void
+    {
+        [$doctor, , $visit, $queue] = $this->servingFixture();
+        $this->startEncounter($doctor, $visit, $queue);
+        $organisation = $doctor->organisation_id;
+        $medicines = [];
+        foreach (['A no stock link', 'B out of stock', 'C in stock'] as $name) {
+            $medicines[$name] = $this->medicineCatalogue($doctor);
+            $medicines[$name]->forceFill(['display_name' => "Synthetic shelf {$name}"])->save();
+        }
+        $sku = [];
+        foreach (['B out of stock', 'C in stock'] as $name) {
+            $item = new InventoryItem;
+            $item->forceFill(['public_id' => (string) Str::uuid(), 'organisation_id' => $organisation, 'code' => 'SYN-'.Str::random(8), 'generic_name' => $name, 'is_active' => true])->save();
+            $sku[$name] = new InventorySku;
+            $sku[$name]->forceFill(['public_id' => (string) Str::uuid(), 'organisation_id' => $organisation, 'inventory_item_id' => $item->id, 'sku_code' => 'SYN-'.Str::random(8), 'pack_size' => 1, 'purchase_unit' => 'unit', 'stock_unit' => 'unit', 'dispensing_unit' => 'unit', 'unit_conversion' => 1, 'storage_type' => 'ambient', 'cold_chain_required' => false, 'do_not_freeze' => false, 'protect_from_light' => false, 'batch_tracking_required' => true, 'expiry_tracking_required' => true, 'is_active' => true])->save();
+            (new MedicineCatalogueInventorySku)->forceFill(['organisation_id' => $organisation, 'medicine_catalogue_item_id' => $medicines[$name]->id, 'inventory_sku_id' => $sku[$name]->id, 'is_active' => true, 'approved_by_user_id' => $doctor->id, 'approved_at' => now()->utc()])->save();
+        }
+        $location = function (string $type, ?int $branch) use ($organisation): int {
+            $row = new InventoryLocation;
+            $row->forceFill(['public_id' => (string) Str::uuid(), 'organisation_id' => $organisation, 'branch_id' => $branch, 'code' => 'SYN-'.Str::random(8), 'name' => 'Synthetic', 'type' => $type, 'is_active' => true])->save();
+
+            return $row->id;
+        };
+        $dispensary = $location(InventoryLocation::TYPE_DISPENSARY, $visit->branch_id);
+        $store = $location(InventoryLocation::TYPE_BRANCH_STORE, $visit->branch_id);
+        $central = $location(InventoryLocation::TYPE_MEDICAL_STOCK, null);
+        $today = now()->setTimezone($visit->branch->timezone);
+        $first = $today->copy()->addDays(40)->toDateString();
+        // Synthetic initial inventory state only, not a runtime balance-edit path.
+        $put = function (string $name, int $where, string $expiry, string $quantity, string $status = InventoryBatch::STATUS_AVAILABLE) use ($organisation, $sku): void {
+            $batch = new InventoryBatch;
+            $batch->forceFill(['public_id' => (string) Str::uuid(), 'organisation_id' => $organisation, 'inventory_sku_id' => $sku[$name]->id, 'batch_number' => 'SYN-'.Str::random(8), 'expiry_date' => $expiry, 'received_at' => now()->subYear()->toDateString(), 'status' => $status])->save();
+            DB::table('inventory_stock_balances')->insert(['organisation_id' => $organisation, 'inventory_location_id' => $where, 'inventory_sku_id' => $sku[$name]->id, 'inventory_batch_id' => $batch->id, 'quantity' => $quantity, 'created_at' => now(), 'updated_at' => now()]);
+        };
+        $put('C in stock', $dispensary, $first, '4.000');
+        $put('C in stock', $dispensary, $today->copy()->addYear()->toDateString(), '6.500');
+        $put('C in stock', $dispensary, $today->copy()->subDay()->toDateString(), '50.000');
+        $put('C in stock', $dispensary, $today->copy()->addDays(5)->toDateString(), '50.000', InventoryBatch::STATUS_QUARANTINED);
+        $put('C in stock', $store, $today->copy()->addDays(6)->toDateString(), '50.000');
+        $put('B out of stock', $central, $today->copy()->addDays(6)->toDateString(), '50.000');
+        $this->selectBranch($doctor, $visit->branch);
+
+        $rows = $this->postJson(route('encounters.treatment-plan.catalogue.medicines', $visit), [
+            'expected_branch_id' => $visit->branch_id,
+            'query' => 'synthetic shelf',
+        ])->assertOk()->json('data');
+
+        $this->assertEquals([
+            ['Synthetic shelf C in stock', 10.5, $first],
+            ['Synthetic shelf A no stock link', null, null],
+            ['Synthetic shelf B out of stock', 0, null],
+        ], array_map(fn (array $row): array => [$row['displayName'], $row['inStock'], $row['firstExpiry']], $rows));
+    }
+
     public function test_treatment_order_content_is_not_flashed_after_validation_failure(): void
     {
         [$doctor, , $visit, $queue] = $this->servingFixture();
