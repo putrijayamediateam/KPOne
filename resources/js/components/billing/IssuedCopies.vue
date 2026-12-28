@@ -254,12 +254,13 @@ const name = (copy: IssuedCopy) =>
         </template>
         <OperationalConfirmDialog
             :open="confirming !== null"
-            :title="
-                confirming
-                    ? `Reprint ${confirming.type} ${confirming.number}, version ${confirming.version}?`
-                    : ''
-            "
+            :title="`Reprint this ${confirming?.type ?? 'copy'}?`"
             description="This is not the current version. The paper will say COPY and that a later version exists."
+            :hero="{
+                label: 'Copy to reprint',
+                value: confirming?.number,
+                detail: `Version ${confirming?.version ?? ''}`,
+            }"
             confirm-label="Reprint as COPY"
             processing-label="Issuing…"
             :processing="busy !== null"

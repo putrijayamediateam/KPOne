@@ -613,7 +613,9 @@ class InventoryOperationsTest extends ClinicalTestCase
 
         $ca = $this->actor('ca');
         $this->selectBranch($ca);
-        $this->expectAuthorization(fn () => app(StockRequestService::class)->create($ca, ['expected_branch_id' => $this->branch->id, 'source_location_public_id' => $warehouse->public_id, 'destination_location_public_id' => $destination->public_id, 'lines' => [['sku_public_id' => $fixture['sku']->public_id, 'quantity' => '1.000']]]), 'organisation warehouse source');
+        // Owner, 24 Dec 2026: a CA may ask the Central store for stock into their own branch (asking only).
+        $asked = app(StockRequestService::class)->create($ca, ['expected_branch_id' => $this->branch->id, 'source_location_public_id' => $warehouse->public_id, 'destination_location_public_id' => $destination->public_id, 'lines' => [['sku_public_id' => $fixture['sku']->public_id, 'quantity' => '1.000']]]);
+        $this->assertSame([$warehouse->id, StockRequest::STATUS_REQUESTED], [(int) $asked->source_location_id, $asked->status]);
 
         $valid = app(StockRequestService::class)->create($ca, ['expected_branch_id' => $this->branch->id, 'source_location_public_id' => $fixture['location']->public_id, 'destination_location_public_id' => $destination->public_id, 'lines' => [['sku_public_id' => $fixture['sku']->public_id, 'quantity' => '1.000']]]);
         DB::table('inventory_stock_requests')->where('id', $valid->id)->update(['source_location_id' => $otherSource->id]);

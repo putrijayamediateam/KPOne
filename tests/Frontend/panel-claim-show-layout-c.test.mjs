@@ -56,6 +56,7 @@ test('the next step comes before the logs, and each step opens its form in a pop
             show.indexOf('data-testid="claim-logs"'),
     );
     assert.match(show, /@click="openForm = step\.key"/);
+
     for (const key of [
         'submit',
         'query',

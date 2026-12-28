@@ -124,7 +124,6 @@ const panels = computed(() =>
             :rows="months"
         />
         <InventoryReportTable
-            v-if="panels.length"
             title="Sales by Panel last month"
             note="Panel medicine sales by Panel company, last full month and the month before."
             :cols="[
@@ -134,6 +133,7 @@ const panels = computed(() =>
                 { h: 'Share', right: true },
             ]"
             :rows="panels"
+            empty-text="No Panel medicine sales in the last two months."
         />
         <p class="text-xs text-muted-foreground">{{ report.banner }}</p>
     </main>

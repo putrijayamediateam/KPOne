@@ -11,6 +11,8 @@ import LocationPicker from '@/components/catalogue/LocationPicker.vue';
 import PanelPricesReadOnly from '@/components/catalogue/PanelPricesReadOnly.vue';
 import type { PanelPriceLine } from '@/components/catalogue/PanelPricesReadOnly.vue';
 import PanelPriceValue from '@/components/catalogue/PanelPriceValue.vue';
+import PrescribingOptionsCard from '@/components/catalogue/PrescribingOptionsCard.vue';
+import type { PrescribingOptionList } from '@/components/catalogue/PrescribingOptionsCard.vue';
 import SupplierPicker from '@/components/catalogue/SupplierPicker.vue';
 import InputError from '@/components/InputError.vue';
 import BarcodeLabelDialog from '@/components/inventory/BarcodeLabelDialog.vue';
@@ -105,6 +107,7 @@ type SetupOptions = {
 };
 
 const props = defineProps<{
+    prescribingOptions?: PrescribingOptionList[] | null;
     counts: {
         all: number;
         active: number;
@@ -138,6 +141,22 @@ const activeBranch = computed(
         )?.active ?? null,
 );
 const movement = ref<MovementTarget | null>(null);
+// Prototype parity (24 Dec 2026): expiry as a month chip; red within 3 months, amber within 6, else green.
+const expiryMonth = (iso: string) =>
+    new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', {
+        month: 'short',
+        year: 'numeric',
+    });
+const expiryChip = (iso: string) => {
+    const days =
+        (new Date(`${iso}T00:00:00`).getTime() - Date.now()) / 86400000;
+
+    return days <= 90
+        ? 'bg-[#fdecec] text-[#c7141f] dark:bg-red-500/15 dark:text-red-300'
+        : days <= 180
+          ? 'bg-[#fff4dc] text-[#8a5a00] dark:bg-[#8a5a00]/30 dark:text-[#ffc46b]'
+          : 'bg-[#e9f8ee] text-[#1d7a3a] dark:bg-emerald-500/15 dark:text-emerald-300';
+};
 const labelFor = ref<{ skuCode: string; name: string } | null>(null);
 
 const search = ref(props.filters.search);
@@ -609,8 +628,8 @@ const controlledDescription = computed(() => {
     }
 
     return row.isControlled
-        ? `${row.displayName} will no longer show "Ubat Terkawal/Controlled Medicine" on drug labels, including reprints. The change is recorded.`
-        : `New drug labels for ${row.displayName} will show "Ubat Terkawal/Controlled Medicine" below the label. The change is recorded.`;
+        ? 'Drug labels, including reprints, will no longer show "Ubat Terkawal/Controlled Medicine". The change is recorded.'
+        : 'New drug labels will show "Ubat Terkawal/Controlled Medicine" below the label. The change is recorded.';
 });
 // DSP-1b: drug groups the Dispensary allergy warning matches against (one per line).
 const groupsRow = ref<MedicineRow | null>(null);
@@ -712,17 +731,6 @@ const saveAliases = () => {
         },
     );
 };
-const toggleDescription = computed(() => {
-    const row = pendingToggle.row;
-
-    if (!row) {
-        return '';
-    }
-
-    return row.isActive
-        ? `${row.displayName} will no longer be available to order on a Treatment Plan.`
-        : `${row.displayName} will become available to order on a Treatment Plan again.`;
-});
 </script>
 
 <template>
@@ -732,11 +740,12 @@ const toggleDescription = computed(() => {
 
         <!-- Owner, 18 Dec 2026 (prototype parity): Product & service is the prototype's list on the left and the chosen
              product on the right (product card, its SKU's batches, details). -->
+        <!-- Owner, 28 Dec 2026 (card A): from 1024px the page itself does not scroll; the list scrolls inside its card. -->
         <div
-            class="grid min-w-0 gap-4 lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start"
+            class="grid min-w-0 gap-4 lg:h-[calc(100dvh-7.375rem)] lg:min-h-[480px] lg:grid-cols-[340px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]"
         >
             <section
-                class="grid min-w-0 content-start gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+                class="grid min-w-0 content-start gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04] lg:flex lg:min-h-0 lg:flex-col"
                 aria-label="Medicines"
                 data-testid="medicine-list"
             >
@@ -968,61 +977,65 @@ const toggleDescription = computed(() => {
                     </article>
                 </section>
 
-                <div class="hidden min-w-0 gap-0.5 lg:grid">
-                    <EmptyState
-                        v-if="medicines.data.length === 0"
-                        title="No medicines match this filter."
-                        description="Change the search or status, or add a medicine."
-                    />
-                    <button
-                        v-for="row in medicines.data"
-                        :key="row.publicId"
-                        type="button"
-                        class="flex min-w-0 items-center gap-2.5 rounded-[10px] px-2 py-2 text-left"
-                        :class="
-                            selected?.publicId === row.publicId
-                                ? 'bg-primary/[0.08]'
-                                : 'hover:bg-muted/50'
-                        "
-                        :aria-pressed="selected?.publicId === row.publicId"
-                        data-testid="medicine-row"
-                        @click="selectedId = row.publicId"
-                    >
-                        <span
-                            class="w-[3px] self-stretch rounded-full"
+                <div
+                    class="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain"
+                >
+                    <div class="hidden min-w-0 gap-0.5 lg:grid">
+                        <EmptyState
+                            v-if="medicines.data.length === 0"
+                            title="No medicines match this filter."
+                            description="Change the search or status, or add a medicine."
+                        />
+                        <button
+                            v-for="row in medicines.data"
+                            :key="row.publicId"
+                            type="button"
+                            class="flex min-w-0 items-center gap-2.5 rounded-[10px] px-2 py-2 text-left"
                             :class="
                                 selected?.publicId === row.publicId
-                                    ? 'bg-primary'
-                                    : 'bg-transparent'
+                                    ? 'bg-primary/[0.08]'
+                                    : 'hover:bg-muted/50'
                             "
-                            aria-hidden="true"
-                        />
-                        <span class="grid min-w-0 flex-1">
+                            :aria-pressed="selected?.publicId === row.publicId"
+                            data-testid="medicine-row"
+                            @click="selectedId = row.publicId"
+                        >
                             <span
-                                class="truncate text-[13.5px]"
+                                class="w-[3px] self-stretch rounded-full"
                                 :class="
                                     selected?.publicId === row.publicId
-                                        ? 'font-semibold'
-                                        : ''
+                                        ? 'bg-primary'
+                                        : 'bg-transparent'
                                 "
-                                >{{ row.displayName }}</span
+                                aria-hidden="true"
+                            />
+                            <span class="grid min-w-0 flex-1">
+                                <span
+                                    class="truncate text-[13.5px]"
+                                    :class="
+                                        selected?.publicId === row.publicId
+                                            ? 'font-semibold'
+                                            : ''
+                                    "
+                                    >{{ row.displayName }}</span
+                                >
+                                <span
+                                    class="truncate text-xs text-muted-foreground tabular-nums"
+                                    >{{ row.code }} · {{ listLine(row) }}</span
+                                >
+                            </span>
+                            <span
+                                v-if="!row.isActive"
+                                class="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground"
+                                >Inactive</span
                             >
                             <span
-                                class="truncate text-xs text-muted-foreground tabular-nums"
-                                >{{ row.code }} · {{ listLine(row) }}</span
+                                v-else
+                                class="rounded-full bg-[#e8f0fe] px-2 py-0.5 text-xs font-semibold text-[#1a4fa0] dark:bg-[#1a4fa0]/30 dark:text-[#9fc2ff]"
+                                >Medicine</span
                             >
-                        </span>
-                        <span
-                            v-if="!row.isActive"
-                            class="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground"
-                            >Inactive</span
-                        >
-                        <span
-                            v-else
-                            class="rounded-full bg-[#e8f0fe] px-2 py-0.5 text-xs font-semibold text-[#1a4fa0] dark:bg-[#1a4fa0]/30 dark:text-[#9fc2ff]"
-                            >Medicine</span
-                        >
-                    </button>
+                        </button>
+                    </div>
                 </div>
 
                 <CompactPagination
@@ -1036,86 +1049,75 @@ const toggleDescription = computed(() => {
 
             <aside
                 v-if="selected"
-                class="grid min-w-0 gap-4 max-lg:hidden"
+                class="grid min-w-0 gap-3 max-lg:hidden lg:content-start lg:overflow-y-auto lg:overscroll-contain xl:grid-cols-2"
                 aria-label="Selected medicine"
                 data-testid="medicine-panel"
             >
                 <section
-                    class="grid gap-4 rounded-[18px] bg-info-wash p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+                    class="flex flex-wrap items-center gap-3 rounded-[18px] bg-info-wash p-3.5 shadow-card ring-1 ring-foreground/[0.04] xl:col-span-2"
                     data-testid="medicine-hero"
                 >
-                    <div
-                        class="flex flex-wrap items-start justify-between gap-3"
-                    >
-                        <div class="grid min-w-0 gap-0.5">
-                            <p
-                                class="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-primary"
-                            >
-                                {{
-                                    [selected.category, selected.dosageForm]
-                                        .filter(Boolean)
-                                        .join(' · ') || 'Medicine'
-                                }}
-                                <Badge
-                                    v-if="selected.isControlled"
-                                    variant="outline"
-                                    class="border-border bg-card text-foreground"
-                                    data-testid="controlled-badge"
-                                    >Controlled</Badge
-                                >
-                                <StatusBadge
-                                    v-if="!selected.isActive"
-                                    status="inactive"
-                                    tone="neutral"
-                                />
-                            </p>
-                            <h2 class="text-[22px] font-bold break-words">
-                                {{ selected.displayName }}
-                            </h2>
-                            <p class="text-[13px] text-muted-foreground">
-                                Code {{ selected.code }} ·
-                                {{
-                                    selected.stock?.pack ??
-                                    `stock unit ${selected.orderUnit}`
-                                }}
-                            </p>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <Button
-                                type="button"
+                    <div class="grid min-w-[200px] flex-1 gap-0.5">
+                        <p
+                            class="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-primary"
+                        >
+                            {{
+                                [selected.category, selected.dosageForm]
+                                    .filter(Boolean)
+                                    .join(' · ') || 'Medicine'
+                            }}
+                            <Badge
+                                v-if="selected.isControlled"
                                 variant="outline"
-                                size="sm"
-                                data-action="toggle-controlled"
-                                :aria-label="`${selected.isControlled ? 'Unmark' : 'Mark'} ${selected.displayName} as a controlled medicine`"
-                                @click="pendingControlled.row = selected"
-                                >{{
-                                    selected.isControlled
-                                        ? 'Unmark controlled'
-                                        : 'Mark controlled'
-                                }}</Button
+                                class="border-border bg-card text-foreground"
+                                data-testid="controlled-badge"
+                                >Controlled</Badge
                             >
-                            <Button
-                                type="button"
-                                size="sm"
-                                :aria-label="`Edit ${selected.displayName}`"
-                                @click="openEdit(selected)"
-                                >Edit</Button
-                            >
-                        </div>
+                            <StatusBadge
+                                v-if="!selected.isActive"
+                                status="inactive"
+                                tone="neutral"
+                            />
+                        </p>
+                        <h2 class="text-[22px] font-bold break-words">
+                            {{ selected.displayName }}
+                        </h2>
+                        <p class="text-[13px] text-muted-foreground">
+                            Code {{ selected.code }} ·
+                            {{
+                                selected.stock?.pack ??
+                                `stock unit ${selected.orderUnit}`
+                            }}
+                        </p>
                     </div>
-                    <div
-                        class="grid gap-2.5"
-                        :class="
-                            averageCostRm(selected) !== null
-                                ? 'sm:grid-cols-2 lg:grid-cols-4'
-                                : 'sm:grid-cols-2'
-                        "
-                    >
+                    <div class="flex flex-wrap items-center gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            data-action="toggle-controlled"
+                            :aria-label="`${selected.isControlled ? 'Unmark' : 'Mark'} ${selected.displayName} as a controlled medicine`"
+                            @click="pendingControlled.row = selected"
+                            >{{
+                                selected.isControlled
+                                    ? 'Unmark controlled'
+                                    : 'Mark controlled'
+                            }}</Button
+                        >
+                        <Button
+                            type="button"
+                            size="sm"
+                            :aria-label="`Edit ${selected.displayName}`"
+                            @click="openEdit(selected)"
+                            >Edit</Button
+                        >
+                    </div>
+                    <div class="flex w-full flex-wrap gap-2 xl:flex-nowrap">
                         <div
                             v-if="setup.canManagePrices"
-                            class="rounded-[14px] bg-card/80 p-3"
+                            class="rounded-[14px] bg-card/80 px-2.5 py-2"
                         >
-                            <p class="text-xl font-bold tabular-nums">
+                            <p class="text-lg font-bold tabular-nums">
                                 {{
                                     selected.selfPayAmountRm
                                         ? `RM ${selected.selfPayAmountRm}`
@@ -1134,9 +1136,9 @@ const toggleDescription = computed(() => {
                         <!-- Run test (owner, 21 Dec 2026): one stock tile, so the card has the prototype's four tiles. -->
                         <div
                             v-if="selected.stock"
-                            class="rounded-[14px] bg-card/80 p-3"
+                            class="rounded-[14px] bg-card/80 px-2.5 py-2"
                         >
-                            <p class="text-xl font-bold tabular-nums">
+                            <p class="text-lg font-bold tabular-nums">
                                 {{ trimQty(onHand(selected)) }}
                                 {{ selected.stock.unit }}
                             </p>
@@ -1152,10 +1154,10 @@ const toggleDescription = computed(() => {
                         </div>
                         <div
                             v-if="averageCostRm(selected) !== null"
-                            class="rounded-[14px] bg-card/80 p-3"
+                            class="rounded-[14px] bg-card/80 px-2.5 py-2"
                             data-testid="medicine-average-cost"
                         >
-                            <p class="text-xl font-bold tabular-nums">
+                            <p class="text-lg font-bold tabular-nums">
                                 RM {{ averageCostRm(selected) }}
                             </p>
                             <p class="text-xs text-muted-foreground">
@@ -1164,10 +1166,10 @@ const toggleDescription = computed(() => {
                         </div>
                         <div
                             v-if="marginPercent(selected) !== null"
-                            class="rounded-[14px] bg-card/80 p-3"
+                            class="rounded-[14px] bg-card/80 px-2.5 py-2"
                             data-testid="medicine-margin"
                         >
-                            <p class="text-xl font-bold tabular-nums">
+                            <p class="text-lg font-bold tabular-nums">
                                 {{ marginPercent(selected) }}%
                             </p>
                             <p class="text-xs text-muted-foreground">
@@ -1177,218 +1179,255 @@ const toggleDescription = computed(() => {
                     </div>
                 </section>
 
-                <section
-                    v-if="selected.stock"
-                    class="grid gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
-                    aria-label="SKU and batches"
-                    data-testid="medicine-skus"
-                >
-                    <div
-                        class="flex flex-wrap items-start justify-between gap-2"
+                <div class="grid min-w-0 grid-cols-1 content-start gap-3">
+                    <section
+                        v-if="selected.stock"
+                        class="grid content-start gap-2 rounded-[18px] bg-card p-3.5 shadow-card ring-1 ring-foreground/[0.04]"
+                        aria-label="SKU and batches"
+                        data-testid="medicine-skus"
                     >
-                        <div>
-                            <h2 class="text-base font-bold">
-                                SKU {{ selected.stock.skuCode }}
-                            </h2>
-                            <p class="text-xs text-muted-foreground">
-                                Batches with stock at this branch, earliest
-                                expiry first.
-                            </p>
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <h2 class="text-base font-bold">
+                                    SKU {{ selected.stock.skuCode }}
+                                </h2>
+                                <p class="text-xs text-muted-foreground">
+                                    Batches with stock at this branch, earliest
+                                    expiry first.
+                                </p>
+                            </div>
+                            <div class="flex shrink-0 gap-1.5">
+                                <button
+                                    type="button"
+                                    class="inline-flex min-h-8 items-center rounded-full border border-primary/35 bg-card px-2 text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                    data-testid="medicine-sku-label"
+                                    @click="
+                                        labelFor = {
+                                            skuCode: selected.stock.skuCode,
+                                            name: selected.displayName,
+                                        }
+                                    "
+                                >
+                                    Barcode label
+                                </button>
+                                <Link
+                                    v-if="setup.canManageInventory"
+                                    :href="`/inventory/skus?q=${encodeURIComponent(selected.stock.skuCode)}`"
+                                    class="inline-flex min-h-8 items-center rounded-full border border-primary/35 bg-card px-2 text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                    data-testid="medicine-sku-edit"
+                                    >Edit SKU</Link
+                                >
+                            </div>
                         </div>
-                        <div class="flex flex-wrap gap-2">
-                            <button
-                                type="button"
-                                class="inline-flex min-h-8 items-center rounded-full border border-primary/35 bg-card px-3 text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                data-testid="medicine-sku-label"
-                                @click="
-                                    labelFor = {
-                                        skuCode: selected.stock.skuCode,
-                                        name: selected.displayName,
-                                    }
-                                "
-                            >
-                                Barcode label
-                            </button>
-                            <Link
-                                v-if="setup.canManageInventory"
-                                :href="`/inventory/skus?q=${encodeURIComponent(selected.stock.skuCode)}`"
-                                class="inline-flex min-h-8 items-center rounded-full border border-primary/35 bg-card px-3 text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                data-testid="medicine-sku-edit"
-                                >Edit SKU</Link
-                            >
-                        </div>
-                    </div>
-                    <table class="w-full text-[13px]">
-                        <thead>
-                            <tr
-                                class="border-b text-left text-xs text-muted-foreground"
-                            >
-                                <th class="py-2 font-medium">Batch</th>
-                                <th class="py-2 font-medium">Expiry</th>
-                                <th class="py-2 text-right font-medium">
-                                    On hand
-                                </th>
-                                <th class="py-2"></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr
-                                v-for="batch in selected.stock.batches"
-                                :key="batch.batch + batch.expiry"
-                                class="border-b last:border-0"
-                            >
-                                <td class="py-2 font-medium">
-                                    {{ batch.batch }}
-                                    <span
-                                        v-if="batch.held"
-                                        class="ml-1 rounded-full bg-[#fff4e5] px-2 py-0.5 text-xs font-semibold text-[#9a5b00] dark:bg-[#9a5b00]/30 dark:text-[#ffc46b]"
-                                        >On hold</span
+                        <div class="xl:max-h-[192px] xl:overflow-y-auto">
+                            <table class="w-full text-[13px]">
+                                <thead>
+                                    <tr>
+                                        <th
+                                            class="px-1 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                        >
+                                            Batch
+                                        </th>
+                                        <th
+                                            class="px-1 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                        >
+                                            Expiry
+                                        </th>
+                                        <th
+                                            class="px-1 py-[9px] !text-right text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                        >
+                                            On hand
+                                        </th>
+                                        <th
+                                            class="px-1 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                                        ></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr
+                                        v-for="batch in selected.stock.batches"
+                                        :key="batch.batch + batch.expiry"
+                                        class="[&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10"
                                     >
-                                </td>
-                                <td class="py-2 tabular-nums">
-                                    {{ batch.expiry }}
-                                </td>
-                                <td class="py-2 text-right tabular-nums">
-                                    {{ trimQty(batch.quantity) }}
-                                    {{ selected.stock.unit }}
-                                </td>
-                                <td class="py-2 text-right">
-                                    <button
-                                        type="button"
-                                        class="inline-flex min-h-8 items-center rounded-full border border-primary/35 bg-card px-3 text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                        @click="
-                                            movement = {
-                                                code: selected.stock.skuCode,
-                                                batch: batch.batch,
-                                            }
+                                        <td class="px-1 py-2 font-medium">
+                                            {{ batch.batch }}
+                                            <span
+                                                v-if="batch.held"
+                                                class="ml-1 rounded-full bg-[#fff4e5] px-2 py-0.5 text-xs font-semibold text-[#9a5b00] dark:bg-[#9a5b00]/30 dark:text-[#ffc46b]"
+                                                >On hold</span
+                                            >
+                                        </td>
+                                        <td class="px-1 py-2">
+                                            <span
+                                                class="rounded-full px-[9px] py-0.5 text-xs font-semibold whitespace-nowrap"
+                                                :class="
+                                                    expiryChip(batch.expiry)
+                                                "
+                                                >{{
+                                                    expiryMonth(batch.expiry)
+                                                }}</span
+                                            >
+                                        </td>
+                                        <td
+                                            class="px-1 py-2 text-right tabular-nums"
+                                        >
+                                            {{ trimQty(batch.quantity) }}
+                                            {{ selected.stock.unit }}
+                                        </td>
+                                        <td class="px-1 py-2 text-right">
+                                            <button
+                                                type="button"
+                                                class="inline-flex min-h-8 items-center rounded-full border border-primary/35 bg-card px-2 text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                                @click="
+                                                    movement = {
+                                                        code: selected.stock
+                                                            .skuCode,
+                                                        batch: batch.batch,
+                                                    }
+                                                "
+                                            >
+                                                Movement
+                                            </button>
+                                        </td>
+                                    </tr>
+                                    <tr
+                                        v-if="
+                                            selected.stock.batches.length === 0
                                         "
                                     >
-                                        Movement
-                                    </button>
-                                </td>
-                            </tr>
-                            <tr v-if="selected.stock.batches.length === 0">
-                                <td
-                                    colspan="4"
-                                    class="py-3 text-muted-foreground"
-                                >
-                                    No stock at this branch.
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </section>
-
-                <section
-                    class="grid gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
-                    aria-label="Details"
-                >
-                    <h2 class="text-base font-bold">Details</h2>
-                    <dl class="grid gap-3 sm:grid-cols-3">
-                        <div
-                            v-for="fact in facts(selected)"
-                            :key="fact.k"
-                            class="grid min-w-0 gap-0.5"
-                        >
-                            <dt class="text-xs text-muted-foreground">
-                                {{ fact.k }}
-                            </dt>
-                            <dd class="text-[13.5px] break-words">
-                                {{ fact.v }}
-                            </dd>
+                                        <td
+                                            colspan="4"
+                                            class="py-3 text-muted-foreground"
+                                        >
+                                            No stock at this branch.
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
                         </div>
-                    </dl>
-                </section>
-
-                <section
-                    class="grid gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
-                    aria-labelledby="medicine-status-heading"
-                    data-testid="medicine-status-allergy"
-                >
-                    <div
-                        class="flex flex-wrap items-start justify-between gap-3"
+                    </section>
+                    <PrescribingOptionsCard
+                        v-if="prescribingOptions"
+                        :lists="prescribingOptions"
+                    />
+                </div>
+                <div class="grid min-w-0 grid-cols-1 content-start gap-3">
+                    <section
+                        class="grid content-start gap-2 rounded-[18px] bg-card p-3.5 shadow-card ring-1 ring-foreground/[0.04]"
+                        aria-labelledby="medicine-status-heading"
+                        data-testid="medicine-status-allergy"
                     >
-                        <div class="min-w-0 flex-1">
-                            <h2
-                                id="medicine-status-heading"
-                                class="text-base font-bold"
-                            >
-                                Status and allergy check
-                            </h2>
-                            <p class="text-xs text-muted-foreground">
-                                An inactive medicine cannot be put on a new
-                                treatment plan; its history stays. Drug groups
-                                and other names are used for the allergy warning
-                                at the Dispensary.
-                            </p>
-                        </div>
-                        <div class="flex flex-wrap gap-2">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                class="rounded-full"
-                                @click="requestToggle(selected)"
-                                >{{
-                                    selected.isActive
-                                        ? 'Deactivate'
-                                        : 'Activate'
-                                }}</Button
-                            >
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                class="rounded-full"
-                                data-action="edit-allergy-groups"
-                                @click="openGroups(selected)"
-                                >Drug groups</Button
-                            >
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                class="rounded-full"
-                                data-action="edit-allergy-aliases"
-                                @click="openAliases(selected)"
-                                >Other names</Button
-                            >
-                        </div>
-                    </div>
-                    <table class="w-full text-[13px]">
-                        <thead>
-                            <tr
-                                class="border-b text-left text-xs text-muted-foreground"
-                            >
-                                <th class="py-2 font-medium">Status</th>
-                                <th class="py-2 font-medium">Drug groups</th>
-                                <th class="py-2 font-medium">Other names</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <td class="py-2 font-semibold">
-                                    {{
+                        <div
+                            class="flex flex-wrap items-start justify-between gap-3"
+                        >
+                            <div class="min-w-0">
+                                <h2
+                                    id="medicine-status-heading"
+                                    class="text-base font-bold"
+                                >
+                                    Status and allergy check
+                                </h2>
+                                <p class="text-xs text-muted-foreground">
+                                    An inactive medicine cannot be put on a new
+                                    treatment plan; its history stays. Drug
+                                    groups and other names are used for the
+                                    allergy warning at the Dispensary.
+                                </p>
+                            </div>
+                            <div class="flex flex-wrap gap-1.5">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    class="rounded-full px-2.5 text-xs"
+                                    @click="requestToggle(selected)"
+                                    >{{
                                         selected.isActive
-                                            ? 'Active'
-                                            : 'Inactive'
-                                    }}
-                                </td>
-                                <td class="py-2">
-                                    {{
-                                        selected.allergyGroups.join(', ') || '—'
-                                    }}
-                                </td>
-                                <td class="py-2">
-                                    {{
-                                        selected.allergyAliases.join(', ') ||
-                                        '—'
-                                    }}
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </section>
+                                            ? 'Deactivate'
+                                            : 'Activate'
+                                    }}</Button
+                                >
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    class="rounded-full px-2.5 text-xs"
+                                    data-action="edit-allergy-groups"
+                                    @click="openGroups(selected)"
+                                    >Drug groups</Button
+                                >
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    class="rounded-full px-2.5 text-xs"
+                                    data-action="edit-allergy-aliases"
+                                    @click="openAliases(selected)"
+                                    >Other names</Button
+                                >
+                            </div>
+                        </div>
+                        <table class="w-full text-[13px]">
+                            <thead>
+                                <tr
+                                    class="border-b text-left text-xs text-muted-foreground"
+                                >
+                                    <th class="py-2 font-medium">Status</th>
+                                    <th class="py-2 font-medium">
+                                        Drug groups
+                                    </th>
+                                    <th class="py-2 font-medium">
+                                        Other names
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td class="py-2 font-semibold">
+                                        {{
+                                            selected.isActive
+                                                ? 'Active'
+                                                : 'Inactive'
+                                        }}
+                                    </td>
+                                    <td class="py-2">
+                                        {{
+                                            selected.allergyGroups.join(', ') ||
+                                            '—'
+                                        }}
+                                    </td>
+                                    <td class="py-2">
+                                        {{
+                                            selected.allergyAliases.join(
+                                                ', ',
+                                            ) || '—'
+                                        }}
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </section>
+                    <section
+                        class="grid gap-2 rounded-[18px] bg-card p-3.5 shadow-card ring-1 ring-foreground/[0.04]"
+                        aria-label="Details"
+                    >
+                        <h2 class="text-base font-bold">Details</h2>
+                        <dl class="grid gap-x-3 gap-y-2 sm:grid-cols-3">
+                            <div
+                                v-for="fact in facts(selected)"
+                                :key="fact.k"
+                                class="grid min-w-0 gap-0.5"
+                            >
+                                <dt class="text-xs text-muted-foreground">
+                                    {{ fact.k }}
+                                </dt>
+                                <dd class="text-[13.5px] break-words">
+                                    {{ fact.v }}
+                                </dd>
+                            </div>
+                        </dl>
+                    </section>
+                </div>
             </aside>
         </div>
 
@@ -2264,10 +2303,21 @@ const toggleDescription = computed(() => {
             :open="pendingToggle.row !== null"
             :title="
                 pendingToggle.row?.isActive
-                    ? 'Deactivate medicine'
-                    : 'Activate medicine'
+                    ? 'Deactivate this medicine?'
+                    : 'Activate this medicine?'
             "
-            :description="toggleDescription"
+            :description="
+                pendingToggle.row?.isActive
+                    ? 'It will no longer be available to order on a Treatment Plan.'
+                    : 'It will become available to order on a Treatment Plan again.'
+            "
+            :hero="{
+                label: 'Medicine',
+                value: pendingToggle.row?.displayName,
+                detail: pendingToggle.row?.isActive
+                    ? 'Now active'
+                    : 'Now inactive',
+            }"
             :confirm-label="
                 pendingToggle.row?.isActive ? 'Deactivate' : 'Activate'
             "
@@ -2391,10 +2441,15 @@ const toggleDescription = computed(() => {
             :open="pendingControlled.row !== null"
             :title="
                 pendingControlled.row?.isControlled
-                    ? 'Remove controlled medicine mark'
-                    : 'Mark as controlled medicine'
+                    ? 'Remove the controlled mark?'
+                    : 'Mark as controlled medicine?'
             "
             :description="controlledDescription"
+            :hero="{
+                label: 'Controlled medicine',
+                value: pendingControlled.row?.displayName,
+                detail: pendingControlled.row?.code,
+            }"
             :confirm-label="
                 pendingControlled.row?.isControlled ? 'Remove mark' : 'Mark'
             "

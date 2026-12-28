@@ -4,14 +4,12 @@ import {
     ChevronDown,
     ChevronRight,
     Eye,
-    Info,
     Printer,
     Search,
     TriangleAlert,
 } from '@lucide/vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { ActionLink } from '@/components/ui/action-link';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
@@ -28,7 +26,7 @@ import type { WaitingTone } from '@/lib/waiting-time';
  * DSP-27 (owner, 25 Nov 2026, Clean Look gap list B1 and B2): the branch's Dispensary list in three status tabs with
  * counts. Read only: each row opens its case, where the work happens. Done today offers the label reprint.
  */
-type Tab = 'prepare' | 'check' | 'done';
+type Tab = 'prepare' | 'done';
 type Row = {
     publicId: string;
     queueNumber: string | null;
@@ -149,7 +147,6 @@ const aboutText = computed(
         ({
             prepare:
                 'Allergy matches show on the case before anything is saved. Labels print from the saved lines only.',
-            check: 'The doctor checks these on the consultation page. Do not hand over the medicine until the doctor has checked it.',
             done: 'Completed today. Reprint labels from here; a reprint is marked REPRINT. A search finds cases from the last 90 days, to record a medicine a patient returns.',
         })[props.list.tab],
 );
@@ -206,7 +203,6 @@ const emptyText = computed(
     () =>
         ({
             prepare: 'No case is waiting to be prepared.',
-            check: "No case is waiting for the doctor's check.",
             done: 'No case has been completed today.',
         })[props.list.tab],
 );
@@ -272,18 +268,6 @@ onBeforeUnmount(() => timer && clearInterval(timer));
                         }}</span>
                     </button>
                 </div>
-
-                <Alert
-                    v-if="list.tab === 'check'"
-                    class="text-sm"
-                    data-testid="dispensary-check-note"
-                >
-                    <Info aria-hidden="true" />
-                    <AlertDescription class="text-sm text-foreground">
-                        The doctor checks these on the consultation page. Do not
-                        hand over the medicine until the doctor has checked it.
-                    </AlertDescription>
-                </Alert>
 
                 <div
                     class="flex flex-wrap items-center gap-2.5"

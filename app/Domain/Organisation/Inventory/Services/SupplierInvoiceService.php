@@ -242,14 +242,15 @@ final class SupplierInvoiceService
      */
     public function page(User $actor, Branch $branch, array $query, int $perPage = self::PAGE_SIZE): array
     {
-        $tab = in_array($query['tab'] ?? null, ['waiting', 'matched', 'accepted', 'rejected'], true) ? (string) $query['tab'] : 'waiting';
+        // Page 8 (owner, 23 Dec 2026): like the prototype, the list opens on every bill; the status tabs still narrow it.
+        $tab = in_array($query['tab'] ?? null, ['all', 'waiting', 'matched', 'accepted', 'rejected'], true) ? (string) $query['tab'] : 'all';
         // STK-49: the payment filter looks at payable bills (matched or accepted) only; "all" keeps the status tabs.
         $pay = in_array($query['pay'] ?? null, self::PAY_FILTERS, true) ? (string) $query['pay'] : 'all';
         $can = ['record' => $actor->can(self::RECORD), 'approve' => $actor->can(self::APPROVE)];
         $can['view'] = $can['record'] || $can['approve'] || $actor->can(self::VIEW);
         // Anyone who views Inventory reaches the page from its task row, but only recorders, approvers and finance viewers see invoices.
         if (! $can['view']) {
-            return ['expectedBranchId' => $branch->id, 'branchName' => $branch->name, 'tab' => $tab, 'pay' => $pay, 'showAmounts' => false, 'counts' => ['waiting' => 0, 'matched' => 0, 'accepted' => 0, 'rejected' => 0],
+            return ['expectedBranchId' => $branch->id, 'branchName' => $branch->name, 'tab' => $tab, 'pay' => $pay, 'showAmounts' => false, 'counts' => ['all' => 0, 'waiting' => 0, 'matched' => 0, 'accepted' => 0, 'rejected' => 0],
                 'payCounts' => ['all' => 0, 'unpaid' => 0, 'overdue' => 0, 'paid' => 0], 'today' => CarbonImmutable::now($branch->timezone)->toDateString(), 'canPay' => false, 'canHold' => false, 'canClaim' => false, 'claimsOnly' => false, 'claimCount' => 0, 'can' => $can, 'invoices' => ['page' => 1, 'lastPage' => 1, 'total' => 0, 'rows' => []], 'orders' => []];
         }
         $cost = $actor->can(SupplierTermsService::COST_PERMISSION);
@@ -272,7 +273,7 @@ final class SupplierInvoiceService
             'unpaid', 'overdue' => $unpaid()->when($pay === 'overdue', fn ($q) => $q->where('i.due_date', '<', $today))
                 ->orderByRaw('i.due_date IS NULL')->orderBy('i.due_date')->orderBy('i.id'),
             'paid' => $payable()->whereExists($paid)->orderByDesc(DB::raw('(SELECT max(p.paid_on) FROM inventory_supplier_invoice_payments p WHERE p.supplier_invoice_id = i.id AND p.undone_at IS NULL)'))->orderByDesc('i.id'),
-            default => (clone $base)->where('i.status', $tab)->orderByDesc('i.recorded_at')->orderByDesc('i.id'),
+            default => (clone $base)->when($tab !== 'all', fn ($q) => $q->where('i.status', $tab))->orderByDesc('i.recorded_at')->orderByDesc('i.id'),
         };
         $page = $list
             ->paginate($perPage, ['i.id', 'i.public_id', 'i.invoice_number', 'i.invoice_date', 'i.lines_total_sen', 'i.status', 'i.lock_version', 'i.recorded_by_user_id', 'i.recorded_at',
@@ -311,7 +312,7 @@ final class SupplierInvoiceService
             'canDownload' => $actor->can(self::EXPORT),
             // STK-74: supplier claims use the same permission; others who see bills see claims read only.
             'canClaim' => $actor->can(SupplierClaimService::PERMISSION), 'claimsOnly' => $claimsOnly, 'claimCount' => (clone $base)->whereExists($liveClaim)->count(),
-            'counts' => ['waiting' => (int) ($counts['waiting'] ?? 0), 'matched' => (int) ($counts['matched'] ?? 0), 'accepted' => (int) ($counts['accepted'] ?? 0), 'rejected' => (int) ($counts['rejected'] ?? 0)],
+            'counts' => ['all' => (int) $counts->sum(), 'waiting' => (int) ($counts['waiting'] ?? 0), 'matched' => (int) ($counts['matched'] ?? 0), 'accepted' => (int) ($counts['accepted'] ?? 0), 'rejected' => (int) ($counts['rejected'] ?? 0)],
             'can' => $can,
             'invoices' => ['page' => $page->currentPage(), 'lastPage' => $page->lastPage(), 'total' => $page->total(), 'rows' => array_map(fn (stdClass $row): array => [
                 'publicId' => $row->public_id, 'number' => $row->invoice_number, 'invoiceDate' => CarbonImmutable::parse((string) $row->invoice_date)->format('j M Y'), 'invoiceIso' => substr((string) $row->invoice_date, 0, 10), 'orderNumber' => $row->order_number,

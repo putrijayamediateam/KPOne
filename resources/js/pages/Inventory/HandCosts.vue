@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { Info, Search, TriangleAlert } from '@lucide/vue';
+import { ChevronRight, Info, Search, TriangleAlert } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Button } from '@/components/ui/button';
@@ -8,17 +8,15 @@ import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogFooter,
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
+import { OperationalSelect } from '@/components/ui/select';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { StatusBadge } from '@/components/ui/status';
 
-import { Textarea } from '@/components/ui/textarea';
 import { openRow } from '@/composables/useRowLink';
 import { handCostPerUnit } from '@/lib/hand-cost';
 import { ringgitToSen, trimQuantity } from '@/lib/supplier-terms';
@@ -53,6 +51,7 @@ type Row = {
     unit: string;
     originalBasis: string;
     source: string;
+    from: string;
     lastPaidSen: number | null;
     lastPaid: string | null;
     reversed: boolean;
@@ -66,6 +65,7 @@ const props = defineProps<{
         timezone: string;
         banner: string;
         filters: { q: string; state: string };
+        counts: Record<string, number>;
         rows: Row[];
         page: number;
         lastPage: number;
@@ -78,6 +78,7 @@ const reasons = [
     ['estimate_was_wrong', 'Estimate was wrong'],
     ['other', 'Other'],
 ];
+const reasonOptions = reasons.map(([value, label]) => ({ value, label }));
 const reasonLabel = (code: string) =>
     reasons.find(([value]) => value === code)?.[1] ?? code;
 const q = ref(props.costs.filters.q);
@@ -85,22 +86,10 @@ const state = ref(props.costs.filters.state);
 // Page review C (owner, 9 Dec 2026): state tiles in the blue top card, the list on the left and the chosen
 // entry's work on the right. Same server filters and calls as before.
 const stateOptions = [
-    {
-        value: 'all',
-        label: 'All cost entries',
-        hint: 'Every branch',
-    },
-    { value: 'needs_cost', label: 'Needs a cost', hint: 'No cost entered yet' },
-    {
-        value: 'waiting',
-        label: 'Waiting for a check',
-        hint: 'A second person checks it',
-    },
-    {
-        value: 'accepted',
-        label: 'Has an accepted cost',
-        hint: 'Checked and counting',
-    },
+    { value: 'all', label: 'All' },
+    { value: 'needs_cost', label: 'No cost yet' },
+    { value: 'waiting', label: 'Waiting for check' },
+    { value: 'accepted', label: 'Accepted' },
 ];
 const chooseState = (value: string) => {
     state.value = value;
@@ -116,8 +105,19 @@ const rowState = (row: Row) =>
         : row.acceptedId
           ? { label: 'Accepted', tone: 'success' as const }
           : { label: 'No cost yet', tone: 'warning' as const };
+// Prototype chip colours (owner, 22 Dec 2026: inventory pages identical to the prototype).
+const chipClass = {
+    warning:
+        'bg-[#fff4dc] text-[#8a5a00] dark:bg-amber-500/15 dark:text-amber-200',
+    accent: 'bg-[#e8f0fe] text-[#1a4fa0] dark:bg-blue-500/15 dark:text-blue-200',
+    success:
+        'bg-[#e9f8ee] text-[#1d7a3a] dark:bg-green-500/15 dark:text-green-200',
+    danger: 'bg-[#fdecec] text-[#c7141f] dark:bg-red-500/15 dark:text-red-200',
+};
 const shownCost = (row: Row) => waitingCost(row) ?? acceptedCost(row);
 // "3.6000" -> "3.60", "0.4550" -> "0.455": at least two decimals, no trailing zeros past them.
+// "23 Dec 2026, 11:14 AM" -> "23 Dec".
+const shortDay = (when: string) => when.split(' ').slice(0, 2).join(' ');
 const shortRm = (perUnit: string) => perUnit.replace(/(\.\d\d\d*?)0+$/, '$1');
 const singular = (unit: string) => unit.replace(/s$/, '');
 const versusLast = (row: Row) => {
@@ -169,6 +169,11 @@ const historyRows = computed(() => {
                     )
                     .join(' → '),
                 status: statusLabel(oldest[oldest.length - 1]),
+                tone: (oldest[oldest.length - 1].status === 'accepted'
+                    ? 'success'
+                    : oldest[oldest.length - 1].status === 'rejected'
+                      ? 'danger'
+                      : 'accent') as keyof typeof chipClass,
             };
         });
 });
@@ -373,54 +378,65 @@ watch(
                     </p>
                 </div>
                 <form
-                    class="flex flex-wrap items-center gap-2"
+                    class="relative"
                     role="search"
-                    data-testid="hand-cost-state-tabs"
+                    data-testid="hand-cost-search-form"
                     @submit.prevent="visit()"
                 >
-                    <label for="hand-cost-state" class="sr-only">Show</label>
-                    <select
-                        id="hand-cost-state"
-                        v-model="state"
-                        class="h-9 rounded-full border bg-card px-3 text-[13px]"
-                        @change="chooseState(state)"
+                    <label for="hand-cost-search" class="sr-only"
+                        >Search item, SKU or batch</label
                     >
-                        <option
-                            v-for="option in stateOptions"
-                            :key="option.value"
-                            :value="option.value"
-                        >
-                            {{ option.label }}
-                        </option>
-                    </select>
-                    <span
-                        class="rounded-full bg-primary px-1.5 text-xs leading-[18px] font-semibold text-primary-foreground tabular-nums"
-                        data-testid="hand-cost-total"
-                        >{{ costs.total }}</span
-                    >
-                    <div class="relative">
-                        <label for="hand-cost-search" class="sr-only"
-                            >Search item, SKU or batch</label
-                        >
-                        <Search
-                            class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                            aria-hidden="true"
-                        />
-                        <Input
-                            id="hand-cost-search"
-                            v-model="q"
-                            type="search"
-                            maxlength="100"
-                            placeholder="Search item, SKU or batch"
-                            class="h-9 w-56 rounded-full bg-card pl-9"
-                        />
-                    </div>
+                    <Search
+                        class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-[#6e6e73]"
+                        aria-hidden="true"
+                    />
+                    <input
+                        id="hand-cost-search"
+                        v-model="q"
+                        type="search"
+                        maxlength="100"
+                        placeholder="Search item, SKU or batch"
+                        class="h-11 w-60 min-w-0 rounded-[10px] !border-[1px] border-0 border-[#8a8a93] bg-card pr-2.5 pl-8 text-[13px] lg:h-[34px] dark:border-white/25"
+                    />
                 </form>
             </div>
-            <p
-                class="flex gap-2 rounded-xl bg-amber-500/10 px-3 py-2 text-[12.5px] font-medium text-[#8a5a00] dark:text-amber-200"
+            <!-- Design A (owner, 23 Dec 2026): status as an underline row with counts, like Quotations. -->
+            <div
+                class="flex flex-wrap gap-x-[18px] border-b border-black/[0.08] dark:border-white/10"
+                role="group"
+                aria-label="Costs by status"
+                data-testid="hand-cost-state-tabs"
             >
-                <Info class="mt-0.5 size-4 shrink-0" aria-hidden="true" />{{
+                <button
+                    v-for="option in stateOptions"
+                    :key="option.value"
+                    type="button"
+                    class="-mb-px min-h-11 border-b-2 py-1.5 text-[13px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-0"
+                    :class="
+                        state === option.value
+                            ? 'border-[#006ae0] font-semibold text-[#006ae0]'
+                            : 'border-transparent text-muted-foreground hover:text-foreground'
+                    "
+                    :aria-pressed="state === option.value"
+                    @click="chooseState(option.value)"
+                >
+                    {{ option.label }}
+                    <span
+                        class="ml-1 inline-block rounded-full px-1.5 text-xs leading-[18px] font-semibold tabular-nums"
+                        :class="
+                            option.value === 'needs_cost' ||
+                            option.value === 'waiting'
+                                ? 'bg-[#006ae0] text-white'
+                                : 'bg-muted text-muted-foreground'
+                        "
+                        >{{ costs.counts[option.value] ?? 0 }}</span
+                    >
+                </button>
+            </div>
+            <p
+                class="flex gap-1.5 text-xs font-medium text-[#8a5a00] dark:text-amber-200"
+            >
+                <Info class="mt-px size-3.5 shrink-0" aria-hidden="true" />{{
                     costs.banner
                 }}
                 Dates are in branch time ({{ costs.timezone }}).
@@ -432,20 +448,42 @@ watch(
                 Nothing needs a cost.
             </p>
             <div v-else class="overflow-x-auto">
-                <table class="w-full text-left text-[13px]">
-                    <thead class="text-xs text-muted-foreground">
-                        <tr class="border-b">
-                            <th class="px-2 py-2 font-medium">SKU</th>
-                            <th class="px-2 py-2 font-medium">Qty</th>
-                            <th class="px-2 py-2 font-medium">Source</th>
-                            <th class="px-2 py-2 font-medium">Cost entered</th>
-                            <th class="px-2 py-2 font-medium">Invoice</th>
-                            <th class="px-2 py-2 font-medium">
-                                Last price paid
+                <table class="w-full min-w-[900px] text-left text-[13px]">
+                    <thead>
+                        <tr>
+                            <th
+                                class="min-w-[200px] px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                Product
                             </th>
-                            <th class="px-2 py-2 font-medium">Entered by</th>
-                            <th class="px-2 py-2 font-medium">Status</th>
-                            <th class="px-2 py-2">
+                            <th
+                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                Qty
+                            </th>
+                            <th
+                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                From
+                            </th>
+                            <th
+                                class="min-w-[140px] px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                Cost
+                            </th>
+                            <th
+                                class="px-1.5 py-[9px] text-left text-[13px] font-medium whitespace-nowrap text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                Last paid
+                            </th>
+                            <th
+                                class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            >
+                                Status
+                            </th>
+                            <th
+                                class="w-px px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            >
                                 <span class="sr-only">Actions</span>
                             </th>
                         </tr>
@@ -454,106 +492,119 @@ watch(
                         <tr
                             v-for="row in costs.rows"
                             :key="row.publicId"
-                            class="cursor-pointer border-b align-top last:border-b-0 hover:bg-muted/40"
+                            class="cursor-pointer align-middle hover:bg-muted/40 [&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10"
                             data-testid="hand-cost-row"
                             @click="openRow($event, () => choose(row))"
                         >
-                            <td class="px-2 py-2.5 font-semibold break-words">
-                                {{ row.skuCode }} · {{ row.item }}
+                            <td class="px-1.5 py-[9px]">
+                                <span class="font-semibold">{{
+                                    row.item
+                                }}</span>
                                 <div
-                                    class="text-xs font-normal text-muted-foreground"
+                                    class="text-xs text-[#6e6e73] dark:text-muted-foreground"
                                 >
-                                    Batch {{ row.batch }} · {{ row.date }}
+                                    {{ row.skuCode }} · Batch {{ row.batch }} ·
+                                    {{ shortDay(row.date) }}
                                 </div>
                             </td>
-                            <td class="px-2 py-2.5 tabular-nums">
+                            <td
+                                class="px-1.5 py-[9px] whitespace-nowrap tabular-nums"
+                            >
                                 {{ trimQuantity(row.quantity) }} {{ row.unit }}
                             </td>
-                            <td class="px-2 py-2.5 break-words">
-                                {{ row.source }}
+                            <td class="px-1.5 py-[9px]" :title="row.source">
+                                <span
+                                    class="inline-flex items-center gap-1.5 whitespace-nowrap"
+                                    ><span
+                                        class="size-[7px] shrink-0 rounded-full"
+                                        :class="
+                                            row.from === 'Opening stock'
+                                                ? 'bg-[#8a8a93]'
+                                                : 'bg-[#006ae0]'
+                                        "
+                                        aria-hidden="true"
+                                    />{{ row.from }}</span
+                                >
                             </td>
-                            <td class="px-2 py-2.5 tabular-nums">
-                                <template v-if="shownCost(row)">
-                                    RM
-                                    {{ shortRm(shownCost(row)!.perUnit) }} per
-                                    {{ singular(row.unit) }}
-                                    <template v-if="versusLast(row)"
-                                        >({{ versusLast(row) }} vs
-                                        last)</template
+                            <td class="px-1.5 py-[9px] tabular-nums">
+                                <template v-if="shownCost(row)"
+                                    ><span
+                                        class="font-semibold whitespace-nowrap"
+                                        >RM
+                                        {{ shortRm(shownCost(row)!.perUnit) }} /
+                                        {{ singular(row.unit) }}</span
+                                    ><span
+                                        v-if="versusLast(row)"
+                                        class="ml-1 text-xs text-[#6e6e73] dark:text-muted-foreground"
+                                        >{{ versusLast(row) }} vs last</span
                                     >
-                                </template>
-                                <template v-else>—</template>
-                            </td>
-                            <td class="px-2 py-2.5 break-words">
-                                {{ shownCost(row)?.reference ?? '—' }}
-                            </td>
-                            <td class="px-2 py-2.5 tabular-nums">
-                                {{
-                                    row.lastPaid
-                                        ? `RM ${row.lastPaid} per ${singular(row.unit)}`
-                                        : '—'
-                                }}
-                            </td>
-                            <td class="px-2 py-2.5">
-                                {{ shownCost(row)?.enteredBy ?? '—' }}
-                            </td>
-                            <td class="px-2 py-2.5">
-                                <StatusBadge
-                                    status="cost_state"
-                                    :tone="rowState(row).tone"
-                                    :label="rowState(row).label"
-                                />
+                                    <div
+                                        class="text-xs text-[#6e6e73] dark:text-muted-foreground"
+                                    >
+                                        {{
+                                            [
+                                                shownCost(row)!.reference,
+                                                shownCost(row)!.enteredBy,
+                                            ]
+                                                .filter(Boolean)
+                                                .join(' · ')
+                                        }}
+                                    </div></template
+                                ><span v-else class="text-[#6e6e73]">—</span>
                             </td>
                             <td
-                                class="px-2 py-2.5 text-right whitespace-nowrap"
+                                class="px-1.5 py-[9px] whitespace-nowrap tabular-nums"
                             >
-                                <template v-if="waitingCost(row)?.canCheck">
-                                    <Button
-                                        size="sm"
-                                        class="mr-1.5 rounded-full"
-                                        data-testid="hand-cost-row-match"
-                                        @click.stop="
-                                            check(
-                                                row,
-                                                waitingCost(row)!,
-                                                'accepted',
-                                            )
-                                        "
-                                        >Matches invoice</Button
-                                    >
-                                    <Button
-                                        size="sm"
-                                        variant="outline"
-                                        class="mr-1.5 rounded-full"
-                                        @click.stop="
-                                            check(
-                                                row,
-                                                waitingCost(row)!,
-                                                'rejected',
-                                            )
-                                        "
-                                        >Send back</Button
-                                    >
-                                </template>
-                                <Button
-                                    v-if="row.canEnter && !waitingCost(row)"
-                                    size="sm"
-                                    class="mr-1.5 rounded-full"
+                                <template v-if="row.lastPaid"
+                                    >RM {{ row.lastPaid }} /
+                                    {{ singular(row.unit) }}</template
+                                ><span v-else class="text-[#6e6e73]">—</span>
+                            </td>
+                            <td class="px-1.5 py-[9px]">
+                                <span
+                                    class="inline-block rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap"
+                                    :class="chipClass[rowState(row).tone]"
+                                    >{{ rowState(row).label }}</span
+                                >
+                            </td>
+                            <td
+                                class="px-1.5 py-[9px] text-right whitespace-nowrap"
+                            >
+                                <!-- Owner, 23 Dec 2026: one button per row; the row itself opens the entry. -->
+                                <button
+                                    v-if="waitingCost(row)?.canCheck"
+                                    type="button"
+                                    class="inline-flex min-h-11 items-center rounded-full bg-[#006ae0] px-3 py-[5px] text-xs font-semibold text-white hover:bg-[#006ae0]/90 lg:min-h-0"
+                                    data-testid="hand-cost-row-match"
+                                    @click.stop="
+                                        check(
+                                            row,
+                                            waitingCost(row)!,
+                                            'accepted',
+                                        )
+                                    "
+                                >
+                                    Check
+                                </button>
+                                <button
+                                    v-else-if="
+                                        row.canEnter && !waitingCost(row)
+                                    "
+                                    type="button"
+                                    class="inline-flex min-h-11 items-center rounded-full bg-[#006ae0] px-3 py-[5px] text-xs font-semibold text-white hover:bg-[#006ae0]/90 lg:min-h-0"
                                     data-testid="hand-cost-row-enter"
                                     @click.stop="start(row)"
-                                    >{{
+                                >
+                                    {{
                                         row.acceptedId
                                             ? 'Replace cost'
                                             : 'Enter cost'
-                                    }}</Button
-                                >
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    class="rounded-full"
-                                    @click.stop="choose(row)"
-                                    >Open</Button
-                                >
+                                    }}
+                                </button>
+                                <ChevronRight
+                                    class="ml-1 inline size-4 align-middle text-[#6e6e73]"
+                                    aria-hidden="true"
+                                />
                             </td>
                         </tr>
                     </tbody>
@@ -579,26 +630,44 @@ watch(
                 No checked costs on this page yet.
             </p>
             <table v-else class="w-full text-left text-[13px]">
-                <thead class="text-xs text-muted-foreground">
-                    <tr class="border-b">
-                        <th class="px-2 py-2 font-medium">SKU</th>
-                        <th class="px-2 py-2 font-medium">History</th>
-                        <th class="px-2 py-2 font-medium">Status</th>
+                <thead>
+                    <tr>
+                        <th
+                            class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                        >
+                            SKU
+                        </th>
+                        <th
+                            class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                        >
+                            History
+                        </th>
+                        <th
+                            class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                        >
+                            Status
+                        </th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr
                         v-for="line in historyRows"
                         :key="line.key"
-                        class="border-b last:border-b-0"
+                        class="[&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10"
                     >
-                        <td class="px-2 py-2.5 font-semibold">
+                        <td class="px-1.5 py-[9px] font-semibold">
                             {{ line.sku }}
                         </td>
-                        <td class="px-2 py-2.5 tabular-nums">
+                        <td class="px-1.5 py-[9px] tabular-nums">
                             {{ line.trail }}
                         </td>
-                        <td class="px-2 py-2.5">{{ line.status }}</td>
+                        <td class="px-1.5 py-[9px]">
+                            <span
+                                class="inline-block rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap"
+                                :class="chipClass[line.tone]"
+                                >{{ line.status }}</span
+                            >
+                        </td>
                     </tr>
                 </tbody>
             </table>
@@ -847,7 +916,7 @@ watch(
         "
     >
         <DialogContent
-            class="max-h-[90vh] gap-0 overflow-y-auto p-0 sm:max-w-lg [&>button]:size-11"
+            class="max-h-[90vh] gap-3 overflow-y-auto rounded-[18px] p-5 sm:max-w-[420px] [&>button]:size-11"
             data-testid="hand-cost-sheet"
             @escape-key-down="
                 (event) => {
@@ -860,207 +929,126 @@ watch(
                 }
             "
         >
-            <DialogHeader class="px-4 pt-5 pr-12 pb-3"
-                ><DialogTitle>{{
-                    selected?.acceptedId ? 'Replace cost' : 'Enter cost'
-                }}</DialogTitle
-                ><DialogDescription
-                    >A second person must check this before it counts. Accepted
-                    history is never edited.</DialogDescription
+            <!-- Prototype pop-up (owner, 23 Dec 2026): "Cost for <SKU>", the cost box, one line, Back / Save.
+                 The server still needs a reason, so it sits as one small box; reference and note stay optional. -->
+            <DialogHeader class="pr-8"
+                ><DialogTitle class="text-base font-bold"
+                    >{{
+                        selected?.acceptedId ? 'Replace cost for' : 'Cost for'
+                    }}
+                    {{ selected?.skuCode }}</DialogTitle
+                ><DialogDescription class="text-xs"
+                    >{{ selected?.item }} · Batch {{ selected?.batch }} ·
+                    {{ trimQuantity(selected?.quantity ?? '') }}
+                    {{ selected?.unit }}</DialogDescription
                 ></DialogHeader
             >
             <form
                 v-if="selected"
                 id="hand-cost-form"
-                class="flex flex-1 flex-col gap-3 px-4 pb-4"
+                class="flex flex-col gap-3"
                 @submit.prevent="send"
             >
                 <p
                     v-if="entry.hasErrors"
                     role="alert"
                     tabindex="-1"
-                    class="rounded-xl bg-destructive/10 p-3 text-sm text-destructive"
+                    class="rounded-[10px] bg-[#fdecec] p-2.5 text-xs text-[#c7141f] dark:bg-red-500/15 dark:text-red-200"
                 >
                     {{ Object.values(entry.errors).join(' ') }}
                 </p>
-                <!-- What will be sent for checking; it follows the form. -->
-                <div
-                    class="flex flex-col gap-0.5 rounded-[20px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] px-4 py-3.5 text-white dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]"
-                    aria-live="polite"
-                    data-testid="hand-cost-preview"
-                >
-                    <p class="text-base font-semibold tabular-nums">
-                        {{
-                            parsedSen === null
-                                ? 'Enter the total paid'
-                                : `RM ${(parsedSen / 100).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} total`
-                        }}
-                    </p>
-                    <p class="text-[12.5px] text-white/85">
-                        {{ selected.item }} · Batch {{ selected.batch }} ·
-                        {{ trimQuantity(selected.quantity) }}
-                        {{ selected.unit }}
-                    </p>
-                    <p class="mt-1 flex flex-wrap gap-1.5">
-                        <span
-                            v-if="perUnit !== null"
-                            class="rounded-full bg-white/[0.18] px-2 py-px text-xs tabular-nums"
-                            >RM {{ perUnit }} per {{ selected.unit }}</span
-                        >
-                        <span
-                            v-if="parsedSen === 0"
-                            class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
-                            >Free (entered by hand)</span
-                        >
-                        <span
-                            v-if="selected.acceptedId"
-                            class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
-                            >Replaces the accepted cost</span
-                        >
-                        <span
-                            class="rounded-full bg-white/[0.18] px-2 py-px text-xs"
-                            >Goes to a second person</span
-                        >
-                    </p>
-                </div>
-                <section
-                    class="flex flex-col gap-1.5 rounded-[18px] bg-muted/50 px-4 py-3"
-                >
-                    <h3 class="text-sm font-semibold">Cost</h3>
-                    <label for="hand-total" class="text-[12.5px] font-medium"
-                        >Total paid (RM)</label
-                    >
-                    <Input
+                <label class="flex flex-col gap-1 text-xs">
+                    <span class="block font-medium">Total paid (RM)</span>
+                    <input
                         id="hand-total"
                         v-model="amount"
                         inputmode="decimal"
                         autocomplete="off"
-                        class="tabular-nums max-lg:min-h-11"
+                        class="h-11 w-full min-w-0 rounded-[10px] !border-[1px] border-0 border-[#8a8a93] bg-card px-2.5 text-[13px] tabular-nums lg:h-[34px] dark:border-white/25"
                         :disabled="entry.processing"
                         :aria-invalid="!!entry.errors.cost_total_sen"
                         aria-describedby="hand-unit"
                         required
                     />
-                    <p
-                        id="hand-unit"
-                        class="text-[12.5px] text-muted-foreground tabular-nums"
+                </label>
+                <div class="flex flex-col gap-1 text-xs">
+                    <span id="hand-reason-label" class="block font-medium"
+                        >Why</span
                     >
-                        {{
-                            perUnit === null
-                                ? 'Enter the total paid, with up to two decimal places.'
-                                : `= RM ${perUnit} per ${selected.unit}`
-                        }}<span v-if="parsedSen === 0">
-                            · Free (entered by hand)</span
-                        >
-                    </p>
-                </section>
-                <section
-                    class="flex flex-col gap-3 rounded-[18px] bg-muted/50 px-4 py-3"
-                >
-                    <h3 class="text-sm font-semibold">Why</h3>
-                    <fieldset
+                    <OperationalSelect
+                        v-model="entry.reason_code"
+                        :options="reasonOptions"
+                        label="Why"
+                        labelledby="hand-reason-label"
+                        placeholder="Pick a reason"
+                        :invalid="!!entry.errors.reason_code"
+                        data-testid="hand-cost-reasons"
+                        trigger-class="h-11 rounded-[10px] border-0 !border-[1px] border-solid border-[#8a8a93] !bg-card px-2.5 text-[13px] font-normal shadow-none data-[size=default]:h-11 lg:h-[34px] lg:data-[size=default]:h-[34px] dark:border-white/25"
                         :disabled="entry.processing"
-                        class="flex min-w-0 flex-col gap-1.5"
+                    />
+                </div>
+                <label class="flex flex-col gap-1 text-xs">
+                    <span class="block font-medium"
+                        >Invoice no. (optional)</span
                     >
-                        <legend class="mb-1.5 text-[12.5px] font-medium">
-                            Reason
-                        </legend>
-                        <div
-                            class="relative grid grid-cols-2 rounded-[18px] bg-muted p-[3px]"
-                            data-testid="hand-cost-reasons"
-                        >
-                            <SlidingPill />
-                            <label
-                                v-for="[code, label] in reasons"
-                                :key="code"
-                                class="flex min-h-11 cursor-pointer items-center justify-center rounded-full px-3 text-center text-sm text-muted-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-card has-focus-visible:ring-2 has-focus-visible:ring-ring sm:min-h-9"
-                                ><input
-                                    v-model="entry.reason_code"
-                                    type="radio"
-                                    name="hand-reason"
-                                    :value="code"
-                                    required
-                                    class="sr-only"
-                                    :aria-invalid="!!entry.errors.reason_code"
-                                />{{ label }}</label
-                            >
-                        </div>
-                        <p
-                            v-if="!entry.reason_code"
-                            class="text-[12.5px] text-muted-foreground"
-                        >
-                            Pick a reason to continue.
-                        </p>
-                    </fieldset>
-                    <div class="flex flex-col gap-1.5">
-                        <label
-                            for="hand-reference"
-                            class="text-[12.5px] font-medium"
-                            >Reference (optional)</label
-                        >
-                        <Input
-                            id="hand-reference"
-                            v-model="entry.reference"
-                            maxlength="200"
-                            class="max-lg:min-h-11"
-                            :disabled="entry.processing"
-                            :aria-invalid="!!entry.errors.reference"
-                        />
-                    </div>
-                    <div class="flex flex-col gap-1.5">
-                        <label for="hand-note" class="text-[12.5px] font-medium"
-                            >Note
-                            {{
-                                entry.reason_code === 'other'
-                                    ? '(required)'
-                                    : '(optional)'
-                            }}</label
-                        >
-                        <Textarea
-                            id="hand-note"
-                            v-model="entry.note"
-                            maxlength="200"
-                            rows="3"
-                            :required="entry.reason_code === 'other'"
-                            :disabled="entry.processing"
-                            :aria-invalid="!!entry.errors.note"
-                            aria-describedby="hand-note-hint"
-                        />
-                        <p
-                            id="hand-note-hint"
-                            class="text-[12.5px] text-muted-foreground"
-                        >
-                            {{ entry.note.length }} / 200 · Do not include
-                            patient details.
-                        </p>
-                    </div>
-                </section>
-            </form>
-            <div
-                class="sticky bottom-0 z-10 mt-auto flex gap-2 border-t bg-background px-4 py-3"
-                data-testid="hand-cost-foot"
-            >
-                <Button
-                    type="button"
-                    variant="secondary"
-                    class="min-h-11 flex-1"
-                    :disabled="entry.processing"
-                    @click="selected = null"
-                    >Cancel</Button
-                ><Button
-                    type="submit"
-                    form="hand-cost-form"
-                    class="min-h-11 flex-[2]"
-                    :disabled="
-                        entry.processing ||
-                        parsedSen === null ||
-                        !entry.reason_code
-                    "
-                    >{{
-                        entry.processing ? 'Sending…' : 'Send for checking'
-                    }}</Button
+                    <input
+                        id="hand-reference"
+                        v-model="entry.reference"
+                        maxlength="200"
+                        class="h-11 w-full min-w-0 rounded-[10px] !border-[1px] border-0 border-[#8a8a93] bg-card px-2.5 text-[13px] lg:h-[34px] dark:border-white/25"
+                        :disabled="entry.processing"
+                        :aria-invalid="!!entry.errors.reference"
+                    />
+                </label>
+                <label
+                    v-if="entry.reason_code === 'other'"
+                    class="flex flex-col gap-1 text-xs"
                 >
-            </div>
+                    <span class="block font-medium">Note (required)</span>
+                    <input
+                        id="hand-note"
+                        v-model="entry.note"
+                        maxlength="200"
+                        required
+                        class="h-11 w-full min-w-0 rounded-[10px] !border-[1px] border-0 border-[#8a8a93] bg-card px-2.5 text-[13px] lg:h-[34px] dark:border-white/25"
+                        :disabled="entry.processing"
+                        :aria-invalid="!!entry.errors.note"
+                    />
+                </label>
+                <p
+                    id="hand-unit"
+                    class="text-xs text-muted-foreground tabular-nums"
+                    aria-live="polite"
+                    data-testid="hand-cost-preview"
+                >
+                    <template v-if="perUnit !== null"
+                        >= RM {{ perUnit }} per {{ selected.unit
+                        }}<template v-if="parsedSen === 0"> (free)</template
+                        >. </template
+                    >From the supplier invoice. Another person checks it.
+                </p>
+                <div class="flex gap-2" data-testid="hand-cost-foot">
+                    <button
+                        type="button"
+                        class="min-h-11 flex-1 rounded-full bg-muted text-[13px] font-semibold"
+                        :disabled="entry.processing"
+                        @click="selected = null"
+                    >
+                        Back
+                    </button>
+                    <button
+                        type="submit"
+                        class="min-h-11 flex-[1.5] rounded-full bg-[#006ae0] text-[13px] font-semibold text-white disabled:opacity-50"
+                        :disabled="
+                            entry.processing ||
+                            parsedSen === null ||
+                            !entry.reason_code
+                        "
+                    >
+                        {{ entry.processing ? 'Saving…' : 'Save' }}
+                    </button>
+                </div>
+            </form>
         </DialogContent>
     </Dialog>
 
@@ -1073,7 +1061,8 @@ watch(
         "
     >
         <DialogContent
-            class="max-h-[90dvh] overflow-y-auto [&>button]:size-11"
+            class="max-h-[90dvh] gap-3 overflow-y-auto rounded-[18px] p-5 sm:max-w-[420px] [&>button]:size-11"
+            data-testid="hand-cost-check"
             @escape-key-down="
                 (event) => {
                     if (decision.processing) event.preventDefault();
@@ -1085,88 +1074,137 @@ watch(
                 }
             "
         >
-            <DialogHeader
-                ><DialogTitle>{{
-                    checking?.status === 'accepted'
-                        ? 'Accept this cost?'
-                        : 'Reject this cost?'
-                }}</DialogTitle
-                ><DialogDescription>{{
-                    checking?.status === 'accepted'
-                        ? 'Check the item and the total before accepting.'
-                        : 'Give a reason so another entry can be prepared.'
-                }}</DialogDescription></DialogHeader
+            <DialogHeader class="pr-8"
+                ><DialogTitle class="text-base font-bold"
+                    >Check cost for {{ checking?.row.skuCode }}</DialogTitle
+                ><DialogDescription class="text-xs"
+                    >{{ checking?.row.item }} · Batch
+                    {{ checking?.row.batch }} ·
+                    {{ trimQuantity(checking?.row.quantity ?? '') }}
+                    {{ checking?.row.unit }}</DialogDescription
+                ></DialogHeader
             >
-            <form v-if="checking" class="grid gap-4" @submit.prevent="decide">
+            <form
+                v-if="checking"
+                class="flex flex-col gap-3"
+                @submit.prevent="decide"
+            >
+                <dl class="grid grid-cols-3 gap-2 text-xs">
+                    <div class="rounded-[10px] bg-muted/60 p-2.5">
+                        <dt class="text-[#6e6e73] dark:text-muted-foreground">
+                            Cost entered
+                        </dt>
+                        <dd class="font-semibold tabular-nums">
+                            RM {{ shortRm(checking.cost.perUnit) }} /
+                            {{ singular(checking.row.unit) }}
+                        </dd>
+                    </div>
+                    <div class="rounded-[10px] bg-muted/60 p-2.5">
+                        <dt class="text-[#6e6e73] dark:text-muted-foreground">
+                            Invoice
+                        </dt>
+                        <dd class="font-semibold break-words">
+                            {{ checking.cost.reference ?? '—' }}
+                        </dd>
+                    </div>
+                    <div class="rounded-[10px] bg-muted/60 p-2.5">
+                        <dt class="text-[#6e6e73] dark:text-muted-foreground">
+                            Last paid
+                        </dt>
+                        <dd class="font-semibold tabular-nums">
+                            {{
+                                checking.row.lastPaid
+                                    ? `RM ${checking.row.lastPaid}`
+                                    : '—'
+                            }}
+                        </dd>
+                    </div>
+                </dl>
+                <p class="text-xs text-[#6e6e73] dark:text-muted-foreground">
+                    Total RM {{ checking.cost.total }} · entered by
+                    {{ checking.cost.enteredBy }}
+                </p>
+                <div
+                    class="relative grid grid-cols-2 gap-1 rounded-full bg-muted p-[3px]"
+                    role="radiogroup"
+                    aria-label="Your check"
+                >
+                    <SlidingPill />
+                    <button
+                        v-for="[value, label] in [
+                            ['accepted', 'Matches invoice'],
+                            ['rejected', 'Send back'],
+                        ] as const"
+                        :key="value"
+                        type="button"
+                        role="radio"
+                        :aria-checked="checking.status === value"
+                        class="min-h-11 rounded-full text-[13px] font-semibold lg:min-h-[34px]"
+                        :class="
+                            checking.status === value
+                                ? 'text-foreground'
+                                : 'text-muted-foreground'
+                        "
+                        :disabled="decision.processing"
+                        @click="
+                            checking.status = value;
+                            decision.status = value;
+                        "
+                    >
+                        {{ label }}
+                    </button>
+                </div>
                 <p
                     v-if="checking.status === 'accepted'"
-                    class="flex gap-2 rounded-xl bg-warning-wash p-3 text-sm text-foreground"
+                    class="flex gap-1.5 text-xs text-[#8a5a00] dark:text-amber-200"
                 >
                     <TriangleAlert
-                        class="mt-0.5 size-4 shrink-0"
+                        class="mt-px size-3.5 shrink-0"
                         aria-hidden="true"
                     />This changes earlier months: the average is worked out
                     again from the start.
                 </p>
-                <p class="text-sm">
-                    {{ checking.row.item }} · Batch {{ checking.row.batch
-                    }}<br />{{ trimQuantity(checking.row.quantity) }}
-                    {{ checking.row.unit }}<br /><span class="tabular-nums"
-                        >Total paid RM {{ checking.cost.total }} · RM
-                        {{ checking.cost.perUnit }} per
-                        {{ checking.row.unit }}</span
-                    >
-                </p>
-                <p
-                    v-if="decision.hasErrors"
-                    role="alert"
-                    tabindex="-1"
-                    class="rounded-xl bg-destructive/10 p-3 text-sm text-destructive"
-                >
-                    {{ Object.values(decision.errors).join(' ') }}
-                </p>
-                <label
-                    v-if="checking.status === 'rejected'"
-                    class="grid gap-1 text-sm"
-                    ><span>Reason for rejection</span
+                <label v-else class="flex flex-col gap-1 text-xs"
+                    ><span class="block font-medium">Why send it back?</span
                     ><textarea
                         v-model="decision.reason"
                         required
                         maxlength="200"
-                        rows="3"
-                        class="rounded-2xl border border-input bg-background p-3"
+                        rows="2"
+                        class="w-full min-w-0 rounded-[10px] !border-[1px] border-0 border-[#8a8a93] bg-card px-2.5 py-2 text-[13px] dark:border-white/25"
                         :disabled="decision.processing"
                         :aria-invalid="!!decision.errors.reason"
-                    /><span class="text-muted-foreground"
-                        >{{ decision.reason.length }} / 200 · Do not include
-                        patient details.</span
-                    ></label
+                    />
+                </label>
+                <p
+                    v-if="decision.hasErrors"
+                    role="alert"
+                    tabindex="-1"
+                    class="rounded-[10px] bg-[#fdecec] p-2.5 text-xs text-[#c7141f] dark:bg-red-500/15 dark:text-red-200"
                 >
-                <DialogFooter
-                    ><Button
+                    {{ Object.values(decision.errors).join(' ') }}
+                </p>
+                <div class="flex gap-2">
+                    <button
                         type="button"
-                        variant="outline"
-                        class="min-h-11"
+                        class="min-h-11 flex-1 rounded-full bg-muted text-[13px] font-semibold"
                         :disabled="decision.processing"
                         @click="checking = null"
-                        >Cancel</Button
-                    ><Button
+                    >
+                        Back
+                    </button>
+                    <button
                         type="submit"
-                        class="min-h-11"
+                        class="min-h-11 flex-[1.5] rounded-full bg-[#006ae0] text-[13px] font-semibold text-white disabled:opacity-50"
                         :disabled="
                             decision.processing ||
                             (checking.status === 'rejected' &&
                                 !decision.reason.trim())
                         "
-                        >{{
-                            decision.processing
-                                ? 'Saving…'
-                                : checking.status === 'accepted'
-                                  ? 'Accept cost'
-                                  : 'Reject cost'
-                        }}</Button
-                    ></DialogFooter
-                >
+                    >
+                        {{ decision.processing ? 'Saving…' : 'Save' }}
+                    </button>
+                </div>
             </form>
         </DialogContent>
     </Dialog>

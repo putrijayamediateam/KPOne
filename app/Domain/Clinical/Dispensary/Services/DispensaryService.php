@@ -6,7 +6,6 @@ use App\Domain\Audit\AuditRecorder;
 use App\Domain\Clinical\Dispensary\Labels\DrugLabelLayout;
 use App\Domain\Clinical\Dispensary\Models\DispensaryAllergyConfirmation;
 use App\Domain\Clinical\Dispensary\Models\DispensaryCase;
-use App\Domain\Clinical\Dispensary\Models\DispensaryDoctorCheck;
 use App\Domain\Clinical\Dispensary\Models\DispensaryHandoff;
 use App\Domain\Clinical\Dispensary\Models\DispensaryItem;
 use App\Domain\Clinical\Dispensary\Models\DispensaryItemBatchAllocation;
@@ -48,9 +47,6 @@ use Illuminate\Validation\ValidationException;
 
 class DispensaryService
 {
-    /** DSP-23: the pseudo-permission key for Verify and Send back (doctor or CA Supervisor; see lockChecker). */
-    private const CHECK = 'dispensary.doctor_check';
-
     /** DSP-24: at most 99 whole packs on one line, so the label's QTY cell always fits (Daniel, Hakim). */
     public const MAX_PACKS = 99;
 
@@ -777,161 +773,6 @@ class DispensaryService
         });
     }
 
-    /**
-     * DSP-23: the attending doctor (or, owner answer 13 = B, a CA Supervisor with a reason) verifies the prepared case.
-     * Verify finishes the case exactly as Complete does: every Complete check is re-run, then the stock moves.
-     *
-     * @param  array<string,mixed>  $attributes
-     */
-    public function verifyDoctorCheck(User $actor, DispensaryCase $case, array $attributes): DispensaryCase
-    {
-        $data = $this->checkInput($attributes, DispensaryDoctorCheck::OUTCOME_VERIFIED);
-        if ($replayed = $this->replayedCheck($actor, $case, $data)) {
-            return $replayed;
-        }
-
-        return $this->checkerTransaction($actor, $case, $attributes, function ($context, string $checkedAs) use ($data): void {
-            [$actor,$branch,$case,$handoff,$items,$visit,$queue,$encounter,$plan,$profile,$review] = $context;
-            if ($checkedAs === DispensaryDoctorCheck::AS_SUPERVISOR && $data['override_reason'] === null) {
-                throw ValidationException::withMessages(['override_reason' => 'Choose why you are checking instead of the doctor.']);
-            }
-            $this->safety->assertCurrent($encounter, $profile, $review, $plan, $handoff, $items);
-            $this->assertItemsReady($items);
-            $this->recordCheck($actor, $branch, $case, $handoff, $checkedAs, $data);
-            $this->dispenseAndComplete($actor, $branch, $case, $handoff, $items, $actor, $case->sent_for_check_at ?? now()->utc(), true);
-            $this->audit->record('dispensary.doctor_verified', $case, ['record_version' => $case->lock_version, 'checked_as' => $checkedAs, 'override_reason' => $checkedAs === DispensaryDoctorCheck::AS_SUPERVISOR ? $data['override_reason'] : null], $actor, $branch);
-        });
-    }
-
-    /**
-     * DSP-23: the doctor (or a CA Supervisor) sends the prepared case back to the CA with a reason. No stock row was
-     * written, so nothing is reversed; the case returns as Dispensing to the CA who sent it.
-     *
-     * @param  array<string,mixed>  $attributes
-     */
-    public function sendBackDoctorCheck(User $actor, DispensaryCase $case, array $attributes): DispensaryCase
-    {
-        $data = $this->checkInput($attributes, DispensaryDoctorCheck::OUTCOME_SENT_BACK);
-        if ($replayed = $this->replayedCheck($actor, $case, $data)) {
-            return $replayed;
-        }
-
-        return $this->checkerTransaction($actor, $case, $attributes, function ($context, string $checkedAs) use ($data): void {
-            [$actor,$branch,$case,$handoff] = $context;
-            $this->recordCheck($actor, $branch, $case, $handoff, $checkedAs, $data);
-            $case->forceFill(['status' => DispensaryCase::STATUS_DISPENSING, 'lock_version' => $case->lock_version + 1])->save();
-            $this->audit->record('dispensary.doctor_sent_back', $case, ['record_version' => $case->lock_version, 'checked_as' => $checkedAs, 'reason' => $data['reason']], $actor, $branch);
-        });
-    }
-
-    /** @param array<string,mixed> $attributes */
-    private function checkerTransaction(User $actor, DispensaryCase $case, array $attributes, callable $callback): DispensaryCase
-    {
-        $checkedAs = null;
-
-        return $this->caTransaction($actor, $case, $attributes, self::CHECK, function ($context) use ($callback, &$checkedAs): void {
-            [$actor,$branch,$case,$handoff,$items,$visit,$queue,$encounter] = $context;
-            $this->refuseOtc($case);
-            if ($case->status !== DispensaryCase::STATUS_AWAITING_DOCTOR_CHECK || $case->doctor_check_required !== true || $handoff->status !== DispensaryHandoff::STATUS_OPEN
-                || $visit->status !== Visit::STATUS_REGISTERED || $queue === null || $queue->status !== QueueEntry::STATUS_REMOVED || $queue->removal_reason !== 'sent_to_dispensary'
-                || $encounter === null || $encounter->status !== ClinicalEncounter::STATUS_IN_PROGRESS) {
-                $this->stale('case');
-            }
-            $checkedAs = $this->checkerRole($actor, $case, $visit, $encounter);
-            $callback($context, $checkedAs);
-        });
-    }
-
-    /** The attending doctor checks as the doctor; a CA Supervisor who did not prepare the case checks instead. */
-    private function checkerRole(User $actor, DispensaryCase $case, Visit $visit, ClinicalEncounter $encounter): string
-    {
-        if ($actor->hasRole('resident_doctor') && $actor->can('dispensary.doctor_check.own')) {
-            if ($encounter->attending_clinician_user_id !== $actor->id || $visit->assigned_doctor_user_id !== $actor->id) {
-                throw new AuthorizationException('Only the attending doctor may check this case.');
-            }
-
-            return DispensaryDoctorCheck::AS_DOCTOR;
-        }
-        if ($actor->hasRole('ca_supervisor') && $actor->can('dispensary.doctor_check.override.branch')) {
-            if ($case->sent_for_check_by_user_id === $actor->id || $case->current_handler_user_id === $actor->id) {
-                throw new AuthorizationException('You prepared this case, so someone else must check it.');
-            }
-
-            return DispensaryDoctorCheck::AS_SUPERVISOR;
-        }
-
-        throw new AuthorizationException('You may not check this case.');
-    }
-
-    /**
-     * @param  array<string,mixed>  $attributes
-     * @return array{retry_key: string, reason: ?string, note: ?string, override_reason: ?string, override_note: ?string, outcome: string}
-     */
-    private function checkInput(array $attributes, string $outcome): array
-    {
-        $sentBack = $outcome === DispensaryDoctorCheck::OUTCOME_SENT_BACK;
-        $data = validator($attributes, [
-            'retry_key' => ['required', 'uuid'],
-            'reason' => $sentBack ? ['required', 'string', 'in:'.implode(',', DispensaryDoctorCheck::REASONS)] : ['prohibited'],
-            'note' => ['nullable', 'string', 'max:'.DispensaryDoctorCheck::NOTE_MAX],
-            'override_reason' => ['nullable', 'string', 'in:'.implode(',', DispensaryDoctorCheck::OVERRIDE_REASONS)],
-            'override_note' => ['nullable', 'string', 'max:'.DispensaryDoctorCheck::NOTE_MAX],
-        ], [
-            'reason.required' => 'Pick a reason to continue.',
-        ])->validate();
-        $note = $this->cleanValue($data['note'] ?? null);
-        $overrideNote = $this->cleanValue($data['override_note'] ?? null);
-        $reason = $data['reason'] ?? null;
-        $overrideReason = $data['override_reason'] ?? null;
-        if ($reason === 'other' && $note === null) {
-            throw ValidationException::withMessages(['note' => 'Add a short note for "Other".']);
-        }
-        if ($overrideReason === 'other' && $overrideNote === null) {
-            throw ValidationException::withMessages(['override_note' => 'Add a short note for "Other".']);
-        }
-
-        return [
-            'retry_key' => (string) $data['retry_key'], 'outcome' => $outcome,
-            'reason' => $reason, 'note' => $reason === null ? null : $note,
-            'override_reason' => $overrideReason, 'override_note' => $overrideReason === null ? null : $overrideNote,
-        ];
-    }
-
-    /** @param array{retry_key: string, reason: ?string, note: ?string, override_reason: ?string, override_note: ?string, outcome: string} $data */
-    private function replayedCheck(User $actor, DispensaryCase $case, array $data): ?DispensaryCase
-    {
-        $retry = DispensaryDoctorCheck::query()->where('organisation_id', $actor->organisation_id)->where('checked_by_user_id', $actor->id)->where('retry_key', $data['retry_key'])->first();
-        if (! $retry) {
-            return null;
-        }
-        if (! hash_equals($retry->payload_hash, $this->checkHash($case, $data))) {
-            throw ValidationException::withMessages(['retry_key' => 'This retry key was used for a different check.']);
-        }
-
-        return DispensaryCase::query()->whereKey($retry->dispensary_case_id)->firstOrFail()->fresh(['handoffs.items']);
-    }
-
-    /** @param array{retry_key: string, reason: ?string, note: ?string, override_reason: ?string, override_note: ?string, outcome: string} $data */
-    private function checkHash(DispensaryCase $case, array $data): string
-    {
-        return hash('sha256', json_encode([$case->id, $data['outcome'], $data['reason'], $data['note'], $data['override_reason'], $data['override_note']], JSON_THROW_ON_ERROR));
-    }
-
-    /** @param array{retry_key: string, reason: ?string, note: ?string, override_reason: ?string, override_note: ?string, outcome: string} $data */
-    private function recordCheck(User $actor, Branch $branch, DispensaryCase $case, DispensaryHandoff $handoff, string $checkedAs, array $data): void
-    {
-        $check = new DispensaryDoctorCheck;
-        $check->forceFill([
-            'public_id' => (string) Str::uuid(), 'organisation_id' => $case->organisation_id, 'branch_id' => $branch->id,
-            'dispensary_case_id' => $case->id, 'dispensary_handoff_id' => $handoff->id, 'case_lock_version' => $case->lock_version,
-            'checked_by_user_id' => $actor->id, 'checked_as' => $checkedAs, 'outcome' => $data['outcome'],
-            'reason' => $data['reason'], 'note_encrypted' => $data['note'],
-            'override_reason' => $checkedAs === DispensaryDoctorCheck::AS_SUPERVISOR ? $data['override_reason'] : null,
-            'override_note_encrypted' => $checkedAs === DispensaryDoctorCheck::AS_SUPERVISOR ? $data['override_note'] : null,
-            'checked_at' => now()->utc(), 'retry_key' => $data['retry_key'], 'payload_hash' => $this->checkHash($case, $data),
-        ])->save();
-    }
-
     private function assertCaReady(User $actor, DispensaryCase $case, DispensaryHandoff $handoff, Visit $visit, ?QueueEntry $queue, ?ClinicalEncounter $encounter): void
     {
         if ($case->status !== DispensaryCase::STATUS_DISPENSING || $case->current_handler_user_id !== $actor->id || $handoff->status !== DispensaryHandoff::STATUS_OPEN || $visit->status !== Visit::STATUS_REGISTERED || $queue === null || $queue->status !== QueueEntry::STATUS_REMOVED || $queue->removal_reason !== 'sent_to_dispensary' || $encounter === null || $encounter->status !== ClinicalEncounter::STATUS_IN_PROGRESS) {
@@ -1094,14 +935,13 @@ class DispensaryService
 
         return DB::transaction(function () use ($actor, $case, $attributes, $permission, $callback, $branch): DispensaryCase {
             $returnDoctorId = null;
-            $lockDoctor = in_array($permission, ['dispensary.return_to_doctor.branch', self::CHECK], true);
+            $lockDoctor = $permission === 'dispensary.return_to_doctor.branch';
             if ($lockDoctor) {
                 $stub = DispensaryCase::query()->whereKey($case->id)->where('organisation_id', $actor->organisation_id)->where('branch_id', $branch->id)->firstOrFail();
                 $returnDoctorId = Visit::query()->whereKey($stub->visit_id)->value('assigned_doctor_user_id');
                 ConsultationLocks::users($actor->organisation_id, [$actor->id, $returnDoctorId]);
             }
-            // DSP-23: the doctor's user lock is taken first (above), as Return to Doctor and hold/resume do.
-            $lockedActor = $permission === self::CHECK ? $this->authority->lockChecker($actor, $branch) : $this->authority->lock($actor, $branch, $permission);
+            $lockedActor = $this->authority->lock($actor, $branch, $permission);
             $lockedCaseStub = DispensaryCase::query()->whereKey($case->id)->where('organisation_id', $lockedActor->organisation_id)->where('branch_id', $branch->id)->firstOrFail();
             $patient = Patient::query()->whereKey($lockedCaseStub->visit()->value('patient_id'))->where('organisation_id', $lockedActor->organisation_id)->lockForUpdate()->firstOrFail();
             $visit = Visit::query()->whereKey($lockedCaseStub->visit_id)->where('patient_id', $patient->id)->where('branch_id', $branch->id)->lockForUpdate()->firstOrFail();

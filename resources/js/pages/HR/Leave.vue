@@ -202,6 +202,7 @@ const {
     confirmRemoval,
     removalReasons,
     action,
+    actionDetail,
     actionText,
     actionPayrollLine,
     openAction,
@@ -2486,6 +2487,13 @@ const pill = (on: boolean) =>
             v-model:open="removal.open"
             title="Remove this file?"
             description="The file is deleted. A record that it was added and removed stays."
+            :hero="{
+                label: 'File',
+                value: removal.file?.label,
+                detail: removal.file
+                    ? `Added by ${removal.file.addedBy} on ${removal.file.addedOn}`
+                    : '',
+            }"
             confirm-label="Remove file"
             processing-label="Removing…"
             :processing="removal.processing"
@@ -2775,6 +2783,11 @@ const pill = (on: boolean) =>
             v-model:open="action.open"
             :title="actionText.title"
             :description="actionText.description"
+            :hero="{
+                label: 'Leave request',
+                value: action.row?.days,
+                detail: actionDetail,
+            }"
             :confirm-label="actionText.confirm"
             :processing-label="actionText.busy"
             :processing="action.processing"
@@ -2834,6 +2847,14 @@ const pill = (on: boolean) =>
             v-model:open="yearAction.open"
             :title="yearText.title"
             :description="yearText.description"
+            :hero="{
+                label: 'Leave year',
+                value:
+                    yearText.confirm === 'Carry forward'
+                        ? `${leave.year} to ${leave.year + 1}`
+                        : String(leave.year),
+                detail: yearText.detail,
+            }"
             :confirm-label="yearText.confirm"
             processing-label="Working…"
             :processing="yearAction.processing"

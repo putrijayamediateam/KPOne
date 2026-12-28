@@ -260,6 +260,7 @@ test('R1-C2 operational areas do not render native selects', () => {
         'resources/js/pages/Registration/Edit.vue',
         'resources/js/pages/Queue/Index.vue',
         'resources/js/pages/Clinical/Partials/AllergyProblemPanel.vue',
+        'resources/js/pages/Clinical/Partials/AllergyBar.vue',
         'resources/js/pages/Clinical/Partials/TreatmentPlanPanel.vue',
     ];
 
@@ -563,6 +564,7 @@ test('Clinical editable controls use the shared visible input foundation', () =>
     for (const file of [
         'resources/js/pages/Clinical/Partials/TreatmentPlanPanel.vue',
         'resources/js/pages/Clinical/Partials/AllergyProblemPanel.vue',
+        'resources/js/pages/Clinical/Partials/AllergyBar.vue',
     ]) {
         const source = read(file);
         const editableControls = [

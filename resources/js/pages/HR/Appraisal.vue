@@ -536,8 +536,13 @@ const steps = computed(() => {
     </div>
     <OperationalConfirmDialog
         :open="confirmSend"
-        :title="`Send to ${appraisal.person}?`"
+        title="Send this appraisal?"
         description="The ratings and comments can no longer be changed, and the summary is frozen. The staff member can read it and add a comment."
+        :hero="{
+            label: 'Appraisal',
+            value: appraisal.person,
+            detail: appraisal.cycle.name,
+        }"
         confirm-label="Send"
         processing-label="Sending…"
         :processing="form.processing"
@@ -555,6 +560,11 @@ const steps = computed(() => {
                 ? 'It no longer changes after this.'
                 : 'The staff member has not commented yet. After sign-off they can no longer add a comment, and the appraisal no longer changes.')
         "
+        :hero="{
+            label: 'Appraisal',
+            value: appraisal.person,
+            detail: appraisal.cycle.name,
+        }"
         confirm-label="Sign off"
         cancel-label="Not yet"
         processing-label="Signing off…"

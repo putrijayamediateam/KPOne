@@ -27,7 +27,7 @@ test('Classic offers an outline Undo clock-out with its time limit, only while t
 test('the undo asks to confirm first, and the request comes from the shared composable', () => {
     assert.match(
         classic,
-        /v-model:open="undo\.open"[\s\S]*?:title="`Undo your clock-out at \$\{attendance\.my\?\.undo\?\.pressedAt \?\? ''\}\?`"[\s\S]*?confirm-label="Undo clock-out"[\s\S]*?@confirm="confirmUndo"/,
+        /v-model:open="undo\.open"[\s\S]*?title="Undo your clock-out\?"[\s\S]*?value: attendance\.my\?\.undo\?\.pressedAt,[\s\S]*?confirm-label="Undo clock-out"[\s\S]*?@confirm="confirmUndo"/,
     );
     assert.match(
         flow,

@@ -3,15 +3,7 @@ import { useForm } from '@inertiajs/vue3';
 import { Power } from '@lucide/vue';
 import { ref } from 'vue';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-    DialogTrigger,
-} from '@/components/ui/dialog';
+import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 
 const props = defineProps<{
     staffId: number;
@@ -33,41 +25,30 @@ const submit = () => {
 </script>
 
 <template>
-    <Dialog v-model:open="open">
-        <DialogTrigger as-child
-            ><Button :variant="isActive ? 'destructive' : 'default'"
-                ><Power class="size-4" />
-                {{ isActive ? 'Deactivate' : 'Activate' }}</Button
-            ></DialogTrigger
-        >
-        <DialogContent class="sm:max-w-md">
-            <DialogHeader>
-                <DialogTitle>{{
-                    isActive
-                        ? 'Deactivate staff account?'
-                        : 'Activate staff account?'
-                }}</DialogTitle>
-                <DialogDescription v-if="isActive"
-                    >{{ staffName }} will be unable to sign in, and any existing
-                    session will be rejected on its next request. Historical
-                    records remain intact.</DialogDescription
-                >
-                <DialogDescription v-else
-                    >{{ staffName }} will regain access according to their
-                    current roles and effective branch
-                    assignments.</DialogDescription
-                >
-            </DialogHeader>
-            <DialogFooter
-                ><Button variant="outline" @click="open = false">Cancel</Button
-                ><Button
-                    :variant="isActive ? 'destructive' : 'default'"
-                    :disabled="form.processing"
-                    @click="submit"
-                    >Confirm
-                    {{ isActive ? 'deactivation' : 'activation' }}</Button
-                ></DialogFooter
-            >
-        </DialogContent>
-    </Dialog>
+    <Button :variant="isActive ? 'destructive' : 'default'" @click="open = true"
+        ><Power class="size-4" />
+        {{ isActive ? 'Deactivate' : 'Activate' }}</Button
+    >
+    <OperationalConfirmDialog
+        v-model:open="open"
+        :title="
+            isActive ? 'Deactivate staff account?' : 'Activate staff account?'
+        "
+        :description="
+            isActive
+                ? 'They will be unable to sign in, and any existing session will be rejected on its next request. Historical records remain intact.'
+                : 'They will regain access according to their current roles and effective branch assignments.'
+        "
+        :hero="{
+            label: 'Staff',
+            value: staffName,
+            detail: isActive ? 'Now active' : 'Now inactive',
+        }"
+        :confirm-label="
+            isActive ? 'Confirm deactivation' : 'Confirm activation'
+        "
+        :destructive="isActive"
+        :processing="form.processing"
+        @confirm="submit"
+    />
 </template>

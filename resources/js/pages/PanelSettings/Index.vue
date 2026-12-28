@@ -522,8 +522,14 @@ const saveMessage = () =>
         <OperationalConfirmDialog
             v-if="!backdrop"
             :open="archiving !== null"
-            :title="`Archive ${archiving?.name ?? ''}?`"
+            title="Archive this Panel?"
             description="It stays on old visits and claims. It can be restored."
+            :hero="{
+                label: 'Panel',
+                value: archiving?.name,
+                detail: archiving?.code,
+            }"
+            destructive
             confirm-label="Archive"
             processing-label="Archiving…"
             :processing="busy"

@@ -116,6 +116,7 @@ final class ReceivingMenuTest extends VisitTestCase
         $this->assertSame([$f['order']->order_number, $f['supplier']->name], [$log['rows'][0]['orderNumber'], $log['rows'][0]['supplier']]);
         $this->assertNotSame([], $log['rows'][0]['lines']);
         $this->assertSame('2', $log['rows'][0]['lines'][0]['quantity']);
+        $this->assertMatchesRegularExpression('/^(Complete|Part received, \d+ lines? to come)$/', (string) $log['rows'][0]['orderNote']);
 
         $today = CarbonImmutable::now($this->branch->timezone)->toDateString();
         $tomorrow = CarbonImmutable::now($this->branch->timezone)->addDay()->toDateString();

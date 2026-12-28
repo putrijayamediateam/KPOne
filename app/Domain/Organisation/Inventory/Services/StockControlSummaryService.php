@@ -111,13 +111,15 @@ final class StockControlSummaryService
                 'next' => $next->toDateString(), 'state' => $state, 'active' => $active !== null && (int) $active->id === (int) $branch->id];
         })->values()->all();
         // Owner, 21 Dec 2026 ("central store pun ialah cawangan"): the central store gets its own card, counted monthly on
-        // the last Friday like the prototype, for those who may count it.
-        if (GovernedStockService::mayUseCentral($actor) && $actor->can(InventoryControlService::STOCKTAKE_PERMISSION)) {
+        // the last Friday like the prototype. Page 11 (owner, 23 Dec 2026): shown to everyone who may see the central store, like
+        // the prototype's Director view; only those who may count it can start it.
+        if (GovernedStockService::mayUseCentral($actor)) {
             $last = collect($past)->firstWhere('central', true)['date'] ?? null;
             $next = $last === null ? $today->lastOfMonth(CarbonImmutable::FRIDAY) : CarbonImmutable::parse($last)->addMonthNoOverflow()->lastOfMonth(CarbonImmutable::FRIDAY);
             $state = $next->lessThan($today) ? 'overdue' : ($next->equalTo($today) ? 'today' : 'upcoming');
             array_unshift($schedule, ['branchId' => null, 'branch' => 'Central store (HQ)', 'frequency' => 'Monthly, last Friday', 'last' => $last,
-                'next' => $next->toDateString(), 'state' => $state, 'active' => false, 'central' => true]);
+                'next' => $next->toDateString(), 'state' => $state, 'active' => false, 'central' => true,
+                'canStart' => $actor->can(InventoryControlService::STOCKTAKE_PERMISSION)]);
         }
 
         return ['schedule' => $schedule, 'past' => array_slice($past, 0, 20)];

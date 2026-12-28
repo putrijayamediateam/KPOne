@@ -9,6 +9,7 @@ use App\Domain\Clinical\Models\ConsultationHold;
 use App\Domain\Clinical\Models\EncounterDiagnosis;
 use App\Domain\Clinical\Models\EncounterVitalObservation;
 use App\Domain\Clinical\Triage\VisitTriageAssessment;
+use App\Domain\Clinical\VitalRanges;
 use App\Domain\Identity\Models\StaffBranchAssignment;
 use App\Domain\Identity\Models\StaffProfile;
 use App\Domain\Organisation\Models\Branch;
@@ -252,19 +253,20 @@ class ClinicalEncounterService
             'lock_version' => ['required', 'integer', 'min:1'],
             'clinical_note' => ['nullable', 'string', 'max:20000'],
             'vitals' => ['required', 'array'],
-            'vitals.systolic_bp' => ['nullable', 'integer', 'min:1', 'required_with:vitals.diastolic_bp'],
-            'vitals.diastolic_bp' => ['nullable', 'integer', 'min:1', 'required_with:vitals.systolic_bp'],
-            'vitals.pulse_bpm' => ['nullable', 'integer', 'min:1'],
-            'vitals.temperature_celsius' => ['nullable', 'numeric', 'gt:0'],
-            'vitals.spo2_percent' => ['nullable', 'numeric', 'between:0,100'],
-            'vitals.weight_kg' => ['nullable', 'numeric', 'gt:0'],
-            'vitals.height_cm' => ['nullable', 'numeric', 'gt:0'],
+            'vitals.systolic_bp' => ['nullable', 'integer', VitalRanges::rule('systolic_bp'), 'required_with:vitals.diastolic_bp'],
+            'vitals.diastolic_bp' => ['nullable', 'integer', VitalRanges::rule('diastolic_bp'), 'lt:vitals.systolic_bp', 'required_with:vitals.systolic_bp'],
+            'vitals.pulse_bpm' => ['nullable', 'integer', VitalRanges::rule('pulse_bpm')],
+            'vitals.temperature_celsius' => ['nullable', 'numeric', VitalRanges::rule('temperature_celsius')],
+            'vitals.spo2_percent' => ['nullable', 'numeric', VitalRanges::rule('spo2_percent')],
+            'vitals.weight_kg' => ['nullable', 'numeric', VitalRanges::rule('weight_kg')],
+            'vitals.height_cm' => ['nullable', 'numeric', VitalRanges::rule('height_cm')],
             'diagnoses' => ['present', 'array', 'max:20'],
             'diagnoses.*.diagnosis_text' => ['required', 'string', 'max:500'],
             'diagnoses.*.diagnosis_code' => ['nullable', 'string', 'max:50', 'required_with:diagnoses.*.code_system'],
             'diagnoses.*.code_system' => ['nullable', 'string', 'max:50', 'required_with:diagnoses.*.diagnosis_code'],
             'diagnoses.*.is_primary' => ['required', 'boolean'],
         ], [
+            ...VitalRanges::messages('vitals.'),
             'vitals.systolic_bp.required_with' => 'Enter both systolic and diastolic blood pressure, or leave both blank.',
             'vitals.diastolic_bp.required_with' => 'Enter both systolic and diastolic blood pressure, or leave both blank.',
             'diagnoses.*.diagnosis_code.required_with' => 'Enter both the diagnosis code and code system, or leave both blank.',

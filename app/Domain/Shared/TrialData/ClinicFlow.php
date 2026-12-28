@@ -101,7 +101,7 @@ trait ClinicFlow
             'expected_branch_id' => $branch->id,
             'lock_version' => $encounter->refresh()->lock_version,
             'clinical_note' => 'Fictional trial consultation note. Not a real patient.',
-            'vitals' => ['systolic_bp' => 118 + $diagnosis, 'diastolic_bp' => 76, 'pulse_bpm' => 78, 'temperature_celsius' => 37.2,
+            'vitals' => ['systolic_bp' => 118 + $diagnosis % 20, 'diastolic_bp' => 76, 'pulse_bpm' => 78, 'temperature_celsius' => 37.2,
                 'spo2_percent' => 98, 'weight_kg' => 62, 'height_cm' => 163],
             'diagnoses' => [['diagnosis_text' => PhaseOneFoundation::DIAGNOSES[$diagnosis % count(PhaseOneFoundation::DIAGNOSES)],
                 'diagnosis_code' => null, 'code_system' => null, 'is_primary' => true]],

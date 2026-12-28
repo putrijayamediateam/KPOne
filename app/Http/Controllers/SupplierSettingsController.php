@@ -23,15 +23,17 @@ class SupplierSettingsController extends Controller
 
     public function store(Request $request, SupplierSettingsService $service): RedirectResponse
     {
+        // Page 14 (owner, 24 Dec 2026): "+ Add new seller" is a pop-up on Inventory › Setup › Suppliers too.
+        $back = $request->input('from') === 'purchasing' ? 'inventory.suppliers' : 'supplier-settings.index';
         try {
-            $service->create($this->actor($request), $request->all());
+            $service->create($this->actor($request), $request->except('from'));
         } catch (ValidationException $e) {
-            throw $e->redirectTo(route('supplier-settings.index'));
+            throw $e->redirectTo(route($back));
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Supplier added.']);
 
-        return to_route('supplier-settings.index');
+        return to_route($back);
     }
 
     public function active(Request $request, InventorySupplier $supplier, SupplierSettingsService $service): RedirectResponse

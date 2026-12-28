@@ -615,7 +615,12 @@ const labelError = (index: number) =>
         <OperationalConfirmDialog
             :open="archiving !== null"
             :title="`Archive this ${title?.toLowerCase() ?? 'option'}?`"
-            :description="`${archiving?.label ?? ''} will be hidden from the picker for new prescriptions. Nothing is deleted, and you can restore it.`"
+            description="It will be hidden from the picker for new prescriptions. Nothing is deleted, and you can restore it."
+            :hero="{
+                label: title ?? 'Option',
+                value: archiving?.label,
+                detail: 'Now in the picker',
+            }"
             confirm-label="Archive"
             destructive
             @update:open="

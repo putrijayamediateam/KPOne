@@ -12,9 +12,6 @@ const banner = read('resources/js/components/ReadOnlyBanner.vue');
 const show = read('resources/js/pages/Dispensary/Show.vue');
 const completed = read('resources/js/pages/Dispensary/Completed.vue');
 const labels = read('resources/js/pages/Dispensary/Labels.vue');
-const panel = read(
-    'resources/js/pages/Clinical/Partials/DispensaryCheckPanel.vue',
-);
 
 test('DSP-26: the banner takes its own line and keeps the Director default', () => {
     assert.match(banner, /message: 'Read only\. Every view is recorded\.'/);
@@ -57,10 +54,6 @@ test('DSP-26: the case page removes the actions card and CA instructions for a v
         /<div v-if="!dispensary\.viewOnly" class="flex min-w-0 flex-wrap items-center gap-2 rounded-xl bg-muted\/60 p-3 text-sm" data-testid="dispensary-actions"/,
     );
     // Clinic operation rebuild (owner, 22 Dec 2026, page 10): the counts are the "Save every line" chip, only for whoever can update.
-    assert.match(
-        show,
-        /<p v-if="!dispensary\.viewOnly" class="text-xs"> Correct the case, then send it to the doctor again\./,
-    );
     assert.match(
         show,
         // Page review 27 (C): the saved and scanned counts moved to "Ready to complete?", shown only to whoever can update.
@@ -112,16 +105,4 @@ test('DSP-26: the label preview shows no Print button or checklist for a viewer'
     assert.match(labels, /<Button v-if="canPrint" :disabled=/);
     assert.match(labels, /<p v-if="canPrint"> Label size/);
     assert.match(labels, /token: string \| null;/);
-});
-
-test('DSP-26: the doctor’s check panel links to the case in Dispensary', () => {
-    // Daniel (DD-118 pattern): the link is underlined and 44 px tall below 640 px.
-    assert.match(
-        panel,
-        /min-h-11 items-center text-xs font-medium text-brand-strong underline underline-offset-4 sm:min-h-0/,
-    );
-    assert.match(
-        panel,
-        /<Link v-if="check\.viewUrl" :href="check\.viewUrl"[^>]*data-testid="dispensary-check-view" >View in Dispensary<\/Link >/,
-    );
 });

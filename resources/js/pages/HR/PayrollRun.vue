@@ -1512,6 +1512,11 @@ const HERO_TILE =
             :open="asking !== null"
             :title="dialog.title"
             :description="dialog.description"
+            :hero="{
+                label: 'Payroll run',
+                value: run.month,
+                detail: `${run.group} · net ${myr(run.total.net)}`,
+            }"
             :confirm-label="dialog.label"
             processing-label="Saving…"
             :processing="busy"

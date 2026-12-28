@@ -8,6 +8,8 @@ import ConsultationTariffPanel from '@/components/catalogue/ConsultationTariffPa
 import PanelPricesReadOnly from '@/components/catalogue/PanelPricesReadOnly.vue';
 import type { PanelPriceLine } from '@/components/catalogue/PanelPricesReadOnly.vue';
 import PanelPriceValue from '@/components/catalogue/PanelPriceValue.vue';
+import type { PrescribingOptionList } from '@/components/catalogue/PrescribingOptionsCard.vue';
+import PrescribingOptionsCard from '@/components/catalogue/PrescribingOptionsCard.vue';
 import InputError from '@/components/InputError.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Button } from '@/components/ui/button';
@@ -71,6 +73,7 @@ type ConsultationTariff = {
 };
 
 const props = defineProps<{
+    prescribingOptions?: PrescribingOptionList[] | null;
     counts: { all: number; active: number; inactive: number };
     services: {
         data: ServiceRow[];
@@ -295,17 +298,6 @@ const confirmToggle = () => {
         },
     );
 };
-const toggleDescription = computed(() => {
-    const row = pendingToggle.row;
-
-    if (!row) {
-        return '';
-    }
-
-    return row.isActive
-        ? `${row.displayName} will no longer be available to order on a Treatment Plan.`
-        : `${row.displayName} will become available to order on a Treatment Plan again.`;
-});
 </script>
 
 <template>
@@ -314,11 +306,12 @@ const toggleDescription = computed(() => {
         </PageHeader>
 
         <!-- Owner, 18 Dec 2026 (prototype parity): the prototype's list on the left and the chosen service on the right. -->
+        <!-- Owner, 28 Dec 2026 (card A): from 1024px the page itself does not scroll; the list scrolls inside its card. -->
         <div
-            class="grid min-w-0 gap-4 lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start"
+            class="grid min-w-0 gap-4 lg:h-[calc(100dvh-7.375rem)] lg:min-h-[480px] lg:grid-cols-[340px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]"
         >
             <section
-                class="grid min-w-0 content-start gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+                class="grid min-w-0 content-start gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04] lg:flex lg:min-h-0 lg:flex-col"
                 aria-label="Services"
                 data-testid="service-list"
             >
@@ -451,66 +444,70 @@ const toggleDescription = computed(() => {
                     </article>
                 </section>
 
-                <div class="hidden min-w-0 gap-0.5 lg:grid">
-                    <EmptyState
-                        v-if="services.data.length === 0"
-                        title="No services match this filter."
-                        description="Change the search or status, or add a service."
-                    />
-                    <button
-                        v-for="row in services.data"
-                        :key="row.publicId"
-                        type="button"
-                        class="flex min-w-0 items-center gap-2.5 rounded-[10px] px-2 py-2 text-left"
-                        :class="
-                            selected?.publicId === row.publicId
-                                ? 'bg-primary/[0.08]'
-                                : 'hover:bg-muted/50'
-                        "
-                        :aria-pressed="selected?.publicId === row.publicId"
-                        data-testid="service-row"
-                        @click="selectedId = row.publicId"
-                    >
-                        <span
-                            class="w-[3px] self-stretch rounded-full"
+                <div
+                    class="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain"
+                >
+                    <div class="hidden min-w-0 gap-0.5 lg:grid">
+                        <EmptyState
+                            v-if="services.data.length === 0"
+                            title="No services match this filter."
+                            description="Change the search or status, or add a service."
+                        />
+                        <button
+                            v-for="row in services.data"
+                            :key="row.publicId"
+                            type="button"
+                            class="flex min-w-0 items-center gap-2.5 rounded-[10px] px-2 py-2 text-left"
                             :class="
                                 selected?.publicId === row.publicId
-                                    ? 'bg-primary'
-                                    : 'bg-transparent'
+                                    ? 'bg-primary/[0.08]'
+                                    : 'hover:bg-muted/50'
                             "
-                            aria-hidden="true"
-                        />
-                        <span class="grid min-w-0 flex-1">
+                            :aria-pressed="selected?.publicId === row.publicId"
+                            data-testid="service-row"
+                            @click="selectedId = row.publicId"
+                        >
                             <span
-                                class="truncate text-[13.5px]"
+                                class="w-[3px] self-stretch rounded-full"
                                 :class="
                                     selected?.publicId === row.publicId
-                                        ? 'font-semibold'
-                                        : ''
+                                        ? 'bg-primary'
+                                        : 'bg-transparent'
                                 "
-                                >{{ row.displayName }}</span
+                                aria-hidden="true"
+                            />
+                            <span class="grid min-w-0 flex-1">
+                                <span
+                                    class="truncate text-[13.5px]"
+                                    :class="
+                                        selected?.publicId === row.publicId
+                                            ? 'font-semibold'
+                                            : ''
+                                    "
+                                    >{{ row.displayName }}</span
+                                >
+                                <span
+                                    class="truncate text-xs text-muted-foreground tabular-nums"
+                                    >{{ row.code }} ·
+                                    {{
+                                        row.selfPayAmountRm
+                                            ? `RM ${row.selfPayAmountRm}`
+                                            : row.orderUnit
+                                    }}</span
+                                >
+                            </span>
+                            <span
+                                v-if="!row.isActive"
+                                class="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground"
+                                >Inactive</span
                             >
                             <span
-                                class="truncate text-xs text-muted-foreground tabular-nums"
-                                >{{ row.code }} ·
-                                {{
-                                    row.selfPayAmountRm
-                                        ? `RM ${row.selfPayAmountRm}`
-                                        : row.orderUnit
-                                }}</span
+                                v-else
+                                class="rounded-full bg-[#f3e8fd] px-2 py-0.5 text-xs font-semibold text-[#7a2fb5] dark:bg-[#7a2fb5]/30 dark:text-[#d9b3ff]"
+                                >Service</span
                             >
-                        </span>
-                        <span
-                            v-if="!row.isActive"
-                            class="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground"
-                            >Inactive</span
-                        >
-                        <span
-                            v-else
-                            class="rounded-full bg-[#f3e8fd] px-2 py-0.5 text-xs font-semibold text-[#7a2fb5] dark:bg-[#7a2fb5]/30 dark:text-[#d9b3ff]"
-                            >Service</span
-                        >
-                    </button>
+                        </button>
+                    </div>
                 </div>
 
                 <CompactPagination
@@ -523,13 +520,13 @@ const toggleDescription = computed(() => {
             </section>
 
             <aside
-                class="grid min-w-0 gap-4"
+                class="grid min-w-0 gap-3 lg:content-start lg:overflow-y-auto lg:overscroll-contain"
                 aria-label="Selected service and consultation tariff"
             >
                 <section
                     v-if="selected"
                     data-testid="service-panel"
-                    class="grid gap-4 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04] max-lg:hidden"
+                    class="grid gap-4 rounded-[18px] bg-info-wash p-[18px] shadow-card ring-1 ring-foreground/[0.04] max-lg:hidden"
                 >
                     <div
                         class="flex flex-wrap items-start justify-between gap-3"
@@ -578,7 +575,7 @@ const toggleDescription = computed(() => {
                     <div class="grid gap-2.5 sm:grid-cols-3">
                         <div
                             v-if="setup.canManagePrices"
-                            class="rounded-[14px] bg-muted/60 p-3"
+                            class="rounded-[14px] bg-card/80 p-3"
                         >
                             <p class="text-xl font-bold tabular-nums">
                                 {{
@@ -596,7 +593,7 @@ const toggleDescription = computed(() => {
                                 }}
                             </p>
                         </div>
-                        <div class="rounded-[14px] bg-muted/60 p-3">
+                        <div class="rounded-[14px] bg-card/80 p-3">
                             <p class="text-xl font-bold">No stock</p>
                             <p class="text-xs text-muted-foreground">
                                 Not counted in Inventory
@@ -611,6 +608,50 @@ const toggleDescription = computed(() => {
                     The doctor or counter picks this service on the bill the
                     same way as a medicine. It has no SKU, batch or stock.
                 </section>
+                <!-- Prototype parity (24 Dec 2026): the service's Details card. -->
+                <section
+                    v-if="selected"
+                    class="grid gap-3 rounded-[18px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04] max-lg:hidden"
+                    aria-label="Details"
+                    data-testid="service-details"
+                >
+                    <h2 class="text-base font-bold">Details</h2>
+                    <dl class="grid gap-3 sm:grid-cols-3">
+                        <div
+                            v-for="fact in [
+                                {
+                                    k: 'Category',
+                                    v: selected.category || 'Service',
+                                },
+                                {
+                                    k: 'Shows on the bill',
+                                    v: 'Yes, as one line',
+                                },
+                                {
+                                    k: 'Panel default price',
+                                    v: selected.panelDefaultAmountRm
+                                        ? `RM ${selected.panelDefaultAmountRm}`
+                                        : '—',
+                                },
+                                { k: 'Counted in Inventory', v: 'No' },
+                                { k: 'Charged per', v: selected.orderUnit },
+                            ]"
+                            :key="fact.k"
+                            class="grid min-w-0 gap-0.5 border-b border-black/[0.07] pb-1.5 dark:border-white/10"
+                        >
+                            <dt class="text-xs text-muted-foreground">
+                                {{ fact.k }}
+                            </dt>
+                            <dd class="text-[13.5px] break-words">
+                                {{ fact.v }}
+                            </dd>
+                        </div>
+                    </dl>
+                </section>
+                <PrescribingOptionsCard
+                    v-if="selected && prescribingOptions"
+                    :lists="prescribingOptions"
+                />
                 <!-- Run test (owner, 21 Dec 2026): the prototype has no tariff box under every service; it shows on a
                      Consultation service and stays one click away from the others. -->
                 <button
@@ -991,10 +1032,21 @@ const toggleDescription = computed(() => {
             :open="pendingToggle.row !== null"
             :title="
                 pendingToggle.row?.isActive
-                    ? 'Deactivate clinical service'
-                    : 'Activate clinical service'
+                    ? 'Deactivate this service?'
+                    : 'Activate this service?'
             "
-            :description="toggleDescription"
+            :description="
+                pendingToggle.row?.isActive
+                    ? 'It will no longer be available to order on a Treatment Plan.'
+                    : 'It will become available to order on a Treatment Plan again.'
+            "
+            :hero="{
+                label: 'Clinical service',
+                value: pendingToggle.row?.displayName,
+                detail: pendingToggle.row?.isActive
+                    ? 'Now active'
+                    : 'Now inactive',
+            }"
             :confirm-label="
                 pendingToggle.row?.isActive ? 'Deactivate' : 'Activate'
             "

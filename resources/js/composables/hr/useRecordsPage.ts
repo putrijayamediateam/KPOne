@@ -315,6 +315,11 @@ export function useRecordsPage(props: RecordsPageProps) {
             value: String(retentionDays[r.category] ?? '').trim(),
             key: crypto.randomUUID(),
         });
+    const retentionAsked = computed(() =>
+        retentionConfirm.value === ''
+            ? 'Not set'
+            : dayCount(Number(retentionConfirm.value)),
+    );
     const retentionMessage = computed(() => {
         const r = retentionConfirm.row;
 
@@ -325,16 +330,16 @@ export function useRecordsPage(props: RecordsPageProps) {
         const grace = props.records.settings?.graceDays ?? 7;
 
         if (retentionConfirm.value === '') {
-            return `${r.label}: Not set. Nothing of this type is deleted. This applies at once.`;
+            return 'Nothing of this type is deleted. This applies at once.';
         }
 
         const days = Number(retentionConfirm.value);
 
         if (r.days !== null && days >= r.days) {
-            return `${r.label}: ${dayCount(days)} after the person's last day. This keeps files longer and applies at once.`;
+            return 'This keeps files longer and applies at once.';
         }
 
-        return `${r.label}: ${dayCount(days)} after the person's last day. This starts in ${grace} days; from then the daily purge deletes these files of people who left more than ${dayCount(days)} earlier. Until then you can change it back.`;
+        return `This starts in ${grace} days; from then the daily purge deletes these files of people who left more than ${dayCount(days)} earlier. Until then you can change it back.`;
     });
     const sendRetention = () => {
         const r = retentionConfirm.row;
@@ -541,6 +546,7 @@ export function useRecordsPage(props: RecordsPageProps) {
         retentionConfirm,
         retentionLine,
         askRetention,
+        retentionAsked,
         retentionMessage,
         sendRetention,
         retentionDays,

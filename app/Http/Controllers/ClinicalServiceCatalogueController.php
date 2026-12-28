@@ -6,6 +6,7 @@ use App\Domain\Access\BranchAccessService;
 use App\Domain\Clinical\Models\ClinicalServiceCatalogueItem;
 use App\Domain\Clinical\Services\ClinicalServiceCatalogueAdministrationService;
 use App\Domain\Clinical\Services\ClinicalServiceCategories;
+use App\Domain\Clinical\Services\MedicineOptionSettingsService;
 use App\Domain\Clinical\Services\UnifiedCatalogueSetupService;
 use App\Domain\Visit\Billing\Models\ChargeDefinition;
 use App\Domain\Visit\Billing\Models\PriceBook;
@@ -126,6 +127,8 @@ class ClinicalServiceCatalogueController extends Controller
             ->selectRaw('COUNT(*) AS total, COUNT(*) FILTER (WHERE is_active) AS active')->first();
 
         return Inertia::render('ClinicalService/Index', [
+            // Prototype parity (24 Dec 2026): the prescribing lists, read-only on the product card.
+            'prescribingOptions' => app(MedicineOptionSettingsService::class)->summary($request->user()),
             'counts' => [
                 'all' => (int) ($counts->total ?? 0),
                 'active' => (int) ($counts->active ?? 0),

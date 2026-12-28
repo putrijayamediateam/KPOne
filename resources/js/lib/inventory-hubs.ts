@@ -90,7 +90,6 @@ const AREAS: Record<InventoryArea, { label: string; groups: GroupDef[] }> = {
                     {
                         key: 'reorder',
                         label: 'Suggested order',
-                        extra: true,
                         href: '/inventory/reorder-suggestions',
                         anyOf: VIEW,
                         legacy: ['purchasing.reorder'],
@@ -429,11 +428,20 @@ export function inventoryTabGroups(
         !permissions.includes(WAREHOUSE) &&
         !permissions.includes('inventory.stock.all_branches.view.organisation');
 
+    // Inventory page 15 (owner, 24 Dec 2026): as in the prototype, branch staff never see Purchasing, and Setup shows them
+    // only what they work on (Opening stock); the pages themselves still check permissions on the server.
+    const staffHidden = (group: string, page: string) =>
+        staff &&
+        (group === 'purchasing' ||
+            (group === 'setup' && (page === 'suppliers' || page === 'terms')));
+
     return AREAS[area].groups
         .map((group) => {
             const pages = group.pages
-                .filter((page) =>
-                    page.anyOf.some((name) => permissions.includes(name)),
+                .filter(
+                    (page) =>
+                        !staffHidden(group.key, page.key) &&
+                        page.anyOf.some((name) => permissions.includes(name)),
                 )
                 .map(({ key, label, href, extra }) =>
                     extra ? { key, label, href, extra } : { key, label, href },

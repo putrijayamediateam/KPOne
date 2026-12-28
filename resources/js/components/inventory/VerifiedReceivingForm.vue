@@ -14,11 +14,16 @@ const props = defineProps<{
     row: InventoryDocument;
     branchId: number;
     nonce: string;
+    // Page 5 (owner, 22 Dec 2026): opened from the Delivery problems card, the problem section starts open.
+    problemStart?: boolean;
 }>();
-const problemOpen = ref(false);
+const problemOpen = ref(props.problemStart === true);
 // One look for every box here, the same as the house Input and the quick receipt beside it.
+// Page 5 (owner, 22 Dec 2026): the prototype's receive boxes (10px corners, grey edge), the same as the receive table.
 const field =
-    'h-9 w-full min-w-0 rounded-full border border-input bg-field-fill px-3 text-sm text-foreground max-lg:h-11 dark:bg-field-fill/30';
+    'h-11 w-full min-w-0 rounded-[10px] !border-[1px] border-0 border-[#8a8a93] bg-card px-2.5 text-[13px] text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:h-[34px] dark:border-white/25';
+const smallButton =
+    'inline-flex min-h-11 items-center justify-center rounded-full border border-[rgba(0,122,255,0.35)] bg-card px-3 py-[5px] text-xs font-semibold text-[#006ae0] disabled:opacity-50 lg:min-h-0';
 const lot = () => ({
     batch_number: '',
     expiry_date: '',
@@ -177,13 +182,21 @@ watch(
         form.clearErrors();
     },
 );
+watch(
+    () => props.problemStart,
+    (start) => {
+        if (start) {
+            problemOpen.value = true;
+        }
+    },
+);
 </script>
 <template>
     <!-- Owner, 15 Dec 2026: the second form waits behind a button, so the quick receipt is the one form seen. -->
     <button
         v-if="!problemOpen"
         type="button"
-        class="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2"
+        :class="[smallButton, 'self-start']"
         data-testid="delivery-problem-open"
         @click="problemOpen = true"
     >
@@ -191,32 +204,32 @@ watch(
     </button>
     <section
         v-show="problemOpen"
-        class="min-w-0 rounded-[22px] bg-card-quiet p-[18px]"
+        class="min-w-0 border-t border-black/[0.07] pt-3 dark:border-white/10"
         :aria-labelledby="`split-lots-${row.publicId}`"
     >
         <div class="mb-3 flex items-start justify-between gap-3">
             <div>
                 <h4
                     :id="`split-lots-${row.publicId}`"
-                    class="text-[15px] font-semibold"
+                    class="text-[15px] font-bold"
                 >
                     Split lots and exceptions
                 </h4>
-                <p class="text-[12.5px] text-muted-foreground">
+                <p class="text-xs text-[#6e6e73] dark:text-muted-foreground">
                     For more than one batch of a medicine, or items damaged,
                     held back or sent back.
                 </p>
             </div>
             <button
                 type="button"
-                class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2"
+                :class="smallButton"
                 @click="problemOpen = false"
             >
                 Close
             </button>
         </div>
         <ul
-            class="mb-3 list-disc space-y-0.5 pl-5 text-[12.5px] text-muted-foreground"
+            class="mb-3 list-disc space-y-0.5 pl-5 text-xs text-[#6e6e73] dark:text-muted-foreground"
             data-testid="receiving-rules"
         >
             <li>
@@ -238,7 +251,7 @@ watch(
             :accept="onOrder"
             @found="highlight"
         />
-        <form class="mt-4 space-y-4" @submit.prevent="submit(false)">
+        <form class="mt-3 space-y-3" @submit.prevent="submit(false)">
             <label class="grid min-w-0 gap-1 text-xs font-medium"
                 ><span>Delivery note or supplier invoice reference</span
                 ><input
@@ -251,12 +264,12 @@ watch(
                 v-model="photos"
                 :label="`${row.number} delivery order photos`"
             />
-            <h3 class="text-[15px] font-semibold">Lines on the order</h3>
+            <h3 class="text-[15px] font-bold">Lines on the order</h3>
             <fieldset
                 v-for="(line, index) in form.lines"
                 :id="`receiving-line-${line.line_public_id}`"
                 :key="line.line_public_id"
-                class="min-w-0 space-y-3 rounded-[18px] bg-card p-3.5 ring-1 ring-border"
+                class="grid min-w-0 gap-2.5 border-t border-black/[0.07] pt-[9px] sm:grid-cols-2 dark:border-white/10 [&>*:not(label.grid)]:col-span-full"
                 :class="{
                     'border-2 border-primary':
                         scannedLine === line.line_public_id,
@@ -273,7 +286,7 @@ watch(
                         >Scanned</span
                     >
                     <span
-                        class="block text-[12.5px] font-normal text-muted-foreground"
+                        class="block text-xs font-normal text-[#6e6e73] dark:text-muted-foreground"
                         ><template v-if="row.lines[index].item"
                             >{{ row.lines[index].sku }} · </template
                         >Still to come
@@ -301,7 +314,7 @@ watch(
                     {{ boxHint?.message ?? '' }}
                 </p>
                 <label
-                    class="clear-both flex min-h-11 items-center gap-2 text-sm"
+                    class="clear-both flex min-h-11 items-center gap-2 text-[13px] lg:min-h-8"
                     ><input
                         v-model="line.included"
                         type="checkbox"
@@ -330,7 +343,8 @@ watch(
                             required
                             :class="field"
                     /></label>
-                    <label class="flex min-h-11 items-center gap-2 text-sm"
+                    <label
+                        class="flex min-h-11 items-center gap-2 text-[13px] lg:min-h-8"
                         ><input
                             v-model="line.short_delivery"
                             type="checkbox"
@@ -340,20 +354,20 @@ watch(
                     <div
                         v-for="(entry, number) in line.lots"
                         :key="number"
-                        class="grid min-w-0 grid-cols-2 items-start gap-2.5 rounded-[18px] bg-card-quiet p-3 [&>div]:col-span-full"
+                        class="grid min-w-0 grid-cols-2 items-start gap-2.5 rounded-[14px] bg-black/[0.025] p-3 sm:grid-cols-4 dark:bg-white/5 [&>div]:col-span-full"
                     >
                         <div
                             class="col-span-full flex items-center justify-between gap-2"
                         >
                             <p
-                                class="text-[12.5px] font-semibold text-muted-foreground"
+                                class="text-xs font-semibold text-[#6e6e73] dark:text-muted-foreground"
                             >
                                 Lot {{ number + 1 }}
                             </p>
                             <button
                                 v-if="line.lots.length > 1"
                                 type="button"
-                                class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap text-destructive hover:bg-destructive/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                                class="inline-flex min-h-11 items-center justify-center rounded-full border border-[#c7141f]/35 bg-card px-3 py-[5px] text-xs font-semibold whitespace-nowrap text-[#c7141f] lg:min-h-0 dark:text-red-400"
                                 @click="line.lots.splice(number, 1)"
                             >
                                 Remove lot
@@ -434,7 +448,7 @@ watch(
                             /></label>
                             <p
                                 :id="`${row.publicId}-${index}-${number}-lot-cost-help`"
-                                class="text-[12.5px] text-muted-foreground"
+                                class="text-xs text-[#6e6e73] dark:text-muted-foreground"
                             >
                                 From the supplier invoice. Leave blank to use
                                 the order's estimate.
@@ -443,7 +457,7 @@ watch(
                     </div>
                     <button
                         type="button"
-                        class="inline-flex min-h-11 w-full items-center justify-center rounded-full border border-dashed border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
+                        :class="[smallButton, 'justify-self-start']"
                         :disabled="line.lots.length >= 20"
                         @click="line.lots.push(lot())"
                     >
@@ -462,15 +476,17 @@ watch(
             >
                 {{ error }}
             </p>
-            <div class="flex flex-wrap gap-2">
+            <div
+                class="flex flex-wrap gap-2.5 border-t border-black/[0.08] pt-3 dark:border-white/10"
+            >
                 <button
-                    class="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
+                    class="flex-[2] rounded-full bg-[#006ae0] px-4 py-[11px] text-sm font-semibold text-white disabled:opacity-50"
                     :disabled="form.processing"
                 >
                     Post receipt</button
                 ><button
                     type="button"
-                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
+                    class="flex-1 rounded-full bg-black/[0.05] px-4 py-[11px] text-sm font-semibold disabled:opacity-50 dark:bg-white/10"
                     :disabled="form.processing"
                     @click="submit(true)"
                 >

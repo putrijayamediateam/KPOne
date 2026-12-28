@@ -55,6 +55,25 @@ class ClinicalSafetyAllergyTest extends ClinicalTestCase
         ]);
     }
 
+    public function test_one_press_records_and_reviews_together_and_a_plain_record_still_needs_its_review(): void
+    {
+        [$doctor, , $visit, $queue] = $this->servingFixture();
+        $encounter = $this->startEncounter($doctor, $visit, $queue);
+        $this->selectBranch($doctor, $visit->branch);
+        $reviewed = fn (): ?int => DB::table('clinical_encounter_allergy_reviews')->where('clinical_encounter_id', $encounter->id)->value('allergy_profile_lock_version_reviewed');
+
+        $this->post(route('encounters.allergies.no-known', $visit), [...$this->version(null, $visit), 'review' => true])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame(1, $reviewed());
+
+        $this->post(route('encounters.allergies.store', $visit), [...$this->version(1, $visit), ...$this->allergy('Synthetic one press'), 'review' => true])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame(2, $reviewed());
+        $this->assertSame(2, AuditLog::query()->where('event', 'encounter.allergy_reviewed')->count());
+
+        $this->post(route('encounters.allergies.store', $visit), [...$this->version(2, $visit), ...$this->allergy('Synthetic without review')])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame(2, $reviewed());
+        $this->assertSame(3, PatientAllergyProfile::query()->sole()->lock_version);
+    }
+
     public function test_repeated_no_known_declaration_is_idempotent_and_active_allergy_blocks_it(): void
     {
         [$doctor, , $visit, $queue] = $this->servingFixture();

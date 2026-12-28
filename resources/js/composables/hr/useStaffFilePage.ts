@@ -621,28 +621,35 @@ export function useStaffFilePage(props: StaffFilePageProps) {
     };
     const bankDialog = computed(() => {
         const waiting = props.file.bank.waiting;
-        const compare = waiting
-            ? `Recorded: ${props.file.bank.confirmed ? `${props.file.bank.confirmed.bankName} ${props.file.bank.confirmed.mask.replace('Account ', '')}` : notGiven} · New: ${waiting.bankName} ${waiting.mask.replace('Account ', '')}`
-            : '';
+        const confirmed = props.file.bank.confirmed;
+        const account = (bank: { bankName: string; mask: string }) =>
+            `${bank.bankName} ${bank.mask.replace('Account ', '')}`;
+        const compare = {
+            value: waiting ? account(waiting) : '',
+            recorded: `Recorded: ${confirmed ? account(confirmed) : notGiven}`,
+        };
 
         return {
             confirm: {
                 title: 'Confirm these bank details?',
                 label: 'Confirm',
                 busy: 'Confirming…',
-                description: `${compare}. The new account replaces the recorded one.`,
+                description: 'The new account replaces the recorded one.',
+                ...compare,
             },
             reject: {
                 title: 'Reject this bank change?',
                 label: 'Reject',
                 busy: 'Rejecting…',
-                description: `${compare}. The recorded account stays in force.`,
+                description: 'The recorded account stays in force.',
+                ...compare,
             },
             withdraw: {
                 title: 'Withdraw this bank change?',
                 label: 'Withdraw',
                 busy: 'Withdrawing…',
                 description: 'The change is kept as withdrawn.',
+                ...compare,
             },
         }[bankDecision.decision];
     });

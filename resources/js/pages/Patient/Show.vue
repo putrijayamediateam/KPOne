@@ -821,6 +821,11 @@ const PILL_BTN =
             :open="retireTarget !== null"
             title="Retire this identifier?"
             description="The value remains permanently reserved in Patient Master history."
+            :hero="{
+                label: 'Identifier',
+                value: retireTarget?.displayValue,
+                detail: patient.identity.fullName,
+            }"
             confirm-label="Retire identifier"
             processing-label="Retiring…"
             :processing="retireProcessing"

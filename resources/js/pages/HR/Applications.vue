@@ -1982,8 +1982,13 @@ const openFromRow = (
 
         <OperationalConfirmDialog
             :open="locumConfirm"
-            :title="`Make the locum file for ${viewing?.name ?? ''} and ask for a sign-in?`"
+            title="Make the locum file?"
             description="KPJaya makes the locum file from the application's name and phone, and asks the account administrator for a sign-in with the email they applied with."
+            :hero="{
+                label: 'Applicant',
+                value: viewing?.name,
+                detail: 'Locum application',
+            }"
             confirm-label="Make file and ask"
             :processing="accountAction.processing"
             :error="locumError"
@@ -1994,8 +1999,13 @@ const openFromRow = (
 
         <OperationalConfirmDialog
             :open="inviting !== null"
-            :title="`Invite ${inviting?.member.name ?? ''} to ${inviting?.position.label ?? ''}?`"
+            title="Invite to this position?"
             description="A new application starts at phone screening with the same answers and CV, and the candidate gets a new private link. Call them soon: like any application at phone screening, the daily check closes it as Auto-rejected after 3 working days without a decision."
+            :hero="{
+                label: 'Applicant',
+                value: inviting?.member.name,
+                detail: `To ${inviting?.position.label ?? ''}`,
+            }"
             confirm-label="Invite"
             :processing="inviteProcessing"
             @update:open="(open) => !open && (inviting = null)"
@@ -2004,8 +2014,13 @@ const openFromRow = (
 
         <OperationalConfirmDialog
             :open="removingDocument !== null"
-            :title="`Remove ${removingDocument?.title ?? ''}?`"
+            title="Remove this document?"
             description="Candidates can no longer download it, and its file is deleted. The record that it existed and who downloaded it is kept."
+            :hero="{
+                label: 'Document',
+                value: removingDocument?.title,
+                detail: viewing?.name,
+            }"
             confirm-label="Remove document"
             cancel-label="Keep document"
             destructive
@@ -2017,12 +2032,17 @@ const openFromRow = (
 
         <OperationalConfirmDialog
             :open="confirming !== null"
-            :title="`Confirm ${confirming?.label ?? ''}?`"
+            title="Confirm this interview?"
             :description="
                 meeting.mode === 'online'
                     ? 'The candidate is told the date, time and video link.'
                     : 'The candidate is told the date, time and branch.'
             "
+            :hero="{
+                label: 'Interview',
+                value: confirming?.label,
+                detail: viewing?.name,
+            }"
             confirm-label="Confirm interview"
             :processing="interviewAction.processing"
             :error="errors.start ?? errors.mode"
@@ -2088,6 +2108,11 @@ const openFromRow = (
             :open="interviewAction.cancelOpen"
             title="Cancel this interview?"
             description="The slot is freed, the application goes back to Scheduling and the candidate is asked for three new times."
+            :hero="{
+                label: 'Interview',
+                value: viewing?.interview?.confirmed,
+                detail: viewing?.name,
+            }"
             confirm-label="Cancel interview"
             cancel-label="Keep interview"
             destructive
@@ -2124,6 +2149,11 @@ const openFromRow = (
             :open="rejecting.open"
             title="Reject after the phone call?"
             description="This closes the application as Not taken forward. A closed application cannot be moved again."
+            :hero="{
+                label: 'Applicant',
+                value: viewing?.name,
+                detail: 'Phone screening',
+            }"
             confirm-label="Reject"
             destructive
             :processing="screening.processing"
@@ -2152,12 +2182,21 @@ const openFromRow = (
 
         <OperationalConfirmDialog
             :open="moving.confirm"
-            :title="`Move to ${label(moving.to)}?`"
+            :title="
+                moving.to === 'passed'
+                    ? 'Pass this application?'
+                    : 'Close this application?'
+            "
             :description="
                 moving.to === 'passed'
                     ? 'This records that the candidate passed the interview and closes the application. The retention period starts from today. Any offer is made outside KPJaya.'
                     : 'This closes the application. A closed application cannot be moved again, and the retention period starts from today.'
             "
+            :hero="{
+                label: 'Applicant',
+                value: viewing?.name,
+                detail: `Moves to ${label(moving.to)}`,
+            }"
             :confirm-label="`Move to ${label(moving.to)}`"
             :destructive="moving.to !== 'passed'"
             :processing="moving.processing"

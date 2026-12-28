@@ -14,9 +14,13 @@ const controller = read(
 test('Safety holds and recalls: held batches, Place safety hold, Start a recall and Release', () => {
     assert.match(holds, /Safety holds and recalls/);
 
-    for (const head of ['Product', 'Batch', 'Why', 'Since', 'Status']) {
+    // Owner, 22 Dec 2026 (page 3, prototype): no Since column; the date sits on the status chip's tooltip.
+    for (const head of ['Product', 'Batch', 'Why', 'Status']) {
         assert.match(holds, new RegExp(`>${head}</th>`));
     }
+
+    assert.doesNotMatch(holds, />Since<\/th>/);
+    assert.match(holds, /`Since \$\{since\(row\)\}`/);
 
     assert.match(holds, /@click="pickOpen = true"/);
     assert.match(holds, /@click="recallCard\?\.openStart\(\)"/);

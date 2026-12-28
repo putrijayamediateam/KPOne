@@ -44,7 +44,6 @@ use App\Http\Controllers\DepartmentSpaceController;
 use App\Http\Controllers\DiagnosisPresetSettingsController;
 use App\Http\Controllers\DifferenceReportController;
 use App\Http\Controllers\DispensaryController;
-use App\Http\Controllers\DispensaryDoctorCheckController;
 use App\Http\Controllers\DispensaryReviewController;
 use App\Http\Controllers\DispensarySettingsController;
 use App\Http\Controllers\FollowUpController;
@@ -1132,6 +1131,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('inventory/stock-health', [StockHealthController::class, 'index'])->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.stock-health');
         // STK-47 and STK-60: the central store HQ view (read only) and its weekly request day (the one write).
         Route::get('inventory/central-store', [CentralStoreController::class, 'index'])->middleware(['permission:inventory.warehouse.organisation,inventory.references.manage.organisation', 'sensitive.no-store'])->name('inventory.central-store');
+        Route::post('inventory/central-store/send', [CentralStoreController::class, 'send'])->middleware(['permission:inventory.transfers.dispatch.branch', 'sensitive.no-store', 'throttle:20,1'])->name('inventory.central-store.send');
         Route::put('inventory/central-store/request-day', [CentralStoreController::class, 'updateRequestDay'])->middleware(['permission:inventory.references.manage.organisation', 'sensitive.no-store', 'throttle:20,1'])->name('inventory.central-store.request-day');
         Route::get('inventory/branch-replenishment', [BranchReplenishmentController::class, 'index'])->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.branch-replenishment');
         Route::get('inventory/skus', [SkuEditController::class, 'index'])->middleware(['permission:inventory.view.branch', 'sensitive.no-store'])->name('inventory.skus');
@@ -1297,13 +1297,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('dispensary/{dispensaryCase}/returns/{returnPublicId}/check', [DispensaryController::class, 'checkReturn'])
             ->whereUuid(['dispensaryCase', 'returnPublicId'])->middleware(['permission:inventory.variances.approve.branch', 'throttle:30,1'])->name('dispensary.returns.check');
         // DSP-7b: the branch list of returns waiting for a check (read only; the check stays on the case page).
-        // DSP-23: the doctor's check, removed by the owner on 23 Dec 2026; cases already waiting can still be finished here.
-        Route::get('dispensary/doctor-checks', [DispensaryDoctorCheckController::class, 'waiting'])
-            ->middleware(['permission:dispensary.doctor_check.override.branch', 'sensitive.no-store', 'throttle:60,1'])->name('dispensary.doctor-checks');
-        Route::post('dispensary/{dispensaryCase}/doctor-check/verify', [DispensaryDoctorCheckController::class, 'verify'])
-            ->whereUuid('dispensaryCase')->middleware(['permission:dispensary.doctor_check.own,dispensary.doctor_check.override.branch', 'throttle:20,1'])->name('dispensary.doctor-check.verify');
-        Route::post('dispensary/{dispensaryCase}/doctor-check/send-back', [DispensaryDoctorCheckController::class, 'sendBack'])
-            ->whereUuid('dispensaryCase')->middleware(['permission:dispensary.doctor_check.own,dispensary.doctor_check.override.branch', 'throttle:20,1'])->name('dispensary.doctor-check.send-back');
         Route::get('dispensary-settings', [DispensarySettingsController::class, 'show'])
             ->middleware(['permission:dispensary.settings.manage.branch', 'sensitive.no-store'])->name('dispensary-settings.show');
         Route::put('dispensary-settings', [DispensarySettingsController::class, 'update'])
@@ -1447,6 +1440,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('inventory/stock-requests', [InventoryOperationsController::class, 'createStockRequest'])->middleware(['permission:inventory.stock_requests.create.branch', 'throttle:30,1'])->name('inventory.stock-requests.store');
         Route::post('inventory/stock-requests/{stockRequest}/approve', [InventoryOperationsController::class, 'approveStockRequest'])->middleware(['permission:inventory.stock_requests.approve.branch', 'throttle:20,1'])->name('inventory.stock-requests.approve');
         Route::post('inventory/stock-requests/{stockRequest}/reject', [InventoryOperationsController::class, 'rejectStockRequest'])->middleware(['permission:inventory.stock_requests.approve.branch', 'throttle:20,1'])->name('inventory.stock-requests.reject');
+        Route::post('inventory/stock-requests/{stockRequest}/withdraw', [InventoryOperationsController::class, 'withdrawStockRequest'])->middleware(['permission:inventory.stock_requests.create.branch', 'throttle:20,1'])->name('inventory.stock-requests.withdraw');
         Route::post('inventory/stock-requests/{stockRequest}/dispatch', [InventoryOperationsController::class, 'dispatchStockRequest'])->middleware(['permission:inventory.transfers.dispatch.branch', 'throttle:20,1'])->name('inventory.stock-requests.dispatch');
         Route::post('inventory/stock-requests/{stockRequest}/receive', [InventoryOperationsController::class, 'receiveStockRequest'])->middleware(['permission:inventory.transfers.receive.branch', 'throttle:20,1'])->name('inventory.stock-requests.receive');
         Route::post('inventory/stock-requests/{stockRequest}/differences', [InventoryOperationsController::class, 'resolveTransferDifference'])->middleware(['permission:inventory.variances.approve.branch', 'throttle:20,1'])->name('inventory.stock-requests.differences.resolve');

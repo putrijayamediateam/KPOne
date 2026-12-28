@@ -2,14 +2,7 @@
 import { router } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import type { PatientBoardRow, QueueRow } from '@/types';
 const props = defineProps<{
     row: PatientBoardRow;
@@ -202,76 +195,56 @@ const submit = (replaceWith?: string) => {
     >
         {{ row.callHold?.active ? 'Ready to be called' : 'Mark not ready' }}
     </Button>
-    <Dialog v-model:open="open">
-        <DialogContent
-            :show-close-button="false"
-            class="max-h-[90dvh] overflow-y-auto"
-        >
-            <DialogHeader>
-                <DialogTitle>{{
-                    row.callHold?.active
-                        ? 'Ready to be called?'
-                        : 'Not ready to call'
-                }}</DialogTitle>
-                <DialogDescription>{{
-                    row.callHold?.active
-                        ? 'Clear this flag when the issue is resolved. The doctor will be notified.'
-                        : 'Select an administrative reason. The queue order and patient number stay unchanged.'
-                }}</DialogDescription>
-            </DialogHeader>
-            <p v-if="row.callHold?.active" class="break-words">
-                {{ row.callHold.reason }}
-            </p>
-            <label v-if="canNote" class="grid gap-2"
-                ><span>Panel note (optional)</span>
-                <textarea
-                    v-model="panelNote"
-                    maxlength="500"
-                    rows="3"
-                    placeholder="For example: Balance RM 120 on the Panel portal"
-                    class="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                    data-testid="readiness-panel-note"
-                ></textarea>
-                <span class="text-xs text-muted-foreground"
-                    >The doctor sees this note in the Payment column.</span
-                >
-            </label>
-            <label v-else class="grid gap-2"
-                ><span>Reason</span>
-                <select
-                    v-model="reason"
-                    class="min-h-11 w-full rounded-md border bg-background px-3"
-                >
-                    <option value="">Select a reason</option>
-                    <option
-                        v-for="item in reasons"
-                        :key="item[0]"
-                        :value="item[0]"
-                    >
-                        {{ item[1] }}
-                    </option>
-                </select>
-            </label>
-            <p v-if="error" role="alert" class="text-sm text-destructive">
-                {{ error }}
-            </p>
-            <DialogFooter>
-                <Button
-                    type="button"
-                    variant="outline"
-                    class="min-h-11"
-                    :disabled="busy"
-                    @click="open = false"
-                    >Cancel</Button
-                >
-                <Button
-                    type="button"
-                    class="min-h-11"
-                    :disabled="busy"
-                    @click="submit()"
-                    >Confirm</Button
-                >
-            </DialogFooter>
-        </DialogContent>
-    </Dialog>
+    <OperationalConfirmDialog
+        v-model:open="open"
+        :title="
+            row.callHold?.active
+                ? 'Ready to be called?'
+                : 'Mark as not ready to call?'
+        "
+        :description="
+            row.callHold?.active
+                ? 'Clear this flag when the issue is resolved. The doctor will be notified.'
+                : 'Select an administrative reason. The queue order and patient number stay unchanged.'
+        "
+        :hero="{
+            label: 'Queue number',
+            value: row.queueNumber,
+            detail: row.patientName,
+        }"
+        confirm-label="Confirm"
+        :processing="busy"
+        :error="error"
+        @confirm="submit()"
+    >
+        <p v-if="row.callHold?.active" class="break-words">
+            {{ row.callHold.reason }}
+        </p>
+        <label v-if="canNote" class="grid gap-2"
+            ><span>Panel note (optional)</span>
+            <textarea
+                v-model="panelNote"
+                maxlength="500"
+                rows="3"
+                placeholder="For example: Balance RM 120 on the Panel portal"
+                class="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                data-testid="readiness-panel-note"
+            ></textarea>
+            <span class="text-xs text-muted-foreground"
+                >The doctor sees this note in the Payment column.</span
+            >
+        </label>
+        <label v-else class="grid gap-2"
+            ><span>Reason</span>
+            <select
+                v-model="reason"
+                class="min-h-11 w-full rounded-md border bg-background px-3"
+            >
+                <option value="">Select a reason</option>
+                <option v-for="item in reasons" :key="item[0]" :value="item[0]">
+                    {{ item[1] }}
+                </option>
+            </select>
+        </label>
+    </OperationalConfirmDialog>
 </template>

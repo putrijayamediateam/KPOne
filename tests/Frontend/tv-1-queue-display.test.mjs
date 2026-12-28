@@ -194,8 +194,10 @@ test('the TV keeps running unattended: sound prompt does not cover the calls, lo
     assert.ok(screen.includes("addEventListener('voiceschanged', loadVoices)"));
     assert.ok(screen.includes('AUTH_RETRY_MILLISECONDS'));
     assert.ok(screen.includes('sessionEnded.value = false;'));
-    assert.ok(
-        screen.includes("window.confirm('Sign out of this TV display?')"),
+    assert.ok(screen.includes('@click="signingOut = true"'));
+    assert.match(
+        screen,
+        /title="Sign out of this TV\?"[\s\S]*@confirm="signOut"/,
     );
     assert.doesNotMatch(
         screen,

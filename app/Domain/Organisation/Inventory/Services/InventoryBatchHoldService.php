@@ -80,6 +80,7 @@ final class InventoryBatchHoldService
         $data = Validator::make($input, ['q' => ['nullable', 'string', 'max:100'], 'page' => ['sometimes', 'integer', 'min:1', 'max:10000'], 'show' => ['nullable', Rule::in(['all', 'held'])]])->validate();
         $held = ($data['show'] ?? 'all') === 'held';
         $base = fn () => DB::table('inventory_batches as b')->join('inventory_skus as s', 's.id', '=', 'b.inventory_sku_id')
+            ->join('inventory_items as i', fn ($q) => $q->on('i.id', '=', 's.inventory_item_id')->on('i.organisation_id', '=', 's.organisation_id'))
             ->leftJoin('inventory_batch_hold_states as h', fn ($q) => $q->on('h.inventory_batch_id', '=', 'b.id')->where('h.branch_id', $branch->id))
             ->leftJoin('inventory_batch_hold_actions as a', 'a.id', '=', 'h.active_action_id')
             ->where('b.organisation_id', $actor->organisation_id)
@@ -88,7 +89,7 @@ final class InventoryBatchHoldService
         // CL3 (demo All / Held): counts across every page for the same search, then the chosen view.
         $counts = ['all' => $base()->count(), 'held' => $base()->whereNotNull('a.id')->count()];
         $page = $base()->when($held, fn ($q) => $q->whereNotNull('a.id'))
-            ->orderBy('s.sku_code')->orderBy('b.expiry_date')->orderBy('b.id')->paginate(25, ['b.public_id', 'b.batch_number', 'b.expiry_date', 'b.status', 's.sku_code', 'h.lock_version', 'a.reason', 'a.actor_user_id'], 'page', (int) ($data['page'] ?? 1));
+            ->orderBy('s.sku_code')->orderBy('b.expiry_date')->orderBy('b.id')->paginate(25, ['b.public_id', 'b.batch_number', 'b.expiry_date', 'b.status', 's.sku_code', 'i.generic_name', 'i.strength', 'h.lock_version', 'a.reason', 'a.actor_user_id'], 'page', (int) ($data['page'] ?? 1));
 
         // CL3 (demo "Selected batch"): the latest hold actions on each listed batch at this branch, names by the
         // staff-directory rule. Reasons and times only; placing or releasing never changed a quantity.

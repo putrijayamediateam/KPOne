@@ -561,8 +561,20 @@ const clearLimit = () => {
         </div>
         <OperationalConfirmDialog
             :open="clearing !== null"
-            :title="`Clear ${clearing?.row.name ?? ''}'s ${clearing?.capability === 'panel' ? 'Panel' : 'Pay later'} approval limit of ${myr(clearing ? (currentLimit(clearing.row, clearing.capability) ?? 0) : 0)}?`"
+            title="Clear this limit?"
             description="The limit is removed for this approver at this branch. You can set a new one at any time."
+            :hero="{
+                label:
+                    clearing?.capability === 'panel'
+                        ? 'Panel approval limit'
+                        : 'Pay later approval limit',
+                value: myr(
+                    clearing
+                        ? (currentLimit(clearing.row, clearing.capability) ?? 0)
+                        : 0,
+                ),
+                detail: `${clearing?.row.name ?? ''} · ${branch.name}`,
+            }"
             confirm-label="Clear limit"
             processing-label="Clearing…"
             :processing="saving"

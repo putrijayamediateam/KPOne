@@ -1310,12 +1310,15 @@ const categoryChips = computed(() => {
         <OperationalConfirmDialog
             :open="withdrawing !== null"
             title="Cancel this claim?"
-            :description="
-                withdrawing
-                    ? `${withdrawing.number} · ${withdrawing.amount}. It is kept as cancelled and nobody approves it.`
-                    : ''
-            "
+            description="It is kept as cancelled and nobody approves it."
+            :hero="{
+                label: 'Claim',
+                value: withdrawing?.amount,
+                detail: withdrawing?.number,
+            }"
+            destructive
             confirm-label="Cancel claim"
+            cancel-label="Keep claim"
             processing-label="Cancelling…"
             :processing="busy"
             :error="errors.claims"
@@ -1331,12 +1334,18 @@ const categoryChips = computed(() => {
                     : 'Reject this claim?'
             "
             :description="
-                decision.row
-                    ? decision.kind === 'approve'
-                        ? `${decision.row.person} · ${decision.row.number} · ${decision.row.amount}. It is decided as sent; it then waits for payment.`
-                        : `${decision.row.person} · ${decision.row.number} · ${decision.row.amount}. The rejection is kept with its reason.`
-                    : ''
+                decision.kind === 'approve'
+                    ? 'It is decided as sent; it then waits for payment.'
+                    : 'The rejection is kept with its reason.'
             "
+            :hero="{
+                label: 'Claim',
+                value: decision.row?.amount,
+                detail: decision.row
+                    ? `${decision.row.person} · ${decision.row.number}`
+                    : '',
+            }"
+            :destructive="decision.kind === 'reject'"
             :confirm-label="decision.kind === 'approve' ? 'Approve' : 'Reject'"
             processing-label="Saving…"
             :processing="busy"
@@ -1389,12 +1398,15 @@ const categoryChips = computed(() => {
 
         <OperationalConfirmDialog
             :open="payment.row !== null"
-            title="Record payment"
-            :description="
-                payment.row
-                    ? `${payment.row.person} · ${payment.row.number} · ${payment.row.amount}. KPJaya pays nothing; this records that it was paid outside KPJaya.`
-                    : ''
-            "
+            title="Record this payment?"
+            description="KPJaya pays nothing; this records that it was paid outside KPJaya."
+            :hero="{
+                label: 'Claim to pay',
+                value: payment.row?.amount,
+                detail: payment.row
+                    ? `${payment.row.person} · ${payment.row.number}`
+                    : '',
+            }"
             confirm-label="Record payment"
             processing-label="Saving…"
             :processing="busy"
@@ -1456,11 +1468,15 @@ const categoryChips = computed(() => {
         <OperationalConfirmDialog
             :open="reversal.row !== null"
             title="Reverse this payment?"
-            :description="
-                reversal.row
-                    ? `${reversal.row.number} · ${reversal.row.amount}. The claim goes back to Approved, and both the payment and its reversal are kept.`
-                    : ''
-            "
+            description="The claim goes back to Approved, and both the payment and its reversal are kept."
+            :hero="{
+                label: 'Payment',
+                value: reversal.row?.amount,
+                detail: reversal.row
+                    ? `${reversal.row.person} · ${reversal.row.number}`
+                    : '',
+            }"
+            destructive
             confirm-label="Reverse payment"
             processing-label="Saving…"
             :processing="busy"

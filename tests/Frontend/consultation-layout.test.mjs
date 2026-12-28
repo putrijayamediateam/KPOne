@@ -6,6 +6,10 @@ const treatment = readFileSync(
     'resources/js/pages/Clinical/Partials/TreatmentPlanPanel.vue',
     'utf8',
 );
+const allergyBar = readFileSync(
+    'resources/js/pages/Clinical/Partials/AllergyBar.vue',
+    'utf8',
+);
 const safety = readFileSync(
     'resources/js/pages/Clinical/Partials/AllergyProblemPanel.vue',
     'utf8',
@@ -30,7 +34,7 @@ test('Consultation like the prototype (20 Dec 2026): the hero card on top, then 
     );
     const actions = treatment.slice(
         treatment.indexOf('data-testid="consultation-treatment-actions"'),
-        treatment.indexOf('<Dialog v-model:open="sendOpen">'),
+        treatment.indexOf('v-model:open="sendOpen"'),
     );
     assert.ok(!actions.includes('Complete Consultation'));
     assert.ok(actions.includes('Save Treatment Plan'));
@@ -61,11 +65,17 @@ test('Compact safety and moved actions retain selectors, labels and existing gua
         'Underlying conditions',
         'Add problem',
         'Resolved problems',
-        'Review for this consultation',
-        'Declare no known allergies',
-        'Record allergy',
     ]) {
         assert.ok(safety.includes(label));
+    }
+
+    // Owner, 28 Dec 2026: allergies are recorded in the blue card; one press records and reviews.
+    for (const label of [
+        'No known allergies',
+        'Still correct',
+        '+ Add allergy',
+    ]) {
+        assert.ok(allergyBar.includes(label), label);
     }
 
     assert.ok(show.includes('@save-and-hold="saveAndHold"'));
@@ -102,13 +112,11 @@ test('Compact orders and vitals retain mounted editors separate from draft state
     );
     assert.ok(treatment.includes('item.administration_instruction'));
     assert.ok(show.includes('const vitalsExpanded = ref(false)'));
-    assert.ok(show.includes('Record new'));
+    // Owner, 28 Dec 2026: vitals are typed in the blue card, so its tiles are the summary (a dash when empty).
     assert.match(show, /Record\s+vital\s+signs/);
-    assert.ok(show.includes('No vital signs recorded.'));
     assert.ok(show.includes('Vital signs'));
-    assert.ok(show.includes('data-testid="vitals-summary"'));
+    assert.ok(show.includes('data-testid="consultation-hero-vitals"'));
     assert.ok(show.includes("key.startsWith('vitals.')"));
-    assert.ok(safety.includes('Allergy details'));
     assert.ok(safety.includes('Condition details'));
 });
 
@@ -153,9 +161,8 @@ test('Payment badge is read-only, Panel note is conditional, and visit metadata 
 
 test('Yezza grid aligns patient halves and groups the full record into one card', () => {
     assert.ok(show.includes('data-testid="consultation-patient-grid"'));
-    assert.ok(safety.includes('sm:grid-cols-[minmax(0,11fr)_minmax(0,9fr)]'));
-    assert.ok(safety.includes('sm:items-stretch'));
-    assert.ok(safety.includes('sm:border-l'));
+    // Owner, 28 Dec 2026: the card below holds only the conditions, so it no longer splits in two halves.
+    assert.ok(!safety.includes('allergies'));
     // Page review 20: the queue number shows once, in the header chip.
     assert.ok(!show.includes('Queue No:'));
     const card = show.slice(
@@ -167,11 +174,10 @@ test('Yezza grid aligns patient halves and groups the full record into one card'
         assert.ok(card.includes(label));
     }
 
-    // Consultation like the prototype (20 Dec 2026): the vitals card (boxes to type in) is in the left column,
-    // opened from "Record vital signs"; Save clinical record is in the hero card.
+    // Owner, 28 Dec 2026: "Record vital signs" turns the blue card's tiles into boxes, above the columns.
     assert.ok(
-        show.indexOf('data-testid="consultation-vitals-bar"') >
-            show.indexOf('data-testid="consultation-record-column"'),
+        show.indexOf('data-testid="consultation-vitals-bar"') <
+            show.indexOf('data-testid="consultation-columns"'),
     );
 
     assert.ok(
@@ -215,7 +221,7 @@ test('Consultation keeps the side panel, a written back link and a one-line name
     assert.ok(show.includes('title="Record vital signs"'));
 });
 
-test('Safety cells use matching title, summary and action rows with separated allergy controls', () => {
+test('The conditions card keeps its title, summary and action rows', () => {
     assert.ok(safety.includes('data-testid="underlying-conditions-summary"'));
     const underlying = safety.slice(
         safety.indexOf('data-testid="underlying-conditions-summary"'),
@@ -229,5 +235,4 @@ test('Safety cells use matching title, summary and action rows with separated al
         underlying.indexOf('problems.resolved.length') <
             underlying.indexOf('Add problem'),
     );
-    assert.ok(safety.includes('class="flex flex-wrap items-center gap-2"'));
 });

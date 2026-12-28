@@ -46,6 +46,7 @@ export type PackConversion = {
 
 const props = defineProps<{
     skuPublicId: string;
+    itemName?: string;
     block: PackConversion;
     filters?: { q: string; status: string };
 }>();
@@ -455,6 +456,11 @@ const withdraw = () =>
             :open="stopping"
             title="Stop using the pack conversion?"
             :description="`Dispensary will go back to ${unit} for this item once someone else has checked this.`"
+            :hero="{
+                label: 'Pack conversion',
+                value: itemName ?? 'This item',
+                detail: `Back to ${unit}`,
+            }"
             confirm-label="Propose the stop"
             processing-label="Proposing…"
             :processing="proposal.processing"
@@ -466,6 +472,12 @@ const withdraw = () =>
             :open="withdrawing"
             title="Withdraw this change?"
             description="The pack conversion in use stays as it is. Nothing is deleted."
+            :hero="{
+                label: 'Pack conversion',
+                value: itemName ?? 'This item',
+                detail: 'Change waiting for a check',
+            }"
+            destructive
             confirm-label="Withdraw"
             processing-label="Withdrawing…"
             :processing="decision.processing"
@@ -476,6 +488,11 @@ const withdraw = () =>
             :open="refusing"
             title="Refuse this change?"
             description="The pack conversion in use stays as it is."
+            :hero="{
+                label: 'Pack conversion',
+                value: itemName ?? 'This item',
+                detail: 'Change waiting for a check',
+            }"
             confirm-label="Refuse"
             processing-label="Refusing…"
             destructive

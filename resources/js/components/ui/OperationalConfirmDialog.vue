@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { AlertTriangle, CircleHelp, LoaderCircle } from '@lucide/vue';
+import { LoaderCircle } from '@lucide/vue';
 import { useId, useTemplateRef } from 'vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
+import type { ConfirmHeroFacts } from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
@@ -16,6 +18,8 @@ const props = withDefaults(
         open: boolean;
         title: string;
         description: string;
+        /** The big card: the record or amount this question is about. */
+        hero?: ConfirmHeroFacts;
         confirmLabel: string;
         processingLabel?: string;
         cancelLabel?: string;
@@ -33,6 +37,7 @@ const props = withDefaults(
         processingAction?: 'confirm' | 'secondary';
     }>(),
     {
+        hero: undefined,
         cancelLabel: 'Cancel',
         processingLabel: 'Working…',
         processing: false,
@@ -115,56 +120,42 @@ const onOpenAutoFocus = (event: Event) => {
 <template>
     <Dialog :open="open" @update:open="updateOpen">
         <DialogContent
-            class="gap-5 border-border/80 bg-popover p-5 shadow-2xl shadow-black/15 sm:max-w-md sm:p-6 dark:border-border"
+            class="confirm-card sm:max-w-md"
             :show-close-button="!processing"
             @open-auto-focus="onOpenAutoFocus"
         >
-            <DialogHeader class="gap-3 text-left">
-                <div class="flex items-start gap-3.5">
-                    <!-- UX-10: a caller without its own icon gets a default one, so the tile is never empty;
-                         a destructive question uses the destructive tone so the glyph shows in both themes. -->
-                    <div
-                        class="grid size-10 shrink-0 place-items-center rounded-xl"
-                        :class="
-                            destructive
-                                ? 'bg-destructive/10 text-destructive dark:bg-destructive/15'
-                                : 'bg-brand/10 text-brand-strong dark:bg-brand/15'
-                        "
-                        data-testid="confirm-dialog-icon"
-                        aria-hidden="true"
-                    >
-                        <slot name="icon">
-                            <AlertTriangle v-if="destructive" class="size-5" />
-                            <CircleHelp v-else class="size-5" />
-                        </slot>
-                    </div>
-                    <div class="min-w-0 space-y-1.5">
-                        <DialogTitle class="text-lg leading-6">{{ title }}</DialogTitle>
-                        <DialogDescription class="leading-5">{{ description }}</DialogDescription>
-                    </div>
-                </div>
+            <DialogHeader>
+                <DialogTitle>{{ title }}</DialogTitle>
             </DialogHeader>
 
-            <slot />
+            <ConfirmHero v-if="hero" v-bind="hero" :destructive="destructive" />
 
-            <p
-                v-if="confirmDisabled && confirmDisabledReason"
-                :id="reasonId"
-                class="text-sm text-muted-foreground"
-                data-testid="confirm-disabled-reason"
-            >
-                {{ confirmDisabledReason }}
-            </p>
+            <div class="confirm-panel">
+                <DialogDescription>{{ description }}</DialogDescription>
 
-            <p
-                v-if="error"
-                role="alert"
-                class="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-sm text-destructive"
-            >
-                {{ error }}
-            </p>
+                <div v-if="$slots.default" class="grid min-w-0 gap-3 empty:hidden">
+                    <slot />
+                </div>
 
-            <DialogFooter class="gap-2 sm:flex-wrap sm:gap-2">
+                <p
+                    v-if="confirmDisabled && confirmDisabledReason"
+                    :id="reasonId"
+                    class="text-sm text-muted-foreground"
+                    data-testid="confirm-disabled-reason"
+                >
+                    {{ confirmDisabledReason }}
+                </p>
+
+                <p
+                    v-if="error"
+                    role="alert"
+                    class="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+                >
+                    {{ error }}
+                </p>
+            </div>
+
+            <DialogFooter class="confirm-actions">
                 <Button
                     ref="cancelButton"
                     type="button"

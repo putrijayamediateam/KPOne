@@ -24,6 +24,28 @@ final class MedicineOptionSettingsService
 
     public function __construct(private TransactionalActorAuthority $authority, private BranchAccessService $branches, private AuditRecorder $audit) {}
 
+    /**
+     * Prototype parity (24 Dec 2026): the lists doctors pick from, shown read-only on a product's card in Product & service.
+     * Null for someone who cannot manage them.
+     *
+     * @return list<array{type: string, label: string, options: list<string>, more: int}>|null
+     */
+    public function summary(User $actor): ?array
+    {
+        if (! $actor->can(self::PERMISSION)) {
+            return null;
+        }
+        $types = ['frequency', 'duration', 'instruction', 'dosage_unit'];
+        $rows = CatalogueOption::query()->where('organisation_id', $actor->organisation_id)->whereIn('option_type', $types)->where('is_active', true)
+            ->orderBy('label')->orderBy('id')->get(['option_type', 'label'])->groupBy('option_type');
+
+        return array_map(function (string $type) use ($rows): array {
+            $labels = array_values(array_map(fn ($label): string => (string) $label, ($rows[$type] ?? collect())->pluck('label')->all()));
+
+            return ['type' => $type, 'label' => self::TABS[$type], 'options' => array_slice($labels, 0, 8), 'more' => max(0, count($labels) - 8)];
+        }, $types);
+    }
+
     /** @return array<string, mixed> */
     public function index(User $actor, string $type, string $search, int $page): array
     {

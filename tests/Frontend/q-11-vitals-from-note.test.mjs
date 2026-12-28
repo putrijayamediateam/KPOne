@@ -183,7 +183,8 @@ test('the consultation page auto-fills empty boxes after a typing pause, announc
     assert.match(show, /planFill\(\s*noteVitals\.value,\s*boxesForPlan\(\)/);
     assert.match(fill, /noteVitalsPlan\.value/);
     assert.match(fill, /appliedFromNote/);
-    assert.match(fill, /vitalsExpanded\.value = true/);
+    // Owner, 28 Dec 2026: the blue card's tiles show the filled values, so the boxes stay closed while typing the note.
+    assert.doesNotMatch(fill, /vitalsExpanded\.value = true/);
     assert.match(
         show,
         /watch\(noteForVitals,[\s\S]{0,80}autoFillVitalsFromNote/,

@@ -469,6 +469,10 @@ final class RfqTest extends VisitTestCase
         $this->quote($f['finance'], $round, 0, [[false, '12.00', '30'], [false, '5.00', '1']]);
         $row = $this->actingAs($f['finance'])->get(route('inventory.rfqs'))->viewData('page')['props']['rfqs']['rounds']['rows'][0];
         $this->assertSame([1, 'quotes_in'], [$row['quotesIn'], $row['state']]);
+        // Inventory page 6 (22 Dec 2026): one list row per supplier; a two-line quote shows its total.
+        $this->assertSame(['quoted', 'draft', 'draft'], array_column($row['rfqs'], 'status'));
+        $this->assertStringEndsWith(' total', $row['rfqs'][0]['price']);
+        $this->assertSame([true, true, null], [$row['rfqs'][0]['lowest'], $row['rfqs'][0]['canChoose'], $row['rfqs'][1]['price']]);
         $this->assertSame('Inventory/RfqRound', $this->actingAs($f['finance'])->get(route('inventory.rfqs.round', ['round' => $round]))->assertOk()->viewData('page')['component']);
         // HTTP actions return to the round with the reason shown.
         $rfq = $this->rfq($round, 1);
@@ -476,6 +480,12 @@ final class RfqTest extends VisitTestCase
             ->assertRedirect(route('inventory.rfqs.round', ['round' => $round]))->assertSessionHasErrors('status');
         $this->actingAs($f['finance'])->post(route('inventory.rfqs.act', ['rfq' => $rfq->public_id, 'action' => 'sent']), ['expected_branch_id' => $this->branch->id, 'lock_version' => (int) $rfq->lock_version, 'round_public_id' => $round])
             ->assertRedirect(route('inventory.rfqs.round', ['round' => $round]))->assertSessionHasNoErrors();
+        // Inventory page 6 (23 Dec 2026): the list opens the quote pop-up over itself and comes back to the list.
+        $listed = $this->actingAs($f['finance'])->get(route('inventory.rfqs', ['round' => $round, 'act' => 'quote', 'rfq' => $rfq->public_id]))->assertOk()->viewData('page')['props'];
+        $this->assertSame($round, $listed['quoteRound']['round']['publicId']);
+        $this->assertNull($this->actingAs($f['finance'])->get(route('inventory.rfqs'))->viewData('page')['props']['quoteRound']);
+        $this->actingAs($f['finance'])->post(route('inventory.rfqs.act', ['rfq' => $rfq->public_id, 'action' => 'quote']), ['expected_branch_id' => $this->branch->id, 'lock_version' => 1, 'round_public_id' => $round, 'from' => 'list'])
+            ->assertRedirect(route('inventory.rfqs', ['round' => $round, 'act' => 'quote', 'rfq' => $rfq->public_id]))->assertSessionHasErrors();
     }
 
     public function test_review_fixes_bind_convert_to_the_page_and_keep_keys_suppliers_and_amounts_safe(): void

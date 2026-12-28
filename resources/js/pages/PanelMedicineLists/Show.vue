@@ -746,8 +746,13 @@ const footerButton = 'h-11 rounded-full px-5 font-semibold';
 
         <OperationalConfirmDialog
             v-model:open="submitOpen"
-            title="Send for approval"
-            :description="`${list.panel} · ${list.month}`"
+            title="Send for approval?"
+            description="Someone else then approves it."
+            :hero="{
+                label: 'Medicine list',
+                value: list.month,
+                detail: list.panel,
+            }"
             confirm-label="Send for approval"
             :processing="busy"
             :error="dialogError"
@@ -755,8 +760,13 @@ const footerButton = 'h-11 rounded-full px-5 font-semibold';
         />
         <OperationalConfirmDialog
             v-model:open="withdrawOpen"
-            title="Take back to draft"
-            :description="`${list.panel} · ${list.month}`"
+            title="Take back to draft?"
+            description="You can change the sheets and send it again."
+            :hero="{
+                label: 'Medicine list',
+                value: list.month,
+                detail: list.panel,
+            }"
             confirm-label="Take back to draft"
             :processing="busy"
             :error="dialogError"
@@ -765,7 +775,12 @@ const footerButton = 'h-11 rounded-full px-5 font-semibold';
         <OperationalConfirmDialog
             v-model:open="approveOpen"
             title="Approve this list?"
-            :description="`${list.panel}'s ${list.month} list applies to Panel visits from the date you choose.`"
+            description="It applies to Panel visits from the date you choose."
+            :hero="{
+                label: 'Medicine list',
+                value: list.month,
+                detail: list.panel,
+            }"
             confirm-label="Approve"
             :error="errors.effective_from ? '' : dialogError"
             :processing="busy"
@@ -796,6 +811,11 @@ const footerButton = 'h-11 rounded-full px-5 font-semibold';
             v-model:open="rejectOpen"
             title="Reject this list?"
             description="The Panel Officer sees your reason and starts a new list."
+            :hero="{
+                label: 'Medicine list',
+                value: list.month,
+                detail: list.panel,
+            }"
             confirm-label="Reject"
             destructive
             :error="dialogError"
@@ -819,7 +839,12 @@ const footerButton = 'h-11 rounded-full px-5 font-semibold';
         <OperationalConfirmDialog
             v-model:open="discardOpen"
             title="Discard this draft?"
-            :description="`${list.panel}'s ${list.month} draft is closed and kept as history. You can start a new list.`"
+            description="The draft is closed and kept as history. You can start a new list."
+            :hero="{
+                label: 'Medicine list',
+                value: list.month,
+                detail: list.panel,
+            }"
             confirm-label="Discard draft"
             destructive
             :error="dialogError"

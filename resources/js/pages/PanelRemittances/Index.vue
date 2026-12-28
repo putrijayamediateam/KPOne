@@ -6,6 +6,7 @@ import PanelHubTabs from '@/components/panel/PanelHubTabs.vue';
 import PanelStatementHelper from '@/components/panel/PanelStatementHelper.vue';
 import type { Statement } from '@/components/panel/PanelStatementHelper.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import { DateField } from '@/components/ui/date-field';
 import {
     Dialog,
@@ -1741,13 +1742,19 @@ const fieldBox =
                 <form class="space-y-4" @submit.prevent="sendReverse">
                     <div>
                         <DialogTitle class="text-[20px] font-bold"
-                            >Reverse a Panel payment</DialogTitle
+                            >Reverse this Panel payment?</DialogTitle
                         >
                         <DialogDescription class="text-[14px]"
-                            >{{ picked.number }} ·
-                            {{ myr(picked.amountSen) }}</DialogDescription
+                            >The payment stays listed as reversed and no longer
+                            counts as received.</DialogDescription
                         >
                     </div>
+                    <ConfirmHero
+                        label="Panel payment"
+                        :value="myr(picked.amountSen)"
+                        :detail="picked.number"
+                        destructive
+                    />
                     <label class="grid gap-1 text-[13px] font-semibold">
                         <span>Reason *</span>
                         <select v-model="reverse.reason" :class="fieldBox">
@@ -1838,6 +1845,7 @@ const fieldBox =
             :open="pendingStatementParts !== null"
             title="Replace the current split?"
             description="Amounts you typed will be cleared."
+            :hero="{ label: 'Payment to split', value: myr(amountSen ?? 0) }"
             confirm-label="Replace split"
             @update:open="
                 (value) => {

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
-import { Download } from '@lucide/vue';
 import { ref } from 'vue';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 
@@ -99,17 +98,16 @@ function pick(): void {
                 <button
                     v-if="csvName && !downloadHref"
                     type="button"
-                    class="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border px-3.5 text-[13px] font-semibold hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    class="inline-flex min-h-11 items-center rounded-full border border-border px-3.5 text-[13px] font-semibold hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
                     @click="downloadCsv"
                 >
-                    <Download class="size-3.5" aria-hidden="true" />Download CSV
+                    Download CSV
                 </button>
                 <a
                     v-else-if="downloadHref"
                     :href="downloadHref"
-                    class="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border px-3.5 text-[13px] font-semibold hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    ><Download class="size-3.5" aria-hidden="true" />Download
-                    CSV</a
+                    class="inline-flex min-h-11 items-center rounded-full border border-border px-3.5 text-[13px] font-semibold hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
+                    >Download CSV</a
                 ></slot
             >
         </div>
@@ -162,15 +160,15 @@ function pick(): void {
                 >Branch follows the branch picker at the top.</span
             >
         </div>
-        <div v-if="!bare && rows.length" class="overflow-x-auto">
+        <div v-if="!bare" class="overflow-x-auto">
             <table class="w-full border-collapse text-[13px]">
                 <thead>
-                    <tr class="text-left text-muted-foreground">
+                    <tr>
                         <th
                             v-for="col in cols"
                             :key="col.h"
-                            class="border-b border-border px-2 py-2 font-medium"
-                            :class="col.right ? 'text-right' : ''"
+                            class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            :class="col.right ? '!text-right' : ''"
                         >
                             {{ col.h }}
                         </th>
@@ -180,12 +178,12 @@ function pick(): void {
                     <tr
                         v-for="(row, r) in rows"
                         :key="r"
-                        class="border-b border-border/60 last:border-0"
+                        class="[&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10"
                     >
                         <td
                             v-for="(cell, c) in row"
                             :key="c"
-                            class="px-2 py-2.5 tabular-nums"
+                            class="px-1.5 py-[9px] align-middle tabular-nums"
                             :class="[
                                 cols[c]?.right ? 'text-right' : '',
                                 c === 0 ? 'font-semibold' : '',
@@ -203,7 +201,10 @@ function pick(): void {
                 </tbody>
             </table>
         </div>
-        <p v-else-if="!bare" class="py-2 text-[13px] text-muted-foreground">
+        <p
+            v-if="!bare && !rows.length"
+            class="px-1.5 py-2 text-[13px] text-muted-foreground"
+        >
             {{ emptyText ?? 'Nothing to show for this period.' }}
         </p>
         <slot />

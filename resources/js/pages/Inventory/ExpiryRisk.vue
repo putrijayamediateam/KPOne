@@ -32,7 +32,7 @@ const props = defineProps<{ risk: Risk }>();
 const rows = computed(() =>
     props.risk.rows.map((r) => [
         r.sku,
-        r.expiry,
+        r.expiry.replace(/^\d{1,2} /, ''),
         qty(r.quantity, r.unit),
         r.mayExpire === null
             ? 'Yes, at current usage'

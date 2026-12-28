@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Domain\Access\BranchAccessService;
 use App\Domain\Clinical\Models\MedicineCatalogueItem;
 use App\Domain\Clinical\Services\MedicineAdministrationService;
+use App\Domain\Clinical\Services\MedicineOptionSettingsService;
 use App\Domain\Clinical\Services\UnifiedCatalogueSetupService;
 use App\Domain\Organisation\Inventory\Models\InventoryLocation;
 use App\Domain\Organisation\Inventory\Models\InventorySku;
@@ -73,6 +74,8 @@ class MedicineCatalogueController extends Controller
             ->selectRaw('COUNT(*) AS total, COUNT(*) FILTER (WHERE is_active) AS active, COUNT(*) FILTER (WHERE is_controlled) AS controlled')->first();
 
         return Inertia::render('Medicine/Index', [
+            // Prototype parity (24 Dec 2026): the prescribing lists, read-only on the product card.
+            'prescribingOptions' => app(MedicineOptionSettingsService::class)->summary($request->user()),
             'counts' => [
                 'all' => (int) ($counts->total ?? 0),
                 'active' => (int) ($counts->active ?? 0),

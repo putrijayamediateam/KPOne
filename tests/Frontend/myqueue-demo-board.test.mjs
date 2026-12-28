@@ -53,7 +53,6 @@ test('table rule: the reason folds under the patient on a narrow board, Actions 
 
 test('safety signals stay visible on the row, never only behind the chevron', () => {
     for (const text of [
-        'Medicine ready for your check',
         'Not ready to call',
         'Overridden by doctor',
         'No triage yet',
@@ -63,7 +62,6 @@ test('safety signals stay visible on the row, never only behind the chevron', ()
         assert.ok(board.includes(text), text);
     }
 
-    assert.match(board, /data-testid="dispensary-check-waiting"/);
     assert.match(board, /data-testid="call-readiness-badge"/);
     assert.match(board, /data-testid="triage-zone-chip"/);
     assert.match(board, /<CallReadinessActions/);

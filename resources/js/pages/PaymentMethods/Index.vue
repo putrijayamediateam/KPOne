@@ -610,7 +610,12 @@ const confirmDeactivate = () => {
         <OperationalConfirmDialog
             :open="deactivating !== null"
             title="Deactivate this payment method?"
-            :description="`${deactivating?.name ?? ''} will no longer be offered at checkout. Stored payments and receipts do not change.`"
+            description="It will no longer be offered at checkout. Stored payments and receipts do not change."
+            :hero="{
+                label: 'Payment method',
+                value: deactivating?.name,
+                detail: 'Now at checkout',
+            }"
             confirm-label="Deactivate"
             processing-label="Deactivating…"
             :processing="deactivateBusy"

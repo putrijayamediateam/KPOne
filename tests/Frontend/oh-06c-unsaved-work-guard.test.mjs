@@ -79,7 +79,7 @@ test('the dialog names what is unsaved', () => {
     assert.match(show, /items\.push\('diagnoses'\)/);
     assert.match(show, /items\.push\('treatment plan'\)/);
     assert.match(dialog, /unsavedItems/);
-    assert.match(dialog, /not saved yet/);
+    assert.match(dialog, /label: 'Not saved yet',\s+value: unsavedText/);
 });
 
 test('(3) "Save and hold" saves first and only holds on success, including a dirty treatment plan draft', () => {

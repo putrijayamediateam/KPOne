@@ -62,6 +62,6 @@ test('Billing hierarchy uses shared controls without raw underlined operational 
     assert.match(billing, /<OperationalSelect[\s\S]*label="Payment method"/);
     assert.match(billing, /<OperationalSelect[\s\S]*label="Verified Panel"/);
     assert.match(billing, /<StatusBadge :status="billing\.invoice\.status"/);
-    assert.match(billing, /variant="destructive"/);
+    assert.match(billing, /^\s+destructive$/m);
     assert.doesNotMatch(billing, /underline/);
 });

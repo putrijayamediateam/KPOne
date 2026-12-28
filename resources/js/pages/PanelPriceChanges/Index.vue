@@ -3,6 +3,7 @@ import { Head, router, usePage } from '@inertiajs/vue3';
 import { computed, reactive, ref } from 'vue';
 import PanelHubTabs from '@/components/panel/PanelHubTabs.vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import { DateField } from '@/components/ui/date-field';
 import {
     Dialog,
@@ -372,6 +373,18 @@ const pctText = (value: number) =>
         ? Math.round(Math.abs(value)).toLocaleString('en-MY')
         : Math.abs(value).toFixed(1);
 
+// The big card of the approve, withdraw and reject questions: which price, and what it becomes.
+const priceHero = computed(() => {
+    const row = open.value?.row;
+
+    return row
+        ? {
+              label: 'Panel price',
+              value: `${row.oldAmountSen === null ? '' : `${myr(row.oldAmountSen)} → `}${myr(row.newAmountSen)}`,
+              detail: `${row.panelName} · ${row.chargeName}`,
+          }
+        : undefined;
+});
 const approveText = computed(() => {
     const row = open.value?.row;
 
@@ -379,7 +392,6 @@ const approveText = computed(() => {
         return '';
     }
 
-    const from = row.oldAmountSen === null ? '' : `${myr(row.oldAmountSen)} → `;
     const change = changeOf(row);
     const pct =
         change && change.pct !== null
@@ -387,7 +399,7 @@ const approveText = computed(() => {
             : '';
 
     return [
-        `${row.panelName} · ${row.chargeName}: ${from}${myr(row.newAmountSen)}, starting ${row.effectiveLabel}.`,
+        `It starts ${row.effectiveLabel}.`,
         change?.large
             ? `Large change${pct}. Check the agreement reference.`
             : '',
@@ -1039,13 +1051,18 @@ const turnPage = (value: number) =>
                 <form class="space-y-4" @submit.prevent="act">
                     <div>
                         <DialogTitle class="text-[20px] font-bold"
-                            >Reject</DialogTitle
+                            >Reject this price change?</DialogTitle
                         >
                         <DialogDescription class="text-[14px]"
-                            >{{ open.row.panelName }} ·
-                            {{ open.row.chargeName }}</DialogDescription
+                            >The Panel Officer sees your
+                            reason.</DialogDescription
                         >
                     </div>
+                    <ConfirmHero
+                        v-if="priceHero"
+                        v-bind="priceHero"
+                        destructive
+                    />
                     <label class="grid gap-1 text-[13px] font-medium">
                         <span>Reason *</span>
                         <select v-model="rejectReason" :class="box">
@@ -1103,6 +1120,7 @@ const turnPage = (value: number) =>
             :open="open?.kind === 'approve'"
             title="Approve this price change?"
             :description="approveText"
+            :hero="priceHero"
             confirm-label="Approve"
             processing-label="Approving…"
             :processing="acting"
@@ -1113,6 +1131,7 @@ const turnPage = (value: number) =>
             :open="open?.kind === 'withdraw'"
             title="Withdraw this proposal?"
             description="Nothing changes in the Panel price."
+            :hero="priceHero"
             confirm-label="Withdraw"
             processing-label="Withdrawing…"
             destructive
@@ -1122,7 +1141,14 @@ const turnPage = (value: number) =>
         />
         <OperationalConfirmDialog
             :open="bulkOpen && selectedRows.length > 0"
-            :title="`Approve ${selectedRows.length} price ${selectedRows.length === 1 ? 'change' : 'changes'}?`"
+            title="Approve the selected price changes?"
+            :hero="{
+                label: 'Panel prices',
+                value: `${selectedRows.length} price ${selectedRows.length === 1 ? 'change' : 'changes'}`,
+                detail: [...new Set(selectedRows.map((r) => r.panelName))].join(
+                    ' · ',
+                ),
+            }"
             description="Each one is checked on its own. Any that cannot be approved are skipped. Review the refreshed lists and reasons after approval."
             confirm-label="Confirm approval"
             processing-label="Approving…"

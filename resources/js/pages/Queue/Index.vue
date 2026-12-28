@@ -25,6 +25,7 @@ import {
     DialogDescription,
     DialogTitle,
 } from '@/components/ui/dialog';
+import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { OperationalSelect } from '@/components/ui/select';
 import { useCallReadinessAlerts } from '@/composables/useCallReadinessAlerts';
 import { useTreatmentDoneAlerts } from '@/composables/useTreatmentDoneAlerts';
@@ -138,14 +139,6 @@ const tabs = computed<
         value: 'removed',
         label: 'Consultation Completed',
         count: live.value.tabCounts?.removed,
-        // Q-15: the doctor's own medicine checks waiting (only when above 0; not a second control, the tab is the control).
-        badge:
-            (live.value.checksWaiting ?? 0) > 0
-                ? {
-                      text: `${live.value.checksWaiting} to check`,
-                      srLabel: `${live.value.checksWaiting} medicine ${live.value.checksWaiting === 1 ? 'check' : 'checks'} waiting for you`,
-                  }
-                : undefined,
     },
 ]);
 const live = ref(props.snapshot);
@@ -314,7 +307,6 @@ const toBoardRow = (row: QueueRow): PatientBoardRow => ({
         row.operationalDate !== live.value.operationalDate,
     priority: row.priority,
     returnedFromDispensary: row.returnedFromDispensary,
-    dispensaryCheckWaiting: row.dispensaryCheckWaiting,
     statusLabel: row.isHeld
         ? row.isHeldTooLong
             ? 'On Hold · 30+ min'
@@ -1179,54 +1171,39 @@ onBeforeUnmount(() => {
             "
             @completed="refresh(1, 1, false)"
         />
-        <div
-            v-if="treatmentRow"
-            class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-            role="presentation"
-            @keydown.esc="treatmentRow = null"
+        <OperationalConfirmDialog
+            :open="treatmentRow !== null"
+            title="Call to a treatment room?"
+            description="The waiting-room TV shows and announces it. The consultation stays with the doctor."
+            :hero="{
+                label: 'Queue number',
+                value: treatmentRow?.queueNumber,
+                detail: treatmentRow?.patientName,
+            }"
+            confirm-label="Call to room"
+            processing-label="Calling…"
+            :processing="busyKey !== null"
+            :error="treatmentError"
+            @update:open="(open) => !open && (treatmentRow = null)"
+            @confirm="submitTreatmentCall"
         >
-            <section
-                class="w-full max-w-sm rounded-xl border bg-card p-5 shadow-xl"
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="treatment-call-title"
-            >
-                <h2 id="treatment-call-title" class="text-sm font-semibold">
-                    Call {{ treatmentRow.queueNumber }} to a treatment room
-                </h2>
-                <p class="mt-1 text-xs text-muted-foreground">
-                    The waiting-room TV shows and announces it. The consultation
-                    stays with the doctor.
-                </p>
-                <div class="mt-4">
-                    <OperationalSelect
-                        v-model="treatmentRoomId"
-                        label="Treatment room"
-                        placeholder="Choose room"
-                        :options="
-                            (treatmentRooms ?? []).map((room) => ({
-                                value: room.id,
-                                label: room.name,
-                            }))
-                        "
-                    />
-                    <InputError class="mt-2" :message="treatmentError" />
-                </div>
-                <div class="mt-4 flex justify-end gap-2">
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        @click="treatmentRow = null"
-                        >Cancel</Button
-                    >
-                    <Button
-                        size="sm"
-                        :disabled="busyKey !== null"
-                        @click="submitTreatmentCall"
-                        >Call to room</Button
-                    >
-                </div>
-            </section>
-        </div>
+            <div class="grid gap-1.5">
+                <label for="treatment-room" class="text-sm font-medium"
+                    >Treatment room</label
+                >
+                <OperationalSelect
+                    id="treatment-room"
+                    v-model="treatmentRoomId"
+                    label="Treatment room"
+                    placeholder="Choose room"
+                    :options="
+                        (treatmentRooms ?? []).map((room) => ({
+                            value: room.id,
+                            label: room.name,
+                        }))
+                    "
+                />
+            </div>
+        </OperationalConfirmDialog>
     </main>
 </template>

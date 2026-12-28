@@ -30,32 +30,32 @@ const confirmed = [
     [
         'resources/js/components/billing/BillingWorkspace.vue',
         /@click="\s*error = '';\s*voidOpen = true;\s*"/,
-        /title="`Void invoice \$\{billing\.invoice\?\.number/,
+        /title="Void this invoice\?"[\s\S]*?detail: `Invoice \$\{billing\.invoice\?\.number/,
     ],
     [
         'resources/js/components/billing/ReceiptRefunds.vue',
         /pending = \{\s*receipt: receipt\.publicId,/,
-        /`Approve refund of \$\{myr\(pending\.amountSen\)\} on receipt \$\{pending\.receiptNumber\}\?`/,
+        /'Approve this refund\?'[\s\S]*?value: myr\(pending\?\.amountSen \?\? 0\),\s+detail: `Receipt \$\{pending\?\.receiptNumber/,
     ],
     [
         'resources/js/pages/Billing/CashClosings.vue',
         /@click="approving = closing"/,
-        /`Approve the cash closing for \$\{dayLabel\(day\.businessDate\)\}\?`/,
+        /title="Approve this cash closing\?"[\s\S]*?detail: `Expected [^`]*dayLabel\(day\.businessDate\)/,
     ],
     [
         'resources/js/pages/PanelClaims/Show.vue',
         /confirmingDecision\.value = true;/,
-        /`Record \$\{decisionLabels\[decision\]\} for claim \$\{claim\.invoiceNumber\}\?`/,
+        /`Record this claim as \$\{decisionLabels\[decision\]\.toLowerCase\(\)\}\?`[\s\S]*?detail: `\$\{claim\.panelName\} · \$\{claim\.invoiceNumber\}/,
     ],
     [
         'resources/js/components/panel/PanelStatementHelper.vue',
         /@click="confirmingRemove = true"/,
-        /`Remove the statement uploaded/,
+        /title="Remove this statement\?"[\s\S]*?detail: `Uploaded /,
     ],
     [
         'resources/js/pages/BillingApprovalLimits/Index.vue',
         /@click="\s*clearing = \{ row, capability: 'panel' \}\s*"/,
-        /Clear \$\{clearing\?\.row\.name/,
+        /title="Clear this limit\?"[\s\S]*?detail:[^}]*clearing\?\.row\.name/,
     ],
 ];
 

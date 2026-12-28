@@ -644,7 +644,12 @@ const generalError = computed(
         <OperationalConfirmDialog
             :open="archiving !== null"
             title="Archive this supplier?"
-            :description="`${archiving?.name ?? ''} will show as Archived. Nothing is deleted, and you can activate the supplier again.`"
+            description="It will show as Archived. Nothing is deleted, and you can activate the supplier again."
+            :hero="{
+                label: 'Supplier',
+                value: archiving?.name,
+                detail: 'Now active',
+            }"
             confirm-label="Archive"
             destructive
             @update:open="

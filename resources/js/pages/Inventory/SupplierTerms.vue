@@ -19,7 +19,6 @@ import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
-import { StatusBadge } from '@/components/ui/status';
 import { formatRinggit, packLabel, ringgitToSen } from '@/lib/supplier-terms';
 
 type Row = {
@@ -54,6 +53,7 @@ const props = defineProps<{
     };
     nameChecks: NameCheck[];
     packChanges: Array<{
+        number?: string;
         skuCode: string;
         item: string;
         baseUnit: string;
@@ -249,7 +249,7 @@ const submitEdit = (row: Row) => {
                 <Button
                     v-if="terms.canManage"
                     type="button"
-                    class="min-h-11 w-full rounded-full px-[22px] font-semibold sm:w-auto lg:min-h-9"
+                    class="min-h-11 rounded-full bg-[#006ae0] px-3 py-[5px] text-xs font-semibold text-white hover:bg-[#006ae0]/90 lg:h-auto lg:min-h-0"
                     data-testid="terms-add"
                     @click="openAdd"
                     >Add a price list row</Button
@@ -271,7 +271,7 @@ const submitEdit = (row: Row) => {
         >
             <div>
                 <h2 class="text-base font-bold">Pack size changes</h2>
-                <p class="text-xs text-muted-foreground">
+                <p class="text-xs text-[#6e6e73] dark:text-muted-foreground">
                     When a supplier changes the pack, one person proposes it and
                     another (Director or Finance) verifies it. It applies to new
                     orders only.
@@ -283,15 +283,43 @@ const submitEdit = (row: Row) => {
             >
                 No pack size change waits for a check.
             </p>
-            <table v-else class="w-full text-left text-[13px]">
-                <thead class="text-xs text-muted-foreground">
-                    <tr class="border-b">
-                        <th class="px-2 py-2 font-medium">Product</th>
-                        <th class="px-2 py-2 font-medium">From</th>
-                        <th class="px-2 py-2 font-medium">To</th>
-                        <th class="px-2 py-2 font-medium">Proposed by</th>
-                        <th class="px-2 py-2 font-medium">Status</th>
-                        <th class="px-2 py-2">
+            <!-- Page 14 (24 Dec 2026): the prototype's table, No. column, amber chip and small Verify pill. -->
+            <table v-else class="w-full border-collapse text-[13px]">
+                <thead>
+                    <tr>
+                        <th
+                            class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                        >
+                            No.
+                        </th>
+                        <th
+                            class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                        >
+                            Product
+                        </th>
+                        <th
+                            class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                        >
+                            From
+                        </th>
+                        <th
+                            class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                        >
+                            To
+                        </th>
+                        <th
+                            class="hidden px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] md:table-cell dark:text-muted-foreground"
+                        >
+                            Proposed by
+                        </th>
+                        <th
+                            class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                        >
+                            Status
+                        </th>
+                        <th
+                            class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                        >
                             <span class="sr-only">Actions</span>
                         </th>
                     </tr>
@@ -300,19 +328,27 @@ const submitEdit = (row: Row) => {
                     <tr
                         v-for="change in packChanges"
                         :key="change.waiting.publicId"
-                        class="border-b last:border-b-0"
+                        class="[&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10"
                     >
-                        <td class="px-2 py-2.5 font-semibold">
-                            {{ change.skuCode }} · {{ change.item }}
+                        <td
+                            class="px-1.5 py-2.5 align-middle font-semibold whitespace-nowrap"
+                        >
+                            {{ change.number || '—' }}
                         </td>
-                        <td class="px-2 py-2.5">
+                        <td
+                            class="px-1.5 py-2.5 align-middle"
+                            :title="change.skuCode"
+                        >
+                            {{ change.item }}
+                        </td>
+                        <td class="px-1.5 py-2.5 align-middle">
                             {{
                                 change.current
                                     ? `${change.current.packUnit} of ${change.current.basePerPack}`
                                     : 'Not set'
                             }}
                         </td>
-                        <td class="px-2 py-2.5">
+                        <td class="px-1.5 py-2.5 align-middle">
                             {{
                                 change.waiting.stop
                                     ? 'Stop using packs'
@@ -321,25 +357,26 @@ const submitEdit = (row: Row) => {
                                       : 'Count it to check'
                             }}
                         </td>
-                        <td class="px-2 py-2.5">
+                        <td
+                            class="hidden px-1.5 py-2.5 align-middle md:table-cell"
+                        >
                             {{ change.waiting.proposedBy }} ·
                             {{ change.waiting.proposedOn }}
                         </td>
-                        <td class="px-2 py-2.5">
-                            <StatusBadge
-                                status="waiting"
-                                tone="warning"
-                                label="Waiting to verify"
-                            />
+                        <td class="px-1.5 py-2.5 align-middle">
+                            <span
+                                class="rounded-full bg-[#fff4dc] px-[9px] py-0.5 text-xs font-semibold whitespace-nowrap text-[#8a5a00] dark:bg-amber-500/15 dark:text-amber-200"
+                                >Waiting to verify</span
+                            >
                         </td>
-                        <td class="px-2 py-2.5 text-right">
+                        <td class="px-1.5 py-2.5 text-right align-middle">
                             <a
                                 :href="`/inventory/skus?q=${encodeURIComponent(change.skuCode)}`"
-                                class="inline-flex min-h-9 items-center rounded-full px-3.5 text-[13px] font-semibold"
+                                class="inline-flex min-h-11 items-center rounded-full px-3 py-[5px] text-xs font-semibold whitespace-nowrap lg:min-h-0"
                                 :class="
                                     change.waiting.canCheck
-                                        ? 'bg-primary text-primary-foreground'
-                                        : 'border'
+                                        ? 'bg-[#006ae0] text-white hover:bg-[#006ae0]/90'
+                                        : 'border border-[rgba(0,122,255,0.35)] bg-card text-[#006ae0] hover:bg-primary/10'
                                 "
                                 >{{
                                     change.waiting.canCheck ? 'Verify' : 'Open'

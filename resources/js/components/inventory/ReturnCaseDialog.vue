@@ -5,13 +5,7 @@
 import { useForm } from '@inertiajs/vue3';
 import { computed, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 
 export type ReturnableCase = {
     id: number;
@@ -19,6 +13,10 @@ export type ReturnableCase = {
     sku_code: string;
     batch_number: string;
     location: string;
+    number?: string | null;
+    item?: string | null;
+    quantity?: string | null;
+    stock_unit?: string;
 };
 
 const props = defineProps<{
@@ -38,6 +36,23 @@ const returnReasons: Record<string, string> = {
 
 const form = useForm({ return_reason: '', return_note: '' });
 const picked = computed(() => form.return_reason !== '');
+const hero = computed(() => {
+    const row = props.row;
+    const item = row?.item ?? row?.sku_code;
+    const where = [row?.sku_code, `batch ${row?.batch_number}`, row?.location];
+
+    return row?.quantity && props.mode === 'writeoff'
+        ? {
+              label: 'Write-off',
+              value: `${Number(row.quantity)} ${row.stock_unit ?? ''}`.trim(),
+              detail: [item, ...where].join(' · '),
+          }
+        : {
+              label: row?.number ?? 'Count difference',
+              value: item,
+              detail: where.join(' · '),
+          };
+});
 watch(
     () => props.row?.id,
     () => {
@@ -69,84 +84,60 @@ function send() {
 </script>
 
 <template>
-    <Dialog
+    <OperationalConfirmDialog
         :open="row !== null"
-        @update:open="
-            (value) => {
-                if (!value) emit('close');
-            }
+        :title="
+            mode === 'count' ? 'Reject this count?' : 'Reject this write-off?'
         "
-        ><DialogContent
-            :show-close-button="false"
-            class="max-h-[90dvh] overflow-y-auto"
-            data-testid="return-case-dialog"
-            ><DialogHeader
-                ><DialogTitle>Reject this case</DialogTitle
-                ><DialogDescription>
-                    This sends the case back. Nothing changes in stock. The
-                    proposer can start a new one.</DialogDescription
-                ></DialogHeader
-            >
-            <form class="space-y-4" @submit.prevent="send">
-                <p class="text-sm break-words text-muted-foreground">
-                    {{ row?.sku_code }} · {{ row?.batch_number }} ·
-                    {{ row?.location }}
-                </p>
-                <fieldset class="space-y-1">
-                    <legend class="mb-1 text-sm font-medium">Reason</legend>
-                    <label
-                        v-for="(text, code) in returnReasons"
-                        :key="code"
-                        class="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 hover:bg-accent lg:min-h-9"
-                        ><input
-                            v-model="form.return_reason"
-                            type="radio"
-                            name="return_reason"
-                            :value="code"
-                            class="size-4"
-                        /><span class="text-sm">{{ text }}</span></label
-                    >
-                </fieldset>
-                <label v-if="form.return_reason === 'other'" class="block"
-                    ><span class="flex justify-between text-sm"
-                        >Note<span class="text-muted-foreground tabular-nums"
-                            >{{ form.return_note.length }} / 200</span
-                        ></span
-                    ><textarea
-                        v-model="form.return_note"
-                        maxlength="200"
-                        rows="3"
-                        class="mt-1 w-full rounded-[10px] border border-input bg-field-fill px-3 py-2"
-                        data-testid="return-note"
-                    /><span class="text-xs text-muted-foreground"
-                        >Do not write patient details.</span
-                    ></label
-                >
-                <p v-if="!picked" class="text-sm text-muted-foreground">
-                    Pick a reason to continue.
-                </p>
-                <InputError
-                    v-for="(message, field) in form.errors"
-                    :key="field"
-                    :message="message"
-                />
-                <div class="flex flex-wrap justify-end gap-2">
-                    <button
-                        type="button"
-                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
-                        @click="emit('close')"
-                    >
-                        Cancel</button
-                    ><button
-                        type="submit"
-                        class="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-4 text-sm font-medium whitespace-nowrap text-primary-foreground hover:bg-primary/85 lg:min-h-9"
-                        :aria-disabled="!picked || form.processing"
-                        data-testid="return-case-confirm"
-                    >
-                        Reject case
-                    </button>
-                </div>
-            </form></DialogContent
-        ></Dialog
+        description="This sends the case back. Nothing changes in stock. The proposer can start a new one."
+        :hero="hero"
+        confirm-label="Reject"
+        cancel-label="Back"
+        destructive
+        :confirm-disabled="!picked"
+        confirm-disabled-reason="Pick a reason to continue."
+        :processing="form.processing"
+        data-testid="return-case-dialog"
+        @update:open="(value) => !value && emit('close')"
+        @confirm="send"
     >
+        <!-- Page 13 (owner pick A, 23 Dec 2026): the case on top, the reasons as chips (radios inside). -->
+        <fieldset>
+            <legend
+                class="mb-1.5 text-xs text-[#6e6e73] dark:text-muted-foreground"
+            >
+                Reason
+            </legend>
+            <div class="flex flex-wrap">
+                <label v-for="(text, code) in returnReasons" :key="code"
+                    ><input
+                        v-model="form.return_reason"
+                        type="radio"
+                        name="return_reason"
+                        :value="code"
+                    />{{ text }}</label
+                >
+            </div>
+        </fieldset>
+        <label v-if="form.return_reason === 'other'" class="block"
+            ><span class="flex justify-between text-sm"
+                >Note<span class="text-muted-foreground tabular-nums"
+                    >{{ form.return_note.length }} / 200</span
+                ></span
+            ><textarea
+                v-model="form.return_note"
+                maxlength="200"
+                rows="3"
+                class="mt-1 w-full rounded-[10px] !border-[1px] border-0 border-[#8a8a93] bg-card px-3 py-2 dark:border-white/25"
+                data-testid="return-note"
+            /><span class="text-xs text-muted-foreground"
+                >Do not write patient details.</span
+            ></label
+        >
+        <InputError
+            v-for="(message, field) in form.errors"
+            :key="field"
+            :message="message"
+        />
+    </OperationalConfirmDialog>
 </template>

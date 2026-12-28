@@ -7,7 +7,6 @@ use App\Domain\Clinical\Dispensary\Models\DispensaryCase;
 use App\Domain\Clinical\Dispensary\Models\DispensaryHandoff;
 use App\Domain\Clinical\Dispensary\Services\DispensaryDirectoryService;
 use App\Domain\Clinical\Dispensary\Services\DispensaryService;
-use App\Domain\Clinical\Dispensary\Services\DoctorDispensaryAttentionService;
 use App\Domain\Organisation\Models\Branch;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -83,10 +82,6 @@ class DispensaryDoctorViewTest extends ClinicalTestCase
 
         $this->viewAs($doctor)->get(route('dispensary.show', $f['case']))->assertOk()
             ->assertInertia(fn (Assert $page) => $assertViewOnly($page)->where('dispensary.canPreviewLabels', false)->missing('dispensary.labelUrl'));
-
-        $this->sendCase($f);
-        $this->viewAs($doctor)->get(route('dispensary.show', $f['case']))->assertOk()
-            ->assertInertia(fn (Assert $page) => $assertViewOnly($page)->where('dispensary.canPreviewLabels', true)->where('dispensary.labelUrl', route('dispensary.labels', $f['case']))->where('dispensary.doctorCheck.canCheck', false));
     }
 
     public function test_the_doctor_opens_the_completed_page_with_returns_read_only_but_not_returns_to_check(): void
@@ -222,18 +217,5 @@ class DispensaryDoctorViewTest extends ClinicalTestCase
         $other = $this->doctor();
         $this->viewAs($other)->get(route('dispensary.show', ['dispensaryCase' => $f['case'], 'from' => 'consultation']))
             ->assertInertia(fn (Assert $page) => $page->where('dispensary.backLink.label', 'Back to Registration'));
-    }
-
-    public function test_the_doctors_check_panel_links_to_the_view_only_case(): void
-    {
-        $f = $this->prepared();
-        $this->sendCase($f);
-        $this->selectBranch($f['doctor'], $f['visit']->branch);
-
-        $encounter = $f['visit']->clinicalEncounter()->sole();
-        $encounter->setRelation('visit', $f['visit']->refresh()->load('queueEntry'));
-        $check = app(DoctorDispensaryAttentionService::class)->checkForEncounter($f['doctor'], $encounter);
-
-        $this->assertSame(route('dispensary.show', ['dispensaryCase' => $f['case'], 'from' => 'consultation']), $check['viewUrl'] ?? null);
     }
 }

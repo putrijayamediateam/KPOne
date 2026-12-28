@@ -1345,11 +1345,12 @@ const railStatus = computed(() =>
         <OperationalConfirmDialog
             :open="enter.open"
             title="Add a record"
-            :description="
-                enter.row
-                    ? `For ${enter.row.name}. Another manager checks it.`
-                    : ''
-            "
+            description="Another manager checks it."
+            :hero="{
+                label: 'Staff',
+                value: enter.row?.name,
+                detail: 'New credential',
+            }"
             confirm-label="Continue"
             @update:open="(v: boolean) => !v && (enter.open = false)"
             @confirm="continueEnter"
@@ -1378,12 +1379,16 @@ const railStatus = computed(() =>
                     : 'Reject this record?'
             "
             :description="
-                decision.item
-                    ? decision.kind === 'accept'
-                        ? `${decision.item.person} · ${decision.item.name}. It replaces the version in force.`
-                        : `${decision.item.person} · ${decision.item.name}. The rejection is kept with its reason.`
-                    : ''
+                decision.kind === 'accept'
+                    ? 'It replaces the version in force.'
+                    : 'The rejection is kept with its reason.'
             "
+            :hero="{
+                label: 'Credential',
+                value: decision.item?.name,
+                detail: decision.item?.person,
+            }"
+            :destructive="decision.kind === 'reject'"
             :confirm-label="decision.kind === 'accept' ? 'Accept' : 'Reject'"
             :processing-label="
                 decision.kind === 'accept' ? 'Accepting…' : 'Rejecting…'
@@ -1415,7 +1420,12 @@ const railStatus = computed(() =>
         <OperationalConfirmDialog
             :open="permitConfirm"
             title="Save this type as a work permit?"
-            :description="`${newType.name.trim()}. Its expiry will show as a warning on the staff file, the register and the HR dashboard. Whether it is a work permit cannot change later.`"
+            description="Its expiry will show as a warning on the staff file, the register and the HR dashboard. Whether it is a work permit cannot change later."
+            :hero="{
+                label: 'Credential type',
+                value: newType.name.trim(),
+                detail: 'New type',
+            }"
             confirm-label="Save as a work permit"
             processing-label="Saving…"
             :processing="newType.processing"
@@ -1427,11 +1437,13 @@ const railStatus = computed(() =>
         <OperationalConfirmDialog
             :open="archiving !== null"
             title="Archive this credential type?"
-            :description="
-                archiving
-                    ? `${archiving.name}. It leaves the register and takes no new records. Records already kept stay. It cannot come back; add a new type instead.`
-                    : ''
-            "
+            description="It leaves the register and takes no new records. Records already kept stay. It cannot come back; add a new type instead."
+            :hero="{
+                label: 'Credential type',
+                value: archiving?.name,
+                detail: 'In the register',
+            }"
+            destructive
             confirm-label="Archive"
             processing-label="Archiving…"
             :processing="archiveBusy"

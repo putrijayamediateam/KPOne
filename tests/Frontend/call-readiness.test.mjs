@@ -128,7 +128,7 @@ test('dropdown remains count-only, contains exactly one additional aggregate and
     const caActions = read(
         'resources/js/components/queue/CallReadinessActions.vue',
     );
-    assert.match(caActions, /:show-close-button="false"/);
+    assert.match(caActions, /<OperationalConfirmDialog/);
     assert.match(caActions, /h-auto min-h-11/);
     const dialog = read('resources/js/components/queue/QueueCallDialog.vue');
 

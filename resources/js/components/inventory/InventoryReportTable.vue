@@ -20,15 +20,15 @@ defineProps<{
             <h2 class="text-base font-semibold">{{ title }}</h2>
             <p v-if="note" class="text-xs text-muted-foreground">{{ note }}</p>
         </div>
-        <div v-if="rows.length" class="overflow-x-auto">
+        <div class="overflow-x-auto">
             <table class="w-full border-collapse text-[13px]">
                 <thead>
-                    <tr class="text-left text-muted-foreground">
+                    <tr>
                         <th
                             v-for="col in cols"
                             :key="col.h"
-                            class="border-b border-border px-2 py-2 font-medium"
-                            :class="col.right ? 'text-right' : ''"
+                            class="px-1.5 py-[9px] text-left text-[13px] font-medium text-[#6e6e73] dark:text-muted-foreground"
+                            :class="col.right ? '!text-right' : ''"
                         >
                             {{ col.h }}
                         </th>
@@ -38,12 +38,12 @@ defineProps<{
                     <tr
                         v-for="(row, r) in rows"
                         :key="r"
-                        class="border-b border-border/60 last:border-0"
+                        class="[&>td]:border-t [&>td]:border-black/[0.07] dark:[&>td]:border-white/10"
                     >
                         <td
                             v-for="(cell, c) in row"
                             :key="c"
-                            class="px-2 py-2.5 tabular-nums"
+                            class="px-1.5 py-[9px] align-middle tabular-nums"
                             :class="[
                                 cols[c]?.right ? 'text-right' : '',
                                 c === 0 ? 'font-semibold' : '',
@@ -55,7 +55,10 @@ defineProps<{
                 </tbody>
             </table>
         </div>
-        <p v-else class="py-1 text-[13px] text-muted-foreground">
+        <p
+            v-if="!rows.length"
+            class="px-1.5 py-1 text-[13px] text-muted-foreground"
+        >
             {{ emptyText ?? 'Nothing here for this period.' }}
         </p>
     </section>

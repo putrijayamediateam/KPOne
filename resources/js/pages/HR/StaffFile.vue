@@ -633,6 +633,12 @@ const personalAddress = [
                         v-model:open="signIn.cancelOpen"
                         title="Cancel the sign-in request?"
                         description="The account administrator will no longer see it on the Staff page. You can ask again later."
+                        :hero="{
+                            label: 'Sign-in request',
+                            value: w.name,
+                            detail: 'Waiting for the administrator',
+                        }"
+                        destructive
                         confirm-label="Cancel request"
                         cancel-label="Keep it"
                         processing-label="Cancelling…"
@@ -1445,11 +1451,12 @@ const personalAddress = [
                 <OperationalConfirmDialog
                     :open="removal.document !== null"
                     title="Remove this document?"
-                    :description="
-                        removal.document
-                            ? `${removal.document.categoryLabel}. The file is deleted; the record that it existed stays.`
-                            : ''
-                    "
+                    description="The file is deleted; the record that it existed stays."
+                    :hero="{
+                        label: 'Document',
+                        value: removal.document?.categoryLabel,
+                        detail: w.name,
+                    }"
                     confirm-label="Remove"
                     processing-label="Removing…"
                     destructive
@@ -2267,6 +2274,12 @@ const personalAddress = [
                     :open="bankDecision.open"
                     :title="bankDialog.title"
                     :description="bankDialog.description"
+                    :hero="{
+                        label: 'New bank account',
+                        value: bankDialog.value,
+                        detail: bankDialog.recorded,
+                    }"
+                    :destructive="bankDecision.decision !== 'confirm'"
                     :confirm-label="bankDialog.label"
                     :processing-label="bankDialog.busy"
                     :processing="bankDecision.processing"
@@ -2302,10 +2315,18 @@ const personalAddress = [
                             : 'Reject this correction?'
                     "
                     :description="
-                        correctionDecision.correction
-                            ? `${correctionDecision.correction.kindLabel}. Recorded: ${correctionDecision.correction.recorded} · New: ${correctionDecision.correction.new}.`
-                            : ''
+                        correctionDecision.decision === 'apply'
+                            ? 'The new value replaces the recorded one.'
+                            : 'The recorded value stays.'
                     "
+                    :hero="{
+                        label: correctionDecision.correction
+                            ? `New ${correctionDecision.correction.kindLabel.toLowerCase()}`
+                            : 'New value',
+                        value: correctionDecision.correction?.new,
+                        detail: `Recorded: ${correctionDecision.correction?.recorded ?? ''}`,
+                    }"
+                    :destructive="correctionDecision.decision === 'reject'"
                     :confirm-label="
                         correctionDecision.decision === 'apply'
                             ? 'Apply'

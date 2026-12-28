@@ -16,7 +16,12 @@ final class RfqController extends Controller
 {
     public function index(Request $request, RfqService $service, BranchAccessService $branches): Response
     {
-        return Inertia::render('Inventory/Rfqs', ['rfqs' => $service->page($request->user(), $this->branch($request, $branches), $request->query())]);
+        $branch = $this->branch($request, $branches);
+        $round = (string) $request->query('round', '');
+
+        // Inventory page 6 (owner, 23 Dec 2026): Enter quote and Choose open their pop-up over the list, with the round's own data.
+        return Inertia::render('Inventory/Rfqs', ['rfqs' => $service->page($request->user(), $branch, $request->query()),
+            'quoteRound' => preg_match('/^[0-9a-f-]{36}$/i', $round) === 1 ? $service->round($request->user(), $branch, $round) : null]);
     }
 
     public function store(Request $request, RfqService $service): RedirectResponse
@@ -56,7 +61,9 @@ final class RfqController extends Controller
     public function act(Request $request, string $rfq, string $action, RfqService $service): RedirectResponse
     {
         $round = (string) $request->input('round_public_id', '');
-        $back = preg_match('/^[0-9a-f-]{36}$/i', $round) === 1 ? route('inventory.rfqs.round', ['round' => $round]) : route('inventory.rfqs');
+        $valid = preg_match('/^[0-9a-f-]{36}$/i', $round) === 1;
+        $list = $valid && $request->input('from') === 'list';
+        $back = $valid && ! $list ? route('inventory.rfqs.round', ['round' => $round]) : route('inventory.rfqs');
         try {
             match ($action) {
                 'sent' => $service->markSent($request->user(), $rfq, $request->only(['expected_branch_id', 'lock_version'])),
@@ -65,7 +72,8 @@ final class RfqController extends Controller
                 default => $service->cancelRfq($request->user(), $rfq, $request->only(['expected_branch_id', 'lock_version', 'reason', 'note'])),
             };
         } catch (ValidationException $e) {
-            throw $e->redirectTo($back);
+            // From the list, a refused save reopens its pop-up there.
+            throw $e->redirectTo($list ? route('inventory.rfqs', ['round' => $round, 'act' => $action, 'rfq' => $rfq]) : $back);
         }
 
         return redirect($back)->with('success', match ($action) {

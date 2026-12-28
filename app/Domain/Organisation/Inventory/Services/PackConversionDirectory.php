@@ -94,13 +94,17 @@ final class PackConversionDirectory
             ->get(['s.id', 's.sku_code', 's.stock_unit', 's.pack_size', 's.purchase_unit', 'i.generic_name'])->unique('id')->values()->all();
         /** @var list<stdClass> $skus */
         $blocks = $this->blocks($viewer, $skus, $timezone);
+        // Page 14 (24 Dec 2026): the prototype's short number, PK-2612-01, by proposal order within the local month (display only).
+        $numbers = DB::table('inventory_pack_conversions')->where('organisation_id', $viewer->organisation_id)
+            ->selectRaw("public_id, 'PK-' || to_char((proposed_at AT TIME ZONE 'UTC') AT TIME ZONE ?, 'YYMM') || '-' || lpad((row_number() OVER (PARTITION BY to_char((proposed_at AT TIME ZONE 'UTC') AT TIME ZONE ?, 'YYMM') ORDER BY id))::text, 2, '0') AS number", [$timezone, $timezone])
+            ->pluck('number', 'public_id');
         $rows = [];
         foreach ($skus as $sku) {
             $block = $blocks[(int) $sku->id];
             if ($block['waiting'] === null) {
                 continue;
             }
-            $rows[] = ['skuCode' => (string) $sku->sku_code, 'item' => (string) $sku->generic_name, 'baseUnit' => $block['baseUnit'],
+            $rows[] = ['number' => (string) ($numbers[$block['waiting']['publicId']] ?? ''), 'skuCode' => (string) $sku->sku_code, 'item' => (string) $sku->generic_name, 'baseUnit' => $block['baseUnit'],
                 'current' => $block['current'], 'waiting' => $block['waiting']];
         }
 

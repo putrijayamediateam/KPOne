@@ -17,6 +17,7 @@ class ManageAllergyRequest extends ClinicalSafetyRequest
         return [
             'expected_branch_id' => ['required', 'integer'],
             'profile_lock_version' => ['present', 'nullable', 'integer', 'min:1'],
+            'review' => ['sometimes', 'boolean'],
             'allergen_text' => ['required', 'string', 'max:500'],
             'category' => ['nullable', 'string', Rule::in(['medication', 'food', 'environmental', 'other'])],
             'reaction_text' => ['nullable', 'string', 'max:1000'],

@@ -4,6 +4,7 @@ namespace App\Domain\Agents\Proposals;
 
 use App\Domain\Access\BranchAccessService;
 use App\Domain\Agents\AgentPermissions;
+use App\Domain\Organisation\Models\Branch;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -66,6 +67,49 @@ final class ProposalInbox
             ])->values()->all(),
             'pagination' => ['page' => $page->currentPage(), 'lastPage' => $page->lastPage(), 'total' => $page->total()],
         ];
+    }
+
+    /**
+     * Prototype parity (owner, 22 Dec 2026): the "Agent proposal: restock" card on Suggested order. The active branch's pending
+     * restock suggestions, one row per agent run, for someone who may see the inbox. Read only; the buttons post to the inbox's
+     * own approve and reject routes, which keep every check. Null when the viewer may not see proposals or nothing is pending.
+     *
+     * @return list<array<string, mixed>>|null
+     */
+    public function restockCard(User $actor, Branch $branch): ?array
+    {
+        if (! $actor->can(AgentPermissions::PROPOSALS_VIEW) || $branch->organisation_id !== $actor->organisation_id) {
+            return null;
+        }
+        $pending = AiProposal::query()->where('organisation_id', $actor->organisation_id)->where('branch_id', $branch->id)
+            ->where('type', 'inventory.restock_suggestion')->where('status', 'pending')->with('run:id,requested_by_user_id')
+            ->orderByDesc('id')->limit(50)->get();
+        if ($pending->isEmpty()) {
+            return null;
+        }
+        $names = DB::table('inventory_skus as s')->join('inventory_items as i', 'i.id', '=', 's.inventory_item_id')
+            ->where('s.organisation_id', $actor->organisation_id)
+            ->whereIn('s.public_id', $pending->map(fn (AiProposal $p): string => (string) ($p->payload['sku_public_id'] ?? ''))->filter()->unique()->values()->all())
+            ->pluck('i.generic_name', 's.public_id');
+
+        return array_values($pending->groupBy('ai_agent_run_id')->map(function ($group) use ($actor, $branch, $names): array {
+            $first = $group->first();
+            $reasons = $group->map(function (AiProposal $p) use ($actor): ?string {
+                $offer = $this->proposals->prepareOffer($actor, $p);
+
+                return $this->proposals->cannotDecideReason($actor, $p, true)
+                    ?? ($offer === null ? 'Making a store request from a suggestion is switched off.' : $offer['cannotPrepareReason']);
+            })->filter()->unique()->values();
+
+            return [
+                'key' => (string) $first->ai_agent_run_id,
+                'date' => $first->created_at?->setTimezone($branch->timezone)->format('j M'),
+                'items' => $group->map(fn (AiProposal $p): string => (string) ($names[(string) ($p->payload['sku_public_id'] ?? '')] ?? 'Item no longer available'))->unique()->values()->all(),
+                'proposals' => $group->map(fn (AiProposal $p): array => ['id' => $p->id, 'lockVersion' => $p->lock_version])->values()->all(),
+                // Every suggestion in the run must be decidable and preparable here, or the buttons stay off with the reason.
+                'cannotReason' => $reasons->first(),
+            ];
+        })->all());
     }
 
     /**

@@ -63,6 +63,7 @@ const {
     retentionConfirm,
     retentionLine,
     askRetention,
+    retentionAsked,
     retentionMessage,
     sendRetention,
     retentionDays,
@@ -1551,6 +1552,11 @@ const pillBadge =
             :open="retentionConfirm.row !== null"
             title="Save this retention?"
             :description="retentionMessage"
+            :hero="{
+                label: 'Keep files for',
+                value: retentionAsked,
+                detail: `${retentionConfirm.row?.label ?? ''}, after the last day`,
+            }"
             confirm-label="Save"
             processing-label="Saving…"
             :processing="retentionConfirm.processing"
@@ -1562,11 +1568,13 @@ const pillBadge =
         <OperationalConfirmDialog
             :open="withdrawing !== null"
             title="Withdraw this correction?"
-            :description="
-                withdrawing
-                    ? `${withdrawing.kindLabel}. HR will no longer see it.`
-                    : ''
-            "
+            description="HR will no longer see it."
+            :hero="{
+                label: 'Correction',
+                value: withdrawing?.kindLabel,
+                detail: 'Sent to HR',
+            }"
+            destructive
             confirm-label="Withdraw"
             processing-label="Withdrawing…"
             :processing="withdrawBusy"

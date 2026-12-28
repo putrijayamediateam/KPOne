@@ -34,7 +34,8 @@ class AgentInboxPageTest extends VisitTestCase
 
     public function test_only_proposal_viewers_open_the_inbox_and_only_deciders_see_the_buttons(): void
     {
-        $viewers = ['ca_supervisor', 'director', 'finance_officer'];
+        // Owner, 22 Dec 2026: the Store Admin also sees proposals (the restock card on Suggested order).
+        $viewers = ['ca_supervisor', 'director', 'finance_officer', 'store_admin'];
         foreach (array_keys(PermissionCatalogue::roles()) as $role) {
             $this->selectBranch($this->actor($role));
             $response = $this->get(route('agents.inbox'));

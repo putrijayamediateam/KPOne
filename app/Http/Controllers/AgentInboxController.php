@@ -45,7 +45,8 @@ class AgentInboxController extends Controller
     private function decide(Request $request, AiProposal $proposal, callable $action, string|callable $message): RedirectResponse
     {
         abort_unless($proposal->organisation_id === $request->user()->organisation_id, 404);
-        $back = route('agents.inbox', array_filter([
+        // Prototype parity (owner, 22 Dec 2026): the restock card on Suggested order decides here and goes back there.
+        $back = $request->query('from') === 'reorder' ? route('inventory.reorder-suggestions') : route('agents.inbox', array_filter([
             'tab' => in_array($request->query('tab'), ProposalInbox::TABS, true) ? $request->query('tab') : 'pending',
             'page' => filter_var($request->query('page'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 2]]) ?: null,
         ]));

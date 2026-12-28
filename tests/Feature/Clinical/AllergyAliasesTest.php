@@ -177,7 +177,9 @@ class AllergyAliasesTest extends VisitTestCase
         $this->post(route('medicines.allergy-aliases', $f['medicine']), ['allergy_aliases' => ['Othersynth'], 'expected_allergy_aliases' => []])
             ->assertRedirect(route('medicines.index'))->assertSessionHasErrors('allergy_aliases');
         $this->assertSame(['Synthobrand'], $f['medicine']->refresh()->allergyAliasList());
-        $this->get(route('medicines.index'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('medicines.data.0.allergyAliases', ['Synthobrand']));
+        $this->get(route('medicines.index'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('medicines.data.0.allergyAliases', ['Synthobrand'])
+            // Prototype parity (24 Dec 2026): the prescribing lists, read-only on the product card.
+            ->where('prescribingOptions.0.type', 'frequency')->where('prescribingOptions.0.label', 'Frequency')->has('prescribingOptions', 4));
 
         $this->actingAs($f['ca']);
         $this->post(route('medicines.allergy-aliases', $f['medicine']), ['allergy_aliases' => [], 'expected_allergy_aliases' => ['Synthobrand']])->assertForbidden();

@@ -2147,8 +2147,17 @@ const visitTypeLabel = (value: string) =>
     </main>
     <OperationalConfirmDialog
         :open="confirmingWaiting"
-        :title="`Create ${Math.min(work.waiting, 50)} Prepared ${Math.min(work.waiting, 50) === 1 ? 'claim' : 'claims'}?`"
+        :title="
+            Math.min(work.waiting, 50) === 1
+                ? 'Create this claim?'
+                : 'Create these claims?'
+        "
         description="Nothing is submitted. Each claim stays Prepared until you submit it."
+        :hero="{
+            label: 'Waiting invoices',
+            value: `${Math.min(work.waiting, 50)} ${Math.min(work.waiting, 50) === 1 ? 'claim' : 'claims'}`,
+            detail: 'Status: Prepared',
+        }"
         :confirm-label="`Create ${Math.min(work.waiting, 50)} ${Math.min(work.waiting, 50) === 1 ? 'claim' : 'claims'}`"
         @update:open="(v: boolean) => (confirmingWaiting = v)"
         @confirm="createWaitingClaims"

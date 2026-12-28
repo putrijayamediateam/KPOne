@@ -219,32 +219,4 @@ class DispensaryPackDispensingTest extends BillingTestCase
 
         $this->assertSame(2, $item->refresh()->packs_dispensed);
     }
-
-    public function test_the_doctor_cannot_verify_a_bottle_line_after_the_bottle_size_changes(): void
-    {
-        // A consultation case (DSP-23): the CA saves 1 bottle of 2 units, sends it for the doctor's check, and a new
-        // bottle size is checked meanwhile. Verify is refused and nothing is dispensed.
-        $p = $this->prepared();
-        $f = ['ca' => $p['ca'], 'visit' => $p['visit'], 'sku' => $p['sku']];
-        $this->checkedConversion($f, 2);
-        $case = $p['case'];
-        $item = $case->handoffs()->sole()->items()->sole();
-        $conversion = $this->current($p['sku']);
-        app(DispensaryService::class)->editItem($p['ca'], $case->refresh(), $item, [
-            'expected_branch_id' => $p['visit']->branch_id, 'case_lock_version' => $case->lock_version, 'item_lock_version' => $item->lock_version,
-            'quantity_dispensed' => '2.000', 'dosage' => 'Synthetic dosage', 'frequency' => 'Synthetic frequency',
-            'packs' => 1, 'pack_conversion_public_id' => $conversion['public_id'], 'pack_conversion_version' => $conversion['version'],
-            'allocations' => [['location_public_id' => $p['location']->public_id, 'sku_public_id' => $p['sku']->public_id, 'batch_public_id' => $p['batch']->public_id, 'quantity' => '2.000']],
-        ]);
-        $this->assertSame(1, $item->refresh()->packs_dispensed);
-        $this->switchOn($p['visit']->branch);
-        $this->selectBranch($p['ca'], $p['visit']->branch);
-        $this->waitingForCheck($case, $p['ca']);
-        $this->checkedConversion($f, 4);
-
-        $this->selectBranch($p['doctor'], $p['visit']->branch);
-        $this->refusedWith(fn () => app(DispensaryService::class)->verifyDoctorCheck($p['doctor'], $case->refresh(), ['expected_branch_id' => $p['visit']->branch_id, 'case_lock_version' => $case->lock_version, 'retry_key' => (string) Str::uuid()]), 'allocations', 'The bottle size for this medicine changed. Send the case back so the CA can save the line again.');
-        $this->assertSame(DispensaryCase::STATUS_AWAITING_DOCTOR_CHECK, $case->refresh()->status);
-        $this->assertSame(0, DB::table('stock_movements')->where('movement_type', 'dispense')->count());
-    }
 }

@@ -6,7 +6,7 @@
 // Queue board keeps its own table in PatientBoard.vue.
 import { router } from '@inertiajs/vue3';
 import { LoaderCircle } from '@lucide/vue';
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import WhatsAppLink from '@/components/patient/WhatsAppLink.vue';
 import VisitRowDialog from '@/components/patient-board/VisitRowDialog.vue';
 import type {
@@ -234,6 +234,11 @@ const zoneDot = (zone?: TriageZone | null) =>
               green: 'bg-[#34c759]',
           }[zone]
         : 'bg-[#d1d1d6] dark:bg-white/20';
+// Owner pick C (24 Dec 2026): open rows from earlier days sit in their own group under today's rows,
+// headed "From earlier days (N)", each with its date beside the name (replaces the Carry-over chip).
+const todayRows = computed(() => props.rows.filter((row) => !row.carryOver));
+const earlierRows = computed(() => props.rows.filter((row) => row.carryOver));
+const orderedRows = computed(() => [...todayRows.value, ...earlierRows.value]);
 const subLine = (row: PatientBoardRow) =>
     [row.patientNumber, row.patientAgeSex, row.visitNotes]
         .filter(Boolean)
@@ -265,113 +270,125 @@ const subLine = (row: PatientBoardRow) =>
                     onQueue() ? 'Duration' : 'Time at this step'
                 }}</span>
             </div>
-            <div
-                v-for="row in rows"
-                :key="row.key"
-                role="row"
-                tabindex="0"
-                class="board-grid cursor-pointer items-center border-t border-black/[0.07] p-2.5 text-left transition-colors hover:bg-black/[0.035] focus-visible:bg-black/[0.05] focus-visible:outline-none dark:border-white/10 dark:hover:bg-white/5"
-                :data-history-url="row.historyUrl ?? undefined"
-                :data-visit="row.visitNumber"
-                @click="openRow($event, row)"
-                @keydown.enter.prevent="openRow($event, row)"
-            >
-                <span
-                    role="cell"
-                    data-label="No."
-                    class="flex items-center gap-1.5 text-[15px] font-extrabold whitespace-nowrap tabular-nums"
-                    ><span
-                        aria-hidden="true"
-                        class="size-2 shrink-0 rounded-full"
-                        :class="zoneDot(row.triage?.zone)"
-                    />{{ row.queueNumber ?? '—' }}</span
+            <template v-for="row in orderedRows" :key="row.key">
+                <div
+                    v-if="row === earlierRows[0]"
+                    role="row"
+                    class="flex items-center gap-2 border-t border-black/[0.07] bg-[#f5f5f7] px-2.5 py-2 text-xs font-semibold text-[#6e6e73] dark:border-white/10 dark:bg-white/5 dark:text-zinc-400"
+                    data-testid="board-earlier-days"
                 >
-                <span role="cell" data-label="Patient" class="min-w-0">
-                    <span class="block truncate font-semibold">{{
-                        row.patientName
-                    }}</span>
-                    <span
-                        class="block truncate text-xs text-[#6e6e73] dark:text-zinc-400"
-                        >{{ subLine(row) }}</span
+                    <span role="cell"
+                        >From earlier days ({{ earlierRows.length }})</span
                     >
-                </span>
-                <span role="cell" data-label="Payment" class="min-w-0">
-                    <span
-                        class="inline-block max-w-full truncate rounded-full px-2 py-0.5 text-xs font-semibold"
-                        :class="coverageChip(row)"
-                        :title="row.panelNote ?? row.coverageLabel"
-                        >{{ row.coverageLabel }}</span
-                    >
-                </span>
-                <span
-                    role="cell"
-                    data-label="Doctor"
-                    class="line-clamp-2 min-w-0 text-[13px]"
-                    >{{ doctorCell(row) }}</span
-                >
-                <span
-                    role="cell"
-                    data-label="Status"
-                    class="flex flex-wrap gap-1"
+                </div>
+                <div
+                    role="row"
+                    tabindex="0"
+                    class="board-grid cursor-pointer items-center border-t border-black/[0.07] p-2.5 text-left transition-colors hover:bg-black/[0.035] focus-visible:bg-black/[0.05] focus-visible:outline-none dark:border-white/10 dark:hover:bg-white/5"
+                    :data-history-url="row.historyUrl ?? undefined"
+                    :data-visit="row.visitNumber"
+                    @click="openRow($event, row)"
+                    @keydown.enter.prevent="openRow($event, row)"
                 >
                     <span
-                        class="rounded-full px-[9px] py-0.5 text-xs font-bold"
-                        :class="statusChip(row)"
-                        >{{ row.statusLabel }}</span
+                        role="cell"
+                        data-label="No."
+                        class="flex items-center gap-1.5 text-[15px] font-extrabold whitespace-nowrap tabular-nums"
+                        ><span
+                            aria-hidden="true"
+                            class="size-2 shrink-0 rounded-full"
+                            :class="zoneDot(row.triage?.zone)"
+                        />{{ row.queueNumber ?? '—' }}</span
                     >
-                    <span
-                        v-if="row.callHold?.active"
-                        class="rounded-full bg-[#fde7e9] px-2 py-0.5 text-[11px] font-bold text-[#a3121c] dark:bg-red-500/15 dark:text-red-300"
-                        :title="`Not ready to call: ${row.callHold.reason}`"
-                        >Not ready</span
-                    >
-                    <span
-                        v-if="row.priority === 'urgent'"
-                        class="rounded-full bg-[#c7141f] px-2 py-0.5 text-[11px] font-bold text-white"
-                        >Urgent</span
-                    >
-                    <span
-                        v-if="row.carryOver"
-                        class="rounded-full bg-[#fff4dc] px-2 py-0.5 text-[11px] font-bold text-[#7a4f00] dark:bg-amber-500/15 dark:text-amber-300"
-                        data-testid="board-carry-over"
-                        title="Registered on an earlier day and not finished yet"
-                        >Carry-over</span
-                    >
-                    <span
-                        v-if="row.returnedFromDispensary"
-                        class="rounded-full bg-[#ececf0] px-2 py-0.5 text-[11px] font-bold text-[#3a3a3c] dark:bg-white/10 dark:text-zinc-300"
-                        >Returned</span
-                    >
-                </span>
-                <span
-                    role="cell"
-                    data-label="Actions"
-                    class="flex items-center justify-between gap-1.5"
-                >
-                    <span
-                        class="text-[13px] font-bold whitespace-nowrap tabular-nums"
-                        :class="
-                            late(row)
-                                ? 'text-[#c7141f] dark:text-red-400'
-                                : 'text-[#3a3a3c] dark:text-zinc-300'
-                        "
-                        :data-late="late(row) ? 'true' : undefined"
-                        >{{ stepTime(row) }}</span
-                    >
-                    <span class="inline-flex items-center gap-1">
-                        <LoaderCircle
-                            v-if="busyKey === row.key"
-                            class="size-4 animate-spin text-muted-foreground"
-                        />
-                        <WhatsAppLink
-                            :can-whatsapp="row.canWhatsapp"
-                            :route-key="row.visitNumber"
-                            context="visit"
-                            compact
-                        />
+                    <span role="cell" data-label="Patient" class="min-w-0">
+                        <span class="flex min-w-0 items-baseline gap-1.5"
+                            ><span class="truncate font-semibold">{{
+                                row.patientName
+                            }}</span
+                            ><span
+                                v-if="row.carryOver"
+                                class="shrink-0 rounded-full bg-[#fff4dc] px-2 py-0.5 text-xs font-semibold text-[#7a4f00] dark:bg-amber-500/15 dark:text-amber-300"
+                                data-testid="board-carry-over"
+                                title="Registered on an earlier day and not finished yet"
+                                >{{ row.arrivedDate }}</span
+                            ></span
+                        >
+                        <span
+                            class="block truncate text-xs text-[#6e6e73] dark:text-zinc-400"
+                            >{{ subLine(row) }}</span
+                        >
                     </span>
-                </span>
-            </div>
+                    <span role="cell" data-label="Payment" class="min-w-0">
+                        <span
+                            class="inline-block max-w-full truncate rounded-full px-2 py-0.5 text-xs font-semibold"
+                            :class="coverageChip(row)"
+                            :title="row.panelNote ?? row.coverageLabel"
+                            >{{ row.coverageLabel }}</span
+                        >
+                    </span>
+                    <span
+                        role="cell"
+                        data-label="Doctor"
+                        class="line-clamp-2 min-w-0 text-[13px]"
+                        >{{ doctorCell(row) }}</span
+                    >
+                    <span
+                        role="cell"
+                        data-label="Status"
+                        class="flex flex-wrap gap-1"
+                    >
+                        <span
+                            class="rounded-full px-[9px] py-0.5 text-xs font-bold"
+                            :class="statusChip(row)"
+                            >{{ row.statusLabel }}</span
+                        >
+                        <span
+                            v-if="row.callHold?.active"
+                            class="rounded-full bg-[#fde7e9] px-2 py-0.5 text-[11px] font-bold text-[#a3121c] dark:bg-red-500/15 dark:text-red-300"
+                            :title="`Not ready to call: ${row.callHold.reason}`"
+                            >Not ready</span
+                        >
+                        <span
+                            v-if="row.priority === 'urgent'"
+                            class="rounded-full bg-[#c7141f] px-2 py-0.5 text-[11px] font-bold text-white"
+                            >Urgent</span
+                        >
+                        <span
+                            v-if="row.returnedFromDispensary"
+                            class="rounded-full bg-[#ececf0] px-2 py-0.5 text-[11px] font-bold text-[#3a3a3c] dark:bg-white/10 dark:text-zinc-300"
+                            >Returned</span
+                        >
+                    </span>
+                    <span
+                        role="cell"
+                        data-label="Actions"
+                        class="flex items-center justify-between gap-1.5"
+                    >
+                        <span
+                            class="text-[13px] font-bold whitespace-nowrap tabular-nums"
+                            :class="
+                                late(row)
+                                    ? 'text-[#c7141f] dark:text-red-400'
+                                    : 'text-[#3a3a3c] dark:text-zinc-300'
+                            "
+                            :data-late="late(row) ? 'true' : undefined"
+                            >{{ stepTime(row) }}</span
+                        >
+                        <span class="inline-flex items-center gap-1">
+                            <LoaderCircle
+                                v-if="busyKey === row.key"
+                                class="size-4 animate-spin text-muted-foreground"
+                            />
+                            <WhatsAppLink
+                                :can-whatsapp="row.canWhatsapp"
+                                :route-key="row.visitNumber"
+                                context="visit"
+                                compact
+                            />
+                        </span>
+                    </span>
+                </div>
+            </template>
             <div
                 v-if="!rows.length"
                 class="board-empty-row border-t border-black/[0.07] p-7 text-center text-[#6e6e73] dark:border-white/10 dark:text-zinc-400"

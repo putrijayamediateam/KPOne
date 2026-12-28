@@ -928,7 +928,12 @@ const tplLangHasError = (l: 'en' | 'bm') =>
             :title="
                 issue.replaces ? 'Issue the replacement?' : 'Issue this letter?'
             "
-            :description="`${preview.title} for ${workerName}. It gets the next number and cannot be edited.${issue.replaces ? ` ${issue.replacesReference} becomes void as replaced.` : ''}`"
+            :description="`It gets the next number and cannot be edited.${issue.replaces ? ` ${issue.replacesReference} becomes void as replaced.` : ''}`"
+            :hero="{
+                label: 'Letter',
+                value: preview.title,
+                detail: `For ${workerName}`,
+            }"
             :confirm-label="
                 issue.replaces ? 'Issue replacement' : 'Issue letter'
             "
@@ -941,11 +946,12 @@ const tplLangHasError = (l: 'en' | 'bm') =>
         <OperationalConfirmDialog
             :open="voiding !== null"
             title="Void this letter?"
-            :description="
-                voiding
-                    ? `${voiding.reference} for ${voiding.recipient}. It stays on record as void with its reason, and the number is never used again.`
-                    : ''
-            "
+            description="It stays on record as void with its reason, and the number is never used again."
+            :hero="{
+                label: 'Letter',
+                value: voiding?.reference,
+                detail: `For ${voiding?.recipient ?? ''}`,
+            }"
             destructive
             confirm-label="Void"
             processing-label="Voiding…"
@@ -972,11 +978,12 @@ const tplLangHasError = (l: 'en' | 'bm') =>
         <OperationalConfirmDialog
             :open="giving !== null"
             title="Record when it was given"
-            :description="
-                giving
-                    ? `${giving.reference} for ${giving.recipient}. Recorded once.`
-                    : ''
-            "
+            description="Recorded once."
+            :hero="{
+                label: 'Letter',
+                value: giving?.reference,
+                detail: `For ${giving?.recipient ?? ''}`,
+            }"
             confirm-label="Record"
             processing-label="Saving…"
             :processing="givenBusy"
@@ -1227,11 +1234,13 @@ const tplLangHasError = (l: 'en' | 'bm') =>
         <OperationalConfirmDialog
             :open="retiring !== null"
             title="Retire this template?"
-            :description="
-                retiring
-                    ? `${retiring.title}. It can no longer be used to issue letters. Letters already issued are kept.`
-                    : ''
-            "
+            description="It can no longer be used to issue letters. Letters already issued are kept."
+            :hero="{
+                label: 'Letter template',
+                value: retiring?.title,
+                detail: 'In use',
+            }"
+            destructive
             confirm-label="Retire"
             cancel-label="Keep template"
             processing-label="Retiring…"

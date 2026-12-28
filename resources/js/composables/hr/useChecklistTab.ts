@@ -4,7 +4,6 @@ import type {
     ChecklistEntry,
     ChecklistPeriod,
 } from '@/components/hr/records/types';
-import { dateLabel } from '@/components/hr/records/types';
 
 /**
  * HR-4b onboarding and offboarding tick (HR-PLAN 11.3 rule 11): the request and key for
@@ -50,19 +49,11 @@ export function useChecklistTab(props: ChecklistTabProps) {
             },
         );
     };
-    const confirmText = computed(() => {
-        const p = pending.value;
-
-        if (!p) {
-            return '';
-        }
-
-        const period = `${p.period.typeLabel} from ${dateLabel(p.period.startsOn)}`;
-
-        return p.item.aboutAccount
-            ? `"${p.item.label}" for ${period}. This records that you asked the account administrator. It cannot be undone.`
-            : `"${p.item.label}" for ${period}. This records that it is done. It cannot be undone.`;
-    });
+    const confirmText = computed(() =>
+        pending.value?.item.aboutAccount
+            ? 'This records that you asked the account administrator. It cannot be undone.'
+            : 'This records that it is done. It cannot be undone.',
+    );
     const done = (items: ChecklistEntry[]) =>
         items.filter((i) => i.ticked).length;
     const tickedLabel = (t: { by: string; at: string }) =>

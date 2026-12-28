@@ -41,7 +41,10 @@ test('counting and returning open as popups', () => {
     assert.match(page, /<Dialog :open="counting"/);
     assert.match(page, /data-testid="cash-count-form"/);
     assert.match(page, /@click="returning = closing"/);
-    assert.match(page, /@submit\.prevent="decide\(returning, 'returned'\)"/);
+    assert.match(
+        page,
+        /@confirm="returning && decide\(returning, 'returned'\)"/,
+    );
 });
 
 // Q1 (owner, 9 Dec 2026): the rule stays; a count sent before the day ends warns that payments pause.

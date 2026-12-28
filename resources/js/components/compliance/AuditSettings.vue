@@ -70,6 +70,19 @@ const removeText = computed(() => {
 
     return `This removes the section and its ${n} ${n === 1 ? 'item' : 'items'} from the checklist. Nothing changes until you save the checklist.`;
 });
+const removeHero = computed(() => {
+    if (removeAt.value === null) {
+        return undefined;
+    }
+
+    const n = filled(removeAt.value).length;
+
+    return {
+        label: 'Checklist section',
+        value: `${n} ${n === 1 ? 'item' : 'items'}`,
+        detail: sections.value[removeAt.value].title,
+    };
+});
 const moveSection = (s: number, by: number) => {
     const to = s + by;
 
@@ -364,6 +377,7 @@ const saveSettings = () => {
             :open="removeAt !== null"
             title="Remove this section?"
             :description="removeText"
+            :hero="removeHero"
             confirm-label="Remove section"
             destructive
             @update:open="

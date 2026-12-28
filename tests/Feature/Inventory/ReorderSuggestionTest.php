@@ -75,7 +75,38 @@ final class ReorderSuggestionTest extends VisitTestCase
     /** @return array<string, mixed> */
     private function page(mixed $actor, array $query = []): array
     {
-        return $this->actingAs($actor)->get(route('inventory.reorder-suggestions', $query))->assertOk()->viewData('page')['props']['suggestions'];
+        // These tests read one branch; "All branches together" (owner, 22 Dec 2026) has its own test below.
+        return $this->actingAs($actor)->get(route('inventory.reorder-suggestions', ['scope' => 'branch', ...$query]))->assertOk()->viewData('page')['props']['suggestions'];
+    }
+
+    public function test_buyers_see_all_branches_together_ordered_into_the_central_store(): void
+    {
+        $f = $this->setUpBranch();
+        $finance = $f['actors']->actor('finance_officer');
+        $this->setLevel($f, $f['onHand'] + 20000);
+        // Another branch's location holds the same SKU with a level of 5 and no stock.
+        $other = Branch::query()->where('organisation_id', $this->branch->organisation_id)->whereKeyNot($this->branch->id)->firstOrFail();
+        $elsewhere = new InventoryLocation;
+        $elsewhere->forceFill(['public_id' => (string) Str::uuid(), 'organisation_id' => $this->branch->organisation_id, 'branch_id' => $other->id,
+            'code' => 'ELSE-'.Str::upper(Str::random(8)), 'name' => 'Synthetic other branch dispensary', 'type' => 'dispensary', 'is_active' => true])->save();
+        DB::table('inventory_reorder_levels')->insert(['organisation_id' => $this->branch->organisation_id, 'inventory_location_id' => $elsewhere->id,
+            'inventory_sku_id' => $f['sku']->id, 'reorder_level' => '5.000', 'updated_by_user_id' => $finance->id, 'created_at' => now(), 'updated_at' => now()]);
+        $store = new InventoryLocation;
+        $store->forceFill(['public_id' => (string) Str::uuid(), 'organisation_id' => $this->branch->organisation_id, 'branch_id' => null,
+            'code' => 'HQ-'.Str::upper(Str::random(8)), 'name' => 'A synthetic central store', 'type' => 'store', 'is_active' => true])->save();
+
+        $page = $this->actingAs($finance)->get(route('inventory.reorder-suggestions'))->assertOk()->viewData('page')['props']['suggestions'];
+        $this->assertTrue($page['allBranches']);
+        $rows = collect($page['rows'])->where('skuCode', $f['sku']->sku_code)->values();
+        $this->assertCount(1, $rows);
+        // One row for the SKU, levels summed (on hand + 20 + 5), delivered to the Central store.
+        $this->assertSame([StockUnitQuantity::format($f['onHand'] + 25000), 'A synthetic central store', $store->public_id, '6.000'],
+            [$rows[0]['reorderLevel'], $rows[0]['location'], $rows[0]['locationPublicId'], $rows[0]['onOrder']]);
+        // Need = 25 − 6 on order + ceil(3 used × 14 ÷ 90) = 19.467: 2 packs of 10, raised to the minimum of 3.
+        $this->assertSame([3, '30.000'], [$rows[0]['suggestedPacks'], $rows[0]['suggestedQuantity']]);
+
+        // A CA Supervisor cannot buy, so they keep the branch view.
+        $this->assertFalse($this->actingAs($f['actors']->actor('ca_supervisor'))->get(route('inventory.reorder-suggestions'))->viewData('page')['props']['suggestions']['allBranches']);
     }
 
     public function test_the_suggestion_follows_the_documented_method_in_whole_packs(): void
