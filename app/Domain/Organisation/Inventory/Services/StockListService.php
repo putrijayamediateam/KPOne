@@ -65,7 +65,7 @@ final class StockListService
             ->where('map.organisation_id', $organisationId)->where('map.is_active', true)->where('m.is_controlled', true)
             ->pluck('map.inventory_sku_id')->mapWithKeys(fn (mixed $id): array => [(int) $id => true])->all();
 
-        [$usedByLocation] = $this->reorder->used($organisationId, $zone, $locationIds, [...$skuIds, ...array_map('intval', $empty->pluck('id')->all())]);
+        [$usedByLocation] = $this->reorder->used($organisationId, $zone, $locationIds, array_values([...$skuIds, ...array_map('intval', $empty->pluck('id')->all())]));
         $usedPerDay = [];
         foreach ($usedByLocation as $locationSku => $milli) {
             $skuId = (int) explode(':', (string) $locationSku)[1];
