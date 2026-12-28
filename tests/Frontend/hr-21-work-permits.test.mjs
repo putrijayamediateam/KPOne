@@ -82,15 +82,13 @@ for (const [name, path] of [
 ]) {
     test(`${name} dashboard shows the count only when there is one`, () => {
         const page = read(path);
-        assert.match(page, /v-if="dashboard\.workPermits"/);
-        assert.match(page, /work permits expire soon or have expired\./);
+        // Owner, 28 Dec 2026 (HR prototype): no separate line; the count sits in Needs attention and each permit is a
+        // Priority actions line. A null count (no permission) shows no number.
         assert.match(
             page,
-            /href="\/hr\/credentials\?tab=register"\s*class="[^"]*\bunderline underline-offset-4/,
+            /href: '\/hr\/credentials\?tab=register',\s*k: 'Work permits expiring',\s*icon: 'permit',\s*n: props\.dashboard\.workPermits,/,
         );
-        assert.doesNotMatch(
-            page,
-            /data-test="dashboard-work-permits"[^>]*destructive/,
-        );
+        assert.match(page, /v-if="a\.n !== null"/);
+        assert.match(page, /data-test="priority-actions"/);
     });
 }

@@ -466,7 +466,56 @@ class DashboardTest extends VisitTestCase
         $this->assertSame(['corrections' => null, 'overtime' => null, 'sops' => null, 'accountsToConfirm' => null], $this->dashboard($leaveOnly)['attention']);
     }
 
+    public function test_priority_actions_list_the_work_today_first_and_a_line_goes_when_the_work_is_done(): void
+    {
+        $hr = $this->actor('hr_manager');
+        $director = $this->actor('director');
+        $ca = $this->actor('ca');
+        $this->assertSame([], $this->dashboard($hr)['priorities']);
+
+        $this->minimums($hr, ['morning' => ['ca' => 2]]);
+        $this->roster($hr, $director, [[$ca, '08:00', '17:00']]);
+        $worker = DB::table('hr_workers')->insertGetId(['public_id' => (string) Str::uuid(), 'organisation_id' => $ca->organisation_id, 'user_id' => $ca->id, 'kind' => 'staff', 'created_by_user_id' => $hr->id, 'created_at' => now(), 'updated_at' => now()]);
+        $period = ['organisation_id' => $ca->organisation_id, 'worker_id' => $worker, 'type' => 'contract', 'end_reason' => 'contract_ended', 'created_by_user_id' => $hr->id, 'created_at' => now(), 'updated_at' => now()];
+        DB::table('hr_employment_periods')->insert(['public_id' => (string) Str::uuid(), 'starts_on' => '2026-05-08', 'ends_on' => '2027-05-07', ...$period]);
+
+        $lines = $this->dashboard($hr)['priorities'];
+        $this->assertSame(['today', 'week'], array_column($lines, 'when'));
+        $this->assertSame($this->branch->name.' is short of staff', $lines[0]['what']);
+        $this->assertSame(['Post an open shift', '/hr/open-shifts'], [$lines[0]['action'], $lines[0]['href']]);
+        // 60 days before the end, never at 61, and gone once the next contract is entered.
+        $this->assertSame($ca->name.': contract ends in 60 days', $lines[1]['what']);
+        $this->assertSame('Ends 7 May 2027', $lines[1]['details']);
+        $this->at('2027-03-07 10:00');
+        $this->assertSame([], array_filter(array_column($this->dashboard($hr)['priorities'], 'what'), fn (string $w): bool => str_contains($w, 'contract')));
+        $this->at('2027-03-08 10:00');
+        DB::table('hr_employment_periods')->insert(['public_id' => (string) Str::uuid(), 'starts_on' => '2027-05-08', 'ends_on' => null, ...$period, 'end_reason' => null]);
+        $this->assertSame(['today'], array_column($this->dashboard($hr)['priorities'], 'when'));
+    }
+
+    public function test_priority_actions_show_only_what_the_viewer_may_open(): void
+    {
+        $director = $this->actor('director');
+        $hr = $this->actor('hr_manager');
+        $this->incident($director, false);
+        $this->incident($director, true);
+
+        // The HR Manager is not told that a "Director only" report exists.
+        $this->assertSame('1 new incident report', $this->dashboard($hr)['priorities'][0]['what']);
+        $this->assertSame('2 new incident reports', $this->dashboard($director)['priorities'][0]['what']);
+
+        $leaveOnly = $this->actor('ca');
+        $leaveOnly->givePermissionTo('hr.leave.manage.organisation');
+        $this->assertNotContains('/hr/incidents?tab=open', array_column($this->dashboard($leaveOnly)['priorities'], 'href'));
+    }
+
     // --- helpers -------------------------------------------------------------------------------------------------
+
+    private function incident(User $reporter, bool $directorOnly): void
+    {
+        DB::table('hr_incidents')->insert(['public_id' => (string) Str::uuid(), 'organisation_id' => $reporter->organisation_id, 'branch_id' => $this->branch->id, 'reporter_user_id' => $reporter->id,
+            'occurred_at' => now(), 'category' => 'staff_conduct', 'director_only' => $directorOnly, 'description_encrypted' => encrypt('Synthetic'), 'status' => 'reported', 'created_at' => now(), 'updated_at' => now()]);
+    }
 
     /** @param array<string, mixed> $query */
     private function dashboard(User $actor, array $query = []): array

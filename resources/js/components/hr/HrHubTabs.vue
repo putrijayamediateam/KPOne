@@ -4,12 +4,21 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 
 /**
- * HR page hubs (owner, 8 Dec 2026): pages that belong together read as one page under sliding pill tabs, copied from
- * components/billing/CollectCloseTabs.vue. A tab shows only for a person who may open that page (the same
- * permissions the routes check); each page keeps its own address, forms, data and server calls.
+ * HR page hubs (owner, 28 Dec 2026, from the prototype): the side panel has three HR menus (Time and Attendance, Payroll
+ * and Claims, Employee Management) and My HR under Home. Each menu's pages are sliding pills under the page title; a pill
+ * that holds several pages lists them as underlined tabs below it. A tab shows only for a person who may open that page
+ * (the same permissions the routes check); each page keeps its own address, forms, data and server calls.
  */
 type Hub = 'time' | 'pay' | 'conduct' | 'people' | 'notices';
-type Tab = { key: string; label: string; href: string; any: string[] };
+// `under` names the pill this page sits in, when it is not a pill of its own.
+type Tab = {
+    key: string;
+    label: string;
+    href: string;
+    any: string[];
+    under?: string;
+};
+type Pill = { key: string; label: string; tabs: Tab[] };
 
 const props = defineProps<{
     hub: Hub;
@@ -18,8 +27,18 @@ const props = defineProps<{
 
 const HUBS: Record<Hub, { label: string; tabs: Tab[] }> = {
     time: {
-        label: 'Time',
+        label: 'Time and Attendance',
         tabs: [
+            {
+                key: 'dashboard',
+                label: 'Dashboard',
+                href: '/hr/dashboard',
+                any: [
+                    'hr.roster.manage.organisation',
+                    'hr.attendance.review.organisation',
+                    'hr.leave.manage.organisation',
+                ],
+            },
             {
                 key: 'roster',
                 label: 'Roster',
@@ -32,6 +51,7 @@ const HUBS: Record<Hub, { label: string; tabs: Tab[] }> = {
             },
             {
                 key: 'open-shifts',
+                under: 'roster',
                 label: 'Open shifts',
                 href: '/hr/open-shifts',
                 any: [
@@ -62,7 +82,7 @@ const HUBS: Record<Hub, { label: string; tabs: Tab[] }> = {
         ],
     },
     pay: {
-        label: 'Pay',
+        label: 'Payroll and Claims',
         tabs: [
             {
                 key: 'payroll',
@@ -102,8 +122,7 @@ const HUBS: Record<Hub, { label: string; tabs: Tab[] }> = {
             },
         ],
     },
-    // People and Notices (owner hubs, 9 Dec 2026): detail pages (Staff file, Letter) and /clinician-credentials/me are
-    // not tabs.
+    // People, Conduct and Notices are the Employee Management menu. Detail pages (Staff file, Letter) are not tabs.
     people: {
         label: 'People',
         tabs: [
@@ -124,6 +143,7 @@ const HUBS: Record<Hub, { label: string; tabs: Tab[] }> = {
             },
             {
                 key: 'clinician-credentials',
+                under: 'credentials',
                 label: 'Clinician credentials',
                 href: '/clinician-credentials',
                 any: ['clinician_credentials.manage.organisation'],
@@ -199,13 +219,103 @@ const HUBS: Record<Hub, { label: string; tabs: Tab[] }> = {
     },
 };
 
+// My HR: a person's own pages, for someone who does not manage that page. The labels are the prototype's.
+const MY_CLINICIAN: Tab = {
+    key: 'clinician-credentials',
+    label: 'My clinician credentials',
+    href: '/clinician-credentials/me',
+    any: ['encounters.view.own'],
+};
+const MY: { key: string; label: string; keys: string[] }[] = [
+    { key: 'roster', label: 'Roster', keys: ['roster', 'open-shifts'] },
+    { key: 'locum-pay', label: 'My pay statement', keys: ['locum-pay'] },
+    { key: 'leave', label: 'Leave', keys: ['leave'] },
+    { key: 'attendance', label: 'Attendance', keys: ['attendance'] },
+    { key: 'claims', label: 'Claims', keys: ['claims'] },
+    { key: 'read', label: 'To read', keys: ['memos', 'sops', 'letters'] },
+    {
+        key: 'details',
+        label: 'My HR details',
+        keys: ['records', 'credentials', 'clinician-credentials', 'messages'],
+    },
+    {
+        key: 'reports',
+        label: 'Incidents and appraisals',
+        keys: ['incidents', 'appraisals'],
+    },
+];
+
 const page = usePage();
 const permissions = computed<string[]>(
     () => (page.props.auth as { permissions?: string[] })?.permissions ?? [],
 );
-const tabs = computed(() =>
-    HUBS[props.hub].tabs.filter((tab) =>
-        tab.any.some((name) => permissions.value.includes(name)),
+const holds = (names: string[]) =>
+    names.some((name) => permissions.value.includes(name));
+// The same rule as App\Domain\Access\ShellMenu: whoever holds an organisation permission of a page manages it.
+const manages = (tab: Tab) =>
+    holds(tab.any.filter((name) => name.endsWith('.organisation')));
+
+const own = computed(
+    () => !manages(HUBS[props.hub].tabs.find((t) => t.key === props.current)!),
+);
+const menu = computed<{ label: string; pills: Pill[] }>(() => {
+    if (own.value) {
+        const mine = [
+            ...Object.values(HUBS).flatMap((hub) => hub.tabs),
+            MY_CLINICIAN,
+        ].filter((tab) => holds(tab.any) && !manages(tab));
+
+        return {
+            label: 'My HR',
+            pills: MY.map((pill) => ({
+                key: pill.key,
+                label: pill.label,
+                tabs: mine
+                    .filter((tab) => pill.keys.includes(tab.key))
+                    .map((tab) =>
+                        tab.key === 'records'
+                            ? { ...tab, label: 'My HR details' }
+                            : tab,
+                    ),
+            })).filter((pill) => pill.tabs.length > 0),
+        };
+    }
+
+    const pillsOf = (hub: Hub): Pill[] => {
+        const tabs = HUBS[hub].tabs.filter(manages);
+
+        return tabs
+            .filter((tab) => !tab.under)
+            .map((tab) => ({
+                key: tab.key,
+                label: tab.label,
+                tabs: tabs.filter(
+                    (t) => t.key === tab.key || t.under === tab.key,
+                ),
+            }));
+    };
+
+    if (props.hub === 'time' || props.hub === 'pay') {
+        return { label: HUBS[props.hub].label, pills: pillsOf(props.hub) };
+    }
+
+    return {
+        label: 'Employee Management',
+        pills: [
+            ...pillsOf('people'),
+            ...(['conduct', 'notices'] as const)
+                .map((hub) => ({
+                    key: hub as string,
+                    label: HUBS[hub].label,
+                    tabs: HUBS[hub].tabs.filter(manages),
+                }))
+                .filter((pill) => pill.tabs.length > 0),
+        ],
+    };
+});
+const chosen = computed(() =>
+    menu.value.pills.find((pill) =>
+        pill.tabs.some((tab) => tab.key === props.current),
     ),
 );
 
@@ -220,42 +330,16 @@ const updateFade = () => {
         element.scrollWidth > element.clientWidth + 1 &&
         element.scrollLeft + element.clientWidth < element.scrollWidth - 1;
 };
-// The page title sits just before these tabs; its width changes per page ("Payroll", "Locum pay"), so the tabs would
-// jump sideways on every switch (owner, 9 Dec 2026). Reserve the widest title of the hub so the tabs stay put.
-const holdTitleWidth = () => {
-    const title =
-        nav.value?.parentElement?.querySelector<HTMLElement>(':scope > h1');
-
-    if (!title || !title.parentElement) {
-        return;
-    }
-
-    const probe = title.cloneNode() as HTMLElement;
-    probe.style.cssText =
-        'position:absolute;visibility:hidden;white-space:nowrap;min-width:0;width:auto';
-    title.parentElement.appendChild(probe);
-    const widest = Math.max(
-        ...HUBS[props.hub].tabs.map((tab) => {
-            probe.textContent = tab.label;
-
-            return probe.offsetWidth;
-        }),
-    );
-    probe.remove();
-    title.style.minWidth = `${Math.ceil(widest)}px`;
-};
 let resizeObserver: ResizeObserver | undefined;
 onMounted(() => {
-    holdTitleWidth();
-    window.addEventListener('resize', holdTitleWidth, { passive: true });
-    const chosen = nav.value?.querySelector<HTMLElement>(
+    const current = nav.value?.querySelector<HTMLElement>(
         '[aria-current="page"]',
     );
 
-    if (nav.value && chosen) {
+    if (nav.value && current) {
         nav.value.scrollLeft =
-            chosen.offsetLeft -
-            (nav.value.clientWidth - chosen.offsetWidth) / 2;
+            current.offsetLeft -
+            (nav.value.clientWidth - current.offsetWidth) / 2;
     }
 
     void nextTick(updateFade);
@@ -267,38 +351,61 @@ onMounted(() => {
     }
 });
 onBeforeUnmount(() => {
-    window.removeEventListener('resize', holdTitleWidth);
     nav.value?.removeEventListener?.('scroll', updateFade);
     resizeObserver?.disconnect();
 });
 </script>
 
 <template>
-    <nav
-        v-if="tabs.length > 1"
-        ref="nav"
-        :aria-label="HUBS[hub].label"
-        class="flex w-fit max-w-full min-w-0 [scrollbar-width:none] flex-nowrap gap-0.5 overflow-x-auto rounded-full bg-muted p-[3px]"
-        :class="
-            moreRight &&
-            '[mask-image:linear-gradient(to_right,#000_calc(100%-4rem),transparent)]'
-        "
-        data-testid="hr-hub-tabs"
-    >
-        <SlidingPill :remember="`hr-hub-${hub}`" />
-        <Link
-            v-for="tab in tabs"
-            :key="tab.key"
-            :href="tab.href"
-            prefetch
-            :aria-current="tab.key === current ? 'page' : undefined"
-            class="inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-[13.5px] font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+    <!-- w-full: under the page title on its own line, never beside it. -->
+    <div class="flex w-full min-w-0 flex-col gap-2 pt-1">
+        <nav
+            v-if="menu.pills.length > 1"
+            ref="nav"
+            :aria-label="menu.label"
+            class="flex w-fit max-w-full min-w-0 [scrollbar-width:none] flex-nowrap gap-0.5 overflow-x-auto rounded-full bg-muted p-[3px]"
             :class="
-                tab.key === current
-                    ? 'bg-card text-foreground shadow-card'
-                    : 'text-muted-foreground hover:text-foreground'
+                moreRight &&
+                '[mask-image:linear-gradient(to_right,#000_calc(100%-4rem),transparent)]'
             "
-            >{{ tab.label }}</Link
+            data-testid="hr-hub-tabs"
         >
-    </nav>
+            <SlidingPill :remember="`hr-hub-${menu.label}`" />
+            <Link
+                v-for="pill in menu.pills"
+                :key="pill.key"
+                :href="pill.tabs[0].href"
+                prefetch
+                :aria-current="pill.key === chosen?.key ? 'page' : undefined"
+                class="inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-[13.5px] font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                :class="
+                    pill.key === chosen?.key
+                        ? 'bg-card text-foreground shadow-card'
+                        : 'text-muted-foreground hover:text-foreground'
+                "
+                >{{ pill.label }}</Link
+            >
+        </nav>
+        <nav
+            v-if="chosen && chosen.tabs.length > 1"
+            :aria-label="chosen.label"
+            class="flex w-full [scrollbar-width:none] flex-nowrap gap-5 overflow-x-auto border-b border-border"
+            data-testid="hr-hub-pages"
+        >
+            <Link
+                v-for="tab in chosen.tabs"
+                :key="tab.key"
+                :href="tab.href"
+                prefetch
+                :aria-current="tab.key === current ? 'page' : undefined"
+                class="-mb-px inline-flex min-h-11 shrink-0 items-center border-b-2 text-[13.5px] font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                :class="
+                    tab.key === current
+                        ? 'border-primary text-primary'
+                        : 'border-transparent text-muted-foreground hover:text-foreground'
+                "
+                >{{ tab.label }}</Link
+            >
+        </nav>
+    </div>
 </template>

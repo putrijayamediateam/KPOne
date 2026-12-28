@@ -58,6 +58,7 @@ final class HrDashboardService
         private StaffCostService $cost,
         private RosterOnDuty $onDuty,
         private SopsPageService $sops,
+        private HrPriorityActions $priorities,
     ) {}
 
     /**
@@ -91,6 +92,12 @@ final class HrDashboardService
         $this->audit->record('hr.dashboard.viewed', null, ['branch_ids' => $branches->pluck('id')->all(), 'month' => $month, 'sections' => $sections], $actor);
 
         $names = $this->names($actor->organisation_id);
+        $cards = array_values($branches->map(fn (Branch $branch): array => [
+            'id' => $branch->id,
+            'name' => $branch->name,
+            'today' => $this->today($actor, $branch, $now, $can, $names),
+            'month' => $this->monthFigures($actor, $branch, $month, $now, $can),
+        ])->all());
 
         return [
             'can' => $can,
@@ -104,12 +111,9 @@ final class HrDashboardService
                 ? count(WorkPermits::due((int) $actor->organisation_id, app(CredentialService::class)->today((int) $actor->organisation_id)))
                 : null,
             'attention' => $this->attention($actor),
-            'branches' => $branches->map(fn (Branch $branch): array => [
-                'id' => $branch->id,
-                'name' => $branch->name,
-                'today' => $this->today($actor, $branch, $now, $can, $names),
-                'month' => $this->monthFigures($actor, $branch, $month, $now, $can),
-            ])->values()->all(),
+            // Owner, 28 Dec 2026 (HR prototype): what to do today, this week and soon.
+            'priorities' => $this->priorities->for($actor, $cards, $now->setTimezone('Asia/Kuala_Lumpur')->toDateString()),
+            'branches' => $cards,
         ];
     }
 

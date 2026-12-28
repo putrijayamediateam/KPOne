@@ -58,6 +58,14 @@ export type BranchCard = {
     month: MonthFigures;
 };
 
+export type PriorityAction = {
+    when: 'today' | 'week' | 'soon';
+    what: string;
+    details: string;
+    action: string;
+    href: string;
+};
+
 export type DashboardPageProps = {
     dashboard: {
         can: { roster: boolean; attendance: boolean; leave: boolean };
@@ -75,6 +83,8 @@ export type DashboardPageProps = {
             sops: number | null;
             accountsToConfirm: number | null;
         };
+        /** Owner, 28 Dec 2026: work to do, today first; each line only for someone who may open its page. */
+        priorities: PriorityAction[];
         branches: BranchCard[];
     };
 };

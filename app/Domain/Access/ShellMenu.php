@@ -21,6 +21,7 @@ final class ShellMenu
         'today' => ['Home', 'home', [
             ['My day', ['/my-day']],
             ['Approvals', ['/approvals']],
+            ['My HR', ['/clinician-credentials/me']],
         ]],
         // Clinic operation build (owner, 19-20 Dec 2026, from the prototype): Front desk and Consultation are one side-panel row
         // each; Front desk's pages are pill tabs on the pages themselves (FrontDeskTabs). The Dispensary board was the
@@ -47,13 +48,11 @@ final class ShellMenu
             ['Inventory', ['/inventory', '/inventory/update-stock', '/inventory/reorder-suggestions', '/inventory/purchase-requests', '/inventory/transfers', '/inventory/receiving', '/inventory/counts', '/inventory/setup', '/inventory/opening-import', '/inventory/readiness', '/inventory-services-settings/suppliers']],
             ['Reports', ['/inventory/dashboard', '/inventory/stock-value', '/inventory/medicine-sales', '/inventory/stock-health', '/inventory/activity']],
         ]],
+        // Owner, 28 Dec 2026 (from the HR prototype): three HR menus; a person's own HR pages are My HR, under Home.
         'hr' => ['HR', 'users', [
-            ['Dashboard', ['/hr/dashboard']],
-            ['Time', ['/hr/roster', '/hr/open-shifts', '/hr/leave', '/hr/attendance']],
-            ['Pay', ['/hr/payroll', '/hr/locum-pay', '/hr/labour-cost', '/hr/claims']],
-            ['People', ['/hr/records', '/hr/credentials', '/clinician-credentials', '/clinician-credentials/me', '/hr/applications']],
-            ['Notices', ['/hr/memos', '/hr/sops', '/hr/letters', '/hr/messages']],
-            ['Conduct', ['/hr/incidents', '/hr/discipline', '/hr/appraisals']],
+            ['Time and Attendance', ['/hr/dashboard', '/hr/roster', '/hr/open-shifts', '/hr/leave', '/hr/attendance']],
+            ['Payroll and Claims', ['/hr/payroll', '/hr/locum-pay', '/hr/labour-cost', '/hr/claims']],
+            ['Employee Management', ['/hr/records', '/hr/credentials', '/clinician-credentials', '/hr/applications', '/hr/incidents', '/hr/discipline', '/hr/appraisals', '/hr/memos', '/hr/sops', '/hr/letters', '/hr/messages']],
         ]],
         'reports' => ['Reports', 'chart', [
             ['Insights', ['/insights/today']],
@@ -141,6 +140,9 @@ final class ShellMenu
         $placed = [];
         foreach ($links as $link) {
             [$key, $hub] = $this->hubOf($link['href']) ?? ['settings', $link['title']];
+            if ($key === 'hr' && ! $this->managesHrPage($actor, $link['href'])) {
+                [$key, $hub] = ['today', 'My HR'];
+            }
             if (! in_array($link['href'], array_column($placed[$key][$hub] ?? [], 'href'), true)) {
                 $placed[$key][$hub][] = $link;
             }
@@ -167,6 +169,18 @@ final class ShellMenu
         }
 
         return $areas;
+    }
+
+    /** HrHubTabs' rule: whoever holds an organisation permission of an HR page manages it; for anyone else it is their own. */
+    private function managesHrPage(User $actor, string $href): bool
+    {
+        $prefix = match ($href) {
+            '/hr/dashboard', '/clinician-credentials' => null, // no "own" half: whoever sees the link manages it
+            '/hr/appraisals' => 'hr.appraisal.',
+            default => 'hr.'.str_replace('-', '_', basename($href)).'.',
+        };
+
+        return $prefix === null || $actor->getAllPermissions()->contains(fn ($p): bool => str_starts_with($p->name, $prefix) && str_ends_with($p->name, '.organisation'));
     }
 
     /** @return array{0: string, 1: string}|null */
