@@ -1,17 +1,28 @@
 <script setup lang="ts">
-import { Head, router, usePage } from '@inertiajs/vue3';
-import { computed, ref, watch } from 'vue';
-import BackLink from '@/components/BackLink.vue';
-import PanelHubTabs from '@/components/panel/PanelHubTabs.vue';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { computed, defineAsyncComponent, ref } from 'vue';
+import BoardDialogFrame from '@/components/board/BoardDialogFrame.vue';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { CompactPagination } from '@/components/ui/pagination';
 import { EmptyState } from '@/components/ui/state';
-import { OperationalTabs } from '@/components/ui/tabs';
+import type ListsPage from '@/pages/PanelMedicineLists/Index.vue';
+
+// Lazy: a page imported statically by another page loses its own Vite manifest entry, so a full load of it fails.
+const MedicineLists = defineAsyncComponent(
+    () => import('@/pages/PanelMedicineLists/Index.vue'),
+);
 
 /**
  * PNL-MED-2 (owner, 15 Dec 2026): match each Panel line once to one of our medicines, or mark it as not a medicine.
  * A match belongs to the Panel, so next month's list is already matched. Lines not matched give no warning (slice 3).
+ * Billing and Panel page 9 (owner, 28 Dec 2026): the prototype's pop-up over the lists.
  */
 type Tab = 'to_match' | 'matched' | 'not_medicine';
 type Medicine = {
@@ -43,6 +54,8 @@ const props = defineProps<{
     lines: Line[];
     pagination: { page: number; pages: number; total: number };
     can: { match: boolean };
+    /** The lists page this pop-up opens over (deferred). */
+    behind?: InstanceType<typeof ListsPage>['$props'] | null;
 }>();
 
 const page = usePage();
@@ -87,12 +100,14 @@ const save = (
         },
         {
             preserveScroll: true,
+            onSuccess: () => (picking.value = null),
             onFinish: () => (busy.value = null),
         },
     );
 };
 
-// One search-as-you-type picker for the open line.
+// One search-as-you-type picker, in a pop-up for the line being matched.
+const picking = ref<Line | null>(null);
 const term = ref('');
 const results = ref<Medicine[]>([]);
 const searching = ref(false);
@@ -132,30 +147,16 @@ const label = (m: Medicine) =>
         ? `${m.name} ${m.strength}`
         : m.name;
 
-// Two panes: one line is open on the right; after a save the next line opens by itself.
-const selectedKey = ref<string | null>(props.lines[0]?.key ?? null);
-const selected = computed(
-    () => props.lines.find((line) => line.key === selectedKey.value) ?? null,
-);
-const select = (line: Line) => {
-    selectedKey.value = line.key;
+const pick = (line: Line) => {
+    picking.value = line;
     term.value = line.generic ?? line.name.split(' ')[0] ?? '';
     results.value = [];
     find();
 };
-watch(
-    () => props.lines,
-    (lines) => {
-        if (!lines.some((line) => line.key === selectedKey.value)) {
-            selectedKey.value = lines[0]?.key ?? null;
-        }
-
-        if (selected.value) {
-            select(selected.value);
-        }
-    },
-    { immediate: true },
-);
+const facts = (line: Line) =>
+    [line.code, line.generic, line.strength, line.unit, ...line.sheets].filter(
+        Boolean,
+    );
 const total = computed(
     () =>
         props.counts.to_match +
@@ -163,166 +164,270 @@ const total = computed(
         props.counts.not_medicine,
 );
 const done = computed(() => props.counts.matched + props.counts.not_medicine);
-const status = (line: Line) =>
-    line.medicine
-        ? label(line.medicine)
-        : props.tab === 'not_medicine'
-          ? 'Not a medicine'
-          : line.suggestions.length > 0
-            ? `${line.suggestions.length} suggested`
-            : 'No suggestion';
+const tabs = computed(() => [
+    { value: 'to_match', label: 'To match', count: props.counts.to_match },
+    { value: 'matched', label: 'Matched', count: props.counts.matched },
+    {
+        value: 'not_medicine',
+        label: 'Not medicines',
+        count: props.counts.not_medicine,
+    },
+]);
+const rowButton = 'h-9 rounded-full px-4 font-semibold max-lg:min-h-11';
+const cell = 'px-2 py-3 max-md:p-0';
 </script>
 
 <template>
     <Head :title="`Match ${list.panel} lines`" />
-    <main
-        class="flex w-full min-w-0 flex-1 flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
-    >
-        <header class="flex flex-wrap items-center gap-3">
-            <BackLink :href="url" label="Medicine list" />
+    <BoardDialogFrame :close-href="url" width="900px">
+        <template v-if="behind" #backdrop>
+            <MedicineLists v-bind="behind" backdrop />
+        </template>
+    </BoardDialogFrame>
+    <main class="p-0!" data-testid="match-lines">
+        <header
+            class="sticky top-0 z-10 flex items-start gap-3 bg-card px-6 pt-5 pb-3"
+        >
             <div class="min-w-0 flex-1">
-                <h1
-                    class="truncate text-[19px] font-semibold tracking-[-0.01em] text-foreground"
-                >
-                    Match {{ list.panel }} lines
+                <h1 class="text-[20px] font-bold tracking-[-0.01em]">
+                    Match lines to our medicines
                 </h1>
+                <p class="text-[13.5px] text-muted-foreground">
+                    Medicine list · {{ list.panel }} · {{ list.month }}
+                </p>
                 <p class="text-[13px] text-muted-foreground">
-                    {{ list.month }} list. A match is kept for every month, so
-                    next month's list is already matched.
+                    A match is kept for every month, so next month's list is
+                    already matched.
                 </p>
             </div>
-            <div
-                class="flex w-full shrink-0 items-center gap-3 rounded-[26px] bg-[#1c1c1e] py-1 pr-4 pl-4 text-[13px] text-[#f5f5f7] shadow-[0_8px_24px_rgba(0,0,0,0.18)] ring-1 ring-white/10 sm:ml-auto sm:min-h-11 sm:w-auto dark:bg-[#2c2c2e]"
-                data-testid="match-island"
+            <Link
+                :href="url"
+                class="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-lg hover:bg-muted/70"
+                aria-label="Close"
+                >×</Link
             >
-                <span class="text-white/60">Done</span>
-                <span class="font-semibold text-[#64b5ff] tabular-nums"
-                    >{{ done }} of {{ total }}</span
-                >
-                <span
-                    class="h-1.5 w-24 overflow-hidden rounded-full bg-white/15"
-                    aria-hidden="true"
-                    ><span
-                        class="block h-full rounded-full bg-[#64b5ff] transition-[width] duration-500"
-                        :style="{
-                            width: `${total ? Math.round((done / total) * 100) : 0}%`,
-                        }"
-                /></span>
-                <span class="text-white/60">To match</span>
-                <span class="font-semibold tabular-nums">{{
-                    counts.to_match
-                }}</span>
-            </div>
         </header>
-        <PanelHubTabs hub="setup" current="medicines" />
 
-        <p
-            v-for="message in errors"
-            :key="message"
-            class="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
-            role="alert"
-        >
-            {{ message }}
-        </p>
-
-        <!-- Owner's pick C (16 Dec 2026): the Panel's lines on the left, the open line's matching on the right. -->
-        <div
-            class="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"
-        >
+        <div class="space-y-4 px-6 pt-1 pb-5">
+            <template v-if="!picking">
+                <p
+                    v-for="message in errors"
+                    :key="message"
+                    class="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                    role="alert"
+                >
+                    {{ message }}
+                </p>
+            </template>
             <section
-                class="min-w-0 overflow-hidden rounded-2xl bg-card shadow-card dark:ring-1 dark:ring-white/5"
+                class="min-w-0 space-y-3 rounded-[20px] bg-card p-4 shadow-[0_1px_4px_rgba(16,24,40,0.1)] dark:ring-1 dark:ring-white/10"
             >
-                <div class="grid gap-2 px-4 pt-3 pb-2">
-                    <OperationalTabs
-                        variant="pill"
-                        class="w-fit max-w-full rounded-full bg-muted p-0.75"
-                        :model-value="tab"
-                        label="Lines"
-                        :tabs="[
-                            {
-                                value: 'to_match',
-                                label: 'To match',
-                                count: counts.to_match,
-                            },
-                            {
-                                value: 'matched',
-                                label: 'Matched',
-                                count: counts.matched,
-                            },
-                            {
-                                value: 'not_medicine',
-                                label: 'Not medicines',
-                                count: counts.not_medicine,
-                            },
-                        ]"
-                        @update:model-value="
-                            (value) => visit({ tab: String(value), page: null })
-                        "
-                    />
-                    <form
-                        role="search"
-                        @submit.prevent="visit({ q: search, page: null })"
-                    >
-                        <Input
-                            v-model="search"
-                            type="search"
-                            placeholder="Search name or code"
-                            aria-label="Search lines"
-                            class="h-9"
-                        />
-                    </form>
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-[16px] font-semibold">Lines</h2>
+                        <p
+                            class="flex items-center gap-2 text-[13px] text-muted-foreground"
+                            data-testid="match-island"
+                        >
+                            Done
+                            <span
+                                class="font-semibold text-foreground tabular-nums"
+                                >{{ done }} of {{ total }}</span
+                            >
+                            <span
+                                class="h-1.5 w-24 overflow-hidden rounded-full bg-muted"
+                                aria-hidden="true"
+                                ><span
+                                    class="block h-full rounded-full bg-primary transition-[width] duration-500"
+                                    :style="{
+                                        width: `${total ? Math.round((done / total) * 100) : 0}%`,
+                                    }"
+                            /></span>
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <Button
+                            v-for="item in tabs"
+                            :key="item.value"
+                            type="button"
+                            variant="outline"
+                            class="h-10 rounded-full px-4 font-semibold"
+                            :class="
+                                tab === item.value &&
+                                'border-foreground! bg-foreground! text-background! hover:bg-foreground/90!'
+                            "
+                            :aria-pressed="tab === item.value"
+                            @click="visit({ tab: item.value, page: null })"
+                        >
+                            {{ item.label }}
+                            <span
+                                v-if="item.count"
+                                class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[12px] font-semibold text-primary-foreground tabular-nums"
+                                >{{ item.count }}</span
+                            >
+                        </Button>
+                    </div>
                 </div>
+                <form
+                    role="search"
+                    @submit.prevent="visit({ q: search, page: null })"
+                >
+                    <Input
+                        v-model="search"
+                        type="search"
+                        placeholder="Search name or code"
+                        aria-label="Search lines"
+                        class="h-10 w-full rounded-[10px] !border-[1px] border-0 border-[#d2d2d7] bg-card text-[15px] dark:border-white/15"
+                    />
+                </form>
                 <EmptyState
                     v-if="lines.length === 0"
                     :title="
-                        tab === 'to_match' ? 'Nothing to match' : 'Nothing here'
+                        search
+                            ? 'No matches'
+                            : tab === 'to_match'
+                              ? 'Nothing to match'
+                              : 'Nothing here'
                     "
                     :description="
-                        tab === 'to_match'
-                            ? 'Every line of this list is matched or marked.'
-                            : 'No lines in this group.'
+                        search
+                            ? 'No matches. Try another name or code.'
+                            : tab === 'to_match'
+                              ? 'Every line of this list is matched or marked.'
+                              : 'No lines in this group.'
                     "
                 />
-                <ul v-else class="divide-y divide-border/60 text-sm">
-                    <li v-for="line in lines" :key="line.key">
-                        <button
-                            type="button"
-                            class="grid w-full gap-0.5 px-4 py-2.5 text-left transition-colors hover:bg-muted/50 focus-visible:bg-muted/60 focus-visible:outline-none"
-                            :class="
-                                line.key === selectedKey
-                                    ? 'bg-[#006ae0]/10 hover:bg-[#006ae0]/10'
-                                    : ''
-                            "
-                            :aria-current="
-                                line.key === selectedKey ? 'true' : undefined
-                            "
+                <!-- Phones: one block per line, so nothing scrolls sideways. -->
+                <table
+                    v-else
+                    class="w-full table-fixed text-[13.5px] max-md:block"
+                >
+                    <thead
+                        class="text-left text-[12.5px] text-muted-foreground max-md:hidden"
+                    >
+                        <tr>
+                            <th class="px-2 py-2 font-medium">Panel's line</th>
+                            <th class="px-2 py-2 font-medium">
+                                {{
+                                    tab === 'to_match'
+                                        ? 'Suggested'
+                                        : tab === 'matched'
+                                          ? 'Matched to'
+                                          : 'Marked by'
+                                }}
+                            </th>
+                            <th v-if="can.match" class="w-[20.5rem] px-2 py-2">
+                                <span class="sr-only">Actions</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody class="max-md:block">
+                        <tr
+                            v-for="line in lines"
+                            :key="line.key"
+                            class="border-t border-border/60 max-md:grid max-md:gap-2 max-md:py-3"
                             data-testid="match-line"
-                            @click="select(line)"
                         >
-                            <span class="flex min-w-0 items-baseline gap-2">
+                            <td :class="cell">
+                                <span class="font-semibold wrap-anywhere">{{
+                                    line.name
+                                }}</span>
                                 <span
-                                    class="truncate font-medium"
-                                    :title="line.name"
-                                    >{{ line.name }}</span
+                                    class="block text-[12.5px] wrap-anywhere text-muted-foreground"
+                                    >{{ facts(line).join(' · ') }}</span
                                 >
-                                <span
-                                    v-if="line.code"
-                                    class="ml-auto shrink-0 font-mono text-xs text-muted-foreground"
-                                    >{{ line.code }}</span
+                            </td>
+                            <td :class="cell">
+                                <template v-if="line.medicine">
+                                    <span class="wrap-anywhere">{{
+                                        label(line.medicine)
+                                    }}</span>
+                                    <span
+                                        class="block text-[12.5px] text-muted-foreground"
+                                        >{{ line.medicine.code }} · by
+                                        {{ line.matchedBy }}</span
+                                    >
+                                </template>
+                                <template v-else-if="tab === 'not_medicine'">
+                                    {{ line.matchedBy }}
+                                    <span
+                                        class="block text-[12.5px] text-muted-foreground"
+                                        >It gives no warning.</span
+                                    >
+                                </template>
+                                <template v-else>
+                                    <span class="wrap-anywhere">{{
+                                        line.suggestions[0]
+                                            ? label(line.suggestions[0])
+                                            : 'No suggestion'
+                                    }}</span>
+                                    <button
+                                        v-if="
+                                            can.match &&
+                                            line.suggestions.length > 0
+                                        "
+                                        type="button"
+                                        class="block py-0.5 text-left text-[12.5px] font-medium text-primary hover:underline max-lg:min-h-11"
+                                        :aria-label="`Find our medicine for ${line.name}`"
+                                        @click="pick(line)"
+                                    >
+                                        Find our medicine{{
+                                            line.suggestions.length > 1
+                                                ? ` · ${line.suggestions.length} suggested`
+                                                : ''
+                                        }}
+                                    </button>
+                                </template>
+                            </td>
+                            <td v-if="can.match" :class="cell">
+                                <div
+                                    class="flex flex-wrap gap-2 md:justify-end"
                                 >
-                            </span>
-                            <span
-                                class="truncate text-xs"
-                                :class="
-                                    line.medicine
-                                        ? 'text-foreground'
-                                        : 'text-muted-foreground'
-                                "
-                                >{{ status(line) }}</span
-                            >
-                        </button>
-                    </li>
-                </ul>
+                                    <Button
+                                        v-if="
+                                            tab === 'to_match' &&
+                                            line.suggestions[0]
+                                        "
+                                        type="button"
+                                        :class="rowButton"
+                                        :aria-label="`Match ${line.name}`"
+                                        :disabled="busy !== null"
+                                        @click="
+                                            save(
+                                                line,
+                                                'medicine',
+                                                line.suggestions[0],
+                                            )
+                                        "
+                                        >Match</Button
+                                    >
+                                    <Button
+                                        v-else
+                                        type="button"
+                                        variant="outline"
+                                        :class="rowButton"
+                                        :disabled="busy !== null"
+                                        @click="pick(line)"
+                                        >{{
+                                            line.medicine
+                                                ? 'Change to'
+                                                : 'Find our medicine'
+                                        }}</Button
+                                    >
+                                    <Button
+                                        v-if="tab !== 'not_medicine'"
+                                        type="button"
+                                        variant="outline"
+                                        :class="rowButton"
+                                        :disabled="busy !== null"
+                                        @click="save(line, 'not_medicine')"
+                                        >Not a medicine</Button
+                                    >
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
                 <CompactPagination
                     v-if="pagination.pages > 1"
                     :current-page="pagination.page"
@@ -331,145 +436,135 @@ const status = (line: Line) =>
                     @change="(p: number) => visit({ page: p })"
                 />
             </section>
+        </div>
 
-            <aside
-                v-if="selected"
-                class="grid min-w-0 gap-4 rounded-2xl bg-card p-4 shadow-card lg:sticky lg:top-4 dark:ring-1 dark:ring-white/5"
+        <footer
+            class="sticky bottom-0 z-10 flex justify-end gap-2 border-t bg-card px-6 py-4"
+        >
+            <Button as-child class="h-11 rounded-full px-6 font-semibold"
+                ><Link :href="url">Done</Link></Button
+            >
+        </footer>
+
+        <Dialog
+            :open="picking !== null"
+            @update:open="!$event && busy === null && (picking = null)"
+        >
+            <DialogContent
+                v-if="picking"
+                class="max-h-[92dvh] overflow-y-auto rounded-[22px] p-6 sm:max-w-[560px]"
                 data-testid="match-pane"
             >
-                <div class="grid gap-1">
-                    <h2 class="text-base font-semibold">
-                        {{ selected.name }}
-                        <span
-                            v-if="selected.code"
-                            class="ml-1 font-mono text-xs font-normal text-muted-foreground"
-                            >{{ selected.code }}</span
-                        >
-                    </h2>
-                    <div class="flex flex-wrap gap-1.5 text-xs">
-                        <span
-                            v-for="fact in [
-                                selected.generic,
-                                selected.strength,
-                                selected.unit,
-                                ...selected.sheets,
-                            ].filter(Boolean)"
-                            :key="String(fact)"
-                            class="rounded-full bg-muted px-2.5 py-1 text-muted-foreground"
-                            >{{ fact }}</span
-                        >
-                    </div>
+                <div>
+                    <DialogTitle class="text-[20px] font-bold">{{
+                        picking.medicine ? 'Change to' : 'Find our medicine'
+                    }}</DialogTitle>
+                    <DialogDescription class="text-[14px]"
+                        >{{ picking.name }} ·
+                        {{ facts(picking).join(' · ') }}</DialogDescription
+                    >
                 </div>
-
                 <p
-                    v-if="selected.medicine"
-                    class="rounded-[18px] bg-[#006ae0]/10 px-3 py-2 text-[13px]"
+                    v-for="message in errors"
+                    :key="message"
+                    class="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                    role="alert"
+                >
+                    {{ message }}
+                </p>
+                <p
+                    v-if="picking.medicine"
+                    class="rounded-[14px] bg-muted/60 px-3 py-2 text-[13.5px]"
                 >
                     Matched to
                     <span class="font-semibold">{{
-                        label(selected.medicine)
+                        label(picking.medicine)
                     }}</span>
-                    <span class="text-muted-foreground">
-                        · {{ selected.medicine.code }} · by
-                        {{ selected.matchedBy }}</span
-                    >
+                    · {{ picking.medicine.code }} · by {{ picking.matchedBy }}
                 </p>
-                <p
-                    v-else-if="tab === 'not_medicine'"
-                    class="rounded-[18px] bg-muted/60 px-3 py-2 text-[13px] text-muted-foreground"
-                >
-                    Not a medicine (marked by {{ selected.matchedBy }}). It
-                    gives no warning.
-                </p>
-
-                <template v-if="can.match">
-                    <div
-                        v-if="selected.suggestions.length > 0"
-                        class="grid gap-2"
+                <div v-if="picking.suggestions.length > 0" class="grid gap-2">
+                    <h3 class="text-[13px] font-semibold">Suggested</h3>
+                    <button
+                        v-for="s in picking.suggestions"
+                        :key="s.id"
+                        type="button"
+                        class="flex min-h-11 items-center gap-3 rounded-[14px] bg-muted/50 px-3 py-2 text-left text-[13.5px] hover:bg-primary/10 disabled:opacity-60"
+                        :disabled="busy !== null"
+                        data-testid="suggestion"
+                        @click="save(picking, 'medicine', s)"
                     >
-                        <h3 class="text-[13px] font-semibold">Suggested</h3>
-                        <button
-                            v-for="s in selected.suggestions"
-                            :key="s.id"
-                            type="button"
-                            class="flex items-center gap-3 rounded-[18px] bg-muted/50 px-3 py-2.5 text-left text-[13px] transition-colors hover:bg-[#006ae0]/10 disabled:opacity-60"
-                            :disabled="busy === selected.key"
-                            data-testid="suggestion"
-                            @click="save(selected, 'medicine', s)"
-                        >
-                            <span class="grid min-w-0 flex-1">
-                                <span class="truncate font-medium">{{
-                                    label(s)
-                                }}</span>
-                                <span
-                                    class="font-mono text-xs text-muted-foreground"
-                                    >{{ s.code }}</span
-                                >
-                            </span>
+                        <span class="min-w-0 flex-1">
+                            <span class="font-medium wrap-anywhere">{{
+                                label(s)
+                            }}</span>
                             <span
-                                class="shrink-0 font-medium text-[#006ae0] dark:text-[#64b5ff]"
-                                >Match</span
+                                class="block text-[12.5px] text-muted-foreground"
+                                >{{ s.code }}</span
                             >
-                        </button>
-                    </div>
-
-                    <div class="grid gap-2" data-testid="medicine-picker">
-                        <h3 class="text-[13px] font-semibold">
-                            {{
-                                selected.medicine
-                                    ? 'Change to'
-                                    : 'Find our medicine'
-                            }}
-                        </h3>
+                        </span>
+                        <span class="shrink-0 font-semibold text-primary"
+                            >Match</span
+                        >
+                    </button>
+                </div>
+                <div class="grid gap-2" data-testid="medicine-picker">
+                    <label class="grid gap-1 text-[13px] font-medium">
+                        <span>Search our medicines</span>
                         <Input
                             v-model="term"
                             type="search"
                             placeholder="Type our medicine's name or code"
-                            aria-label="Search our medicines"
-                            class="h-9"
+                            class="h-11 w-full rounded-[10px] !border-[1px] border-0 border-[#d2d2d7] bg-card px-3 text-[15px] font-normal dark:border-white/15"
                             @input="find"
                         />
-                        <p
-                            v-if="results.length === 0"
-                            class="text-xs text-muted-foreground"
-                        >
-                            {{
-                                term.trim().length < 2
-                                    ? 'Type at least 2 letters.'
-                                    : searching
-                                      ? 'Searching…'
-                                      : 'No matches. Try another name or code.'
-                            }}
-                        </p>
+                    </label>
+                    <p
+                        v-if="results.length === 0"
+                        class="text-[12.5px] text-muted-foreground"
+                    >
+                        {{
+                            term.trim().length < 2
+                                ? 'Type at least 2 letters.'
+                                : searching
+                                  ? 'Searching…'
+                                  : 'No matches. Try another name or code.'
+                        }}
+                    </p>
+                    <div v-else class="max-h-72 overflow-y-auto">
                         <button
                             v-for="m in results"
                             :key="m.id"
                             type="button"
-                            class="flex items-baseline gap-2 rounded-xl px-3 py-1.5 text-left text-[13px] hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
-                            :disabled="busy === selected.key"
-                            @click="save(selected, 'medicine', m)"
+                            class="flex min-h-11 w-full items-center gap-3 rounded-[14px] px-3 py-2 text-left text-[13.5px] hover:bg-muted focus-visible:bg-muted focus-visible:outline-none disabled:opacity-60"
+                            :disabled="busy !== null"
+                            @click="save(picking, 'medicine', m)"
                         >
-                            <span class="font-medium">{{ label(m) }}</span>
-                            <span
-                                class="font-mono text-xs text-muted-foreground"
-                                >{{ m.code }}</span
+                            <span class="min-w-0 flex-1">
+                                <span class="font-medium wrap-anywhere">{{
+                                    label(m)
+                                }}</span>
+                                <span
+                                    class="block text-[12.5px] text-muted-foreground"
+                                    >{{ m.code }}</span
+                                >
+                            </span>
+                            <span class="shrink-0 font-semibold text-primary"
+                                >Match</span
                             >
                         </button>
                     </div>
-
-                    <div
-                        class="flex justify-end border-t border-border/60 pt-3"
+                </div>
+                <div class="flex justify-end border-t pt-4">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        class="h-11 rounded-full px-5 font-semibold"
+                        :disabled="busy !== null"
+                        @click="picking = null"
+                        >Cancel</Button
                     >
-                        <Button
-                            v-if="tab !== 'not_medicine'"
-                            variant="outline"
-                            :disabled="busy === selected.key"
-                            @click="save(selected, 'not_medicine')"
-                            >Not a medicine</Button
-                        >
-                    </div>
-                </template>
-            </aside>
-        </div>
+                </div>
+            </DialogContent>
+        </Dialog>
     </main>
 </template>

@@ -13,9 +13,11 @@ test('the Panel claims hub has a Medicine lookup tab behind the Panel work permi
     );
 });
 
-test('the match page (owner pick C) has two panes, the progress island, suggestions and a picker, and saves with the lock version', () => {
+// Billing and Panel page 9 (owner, 28 Dec 2026): the match page is the prototype's pop-up over the lists, so the tab bar is behind it.
+test('the match pop-up has the progress, suggestions and a picker, and saves with the lock version', () => {
     const page = read('resources/js/pages/PanelMedicineLists/Match.vue');
-    assert.match(page, /<PanelHubTabs hub="setup" current="medicines" \/>/);
+    assert.match(page, /<BoardDialogFrame :close-href="url"/);
+    assert.match(page, /<MedicineLists v-bind="behind" backdrop \/>/);
 
     for (const tab of ['to_match', 'matched', 'not_medicine']) {
         assert.ok(page.includes(`value: '${tab}'`), tab);
@@ -39,11 +41,19 @@ test('the list page links to matching once a sheet is uploaded', () => {
     );
 });
 
-test('the lookup page (owner pick C) compares Panels in one table with a summary band and the lines not matched yet', () => {
+test('the Look up card compares Panels in one table, on Medicine lookup and on Medicine lists', () => {
     const page = read('resources/js/pages/PanelMedicineLists/Lookup.vue');
     assert.match(page, /<PanelHubTabs hub="claims" current="lookup" \/>/);
-    assert.match(page, /data-testid="lookup-table"/);
-    assert.match(page, /data-testid="lookup-missing"/);
-    assert.match(page, /lowest price limit/);
-    assert.match(page, /data-testid="lookup-unmatched"/);
+    assert.match(page, /<PanelMedicineLookupCard/);
+    assert.match(
+        read('resources/js/pages/PanelMedicineLists/Index.vue'),
+        /<PanelMedicineLookupCard/,
+    );
+    const card = read(
+        'resources/js/components/panel/PanelMedicineLookupCard.vue',
+    );
+    assert.match(card, /data-testid="lookup-table"/);
+    assert.match(card, /data-testid="lookup-missing"/);
+    assert.match(card, /lowest price limit/);
+    assert.match(card, /data-testid="lookup-unmatched"/);
 });

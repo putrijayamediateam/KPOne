@@ -28,21 +28,22 @@ final class PanelMedicineListsPage
         'is_supplement' => 'Supplement', 'details' => 'Other details',
     ];
 
-    public function __construct(private BranchAccessService $branches, private StaffAccessService $staff) {}
+    public function __construct(private BranchAccessService $branches, private StaffAccessService $staff, private PanelMedicineMatchPage $matches) {}
 
     /** @return array<string, mixed> */
-    public function index(User $actor): array
+    public function index(User $actor, string $search = ''): array
     {
         $branch = $this->branch($actor);
+        $today = CarbonImmutable::now((string) $branch->timezone)->toDateString();
         $lists = PanelMedicineList::query()->where('organisation_id', $actor->organisation_id)->with('panel:id,name')
-            ->withCount('sheets')->orderByRaw("CASE status WHEN 'waiting' THEN 0 WHEN 'draft' THEN 1 ELSE 2 END")->orderByDesc('id')->limit(100)->get();
+            ->with('sheets:id,panel_medicine_list_id,sheet')->orderByRaw("CASE status WHEN 'waiting' THEN 0 WHEN 'draft' THEN 1 ELSE 2 END")->orderByDesc('id')->limit(100)->get();
         $inForce = PanelMedicineList::query()->where('organisation_id', $actor->organisation_id)->where('status', 'approved')
-            ->where('effective_from', '<=', CarbonImmutable::now((string) $branch->timezone)->toDateString())
+            ->where('effective_from', '<=', $today)
             ->orderByDesc('effective_from')->get(['id', 'panel_id'])->unique('panel_id')->pluck('id')->all();
         $names = $this->names($actor, $lists->flatMap(fn (PanelMedicineList $l): array => [$l->created_by_user_id, $l->decided_by_user_id]));
 
         return [
-            'branch' => ['id' => $branch->id],
+            'branch' => ['id' => $branch->id, 'name' => $branch->name],
             'can' => ['propose' => $actor->can(PanelMedicineListService::PROPOSE), 'approve' => $actor->can(PanelMedicineListService::APPROVE)],
             'panels' => Panel::query()->where('organisation_id', $actor->organisation_id)->where('is_active', true)->orderBy('name')->get(['id', 'name'])
                 ->map(fn (Panel $p): array => ['id' => $p->id, 'name' => $p->name])->all(),
@@ -53,13 +54,25 @@ final class PanelMedicineListsPage
                 'status' => $l->status,
                 'statusLabel' => PanelMedicineList::STATUSES[$l->status],
                 'inForce' => in_array($l->id, $inForce, true),
+                'replaced' => $l->status === 'approved' && $l->effective_from?->toDateString() <= $today && ! in_array($l->id, $inForce, true),
                 'effectiveFrom' => $l->effective_from?->format('j M Y'),
-                'sheets' => (int) $l->getAttribute('sheets_count'),
+                'sheets' => $l->sheets->map(fn (PanelMedicineListSheet $s): string => PanelMedicineFormats::exists($s->sheet) ? PanelMedicineFormats::sheet($s->sheet)['title'] : $s->sheet)->all(),
                 'createdBy' => $names[$l->created_by_user_id] ?? 'Staff',
                 'decidedBy' => $l->decided_by_user_id === null ? null : ($names[$l->decided_by_user_id] ?? 'Staff'),
             ])->all(),
             'sheets' => PanelMedicineFormats::forPage(),
+            'lookup' => $actor->can(PanelMedicineMatchPage::LOOKUP_PERMISSION) ? $this->matches->lookup($actor, $search) : null,
         ];
+    }
+
+    /**
+     * The lists page as it is drawn behind one list's pop-up.
+     *
+     * @return array<string, mixed>
+     */
+    public function behind(User $actor): array
+    {
+        return $this->index($actor) + ['unmatched' => $this->matches->unmatched($actor)];
     }
 
     /** @return array<string, mixed> */

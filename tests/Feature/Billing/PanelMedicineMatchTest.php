@@ -7,15 +7,18 @@ use App\Domain\Clinical\Models\MedicineCatalogueItem;
 use App\Domain\Visit\Billing\PanelMedicines\PanelMedicineList;
 use App\Domain\Visit\Billing\PanelMedicines\PanelMedicineListService;
 use App\Domain\Visit\Billing\PanelMedicines\PanelMedicineMatch;
+use App\Domain\Visit\Billing\PanelMedicines\PanelMedicineMatchPage;
 use App\Domain\Visit\Billing\PanelMedicines\PanelMedicineMatchService;
 use App\Domain\Visit\Models\Panel;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\Feature\Clinical\ClinicalTestCase;
 
 /**
@@ -154,6 +157,31 @@ class PanelMedicineMatchTest extends ClinicalTestCase
         $ca = $this->actor('ca');
         $this->selectBranch($ca);
         $this->actingAs($ca)->get('/panel-medicines')->assertForbidden();
+    }
+
+    public function test_the_lists_page_shows_the_lookup_and_the_lists_with_lines_to_match(): void
+    {
+        $november = $this->approved('2026-11', '2026-11-01');
+        $december = $this->approved('2026-12', '2026-12-01');
+        $this->save($december, ['key' => 'code:syn-001', 'kind' => 'medicine', 'medicine' => $this->paracetamol->public_id, 'lock_version' => 0]);
+        CarbonImmutable::setTestNow('2026-12-15 12:00:00');
+
+        // The replaced November list is not offered for matching; a match counts for every list of the Panel.
+        $waiting = [['id' => $december->public_id, 'panel' => 'Synthetic Panel', 'month' => 'Dec 2026', 'count' => 1]];
+        $this->assertSame($waiting, app(PanelMedicineMatchPage::class)->unmatched($this->officer));
+        $this->actingAs($this->officer)->get('/panel-medicine-lists?q=paracetamol')->assertOk()
+            ->assertInertia(fn (AssertableInertia $p) => $p->where('lists.0.id', $december->public_id)->where('lists.0.inForce', true)->where('lists.0.replaced', false)
+                ->where('lists.1.id', $november->public_id)->where('lists.1.replaced', true)
+                ->where('lookup.medicines.0.id', $this->paracetamol->public_id)->missing('unmatched')
+                ->loadDeferredProps(fn (AssertableInertia $d) => $d->where('unmatched', $waiting)));
+        foreach (['', '/match'] as $page) {
+            $this->actingAs($this->finance)->get("/panel-medicine-lists/{$december->public_id}{$page}")->assertOk()
+                ->assertInertia(fn (AssertableInertia $p) => $p->missing('behind')
+                    ->loadDeferredProps(fn (AssertableInertia $d) => $d->has('behind.lists', 2)->where('behind.unmatched', $waiting)));
+        }
+
+        $this->expectException(HttpException::class);
+        app(PanelMedicineMatchPage::class)->unmatched($this->actor('ca'));
     }
 
     private function refusal(callable $action): string
