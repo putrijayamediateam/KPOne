@@ -4,7 +4,9 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import SettingsFrame from '@/components/settings/SettingsFrame.vue';
 import { Button } from '@/components/ui/button';
+import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageFrame } from '@/components/ui/page-frame';
+import { useHeldVisit } from '@/composables/useLeaveGuard';
 
 const props = defineProps<{
     branchId: number;
@@ -41,16 +43,12 @@ const warnBeforeUnload = (event: BeforeUnloadEvent) => {
     }
 };
 window.addEventListener('beforeunload', warnBeforeUnload);
-const removeVisitGuard = router.on('before', () =>
-    autoDirty.value && !autoForm.processing
-        ? window.confirm(
-              'You have an unsaved change to automatic doctor assignment. Leave without saving?',
-          )
-        : undefined,
+const { asking, leave, stop } = useHeldVisit(
+    () => autoDirty.value && !autoForm.processing,
 );
 onBeforeUnmount(() => {
     window.removeEventListener('beforeunload', warnBeforeUnload);
-    removeVisitGuard();
+    stop();
 });
 const saveAuto = () =>
     autoForm.post('/registration-settings/auto-assign', {
@@ -372,5 +370,19 @@ const cardClass =
                 <InputError :message="autoForm.errors.lock_version" />
             </section>
         </div>
+        <OperationalConfirmDialog
+            v-model:open="asking"
+            title="Leave without saving?"
+            description="Your change will be lost."
+            :hero="{
+                label: 'Not saved yet',
+                value: 'Automatic doctor assignment',
+                detail: autoAssign?.branchName,
+            }"
+            confirm-label="Leave without saving"
+            cancel-label="Stay here"
+            destructive
+            @confirm="leave"
+        />
     </PageFrame>
 </template>

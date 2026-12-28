@@ -3,6 +3,7 @@ import { router } from '@inertiajs/vue3';
 import { Activity, CheckCircle2, ChevronDown, LoaderCircle } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
@@ -174,139 +175,145 @@ const submit = (action: 'start' | 'done' | 'cancel') => {
     </Button>
     <Dialog v-model:open="open">
         <DialogContent
-            :show-close-button="false"
-            class="max-h-[90dvh] overflow-y-auto"
+            class="confirm-card sm:max-w-md"
             @open-auto-focus="focusMainAction"
         >
             <DialogHeader>
                 <DialogTitle>{{
                     state === 'started'
-                        ? `Mark “${progress?.label}” done?`
+                        ? 'Mark this step done?'
                         : state === 'done'
-                          ? `“${progress?.label}” is done`
-                          : 'Start treatment step'
+                          ? 'This step is done'
+                          : 'Start a treatment step?'
                 }}</DialogTitle>
-                <DialogDescription>
-                    <span
-                        v-if="subject"
-                        class="block font-medium text-foreground"
-                        data-testid="treatment-progress-subject"
-                        >{{ subject }}</span
-                    >
-                    {{
-                        state === 'started'
-                            ? 'The attending doctor will be alerted to resume.'
-                            : state === 'done'
-                              ? 'Waiting for the doctor to resume. You can start the next step now.'
-                              : 'Choose the step. This is for the board only. It is not a clinical record and is not shown on the TV.'
-                    }}
-                </DialogDescription>
             </DialogHeader>
-            <!-- Q-2c (Yasmin): the next step can start while a finished one waits for the doctor. -->
-            <label v-if="!state || state === 'done'" class="grid gap-2"
-                ><span>Treatment step *</span>
-                <select
-                    v-model="stepCode"
-                    required
-                    :aria-invalid="!!error && !stepCode"
-                    aria-describedby="treatment-progress-error"
-                    class="min-h-11 w-full rounded-md border bg-background px-3 aria-invalid:border-destructive dark:scheme-dark"
-                >
-                    <option value="">Select a step</option>
-                    <option
-                        v-for="item in TREATMENT_STEPS"
-                        :key="item[0]"
-                        :value="item[0]"
+            <ConfirmHero
+                v-if="progress"
+                label="Treatment step"
+                :value="progress.label"
+                :detail="subject"
+                data-testid="treatment-progress-subject"
+            />
+            <ConfirmHero
+                v-else-if="subject"
+                label="Patient"
+                :value="subject"
+                data-testid="treatment-progress-subject"
+            />
+            <div class="confirm-panel">
+                <DialogDescription>{{
+                    state === 'started'
+                        ? 'The attending doctor will be alerted to resume.'
+                        : state === 'done'
+                          ? 'Waiting for the doctor to resume. You can start the next step now.'
+                          : 'Choose the step. This is for the board only. It is not a clinical record and is not shown on the TV.'
+                }}</DialogDescription>
+                <!-- Q-2c (Yasmin): the next step can start while a finished one waits for the doctor. -->
+                <label v-if="!state || state === 'done'" class="grid gap-2"
+                    ><span>Treatment step *</span>
+                    <select
+                        v-model="stepCode"
+                        required
+                        :aria-invalid="!!error && !stepCode"
+                        aria-describedby="treatment-progress-error"
+                        class="min-h-11 w-full rounded-md border bg-background px-3 aria-invalid:border-destructive dark:scheme-dark"
                     >
-                        {{ item[1] }}
-                    </option>
-                </select>
-                <span
-                    v-if="error && errorAction !== 'cancel'"
-                    id="treatment-progress-error"
-                    role="alert"
-                    class="text-sm text-destructive"
-                    >{{ error }}</span
-                >
-            </label>
-            <div v-if="state" class="grid gap-2">
-                <Button
-                    type="button"
-                    variant="ghost"
-                    class="h-auto min-h-11 justify-start px-2 text-sm"
-                    :aria-expanded="showCancel"
-                    aria-controls="treatment-progress-cancel-panel"
-                    data-testid="treatment-progress-cancel-toggle"
-                    @click="showCancel = !showCancel"
-                    >Entered in error?<ChevronDown
-                        class="size-4 transition-transform"
-                        :class="showCancel ? 'rotate-180' : ''"
-                        aria-hidden="true"
-                /></Button>
-                <div
-                    v-if="showCancel"
-                    id="treatment-progress-cancel-panel"
-                    class="grid gap-2 rounded-md border p-3"
-                >
-                    <p class="text-sm font-medium">
-                        {{
-                            state === 'done'
-                                ? `Cancel “${progress?.label}” (entered in error)`
-                                : 'Cancel this step (entered in error)'
-                        }}
-                    </p>
-                    <label class="grid gap-2 text-sm"
-                        ><span>Reason *</span>
-                        <select
-                            v-model="cancelReason"
-                            required
-                            :aria-invalid="!!error && !cancelReason"
-                            aria-describedby="treatment-progress-cancel-error"
-                            class="min-h-11 w-full rounded-md border bg-background px-3 aria-invalid:border-destructive dark:scheme-dark"
+                        <option value="">Select a step</option>
+                        <option
+                            v-for="item in TREATMENT_STEPS"
+                            :key="item[0]"
+                            :value="item[0]"
                         >
-                            <option value="">Select a reason</option>
-                            <option
-                                v-for="item in TREATMENT_CANCEL_REASONS"
-                                :key="item[0]"
-                                :value="item[0]"
-                            >
-                                {{ item[1] }}
-                            </option>
-                        </select>
-                        <span
-                            v-if="
-                                error &&
-                                (errorAction === 'cancel' ||
-                                    state === 'started')
-                            "
-                            id="treatment-progress-cancel-error"
-                            role="alert"
-                            class="text-sm text-destructive"
-                            >{{ error }}</span
-                        >
-                    </label>
+                            {{ item[1] }}
+                        </option>
+                    </select>
+                    <span
+                        v-if="error && errorAction !== 'cancel'"
+                        id="treatment-progress-error"
+                        role="alert"
+                        class="text-sm text-destructive"
+                        >{{ error }}</span
+                    >
+                </label>
+                <div v-if="state" class="grid gap-2">
                     <Button
                         type="button"
-                        variant="destructive"
-                        class="min-h-11 gap-1.5"
-                        :disabled="busy"
-                        data-testid="treatment-progress-cancel"
-                        @click="submit('cancel')"
-                    >
-                        <LoaderCircle
-                            v-if="busyAction === 'cancel'"
-                            class="size-4 animate-spin"
+                        variant="ghost"
+                        class="h-auto min-h-11 justify-start px-2 text-sm"
+                        :aria-expanded="showCancel"
+                        aria-controls="treatment-progress-cancel-panel"
+                        data-testid="treatment-progress-cancel-toggle"
+                        @click="showCancel = !showCancel"
+                        >Entered in error?<ChevronDown
+                            class="size-4 transition-transform"
+                            :class="showCancel ? 'rotate-180' : ''"
                             aria-hidden="true"
-                        />
-                        {{
-                            busyAction === 'cancel'
-                                ? 'Cancelling…'
-                                : 'Cancel step'
-                        }}
-                    </Button>
+                    /></Button>
+                    <div
+                        v-if="showCancel"
+                        id="treatment-progress-cancel-panel"
+                        class="grid gap-2 rounded-md border p-3"
+                    >
+                        <p class="text-sm font-medium">
+                            {{
+                                state === 'done'
+                                    ? `Cancel “${progress?.label}” (entered in error)`
+                                    : 'Cancel this step (entered in error)'
+                            }}
+                        </p>
+                        <label class="grid gap-2 text-sm"
+                            ><span>Reason *</span>
+                            <select
+                                v-model="cancelReason"
+                                required
+                                :aria-invalid="!!error && !cancelReason"
+                                aria-describedby="treatment-progress-cancel-error"
+                                class="min-h-11 w-full rounded-md border bg-background px-3 aria-invalid:border-destructive dark:scheme-dark"
+                            >
+                                <option value="">Select a reason</option>
+                                <option
+                                    v-for="item in TREATMENT_CANCEL_REASONS"
+                                    :key="item[0]"
+                                    :value="item[0]"
+                                >
+                                    {{ item[1] }}
+                                </option>
+                            </select>
+                            <span
+                                v-if="
+                                    error &&
+                                    (errorAction === 'cancel' ||
+                                        state === 'started')
+                                "
+                                id="treatment-progress-cancel-error"
+                                role="alert"
+                                class="text-sm text-destructive"
+                                >{{ error }}</span
+                            >
+                        </label>
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            class="min-h-11 gap-1.5"
+                            :disabled="busy"
+                            data-testid="treatment-progress-cancel"
+                            @click="submit('cancel')"
+                        >
+                            <LoaderCircle
+                                v-if="busyAction === 'cancel'"
+                                class="size-4 animate-spin"
+                                aria-hidden="true"
+                            />
+                            {{
+                                busyAction === 'cancel'
+                                    ? 'Cancelling…'
+                                    : 'Cancel step'
+                            }}
+                        </Button>
+                    </div>
                 </div>
             </div>
-            <DialogFooter>
+            <DialogFooter class="confirm-actions">
                 <Button
                     type="button"
                     variant="outline"

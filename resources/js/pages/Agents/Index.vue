@@ -512,14 +512,19 @@ const toggle = () => {
             :open="confirming !== null"
             :title="
                 confirming?.isEnabled
-                    ? `Disable ${confirming?.displayName}?`
-                    : `Enable ${confirming?.displayName}?`
+                    ? 'Disable this agent?'
+                    : 'Enable this agent?'
             "
             :description="
                 confirming?.isEnabled
                     ? 'A disabled agent starts no new tasks. Its history is kept.'
                     : 'The agent may start tasks again under its fixed rules.'
             "
+            :hero="{
+                label: 'Agent',
+                value: confirming?.displayName,
+                detail: confirming?.isEnabled ? 'Now enabled' : 'Now disabled',
+            }"
             :confirm-label="confirming?.isEnabled ? 'Disable' : 'Enable'"
             :processing="processing"
             :destructive="confirming?.isEnabled ?? false"

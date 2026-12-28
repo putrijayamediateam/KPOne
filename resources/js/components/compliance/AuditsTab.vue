@@ -571,6 +571,11 @@ const statusLabel = (s: string) =>
                 :open="confirmSubmit"
                 title="Submit this audit?"
                 :description="submitDescription"
+                :hero="{
+                    label: 'Audit',
+                    value: audits.selected?.monthLabel,
+                    detail: `${audits.selected?.branchName ?? ''} · ${failedCount} failed ${failedCount === 1 ? 'item' : 'items'}`,
+                }"
                 confirm-label="Submit audit"
                 processing-label="Submitting…"
                 :processing="submitting"

@@ -23,6 +23,7 @@ import TransferDifferences from '@/components/inventory/TransferDifferences.vue'
 import TransferReceiptForm from '@/components/inventory/TransferReceiptForm.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
+import type { ConfirmHeroFacts } from '@/components/ui/ConfirmHero.vue';
 import { DateField } from '@/components/ui/date-field';
 import {
     Dialog,
@@ -153,6 +154,7 @@ const rmToSen = (value: string): number | null => {
 type PendingConfirmation = {
     title: string;
     description: string;
+    hero: ConfirmHeroFacts;
     confirmLabel: string;
     destructive?: boolean;
     action: () => void;
@@ -1539,9 +1541,20 @@ const setSupplierActive = (publicId: string, isActive: boolean) =>
     send('patch', `/inventory/suppliers/${publicId}/status`, {
         is_active: isActive,
     });
-const confirmSupplierStatus = (publicId: string, isActive: boolean) =>
+const confirmSupplierStatus = (
+    publicId: string,
+    name: string,
+    isActive: boolean,
+) =>
     requestConfirmation({
-        title: isActive ? 'Activate supplier?' : 'Deactivate supplier?',
+        title: isActive
+            ? 'Activate this supplier?'
+            : 'Deactivate this supplier?',
+        hero: {
+            label: 'Supplier',
+            value: name,
+            detail: isActive ? 'Now inactive' : 'Now active',
+        },
         description: isActive
             ? 'This supplier will become available for new Purchase Orders.'
             : 'Historical orders remain unchanged, but new Purchase Orders cannot use this supplier.',
@@ -1630,9 +1643,15 @@ const transitionPurchaseOrder = (row: DocumentRow, action: string) =>
             ? { reason: 'Cancelled through Inventory Operations workspace.' }
             : {}),
     });
+const orderHero = (row: DocumentRow, label: string): ConfirmHeroFacts => ({
+    label,
+    value: row.number,
+    detail: row.supplier,
+});
 const confirmPurchaseOrderTransition = (row: DocumentRow, action: string) =>
     requestConfirmation({
-        title: `${action === 'approve' ? 'Approve' : action === 'cancel' ? 'Cancel' : 'Close'} ${row.number}?`,
+        title: `${action === 'approve' ? 'Approve' : action === 'cancel' ? 'Cancel' : 'Close'} this order?`,
+        hero: orderHero(row, 'Purchase order'),
         description:
             action === 'approve'
                 ? `Approval authorizes receiving against this Purchase Order.${overBudget(row as DocumentRow) ? ` This takes the week over its purchase budget of RM ${formatRinggit(budget.value?.weeklySen ?? 0)}.` : ''}`
@@ -1734,7 +1753,8 @@ const receivePurchaseOrder = (row: DocumentRow) => {
 };
 const confirmPurchaseOrderReceipt = (row: DocumentRow) =>
     requestConfirmation({
-        title: `Post receipt for ${row.number}?`,
+        title: 'Post this receipt?',
+        hero: orderHero(row, 'Purchase order'),
         description:
             'This adds the received stock to the delivery location. A posted receipt cannot be changed.',
         confirmLabel: 'Post receipt',
@@ -1806,7 +1826,8 @@ const confirmStockRequestReceipt = (
     retryKey: string,
 ) =>
     requestConfirmation({
-        title: `Confirm receipt of ${row.number}?`,
+        title: 'Confirm this receipt?',
+        hero: orderHero(row, 'Stock request'),
         description:
             differences === 0
                 ? 'This credits the accepted quantities to the destination location exactly once.'
@@ -1836,7 +1857,8 @@ const confirmTransferDifference = (
     retryKey: string,
 ) =>
     requestConfirmation({
-        title: `Resolve this ${difference.kind} difference?`,
+        title: 'Resolve this difference?',
+        hero: orderHero(row, `Transfer, ${difference.kind}`),
         description:
             'The resolution is permanent and recorded against your account. Original receipt evidence is kept.',
         confirmLabel: 'Resolve difference',
@@ -1954,7 +1976,11 @@ const saveReorder = () =>
                         variant="outline"
                         :disabled="busy"
                         @click="
-                            confirmSupplierStatus(item.publicId, !item.isActive)
+                            confirmSupplierStatus(
+                                item.publicId,
+                                item.name ?? 'Supplier',
+                                !item.isActive,
+                            )
                         "
                         >{{ item.isActive ? 'Deactivate' : 'Activate' }}</Button
                     >
@@ -4470,6 +4496,7 @@ const saveReorder = () =>
             :open="pendingConfirmation !== null"
             :title="pendingConfirmation?.title ?? ''"
             :description="pendingConfirmation?.description ?? ''"
+            :hero="pendingConfirmation?.hero"
             :confirm-label="pendingConfirmation?.confirmLabel ?? 'Confirm'"
             :destructive="pendingConfirmation?.destructive"
             :processing="busy"
@@ -4480,8 +4507,13 @@ const saveReorder = () =>
         </OperationalConfirmDialog>
         <OperationalConfirmDialog
             :open="shortClose.row !== null"
-            :title="`Close the rest of ${shortClose.row?.number ?? ''}?`"
+            title="Close the rest of this order?"
             description="Nothing more will be received on this order. Stock already received stays as it is, and no money changes."
+            :hero="{
+                label: 'Purchase order',
+                value: shortClose.row?.number,
+                detail: shortClose.row?.supplier,
+            }"
             confirm-label="Close the rest"
             :processing="busy"
             :error="shortClose.row ? (operationError ?? '') : ''"
@@ -4591,8 +4623,13 @@ const saveReorder = () =>
         </OperationalConfirmDialog>
         <OperationalConfirmDialog
             :open="sendBack.row !== null"
-            :title="`Send back ${sendBack.row?.number ?? ''}?`"
+            title="Send this order back?"
             description="The order goes back to draft for the person who prepared it to fix and submit again. Nothing is ordered."
+            :hero="{
+                label: 'Purchase order',
+                value: sendBack.row?.number,
+                detail: sendBack.row?.supplier,
+            }"
             confirm-label="Send back"
             :processing="busy"
             :error="sendBack.row ? (operationError ?? '') : ''"

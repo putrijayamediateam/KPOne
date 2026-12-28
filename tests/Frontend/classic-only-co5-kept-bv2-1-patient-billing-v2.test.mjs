@@ -16,7 +16,7 @@ test('Classic billing workspace keeps its entry dialog calls and the payment dis
         ],
         [
             '@confirm="reversalReceipt && reverse(reversalReceipt)"',
-            '@click="reversalReceipt && reverse(reversalReceipt)"',
+            '@confirm="reversalReceipt && reverse(reversalReceipt)"',
         ],
     ]) {
         assert.ok(classic.includes(classicCall), `Classic has ${classicCall}`);

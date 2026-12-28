@@ -428,14 +428,19 @@ const decide = () => {
             :open="pending !== null"
             :title="
                 pending?.decision === 'approved'
-                    ? `Approve refund of ${myr(pending.amountSen)} on receipt ${pending.receiptNumber}?`
-                    : `Reject refund of ${myr(pending?.amountSen ?? 0)} on receipt ${pending?.receiptNumber ?? ''}?`
+                    ? 'Approve this refund?'
+                    : 'Reject this refund?'
             "
             :description="
                 pending?.decision === 'approved'
                     ? 'The refund is final once approved and cannot be undone.'
                     : 'The refund is closed as rejected and cannot be approved later.'
             "
+            :hero="{
+                label: 'Refund amount',
+                value: myr(pending?.amountSen ?? 0),
+                detail: `Receipt ${pending?.receiptNumber ?? ''}`,
+            }"
             :confirm-label="
                 pending?.decision === 'approved'
                     ? 'Approve refund'

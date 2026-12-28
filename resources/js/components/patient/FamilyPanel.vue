@@ -561,11 +561,8 @@ const confirmRemove = async () => {
         <OperationalConfirmDialog
             :open="removeTarget !== null"
             title="Remove from this family?"
-            :description="
-                removeTarget
-                    ? `${removeTarget.name} leaves this family. Their patient record, guardian contact and today's visits stay as they are. If only one member is left, the family closes.`
-                    : ''
-            "
+            description="Their patient record, guardian contact and today's visits stay as they are. If only one member is left, the family closes."
+            :hero="{ label: 'Family member', value: removeTarget?.name }"
             confirm-label="Remove"
             processing-label="Removing…"
             :processing="saving"

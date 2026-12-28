@@ -1093,7 +1093,12 @@ const tick =
         <OperationalConfirmDialog
             :open="confirmPublish"
             title="Publish this memo?"
-            :description="`${form.title}. It goes to ${audienceWords}${aboutWords}. A published memo cannot be edited; to correct it you publish a new memo that replaces it.`"
+            description="A published memo cannot be edited; to correct it you publish a new memo that replaces it."
+            :hero="{
+                label: 'Memo',
+                value: form.title,
+                detail: `To ${audienceWords}${aboutWords}`,
+            }"
             confirm-label="Publish memo"
             processing-label="Publishing…"
             :processing="form.processing"
@@ -1104,11 +1109,12 @@ const tick =
         <OperationalConfirmDialog
             :open="withdrawing !== null"
             title="Withdraw this memo?"
-            :description="
-                withdrawing
-                    ? `${withdrawing.title}. Staff will no longer see it in their memos, and it takes no new reads. Every read already given is kept. It cannot come back; publish a new memo instead.`
-                    : ''
-            "
+            description="Staff will no longer see it in their memos, and it takes no new reads. Every read already given is kept. It cannot come back; publish a new memo instead."
+            :hero="{
+                label: 'Memo',
+                value: withdrawing?.title,
+                detail: `Published to ${withdrawing?.audienceLabel ?? ''}`,
+            }"
             destructive
             confirm-label="Withdraw"
             processing-label="Withdrawing…"

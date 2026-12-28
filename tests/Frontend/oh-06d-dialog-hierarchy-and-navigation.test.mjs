@@ -41,8 +41,8 @@ test('"Hold without saving" is a quiet secondary, not a large filled destructive
     assert.match(dialog, /secondary-label="Discard and hold"/);
 });
 
-test('the description is a single short line naming what is unsaved, not restating the choices', () => {
-    assert.match(dialog, /not saved yet/);
+test('the big card names what is unsaved and the description is a single short line', () => {
+    assert.match(dialog, /label: 'Not saved yet',\s+value: unsavedText/);
     assert.doesNotMatch(dialog, /Choose how to proceed/);
     assert.doesNotMatch(dialog, /before placing this patient On Hold/);
 });

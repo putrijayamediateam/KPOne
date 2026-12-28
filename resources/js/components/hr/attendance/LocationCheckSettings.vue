@@ -188,8 +188,13 @@ const { errors, form, branch, branchOptions, blockedBy, put } =
         </form>
         <OperationalConfirmDialog
             v-model:open="form.confirmOff"
-            :title="`Turn off the location check at ${branch?.name ?? 'this branch'}?`"
+            title="Turn off the location check?"
             description="Presses there stop keeping a location result. Earlier results stay on Review."
+            :hero="{
+                label: 'Branch',
+                value: branch?.name,
+                detail: 'Location check at clock-in',
+            }"
             confirm-label="Turn off"
             processing-label="Turning off…"
             :processing="form.processing"

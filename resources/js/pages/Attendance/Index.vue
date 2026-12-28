@@ -11,6 +11,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
@@ -704,46 +705,32 @@ async function voidAttendance() {
             </nav>
             <HelpfulInfo :about="helpAbout" :tips="helpTips" />
         </template>
-        <Dialog
+        <OperationalConfirmDialog
             :open="!!voiding && !branchChanged"
+            title="Void this time slip?"
+            description="This closes this attendance's chain. The retained evidence cannot be deleted."
+            :hero="{
+                label: 'Time slip',
+                value: voiding?.number,
+                detail: `Visit ${attendance.visitNumber}`,
+            }"
+            confirm-label="Confirm void"
+            destructive
+            :processing="busy"
             @update:open="(value) => !value && (voiding = null)"
+            @confirm="voidAttendance"
         >
-            <DialogContent v-if="voiding" class="sm:max-w-md">
-                <DialogHeader>
-                    <DialogTitle id="void-title"
-                        >Void {{ voiding.number }}?</DialogTitle
-                    >
-                    <DialogDescription>
-                        This closes this attendance's chain. The retained
-                        evidence cannot be deleted.
-                    </DialogDescription>
-                </DialogHeader>
-                <label class="block text-sm"
-                    ><span>Category</span
-                    ><select
-                        v-model="form.change_reason"
-                        class="mt-1 block w-full rounded-xl border-0 bg-muted p-3"
-                    >
-                        <option value="details_corrected">
-                            Details corrected
-                        </option>
-                        <option value="entered_in_error">
-                            Entered in error
-                        </option>
-                        <option value="patient_request">Patient request</option>
-                    </select></label
+            <label class="block text-sm"
+                ><span>Category</span
+                ><select
+                    v-model="form.change_reason"
+                    class="mt-1 block w-full rounded-xl border-0 bg-muted p-3"
                 >
-                <div class="flex justify-end gap-2">
-                    <Button variant="outline" @click="voiding = null"
-                        >Cancel</Button
-                    ><Button
-                        variant="destructive"
-                        :disabled="busy"
-                        @click="voidAttendance"
-                        >Confirm void</Button
-                    >
-                </div>
-            </DialogContent>
-        </Dialog>
+                    <option value="details_corrected">Details corrected</option>
+                    <option value="entered_in_error">Entered in error</option>
+                    <option value="patient_request">Patient request</option>
+                </select></label
+            >
+        </OperationalConfirmDialog>
     </component>
 </template>

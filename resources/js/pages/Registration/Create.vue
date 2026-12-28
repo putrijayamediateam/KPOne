@@ -14,6 +14,7 @@ import InputError from '@/components/InputError.vue';
 import FamilyPanel from '@/components/patient/FamilyPanel.vue';
 import MergedFromNote from '@/components/patient/MergedFromNote.vue';
 import WhatsAppLink from '@/components/patient/WhatsAppLink.vue';
+import LeavePageDialog from '@/components/ui/LeavePageDialog.vue';
 import { OperationalSelect } from '@/components/ui/select';
 import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import VisitReasonPicker from '@/components/visit/VisitReasonPicker.vue';
@@ -248,7 +249,8 @@ const form = useForm<RegistrationForm>({
     not_ready: false,
 });
 watch(() => form.patient_number, loadRecommended);
-useLeaveGuard(form);
+const leaveGuard = useLeaveGuard(form);
+const leaving = leaveGuard.asking;
 const dialog = ref<HTMLElement | null>(null);
 // Dialog behaviour: Escape closes to Registration; Tab stays inside the dialog.
 const dialogKeydown = (event: KeyboardEvent) => {
@@ -1541,5 +1543,6 @@ const footerSummary = computed(() =>
                 </div>
             </div>
         </main>
+        <LeavePageDialog v-model:open="leaving" @leave="leaveGuard.leave" />
     </div>
 </template>

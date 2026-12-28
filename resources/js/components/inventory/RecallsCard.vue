@@ -2,6 +2,7 @@
 import { Link, router } from '@inertiajs/vue3';
 import { computed, reactive, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
+import InventoryEmpty from '@/components/inventory/InventoryEmpty.vue';
 import InventorySearchSelect from '@/components/inventory/InventorySearchSelect.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -12,6 +13,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { CompactPagination } from '@/components/ui/pagination';
 import { requestJson } from '@/lib/json-client';
 
@@ -433,23 +435,22 @@ const unitWord = (recall: {
             <button
                 v-if="recalls.can.start"
                 type="button"
-                class="inline-flex min-h-11 items-center rounded-full bg-[#c7141f] px-4 text-sm font-semibold text-white hover:bg-[#c7141f]/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                class="inline-flex min-h-11 items-center rounded-full border border-[#c7141f]/35 bg-card px-4 text-sm font-semibold text-[#c7141f] hover:bg-[#c7141f]/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9 dark:text-red-300"
                 data-testid="recall-start"
                 @click="openStart"
             >
                 Hold a batch
             </button>
         </div>
-        <p
+        <InventoryEmpty
             v-if="!recalls.recalls.rows.length"
-            class="py-3 text-[13px] text-muted-foreground"
-        >
-            {{
+            :good="recalls.tab === 'active'"
+            :title="
                 recalls.tab === 'active'
                     ? 'No batch is under a recall.'
                     : 'No recall has been lifted yet.'
-            }}
-        </p>
+            "
+        />
         <div v-else class="overflow-x-auto">
             <table
                 class="w-full min-w-[860px] border-collapse text-[13px]"
@@ -918,92 +919,62 @@ const unitWord = (recall: {
         </DialogContent>
     </Dialog>
 
-    <Dialog
+    <OperationalConfirmDialog
         :open="lifting !== null"
+        title="Lift this recall?"
+        :description="`${liftBatches} can be used again at every branch, unless something else blocks it.`"
+        :hero="{
+            label: 'Recalled medicine',
+            value: lifting?.medicine,
+            detail: liftBatches,
+        }"
+        confirm-label="Lift recall"
+        :processing="busy"
+        :error="liftGeneral ?? undefined"
         @update:open="(open) => !open && (lifting = null)"
+        @confirm="submitLift"
     >
-        <DialogContent class="sm:max-w-md">
-            <DialogHeader>
-                <DialogTitle>Lift recall</DialogTitle>
-                <DialogDescription
-                    >{{ lifting?.medicine }}. {{ liftBatches }} can be used
-                    again at every branch, unless something else blocks
-                    it.</DialogDescription
-                >
-            </DialogHeader>
-            <form class="space-y-3" novalidate @submit.prevent="submitLift">
-                <p
-                    v-if="liftGeneral"
-                    role="alert"
-                    class="text-sm text-destructive"
-                >
-                    {{ liftGeneral }}
-                </p>
-                <label class="block text-sm font-medium" for="lift-reason"
-                    >Reason</label
-                >
-                <select
-                    id="lift-reason"
-                    v-model="lift.reason"
-                    class="min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3 text-sm text-foreground"
-                    :aria-invalid="liftErrors.reason ? 'true' : undefined"
-                    :aria-describedby="
-                        liftErrors.reason ? 'lift-reason-error' : undefined
-                    "
-                >
-                    <option value="" disabled>Choose a reason</option>
-                    <option
-                        v-for="(label, value) in liftReasons"
-                        :key="value"
-                        :value="value"
-                    >
-                        {{ label }}
-                    </option>
-                </select>
-                <InputError
-                    id="lift-reason-error"
-                    :message="liftErrors.reason"
-                />
-                <label class="block text-sm font-medium" for="lift-note"
-                    >Note{{
-                        lift.reason === 'other' ? '' : ' (optional)'
-                    }}</label
-                >
-                <p id="lift-note-hint" class="text-sm text-muted-foreground">
-                    No patient names or IC numbers.
-                </p>
-                <textarea
-                    id="lift-note"
-                    v-model="lift.note"
-                    maxlength="300"
-                    rows="3"
-                    class="w-full rounded-[10px] border border-input bg-field-fill p-3 text-sm text-foreground"
-                    :aria-describedby="
-                        liftErrors.note
-                            ? 'lift-note-hint lift-note-error'
-                            : 'lift-note-hint'
-                    "
-                    :aria-invalid="liftErrors.note ? 'true' : undefined"
-                />
-                <InputError id="lift-note-error" :message="liftErrors.note" />
-                <div
-                    class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"
-                >
-                    <Button
-                        type="button"
-                        variant="outline"
-                        class="min-h-11 lg:min-h-9"
-                        @click="lifting = null"
-                        >Cancel</Button
-                    >
-                    <Button
-                        type="submit"
-                        class="min-h-11 lg:min-h-9"
-                        :disabled="busy"
-                        >Lift recall</Button
-                    >
-                </div>
-            </form>
-        </DialogContent>
-    </Dialog>
+        <label class="block text-sm font-medium" for="lift-reason"
+            >Reason</label
+        >
+        <select
+            id="lift-reason"
+            v-model="lift.reason"
+            class="min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3 text-sm text-foreground"
+            :aria-invalid="liftErrors.reason ? 'true' : undefined"
+            :aria-describedby="
+                liftErrors.reason ? 'lift-reason-error' : undefined
+            "
+        >
+            <option value="" disabled>Choose a reason</option>
+            <option
+                v-for="(label, value) in liftReasons"
+                :key="value"
+                :value="value"
+            >
+                {{ label }}
+            </option>
+        </select>
+        <InputError id="lift-reason-error" :message="liftErrors.reason" />
+        <label class="mt-2 block text-sm font-medium" for="lift-note"
+            >Note{{ lift.reason === 'other' ? '' : ' (optional)' }}</label
+        >
+        <p id="lift-note-hint" class="text-sm text-muted-foreground">
+            No patient names or IC numbers.
+        </p>
+        <textarea
+            id="lift-note"
+            v-model="lift.note"
+            maxlength="300"
+            rows="3"
+            class="w-full rounded-[10px] border border-input bg-field-fill p-3 text-sm text-foreground"
+            :aria-describedby="
+                liftErrors.note
+                    ? 'lift-note-hint lift-note-error'
+                    : 'lift-note-hint'
+            "
+            :aria-invalid="liftErrors.note ? 'true' : undefined"
+        />
+        <InputError id="lift-note-error" :message="liftErrors.note" />
+    </OperationalConfirmDialog>
 </template>

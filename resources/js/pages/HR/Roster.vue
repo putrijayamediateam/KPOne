@@ -35,6 +35,7 @@ import type {
     RosterMonth,
     Shift,
 } from '@/composables/hr/useRosterPage';
+import { formatDisplayDate } from '@/lib/date-field';
 
 const props = defineProps<{
     /** HR-5a: your own expiring or expired credentials, in words. */
@@ -163,6 +164,12 @@ const otherHours = computed(() =>
 );
 const dayWorked = (date: string) =>
     otherShifts.value.some((s) => s.date === date);
+const removePerson = computed(
+    () =>
+        staffOptions.value.find(
+            (o) => o.value === Number(shiftForm.staff_user_id),
+        )?.label ?? '',
+);
 const shiftPreview = computed(() => {
     const d = shiftForm.date ? new Date(`${shiftForm.date}T00:00:00`) : null;
     const breakMin = Number(shiftForm.break_minutes) || 0;
@@ -1647,6 +1654,11 @@ const HERO_CHIP: Record<string, string> = {
             v-model:open="dialog.open"
             :title="dialogText.title"
             :description="dialogText.description"
+            :hero="{
+                label: 'Roster week',
+                value: roster.week.label,
+                detail: planner?.branch.name,
+            }"
             :confirm-label="dialogText.confirm"
             :processing-label="dialogText.busy"
             :processing="dialog.processing"
@@ -2093,6 +2105,11 @@ const HERO_CHIP: Record<string, string> = {
             v-model:open="removeOpen"
             title="Remove this shift?"
             description="The shift is taken out of this draft."
+            :hero="{
+                label: 'Shift',
+                value: formatDisplayDate(shiftForm.date),
+                detail: `${removePerson} · ${shiftPreview.time}`,
+            }"
             confirm-label="Remove shift"
             processing-label="Removing…"
             :processing="removing"

@@ -85,7 +85,7 @@ test('the page says when sign-off opens and when the summary is partial or rules
     assert.match(page, /appraisal\.signOffFrom/);
     assert.match(page, /data-test="summary-partial"/);
     assert.match(page, /data-test="summary-rules-missing"/);
-    assert.match(template('page'), /never sent and will stay unsent/);
+    assert.match(template('page'), /never sent will stay unsent/);
 });
 
 test('the scale comes before rating; a chosen rating is filled with a tick; notes are readable', () => {

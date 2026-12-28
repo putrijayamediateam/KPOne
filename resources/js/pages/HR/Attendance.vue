@@ -1680,8 +1680,13 @@ const settingsSection = ref<SettingsSection>('attendance');
         <!-- Clock out confirm (Daniel: only Clock out asks) -->
         <OperationalConfirmDialog
             v-model:open="undo.open"
-            :title="`Undo your clock-out at ${attendance.my?.undo?.pressedAt ?? ''}?`"
+            title="Undo your clock-out?"
             description="You stay clocked in from your clock-in. Clock out again when you leave; that takes a new photo."
+            :hero="{
+                label: 'Clock-out',
+                value: attendance.my?.undo?.pressedAt,
+                detail: 'Today',
+            }"
             confirm-label="Undo clock-out"
             processing-label="Undoing…"
             :processing="undo.processing"
@@ -1702,10 +1707,18 @@ const settingsSection = ref<SettingsSection>('attendance');
                     : 'Reject this correction?'
             "
             :description="
-                decision.target
-                    ? `${decision.target.person} · ${decision.target.dayLabel} · ${decision.target.compare}`
-                    : ''
+                decision.approve
+                    ? 'The hours change to the corrected times.'
+                    : 'The staff member sees the reason you choose.'
             "
+            :hero="{
+                label: 'Time correction',
+                value: decision.target?.compare,
+                detail: decision.target
+                    ? `${decision.target.person} · ${decision.target.dayLabel}`
+                    : '',
+            }"
+            :destructive="!decision.approve"
             :confirm-label="
                 decision.approve ? 'Approve correction' : 'Reject correction'
             "

@@ -771,8 +771,13 @@ const holds = (name: string) =>
         </section>
         <OperationalConfirmDialog
             v-model:open="confirming"
-            :title="`Record ${recordCount} opening ${recordCount === 1 ? 'line' : 'lines'} at ${props.import.branchName}?`"
+            title="Record this opening stock?"
             description="They cannot be edited afterwards. Each still needs sign-off by someone other than you."
+            :hero="{
+                label: 'Opening stock',
+                value: `${recordCount} ${recordCount === 1 ? 'line' : 'lines'}`,
+                detail: props.import.branchName,
+            }"
             :confirm-label="`Record ${recordCount === 1 ? 'opening' : 'openings'}`"
             processing-label="Recording…"
             :processing="recording"

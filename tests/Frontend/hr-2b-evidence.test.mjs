@@ -52,7 +52,7 @@ test('every Remove goes through a destructive confirm, with a reason only for ma
     );
     assert.match(
         template,
-        /title="Remove this file\?"[\s\S]{0,300}destructive/,
+        /title="Remove this file\?"[\s\S]{0,700}\sdestructive\s/,
     );
     assert.match(
         template,

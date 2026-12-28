@@ -65,7 +65,7 @@ test('a call from a held consultation names that consultation so a refusal retur
 test('Daniel: a swapped patient is shown in the warning tone and read once', () => {
     assert.match(
         control,
-        /class="-mt-2 flex items-start gap-2 rounded-lg border border-warning\/25 bg-warning\/10 px-3 py-2 text-xs text-warning-strong"\s*data-testid="call-next-notice"/,
+        /class="flex items-start gap-2 rounded-lg border border-warning\/25 bg-warning\/10 px-3 py-2 text-xs text-warning-strong"\s*data-testid="call-next-notice"/,
     );
     assert.match(
         control,

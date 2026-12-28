@@ -106,6 +106,11 @@ const submit = () => {
         :open="open"
         title="Call this patient?"
         description="Confirm that you want to call this patient for consultation."
+        :hero="{
+            label: 'Queue number',
+            value: row?.queueNumber,
+            detail: row ? `${row.patientName} · ${row.patientNumber}` : '',
+        }"
         confirm-label="Call Patient"
         processing-label="Calling…"
         :processing="processing"
@@ -114,15 +119,6 @@ const submit = () => {
         @confirm="submit"
     >
         <template #icon><PhoneCall class="size-5" /></template>
-        <div
-            v-if="row"
-            class="rounded-xl border border-border/70 bg-muted/35 px-4 py-3"
-        >
-            <p class="font-medium text-foreground">{{ row.patientName }}</p>
-            <p class="mt-1 text-xs text-muted-foreground">
-                Queue {{ row.queueNumber }} · {{ row.patientNumber }}
-            </p>
-        </div>
         <!-- TRI-1c (owner, 22 Nov 2026): a warning only; calling is never blocked. -->
         <p
             v-if="row?.triage && !row.triage.triaged"

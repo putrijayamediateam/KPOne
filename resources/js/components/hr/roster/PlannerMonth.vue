@@ -263,12 +263,15 @@ const confirm = () => {
 
         <OperationalConfirmDialog
             v-model:open="confirmOpen"
-            title="Copy this week to the rest of the month?"
-            :description="
-                asking
-                    ? `The shifts in the ${inSentence(asking.label)} are copied to each later week of ${month.label}, up to the ${inSentence(lastLabel(asking))}. A week with no roster gets a new draft; a week with a draft gets the shifts added. Weeks waiting for approval or already approved are not changed. Each week is still sent for approval on its own.`
-                    : ''
-            "
+            title="Copy to the rest of the month?"
+            description="A week with no roster gets a new draft; a week with a draft gets the shifts added. Weeks waiting for approval or already approved are not changed. Each week is still sent for approval on its own."
+            :hero="{
+                label: 'Week to copy',
+                value: asking?.label,
+                detail: asking
+                    ? `To every later week of ${month.label}, up to the ${inSentence(lastLabel(asking))}`
+                    : '',
+            }"
             confirm-label="Copy"
             processing-label="Copying…"
             :processing="copying !== null"

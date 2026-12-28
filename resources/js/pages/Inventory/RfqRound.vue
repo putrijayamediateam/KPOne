@@ -7,13 +7,6 @@ import RfqChooseDialog from '@/components/inventory/RfqChooseDialog.vue';
 import RfqQuoteDialog from '@/components/inventory/RfqQuoteDialog.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
@@ -827,7 +820,12 @@ onMounted(() => {
         <OperationalConfirmDialog
             :open="converting"
             title="Make a draft purchase order?"
-            :description="`A draft order for ${chosen?.supplier ?? 'the chosen supplier'} with the quoted prices as estimates. The other quotes close as Not chosen. Submit the order from Inventory › Purchasing › Purchase orders.`"
+            description="The other quotes close as Not chosen. Submit the order from Inventory › Purchasing › Purchase orders."
+            :hero="{
+                label: 'Chosen supplier',
+                value: chosen?.supplier ?? 'The chosen supplier',
+                detail: 'Quoted prices as estimates',
+            }"
             confirm-label="Make purchase order"
             processing-label="Making the order…"
             :processing="busy"
@@ -850,87 +848,71 @@ onMounted(() => {
         </OperationalConfirmDialog>
 
         <!-- Cancel an RFQ or the round. -->
-        <Dialog
+        <OperationalConfirmDialog
             :open="cancelling !== null"
-            @update:open="(v: boolean) => !v && (cancelling = null)"
+            :title="
+                cancelling?.kind === 'round'
+                    ? 'Cancel this quote round?'
+                    : 'Cancel this RFQ?'
+            "
+            :description="
+                cancelling?.kind === 'round'
+                    ? 'Every RFQ in the round closes. Nothing is deleted.'
+                    : 'This RFQ closes. Nothing is deleted.'
+            "
+            :hero="{
+                label:
+                    cancelling?.kind === 'round'
+                        ? 'Quote round'
+                        : 'Request for quotation',
+                value:
+                    cancelling?.kind === 'round'
+                        ? `${rfq.rfqs.length} ${rfq.rfqs.length === 1 ? 'quote request' : 'quote requests'}`
+                        : cancelling?.rfq?.number,
+                detail:
+                    cancelling?.kind === 'round'
+                        ? `Started ${rfq.round.startedOn}`
+                        : cancelling?.rfq?.supplier,
+            }"
+            :confirm-label="
+                cancelling?.kind === 'round' ? 'Cancel round' : 'Cancel RFQ'
+            "
+            :cancel-label="
+                cancelling?.kind === 'round' ? 'Keep round' : 'Keep RFQ'
+            "
+            processing-label="Cancelling…"
+            destructive
+            :processing="busy"
+            :error="cancelGeneral ?? undefined"
+            @update:open="(open) => !open && (cancelling = null)"
+            @confirm="submitCancel"
         >
-            <DialogContent class="sm:max-w-md">
-                <DialogHeader>
-                    <DialogTitle>{{
-                        cancelling?.kind === 'round'
-                            ? 'Cancel this quote round?'
-                            : `Cancel ${cancelling?.rfq?.number ?? ''}?`
-                    }}</DialogTitle>
-                    <DialogDescription>{{
-                        cancelling?.kind === 'round'
-                            ? 'Every RFQ in the round closes. Nothing is deleted.'
-                            : 'This RFQ closes. Nothing is deleted.'
-                    }}</DialogDescription>
-                </DialogHeader>
-                <form
-                    class="space-y-3"
-                    novalidate
-                    @submit.prevent="submitCancel"
+            <div class="space-y-1">
+                <label for="cancel-reason" class="text-sm font-medium"
+                    >Reason</label
                 >
-                    <p
-                        v-if="cancelGeneral"
-                        role="alert"
-                        class="text-sm text-destructive"
-                    >
-                        {{ cancelGeneral }}
-                    </p>
-                    <div class="space-y-1">
-                        <label for="cancel-reason" class="text-sm font-medium"
-                            >Reason</label
-                        >
-                        <OperationalSelect
-                            id="cancel-reason"
-                            v-model="cancel.reason"
-                            label="Reason"
-                            placeholder="Choose a reason"
-                            trigger-class="min-h-11"
-                            :options="reasonOptions"
-                            :invalid="!!cancelErrors.reason"
-                        />
-                        <InputError :message="cancelErrors.reason" />
-                    </div>
-                    <div class="space-y-1">
-                        <label for="cancel-note" class="text-sm font-medium">{{
-                            cancel.reason === 'other'
-                                ? 'Note'
-                                : 'Note (optional)'
-                        }}</label>
-                        <Textarea
-                            id="cancel-note"
-                            v-model="cancel.note"
-                            maxlength="200"
-                        />
-                        <InputError :message="cancelErrors.note" />
-                    </div>
-                    <div
-                        class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"
-                    >
-                        <Button
-                            type="button"
-                            variant="outline"
-                            class="min-h-11 rounded-full lg:min-h-9"
-                            @click="cancelling = null"
-                            >Back</Button
-                        >
-                        <Button
-                            type="submit"
-                            variant="destructive"
-                            class="min-h-11 rounded-full lg:min-h-9"
-                            :disabled="busy"
-                            >{{
-                                cancelling?.kind === 'round'
-                                    ? 'Cancel round'
-                                    : 'Cancel RFQ'
-                            }}</Button
-                        >
-                    </div>
-                </form>
-            </DialogContent>
-        </Dialog>
+                <OperationalSelect
+                    id="cancel-reason"
+                    v-model="cancel.reason"
+                    label="Reason"
+                    placeholder="Choose a reason"
+                    trigger-class="min-h-11"
+                    :options="reasonOptions"
+                    :invalid="!!cancelErrors.reason"
+                />
+                <InputError :message="cancelErrors.reason" />
+            </div>
+            <div class="space-y-1">
+                <label for="cancel-note" class="text-sm font-medium">{{
+                    cancel.reason === 'other' ? 'Note' : 'Note (optional)'
+                }}</label>
+                <Textarea
+                    id="cancel-note"
+                    v-model="cancel.note"
+                    maxlength="200"
+                />
+                <InputError :message="cancelErrors.note" />
+            </div>
+        </OperationalConfirmDialog>
     </main>
 </template>

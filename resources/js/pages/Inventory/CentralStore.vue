@@ -3,6 +3,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { Search } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
+import InventoryEmpty from '@/components/inventory/InventoryEmpty.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -13,6 +14,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
 import { OperationalSelect } from '@/components/ui/select';
@@ -898,12 +900,11 @@ const saveDay = () =>
                     approve, send or receive it on Transfer stock.
                 </p>
             </div>
-            <p
+            <InventoryEmpty
                 v-if="store.requests.length === 0"
-                class="text-sm text-muted-foreground"
-            >
-                No open requests to the store.
-            </p>
+                good
+                title="No open requests to the store."
+            />
             <div v-else class="overflow-x-auto">
                 <table class="w-full text-left text-[13px]">
                     <thead>
@@ -1194,53 +1195,38 @@ const saveDay = () =>
             </DialogContent>
         </Dialog>
 
-        <Dialog
+        <OperationalConfirmDialog
             :open="rejecting !== null"
+            title="Reject this request?"
+            description="The branch sees your reason."
+            :hero="{
+                label: 'Stock request',
+                value: rejecting?.number,
+                detail: rejecting?.to,
+            }"
+            confirm-label="Reject"
+            cancel-label="Back"
+            processing-label="Rejecting…"
+            destructive
+            :confirm-disabled="rejectReason.trim() === ''"
+            :processing="deciding"
+            data-testid="central-store-reject-dialog"
             @update:open="(open) => !open && (rejecting = null)"
+            @confirm="
+                rejecting &&
+                decide(rejecting, 'reject', { reason: rejectReason.trim() })
+            "
         >
-            <DialogContent
-                class="sm:max-w-[420px]"
-                data-testid="central-store-reject-dialog"
-            >
-                <DialogHeader>
-                    <DialogTitle>Reject {{ rejecting?.number }}</DialogTitle>
-                    <DialogDescription
-                        >The branch sees your reason.</DialogDescription
-                    >
-                </DialogHeader>
-                <label class="grid gap-1 text-[13px]">
-                    <span class="font-medium">Reason</span>
-                    <textarea
-                        v-model="rejectReason"
-                        rows="3"
-                        maxlength="300"
-                        class="w-full min-w-0 rounded-[10px] !border-[1px] border-0 border-[#6e6e73] bg-card px-2.5 py-2 text-[13px] dark:border-white/25"
-                    />
-                </label>
-                <div class="flex justify-end gap-2">
-                    <Button
-                        type="button"
-                        variant="outline"
-                        class="rounded-full"
-                        @click="rejecting = null"
-                        >Back</Button
-                    >
-                    <Button
-                        type="button"
-                        variant="destructive"
-                        class="rounded-full"
-                        :disabled="deciding || rejectReason.trim() === ''"
-                        @click="
-                            rejecting &&
-                            decide(rejecting, 'reject', {
-                                reason: rejectReason.trim(),
-                            })
-                        "
-                        >Reject</Button
-                    >
-                </div>
-            </DialogContent>
-        </Dialog>
+            <label class="grid gap-1 text-[13px]">
+                <span class="font-medium">Reason</span>
+                <textarea
+                    v-model="rejectReason"
+                    rows="3"
+                    maxlength="300"
+                    class="w-full min-w-0 rounded-[10px] !border-[1px] border-0 border-[#6e6e73] bg-card px-2.5 py-2 text-[13px] dark:border-white/25"
+                />
+            </label>
+        </OperationalConfirmDialog>
 
         <!-- Owner, 22 Dec 2026 ("fix bagi sama mcm prototype"): a centred pop-up, not a side panel. -->
         <Dialog v-model:open="sheetOpen">

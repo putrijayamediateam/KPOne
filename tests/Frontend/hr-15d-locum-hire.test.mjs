@@ -30,7 +30,7 @@ for (const [name, page] of Object.entries(pages)) {
         assert.match(page, /data-test="application-locum-confirm"/);
         assert.match(
             page,
-            /Make the locum file for \$\{viewing\?\.name \?\? ''\} and ask for a sign-in\?/,
+            /title="Make the locum file\?"[\s\S]*?label: 'Applicant',\s+value: viewing\?\.name/,
         );
         assert.match(page, /Make file and ask/);
         assert.match(page, /@confirm="makeLocumFile"/);

@@ -3,6 +3,7 @@ import { Head, router } from '@inertiajs/vue3';
 import { Info, Search } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import AgentRestockCard from '@/components/inventory/AgentRestockCard.vue';
+import InventoryEmpty from '@/components/inventory/InventoryEmpty.vue';
 import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -321,6 +322,13 @@ const otherWays = computed(() =>
         Boolean(way),
     ),
 );
+// Owner, 28 Dec 2026 (upgrade 6): with nothing to order, the steps, budget bar and Create draft PO are hidden.
+const allEnough = computed(
+    () =>
+        props.suggestions.rows.length === 0 &&
+        props.suggestions.filters.need === 'order' &&
+        !props.suggestions.filters.q,
+);
 </script>
 
 <template>
@@ -375,7 +383,10 @@ const otherWays = computed(() =>
             </div>
 
             <ol
-                v-if="suggestions.canOrder || suggestions.canRequest"
+                v-if="
+                    !allEnough &&
+                    (suggestions.canOrder || suggestions.canRequest)
+                "
                 class="flex flex-wrap gap-x-[18px] gap-y-1 text-xs text-[#3a3a3c] dark:text-muted-foreground"
                 data-testid="reorder-steps"
             >
@@ -397,7 +408,7 @@ const otherWays = computed(() =>
                 </li>
             </ol>
             <div
-                v-if="budget"
+                v-if="budget && !allEnough"
                 class="flex flex-col gap-1.5 rounded-[14px] bg-black/[0.04] px-3 py-2.5 dark:bg-white/[0.06]"
                 data-testid="reorder-budget"
             >
@@ -624,8 +635,27 @@ const otherWays = computed(() =>
                 </p>
             </div>
 
+            <InventoryEmpty
+                v-if="allEnough"
+                good
+                title="Nothing to order. Every product has enough for its reorder level."
+                :description="
+                    budget
+                        ? `Weekly budget ${rm(budget.weeklySen)}, ${budgetLeftSen >= 0 ? `${rm(budgetLeftSen)} left` : `${rm(-budgetLeftSen)} over budget`}.`
+                        : undefined
+                "
+            >
+                <Button
+                    v-if="budget?.canChange"
+                    size="sm"
+                    variant="outline"
+                    class="rounded-full"
+                    @click="openBudgetEdit"
+                    >Change budget</Button
+                >
+            </InventoryEmpty>
             <p
-                v-if="suggestions.rows.length === 0"
+                v-else-if="suggestions.rows.length === 0"
                 class="text-[13px] text-muted-foreground"
             >
                 {{
@@ -888,6 +918,7 @@ const otherWays = computed(() =>
                 0, or search one location.
             </p>
             <div
+                v-if="!allEnough"
                 class="flex flex-wrap items-center justify-end gap-2.5"
                 data-testid="reorder-request-these"
             >

@@ -1141,80 +1141,52 @@ const lineWord = (n: number) => (n === 1 ? '1 line' : `${n} lines`);
             </DialogContent>
         </Dialog>
 
-        <Dialog
+        <OperationalConfirmDialog
             :open="rejecting !== null"
+            title="Reject this request?"
+            description="The person who sent it sees the reason."
+            :hero="{
+                label: 'Purchase request',
+                value: rejecting?.number,
+                detail: requests.branchName,
+            }"
+            confirm-label="Reject request"
+            processing-label="Rejecting…"
+            destructive
+            :processing="busy"
+            :error="rejectGeneral ?? undefined"
             @update:open="(open) => !open && (rejecting = null)"
+            @confirm="submitReject"
         >
-            <DialogContent class="sm:max-w-md">
-                <DialogHeader>
-                    <DialogTitle>Reject {{ rejecting?.number }}</DialogTitle>
-                    <DialogDescription
-                        >The person who sent it sees the
-                        reason.</DialogDescription
-                    >
-                </DialogHeader>
-                <form
-                    class="space-y-3"
-                    novalidate
-                    @submit.prevent="submitReject"
-                >
-                    <p
-                        v-if="rejectGeneral"
-                        role="alert"
-                        class="text-sm text-destructive"
-                    >
-                        {{ rejectGeneral }}
-                    </p>
-                    <fieldset
-                        class="space-y-2"
-                        :aria-invalid="rejectErrors.reason ? 'true' : undefined"
-                        aria-describedby="reject-reason-error"
-                    >
-                        <legend class="text-sm font-medium">Reason</legend>
-                        <label
-                            v-for="(label, value) in rejectReasons"
-                            :key="value"
-                            class="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl bg-muted/50 px-3 py-2 text-sm transition-colors hover:bg-muted has-checked:bg-primary/10 has-checked:font-medium has-checked:ring-2 has-checked:ring-primary/60 has-focus-visible:ring-2 has-focus-visible:ring-ring"
-                        >
-                            <input
-                                v-model="rejectReason"
-                                type="radio"
-                                name="reject-reason"
-                                class="size-4 accent-primary"
-                                :value="value"
-                            />
-                            {{ label }}
-                        </label>
-                    </fieldset>
-                    <InputError
-                        id="reject-reason-error"
-                        :message="rejectErrors.reason"
+            <fieldset
+                :aria-invalid="rejectErrors.reason ? 'true' : undefined"
+                aria-describedby="reject-reason-error"
+            >
+                <legend class="mb-2 text-sm font-medium">Reason</legend>
+                <label v-for="(label, value) in rejectReasons" :key="value">
+                    <input
+                        v-model="rejectReason"
+                        type="radio"
+                        name="reject-reason"
+                        :value="value"
                     />
-                    <div
-                        class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end [&>button]:min-h-11 max-sm:[&>button]:w-full"
-                    >
-                        <Button
-                            type="button"
-                            variant="outline"
-                            class="min-h-11 rounded-full lg:min-h-9"
-                            @click="rejecting = null"
-                            >Cancel</Button
-                        >
-                        <Button
-                            type="submit"
-                            variant="destructive"
-                            class="min-h-11 rounded-full px-[22px] font-semibold lg:min-h-9"
-                            :disabled="busy"
-                            >Reject request</Button
-                        >
-                    </div>
-                </form>
-            </DialogContent>
-        </Dialog>
+                    {{ label }}
+                </label>
+            </fieldset>
+            <InputError
+                id="reject-reason-error"
+                :message="rejectErrors.reason"
+            />
+        </OperationalConfirmDialog>
         <OperationalConfirmDialog
             :open="withdrawing !== null"
-            :title="`Withdraw ${withdrawing?.number ?? ''}?`"
+            title="Withdraw this request?"
             description="Nobody can convert it after this. You can send a new request later."
+            :hero="{
+                label: 'Purchase request',
+                value: withdrawing?.number,
+                detail: requests.branchName,
+            }"
             confirm-label="Withdraw request"
             processing-label="Withdrawing…"
             :processing="busy"

@@ -504,11 +504,12 @@ const inputClass =
             <OperationalConfirmDialog
                 :open="retireTarget !== null"
                 title="Retire this image?"
-                :description="
-                    retireTarget
-                        ? `“${retireTarget.altEn}” can no longer be attached to drafts. Drafts that already use it keep it. This cannot be undone here.`
-                        : ''
-                "
+                description="It can no longer be attached to drafts. Drafts that already use it keep it. This cannot be undone here."
+                :hero="{
+                    label: 'Image',
+                    value: retireTarget?.altEn,
+                    detail: 'Website',
+                }"
                 confirm-label="Retire image"
                 processing-label="Retiring…"
                 :processing="retirement.processing"

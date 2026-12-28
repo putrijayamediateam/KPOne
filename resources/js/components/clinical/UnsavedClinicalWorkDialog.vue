@@ -14,6 +14,8 @@ import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.v
 const props = defineProps<{
     open: boolean;
     unsavedItems: string[];
+    /** Patient and queue number, shown in the big card. */
+    patient?: string;
     processing: boolean;
     processingAction: 'confirm' | 'secondary';
     error: string;
@@ -25,32 +27,28 @@ const emit = defineEmits<{
     'hold-without-saving': [];
 }>();
 
-const joinWithAnd = (items: string[]): string => {
-    if (items.length === 0) {
-        return 'Work';
-    }
-
-    if (items.length === 1) {
-        return items[0].charAt(0).toUpperCase() + items[0].slice(1);
-    }
-
-    const list = `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+// The big card names what is unsaved; the three buttons are the choices.
+const unsavedText = computed(() => {
+    const items = props.unsavedItems;
+    const list =
+        items.length <= 1
+            ? (items[0] ?? 'work')
+            : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 
     return list.charAt(0).toUpperCase() + list.slice(1);
-};
-
-// OH-06d: one short line naming what is unsaved - the three buttons are the
-// choices, so the description does not need to restate them.
-const description = computed(
-    () => `${joinWithAnd(props.unsavedItems)} not saved yet.`,
-);
+});
 </script>
 
 <template>
     <OperationalConfirmDialog
         :open="open"
-        title="Unsaved clinical work"
-        :description="description"
+        title="Save before you hold?"
+        description="Choose what to do with the work you have not saved."
+        :hero="{
+            label: 'Not saved yet',
+            value: unsavedText,
+            detail: patient,
+        }"
         confirm-label="Save and hold"
         processing-label="Saving…"
         secondary-label="Discard and hold"

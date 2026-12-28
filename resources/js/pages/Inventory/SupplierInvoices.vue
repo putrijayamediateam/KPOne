@@ -202,6 +202,19 @@ const reasonLabel = (value: string | null) =>
 
 /** Whole sen to "RM 1,234.50", with a non-breaking space so RM never wraps from its number. */
 const money = (sen: number | null | undefined) => `RM\u00a0${rm(sen)}`;
+// Amounts are only sent to people who may see cost; everyone else sees the invoice number.
+const invoiceHero = (invoice: Invoice | null) =>
+    invoice?.totalSen === undefined
+        ? {
+              label: 'Supplier invoice',
+              value: invoice?.number,
+              detail: invoice?.supplier,
+          }
+        : {
+              label: 'Supplier invoice',
+              value: money(invoice.totalSen),
+              detail: `${invoice.number} · ${invoice.supplier}`,
+          };
 /** Whole sen to "1,234.50". */
 const rm = (sen: number | null | undefined) => {
     if (sen === null || sen === undefined) {
@@ -2149,12 +2162,17 @@ const decisionError = computed(() =>
 
         <OperationalConfirmDialog
             :open="decision.invoice !== null"
-            :title="`${decision.kind === 'accepted' ? 'Accept' : 'Reject'} invoice ${decision.invoice?.number ?? ''}?`"
+            :title="
+                decision.kind === 'accepted'
+                    ? 'Accept this invoice?'
+                    : 'Reject this invoice?'
+            "
             :description="
                 decision.kind === 'accepted'
                     ? 'The difference is accepted and the invoice is ready to pay outside KPJaya. Stock does not change. This cannot be undone.'
                     : 'The invoice goes back to the supplier. A corrected copy can be recorded under the same number. Stock does not change.'
             "
+            :hero="invoiceHero(decision.invoice)"
             :confirm-label="
                 decision.kind === 'accepted'
                     ? 'Accept invoice'
@@ -2255,8 +2273,9 @@ const decisionError = computed(() =>
 
         <OperationalConfirmDialog
             :open="paying.invoice !== null"
-            :title="`Record invoice ${paying.invoice?.number ?? ''} as paid?`"
+            title="Record this invoice as paid?"
             description="This only records that you paid it in Bukku. KPJaya does not pay or send anything."
+            :hero="invoiceHero(paying.invoice)"
             confirm-label="Record as paid"
             :processing="busy"
             :error="payingError"
@@ -2301,8 +2320,9 @@ const decisionError = computed(() =>
 
         <OperationalConfirmDialog
             :open="undoing.invoice !== null"
-            :title="`Undo paid for invoice ${undoing.invoice?.number ?? ''}?`"
+            title="Undo paid for this invoice?"
             description="The paid record stays in the history with your reason. The bill shows as unpaid again."
+            :hero="invoiceHero(undoing.invoice)"
             confirm-label="Undo paid"
             :processing="busy"
             :error="undoError"
@@ -2372,8 +2392,9 @@ const decisionError = computed(() =>
 
         <OperationalConfirmDialog
             :open="holding.invoice !== null"
-            :title="`Hold invoice ${holding.invoice?.number ?? ''}?`"
+            title="Hold this invoice?"
             description="The bill leaves the unpaid and overdue lists and cannot be marked paid until you release the hold. KPJaya sends nothing to the supplier."
+            :hero="invoiceHero(holding.invoice)"
             confirm-label="Hold the bill"
             :processing="busy"
             :error="holdError"
@@ -2437,8 +2458,9 @@ const decisionError = computed(() =>
 
         <OperationalConfirmDialog
             :open="releasing.invoice !== null"
-            :title="`Release the hold on invoice ${releasing.invoice?.number ?? ''}?`"
+            title="Release this hold?"
             description="The bill goes back on the unpaid list with its due date. The hold stays in the history."
+            :hero="invoiceHero(releasing.invoice)"
             confirm-label="Release hold"
             :processing="busy"
             :error="releaseError"

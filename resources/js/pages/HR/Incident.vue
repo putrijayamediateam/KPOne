@@ -516,6 +516,11 @@ const steps = () => [
             :open="closing.open"
             title="Close this report?"
             description="The reporter sees that it is closed, but not the outcome. Nothing more can be added afterwards."
+            :hero="{
+                label: 'Incident report',
+                value: r.categoryLabel,
+                detail: r.branch,
+            }"
             destructive
             confirm-label="Close report"
             cancel-label="Keep open"

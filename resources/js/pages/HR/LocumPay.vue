@@ -702,8 +702,9 @@ const anyOpen = () =>
         <!-- Enter a rate -->
         <OperationalConfirmDialog
             :open="rateForm.open"
-            :title="`Enter a rate for ${rateForm.name}`"
+            title="Enter a rate"
             description="It counts once a Finance Officer or the Director who did not enter it confirms it. It prices shifts from its start date."
+            :hero="{ label: 'Locum', value: rateForm.name, detail: 'New rate' }"
             confirm-label="Enter rate"
             processing-label="Entering…"
             :processing="busy.id === 'rate'"
@@ -756,8 +757,13 @@ const anyOpen = () =>
         <!-- Confirm a rate -->
         <OperationalConfirmDialog
             :open="confirmForm.open"
-            :title="`Confirm ${confirmForm.rate?.amountLabel ?? ''} for ${confirmForm.name}?`"
-            :description="`From ${confirmForm.rate?.fromLabel ?? ''}, entered by ${confirmForm.rate?.enteredBy ?? ''}. You did not enter this rate: the person who enters a rate can never confirm it. Once confirmed, it prices shifts from that date in months not yet paid.`"
+            title="Confirm this rate?"
+            description="You did not enter this rate: the person who enters a rate can never confirm it. Once confirmed, it prices shifts from that date in months not yet paid."
+            :hero="{
+                label: 'Locum rate',
+                value: confirmForm.rate?.amountLabel,
+                detail: `${confirmForm.name} · from ${confirmForm.rate?.fromLabel ?? ''} · entered by ${confirmForm.rate?.enteredBy ?? ''}`,
+            }"
             confirm-label="Confirm rate"
             processing-label="Confirming…"
             :processing="busy.id === confirmForm.rate?.id"
@@ -769,8 +775,13 @@ const anyOpen = () =>
         <!-- Remove a correction -->
         <OperationalConfirmDialog
             :open="removing.open"
-            :title="`Remove the correction ${removing.item?.reason ?? ''}, ${removing.item?.amountLabel ?? ''}?`"
+            title="Remove this correction?"
             description="It no longer counts in this month. The record of it is kept."
+            :hero="{
+                label: 'Correction',
+                value: removing.item?.amountLabel,
+                detail: removing.item?.reason,
+            }"
             confirm-label="Remove correction"
             processing-label="Removing…"
             destructive
@@ -785,6 +796,12 @@ const anyOpen = () =>
             :open="rejectForm.open"
             title="Do not confirm this rate?"
             description="HR sees the reason and can enter the rate again."
+            :hero="{
+                label: 'Locum rate',
+                value: rejectForm.rate?.amountLabel,
+                detail: `From ${rejectForm.rate?.fromLabel ?? ''} · entered by ${rejectForm.rate?.enteredBy ?? ''}`,
+            }"
+            destructive
             confirm-label="Do not confirm"
             processing-label="Saving…"
             :processing="busy.id === rejectForm.rate?.id"
@@ -811,8 +828,13 @@ const anyOpen = () =>
         <!-- Not worked -->
         <OperationalConfirmDialog
             :open="notWorked.open"
-            :title="`Mark ${notWorked.line?.dateLabel ?? ''} not worked?`"
+            title="Mark this shift not worked?"
             description="The shift pays nothing this month. You can count it again until the month is paid."
+            :hero="{
+                label: 'Shift',
+                value: notWorked.line?.dateLabel,
+                detail: locumPay.statement?.name,
+            }"
             confirm-label="Mark not worked"
             processing-label="Saving…"
             :processing="busy.id === notWorked.line?.shiftId"
@@ -839,8 +861,13 @@ const anyOpen = () =>
         <!-- Add a correction -->
         <OperationalConfirmDialog
             :open="correction.open"
-            :title="`Add a correction to ${locumPay.monthLabel}`"
+            title="Add a correction"
             description="A paid month cannot change, so a correction for it goes into this month."
+            :hero="{
+                label: 'Pay month',
+                value: locumPay.monthLabel,
+                detail: locumPay.statement?.name,
+            }"
             confirm-label="Add correction"
             processing-label="Adding…"
             :processing="busy.id === 'correction'"
@@ -917,8 +944,13 @@ const anyOpen = () =>
         <!-- Record payment -->
         <OperationalConfirmDialog
             :open="paid.open"
-            :title="`Record ${locumPay.statement?.totalLabel ?? ''} as paid?`"
+            title="Record this as paid?"
             description="Record this only after the clinic has paid the locum outside KPJaya. The month is then locked and cannot be undone."
+            :hero="{
+                label: 'Locum pay',
+                value: locumPay.statement?.totalLabel,
+                detail: `${locumPay.statement?.name ?? ''} · ${locumPay.monthLabel}`,
+            }"
             confirm-label="Record as paid"
             processing-label="Recording…"
             :processing="busy.id === 'paid'"
