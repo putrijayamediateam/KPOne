@@ -46,8 +46,11 @@ const line = (c: CoverChoice) =>
     <HrFormDialog
         v-model:open="open"
         title="Who covers this shift?"
-        :description="`${day.day} · ${day.timeLabel} · ${day.roleLabel} · ${branch}`"
-        width="sm:max-w-[640px]"
+        :hero="{
+            label: `${branch} · needs ${day.roleLabel}`,
+            value: day.day,
+            detail: day.timeLabel,
+        }"
         data-test="cover-dialog"
     >
         <ErrorState v-for="error in errors" :key="error" :message="error" />
@@ -100,7 +103,12 @@ const line = (c: CoverChoice) =>
             roster still needs approval.
         </p>
         <template #foot>
-            <Button v-if="postHref" as-child variant="outline">
+            <Button
+                v-if="postHref"
+                as-child
+                variant="outline"
+                class="h-auto min-h-11 flex-1 border-border bg-card font-semibold"
+            >
                 <Link :href="postHref">Post as open shift</Link>
             </Button>
             <Button

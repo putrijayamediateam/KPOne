@@ -36,6 +36,8 @@ import {
     hrDate,
     hrSwitch,
     tightTime,
+    dots,
+    timeSpan,
 } from '@/lib/hr-ui';
 
 const props = defineProps<{
@@ -179,6 +181,25 @@ const shiftTime = computed(() =>
         ? `${clock(shiftForm.start_time)} to ${clock(shiftForm.end_time)}`
         : '',
 );
+// The blue card says what will be saved, and follows the form (design E, owner 28 Dec 2026).
+const shiftHero = computed(() => {
+    const [name, role] = removePerson.value.split(' · ');
+    const option = (list: { value: unknown; label: string }[], v: unknown) =>
+        list.find((o) => String(o.value) === String(v))?.label;
+
+    return {
+        label: dots(planner.value?.branch.name, role ?? 'Shift'),
+        value: name || 'Choose a staff member',
+        detail: dots(
+            shiftForm.date && hrDate(shiftForm.date),
+            timeSpan(shiftForm.start_time, shiftForm.end_time),
+            option(sessionOptions.value, shiftForm.session_type),
+            takesStation.value &&
+                shiftForm.station &&
+                option(stationOptions.value, shiftForm.station),
+        ),
+    };
+});
 const pill = (on: boolean) =>
     on
         ? 'bg-card text-foreground shadow-card hover:bg-card hover:text-foreground'
@@ -1543,7 +1564,7 @@ const myShifts = computed(() =>
         <HrFormDialog
             v-model:open="sheetOpen"
             :title="editing ? 'Edit shift' : 'Add shift'"
-            :description="`${planner?.branch.name ?? ''} · Week of ${hrDate(roster.week.start)}`"
+            :hero="shiftHero"
             data-test="shift-sheet"
         >
             <form
@@ -1840,7 +1861,7 @@ const myShifts = computed(() =>
                     v-if="editing"
                     type="button"
                     variant="outline"
-                    class="mr-auto border-destructive/40 text-destructive hover:bg-destructive/10"
+                    class="text-destructive hover:text-destructive"
                     @click="
                         removeError = '';
                         removeOpen = true;

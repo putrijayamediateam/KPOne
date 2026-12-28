@@ -36,6 +36,20 @@ export const hrDate = (iso: string) => {
 export const tightTime = (label: string) =>
     label.replace(':00', '').replace(' ', '').toLowerCase();
 
+/** "08:00" and "16:30" as "8am to 4:30pm"; empty until both are filled in. */
+export const timeSpan = (start: string, end: string) => {
+    const one = (t: string) => {
+        const [h, m] = t.split(':').map(Number);
+
+        return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`;
+    };
+
+    return start && end ? `${one(start)} to ${one(end)}` : '';
+};
+/** The parts that are filled in, with a dot between them. */
+export const dots = (...parts: (string | null | undefined | false)[]) =>
+    parts.filter(Boolean).join(' · ');
+
 /** The chip for the status tones the pages already work out. */
 export const toneChip = (
     tone: 'accent' | 'success' | 'warning' | 'neutral',

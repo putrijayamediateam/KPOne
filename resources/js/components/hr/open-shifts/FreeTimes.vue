@@ -16,7 +16,15 @@ import { OperationalTable } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { useFreeTimes } from '@/composables/hr/useFreeTimes';
 import type { FreeTimesProps, Option } from '@/composables/hr/useFreeTimes';
-import { HR_CARD, HR_H2, HR_TABLE, toneChip } from '@/lib/hr-ui';
+import {
+    HR_CARD,
+    HR_H2,
+    HR_TABLE,
+    dots,
+    hrDate,
+    timeSpan,
+    toneChip,
+} from '@/lib/hr-ui';
 
 const props = defineProps<{
     freeTimes: FreeTimesProps;
@@ -429,6 +437,16 @@ const usePill = (on: boolean) =>
             v-model:open="offer.open"
             title="Offer a free time"
             :description="`From today up to ${freeTimes.maxDaysAhead} days ahead. HR may use all or part of it.`"
+            :hero="{
+                label: dots(
+                    'You are free',
+                    freeTimes.branchOptions.find(
+                        (b) => String(b.value) === offer.branch,
+                    )?.label,
+                ),
+                value: offer.date ? hrDate(offer.date) : 'Choose a day',
+                detail: timeSpan(offer.start_time, offer.end_time),
+            }"
             data-test="free-time-sheet"
         >
             <form
@@ -617,7 +635,12 @@ const usePill = (on: boolean) =>
         <HrFormDialog
             :open="using.item !== null"
             title="Use this free time"
-            :description="`${using.item?.locum ?? ''} is free ${using.item?.when ?? ''} at ${using.item?.branch ?? ''}. The shift must sit inside that time and joins the next draft roster week.`"
+            description="The shift must sit inside that time and joins the next draft roster week."
+            :hero="{
+                label: 'Free time',
+                value: using.item?.locum,
+                detail: dots(using.item?.when, using.item?.branch),
+            }"
             data-test="free-time-use-sheet"
             @update:open="(v: boolean) => !v && (using.item = null)"
         >

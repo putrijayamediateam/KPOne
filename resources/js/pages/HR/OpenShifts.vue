@@ -19,7 +19,16 @@ import { EmptyState, ErrorState } from '@/components/ui/state';
 import { OperationalTable } from '@/components/ui/table';
 import { useOpenShiftsPage } from '@/composables/hr/useOpenShiftsPage';
 import type { OpenShiftsPageProps } from '@/composables/hr/useOpenShiftsPage';
-import { HR_CARD, HR_CHIP, HR_H2, HR_TABLE, toneChip } from '@/lib/hr-ui';
+import {
+    HR_CARD,
+    HR_CHIP,
+    HR_H2,
+    HR_TABLE,
+    dots,
+    hrDate,
+    timeSpan,
+    toneChip,
+} from '@/lib/hr-ui';
 
 const props = defineProps<OpenShiftsPageProps>();
 
@@ -63,6 +72,25 @@ const noAsksYet = computed(
     () => props.openShifts.open.filter((s) => s.asks.length === 0).length,
 );
 const nextShift = computed(() => props.openShifts.open[0] ?? null);
+// The blue card of the pop-up says what will be posted, and follows the form (design E, owner 28 Dec 2026).
+const postHero = computed(() => {
+    const label = (list: { value: unknown; label: string }[], v: string) =>
+        list.find((o) => String(o.value) === v)?.label;
+
+    return {
+        label: dots(
+            'Open shift',
+            props.openShifts.branches &&
+                label(props.openShifts.branches, form.branch),
+        ),
+        value:
+            label(props.openShifts.roles, form.role_needed) ?? 'Who is needed?',
+        detail: dots(
+            form.date && hrDate(form.date),
+            timeSpan(form.start_time, form.end_time),
+        ),
+    };
+});
 </script>
 
 <template>
@@ -604,6 +632,7 @@ const nextShift = computed(() => props.openShifts.open[0] ?? null);
             v-model:open="form.open"
             title="Post an open shift"
             description="Locums at the branch can ask for it."
+            :hero="postHero"
             data-test="open-shift-sheet"
         >
             <form

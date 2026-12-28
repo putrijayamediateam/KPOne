@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ConfirmHero from '@/components/ui/ConfirmHero.vue';
+import type { ConfirmHeroFacts } from '@/components/ui/ConfirmHero.vue';
 import {
     Dialog,
     DialogContent,
@@ -6,10 +8,15 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 
-/** The centred pop-up of the rebuilt HR forms (owner, 28 Dec 2026): title and one line on top, buttons fixed below. */
+/** The HR form pop-up in the owner's design E (28 Dec 2026): title, the big blue card, the form on white, wide buttons. */
 withDefaults(
-    defineProps<{ title: string; description: string; width?: string }>(),
-    { width: 'sm:max-w-[660px]' },
+    defineProps<{
+        title: string;
+        description?: string;
+        hero: ConfirmHeroFacts;
+        width?: string;
+    }>(),
+    { description: undefined, width: 'sm:max-w-[640px]' },
 );
 defineOptions({ inheritAttrs: false });
 const open = defineModel<boolean>('open', { required: true });
@@ -19,24 +26,23 @@ const open = defineModel<boolean>('open', { required: true });
     <Dialog v-model:open="open">
         <DialogContent
             v-bind="$attrs"
-            class="flex max-h-[90vh] flex-col gap-0 overflow-hidden rounded-[22px] p-0"
+            class="confirm-card flex flex-col"
             :class="width"
         >
-            <div class="px-6 pt-5 pr-14 pb-3">
-                <DialogTitle
-                    class="text-[19px] font-semibold tracking-[-0.01em]"
-                    >{{ title }}</DialogTitle
-                >
-                <DialogDescription class="text-[13px]">{{
-                    description
-                }}</DialogDescription>
-            </div>
+            <DialogTitle>{{ title }}</DialogTitle>
+            <ConfirmHero v-bind="hero" class="shrink-0" />
             <div
-                class="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-6 pt-0.5 pb-4"
+                class="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto rounded-[16px] bg-card px-4 py-3.5"
             >
+                <DialogDescription
+                    :class="description ? 'text-[13px]' : 'sr-only'"
+                    >{{
+                        description ?? hero.detail ?? title
+                    }}</DialogDescription
+                >
                 <slot />
             </div>
-            <div class="flex flex-wrap justify-end gap-2 border-t px-6 py-4">
+            <div class="confirm-actions shrink-0">
                 <slot name="foot" />
             </div>
         </DialogContent>
