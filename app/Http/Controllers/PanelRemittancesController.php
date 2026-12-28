@@ -63,7 +63,7 @@ class PanelRemittancesController extends Controller
         }
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Remittance advice attached.']);
 
-        return back();
+        return to_route('panel-remittances.index');
     }
 
     public function advice(Request $request, string $remittance, PanelRemittanceAdviceService $advices): StreamedResponse
